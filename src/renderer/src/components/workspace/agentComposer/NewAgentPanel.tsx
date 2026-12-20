@@ -98,7 +98,7 @@ import { AttachmentChip } from '../../ui/AttachmentChip'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import { CliInstallCta } from '../cliInstallRoute'
-import { SpawnPermissionFooter, usePermissionMenuShortcut } from './spawnFooter'
+import { SpawnPermissionFooter, usePermissionMenuShortcut, usePermissionModeOptions } from './spawnFooter'
 import { EnginePickerChip } from './enginePicker'
 import { ProjectScopePicker } from './ProjectScopePicker'
 import {
@@ -238,6 +238,7 @@ import type { RemoteExtensionsPlace } from './SkillsAndMcpsPicker'
 import { RemoteInlineSkillPicker } from '../../panels/agentChat/composerContextPicker'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
 export type NewAgentLaunch = AgentComposerConfirm & {
@@ -1670,17 +1671,21 @@ export default function NewAgentPanel({
   // opens the same picker, with the rail narrowed to the CLIs that have a chat
   // runtime (`composer.optionsFor`).
   const launchCli: AgentCli | null = selection.kind === 'terminal' ? null : composer.selectionCli
+  const pickerOptions = composer.optionsFor(selection)
   // The permission menu from the keyboard (`chat.permissionMode.open`): opens
-  // the engine picker when it is shut and presses its permission chip. A plain
-  // shell has no permissions to pick. The ref lets the composer's one-time
-  // registration reach the current opener.
+  // the engine picker when it is shut and presses its permission chip. It does
+  // nothing where the picker holds no permission menu: a plain shell, a picker
+  // with no runtime to list, or a runtime with no modes to pick. Opening the
+  // picker there would only show the models. The ref lets the composer's
+  // one-time registration reach the current opener.
   const permissionShortcut = usePermissionMenuShortcut(enginePopoverOpen, () => setEnginePopoverOpen(true))
+  const permissionModeOptions = usePermissionModeOptions(launchCli, isChatLaunch ? 'chat' : 'terminal')
+  const permissionMenuOffered = launchCli !== null && pickerOptions.length > 0 && permissionModeOptions.length > 0
   const openPermissionMenu = React.useCallback(() => {
-    if (launchCli) permissionShortcut()
-  }, [launchCli, permissionShortcut])
+    if (permissionMenuOffered) permissionShortcut()
+  }, [permissionMenuOffered, permissionShortcut])
   const openPermissionMenuRef = React.useRef(openPermissionMenu)
   openPermissionMenuRef.current = openPermissionMenu
-  const pickerOptions = composer.optionsFor(selection)
   // No installed CLI can run as a chat: the Chat agent choice has nothing to
   // start, and says so with the install route rather than a dead chip.
   const chatUnavailable = isChatLaunch && composer.catalogStatus === 'ready' && pickerOptions.length === 0
@@ -2771,6 +2776,9 @@ export default function NewAgentPanel({
     if (off > 0.5) dropBootComposerSnapshot()
   }, [])
 
+  const greetingSized = useSizeAttributes<HTMLDivElement>(GREETING_SIZES)
+  const ideasSized = useSizeAttributes<HTMLDivElement>(IDEAS_SIZES)
+
   // Escape cancels from anywhere on the surface — the prompt is where focus
   // starts, but a person who has tabbed to a chip must not be trapped. The
   // `defaultPrevented` guard is the topmost-surface contract: an open popover or
@@ -2941,7 +2949,7 @@ export default function NewAgentPanel({
     }
     if (
       !event.nativeEvent.defaultPrevented &&
-      launchCli &&
+      permissionMenuOffered &&
       keydownMatchesKeybindings(event, permissionMenuKeys, keyPlatform)
     ) {
       event.preventDefault()
@@ -3539,7 +3547,10 @@ export default function NewAgentPanel({
           2026-12-09). It gives way first when the pane is short, and nothing
           here overlaps the box. An extension asks its own question in the
           same place. */}
-      <div className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8">
+      <div
+        ref={greetingSized}
+        className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8"
+      >
         {extensionMode ? (
           <>
             <ExtensionsGlyph className="new-chat-greeting-hound icon-lg shrink-0 text-[color:var(--text-strong)]" />
@@ -3558,7 +3569,7 @@ export default function NewAgentPanel({
           first message is sent and the chat opens around it. What goes with
           the box (its tray, the strip under it, the notes and the cards)
           moves with it. */}
-      <div className="@container chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1">
+      <div className="chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1 contain-inline-size">
         {terminalUnavailable ? (
           <EmptyState
             density="list"
@@ -4192,7 +4203,7 @@ export default function NewAgentPanel({
                   : appCopy.workspace.agentComposer.newAgentPanel.showAll(EXTENSION_IDEAS.length)}
               </LinkButton>
             </div>
-            <div className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2">
+            <div ref={ideasSized} className="grid grid-cols-1 gap-2 data-[columns=2]:grid-cols-2">
               {(allIdeas ? EXTENSION_IDEAS : EXTENSION_IDEAS.slice(0, EXTENSION_IDEAS_FIRST)).map((idea) => (
                 <ExtensionIdeaCard key={idea.id} idea={idea} onPick={() => pickIdea(idea)} />
               ))}
@@ -4206,6 +4217,16 @@ export default function NewAgentPanel({
     </div>
   )
 }
+
+// The greeting gives way as the space above the box runs short (see
+// `.new-chat-greeting` in index.css): short at 5.5rem, and cramped at 2rem.
+const GREETING_SIZES: SizeAttributes = {
+  'data-short': ({ height }) => height <= 88,
+  'data-cramped': ({ height }) => height <= 32,
+}
+
+// The extension ideas take two columns from 520px of the box's width.
+const IDEAS_SIZES: SizeAttributes = { 'data-columns': ({ width }) => (width >= 520 ? '2' : '1') }
 
 // An image staged on the prompt: the chat composer's attachment shape (so the
 // shared strip renders it) plus the file path that stands in for it once the

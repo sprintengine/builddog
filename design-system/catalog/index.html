@@ -9054,7 +9054,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-safe-markdown__table-scroll {
   overflow-x: auto;
-  container-type: inline-size;
+  contain: inline-size;
 }
 /* The renderer marks which edges hide columns, and only those edges fade, so a
  * table cut off at the pane's edge does not read as one that ends there. The
@@ -9106,9 +9106,11 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 /* A cell wraps only past a cap: a readable line, and never most of the pane,
  * so a two-column table of prose still fits a narrow pane. The cap is a
- * reading measure and a share of the scroller, not a spacing step. */
+ * reading measure and a share of the scroller, not a spacing step. The
+ * renderer writes the scroller's width as `--ds-safe-markdown-table-width`;
+ * the scroller is not a size container, because the app's window has none. */
 .ds-safe-markdown td {
-  max-width: min(20rem, 66cqw);
+  max-width: min(20rem, calc(var(--ds-safe-markdown-table-width, 100vw) * 0.66));
   border-bottom: 1px solid var(--sem-color-border-subtle);
   vertical-align: top;
 }
@@ -13521,6 +13523,97 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     opacity: 0;
   }
 }
+.ds-surface-stage .ribbon-diff {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.ds-surface-stage .ribbon-diff-side {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.ds-surface-stage .ribbon-diff-gutter {
+  flex: 0 0 36px;
+  height: 100%;
+  background: var(--sem-color-bg-app);
+  border-inline: 1px solid var(--sem-color-border-subtle);
+}
+.ds-surface-stage .monaco-editor .ribbon-diff-removed-line {
+  background: var(--sem-color-status-danger-soft);
+}
+.ds-surface-stage .monaco-editor .ribbon-diff-added-line {
+  background: var(--sem-color-status-good-soft);
+}
+.ds-surface-stage .monaco-editor .ribbon-diff-removed-word {
+  background: var(--sem-color-diff-removed);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--sem-color-diff-removed) 30%, transparent);
+  }
+}
+.ds-surface-stage .monaco-editor .ribbon-diff-added-word {
+  background: var(--sem-color-diff-added);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--sem-color-diff-added) 30%, transparent);
+  }
+}
+.ds-surface-stage .ribbon-diff-gaps {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ds-surface-stage .ribbon-diff-gap {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+}
+.ds-surface-stage .ribbon-diff-gap-removed {
+  background: var(--sem-color-diff-removed);
+}
+.ds-surface-stage .ribbon-diff-gap-added {
+  background: var(--sem-color-diff-added);
+}
+.ds-surface-stage .ribbon-diff-ribbon {
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+.ds-surface-stage .ribbon-diff-ribbon-removed {
+  fill: var(--sem-color-status-danger-soft);
+  stroke: var(--sem-color-diff-removed);
+}
+.ds-surface-stage .ribbon-diff-ribbon-added {
+  fill: var(--sem-color-status-good-soft);
+  stroke: var(--sem-color-diff-added);
+}
+.ds-surface-stage .ribbon-diff-stop-removed-soft {
+  stop-color: var(--sem-color-status-danger-soft);
+}
+.ds-surface-stage .ribbon-diff-stop-added-soft {
+  stop-color: var(--sem-color-status-good-soft);
+}
+.ds-surface-stage .ribbon-diff-stop-removed {
+  stop-color: var(--sem-color-diff-removed);
+}
+.ds-surface-stage .ribbon-diff-stop-added {
+  stop-color: var(--sem-color-diff-added);
+}
+.ds-surface-stage .ribbon-diff-fold, .ds-surface-stage .ribbon-diff-fold-margin {
+  background: var(--sem-color-bg-well);
+  border-block: 1px solid var(--sem-color-border-subtle);
+}
+.ds-surface-stage .ribbon-diff-fold-margin {
+  height: 100%;
+}
+.ds-surface-stage .ribbon-diff-fold {
+  width: 100%;
+  border-radius: 0;
+  color: var(--sem-color-text-muted);
+  font-family: var(--sem-font-family-ui);
+}
 .ds-surface-stage .setup-surface {
   --setup-hero: radial-gradient(
     120% 90% at 22% 0%,
@@ -13624,11 +13717,11 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   width: 36%;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--sem-space-4xl) * 2 + var(--sem-space-lg)) var(--sem-space-4xl) var(--sem-space-4xl);
+  padding: calc(var(--sem-space-4xl) + var(--sem-space-lg)) var(--sem-space-3xl) var(--sem-space-3xl);
 }
 .ds-surface-stage .setup-surface[data-full] .setup-side {
   width: 100%;
-  padding: var(--sem-space-4xl);
+  padding: var(--sem-space-3xl);
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -13636,9 +13729,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .setup-hound {
   position: relative;
   display: block;
-  width: 74px;
+  width: 56px;
   aspect-ratio: 1700 / 1098;
-  margin-bottom: var(--sem-space-3xl);
+  margin-bottom: var(--sem-space-xl);
   background: url('../../../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
 }
 .ds-surface-stage .setup-hound::after {
@@ -13649,15 +13742,15 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   mask: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
 }
 .ds-surface-stage .setup-surface[data-full] .setup-hound {
-  width: 260px;
-  margin-bottom: var(--sem-space-2xl);
+  width: 180px;
+  margin-bottom: var(--sem-space-xl);
   animation: setup-trot 900ms var(--motion-ease) both;
 }
 .ds-surface-stage .setup-wordmark {
   display: block;
-  width: 250px;
+  width: 190px;
   aspect-ratio: 5719 / 728;
-  margin-bottom: calc(var(--sem-space-4xl) + var(--sem-space-2xs));
+  margin-bottom: var(--sem-space-3xl);
   background: var(--brand-ink);
   -webkit-mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
   mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
@@ -13668,14 +13761,14 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage .setup-headline {
   margin: 0;
-  font-size: calc(var(--sem-font-size-display) * 1.2);
+  font-size: calc(var(--sem-font-size-display) * 0.9);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .ds-surface-stage .setup-surface[data-full] .setup-headline {
-  font-size: calc(var(--sem-font-size-display) * 1.45);
+  font-size: calc(var(--sem-font-size-display) * 1.1);
 }
 .ds-surface-stage .setup-headline-second {
   display: block;
@@ -13683,8 +13776,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage .setup-sentence {
   max-width: 30ch;
-  margin: var(--sem-space-xl) 0 0;
-  font-size: var(--sem-font-size-title);
+  margin: var(--sem-space-lg) 0 0;
+  font-size: var(--sem-font-size-heading);
   line-height: var(--sem-font-line-relaxed);
   color: var(--setup-ink-soft);
 }
@@ -13693,12 +13786,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   margin-inline: auto;
 }
 .ds-surface-stage .setup-aside {
-  margin-top: var(--sem-space-3xl);
+  margin-top: var(--sem-space-xl);
 }
 .ds-surface-stage .setup-big {
   height: auto;
-  margin-top: calc(var(--sem-space-4xl) - var(--sem-space-3xs));
-  padding: var(--sem-space-xl) var(--sem-space-4xl);
+  margin-top: var(--sem-space-3xl);
+  padding: var(--sem-space-lg) var(--sem-space-3xl);
   border-radius: var(--sem-radius-shell);
   font-size: var(--sem-font-size-title);
   font-weight: var(--sem-font-weight-emphasis);
@@ -13713,11 +13806,11 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   gap: var(--sem-space-xs);
   margin-top: auto;
-  padding-top: var(--sem-space-3xl);
+  padding-top: var(--sem-space-xl);
 }
 .ds-surface-stage .setup-marks i {
-  width: 30px;
-  height: 9px;
+  width: 24px;
+  height: 7px;
   border-radius: 1px;
   transform: skewX(-38deg);
   background: var(--brand-ink);
@@ -13743,7 +13836,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: calc(var(--sem-space-4xl) + var(--sem-space-lg)) calc(var(--sem-space-4xl) + var(--sem-space-sm)) var(--sem-space-sm);
+  padding: var(--sem-space-4xl) var(--sem-space-3xl) var(--sem-space-sm);
   animation: setup-slide 450ms var(--motion-ease) both;
 }
 .ds-surface-stage .setup-body > * + * {
@@ -13757,7 +13850,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xl);
-  padding: var(--sem-space-xl) calc(var(--sem-space-4xl) + var(--sem-space-sm)) var(--sem-space-3xl);
+  padding: var(--sem-space-md) var(--sem-space-3xl) var(--sem-space-xl);
   font-weight: var(--sem-font-weight-medium);
 }
 .ds-surface-stage .setup-foot-gap {
@@ -13773,7 +13866,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   align-items: center;
   gap: var(--sem-space-sm);
-  margin: calc(var(--sem-space-2xl) * -1) 0 var(--sem-space-sm);
+  margin: calc(var(--sem-space-lg) * -1) 0 var(--sem-space-sm);
   font-weight: var(--sem-font-weight-medium);
 }
 .ds-surface-stage .setup-crumb i {
@@ -13792,8 +13885,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   align-items: center;
   gap: var(--sem-space-lg);
-  min-height: calc(var(--sem-size-control-lg) + var(--sem-space-xl));
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  min-height: calc(var(--sem-size-control-lg) + var(--sem-space-sm));
+  padding: var(--sem-space-md) var(--sem-space-lg);
 }
 .ds-surface-stage .setup-row + .setup-row {
   border-top: 1px solid var(--border-default);
@@ -13808,11 +13901,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   font-weight: var(--sem-font-weight-emphasis);
 }
 .ds-surface-stage .setup-row-description {
-  overflow: hidden;
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .ds-surface-stage .setup-tick {
   display: inline-flex;
@@ -13821,14 +13911,14 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .setup-pick {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sem-space-lg);
+  gap: var(--sem-space-md);
 }
 .ds-surface-stage .setup-pick[data-count='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .ds-surface-stage .setup-option {
   gap: var(--sem-space-3xs);
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
 }
 .ds-surface-stage .setup-option .setup-row-description, .ds-surface-stage .setup-hub-summary {
@@ -13875,7 +13965,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage .setup-question {
   margin: 0;
-  font-size: var(--sem-font-size-title);
+  font-size: var(--sem-font-size-heading);
   font-weight: var(--sem-font-weight-emphasis);
 }
 .ds-surface-stage .setup-note {
@@ -13885,13 +13975,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .setup-hub {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sem-space-lg);
+  gap: var(--sem-space-md);
 }
 .ds-surface-stage .setup-hub-tile {
   flex-direction: row;
   align-items: flex-start;
-  gap: var(--sem-space-lg);
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  gap: var(--sem-space-md);
+  padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
 }
 .ds-surface-stage .setup-hub-tile:first-child {
@@ -13900,6 +13990,64 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .setup-hub-summary {
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);
+}
+.ds-surface-stage .setup-surface[data-finale] .setup-hound {
+  width: 150px;
+  animation-duration: 700ms;
+}
+.ds-surface-stage .setup-finale-tick {
+  width: 52px;
+  height: 52px;
+  margin-bottom: var(--sem-space-xl);
+  color: var(--brand-cream);
+  animation: setup-pop 520ms 250ms var(--motion-ease) both;
+}
+.ds-surface-stage .setup-finale-tick circle, .ds-surface-stage .setup-finale-tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.ds-surface-stage .setup-finale-tick circle {
+  animation: setup-draw 560ms 250ms var(--motion-ease) forwards;
+}
+.ds-surface-stage .setup-finale-tick path {
+  animation: setup-draw 340ms 720ms var(--motion-ease) forwards;
+}
+.ds-surface-stage .setup-surface[data-finale] .setup-head {
+  animation: none;
+}
+.ds-surface-stage .setup-surface[data-finale] .setup-headline {
+  animation: setup-rise 520ms 520ms var(--motion-ease) both;
+}
+.ds-surface-stage .setup-surface[data-finale] .setup-headline-second {
+  animation: setup-rise 520ms 680ms var(--motion-ease) both;
+}
+.ds-surface-stage .setup-surface[data-leaving] {
+  opacity: 0;
+  transition: opacity 350ms var(--motion-ease);
+}
+.ds-surface-stage .setup-surface[data-leaving] .setup-side {
+  transform: scale(1.04);
+  transition: transform 350ms var(--motion-ease);
+}
+@keyframes setup-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes setup-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 @keyframes setup-rise {
   from {
@@ -13920,8 +14068,14 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-.ds-surface-stage .setup-head, .ds-surface-stage .setup-body, .ds-surface-stage .setup-wordmark, .ds-surface-stage .setup-surface[data-full] .setup-hound {
+.ds-surface-stage .setup-head, .ds-surface-stage .setup-body, .ds-surface-stage .setup-wordmark, .ds-surface-stage .setup-surface[data-full] .setup-hound, .ds-surface-stage .setup-finale-tick, .ds-surface-stage .setup-finale-tick circle, .ds-surface-stage .setup-finale-tick path, .ds-surface-stage .setup-surface[data-finale] .setup-headline, .ds-surface-stage .setup-surface[data-finale] .setup-headline-second {
     animation: none;
+  }
+.ds-surface-stage .setup-finale-tick circle, .ds-surface-stage .setup-finale-tick path {
+    stroke-dashoffset: 0;
+  }
+.ds-surface-stage .setup-surface[data-leaving] .setup-side {
+    transform: none;
   }
 }
 .ds-surface-stage, .ds-surface-stage[data-theme="dark"] {
@@ -14878,6 +15032,22 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --vscode-scrollbarSlider-activeBackground: color-mix(in srgb, var(--text-default) 20%, transparent);
   }
 }
+.ds-surface-stage .monaco-switch {
+  container-type: normal;
+}
+.ds-surface-stage .monaco-switch-thumb {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  transition: left 120ms ease, translate 120ms ease;
+}
+.ds-surface-stage .monaco-switch.checked .monaco-switch-thumb {
+  left: 100%;
+  translate: -100%;
+}
+.ds-surface-stage .monaco-reduce-motion .monaco-switch-thumb {
+  transition: none;
+}
 .ds-surface-stage .monaco-editor .agent-reveal-range {
   animation: agent-reveal-range var(--motion-pulse) var(--motion-ease) forwards;
 }
@@ -15135,17 +15305,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background-color: var(--text-muted);
 }
 .ds-surface-stage .new-chat-greeting {
-  container-type: size;
+  contain: size;
 }
-@container (max-height: 5.5rem) {
-.ds-surface-stage .new-chat-greeting-hound {
-    display: none;
-  }
+.ds-surface-stage .new-chat-greeting[data-short] .new-chat-greeting-hound {
+  display: none;
 }
-@container (max-height: 2rem) {
-.ds-surface-stage .new-chat-greeting-line {
-    display: none;
-  }
+.ds-surface-stage .new-chat-greeting[data-cramped] .new-chat-greeting-line {
+  display: none;
 }
 .ds-surface-stage .composer-suggestion-caret {
   display: inline-block;
@@ -15192,9 +15358,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 .ds-surface-stage .sidebar-reveal {
-  background-color: var(--bg-app);
+  margin: var(--sidebar-reveal-top) 0 var(--shell-card-gap) var(--shell-card-gap);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--shell-card-radius);
+  background-color: var(--bg-surface);
   box-shadow: var(--shadow-drawer);
-  transform: translate3d(-100%, 0, 0);
+  transform: translate3d(calc(-100% - var(--shell-card-gap)), 0, 0);
   will-change: transform;
 }
 .ds-surface-stage .sidebar-reveal[data-reveal="open"] {
@@ -48648,7 +48818,7 @@ npm run migrate</code></pre>
 <p>This entry specifies what the component draws and the policy it draws under. The app does not load <code>component.css</code>: the renderer styles its elements with utility classes in <code>utils/markdown.tsx</code> (<code>chatScale</code>) and the <code>.markdown-rendered</code> rules in <code>assets/index.css</code>, which it shares with every other caller of the renderer. The CSS here is the framework-neutral reference for those rules, and the two are kept to the same tokens.</p>
 <h4>Anatomy</h4>
 <p>A root (<code>.ds-safe-markdown</code>, in the app <code>.markdown-rendered</code> with <code>data-density</code>) holding the elements that the Markdown asks for. The root sets the scale and two inks as custom properties, and every element reads them, so the compact variant and a quote each move with one declaration.</p>
-<ul><li><strong>Inks.</strong> Body prose takes <code>text.default</code>. Headings h1 to h3, <code>strong</code>, inline code and table headers take the strong ink, <code>text.primary</code>. The contrast between the two inks, not size, is what makes the important words stand out.</li><li><strong>Headings.</strong> h1 to h6 at <code>font.weight.emphasis</code>, with no rule under any of them. The ladder is one ramp step from body to the biggest heading, because in a reply a heading is a signpost between paragraphs: <code>title</code>, <code>title</code>, <code>heading</code>, <code>heading</code>, <code>body</code>, <code>body</code>. h1 and h2 take <code>tracking.tight</code>. h4 and h5 drop to the body ink, and h6 steps down to <code>text.muted</code> instead of shrinking again. A heading has a top margin (<code>space.3xl</code> for h1 down to <code>space.lg</code> for h5 and h6) and a short bottom one that ties it to what it heads; the first heading in a block gives up its top margin.</li><li><strong>Paragraphs.</strong> <code>font.size.heading</code> at <code>font.line.reply</code> (1.6), with a bottom margin of <code>space.md</code> and no top margin, so the gap between two blocks is one margin. The last block in any container gives its margin up, so a message sits flush in its row.</li><li><strong>Lists.</strong> Bullets and numbers hang in a <code>space.2xl</code> gutter, so a wrapped line aligns with the text rather than under its marker. Items sit <code>space.2xs</code> apart and a nested list tucks under its item. Markers take <code>text.muted</code>, and a nested bullet is a circle so its level reads without counting indents. Numbers take tabular figures, and a list that runs past 9 (or starts at 120) widens its gutter to hold its widest number.</li><li><strong>Task lists.</strong> A GFM task item draws the [checkbox](../checkbox/component.md) in its read-only marker mode, in place of the bullet and <code>space.sm</code> before the text. The list drops its gutter, so the boxes stand where the bullets would.</li><li><strong>Inline code.</strong> A neutral pill in the strong ink: <code>bg.active</code> fill, <code>radius.chip</code>, the mono face at <code>font.inline-pill.size</code> (0.9 of the text around it), inset by <code>space.inline-pill.block</code> and <code>space.inline-pill.inline</code>. The fill alone draws the pill; a transparent hairline keeps the box a border would have had. The measure is relative, so a pill in a heading and a pill in a table cell are both in proportion. A pill that wraps is cloned onto every line, so no fragment is left open on one side.</li><li><strong>Code in a fence.</strong> A plain raised box: <code>bg.surface-raised</code>, a <code>border.subtle</code> hairline, <code>radius.overlay</code>, <code>space.lg</code> padding, mono at <code>font.size.meta</code> and <code>font.line.code</code>, in <code>text.default</code>. It scrolls sideways rather than pushing the pane wider. It has no header and no actions, because this component passes the renderer no highlighter; the [code block](../code-block/component.md) is what a reply in a conversation draws instead.</li><li><strong>Quotes.</strong> A <code>border.default</code> rule two pixels wide and <code>space.lg</code> of inset. A quote is someone else's words, so it moves both inks down a step (body to <code>text.muted</code>, strong to <code>text.default</code>), <code>strong</code> inside it included.</li><li><strong>Alerts.</strong> A quote that opens with <code>[!NOTE]</code>, <code>[!TIP]</code>, <code>[!IMPORTANT]</code>, <code>[!WARNING]</code> or <code>[!CAUTION]</code> becomes a box (<code>.ds-safe-markdown__alert</code>): a <code>border.subtle</code> hairline over a soft tint, <code>radius.control</code>, padded <code>space.sm</code> by <code>space.lg</code>. A title row names the kind beside its glyph at <code>icon.size.xs</code>, in the tone's ink, and the body keeps the reply's own ink. Note is the accent on <code>accent.soft</code>. Tip is <code>status.good</code> on <code>status.good-soft</code>. Important has no tone of its own, so it is <code>status.merged</code> on <code>status.neutral-soft</code>. Warning is <code>status.warn</code> on <code>status.warn-soft</code>, and Caution is <code>status.danger</code> on <code>status.danger-soft</code>.</li><li><strong>Links.</strong> Accent ink with a standing underline (offset <code>space.3xs</code>), lifting to <code>accent.hover</code> under the pointer. What a link does is the link policy's (see Variants); a link drawn as a button keeps the same look (<code>.ds-safe-markdown__link</code> over the [link button](../link-button/component.md)'s inherit variant), so a reader sees one kind of link whatever pressing it does.</li><li><strong>Images.</strong> Never fetched. An image is named in a quiet outlined chip (<code>.ds-safe-markdown__image</code>): &quot;Image: ‹alt text›&quot;, or &quot;Image&quot; when there is none, in <code>text.muted</code> with a <code>border.subtle</code> hairline and <code>radius.chip</code>, at the same relative measure as inline code.</li><li><strong>Tables.</strong> The [table](../table/component.md)'s chrome set in prose: the header's <code>border.default</code> rule is the strongest line, rows are <code>border.subtle</code> hairlines, there are no verticals and no header fill, and every cell takes tabular figures and the GFM column alignment. The header is the author's own words, so it is semibold in the strong ink and holds its line. The table is sized to its content, a cell wraps only past a reading cap, and a table wider than the pane scrolls inside <code>.ds-safe-markdown__table-scroll</code>. Its outer columns sit flush with the prose. Under it, <code>.ds-safe-markdown__table-footer</code> holds the copy glyph and a Copy as menu, as <code>xs</code> icon buttons.</li><li><strong>Rules.</strong> A <code>border.default</code> hairline with <code>space.xl</code> above and below. A rule in a reply is a break the writer asked for, and at the subtle step it vanished on dark themes.</li></ul>
+<ul><li><strong>Inks.</strong> Body prose takes <code>text.default</code>. Headings h1 to h3, <code>strong</code>, inline code and table headers take the strong ink, <code>text.primary</code>. The contrast between the two inks, not size, is what makes the important words stand out.</li><li><strong>Headings.</strong> h1 to h6 at <code>font.weight.emphasis</code>, with no rule under any of them. The ladder is one ramp step from body to the biggest heading, because in a reply a heading is a signpost between paragraphs: <code>title</code>, <code>title</code>, <code>heading</code>, <code>heading</code>, <code>body</code>, <code>body</code>. h1 and h2 take <code>tracking.tight</code>. h4 and h5 drop to the body ink, and h6 steps down to <code>text.muted</code> instead of shrinking again. A heading has a top margin (<code>space.3xl</code> for h1 down to <code>space.lg</code> for h5 and h6) and a short bottom one that ties it to what it heads; the first heading in a block gives up its top margin.</li><li><strong>Paragraphs.</strong> <code>font.size.heading</code> at <code>font.line.reply</code> (1.6), with a bottom margin of <code>space.md</code> and no top margin, so the gap between two blocks is one margin. The last block in any container gives its margin up, so a message sits flush in its row.</li><li><strong>Lists.</strong> Bullets and numbers hang in a <code>space.2xl</code> gutter, so a wrapped line aligns with the text rather than under its marker. Items sit <code>space.2xs</code> apart and a nested list tucks under its item. Markers take <code>text.muted</code>, and a nested bullet is a circle so its level reads without counting indents. Numbers take tabular figures, and a list that runs past 9 (or starts at 120) widens its gutter to hold its widest number.</li><li><strong>Task lists.</strong> A GFM task item draws the [checkbox](../checkbox/component.md) in its read-only marker mode, in place of the bullet and <code>space.sm</code> before the text. The list drops its gutter, so the boxes stand where the bullets would.</li><li><strong>Inline code.</strong> A neutral pill in the strong ink: <code>bg.active</code> fill, <code>radius.chip</code>, the mono face at <code>font.inline-pill.size</code> (0.9 of the text around it), inset by <code>space.inline-pill.block</code> and <code>space.inline-pill.inline</code>. The fill alone draws the pill; a transparent hairline keeps the box a border would have had. The measure is relative, so a pill in a heading and a pill in a table cell are both in proportion. A pill that wraps is cloned onto every line, so no fragment is left open on one side.</li><li><strong>Code in a fence.</strong> A plain raised box: <code>bg.surface-raised</code>, a <code>border.subtle</code> hairline, <code>radius.overlay</code>, <code>space.lg</code> padding, mono at <code>font.size.meta</code> and <code>font.line.code</code>, in <code>text.default</code>. It scrolls sideways rather than pushing the pane wider. It has no header and no actions, because this component passes the renderer no highlighter; the [code block](../code-block/component.md) is what a reply in a conversation draws instead.</li><li><strong>Quotes.</strong> A <code>border.default</code> rule two pixels wide and <code>space.lg</code> of inset. A quote is someone else's words, so it moves both inks down a step (body to <code>text.muted</code>, strong to <code>text.default</code>), <code>strong</code> inside it included.</li><li><strong>Alerts.</strong> A quote that opens with <code>[!NOTE]</code>, <code>[!TIP]</code>, <code>[!IMPORTANT]</code>, <code>[!WARNING]</code> or <code>[!CAUTION]</code> becomes a box (<code>.ds-safe-markdown__alert</code>): a <code>border.subtle</code> hairline over a soft tint, <code>radius.control</code>, padded <code>space.sm</code> by <code>space.lg</code>. A title row names the kind beside its glyph at <code>icon.size.xs</code>, in the tone's ink, and the body keeps the reply's own ink. Note is the accent on <code>accent.soft</code>. Tip is <code>status.good</code> on <code>status.good-soft</code>. Important has no tone of its own, so it is <code>status.merged</code> on <code>status.neutral-soft</code>. Warning is <code>status.warn</code> on <code>status.warn-soft</code>, and Caution is <code>status.danger</code> on <code>status.danger-soft</code>.</li><li><strong>Links.</strong> Accent ink with a standing underline (offset <code>space.3xs</code>), lifting to <code>accent.hover</code> under the pointer. What a link does is the link policy's (see Variants); a link drawn as a button keeps the same look (<code>.ds-safe-markdown__link</code> over the [link button](../link-button/component.md)'s inherit variant), so a reader sees one kind of link whatever pressing it does.</li><li><strong>Images.</strong> Never fetched. An image is named in a quiet outlined chip (<code>.ds-safe-markdown__image</code>): &quot;Image: ‹alt text›&quot;, or &quot;Image&quot; when there is none, in <code>text.muted</code> with a <code>border.subtle</code> hairline and <code>radius.chip</code>, at the same relative measure as inline code.</li><li><strong>Tables.</strong> The [table](../table/component.md)'s chrome set in prose: the header's <code>border.default</code> rule is the strongest line, rows are <code>border.subtle</code> hairlines, there are no verticals and no header fill, and every cell takes tabular figures and the GFM column alignment. The header is the author's own words, so it is semibold in the strong ink and holds its line. The table is sized to its content, a cell wraps only past a reading cap (20rem, or two thirds of the scroller's width, which the renderer writes as <code>--ds-safe-markdown-table-width</code>, if that is less), and a table wider than the pane scrolls inside <code>.ds-safe-markdown__table-scroll</code>. Its outer columns sit flush with the prose. Under it, <code>.ds-safe-markdown__table-footer</code> holds the copy glyph and a Copy as menu, as <code>xs</code> icon buttons.</li><li><strong>Rules.</strong> A <code>border.default</code> hairline with <code>space.xl</code> above and below. A rule in a reply is a break the writer asked for, and at the subtle step it vanished on dark themes.</li></ul>
 <h4>Variants</h4>
 <ul><li><strong>Default: the conversation scale.</strong> Body at <code>font.size.heading</code> and <code>font.line.reply</code>, blocks <code>space.md</code> apart, tables at <code>font.size.body</code> with <code>space.xs</code> by <code>space.lg</code> cells.</li><li><strong>Compact</strong> (<code>compact</code>, <code>.ds-safe-markdown--compact</code>): the same ladder one step down, for Markdown inside a card whose own title is already the top of the hierarchy, such as a plan, a pending question or a panel's Markdown block. Body at <code>font.size.body</code> and <code>font.line.reply-compact</code> (1.55), blocks <code>space.sm</code> apart, headings <code>heading</code>, <code>heading</code>, <code>body</code>, <code>body</code>, <code>meta</code>, <code>meta</code> with <code>space.xl</code> and <code>space.lg</code> above them, and tables at <code>font.size.meta</code> with <code>space.2xs</code> by <code>space.sm</code> cells. Its biggest heading is 14px, so no rung is tightened.</li></ul>
 <p>The renderer also has a document scale (30px titles, for a file read as a document) and a compact document scale (the skill reader). Those belong to the renderer's other callers. This component never draws them, because a model's text is read as a reply, not as a page.</p>
@@ -49047,7 +49217,7 @@ npm run migrate</code></pre>
 }
 .ds-safe-markdown__table-scroll {
   overflow-x: auto;
-  container-type: inline-size;
+  contain: inline-size;
 }
 /* The renderer marks which edges hide columns, and only those edges fade, so a
  * table cut off at the pane's edge does not read as one that ends there. The
@@ -49099,9 +49269,11 @@ npm run migrate</code></pre>
 }
 /* A cell wraps only past a cap: a readable line, and never most of the pane,
  * so a two-column table of prose still fits a narrow pane. The cap is a
- * reading measure and a share of the scroller, not a spacing step. */
+ * reading measure and a share of the scroller, not a spacing step. The
+ * renderer writes the scroller's width as `--ds-safe-markdown-table-width`;
+ * the scroller is not a size container, because the app's window has none. */
 .ds-safe-markdown td {
-  max-width: min(20rem, 66cqw);
+  max-width: min(20rem, calc(var(--ds-safe-markdown-table-width, 100vw) * 0.66));
   border-bottom: 1px solid var(--sem-color-border-subtle);
   vertical-align: top;
 }
@@ -58057,7 +58229,7 @@ Press Enter to open github.com in your browser...&lt;/div&gt;
 <p>Five tones, each deciding color, politeness, and persistence:</p>
 <p>| Tone        | Mark                                 | Role / live           | Auto-dismiss | | ----------- | ------------------------------------ | --------------------- | ------------ | | <code>--neutral</code> | ring with a bar, <code>status.neutral</code>    | <code>status</code> / <code>polite</code>   | 5 s          | | <code>--good</code>    | check disc, <code>status.good</code>            | <code>status</code> / <code>polite</code>   | 5 s          | | <code>--accent</code>  | held quarter arc, <code>accent.primary</code>   | <code>status</code> / <code>polite</code>   | 5 s          | | <code>--warn</code>    | ring with &quot;!&quot;, <code>status.warn</code>         | <code>alert</code> / <code>assertive</code> | 10 s         | | <code>--danger</code>  | ring with &quot;×&quot;, <code>status.danger</code>       | <code>alert</code> / <code>assertive</code> | 10 s         |</p>
 <p><strong>Every tone leaves on its own</strong> (owner ruling 2026-09-28, amending the earlier never-for-warn-and-danger). A toast is not the state: Settings ▸ Log and the surface behind each report keep what it said, so a corner of stale cards is furniture, not safety. Warn and danger stay twice as long as a success, and hovering or focusing any toast holds its clock, restarting the full duration on leave, so nobody is raced while reading. A producer that needs a toast to stay says so with <code>autoDismissMs: false</code> (the app-update steps). (The shipped kit names the danger tone <code>error</code>; the class here follows the token grammar, <code>status.danger</code>.)</p>
-<p><strong>The action row, seven consumers.</strong> Owner ruling 2026-09-04: the CLI-update toast (&quot;Update available: Codex 0.153.3&quot;) carries <code>.ds-toast-actions</code> with <strong>Settings</strong> (ghost) and <strong>Update</strong> (primary), and <code>.ds-toast-glyph</code> — the agent CLI's icon — in place of the tone's mark. It stays for one minute, not five seconds and not forever (owner ruling 2026-09-18): long enough to reach for Update, short enough that an unasked-for notice does not sit in the corner until clicked. Missing it loses nothing — the Settings row carries the same news. Once Update is pressed the toast becomes that update's report, and its buttons go with the question they answered. &quot;Undo&quot; in a toast is still an action on a timer racing its own dismissal and still belongs where the change is visible; a further consumer of the action row is a design decision to record here, not a styling choice.</p>
+<p><strong>The action row, eight consumers.</strong> Owner ruling 2026-09-04: the CLI-update toast (&quot;Update available: Codex 0.153.3&quot;) carries <code>.ds-toast-actions</code> with <strong>Settings</strong> (ghost) and <strong>Update</strong> (primary), and <code>.ds-toast-glyph</code> — the agent CLI's icon — in place of the tone's mark. It stays for one minute, not five seconds and not forever (owner ruling 2026-09-18): long enough to reach for Update, short enough that an unasked-for notice does not sit in the corner until clicked. Missing it loses nothing — the Settings row carries the same news. Once Update is pressed the toast becomes that update's report, and its buttons go with the question they answered. &quot;Undo&quot; in a toast is still an action on a timer racing its own dismissal and still belongs where the change is visible; a further consumer of the action row is a design decision to record here, not a styling choice.</p>
 <p><strong>The action row's second consumer (owner ruling 2026-09-23, amended 2026-09-24).</strong> The app-update toast is one toast, shown again in place at each step of the update, so the corner always says where the update is:</p>
 <p>| Step        | Title                                                                      | Actions                                            | | ----------- | -------------------------------------------------------------------------- | -------------------------------------------------- | | Found       | &quot;BuildDog 0.7.0 is available&quot; (accent mark)                     | <strong>Later</strong> (ghost), <strong>Download</strong> (primary)          | | Downloading | &quot;Downloading BuildDog 0.7.0&quot;, the percentage as its description | none                                               | | Ready       | &quot;BuildDog 0.7.0 is ready&quot; (good mark)                           | <strong>Later</strong> (ghost), <strong>Restart to update</strong> (primary) | | Installing  | &quot;Installing update&quot;                                                        | <strong>Restarting…</strong>, busy                              | | Refused     | &quot;Update not installed&quot;, and why (warn mark)                                | <strong>Later</strong> (ghost), <strong>Restart to update</strong> (primary) |</p>
 <p>Nothing downloads until the person presses Download (2026-09-24), unless they turned automatic download on in Settings; then the Found and Downloading steps are skipped and the toast first appears at Ready. The question is asked where the person is working rather than behind a trip to Settings. Unlike the CLI-update toast it stays until answered: it appears once per version, and a prompt that times out while the person looks away is how an update ends up found by accident. Later is the dismissal, and loses nothing — a downloaded update installs at the next quit (except one that needs an administrator, which says so), and the Settings version row still says it is ready.</p>
@@ -58066,7 +58238,8 @@ Press Enter to open github.com in your browser...&lt;/div&gt;
 <p><strong>The action row's fourth consumer (2026-10-09).</strong> An installed extension's <code>RendererHost.toast({ tone, message, detail?, action? })</code>. The extension's message is the title; its description always leads with the extension's name, stamped by the host, so an extension's toast can never pass for the app's own. It may carry one button, never primary: an extension's toast is a report with a way onward (&quot;Skill installed in acme/app&quot;, <strong>Open</strong>), not a question the app is asking. It runs on its tone's own timer like every report, pressing the button takes the toast down first, and the SDK documents that anything the person must find again belongs in the log (<code>notify</code>), so missing one loses nothing.</p>
 <p><strong>The action row's fifth consumer (2026-10-17).</strong> ⌘S in a composer sets the draft aside in the prompt stash and clears the box, and says so: &quot;Prompt stashed&quot; (good mark), &quot;⌘S in an empty box brings it back.&quot; as its description, and one <strong>Undo</strong> (ghost). This is the one Undo in a toast, and it is allowed here for the reason the rule above gives against the others: nothing rides the timer. The draft is not gone, it is in the stash, one ⌘S and one ↵ away from the same box, so a toast that times out unpressed loses nothing. A second ⌘S replaces it in place, so Undo always means the latest stash, and the toast goes when the composer it would undo into does. When the stash could not be written to the device it says so in the description (warn mark) and keeps its Undo.</p>
 <p><strong>The action row's sixth consumer (2026-10-20).</strong> Export chat, from a chat tab's menu, writes the conversation to a file where the save dialog said and reports it: &quot;Chat exported&quot; (good mark), the file's name as its description, and one <strong>Reveal in Finder</strong> (ghost; &quot;Show in Explorer&quot; on Windows, &quot;Show in file manager&quot; on Linux, the app's one name for that move). It is a polite report on the tone's own timer, and missing it loses nothing: the file is where the person just chose to put it. Pressing the button takes the toast down and shows the file in its folder. Its copying rows report &quot;Chat copied&quot; without a button, as every copy does.</p>
-<p><strong>The action row's seventh consumer (2026-12-19): a setup that waits on the person.</strong> When agent sync cannot settle a setup with a paired machine on its own, the primary window asks. Two machines that first meet with different setups get &quot;Claude Code's setup is different here and on build-box&quot;, and two that both changed it apart get &quot;Claude Code's setup was changed here and on build-box&quot; (warn mark). The description is &quot;Choose which one to keep. Nothing syncs until you do, and the other copy is saved.&quot; Under it is one link, <strong>Compare the two setups</strong>, which opens both texts in the app's diff window (the body's third consumer, below). The action row holds the two answers, <strong>Keep this machine's</strong> (ghost) and <strong>Take build-box's</strong> (ghost). Neither is primary, because neither side is the safe default, and a filled button would nudge the person towards replacing this machine's setup. Compare is a look before the choice, not an answer, so it is not a button beside them. A machine's name can be 40 characters long, so when the two answers do not fit on one line, the second goes onto the next rather than either label breaking inside its button. It stays until answered, like the app-update toast, because sync of that setup is stopped until it is. The first answer from either machine settles it for both, and the toast goes by itself on each. A pressed answer is busy until the machine replies. Missing it loses nothing: Settings, under Agents, shows the same wait on that agent's row with Compare and the same two answers, and a dismissed toast is not shown again in that window for the same wait. These seven, and error toasts (below), are the only toasts in the system with buttons.</p>
+<p><strong>The action row's seventh consumer (2026-12-19): a setup that waits on the person.</strong> When agent sync cannot settle a setup with a paired machine on its own, the primary window asks. Two machines that first meet with different setups get &quot;Claude Code's setup is different here and on build-box&quot;, and two that both changed it apart get &quot;Claude Code's setup was changed here and on build-box&quot; (warn mark). The description is &quot;Choose which one to keep. Nothing syncs until you do, and the other copy is saved.&quot; Under it is one link, <strong>Compare the two setups</strong>, which opens both texts in the app's diff window (the body's third consumer, below). The action row holds the two answers, <strong>Keep this machine's</strong> (ghost) and <strong>Take build-box's</strong> (ghost). Neither is primary, because neither side is the safe default, and a filled button would nudge the person towards replacing this machine's setup. Compare is a look before the choice, not an answer, so it is not a button beside them. A machine's name can be 40 characters long, so when the two answers do not fit on one line, the second goes onto the next rather than either label breaking inside its button. It stays until answered, like the app-update toast, because sync of that setup is stopped until it is. The first answer from either machine settles it for both, and the toast goes by itself on each. A pressed answer is busy until the machine replies. Missing it loses nothing: Settings, under Agents, shows the same wait on that agent's row with Compare and the same two answers, and a dismissed toast is not shown again in that window for the same wait.</p>
+<p><strong>The action row's eighth consumer (2026-12-20): Settle and Snooze from the sidebar, the keyboard or the palette.</strong> The toast reports what was done, &quot;Settled 3 chats&quot; or &quot;Snoozed 1 chat&quot; (neutral mark), with one <strong>Undo</strong> (ghost). Settles in a row are one toast that counts them, and so are snoozes in a row. Each new one shows the toast afresh, so it stays five seconds after the latest. Undo, or ⌘Z while focus is not in a text field, puts every chat in the toast back through that chat's own machine, and takes the toast down. A later change to one of the chats by hand, such as waking it, takes that chat out of the count. Like the stash's Undo, nothing rides the timer: every settled chat is one Un-settle away in Settled chats, and every snoozed chat one Wake away on its row, so a toast that times out unpressed loses nothing. It is a toast and not a notice in the sidebar, because a transient confirmation is a toast's job and the inline notice has no tone for one. These eight, and error toasts (below), are the only toasts in the system with buttons.</p>
 <p><strong>Error toasts (owner ruling 2026-11-29).</strong> Every error toast carries <strong>Copy error</strong> (ghost), drawn by the toast itself rather than by its producer: it copies the title, the description and the detail whole, and reads &quot;Copied&quot; for a moment where it was pressed. An error may also carry <strong>one</strong> fix action of its own beside it (the failed CLI update's <strong>Settings</strong>, where the command to run by hand is), and a <strong>Details</strong> disclosure under the description holding the raw words (a command's output, a provider's message), so the title and the description stay one plain line each. A second fix is a sign the error belongs on the surface that failed, not in the corner.</p>
 <p><strong>The failure toast (2026-12-04).</strong> The bell is gone (owner, 2026-11-30), so a failure says so here, within a second: every error that reaches the window's log (Settings ▸ Log) shows an error toast, its title and its line, the raw words under Details, Copy error, and one fix action, <strong>Open the log</strong> (ghost), which takes the toast down and opens the page. A repeat of the same failure replaces its toast in place. Two errors stay quiet: one about an agent of the chat on screen, which that chat already shows where it happened, and a first message that never reached its agent, whose own warn toast says where the message is kept. A warning goes to the log without a toast.</p>
 <p>One error has two (owner ruling 2026-12-03): <strong>BuildDog server stopped</strong>, which replaced the strip that used to run across the foot of the workspace. The server is behind every chat, so there is no one surface that failed; the corner is its place. It carries <strong>Retry</strong> (primary) and <strong>Open log</strong> (ghost), the reason under Details, and stays until the server is ready, when it goes by itself. Starting says nothing. Settings › BuildDog server offers the same two actions, so dismissing it loses nothing.</p>

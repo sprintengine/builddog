@@ -40,6 +40,7 @@ import { WorkspacePaneBody } from './WorkspacePaneBody'
 import { ChatPanel } from './panel/ChatPanel'
 import { WindowCaptionReserve, paneStripOwnsCaptionCorner, windowCaptionReserve } from '../WindowControls'
 import { RAIL_DIVIDER_TOP_PX } from '../AppRail'
+import { FOCUS_AREA_ATTRIBUTE } from '../focusAreas'
 import { copy } from '../../../../../shared/copy'
 
 // One workspace's pane: the 36px strip (Back · tabs · + · pop out · maximise ·
@@ -322,7 +323,7 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
           : copy.workspace.pane.workspacePane.workspacePane
       }
       data-control-tab-scope
-      {...{ [WORKSPACE_PANE_DATA_ATTRIBUTE]: workspaceId }}
+      {...{ [WORKSPACE_PANE_DATA_ATTRIBUTE]: workspaceId, [FOCUS_AREA_ATTRIBUTE]: 'pane' }}
       className="relative flex h-full min-h-0 flex-col"
     >
       {/* The ground: the chat's own (--agent-surface), from the window's top,
@@ -495,6 +496,7 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
           the token the workspace card's own gaps read, so the frame measures
           the same all the way round. */}
       <div
+        data-pane-body=""
         className={`relative min-h-0 flex-1 overflow-hidden ${PANE_BODY[placement]} ${
           stripFloats ? PANE_BODY_CORNERS[placement].whole : PANE_BODY_CORNERS[placement].foot
         }`}

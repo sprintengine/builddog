@@ -1,4 +1,4 @@
-import { isGlobalShortcutSuppressedTarget } from '../utils/keyboard'
+import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
 import type { KeybindingPlatform } from './keybindings'
 
 // A code surface owns its keys: Monaco and a terminal bind ⌘⇧S (Save As) and
@@ -35,7 +35,19 @@ function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
 }
 
 /** The parts of the press that the gates read to tell two chords apart. */
-type GatedPress = { shiftKey?: boolean; metaKey?: boolean; altKey?: boolean; key?: string; code?: string }
+type GatedPress = {
+  shiftKey?: boolean
+  metaKey?: boolean
+  ctrlKey?: boolean
+  altKey?: boolean
+  key?: string
+  code?: string
+}
+
+// A press that types a character on macOS: Option, with no Command or Control.
+function typesOnMac(press: GatedPress): boolean {
+  return press.altKey === true && press.metaKey !== true && press.ctrlKey !== true
+}
 
 // A bracket key, read by its physical key as well, since Shift turns ] into }.
 function isBracketPress(press: GatedPress): boolean {
@@ -68,6 +80,9 @@ function isBracketPress(press: GatedPress): boolean {
  *   them) reach every text field and the terminal. In the code editor off
  *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
  *   fold and unfold. Ctrl+Tab and the chat step's other keys still act there.
+ *   On macOS a press of theirs with Option and no Command or Control (the
+ *   chords that a browser tab gives them) is left to a text field, the code
+ *   editor or a terminal, where it types a character.
  * - `layout.tab.next` and `.previous` (⌘⌥] and ⌘⌥[) leave the code editor
  *   on macOS its own ⌘⌥[ and ], which fold and unfold. Any other key that
  *   they are bound to still acts there.
@@ -78,8 +93,15 @@ function isBracketPress(press: GatedPress): boolean {
  *   which sends the queue itself when nothing is typed; Primary+Shift+Enter is
  *   taken from the composer everywhere. Outside a chat it is taken only from
  *   where no text field has focus, so that New chat's keys stay its own.
+ * - `chat.star` (⌘⇧P) is taken from the composer, as Settle is, but never
+ *   from the code editor or a terminal, which may bind it themselves.
  * - `chat.pullRequest.copyNumber` (⌘⇧K) leaves the code editor and the
  *   terminal their own ⌘⇧K.
+ * - `layout.tab.close` (⌘W) stays out of text fields and the code editor, but
+ *   on macOS a terminal gives up ⌘W, so that it closes the terminal's tab and
+ *   not the whole window, which is what the app menu's Close Window does with
+ *   a key that nothing took. Off macOS Ctrl+W in a terminal stays the shell's,
+ *   where it deletes a word.
  *
  * A chord the shell does not take goes on to the surface it was pressed in.
  */
@@ -89,7 +111,8 @@ export function shellTakesChordFrom(
   platform: KeybindingPlatform,
   press: GatedPress = {},
 ): boolean {
-  if (commandId === 'chat.settle' || commandId === 'chat.pullRequest.copyNumber') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.pullRequest.copyNumber')
+    return !isCodeSurfaceTarget(target)
   if (commandId === 'chat.effort.raise' || commandId === 'chat.effort.lower')
     return isChatComposerTarget(target) || !isGlobalShortcutSuppressedTarget(target)
   if (commandId === 'chat.queued.sendNow') {
@@ -98,13 +121,22 @@ export function shellTakesChordFrom(
   }
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
     return !isCodeSurfaceTarget(target)
-  if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')
+  if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
+    // On macOS, Option with no Command or Control types a character (’, ” or
+    // the grave accent), so a press like that stays with what it types into.
+    if (platform === 'darwin' && typesOnMac(press) && isGlobalShortcutSuppressedTarget(target)) return false
     return platform === 'darwin' || !isCodeEditorTarget(target) || !isBracketPress(press)
+  }
   if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous')
     return (
       platform !== 'darwin' ||
       !isCodeEditorTarget(target) ||
       !(press.metaKey === true && press.altKey === true && isBracketPress(press))
+    )
+  if (commandId === 'layout.tab.close')
+    return (
+      !isGlobalShortcutSuppressedTarget(target) ||
+      (platform === 'darwin' && press.metaKey === true && isTerminalKeyTarget(target))
     )
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {

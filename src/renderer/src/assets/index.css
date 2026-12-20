@@ -1532,6 +1532,33 @@ samp,
   --vscode-scrollbarSlider-activeBackground: color-mix(in srgb, var(--text-default) 20%, transparent);
 }
 
+/* The code editor's switch, which its action lists can draw, is a size
+   container in the library's sheet so that its thumb can take the track's
+   height in container units. The window's renderer must have no size
+   containers (see hooks/useSizeAttributes.ts), so here it is not one. The
+   thumb is made square from the track's height instead, and a checked thumb
+   moves back by its own width with `translate`, which slides with `left` so
+   that it moves as it did. These rules are one step more specific than the
+   library's, so they win whenever its sheet is injected. */
+:root .monaco-switch {
+  container-type: normal;
+}
+:root .monaco-switch-thumb {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  transition:
+    left 120ms ease,
+    translate 120ms ease;
+}
+:root .monaco-switch.checked .monaco-switch-thumb {
+  left: 100%;
+  translate: -100%;
+}
+:root .monaco-reduce-motion .monaco-switch-thumb {
+  transition: none;
+}
+
 .monaco-editor .agent-reveal-range {
   animation: agent-reveal-range var(--motion-pulse) var(--motion-ease) forwards;
 }
@@ -1915,19 +1942,19 @@ samp,
 }
 /* New chat's greeting (agentComposer/NewChatGreeting.tsx) stands in the space
    above the box and gives way as that space runs short: the hound goes first,
-   then the line, so neither is ever drawn cut in half or over the box. */
+   then the line, so neither is ever drawn cut in half or over the box. The
+   greeting is sized by that space alone, never by what is in it. It marks
+   itself short and cramped from its own height (GREETING_SIZES in
+   NewAgentPanel.tsx), as it cannot be a size container (see
+   hooks/useSizeAttributes.ts). */
 .new-chat-greeting {
-  container-type: size;
+  contain: size;
 }
-@container (max-height: 5.5rem) {
-  .new-chat-greeting-hound {
-    display: none;
-  }
+.new-chat-greeting[data-short] .new-chat-greeting-hound {
+  display: none;
 }
-@container (max-height: 2rem) {
-  .new-chat-greeting-line {
-    display: none;
-  }
+.new-chat-greeting[data-cramped] .new-chat-greeting-line {
+  display: none;
 }
 
 /* The caret at the end of a suggestion typing itself into New chat's empty box

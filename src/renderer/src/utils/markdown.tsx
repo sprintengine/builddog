@@ -236,7 +236,9 @@ function chatScale(steps: {
     // The outer columns sit flush with the prose around the table, so its text
     // starts on the same edge as the paragraph above it.
     th: `${TABLE_HEAD_CLASS} ${steps.cell} first:pl-0 last:pr-0 ${CHAT_INK_STRONG}`,
-    td: `${TABLE_CELL_CLASS} ${steps.cell} first:pl-0 last:pr-0 max-w-[min(20rem,66cqw)]`,
+    // The share of the pane is two thirds of the scroller's width, which
+    // MarkdownTable writes as `--markdown-table-width`.
+    td: `${TABLE_CELL_CLASS} ${steps.cell} first:pl-0 last:pr-0 max-w-[min(20rem,calc(var(--markdown-table-width,100vw)*0.66))]`,
   }
 }
 
@@ -485,8 +487,13 @@ export function markdownRootProps(options: Pick<MarkdownRenderOptions, 'density'
 // stylesheet to fade: a table cut off at the pane's edge otherwise looks like
 // a table that ends there. Set on the node rather than held in state, so a
 // scroll repaints a mask and never re-renders the cells.
+//
+// It also writes the scroller's width as `--markdown-table-width`, which caps
+// a cell at two thirds of it. The scroller cannot be a size container (see
+// hooks/useSizeAttributes.ts), so container units cannot say it. The observer
+// starts in a layout effect, so the first frame is drawn with the width set.
 function useOverflowEdges(ref: React.RefObject<HTMLDivElement | null>): void {
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const scroller = ref.current
     if (!scroller) return
     const measure = () => {
@@ -498,7 +505,12 @@ function useOverflowEdges(ref: React.RefObject<HTMLDivElement | null>): void {
     scroller.addEventListener('scroll', measure, { passive: true })
     // A streaming table grows a row at a time, and the pane can be resized
     // under a finished one; either can change which edges hide columns.
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    const resized = (entries: readonly ResizeObserverEntry[]) => {
+      const box = entries.find((entry) => entry.target === scroller)?.contentRect
+      if (box) scroller.style.setProperty('--markdown-table-width', `${box.width}px`)
+      measure()
+    }
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resized) : null
     observer?.observe(scroller)
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
     return () => {
@@ -533,7 +545,7 @@ function MarkdownTable({
   useOverflowEdges(scroller)
   return (
     <div className={blockClassName}>
-      <div ref={scroller} className="markdown-table-scroll @container overflow-x-auto">
+      <div ref={scroller} className="markdown-table-scroll overflow-x-auto contain-inline-size">
         <table className={tableClassName}>{children}</table>
       </div>
       {node ? (

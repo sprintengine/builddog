@@ -68,6 +68,7 @@ import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
 import { machineRouteOfPath } from '../../../../shared/machine-spelling'
 import { isMachinePath } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 
 /**
  * Whether this computer's file manager can show a worktree: a folder on an
@@ -300,6 +301,7 @@ export function WorktreesSettingsTab({
     [inventory, workspaces, now],
   )
   const totals = useMemo(() => worktreeTotals(projects), [projects])
+  const overviewSized = useSizeAttributes<HTMLDivElement>(OVERVIEW_SIZES)
   const rowsByKey = useMemo(() => {
     const map = new Map<string, WorktreeRow>()
     for (const project of projects) for (const row of [...project.poolRows, ...project.otherRows]) map.set(row.key, row)
@@ -622,54 +624,53 @@ export function WorktreesSettingsTab({
       <SettingCard className="mb-6 px-4 py-4">
         {/* Reflows with the page's own width, not the window's: five across only where
             every label fits on its line. */}
-        <div className="@container">
-          <div
-            className="grid grid-cols-2 gap-4 @[480px]:grid-cols-3 @[720px]:grid-cols-5"
-            aria-label={appCopy.settings.worktreesSettingsTab.overview}
-          >
-            <Stat
-              label={appCopy.settings.worktreesSettingsTab.worktrees}
-              value={String(totals.count)}
-              sub={`in ${projects.length} project${projects.length === 1 ? '' : 's'}`}
-            />
-            <Stat
-              label={appCopy.settings.worktreesSettingsTab.inUse}
-              swatch={USAGE_SEGMENTS[0].color}
-              value={String(totals.inUse)}
-              sub={
-                totals.chats
-                  ? `by ${totals.chats} chat${totals.chats === 1 ? '' : 's'}`
-                  : totals.inUse
-                    ? appCopy.settings.worktreesSettingsTab.byChatsAndAgents
-                    : appCopy.settings.worktreesSettingsTab.noneRightNow
-              }
-            />
-            <Stat
-              label={appCopy.settings.worktreesSettingsTab.readyToReuse}
-              swatch={USAGE_SEGMENTS[1].color}
-              value={String(totals.ready)}
-              sub={appCopy.settings.worktreesSettingsTab.keptForReuse}
-            />
-            <Stat
-              label={appCopy.settings.worktreesSettingsTab.holdingWork}
-              swatch={USAGE_SEGMENTS[2].color}
-              value={String(totals.held)}
-              sub={
-                totals.held
-                  ? appCopy.settings.worktreesSettingsTab.needsYou
-                  : appCopy.settings.worktreesSettingsTab.nothingWaiting
-              }
-            />
-            <Stat
-              label={appCopy.settings.worktreesSettingsTab.onDisk}
-              value={totals.bytes.all ? formatBytes(totals.bytes.all) : '—'}
-              sub={
-                settings.diskLimitGb !== null
-                  ? appCopy.settings.worktreesSettingsTab.poolLimitGb(settings.diskLimitGb)
-                  : appCopy.settings.worktreesSettingsTab.noPoolLimit
-              }
-            />
-          </div>
+        <div
+          ref={overviewSized}
+          className="grid grid-cols-2 gap-4 contain-inline-size data-[columns=3]:grid-cols-3 data-[columns=5]:grid-cols-5"
+          aria-label={appCopy.settings.worktreesSettingsTab.overview}
+        >
+          <Stat
+            label={appCopy.settings.worktreesSettingsTab.worktrees}
+            value={String(totals.count)}
+            sub={`in ${projects.length} project${projects.length === 1 ? '' : 's'}`}
+          />
+          <Stat
+            label={appCopy.settings.worktreesSettingsTab.inUse}
+            swatch={USAGE_SEGMENTS[0].color}
+            value={String(totals.inUse)}
+            sub={
+              totals.chats
+                ? `by ${totals.chats} chat${totals.chats === 1 ? '' : 's'}`
+                : totals.inUse
+                  ? appCopy.settings.worktreesSettingsTab.byChatsAndAgents
+                  : appCopy.settings.worktreesSettingsTab.noneRightNow
+            }
+          />
+          <Stat
+            label={appCopy.settings.worktreesSettingsTab.readyToReuse}
+            swatch={USAGE_SEGMENTS[1].color}
+            value={String(totals.ready)}
+            sub={appCopy.settings.worktreesSettingsTab.keptForReuse}
+          />
+          <Stat
+            label={appCopy.settings.worktreesSettingsTab.holdingWork}
+            swatch={USAGE_SEGMENTS[2].color}
+            value={String(totals.held)}
+            sub={
+              totals.held
+                ? appCopy.settings.worktreesSettingsTab.needsYou
+                : appCopy.settings.worktreesSettingsTab.nothingWaiting
+            }
+          />
+          <Stat
+            label={appCopy.settings.worktreesSettingsTab.onDisk}
+            value={totals.bytes.all ? formatBytes(totals.bytes.all) : '—'}
+            sub={
+              settings.diskLimitGb !== null
+                ? appCopy.settings.worktreesSettingsTab.poolLimitGb(settings.diskLimitGb)
+                : appCopy.settings.worktreesSettingsTab.noPoolLimit
+            }
+          />
         </div>
         <div
           className="mt-4 flex h-2 overflow-hidden rounded-full bg-[color:var(--bg-well)]"
@@ -917,6 +918,12 @@ function Swatch({ color }: { color: string }) {
       style={{ backgroundColor: color }}
     />
   )
+}
+
+// The overview's columns, from its own width: two, three from 480px, and five
+// from 720px.
+const OVERVIEW_SIZES: SizeAttributes = {
+  'data-columns': ({ width }) => (width >= 720 ? '5' : width >= 480 ? '3' : '2'),
 }
 
 function Stat({ label, value, sub, swatch }: { label: string; value: string; sub: string; swatch?: string }) {

@@ -41,6 +41,8 @@ export type CommandAvailability =
   | 'gitPanelActive'
   // The chat in front has a shell on the machine that runs it, to stop.
   | 'terminalActive'
+  // A Settle or a Snooze from this window can still be undone (sidebar/chatUndo.ts).
+  | 'undoAvailable'
   // Dev build or BUILDDOG_DIAGNOSTICS=1: the performance diagnostics panel is
   // an engineering tool, so its command is offered only when diagnostics are on.
   | 'diagnosticsEnabled'

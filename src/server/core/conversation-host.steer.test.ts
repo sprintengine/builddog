@@ -422,50 +422,55 @@ test("a steer the runtime refuses for its caller's limit is refused, never held 
   }
 })
 
-test('steers with pictures are never turned away for the places that sends with pictures take', async () => {
+test('sends with pictures to three chats all reach their chats while two of their turns are still running', async () => {
   const f = await fixture()
   try {
-    f.running()
-    // Each send, the steers among them, is answered when the turn ends.
+    // Three chats in one folder, each with a send of its own.
+    const agents = ['agent', 'agent-2', 'agent-3']
+    for (const agentId of agents.slice(1)) {
+      const started = await f.runtime.startSession({
+        ...f.key,
+        agentId,
+        providerId: f.session.providerId,
+        modelId: f.session.modelId,
+        permissionPreset: 'bypass',
+      })
+      assert.ok(started.ok)
+    }
+    // Each send is answered when its turn ends, which the test decides.
     const releases: Array<() => void> = []
     const send = vi
       .spyOn(f.runtime, 'sendTurn')
       .mockImplementation(
         () => new Promise((resolve) => releases.push(() => resolve({ ok: true, session: f.session }))),
       )
-    const picture = async (index: number) => {
+    const sendWithPicture = async (agentId: string, index: number) => {
       const path = join(f.key.workspaceRoot, `picture-${index}.png`)
       await writeFile(path, 'png-bytes')
-      return f.host.registerUpload!({
+      const uploadId = f.host.registerUpload!({
         deviceId: 'phone',
         workspaceId: f.key.workspaceId,
-        agentId: f.key.agentId,
+        agentId,
         path,
         name: `picture-${index}.png`,
         mediaType: 'image/png',
         bytes: 9,
         dispose: () => undefined,
       })
+      return f.host.command({ ...f.key, agentId }, 'phone', `send-${index}`, {
+        kind: 'send',
+        message: `Look at this, ${index}`,
+        uploadIds: [uploadId],
+      })
     }
-    const first = f.host.command(f.key, 'phone', 'first', {
-      kind: 'send',
-      message: 'Fix the chart',
-      uploadIds: [await picture(0)],
-    })
-    const steers = []
-    for (const index of [1, 2, 3])
-      steers.push(
-        f.host.command(f.key, 'phone', `steer-${index}`, {
-          kind: 'send',
-          message: `And this one, ${index}`,
-          steer: true,
-          uploadIds: [await picture(index)],
-        }),
-      )
-    await vi.waitFor(() => assert.equal(send.mock.calls.filter((call) => call[0].steer).length, 3))
-    assert.deepEqual(f.holds, [], 'none of them is held for the turn to end')
+    // Two turns that started with a picture, both still running.
+    const running = [sendWithPicture('agent', 1), sendWithPicture('agent-2', 2)]
+    await vi.waitFor(() => assert.equal(send.mock.calls.length, 2))
+    // A third, to another chat, is not turned away as busy behind them.
+    const third = sendWithPicture('agent-3', 3)
+    await vi.waitFor(() => assert.equal(send.mock.calls.length, 3, 'the third send reached its chat'))
     for (const release of releases) release()
-    for (const answer of await Promise.all([first, ...steers])) assert.equal(answer.ok, true, answer.message ?? '')
+    for (const answer of await Promise.all([...running, third])) assert.equal(answer.ok, true, answer.message ?? '')
   } finally {
     await f.cleanup()
   }

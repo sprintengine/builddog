@@ -72,10 +72,7 @@ test('effectiveKeybindings', async () => {
     getElectronAccelerator('commandPalette.open', { overrides: { 'commandPalette.open': ['Shift'] }, disabled: {} }),
     null,
   )
-  assert.deepEqual(getEffectiveKeybindings('commandPalette.open', { overrides: {}, disabled: {} }), [
-    'primary+k',
-    'primary+shift+p',
-  ])
+  assert.deepEqual(getEffectiveKeybindings('commandPalette.open', { overrides: {}, disabled: {} }), ['primary+k'])
   // `Shift Shift` moved onto `search.everywhere`, so disabling the gesture leaves
   // ⌘K standing (skills-everywhere, 2026-09-10).
   assert.deepEqual(getEffectiveKeybindings('search.everywhere', { overrides: {}, disabled: {} }), ['shift shift'])

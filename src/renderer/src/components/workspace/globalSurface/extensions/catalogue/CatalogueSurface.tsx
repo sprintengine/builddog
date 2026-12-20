@@ -61,6 +61,7 @@ import { CatalogueViewSwitchContext } from './catalogueViewSwitch'
 import { InstalledStack } from './InstalledStack'
 import { SourceAvatar } from './SourceAvatar'
 import { copy } from '../../../../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../../../../hooks/useSizeAttributes'
 
 const TABS_PREFIX = 'extensions-catalogue'
 
@@ -150,6 +151,7 @@ export function CatalogueSurface<T>({
 }): JSX.Element {
   const back = useSurfaceBackNav()
   const viewSwitch = useContext(CatalogueViewSwitchContext)
+  const sized = useSizeAttributes<HTMLDivElement>(PANEL_SIZES)
   const query = search.query.trim()
   const searching = query !== ''
   // The group a View all opened, as a page of its own. It belongs to the tab
@@ -243,7 +245,7 @@ export function CatalogueSurface<T>({
     renderRow && rowKey ? (
       <ul
         aria-label={section.label}
-        className={`grid gap-x-8 gap-y-1 ${columns === 2 ? 'grid-cols-1 @2xl:grid-cols-2' : 'grid-cols-1'}`}
+        className={`grid gap-x-8 gap-y-1 ${columns === 2 ? 'grid-cols-1 group-data-wide/catalogue:grid-cols-2' : 'grid-cols-1'}`}
       >
         {section.items.slice(start, end).map((item, index) => (
           <li key={rowKey(item)} className="min-w-0">
@@ -407,7 +409,8 @@ export function CatalogueSurface<T>({
               idPrefix={TABS_PREFIX}
               tabId={activeTabId}
               active
-              className="@container min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-6 pt-2"
+              ref={sized}
+              className="group/catalogue min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-6 pt-2 contain-inline-size"
             >
               {head && !openedSection ? <div className="mb-6">{head}</div> : null}
               {notices ? <div className="mb-4 space-y-2">{notices}</div> : null}
@@ -420,6 +423,10 @@ export function CatalogueSurface<T>({
     </GlobalSurfaceShell>
   )
 }
+
+// The panel marks itself wide from 42rem of its own width, where a group's rows
+// take two columns.
+const PANEL_SIZES: SizeAttributes = { 'data-wide': ({ width }) => width >= 672 }
 
 /** Rows a group shows in the gallery before its View all: three to a column. */
 const GALLERY_PREVIEW_ROWS = 6

@@ -559,8 +559,8 @@ test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB
 test('the overview reflows with the page’s width, each label on one line beside its swatch', async () => {
   await render()
   const overview = host.querySelector<HTMLElement>('[aria-label="Overview"]')!
-  expect(overview.parentElement?.className).toContain('@container')
   expect(overview.className).toContain('grid-cols-2')
+  expect(overview.className).toContain('data-[columns=5]:grid-cols-5')
   for (const label of ['Ready to reuse', 'Holding work']) {
     const span = [...overview.querySelectorAll('span')].find((candidate) => candidate.textContent === label)
     expect(span?.className).toContain('truncate')

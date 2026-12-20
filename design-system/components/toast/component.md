@@ -87,7 +87,7 @@ producer that needs a toast to stay says so with `autoDismissMs: false` (the
 app-update steps). (The shipped kit names the danger tone `error`; the class
 here follows the token grammar, `status.danger`.)
 
-**The action row, seven consumers.** Owner ruling 2026-09-04: the CLI-update
+**The action row, eight consumers.** Owner ruling 2026-09-04: the CLI-update
 toast ("Update available: Codex 0.153.3")
 carries `.ds-toast-actions` with **Settings** (ghost) and **Update** (primary),
 and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. It
@@ -195,7 +195,21 @@ settles it for both, and the toast goes by itself on each. A pressed answer
 is busy until the machine replies. Missing it loses nothing: Settings, under
 Agents, shows the same wait on that agent's row with Compare and the same two answers,
 and a dismissed toast is not shown again in that window for the same wait.
-These seven, and error toasts (below), are the only toasts in the system with
+
+**The action row's eighth consumer (2026-12-20): Settle and Snooze from the
+sidebar, the keyboard or the palette.** The toast reports what was done,
+"Settled 3 chats" or "Snoozed 1 chat" (neutral mark), with one **Undo**
+(ghost). Settles in a row are one toast that counts them, and so are snoozes
+in a row. Each new one shows the toast afresh, so it stays five seconds after
+the latest. Undo, or ⌘Z while focus is not in a text field, puts every chat in
+the toast back through that chat's own machine, and takes the toast down. A
+later change to one of the chats by hand, such as waking it, takes that chat
+out of the count. Like the stash's Undo, nothing rides the timer: every
+settled chat is one Un-settle away in Settled chats, and every snoozed chat
+one Wake away on its row, so a toast that times out unpressed loses nothing.
+It is a toast and not a notice in the sidebar, because a transient
+confirmation is a toast's job and the inline notice has no tone for one.
+These eight, and error toasts (below), are the only toasts in the system with
 buttons.
 
 **Error toasts (owner ruling 2026-11-29).** Every error toast carries

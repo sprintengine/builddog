@@ -1210,7 +1210,6 @@ export function createConversationGatewayHost(
     string,
     { commandId: string; deviceId: string; promise: Promise<ConversationGatewayCommandResult> }
   >()
-  let imageSends = 0
   const sessionFor = (key: ConversationKey) => {
     const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
     return listed.ok
@@ -2494,22 +2493,8 @@ export function createConversationGatewayHost(
               retryAfterMs: SEND_BUSY_RETRY_MS,
               message: copy.server.core.conversationHost.aConversationSendIsAlready,
             })
-      // A send with pictures holds one of the two places until its turn ends.
-      // A steer is answered only when the turn that it joins ends, so it is
-      // not counted: counted, a third picture in one turn, or one in a chat
-      // while two others run with pictures, would be queued, not steered.
-      const hasImages = !beside && Boolean(command.uploadIds?.length || carried?.images.length)
-      if (hasImages && imageSends >= 2)
-        return Promise.resolve({
-          ok: false,
-          code: 'busy',
-          retryAfterMs: SEND_BUSY_RETRY_MS,
-          message: copy.server.core.conversationHost.imageSendsAreBusyPlease,
-        })
-      if (hasImages) imageSends++
       const promise = execute().finally(() => {
         if (sending.get(id)?.promise === promise) sending.delete(id)
-        if (hasImages) imageSends--
       })
       if (!beside) sending.set(id, { commandId, deviceId, promise })
       return promise

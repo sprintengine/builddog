@@ -248,6 +248,14 @@ keeps its own last pick in settings that a phone cannot read, so the phone keeps
 and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
 (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
 
+**Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
+rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
+every chat (`WorkspaceSidebar.tsx`), and the command is `chat.undo` (`src/renderer/src/commands/commandRegistry.ts`). An
+undo goes back through the chat's own server by the row's own calls, and a newer change asked of the chat
+(`onChatAsked` in `src/renderer/src/studio/pendingChatChanges.ts`) cancels it. The phone's own Undo toast is in
+`mobile/src/features/conversations/ChatsContext.tsx`. Tests:
+`src/renderer/src/components/workspace/sidebar/chatUndo.test.ts`.
+
 **Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
 the first message and then by a model when model-written titles are on, in the process that runs the chat
 (`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its

@@ -340,6 +340,8 @@ export const en = {
       stashPromptOrOpenStashed: 'Stash prompt, or open stashed prompts',
       goToNextChatThat: 'Go to next chat that needs you',
       settleChatOrBringIt: 'Settle chat, or bring it back',
+      undoSettleOrSnooze: 'Undo settle or snooze',
+      starOrUnstarChat: 'Star or unstar chat',
       regenerateChatTitle: 'Regenerate chat title',
       newConversation: 'New conversation',
       newTerminalAgent: 'New terminal agent',
@@ -371,6 +373,8 @@ export const en = {
       goForwardRecentWorkspace: 'Go forward (recent workspace)',
       switchToWorkspace: (workspaceNumber: unknown) => `Switch to workspace ${workspaceNumber}`,
       toggleSidebar: 'Toggle sidebar',
+      focusNextArea: 'Focus next area',
+      focusPreviousArea: 'Focus previous area',
       nextTab: 'Next tab',
       previousTab: 'Previous tab',
       closeLayoutTab: 'Close layout tab',
@@ -7486,6 +7490,10 @@ export const en = {
           'This copy of BuildDog is older than this window and cannot fork a chat. Update it, then try again.',
         thisWindowLostItsConnection:
           'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.',
+        theChatStayedBusy: (seconds: number) =>
+          `The chat was still busy after ${seconds} seconds of trying, so the message was not sent.`,
+        couldNotReachToSend: (seconds: number) =>
+          `This window could not reach the machine that runs this chat for ${seconds} seconds, so the message was not sent.`,
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
       subagentChatHost: {
@@ -15927,7 +15935,6 @@ export const en = {
         thePictureIsNoLonger: (name: unknown) => `The picture ${name} is no longer on this machine.`,
         aFileThisMessageCarried: 'A file this message carried is no longer on this machine as it was.',
         aConversationSendIsAlready: 'A conversation send is already in progress.',
-        imageSendsAreBusyPlease: 'Image sends are busy. Please retry shortly.',
         thisChatHasNoAgent2: 'This chat has no agent running. Your next message starts one.',
         reasoningEffortAppliesFromThe: 'Reasoning effort applies from the next turn.',
         soItIsQueuedAnd: (replace: unknown) => `${replace}, so it is queued and goes when this turn ends.`,
@@ -19351,6 +19358,13 @@ export const en = {
         snooze2: (chats: unknown) => `Snooze ${chats}`,
         hideUntilASetTime: 'Hide until a set time; skips busy chats',
         snoozeUntil: (toLowerCase: unknown, whenLabel: unknown) => `Snooze until ${toLowerCase}, ${whenLabel}`,
+      },
+      // src/renderer/src/components/workspace/sidebar/chatUndo.ts
+      chatUndo: {
+        settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
+        snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
+        undo: 'Undo',
+        wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },
       // src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx
       chatListGroupingMenu: {
