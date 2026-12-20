@@ -98,11 +98,13 @@ export type PaneReach = {
   /**
    * Its terminals, on the machine the chat runs on. A chat of this computer's
    * opens a pty here, on the host it runs on (a WSL distribution's through
-   * `wsl.exe`, picked by its route). A paired desktop's chat opens one on
-   * that desktop, through its own server (`server`), in the chat's folder
-   * there. Null where no terminal of the chat's can be opened yet: an SSH
-   * machine's BuildDog server carries no terminals, and neither does a
-   * machine that a paired desktop carries this window to.
+   * `wsl.exe`, picked by its route). A paired desktop's chat, or an SSH
+   * machine's, opens one on that machine, through its own server (`server`),
+   * in the chat's folder there. An SSH machine's server runs them with the
+   * terminal module that its install put beside it, and says so to this
+   * window; one without that module refuses them in words. Null where no
+   * terminal of the chat's can be opened yet: a machine that a paired desktop
+   * carries this window to.
    */
   terminal: PaneTerminalReach | null
 }
@@ -144,8 +146,8 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): Pan
   const route = parseEnvironmentRoute(chat.environment.route)
   const machine = chat.environment.name
   if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: a distribution's terminal runs through wsl.exe here
-  if (route?.kind === 'ssh') return { machine, files: true, terminal: null } // chat-locality-allow: an SSH machine's server carries no terminals
   const server = { target: chat.environment, chatId: chat.chatId }
+  if (route?.kind === 'ssh') return { machine, files: true, terminal: { server } } // chat-locality-allow: an SSH machine's own server runs its chats' terminals
   if (route?.kind === 'tailnet') return { machine, files: false, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals
   return { machine, files: false, terminal: null }
 }
