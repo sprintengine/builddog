@@ -18,6 +18,7 @@ import { bringBackPaneTab, showPanePopOut } from './popout/panePopOutHost'
 import { useRecordingTabIds } from './browser/recordingTabs'
 import { useAgentPresentTabIds } from './agentPresence'
 import { createPairedDiffSource } from '../../auxWindows/diffViewerSource'
+import { useChatTurnReader } from '../../auxWindows/useChatTurnReader'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { ExtensionSurfaceMount } from '../../extensions/ExtensionSurfaceMount'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
@@ -254,6 +255,8 @@ function PaneDiffTab({
   const lastActiveAgentId = useWorkspaceStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.lastActiveAgentId ?? null,
   )
+  // The chat's turns, which the filter offers beside the branch's steps.
+  const chatTurns = useChatTurnReader(workspaceId, repoRoot)
   const asked = tab.diff?.changelistId ?? null
   const wantsDefault = !asked && !tab.diff?.focusPath && Boolean(lastActiveAgentId)
   // Read only when a default is actually in question. An addressed Diff tab
@@ -355,6 +358,7 @@ function PaneDiffTab({
       revealKey={tab.diff?.reveal?.key ?? null}
       keptStep={keptStep}
       onKeepStep={keepStep}
+      chatTurns={chatTurns}
       tourHost={tourHost}
       onTourOfferTaken={takeOffer}
       onTourCurrentChange={keepCurrent}

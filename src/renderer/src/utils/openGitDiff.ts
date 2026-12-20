@@ -1,6 +1,6 @@
 import { openDiffTab } from '../components/workspace/pane/popout/panePopOutHost'
 import type { EditorRange } from '../../../shared/editor-reveal'
-import type { BranchStepSelection } from '../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../shared/workspace'
 
 export type OpenGitDiffInput = {
   /** The workspace the row was activated in: the pane the diff docks into. */
@@ -23,14 +23,14 @@ export type OpenGitDiffInput = {
    */
   changelistId?: string
   /**
-   * An agent's reveal (editor.open_diff): the files to narrow to, the branch
-   * step and the lines to land on. `takeFocus: false` never takes the keyboard
+   * An agent's reveal (editor.open_diff) or a turn's changes card: the files
+   * to narrow to, the branch step or the chat's turn, and the lines to land on. `takeFocus: false` never takes the keyboard
    * or raises the window; `background` only writes the tab, opening no window.
    */
   reveal?: {
     key: string
     paths?: string[]
-    step?: BranchStepSelection
+    step?: DiffScopeSelection
     range?: EditorRange
     side?: 'modified' | 'original'
   }

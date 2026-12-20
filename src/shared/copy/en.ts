@@ -97,6 +97,17 @@ export const en = {
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
     },
+    // src/renderer/src/components/auxWindows/turnScopes.ts
+    turnScopes: {
+      thisConversation: 'This conversation',
+      latestTurn: 'Latest turn',
+      turn: 'Turn',
+      turnNumber: (turnSeq: number) => `Turn ${turnSeq}`,
+      beforeTurn: (turnSeq: number) => `Before turn ${turnSeq}`,
+      afterTurn: (turnSeq: number) => `After turn ${turnSeq}`,
+      turns: 'Turns',
+      turnsAndCommits: 'Turns and commits',
+    },
     // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
     setupCompareWindow: {
       title: (runtime: string, machine: string) => `${runtime}: this machine and ${machine}`,

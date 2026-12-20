@@ -9,6 +9,7 @@ import { environmentRefusal, pairedTarget, withEnvironmentStudio } from '../../s
 import { environmentConversationTransport } from '../panels/agentChat/environmentChat'
 import { isWindowVisible, onWindowVisibilityChange, type WindowActivity } from '../../utils/windowActivity'
 import { copy } from '../../../../shared/copy'
+import type { TurnCheckpointReader } from './turnScopes'
 
 // Where a diff viewer reads a checkout that is not on this computer: a chat on
 // a paired machine, whose machine reads its checkout as its own Diff tab does
@@ -37,6 +38,19 @@ export type DiffViewerSource = {
   stepDiff(selection: BranchStepSelection): Promise<BranchStepDiff>
   /** One file's two sides, by its path as the step lists it. Throws with the machine's words when it cannot. */
   file(selection: BranchStepSelection, path: string): Promise<ConversationChangedFileSides>
+  /** The chat's turns, read from its checkpoints on that machine. */
+  turns?: TurnCheckpointReader
+}
+
+/** A machine's answer as a checkpoint read says it: what it sent, or why it could not. */
+async function answer<T extends object>(
+  work: () => Promise<T>,
+): Promise<({ ok: true } & T) | { ok: false; message: string }> {
+  try {
+    return { ok: true, ...(await work()) }
+  } catch (failure) {
+    return { ok: false, message: failure instanceof Error ? failure.message : String(failure) }
+  }
 }
 
 /** What the files of a paired machine's chat are kept under here: the chat, as no folder of this disk names it. */
@@ -136,6 +150,22 @@ export function createPairedDiffSource(input: {
     async file(selection, path) {
       const sides = await ask((client) => client.request('conversation.changedFile', { key: chat, selection, path }))
       return { original: sides.original, modified: sides.modified }
+    },
+    // A machine too old to know the conversation's diff refuses it, and the
+    // chat then offers no turns.
+    turns: {
+      conversation: (path) =>
+        answer(() =>
+          ask((client) =>
+            client.request('conversation.conversationDiff', { key: chat, ...(path === undefined ? {} : { path }) }),
+          ),
+        ),
+      turn: (turnSeq, path) =>
+        answer(() =>
+          ask((client) =>
+            client.request('conversation.turnDiff', { key: chat, turnSeq, ...(path === undefined ? {} : { path }) }),
+          ),
+        ),
     },
   }
 }

@@ -66,7 +66,9 @@ import { openFileSurface } from '../../utils/openFileSurface'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { revealEditorRange } from '../../utils/agentEditorReveal'
 import type { EditorRange } from '../../../../shared/editor-reveal'
-import type { BranchStepSelection, GitFileStatus } from '../../../../shared/electron-api'
+import type { GitFileStatus } from '../../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../../shared/workspace'
+import type { TurnCheckpointReader } from './turnScopes'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { writeAuxWindowSetting } from './auxSettingsWrite'
 import { getGitEntry } from '../../hooks/useGitStatus'
@@ -156,14 +158,16 @@ type Props = {
   /** The lines of `focusPath` to land on and briefly highlight, on `focusSide`. */
   focusRange?: EditorRange | null
   focusSide?: 'modified' | 'original'
-  /** The branch step to open on (pane only); applied again whenever `revealKey` changes. */
-  focusStep?: BranchStepSelection | null
+  /** The branch step or the chat's turn to open on (pane only); applied again whenever `revealKey` changes. */
+  focusStep?: DiffScopeSelection | null
   /** Changes with every agent reveal, so the same range or filter can be shown twice. */
   revealKey?: string | null
   /** The step an earlier mount had open, as the host keeps it (pane only). */
-  keptStep?: { step: BranchStepSelection; afterReveal: string | null } | null
+  keptStep?: { step: DiffScopeSelection; afterReveal: string | null } | null
   /** The step open now changed; the host keeps it for the next mount. */
-  onKeepStep?: (kept: { step: BranchStepSelection; afterReveal: string | null }) => void
+  onKeepStep?: (kept: { step: DiffScopeSelection; afterReveal: string | null }) => void
+  /** The chat that this checkout's diff belongs to, whose turns the filter offers (pane only). */
+  chatTurns?: TurnCheckpointReader | null
   /**
    * The diff tours this viewer holds, as its host keeps them across a remount:
    * the tour it had open (and whether it was playing), and a tour an agent has
@@ -412,7 +416,7 @@ export function DiffBody({
 /** What the viewer takes from its host, whatever its source is. */
 type HostProps = Omit<
   Props,
-  'repoRoot' | 'changelistId' | 'branchSteps' | 'focusStep' | 'keptStep' | 'onKeepStep' | 'source'
+  'repoRoot' | 'changelistId' | 'branchSteps' | 'focusStep' | 'keptStep' | 'onKeepStep' | 'source' | 'chatTurns'
 >
 
 /**
@@ -428,13 +432,14 @@ export function DiffViewer({
   keptStep = null,
   onKeepStep,
   source = null,
+  chatTurns = null,
   ...host
 }: Props) {
   const steps = { branchSteps, focusStep, revealKey: host.revealKey ?? null, keptStep, onKeepStep }
   return source ? (
     <PairedDiffViewer paired={source} steps={steps} host={host} />
   ) : (
-    <GitDiffViewer input={{ repoRoot, changelistId, ...steps }} host={host} />
+    <GitDiffViewer input={{ repoRoot, changelistId, turns: chatTurns, ...steps }} host={host} />
   )
 }
 

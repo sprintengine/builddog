@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import type { BranchStepSelection } from '../../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../../shared/workspace'
 import { normalizeChangelistPath, pathsOfChangelist, type Changelist } from '../../../../shared/git/changelists'
 import { hunkToggleScope, type GitHunkView } from '../../../../shared/git/hunks'
 import { useChangelists } from '../../hooks/useChangelists'
@@ -14,6 +14,8 @@ import { buildDiffFileList, type DiffFileItem } from './diffFileList'
 import { diffSideNames } from './diffToolbarModel'
 import { isTourItem } from './tours/tourModel'
 import { useBranchSteps } from './useBranchSteps'
+import { isTurnItem, readTurnSides, turnSideNames, type TurnCheckpointReader } from './turnScopes'
+import { useTurnScopes } from './useTurnScopes'
 
 // A git checkout on this computer as a diff source: its working tree as `git
 // status` lists it, or, with steps, the branch's commits and the uncommitted
@@ -29,11 +31,13 @@ export type GitDiffSourceInput = {
   changelistId: string | null
   /** Step through the branch's commits in place of the working tree. */
   branchSteps: boolean
-  /** The step to open on, applied again whenever `revealKey` changes. */
-  focusStep: BranchStepSelection | null
+  /** The step or the chat's turn to open on, applied again whenever `revealKey` changes. */
+  focusStep: DiffScopeSelection | null
   revealKey: string | null
-  keptStep: { step: BranchStepSelection; afterReveal: string | null } | null
-  onKeepStep?: (kept: { step: BranchStepSelection; afterReveal: string | null }) => void
+  keptStep: { step: DiffScopeSelection; afterReveal: string | null } | null
+  onKeepStep?: (kept: { step: DiffScopeSelection; afterReveal: string | null }) => void
+  /** The chat that this checkout's changes belong to, whose turns are offered as scopes; none for no chat. */
+  turns?: TurnCheckpointReader | null
   /** The workspace the diff belongs to, which tours and "Show in the app" need. */
   workspaceId: string | null
   /** What "Show in the app" opens on when the viewer has no file to name. */
@@ -53,6 +57,7 @@ export function useGitDiffSource(input: GitDiffSourceInput): DiffSource {
     workspaceId,
     focusPath,
     focusKind,
+    turns: turnReader = null,
   } = input
   const { status, directoryStatus, refresh: refreshGitStatus, repoState, repoRoot: gitRoot } = useGitStatus(repoRoot)
   // Ticks once per completed status read of this repository: the cue that the
@@ -150,7 +155,22 @@ export function useGitDiffSource(input: GitDiffSourceInput): DiffSource {
   // the filter can empty honestly.
   const branchShowsWorktree = unfilteredBranchItems.some((item) => item.modifiedRev === 'worktree')
 
-  const read = useCallback((file: DiffFileItem) => readGitSides(repoRoot, file), [repoRoot])
+  // The chat's turns, when the diff belongs to one. A turn that was asked for
+  // goes back to Uncommitted when the chat has no such turn, or when the diff
+  // belongs to no chat.
+  const chatTurns = useTurnScopes(turnReader, gitRoot ?? repoRoot, treeRevision, branchSteps ? steps.turn : null)
+  const { turn: chosenTurn, select: selectStep } = steps
+  const turnsGone = chosenTurn !== null && (!turnReader || chatTurns.gone)
+  useEffect(() => {
+    if (turnsGone) selectStep(UNCOMMITTED_STEP)
+  }, [turnsGone, selectStep])
+  const showsTurn = branchSteps && chosenTurn !== null && !turnsGone
+
+  const read = useCallback(
+    (file: DiffFileItem) =>
+      isTurnItem(file) && turnReader ? readTurnSides(turnReader, file) : readGitSides(repoRoot, file),
+    [repoRoot, turnReader],
+  )
   const probe = useCallback((file: DiffFileItem) => probeDiffItem(repoRoot, file), [repoRoot])
   const setFile = useCallback(
     (file: DiffFileItem, action: IncludeAction) =>
@@ -186,12 +206,15 @@ export function useGitDiffSource(input: GitDiffSourceInput): DiffSource {
     root: gitRoot ?? repoRoot,
     state: repoState,
     failure: null,
-    files: branchSteps ? branchItems : workingItems,
+    files: showsTurn ? chatTurns.files : branchSteps ? branchItems : workingItems,
     revision: treeRevision,
     read,
-    sides: diffSideNames,
+    sides: sideNames,
     scopes: branchSteps
-      ? branchStepScopes(steps, focusStep && revealKey ? focusStep : UNCOMMITTED_STEP, branchShowsWorktree)
+      ? branchStepScopes(steps, focusStep && revealKey ? focusStep : UNCOMMITTED_STEP, branchShowsWorktree, {
+          list: chatTurns.turns,
+          loading: chatTurns.loading,
+        })
       : undefined,
     changelists: filtering
       ? { lists: changelists, list: filterList, pending: filterPending, missing: filterMissing, choose: chooseFilter }
@@ -327,6 +350,11 @@ export async function readGitSides(repoRoot: string, item: DiffFileItem): Promis
   return { state: 'ready', original: index.content, modified: worktree.content }
 }
 
+/** The names over a file's two sides: a turn's before and after, or git's own. */
+function sideNames(item: DiffFileItem): { base: string; current: string } {
+  return isTurnItem(item) ? turnSideNames(item) : diffSideNames(item)
+}
+
 /**
  * A cheap answer to "may this file's diff have changed?", for the viewed
  * marks: its size and time on disk, and for a staged diff the index's too,
@@ -335,6 +363,8 @@ export async function readGitSides(repoRoot: string, item: DiffFileItem): Promis
  * which reads the file again.
  */
 async function probeDiffItem(repoRoot: string, item: DiffFileItem): Promise<string | null> {
+  // A turn's sides never change; the conversation's change when a turn is added to it.
+  if (isTurnItem(item)) return item.span.kind === 'turn' ? 'revisions' : `turns:${item.span.last}`
   const branch = item.kind === 'branch' ? (item as BranchDiffItem) : null
   if (branch && branch.modifiedRev !== 'worktree') return 'revisions'
   const stamp = async (path: string) => {

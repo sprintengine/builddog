@@ -3,13 +3,14 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../../shared/workspace'
 import { useBranchSteps } from './useBranchSteps'
 
 // A pane's Diff tab unmounts its viewer while another tab is shown. The step
 // the strip had open comes back with it, and an agent's request the person had
 // moved on from is not applied again.
 
-type Kept = { step: BranchStepSelection; afterReveal: string | null }
+type Kept = { step: DiffScopeSelection; afterReveal: string | null }
 
 const SNAPSHOT: BranchStepsSnapshot = {
   branch: 'feat',
