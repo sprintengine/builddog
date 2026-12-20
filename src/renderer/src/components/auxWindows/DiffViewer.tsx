@@ -692,25 +692,35 @@ export function DiffSourceViewer({
   // A retarget after the first snapshot — the pane's Git tab activating another
   // row while the viewer is mounted — moves the cursor without a remount:
   // remounting disposes Monaco's models under the diff widget mid-reset.
-  const focusKeyRef = useRef(`${focusPath ?? ''}::${focusKind ?? ''}`)
+  //
+  // `focusKeyRef` is the request that has been dealt with. A request that
+  // comes with another scope, such as a turn's card opened over Uncommitted,
+  // arrives before that scope's files do. So a request is dealt with only once
+  // a list that has settled holds its file. Until then it waits, and a file
+  // that the person picks in the meantime sets it aside.
+  const askedFocusKey = `${focusPath ?? ''}::${focusKind ?? ''}`
+  const askedFocusKeyRef = useRef(askedFocusKey)
+  askedFocusKeyRef.current = askedFocusKey
+  const focusKeyRef = useRef(askedFocusKey)
+  const scoped = Boolean(source.scopes)
+  const scopeLoading = Boolean(source.scopes?.loading)
   useEffect(() => {
-    const focusKey = `${focusPath ?? ''}::${focusKind ?? ''}`
-    if (focusKeyRef.current === focusKey) return
-    focusKeyRef.current = focusKey
-    if (!initializedRef.current || items.length === 0) return
+    if (focusKeyRef.current === askedFocusKey) return
+    if (!initializedRef.current || items.length === 0 || scopeLoading) return
     const index = findDiffFocusIndex(items, focusPath, focusKind)
-    if (index < 0) return
     // findDiffFocusIndex falls back to 0 when nothing matches. In the working
     // tree that is harmless — the list IS the status — but a commit step holds
     // only its own files, so a Git-panel row for a file this step never touched
     // would silently move the cursor to an unrelated one. Stay put instead.
-    if (source.scopes && focusPath && items[index]?.path !== focusPath) return
+    if (scoped && focusPath && items[index]?.path !== focusPath) return
+    focusKeyRef.current = askedFocusKey
+    if (index < 0) return
     hunkIndexRef.current = 0
     pendingEdgeRef.current = null
     currentPathKeyRef.current = keyFor(items[index])
     currentPathRef.current = items[index]?.path ?? null
     setCurrentIndex(index)
-  }, [focusPath, focusKind, items])
+  }, [askedFocusKey, focusPath, focusKind, items, scoped, scopeLoading])
 
   // One token for every read in flight, target change and live re-read alike:
   // whoever started last is the only one allowed to land.
@@ -1003,6 +1013,7 @@ export function DiffSourceViewer({
         return
       }
       // Cross into another file; the edge resolves once its diff recomputes.
+      focusKeyRef.current = askedFocusKeyRef.current
       pendingEdgeRef.current = move.edge
       hunkIndexRef.current = 0
       currentPathKeyRef.current = keyFor(items[move.fileIndex])
@@ -1019,6 +1030,7 @@ export function DiffSourceViewer({
   const goToFileIndex = useCallback(
     (fileIndex: number) => {
       if (fileIndex < 0 || fileIndex >= items.length || fileIndex === currentIndex) return
+      focusKeyRef.current = askedFocusKeyRef.current
       pendingEdgeRef.current = 'first'
       hunkIndexRef.current = 0
       currentPathKeyRef.current = keyFor(items[fileIndex])
@@ -1223,6 +1235,7 @@ export function DiffSourceViewer({
     (index: number) => {
       const item = items[index]
       if (!item) return
+      focusKeyRef.current = askedFocusKeyRef.current
       pendingEdgeRef.current = null
       hunkIndexRef.current = 0
       currentPathKeyRef.current = keyFor(item)

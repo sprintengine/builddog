@@ -188,10 +188,22 @@ export type AgentSyncTaken = {
  */
 export type AgentSyncCompare = {
   files: Array<{ path: string; mine: string | null; theirs: string | null; notText?: true }>
+  /** The checksum of the other machine's setup that was compared, which an answer that takes it names. */
+  theirs?: string
 }
 
 /** The person's answer for a setup that waits on them with one paired machine: keep this machine's, or take the other's. */
-export type AgentSyncSettle = { item: string; machineName: string; keep: 'mine' | 'theirs' }
+export type AgentSyncSettle = {
+  item: string
+  machineName: string
+  keep: 'mine' | 'theirs'
+  /**
+   * The checksum of the other machine's setup as the person compared it
+   * (`AgentSyncCompare.theirs`). Taking that setup is refused when it has
+   * changed since, so that what is taken is what the person saw.
+   */
+  compared?: string
+}
 
 /** An instructions file's text and the version it is, for an older machine. */
 export type AgentSyncSide = { text: string; version: AgentSyncVersion }

@@ -582,7 +582,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   /** What takes from one machine changed here, and whether any kept what it replaced. */
-  type Taken = { files: TakenFile[]; kept: boolean }
+  /** What a take wrote. `changed` says that the other machine's setup was not the one that the person compared. */
+  type Taken = { files: TakenFile[]; kept: boolean; changed?: true }
 
   function noteTaken(taken: Map<string, Taken>, offer: Offer, take: Taken): void {
     if (take.files.length === 0) return
@@ -624,6 +625,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     offer: Offer,
     /** Whether this machine still takes the other's version over its own; an update, unless the person said. */
     wants: (local: AgentSyncVersion | null, theirs: AgentSyncVersion) => boolean = takesOver,
+    /** The checksum of the setup that the person compared; another one is not taken. */
+    compared?: string,
   ): Promise<Taken> {
     const none: Taken = { files: [], kept: false }
     const wanted = await serial(async () => {
@@ -641,6 +644,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       return none
     }
     const arrived = read.setup
+    if (compared !== undefined && arrived.version.checksum !== compared) return { ...none, changed: true }
 
     return serial(async (): Promise<Taken> => {
       const root = rootOf(entry)
@@ -794,7 +798,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const text = (here === null || hereText !== null) && (there === null || thereText !== null)
       files.push(text ? { path, mine: hereText, theirs: thereText } : { path, mine: null, theirs: null, notText: true })
     }
-    return { ok: true, value: { files } }
+    return { ok: true, value: { files, theirs: theirs.version.checksum } }
   }
 
   async function settle(input: AgentSyncSettle): Promise<AgentSyncResult<AgentSyncState, 'not_found'>> {
@@ -812,7 +816,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     } else {
       problems.delete(entry.item)
       // The person just chose this, so nothing is said about the files that it changed: only the log has them.
-      const taken = await takeSetup(entry, offer, waitsFor(entry.item))
+      const taken = await takeSetup(entry, offer, waitsFor(entry.item), input.compared)
+      if (taken.changed) return refuse('unavailable', words.changedSinceCompared(offer.machineName))
       if (taken.files.length > 0)
         options.log?.(`Took ${taken.files.map((file) => file.name).join(', ')} from ${offer.machineName}.`)
       const problem = problems.get(entry.item)

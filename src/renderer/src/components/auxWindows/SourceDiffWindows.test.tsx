@@ -47,7 +47,10 @@ vi.mock('../../studio/environmentStudio', async (original) => ({
         const version = (asked.sync as ReturnType<typeof syncState>).items[0]!.version.n
         return peer.same || version === 2
           ? { files: [] }
-          : { files: [{ path: 'CLAUDE.md', mine: `mine ${asked.compares}\n`, theirs: 'theirs\n' }] }
+          : {
+              files: [{ path: 'CLAUDE.md', mine: `mine ${asked.compares}\n`, theirs: 'theirs\n' }],
+              theirs: 'checksum-b',
+            }
       },
     }),
     release: () => undefined,
@@ -165,7 +168,9 @@ test('an answer takes the two buttons away at once, and both sides are read agai
   expect(asked.compares).toBe(1)
   await act(async () => button(copy.auxWindows.diffViewer.acceptLeft)!.click())
   await settle()
-  expect(asked.settled).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'mine' }])
+  expect(asked.settled).toEqual([
+    { item: 'setup:claude-code', machineName: 'build-box', keep: 'mine', compared: 'checksum-b' },
+  ])
   // The answer is recorded here, and the other machine takes it when it next asks. Until then the
   // diff stays as it was, with no answer left to give.
   expect(asked.compares).toBe(1)
@@ -187,7 +192,9 @@ test('Accept Right takes the other machine’s setup, and both sides are read ag
   await settle()
   await act(async () => button(copy.auxWindows.diffViewer.acceptRight)!.click())
   await settle()
-  expect(asked.settled).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'theirs' }])
+  expect(asked.settled).toEqual([
+    { item: 'setup:claude-code', machineName: 'build-box', keep: 'theirs', compared: 'checksum-b' },
+  ])
   expect(asked.compares).toBe(2)
   expect(editor()).toBeNull()
   expect(button(copy.auxWindows.diffViewer.acceptRight)).toBeUndefined()

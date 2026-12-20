@@ -354,6 +354,35 @@ test("taking the other machine's setup as the source keeps this machine's own co
     assert.ok(itemOf(await machine.service.state()).peers.every((peer) => peer.same && !peer.waiting))
 })
 
+test("taking the other machine's setup is refused when it changed after the person compared them", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  const shown = await a!.service.compare({ item: SETUP, machineName: 'b' })
+  assert.ok(shown.ok)
+  // The setup on b is edited again while the person still looks at the first one.
+  b!.tick(1000)
+  write(join(b!.claude, 'CLAUDE.md'), 'from b, edited again\n')
+  const refused = await a!.service.settle({
+    item: SETUP,
+    machineName: 'b',
+    keep: 'theirs',
+    compared: shown.value.theirs,
+  })
+  assert.equal(refused.ok, false)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
+  assert.equal(itemOf(await a!.service.state()).peers[0]!.waiting, 'source')
+  // Compared again, the answer takes what is shown now.
+  const again = await a!.service.compare({ item: SETUP, machineName: 'b' })
+  assert.ok(again.ok)
+  assert.equal(again.value.files.find((file) => file.path === 'CLAUDE.md')?.theirs, 'from b, edited again\n')
+  const taken = await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'theirs', compared: again.value.theirs })
+  assert.equal(taken.ok, true)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b, edited again\n')
+})
+
 test('a setup changed on both machines apart is a conflict: nothing changes until the person keeps one side', async () => {
   const { a, b } = machines('a', 'b')
   write(join(a!.claude, 'CLAUDE.md'), 'start\n')
