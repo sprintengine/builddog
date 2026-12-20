@@ -4,9 +4,11 @@
   "description": "builddog.dev: the static site and the Worker that serves its downloads.",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "perf": "lhci autorun"
   },
   "devDependencies": {
+    "@lhci/cli": "0.18.0",
     "wrangler": "4.158.0"
   }
 }
