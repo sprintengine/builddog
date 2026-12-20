@@ -428,9 +428,11 @@ test('steers with pictures are never turned away for the places that sends with 
     f.running()
     // Each send, the steers among them, is answered when the turn ends.
     const releases: Array<() => void> = []
-    const send = vi.spyOn(f.runtime, 'sendTurn').mockImplementation(
-      () => new Promise((resolve) => releases.push(() => resolve({ ok: true, session: f.session }))),
-    )
+    const send = vi
+      .spyOn(f.runtime, 'sendTurn')
+      .mockImplementation(
+        () => new Promise((resolve) => releases.push(() => resolve({ ok: true, session: f.session }))),
+      )
     const picture = async (index: number) => {
       const path = join(f.key.workspaceRoot, `picture-${index}.png`)
       await writeFile(path, 'png-bytes')
