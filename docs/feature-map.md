@@ -145,7 +145,10 @@ again when one of them sets it. The phone draws it in `mobile/src/features/conve
 
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
-machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
+machine in `src/renderer/src/studio/environmentDiscovery.ts`. It opens whole in its first frame from what each machine
+answered last time (its listed machines, projects, checkouts, CLIs, models and Worktree switches), kept for the window
+and in its storage by `src/renderer/src/components/workspace/agentComposer/newChatMachineCache.ts`, and asks each
+machine again in the background; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
 Its project and machine chips are sliding menus: the project chip in

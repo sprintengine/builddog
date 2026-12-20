@@ -10,7 +10,15 @@ import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import type { EnvironmentBrowse } from '../../../studio/environmentDiscovery'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { MachineFolderBrowse } from './machineFolderBrowse'
-import { remoteProjectsOf, type RemoteProject } from './remoteProjects'
+import { resetNewChatMachineCacheForTests, savedCheckout } from './newChatMachineCache'
+import type { RemoteTargetState } from './RemoteProjectPicker'
+import {
+  REMOTE_TYPED_FOLDER,
+  remoteProjectOfFolder,
+  remoteProjectOfWorkspace,
+  remoteProjectsOf,
+  type RemoteProject,
+} from './remoteProjects'
 
 // New chat's machine dimension, apart from the panel that draws it: which
 // environment holds the project in hand, which machine on this computer a
@@ -95,6 +103,7 @@ export const lastTypedFolders = new Map<string, string>()
 export function resetRememberedMachineForTests(): void {
   rememberedEnvironment.route = null
   lastTypedFolders.clear()
+  resetNewChatMachineCacheForTests()
 }
 
 /**
@@ -159,6 +168,85 @@ export function remoteListingOf(browse: EnvironmentBrowse, machineName: string):
     return { projects: [], takesFolder: false, error: workspaceGap.message }
   }
   return { projects: remoteProjectsOf(browse.workspaces), takesFolder: browse.takesFolder, error: null }
+}
+
+/** What New chat asks of another machine's answer: the project that it opens on there, if any. */
+export type RemoteAsked = {
+  /** The repository in hand, whose copy there is kept when the machine changes. */
+  keep: RepositoryIdentity | null
+  /** Another machine's "New chat in project": that machine, and the chat whose project it is. */
+  seed: { route: string; workspaceId: string } | null
+  /** A folder in hand that is that machine's, as it spells it. */
+  folderSeed: { route: string; folder: string } | null
+  /** The machine and folder of a schedule being edited there. */
+  editedOn: { route: string; folderPath: string } | null
+}
+
+/**
+ * Another machine's line once its browse is in hand: the answer that it gave
+ * just now, or the one that it gave last time while it is asked again. A
+ * project that the person picked (`own`) is never moved by an answer. Any
+ * other pick follows the answer: an explicit choice, not the first row,
+ * because a project picked by list order is a launch into the wrong repository
+ * waiting to happen. The exceptions are a machine with exactly one project,
+ * where there is nothing to choose, and the machine's copy of the project in
+ * hand, because switching the machine keeps the project.
+ */
+export function remoteTargetAnswered(
+  current: RemoteTargetState,
+  browse: EnvironmentBrowse,
+  asked: RemoteAsked,
+  own: boolean,
+): RemoteTargetState {
+  const route = current.target.route
+  // A machine that offers nothing says why (`remoteListingOf`): not
+  // answering, refusing this computer, or a pairing that cannot list.
+  const listing = remoteListingOf(browse, current.target.name)
+  if (listing.error !== null) {
+    return {
+      ...current,
+      workspaces: [],
+      projects: [],
+      error: listing.error,
+      ...(own ? {} : { picked: null, checkout: null, reached: false }),
+    }
+  }
+  const takesFolder = listing.takesFolder
+  // The machine's chats folded into the folders they stand in
+  // (`remoteProjects`). What `workspace.list` serves is one entry per open
+  // CONVERSATION over there, and this chip is choosing a project, so three
+  // chats in one checkout are one row, not three.
+  const projects = listing.projects
+  const copy = machineCopyOf(browse, asked.keep)
+  const kept = copy ? remoteProjectOfWorkspace(projects, browse.workspaces, copy.id) : null
+  // The project another machine's "New chat in project" asked for: one of
+  // its projects, or a folder there that none of them is yet.
+  const seeded =
+    asked.seed?.route === route ? remoteProjectOfWorkspace(projects, browse.workspaces, asked.seed.workspaceId) : null
+  const folderSeed = asked.folderSeed?.route === route ? asked.folderSeed.folder : null
+  const openThere = folderSeed ? remoteProjectOfFolder(projects, folderSeed) : null
+  const inFolder = folderSeed ? (openThere?.workspaceId ? openThere : takesFolder ? REMOTE_TYPED_FOLDER : null) : null
+  // The project a schedule being edited there runs in.
+  const edited = asked.editedOn?.route === route ? remoteProjectOfFolder(projects, asked.editedOn.folderPath) : null
+  // A machine with no project open that takes a folder asks for one at once.
+  const typed = projects.length === 0 && takesFolder ? REMOTE_TYPED_FOLDER : null
+  const picked = own
+    ? current.picked
+    : (edited ?? seeded ?? inFolder ?? kept ?? (projects.length === 1 ? projects[0]! : typed))
+  // The branch read for the project already shown stays; another project
+  // starts from the checkout that was read for it last time.
+  const sameSeat = Boolean(picked?.workspaceId) && picked?.workspaceId === current.picked?.workspaceId
+  const checkout = sameSeat && current.checkout ? current.checkout : savedCheckout(route, picked?.workspaceId ?? '')
+  return {
+    ...current,
+    error: null,
+    reached: true,
+    takesFolder,
+    workspaces: browse.workspaces,
+    projects,
+    picked,
+    checkout,
+  }
 }
 
 /**

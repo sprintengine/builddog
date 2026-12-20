@@ -107,7 +107,6 @@ import {
   REMOTE_TYPED_FOLDER,
   remoteProjectMoved,
   remoteProjectOfFolder,
-  remoteProjectOfWorkspace,
   type RemoteProject,
 } from './remoteProjects'
 import { type ProjectCloneRequest, type ProjectCloneResult } from './ProjectSourceMenu'
@@ -160,9 +159,23 @@ import {
   machineFolderBrowseOf,
   rememberedEnvironment,
   remoteListingOf,
+  remoteTargetAnswered,
   typedFolderProblem,
   type MachineBrowseEntry,
+  type RemoteAsked,
 } from './newChatMachines'
+import {
+  rememberBrowse,
+  rememberCheckout,
+  rememberClis,
+  rememberFolderIdentity,
+  rememberMachines,
+  savedBrowses,
+  savedCheckout,
+  savedClis,
+  savedFolderIdentity,
+  savedMachines,
+} from './newChatMachineCache'
 import { MachineFolders, RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
 import { machineProjectSources, machineSourcePage, type MachineProjectSources } from './machineProjectSources'
 import { localAgentModelScope } from './agentReportedModels'
@@ -649,7 +662,13 @@ export default function NewAgentPanel({
   // is fixed once it exists. One entry on macOS and Linux, which draws exactly
   // what it drew.
   const hostChoosable = Boolean(onBrowseProject || onSelectProject)
-  const environments = useListedMachines()
+  const listedMachines = useListedMachines()
+  // Until this window has read its machines, the ones that it listed last
+  // time, so that a panel opened on another machine shows it at once.
+  const environments = listedMachines.length > 0 ? listedMachines : savedMachines()
+  React.useEffect(() => {
+    if (listedMachines.length > 0) rememberMachines(listedMachines)
+  }, [listedMachines])
   const hereEnvironments = React.useMemo(
     () => (hostChoosable ? environments.filter(environmentOnThisComputer) : []),
     [environments, hostChoosable],
@@ -702,13 +721,83 @@ export default function NewAgentPanel({
   // An explicit scope wins: skills, the worktree probe and the scope line all
   // have to describe the folder the agent will actually run in.
   const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
-  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
+  // The other machine that New chat opens on, worked out in its first render
+  // from what the machines answered last time, so that the first frame
+  // already shows the machine, its projects, the project and its branch: the
+  // machine that a schedule being edited runs on, the one that a project or
+  // a folder in hand is on, else the machine picked last in this session.
+  // That machine is asked again once the panel is up (`refreshRemoteTarget`).
+  // A machine that is not listed yet, or a door that cannot start a chat on
+  // another machine, opens on this one and is settled further down, as before.
+  const [opening] = React.useState(() => {
+    const openingSelection =
+      editing || initialMode === 'scheduled' ? null : (forceSelection ?? draft?.selection ?? initialSelection)
+    if (
+      !onLaunchRemote ||
+      !conversationWorkspaceSupported ||
+      initialMode === 'extension' ||
+      (editing && !editingRemote) ||
+      openingSelection?.kind === 'terminal'
+    )
+      return null
+    const editedOn = editingRemote && editing ? { route: editingRemote.route, folderPath: editing.folderPath } : null
+    const folderSeed = farFolderOf(scopeFolder)
+    const askedRoute = editedOn?.route ?? remoteProject?.route ?? folderSeed?.route ?? null
+    const route = askedRoute ?? rememberedEnvironment.route
+    const entry = route
+      ? environments.find(
+          (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === route,
+        )
+      : undefined
+    if (!entry) return null
+    const target: EnvironmentTarget = { route: environmentRouteOf(entry), name: entry.displayName }
+    const asked: RemoteAsked = {
+      keep: editedOn ? null : (savedFolderIdentity(workspaceRoot) ?? null),
+      seed: remoteProject,
+      folderSeed,
+      editedOn,
+    }
+    const unanswered: RemoteTargetState = {
+      target,
+      workspaces: null,
+      projects: null,
+      error: null,
+      picked: null,
+      checkout: null,
+      reached: false,
+      takesFolder: false,
+    }
+    const answered = savedBrowses().get(target.route)?.browse
+    return {
+      target,
+      keep: asked.keep,
+      typedFolder: folderSeed?.route === target.route ? folderSeed.folder : (lastTypedFolders.get(target.route) ?? ''),
+      state: answered ? remoteTargetAnswered(unanswered, answered, asked, false) : unanswered,
+    }
+  })
+  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(() => opening?.state ?? null)
+  // Whether the project on another machine is one that the person picked,
+  // which no answer from that machine moves. A project that the panel picked
+  // from an answer follows the next answer.
+  const personPicked = React.useRef(false)
   // A fresh container made for the chat as it starts, at the place picked
   // (docs/design/container-chats.md). Settings ▸ Machines can make one the
   // first pick, until the person picks anything else here.
   const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
   const freshPicked = React.useRef(false)
+  // While the machine is asked which CLIs it has, it offers the ones that it
+  // had last time, so the picker does not change under the person.
+  const cliMachine = remoteTarget?.target.route ?? (isWslHostId(hostId) && windowHasStudio() ? hostId : null)
+  const keptClis =
+    cliMachine && (hostAvailability?.machine !== cliMachine || hostAvailability.status === 'loading')
+      ? savedClis(cliMachine)
+      : null
+  const shownAvailability = keptClis
+    ? { map: keptClis, status: 'ready' as const }
+    : hostAvailability
+      ? { map: hostAvailability.map, status: hostAvailability.status }
+      : null
   // Where the chat would start, for an agent that names its own models: the
   // machine picked (another environment's Studio, or a WSL one on this
   // computer, by its route) and the folder there. New chat asks that machine,
@@ -778,13 +867,14 @@ export default function NewAgentPanel({
   const worktreeSetFor = React.useRef<string | null>(null)
   const composer = useAgentComposer({
     modelScope,
-    ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
+    ...(shownAvailability ? { availability: shownAvailability } : {}),
     showTerminal: true,
     conversationAvailable: true,
     // A scheduled agent's runs are chats: a terminal needs someone at it. An
     // extension is built in a chat too.
+    // Another machine runs chat agents only, so opening on one opens on a chat.
     initialSelection:
-      editing || initialMode === 'scheduled' || initialMode === 'extension'
+      editing || initialMode === 'scheduled' || initialMode === 'extension' || opening
         ? { kind: 'conversation' }
         : (forceSelection ?? draft?.selection ?? initialSelection),
     initialMcpServers: editing
@@ -907,12 +997,14 @@ export default function NewAgentPanel({
   // Terminal after that returns it to This device rather than lying about
   // where it would run.
   // The folder typed for the machine aimed at, when no project of its own is picked.
-  const [typedFolder, setTypedFolder] = React.useState('')
+  const [typedFolder, setTypedFolder] = React.useState(() => opening?.typedFolder ?? '')
   // What each paired machine holds, read once per machine per door open:
   // the machine dropdown says which machines
   // have the project in hand, and a pick that keeps the project reads its
   // workspace off this rather than asking the machine again.
-  const [machineBrowses, setMachineBrowses] = React.useState<Map<string, MachineBrowseEntry>>(() => new Map())
+  const [machineBrowses, setMachineBrowses] = React.useState<Map<string, MachineBrowseEntry>>(
+    () => new Map(savedBrowses()),
+  )
   const nameMachine = useMachineNamer()
   const browseMachine = React.useCallback((target: EnvironmentTarget): Promise<EnvironmentBrowse> => {
     setMachineBrowses((current) => {
@@ -922,7 +1014,9 @@ export default function NewAgentPanel({
     // Asked of that machine's Studio by this window itself.
     return browseEnvironment(target)
       .then((browse) => {
-        setMachineBrowses((current) => new Map(current).set(target.route, { browse, at: Date.now() }))
+        const at = Date.now()
+        rememberBrowse(browse, at)
+        setMachineBrowses((current) => new Map(current).set(target.route, { browse, at }))
         return browse
       })
       .catch((error: unknown) => {
@@ -953,8 +1047,9 @@ export default function NewAgentPanel({
   // shown in the space above the box from the Enter that starts it.
   const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
   const remoteCapable = Boolean(onLaunchRemote)
-  // The remembered machine is applied once, when the list first arrives.
-  const rememberedApplied = React.useRef(false)
+  // The remembered machine is applied once: in the first render when the
+  // panel opened on it, else when the list first arrives.
+  const rememberedApplied = React.useRef(opening !== null)
   const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
   // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,
@@ -1077,7 +1172,30 @@ export default function NewAgentPanel({
   // A remote target needs no such wait: its key is a repository key or nothing,
   // and both are settled the moment the machine answered.
   const localIdentityRead = !workspaceRoot?.trim() || localIdentities.has(folderIdentityKey(workspaceRoot))
+  // Kept for the next New chat, which works out in its first render whether
+  // another machine has a copy of this project.
+  React.useEffect(() => {
+    if (workspaceRoot?.trim() && localIdentityRead) rememberFolderIdentity(workspaceRoot, localIdentity)
+  }, [workspaceRoot, localIdentityRead, localIdentity])
   const scopeProjectColor = useProjectColor(remoteTarget || localIdentityRead ? scopeProjectKey : null)
+  // What New chat asks of a machine's answer, with the repository to keep.
+  const remoteAsked = (keep: RepositoryIdentity | null): RemoteAsked => ({
+    keep: keep ?? activeIdentityRef.current,
+    seed: seededProjectRef.current,
+    folderSeed: seededFolderRef.current,
+    editedOn: editedOnRef.current,
+  })
+  // Ask the machine aimed at for its projects again, and take its answer
+  // where it differs from what is shown. A project that the person picked
+  // meanwhile is never overwritten by a late answer.
+  const refreshRemoteTarget = (target: EnvironmentTarget, keep: RepositoryIdentity | null): void => {
+    void browseMachine(target).then((browse) => {
+      setRemoteTarget((current) => {
+        if (current?.target.route !== target.route) return current
+        return remoteTargetAnswered(current, browse, remoteAsked(keep), personPicked.current)
+      })
+    })
+  }
   const pickRemoteMachine = (
     target: EnvironmentTarget | null,
     keep: RepositoryIdentity | null = activeIdentity,
@@ -1122,77 +1240,37 @@ export default function NewAgentPanel({
           ? seededFolderRef.current.folder
           : (lastTypedFolders.get(target.route) ?? '')),
     )
-    // A pick made on the machine's page was made from its answer just read:
-    // the line starts from that answer, and the browse below refreshes it.
-    const cached = choice ? browseOf(machineBrowses.get(target.route)) : undefined
-    const answered = cached && cached !== 'loading' ? cached : null
-    const listing = answered ? remoteListingOf(answered, target.name) : null
-    const ready = answered && listing && listing.error === null ? { browse: answered, listing } : null
-    setRemoteTarget({
+    // A machine that answered before starts from that answer, and the browse
+    // below refreshes it. A pick made on the machine's page was made from its
+    // answer just read.
+    const answered = browseOf(machineBrowses.get(target.route))
+    const unanswered: RemoteTargetState = {
       target,
-      workspaces: ready ? ready.browse.workspaces : null,
-      projects: ready ? ready.listing.projects : null,
+      workspaces: null,
+      projects: null,
       error: null,
       picked: choice?.picked ?? null,
       checkout: null,
-      reached: ready !== null,
-      takesFolder: ready ? ready.listing.takesFolder : false,
-    })
-    void browseMachine(target).then((browse) => {
-      setRemoteTarget((current) => {
-        if (current?.target.route !== target.route) return current
-        // A machine that offers nothing says why (`remoteListingOf`): not
-        // answering, refusing this computer, or a pairing that cannot list.
-        const listing = remoteListingOf(browse, target.name)
-        if (listing.error !== null) return { ...current, workspaces: [], projects: [], error: listing.error }
-        const takesFolder = listing.takesFolder
-        // The machine's chats folded into the folders they stand in
-        // (`remoteProjects`). What `workspace.list` serves is one entry per
-        // open CONVERSATION over there, and this chip is choosing a project
-        // — so three chats in one checkout are one row, not three.
-        const projects = listing.projects
-        // An explicit choice, not the first row: a project picked by list
-        // order is a launch into the wrong repo waiting to happen. Two
-        // exceptions: a machine with exactly one project, where there is
-        // nothing to choose, and the machine's copy of the project already
-        // in hand — switching the machine
-        // keeps the project.
-        const copy = machineCopyOf(browse, keep ?? activeIdentityRef.current)
-        const kept = copy ? remoteProjectOfWorkspace(projects, browse.workspaces, copy.id) : null
-        // The project another machine's "New chat in project" asked for: one
-        // of its projects, or a folder there none of them is yet.
-        const seed = seededProjectRef.current
-        const seeded =
-          seed?.route === target.route ? remoteProjectOfWorkspace(projects, browse.workspaces, seed.workspaceId) : null
-        const folderSeed = seededFolderRef.current?.route === target.route ? seededFolderRef.current.folder : null
-        const openThere = folderSeed ? remoteProjectOfFolder(projects, folderSeed) : null
-        const inFolder = folderSeed
-          ? openThere?.workspaceId
-            ? openThere
-            : takesFolder
-              ? REMOTE_TYPED_FOLDER
-              : null
-          : null
-        // The project a schedule being edited there runs in.
-        const editedOn = editedOnRef.current
-        const edited = editedOn?.route === target.route ? remoteProjectOfFolder(projects, editedOn.folderPath) : null
-        // A machine with no project open that takes a folder asks for one at once.
-        const typed = projects.length === 0 && takesFolder ? REMOTE_TYPED_FOLDER : null
-        return {
-          ...current,
-          reached: true,
-          takesFolder,
-          workspaces: browse.workspaces,
-          projects,
-          // A choice already made meanwhile is never overwritten by a late answer.
-          picked:
-            current.picked ?? edited ?? seeded ?? inFolder ?? kept ?? (projects.length === 1 ? projects[0]! : typed),
-        }
-      })
-    })
+      reached: false,
+      takesFolder: false,
+    }
+    const start =
+      answered && answered !== 'loading' && remoteListingOf(answered, target.name).error === null
+        ? remoteTargetAnswered(unanswered, answered, remoteAsked(keep), choice !== null)
+        : unanswered
+    personPicked.current = choice !== null
+    setRemoteTarget(start)
+    refreshRemoteTarget(target, keep)
   }
   const pickRemoteMachineRef = React.useRef(pickRemoteMachine)
   pickRemoteMachineRef.current = pickRemoteMachine
+  // The machine that the panel opened on, drawn from its last answer, is
+  // asked again for its projects once the panel is up.
+  const refreshRemoteTargetRef = React.useRef(refreshRemoteTarget)
+  refreshRemoteTargetRef.current = refreshRemoteTarget
+  React.useEffect(() => {
+    if (opening) refreshRemoteTargetRef.current(opening.target, opening.keep)
+  }, [opening])
   // Where on another machine the chat runs, picked on that machine's page of
   // the machine chip or in the project chip while it is the machine aimed at:
   // one of its projects, no project, or a folder typed for it. The machine
@@ -1206,7 +1284,11 @@ export default function NewAgentPanel({
       return
     }
     if (folder !== undefined) setTypedFolder(folder)
-    setRemoteTarget((current) => (current ? { ...current, picked, checkout: null } : current))
+    personPicked.current = true
+    // The branch read for that project last time shows until it is read again.
+    setRemoteTarget((current) =>
+      current ? { ...current, picked, checkout: savedCheckout(current.target.route, picked.workspaceId) } : current,
+    )
   }
   const chooseMachineFolderRef = React.useRef(chooseMachineFolder)
   chooseMachineFolderRef.current = chooseMachineFolder
@@ -1261,6 +1343,7 @@ export default function NewAgentPanel({
     void environmentWorkspaceCheckout({ route: remoteRoute, name: remoteMachineName }, remotePickedId)
       .then((result) => {
         if (cancelled) return
+        if (result.ok) rememberCheckout(remoteRoute, remotePickedId, result.checkout)
         setRemoteTarget((current) => {
           if (current?.target.route !== remoteRoute || current.picked?.workspaceId !== remotePickedId) return current
           return { ...current, checkout: result.ok ? result.checkout : null }
@@ -1324,6 +1407,7 @@ export default function NewAgentPanel({
           .then((result) => (result.ok ? result.availability : null))
     void asked
       .then((map) => {
+        if (map) rememberClis(machine, map)
         if (!cancelled) setHostAvailability({ machine, map: map ?? {}, status: map ? 'ready' : 'error' })
       })
       .catch(() => {
@@ -2485,6 +2569,7 @@ export default function NewAgentPanel({
       // Skills are that machine's own, picked from its list: it installs and
       // runs them, and refuses them in words if it is too old to.
       setRemoteLaunching(true)
+      const launchedOn = remoteTarget.target
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
         route: remoteTarget.target.route,
@@ -2509,6 +2594,11 @@ export default function NewAgentPanel({
         ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })
         .finally(() => setRemoteLaunching(false))
+        // The chat just started is one of that machine's chats now: its list
+        // is read again, so that a New chat from that chat opens on its
+        // project at once.
+        .then(() => browseEnvironment(launchedOn))
+        .then((browse) => rememberBrowse(browse, Date.now()))
         // The host reports its own failures as toasts; a throw past its catch
         // (an add-workspace fault) must not surface as an unhandled rejection.
         .catch(() => {})
