@@ -5,6 +5,7 @@ import {
   parseConversationClientMessage,
   parseConversationCreateRequest,
   type ConversationCheckpointDiff,
+  type ConversationTurnCheckpoint,
   type ConversationCommand,
   type ConversationCreateRequest,
   type ConversationHelloAnswer,
@@ -490,6 +491,21 @@ type StudioConversationMethodMap = {
     result: { diff: ConversationCheckpointDiff; patch?: string; original?: string; modified?: string }
     errors: 'not_found'
   }
+  /**
+   * The whole chat's changes: from before its first turn that changed files to
+   * after its last, limited to the files that its turns changed, with those
+   * turns. With a path, that file's two sides.
+   */
+  'conversation.conversationDiff': {
+    params: { key: StudioConversationKey; path?: string }
+    result: {
+      turns: ConversationTurnCheckpoint[]
+      diff: ConversationCheckpointDiff
+      original?: string
+      modified?: string
+    }
+    errors: 'not_found'
+  }
 }
 
 export type StudioMethod = keyof StudioMethodMap
@@ -891,6 +907,16 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
         turnSeq: value.turnSeq,
         ...(value.path === undefined ? {} : { path: value.path as string }),
       })
+    },
+  },
+  'conversation.conversationDiff': {
+    ...read(),
+    params: (value) => {
+      const at = keyed(value)
+      if (!at.ok) return at
+      if (value.path !== undefined && !(typeof value.path === 'string' && value.path.length <= 4096))
+        return refuse('invalid_params', '"path" must be a path of at most 4096 characters.')
+      return studioParams({ key: at.params.key, ...(value.path === undefined ? {} : { path: value.path as string }) })
     },
   },
 }

@@ -60,6 +60,7 @@ import type {
   ConversationToolDetailResult,
   ConversationEventReadResult,
   ConversationTurnDiffResult,
+  ConversationDiffResult,
   ConversationCommandReceiptState,
 } from '../../shared/conversation-runtime'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
@@ -106,6 +107,7 @@ export type StudioConversationBackend = {
   /** One event as stored, by the sequence and id it was sent under. */
   event(key: ConversationKey, seq: number, id: string): Promise<ConversationEventReadResult>
   turnDiff(key: ConversationKey, turnSeq: number, path?: string): Promise<ConversationTurnDiffResult>
+  conversationDiff(key: ConversationKey, path?: string): Promise<ConversationDiffResult>
   /**
    * Carry out one command under an id already namespaced to its client. The
    * runtime's durable receipts answer a retry of the same id with the first

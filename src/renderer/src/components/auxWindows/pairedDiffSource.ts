@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 
 import type { ConversationChangedFileSide } from '../../../../../packages/conversation-protocol/src/checkoutChanges'
-import type { BranchStepSelection } from '../../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../../shared/workspace'
 import { copy } from '../../../../shared/copy'
 import { branchItemsFrom, branchStepScopes, UNCOMMITTED_STEP, type BranchDiffItem } from './branchSteps'
 import type { DiffSides, DiffSource } from './diffSource'
@@ -9,6 +9,8 @@ import type { DiffFileItem } from './diffFileList'
 import { diffSideNames } from './diffToolbarModel'
 import { useDiffSourceReading, type DiffViewerSource } from './diffViewerSource'
 import { useBranchSteps } from './useBranchSteps'
+import { isTurnItem, readTurnSides, turnSideNames } from './turnScopes'
+import { useTurnScopes } from './useTurnScopes'
 
 // A chat's checkout on a paired machine as a diff source: the branch's steps,
 // a step's files and each file's two sides, read from that machine
@@ -23,10 +25,10 @@ const NO_FILES: DiffFileItem[] = []
 export type PairedDiffSourceInput = {
   /** Step through the branch's commits; without them the source has no files. */
   branchSteps: boolean
-  focusStep: BranchStepSelection | null
+  focusStep: DiffScopeSelection | null
   revealKey: string | null
-  keptStep: { step: BranchStepSelection; afterReveal: string | null } | null
-  onKeepStep?: (kept: { step: BranchStepSelection; afterReveal: string | null }) => void
+  keptStep: { step: DiffScopeSelection; afterReveal: string | null } | null
+  onKeepStep?: (kept: { step: DiffScopeSelection; afterReveal: string | null }) => void
 }
 
 export function usePairedDiffSource(paired: DiffViewerSource, input: PairedDiffSourceInput): DiffSource {
@@ -49,13 +51,35 @@ export function usePairedDiffSource(paired: DiffViewerSource, input: PairedDiffS
     [steps.diff, steps.selection, steps.snapshot, paired.root],
   )
 
-  const read = useCallback((file: DiffFileItem) => readPairedSides(paired, file), [paired])
+  // The chat's turns, read from its checkpoints on its machine, as a chat here reads its own.
+  const turnReader = paired.turns ?? null
+  const chatTurns = useTurnScopes(turnReader, paired.root, far.tick, branchSteps ? steps.turn : null)
+  const { turn: chosenTurn, select: selectStep } = steps
+  const turnsGone = chosenTurn !== null && (!turnReader || chatTurns.gone)
+  useEffect(() => {
+    if (turnsGone) selectStep(UNCOMMITTED_STEP)
+  }, [turnsGone, selectStep])
+  const showsTurn = branchSteps && chosenTurn !== null && !turnsGone
+
+  const read = useCallback(
+    (file: DiffFileItem) =>
+      isTurnItem(file) && turnReader ? readTurnSides(turnReader, file) : readPairedSides(paired, file),
+    [paired, turnReader],
+  )
   // A file on another machine is read again whenever its machine says the
   // checkout moved; a commit step's sides never do.
   const tick = far.tick
   const probe = useCallback(
     (file: DiffFileItem) =>
-      Promise.resolve((file as BranchDiffItem).modifiedRev === 'worktree' ? `far:${tick}` : 'revisions'),
+      Promise.resolve(
+        isTurnItem(file)
+          ? file.span.kind === 'turn'
+            ? 'revisions'
+            : `turns:${file.span.last}`
+          : (file as BranchDiffItem).modifiedRev === 'worktree'
+            ? `far:${tick}`
+            : 'revisions',
+      ),
     [tick],
   )
 
@@ -63,20 +87,26 @@ export function usePairedDiffSource(paired: DiffViewerSource, input: PairedDiffS
     root: paired.root,
     state: far.reading.state,
     failure: far.reading.state === 'error' ? far.reading.message : null,
-    files: branchSteps ? branchItems : NO_FILES,
+    files: showsTurn ? chatTurns.files : branchSteps ? branchItems : NO_FILES,
     revision: tick,
     read,
-    sides: diffSideNames,
+    sides: sideNames,
     chatAgentId: paired.chatAgentId,
     scopes: branchSteps
       ? branchStepScopes(
           steps,
           focusStep && revealKey ? focusStep : UNCOMMITTED_STEP,
           branchItems.some((item) => item.modifiedRev === 'worktree'),
+          { list: chatTurns.turns, loading: chatTurns.loading },
         )
       : undefined,
     viewed: { probe, complete: !branchSteps },
   }
+}
+
+/** The names over a file's two sides: a turn's before and after, or the branch's own. */
+function sideNames(item: DiffFileItem): { base: string; current: string } {
+  return isTurnItem(item) ? turnSideNames(item) : diffSideNames(item)
 }
 
 /** One side of a file as a source on another machine sent it, as this computer's reads say it. */

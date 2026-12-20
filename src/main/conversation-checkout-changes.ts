@@ -13,6 +13,7 @@ import {
   type ConversationCheckoutChanges,
 } from '../../packages/conversation-protocol/src/public'
 import { diffBranchSelection, listBranchSteps, readFileAtRev } from './branch-steps'
+import { CHECKPOINT_REFS_PREFIX } from './conversation-checkpoints'
 import { runGitCommand } from './git-run'
 import { isInsideRepo, toFilesystemPath } from './git-utils'
 import { copy } from '../shared/copy'
@@ -93,13 +94,20 @@ async function toplevelOf(folder: string): Promise<string | null> {
  * One reading of a checkout that moves whenever anything a Diff tab shows may
  * have: HEAD, the branch and every changed, staged or untracked path (one
  * `git status`), and the size and time of each changed file, which a save to
- * a file already changed moves and the status alone does not. Hashed, since
- * only equality is asked of it. Null when the folder is not a checkout.
+ * a file already changed moves and the status alone does not. It also covers
+ * the chats' turn snapshots, because a turn's snapshot after it is written as
+ * the turn ends, once its files have stopped moving, and the turn scopes read
+ * the turns from them. Hashed, since only equality is asked of it. Null when
+ * the folder is not a checkout.
  */
 async function readingOf(toplevel: string): Promise<string | null> {
-  const status = await runGitCommand(toplevel, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'])
+  const [status, checkpoints] = await Promise.all([
+    runGitCommand(toplevel, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
+    runGitCommand(toplevel, ['for-each-ref', '--format=%(refname) %(objectname)', CHECKPOINT_REFS_PREFIX]),
+  ])
   if (!status.ok) return null
   const hash = createHash('sha1').update(status.stdout)
+  if (checkpoints.ok) hash.update(`\0${checkpoints.stdout}`)
   const paths = changedPathsOf(status.stdout).slice(0, STAMPED_FILES_MAX)
   const stamps = await Promise.all(
     paths.map(async (path) => {

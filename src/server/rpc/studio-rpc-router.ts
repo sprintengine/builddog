@@ -1445,6 +1445,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const { ok: _ok, ...diff } = read
       return { ok: true, result: voice.redact(diff) }
     },
+    'conversation.conversationDiff': async ({ key: wire, path }, { grant, voice }) => {
+      const key = resolve(wire, grant)
+      if (!key) return notFound(wire)
+      const read = await backend.conversationDiff(key, path)
+      if (!read.ok) return voice.failed('unavailable', read.message, 'conversation.conversationDiff')
+      const { ok: _ok, ...diff } = read
+      return { ok: true, result: voice.redact(diff) }
+    },
 
     // ── Beside a followed chat, by its key (`followed.ts`) ─────────────────
     // The conversation host's own, as the tailnet lane serves them.

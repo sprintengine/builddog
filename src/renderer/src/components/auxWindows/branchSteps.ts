@@ -1,7 +1,10 @@
 import type { DiffFileItem } from './diffFileList'
-import type { DiffScopeGroup, DiffSourceScopes } from './diffSource'
+import type { DiffScope, DiffScopeFlyout, DiffScopeGroup, DiffSourceScopes } from './diffSource'
 import { joinFilePath } from '../../utils/paths'
 import type { BranchStepDiff, BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
+import type { ConversationTurnCheckpoint } from '../../../../shared/conversation-runtime'
+import type { DiffScopeSelection, DiffTurnSelection } from '../../../../shared/workspace'
+import { isTurnSelection, turnScopeIdOf, turnScopeRows, turnSelectionOfScope } from './turnScopes'
 import { copy } from '../../../../shared/copy'
 
 // The step strip's model (the-diff-an-agent-made / changed-files-and-commit-steps).
@@ -213,40 +216,50 @@ export function selectionOfScope(id: string): BranchStepSelection | null {
 /**
  * The strip's entries as the filter's scopes: what is not committed yet and
  * the whole branch, and then a Commit row whose flyout lists each commit,
- * newest first, with its short hash.
+ * newest first, with its short hash. A chat's turns, when it has any, add the
+ * whole conversation and the latest turn after Uncommitted, and a Turn row
+ * whose flyout lists each turn.
  */
-export function scopeGroupsFrom(entries: StripEntry[]): DiffScopeGroup[] {
+export function scopeGroupsFrom(
+  entries: StripEntry[],
+  turns: readonly ConversationTurnCheckpoint[] = [],
+): DiffScopeGroup[] {
   const plain = entries
     .filter((entry) => entry.selection.kind !== 'commit')
     .sort((a, b) => Number(b.selection.kind === 'uncommitted') - Number(a.selection.kind === 'uncommitted'))
   const commits = entries.filter((entry) => entry.selection.kind === 'commit').reverse()
+  const steps: DiffScope[] = plain.map((entry) => ({
+    id: scopeIdOf(entry.selection),
+    label: entry.label,
+    ...(entry.hint ? { hint: entry.hint } : {}),
+  }))
+  const turnRows = turnScopeRows(turns)
+  // The chat's own scopes come right after what is not committed yet.
+  const uncommitted = steps.findIndex((scope) => scope.id === 'uncommitted') + 1
   const groups: DiffScopeGroup[] = [
     {
       label: copy.auxWindows.branchSteps.whatToCompare,
-      items: plain.map((entry) => ({
+      items: turnRows ? [...steps.slice(0, uncommitted), ...turnRows.plain, ...steps.slice(uncommitted)] : steps,
+    },
+  ]
+  const flyouts: DiffScopeFlyout[] = turnRows ? [turnRows.flyout] : []
+  if (commits.length > 0)
+    flyouts.push({
+      kind: 'flyout',
+      id: 'commits',
+      label: copy.auxWindows.branchSteps.commit,
+      scopes: commits.map((entry) => ({
         id: scopeIdOf(entry.selection),
         label: entry.label,
         ...(entry.hint ? { hint: entry.hint } : {}),
       })),
-    },
-  ]
-  if (commits.length > 0) {
-    groups.push({
-      label: copy.auxWindows.branchSteps.commits,
-      items: [
-        {
-          kind: 'flyout',
-          id: 'commits',
-          label: copy.auxWindows.branchSteps.commit,
-          scopes: commits.map((entry) => ({
-            id: scopeIdOf(entry.selection),
-            label: entry.label,
-            ...(entry.hint ? { hint: entry.hint } : {}),
-          })),
-        },
-      ],
     })
-  }
+  const flyoutsLabel = !turnRows
+    ? copy.auxWindows.branchSteps.commits
+    : commits.length > 0
+      ? copy.auxWindows.turnScopes.turnsAndCommits
+      : copy.auxWindows.turnScopes.turns
+  if (flyouts.length > 0) groups.push({ label: flyoutsLabel, items: flyouts })
   return groups
 }
 
@@ -259,23 +272,28 @@ export function branchStepScopes(
   steps: {
     snapshot: BranchStepsSnapshot | null
     selection: BranchStepSelection
+    turn: DiffTurnSelection | null
     loading: boolean
-    select: (selection: BranchStepSelection) => void
+    select: (selection: DiffScopeSelection) => void
   },
-  opened: BranchStepSelection,
+  opened: DiffScopeSelection,
   showsWorktree: boolean,
+  // The chat's turns that changed files, oldest first; none for a diff that belongs to no chat.
+  turns: { list: readonly ConversationTurnCheckpoint[]; loading: boolean } = { list: [], loading: false },
 ): DiffSourceScopes {
   const entries = stripEntriesFrom(steps.snapshot)
   return {
-    groups: scopeGroupsFrom(entries),
-    selected: scopeIdOf(steps.selection),
-    initial: scopeIdOf(steps.snapshot ? selectedEntry(entries, opened).selection : opened),
+    groups: scopeGroupsFrom(entries, turns.list),
+    selected: steps.turn ? turnScopeIdOf(steps.turn) : scopeIdOf(steps.selection),
+    initial: isTurnSelection(opened)
+      ? turnScopeIdOf(opened)
+      : scopeIdOf(steps.snapshot ? selectedEntry(entries, opened).selection : opened),
     select: (id) => {
-      const selection = selectionOfScope(id)
+      const selection = turnSelectionOfScope(id) ?? selectionOfScope(id)
       if (selection) steps.select(selection)
     },
-    note: scopeNote(steps.snapshot),
-    loading: steps.loading,
-    showsWorktree,
+    note: steps.turn ? null : scopeNote(steps.snapshot),
+    loading: steps.turn ? turns.loading : steps.loading,
+    showsWorktree: steps.turn ? false : showsWorktree,
   }
 }

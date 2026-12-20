@@ -9,6 +9,7 @@ import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import type { DiffSource } from './diffSource'
 import type { DiffFileItem } from './diffFileList'
 import { DiffSourceViewer } from './DiffViewer'
+import { isTurnItem, type TurnDiffItem } from './turnScopes'
 
 // The viewer draws what its source offers. A source that is not a git
 // checkout gives files, their two sides and the sides' names, and the viewer
@@ -189,4 +190,40 @@ test('Escape in the file search clears it and leaves the window open; a second E
 
   await act(async () => escape())
   expect(windowClose).toHaveBeenCalledTimes(1)
+})
+
+test('moving from one turn scope to another reads the same file again, from the new scope’s snapshots', async () => {
+  // A file that turn 2 changed from A to B and turn 3 from B to C.
+  const latest: TurnDiffItem = {
+    ...SETTINGS,
+    binary: false,
+    span: { kind: 'turn', turnSeq: 12, at: Date.UTC(2026, 11, 20, 9, 30) },
+  } as TurnDiffItem
+  const conversation: TurnDiffItem = {
+    ...latest,
+    span: { kind: 'conversation', first: 8, last: 12 },
+  }
+  const read = async (file: DiffFileItem) =>
+    isTurnItem(file) && file.span.kind === 'conversation'
+      ? { state: 'ready' as const, original: 'A\n', modified: 'C\n' }
+      : { state: 'ready' as const, original: 'B\n', modified: 'C\n' }
+  const sourceOf = (file: TurnDiffItem): DiffSource => ({ ...plainSource([file]), read })
+  await render(sourceOf(latest))
+  expect(editor()?.dataset.original).toBe('B\n')
+
+  await act(async () =>
+    root!.render(
+      <ConfirmDialogProvider>
+        <DiffSourceViewer
+          source={sourceOf(conversation)}
+          focusPath={null}
+          focusKind={null}
+          workspaceId={WS}
+          variant="pane"
+        />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(editor()?.dataset.original).toBe('A\n')
 })
