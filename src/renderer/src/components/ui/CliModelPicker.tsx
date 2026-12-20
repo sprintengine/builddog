@@ -349,6 +349,27 @@ export function CliModelPopoverSurface({
     choose(entry)
   }
 
+  // Primary+Shift with Up or Down steps the rail to the provider above or
+  // below, and clears a search so that the provider's rows show. Taken on the
+  // way down, before the search field reads the arrows as moving through the
+  // rows. The surface is marked `data-suppress-shortcuts`, so the window's own
+  // commands on these keys and on ⌘1–⌘9 (jumping between turns, switching to a
+  // numbered chat) stay out of it.
+  const onSurfaceKeyDownCapture = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const primary = typeof window !== 'undefined' && window.api?.platform === 'darwin' ? event.metaKey : event.ctrlKey
+    if (!primary || !event.shiftKey || event.altKey) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    if (railEntries.length === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const from = railEntries.findIndex((entry) => entry.key === activeFilter)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const next = railEntries[(Math.max(from, 0) + step + railEntries.length) % railEntries.length]
+    if (!next) return
+    setQuery('')
+    setFilter(next.key)
+  }
+
   // True when the caret has nothing left to its right, so a horizontal key is
   // free for the list. An empty field is trivially at its end.
   const caretAtEnd = (): boolean => {
@@ -452,7 +473,13 @@ export function CliModelPopoverSurface({
   const chordModifier = quickSelectModifier()
 
   return (
-    <div className="flex w-[380px] max-w-[calc(100vw-2rem)]" data-model-picker="" onKeyDown={onSurfaceKeyDown}>
+    <div
+      className="flex w-[380px] max-w-[calc(100vw-2rem)]"
+      data-model-picker=""
+      data-suppress-shortcuts=""
+      onKeyDownCapture={onSurfaceKeyDownCapture}
+      onKeyDown={onSurfaceKeyDown}
+    >
       <div
         ref={railRef}
         // A one-of-N filter, not tabs: `tablist`/`tab` promises a tabpanel this

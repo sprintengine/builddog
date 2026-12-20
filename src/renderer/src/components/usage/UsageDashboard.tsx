@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState, type JSX } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 
 import {
   formatUsageShare,
@@ -38,6 +38,7 @@ import {
   usageMachineLine,
   usagePeriodRows,
   usageSeries,
+  usageShortcut,
   usageTotalsRow,
   type UsageCostPart,
   type UsageMetric,
@@ -48,6 +49,7 @@ import {
 import { UsageLimitsView } from './UsageLimitsView'
 import { useUsageReport } from './useUsageReport'
 import { copy } from '../../../../shared/copy'
+import { isGlobalShortcutSuppressedTarget } from '../../utils/keyboard'
 
 // The usage dashboard (owner ruling 2026-10-10): what every agent CLI on this
 // machine has spent, in money and in tokens, and the subscription limits the
@@ -122,6 +124,31 @@ export default function UsageDashboard(): JSX.Element {
     lastAgent = null
     setAgent(null)
   }, [unfiltered])
+
+  // The dashboard's own keys (`usageShortcut`): the views and the ranges,
+  // while the dashboard is shown and nothing that takes typing has focus.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return
+      if (isGlobalShortcutSuppressedTarget(event.target)) return
+      const root = rootRef.current
+      if (!root || root.closest('[inert], [aria-hidden="true"]')) return
+      if (root.checkVisibility?.({ visibilityProperty: true }) === false) return
+      const picked = usageShortcut(event, window.api?.platform === 'darwin')
+      if (!picked) return
+      event.preventDefault()
+      if ('view' in picked) {
+        lastView = picked.view
+        setView(picked.view)
+      } else if (view !== 'limits') {
+        lastRange = picked.range
+        setRange(picked.range)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [view])
 
   if (report && !agent) knownAgents = report.agents.map((entry) => entry.id)
   const agents = agent && !knownAgents.includes(agent) ? [...knownAgents, agent] : knownAgents
@@ -204,7 +231,7 @@ export default function UsageDashboard(): JSX.Element {
       ariaLabel={copy.usage.usageDashboard.usage}
       bar={{ title: copy.usage.usageDashboard.usage, actions }}
     >
-      <div className="h-full overflow-y-auto">
+      <div ref={rootRef} className="h-full overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-8 py-6">
           {view === 'limits' ? (
             <UsageLimitsView />

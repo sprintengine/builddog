@@ -317,3 +317,44 @@ export function usageMachineLine(
 export function usageHasPeers(report: UsageReport): boolean {
   return report.machines.some((machine) => machine.status !== 'local')
 }
+
+/** The parts of a key press that the dashboard's own keys read. */
+export type UsageKeyPress = {
+  key: string
+  code: string
+  metaKey: boolean
+  ctrlKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+}
+
+const VIEW_KEYS: Readonly<Record<string, UsageView>> = { c: 'cost', t: 'tokens', l: 'limits' }
+// not-copy: the physical digit keys that the ranges sit on, which no person reads.
+const RANGE_CODES: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
+
+/**
+ * What a key press on the dashboard picks, if anything. C, T and L, alone,
+ * pick the Cost, Tokens and Limits views. Primary+Shift with 1 to 4 picks the
+ * range, from the past 24 hours to 90 days. On a Mac, Cmd+Shift+3 and 4 take
+ * screenshots, so the two longer ranges use Cmd+Option there instead. The
+ * digits are read by their physical key, because Shift and Option change the
+ * character that they type.
+ */
+export function usageShortcut(
+  press: UsageKeyPress,
+  isMac: boolean,
+): { view: UsageView } | { range: UsageRange } | null {
+  const { metaKey, ctrlKey, altKey, shiftKey } = press
+  if (!metaKey && !ctrlKey && !altKey && !shiftKey) {
+    const view = VIEW_KEYS[press.key.toLowerCase()]
+    return view ? { view } : null
+  }
+  const primary = isMac ? metaKey && !ctrlKey : ctrlKey && !metaKey
+  const index = RANGE_CODES.indexOf(press.code)
+  if (!primary || index < 0) return null
+  const range = USAGE_RANGES[index].value
+  const shorter = index < 2
+  const wanted = isMac && !shorter ? { alt: true, shift: false } : { alt: false, shift: true }
+  if (altKey !== wanted.alt || shiftKey !== wanted.shift) return null
+  return { range }
+}

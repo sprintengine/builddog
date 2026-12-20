@@ -753,6 +753,20 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     <div
       className="flex h-full w-full flex-col bg-[color:var(--bg-app)]"
       onKeyDown={(event) => {
+        // From the tab's own controls, the keys that the page answers when it
+        // has focus: Primary+R reloads this page (with Shift, past the cache)
+        // rather than the whole window, and Primary+L goes to the address.
+        const key = event.key.toLowerCase()
+        if (isPrimary(event) && !event.altKey && key === 'r') {
+          event.preventDefault()
+          void window.api.browserReload(tab.id, event.shiftKey)
+          return
+        }
+        if (isPrimary(event) && !event.altKey && !event.shiftKey && key === 'l') {
+          event.preventDefault()
+          toolbarRef.current?.focusAddress()
+          return
+        }
         const zoom = zoomDirectionFor(event.key, isPrimary(event))
         if (zoom === null) return
         event.preventDefault()
