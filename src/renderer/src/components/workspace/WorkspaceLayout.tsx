@@ -13,6 +13,7 @@ import {
   type NodeMouseEvent,
 } from 'flexlayout-react'
 import { closeTerminal } from '../../studio/terminals'
+import { paneTerminalsNow } from '../panels/agentChat/paneChat'
 import { pairedConnectionOf } from '../../studio/environmentStudio'
 // combined.css carries the structural FlexLayout CSS — its theme variables
 // are scoped under `.flexlayout__theme_*` classes that we never apply. Our own
@@ -1057,9 +1058,11 @@ function WorkspaceLayoutBody({
               session.kind === 'terminal' && session.workspaceId === workspaceId && session.terminalId === terminalId,
           )
           .forEach((session) => sessionIds.add(session.sessionId))
+        // A shell tab's pty is on its chat's machine: a paired desktop's is ended there.
+        const terminals = paneTerminalsNow(workspaceId)
         sessionIds.forEach((sessionId) => {
           killOnUnmountSessionIdsRef.current.add(sessionId)
-          void closeTerminal(sessionId).catch(() => {})
+          void terminals.closeTerminal(sessionId).catch(() => {})
         })
       }
     },

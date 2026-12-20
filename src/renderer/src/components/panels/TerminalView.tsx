@@ -1664,13 +1664,17 @@ function TerminalViewOnThisComputer({
 }
 
 /**
- * A terminal is a pty of this computer's, on the host its chat runs on (a WSL
- * distribution's through `wsl.exe`, picked by the chat's route). A chat whose
- * terminals cannot run from here (an SSH machine's, a paired desktop's) says so.
+ * A terminal agent is a pty of this computer's, on the host its chat runs on
+ * (a WSL distribution's through `wsl.exe`, picked by the chat's route), run
+ * from its agent's record here. A chat of another machine keeps no record
+ * here, so its terminal agents are that machine's to run and show; the pane
+ * beside such a chat opens a shell there (`PlainTerminalPanel`). A chat whose
+ * terminal agents do not run from here says so rather than starting one on
+ * this computer.
  */
 export default function TerminalView(props: Props) {
   const reach = usePaneReach(props.workspaceId)
-  if (!reach.terminal && reach.machine)
+  if (reach.machine && (!reach.terminal || reach.terminal.server))
     return <NotOnMachineYet what={appCopy.panels.terminalView.terminals} machine={reach.machine} />
   return <TerminalViewOnThisComputer {...props} />
 }

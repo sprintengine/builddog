@@ -176,7 +176,7 @@ import {
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
-import { machineNameOfRoute } from '../panels/agentChat/paneChat'
+import { machineNameOfRoute, paneReachNow } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
@@ -1016,6 +1016,9 @@ export default function WorkspaceManager() {
     if (workspaceActionsEnabled) context.activeWorkspace = true
     // What needs this computer's record of the chat (not another machine's chat held by address).
     if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
+    // A terminal opens on the chat's own machine, wherever that machine runs them.
+    if (workspaceActionsEnabled && windowActiveWorkspaceId && paneReachNow(windowActiveWorkspaceId).terminal)
+      context.chatTerminal = true
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true

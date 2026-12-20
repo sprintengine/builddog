@@ -158,3 +158,16 @@ test("a paired desktop's chat has no folder here, though one of the same name ex
   expect(folder.folderPath).toBeNull()
   expect(folder.worktree?.repoRoot).toBeUndefined()
 })
+
+test("a paired desktop's chat folder is that desktop's own spelling, and a list it may not read says so", async () => {
+  const { chatFolderThereOf } = await import('./paneFolder')
+  const listed = { rows: { browse: { workspaces: [{ id: 'c', folderPath: '/Users/dev/app' }], gaps: [] } } } as never
+  expect(JSON.parse(chatFolderThereOf(listed, 'c'))).toEqual([true, '/Users/dev/app', false])
+  // Not yet listed: unknown, and it may still come.
+  expect(JSON.parse(chatFolderThereOf(listed, 'other'))).toEqual([false, null, false])
+  // The pairing may not read the list: no row will ever come, and the pane says so.
+  const unread = {
+    rows: { browse: { workspaces: [], gaps: [{ part: 'workspaces', code: 'scope_required', message: '' }] } },
+  } as never
+  expect(JSON.parse(chatFolderThereOf(unread, 'c'))).toEqual([false, null, true])
+})

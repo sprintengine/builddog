@@ -20,7 +20,7 @@ import { composePaneKinds, type PaneLaunchKind } from '../paneKinds'
 import { WorkspacePaneAddMenu } from '../WorkspacePaneAddMenu'
 import { diffShowsInWindow, popOutAddKinds } from './panePopOutHost'
 import { redirectPaneWrites } from './panePopOutRedirect'
-import { setTerminalVisible } from '../../../../studio/terminals'
+import { paneTerminalsNow } from '../../../panels/agentChat/paneChat'
 import { copy as appCopy } from '../../../../../../shared/copy'
 import { DiffWindowChromeContext, type DiffWindowChrome } from '../../../auxWindows/diffWindowChrome'
 
@@ -233,11 +233,13 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   useEffect(() => {
     if (reportedVisibleRef.current === pageVisible) return
     reportedVisibleRef.current = pageVisible
+    // On the machine the chat runs on, a paired desktop's included.
+    const terminals = paneTerminalsNow(workspaceId)
     for (const tab of viewRef.current?.tabs ?? []) {
       if (tab.kind !== 'terminal' || !tab.terminalId) continue
-      void setTerminalVisible(paneTerminalSessionId(tab.terminalId), pageVisible).catch(() => undefined)
+      void terminals.setTerminalVisible(paneTerminalSessionId(tab.terminalId), pageVisible).catch(() => undefined)
     }
-  }, [pageVisible])
+  }, [pageVisible, workspaceId])
 
   // Maximise/Restore on the win/linux caption buttons, and the traffic-light
   // inset that full screen hides along with the lights.

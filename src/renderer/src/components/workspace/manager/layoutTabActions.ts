@@ -8,6 +8,7 @@ import { TabNode, Actions, type Model, TabSetNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { rememberClosedLayoutTab } from '../../../utils/recentlyClosedTabs'
 import { closeTerminal } from '../../../studio/terminals'
+import { paneTerminalsNow } from '../../panels/agentChat/paneChat'
 
 // Where a spawn should land, and what it should start with. From the tab
 // strip's "+", `tabId` names that tab's node and `prompt` is what was typed on
@@ -85,10 +86,12 @@ export function killTerminalForLayoutTab(
 ): void {
   const state = useWorkspaceStore.getState()
   const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId)
-  if (!workspace) return
 
   const config = node.getConfig() as { agentId?: string; sessionId?: string; terminalId?: string } | undefined
   if (node.getComponent() === 'agent') {
+    // An agent tab runs off its record here. A shell tab needs none: a paired
+    // desktop's chat has no record here, and its shell is still ended below.
+    if (!workspace) return
     const agentId = config?.agentId ?? node.getId()
     const agent = workspace.agents[agentId]
     const sessionIds = new Set<string>()
@@ -121,8 +124,10 @@ export function killTerminalForLayoutTab(
           session.kind === 'terminal' && session.workspaceId === workspaceId && session.terminalId === terminalId,
       )
       .forEach((session) => sessionIds.add(session.sessionId))
+    // A shell tab's pty is on its chat's machine: a paired desktop's is ended there.
+    const terminals = paneTerminalsNow(workspaceId)
     sessionIds.forEach((sessionId) => {
-      void closeTerminal(sessionId).catch(() => {})
+      void terminals.closeTerminal(sessionId).catch(() => {})
     })
   }
 }

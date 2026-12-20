@@ -8732,6 +8732,10 @@ export const en = {
       terminalWasNotStarted: 'Terminal was not started',
       failedToStartTerminal: 'Failed to start terminal.',
       couldNotDropTheCommit: 'Could not drop the commit into the terminal.',
+      fileDropOnOtherMachine: (machine: string) =>
+        `This terminal runs on ${machine}, so a file from this computer cannot be dropped into it.`,
+      folderNotListedThere: (machine: string) =>
+        `${machine} does not let this computer read its chats' folders, so the terminal cannot start there.`,
       couldNotDropTheFile: 'Could not drop the file into the terminal.',
       savedWorkspaceFolderIsMissing:
         'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.',

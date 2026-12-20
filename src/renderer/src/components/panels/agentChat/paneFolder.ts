@@ -91,3 +91,41 @@ export function usePaneFolder(workspaceId: string): PaneFolder {
     return { found, folderPath, ...(worktree ? { worktree } : {}) }
   }, [text])
 }
+
+/**
+ * A chat's folder on its own machine, as that machine's list says it: whether
+ * the list has said, the folder, and whether that machine does not let this
+ * pairing read its list at all, so it never will.
+ */
+export type ChatFolderThere = { known: boolean; folderPath: string | null; unreadable: boolean }
+
+const UNKNOWN_THERE = JSON.stringify([false, null, false])
+
+/** A listed chat's folder as its machine spells it, as one string (stable for a store read). */
+export function chatFolderThereOf(snapshot: Pick<EnvironmentChatsSnapshot, 'rows'>, chatId: string): string {
+  const browse = snapshot.rows.browse
+  const row = browse?.workspaces.find((workspace) => workspace.id === chatId)
+  if (row) return JSON.stringify([true, row.folderPath ?? null, false])
+  // Its list was not read (the pairing lacks `workspaces:read`, or it was refused): no row will come.
+  const unreadable = browse?.gaps?.some((gap) => gap.part === 'workspaces') ?? false
+  return JSON.stringify([false, null, unreadable])
+}
+
+/**
+ * The folder of a chat on another machine as that machine spells it, for its
+ * own server to start a shell in: the chat's worktree when it has one, since
+ * that is the folder its list names, else its project folder. Never read as a
+ * path of this computer's. Unknown until that machine's list names the chat.
+ */
+export function useChatFolderThere(server: { target: EnvironmentTarget; chatId: string } | undefined): ChatFolderThere {
+  const route = server?.target.route ?? null
+  const name = server?.target.name ?? null
+  const chatId = server?.chatId ?? null
+  const source = useMemo(() => (route ? environmentChatSourceFor({ route, name: name ?? route }) : null), [route, name])
+  const read = () => (source && chatId ? chatFolderThereOf(source.snapshot(), chatId) : UNKNOWN_THERE)
+  const text = useSyncExternalStore((listener) => (source ? source.subscribe(listener) : () => undefined), read, read)
+  return useMemo(() => {
+    const [known, folderPath, unreadable] = JSON.parse(text) as [boolean, string | null, boolean]
+    return { known, folderPath, unreadable }
+  }, [text])
+}

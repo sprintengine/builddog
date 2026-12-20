@@ -75,8 +75,8 @@ test('availability', async () => {
   const workspaceScopes: CommandScope[] = ['global', 'workspace', 'workspace-navigation']
   assert.equal(isCommandIdEnabled('panel.git.toggle', workspaceScopes, { activeWorkspace: true }), true)
   assert.equal(isCommandIdEnabled('panel.git.toggle', workspaceScopes, {}), false)
-  assert.equal(isCommandIdEnabled('terminal.new', workspaceScopes, { activeWorkspace: true, activeRecord: true }), true)
-  assert.equal(isCommandIdEnabled('terminal.new', ['global'], { activeWorkspace: true, activeRecord: true }), false)
+  assert.equal(isCommandIdEnabled('terminal.new', workspaceScopes, { activeWorkspace: true, chatTerminal: true }), true)
+  assert.equal(isCommandIdEnabled('terminal.new', ['global'], { activeWorkspace: true, chatTerminal: true }), false)
 
   // Git refresh/fetch/commit run real Git-panel handlers — only available while
   // the Git panel is mounted (gitPanelActive), in addition to an active workspace.
@@ -103,7 +103,7 @@ test('availability', async () => {
 
   // isCommandEnabled mirrors isCommandIdEnabled for a resolved definition.
   assert.equal(
-    isCommandEnabled(def('terminal.new'), workspaceScopes, { activeWorkspace: true, activeRecord: true }),
+    isCommandEnabled(def('terminal.new'), workspaceScopes, { activeWorkspace: true, chatTerminal: true }),
     true,
   )
 

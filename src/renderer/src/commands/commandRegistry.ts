@@ -770,7 +770,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['workspace'],
     defaultKeybindings: ["Primary+Shift+'"],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace', 'chatTerminal'],
     handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
   // Focus/stop act on the active workspace's live terminal, so they require a

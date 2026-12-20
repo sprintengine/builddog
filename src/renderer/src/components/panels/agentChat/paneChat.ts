@@ -10,7 +10,8 @@ import { followedEnvironmentTargets } from '../../../studio/environmentChats'
 import { environmentOfRoute } from '../../../../../shared/environments'
 import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
-import { useRemoteChat } from './remoteChatRegistry'
+import { readRemoteChat, useRemoteChat } from './remoteChatRegistry'
+import { terminalsOn, type Terminals } from '../../../studio/terminals'
 import { copy } from '../../../../../shared/copy'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
@@ -94,12 +95,23 @@ export type PaneReach = {
    */
   files: boolean
   /**
-   * Its terminals: a pty of this computer's, on the host the chat runs on (a
-   * WSL distribution's through `wsl.exe`, picked by its route). Null where no
-   * terminal of the chat's can run from here: an SSH machine's BuildDog server
-   * carries no terminals, and a paired desktop's are its own.
+   * Its terminals, on the machine the chat runs on. A chat of this computer's
+   * opens a pty here, on the host it runs on (a WSL distribution's through
+   * `wsl.exe`, picked by its route). A paired desktop's chat opens one on
+   * that desktop, through its own server (`server`), in the chat's folder
+   * there. Null where no terminal of the chat's can be opened yet: an SSH
+   * machine's BuildDog server carries no terminals, and neither does a
+   * machine that a paired desktop carries this window to.
    */
-  terminal: { hostId?: ExecutionHostId } | null
+  terminal: PaneTerminalReach | null
+}
+
+/** Where a chat's terminals run: on this computer's server, or on another machine's. */
+export type PaneTerminalReach = {
+  /** The host on this computer that runs them; absent for the one the chat's folder is on. */
+  hostId?: ExecutionHostId
+  /** The other machine's server that runs them, and the chat's id there; absent for this computer's. */
+  server?: { target: EnvironmentTarget; chatId: string }
 }
 
 /**
@@ -126,12 +138,14 @@ export function chatServerOpensPullRequests(route: string | null): boolean {
 }
 
 /** What this window opens beside a chat, read off its address alone. */
-export function paneReachOf(chat: Pick<PaneChat, 'environment'>): PaneReach {
+export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): PaneReach {
   if (!chat.environment) return { machine: null, files: true, terminal: {} }
   const route = parseEnvironmentRoute(chat.environment.route)
   const machine = chat.environment.name
   if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: a distribution's terminal runs through wsl.exe here
   if (route?.kind === 'ssh') return { machine, files: true, terminal: null } // chat-locality-allow: an SSH machine's server carries no terminals
+  const server = { target: chat.environment, chatId: chat.chatId }
+  if (route?.kind === 'tailnet') return { machine, files: false, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals
   return { machine, files: false, terminal: null }
 }
 
@@ -145,10 +159,36 @@ export function usePaneReach(workspaceId: string, agentId: string | null = null)
   const listed = useRemoteChat(workspaceId, agentId)
   const route = listed ? (listed.route ?? pairedRoute(listed.key.connectionId)) : null
   const machineName = listed?.machineName ?? ''
+  const listedChatId = listed?.key.workspaceId ?? ''
   return useMemo(
-    () => paneReachOf(route ? { environment: { route, name: machineName } } : chat),
-    [chat, route, machineName],
+    () => paneReachOf(route ? { environment: { route, name: machineName }, chatId: listedChatId } : chat),
+    [chat, route, machineName, listedChatId],
   )
+}
+
+/** The same, read now rather than followed: for a call that closes a pane's terminal. */
+export function paneReachNow(workspaceId: string): PaneReach {
+  const listed = readRemoteChat(workspaceId, null)
+  if (listed) {
+    const route = listed.route ?? pairedRoute(listed.key.connectionId)
+    return paneReachOf({ environment: { route, name: listed.machineName }, chatId: listed.key.workspaceId })
+  }
+  const view = selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
+  return paneReachOf(paneChatOfView(view ?? chatTargetOfRecord({ id: workspaceId })))
+}
+
+/** The terminals a pane's chat reaches: its own machine's server's, or this window's own Studio's. */
+export function terminalsOfReach(terminal: PaneTerminalReach | null): Terminals {
+  return terminalsOn(terminal?.server?.target ?? null)
+}
+
+/**
+ * The terminals of the chat a pane belongs to, read now: where its pane and
+ * layout tabs' terminals are closed, so a shell on another machine is ended
+ * there and not looked for here.
+ */
+export function paneTerminalsNow(workspaceId: string): Terminals {
+  return terminalsOfReach(paneReachNow(workspaceId).terminal)
 }
 
 /** What a paired chat's tab saves to follow it (`MESH_CONVERSATION_COMPONENT`). */

@@ -50,8 +50,35 @@ function blank(): Double {
     ackTerminal: () => undefined,
     writeTerminal: async () => true,
     terminalWritePieces: (data) => [data],
+    // Every environment's terminals are this same double.
+    terminalsOn: () => doubleTerminals,
     resetTerminalsForTests: () => undefined,
   }
+}
+
+/** The terminals that `terminalsOn` hands out: each member is the module's own of the same name. */
+const doubleTerminals: Terminals.Terminals = {
+  onTerminalReplay: (...args) => onTerminalReplay(...args),
+  onTerminalData: (...args) => onTerminalData(...args),
+  onTerminalExit: (...args) => onTerminalExit(...args),
+  onTerminalError: (...args) => onTerminalError(...args),
+  openTerminal: (...args) => openTerminal(...args),
+  resumeTerminal: (...args) => resumeTerminal(...args),
+  setTerminalVisible: (...args) => setTerminalVisible(...args),
+  resizeTerminal: (...args) => resizeTerminal(...args),
+  terminalStatus: (...args) => terminalStatus(...args),
+  listTerminals: (...args) => listTerminals(...args),
+  suspendTerminal: (...args) => suspendTerminal(...args),
+  closeTerminal: (...args) => closeTerminal(...args),
+  setTerminalReapExempt: (...args) => setTerminalReapExempt(...args),
+  configureTerminals: (...args) => configureTerminals(...args),
+  refreshTerminalPullRequests: (...args) => refreshTerminalPullRequests(...args),
+  readSessionPeek: (...args) => readSessionPeek(...args),
+  takeUndeliveredPrompts: (...args) => takeUndeliveredPrompts(...args),
+  ackTerminal: (...args) => ackTerminal(...args),
+  writeTerminal: (...args) => writeTerminal(...args),
+  onTerminalSessionsDelta: (...args) => onTerminalSessionsDelta(...args),
+  onTerminalPromptUndelivered: (...args) => onTerminalPromptUndelivered(...args),
 }
 
 /** Put every member back as it was. */
@@ -103,6 +130,8 @@ export const writeTerminal: Module['writeTerminal'] = (...args) =>
   terminalsDouble.writeTerminal(...args) as ReturnType<Module['writeTerminal']>
 export const terminalWritePieces: Module['terminalWritePieces'] = (...args) =>
   terminalsDouble.terminalWritePieces(...args) as ReturnType<Module['terminalWritePieces']>
+export const terminalsOn: Module['terminalsOn'] = (...args) =>
+  terminalsDouble.terminalsOn(...args) as ReturnType<Module['terminalsOn']>
 export const resetTerminalsForTests: Module['resetTerminalsForTests'] = () => {
   terminalsDouble.resetTerminalsForTests()
 }
