@@ -61,7 +61,16 @@ export type DiffSource = {
   openInEditor?: boolean
   /** Hand the diff back to the workspace's own Diff tab, opened on `file`. Answers whether a window took it. */
   showInApp?: (file: DiffFileItem | null) => Promise<boolean>
+  /** The window's name when the diff is all that the window holds; absent, it names the file on screen. */
+  title?: string
+  /** Settle the two sides by taking the left one or the right one, where the source can. */
+  accept?: DiffSourceAccept
 }
+
+/** One way to settle the two sides. It throws with the source's words when it cannot. */
+export type DiffAcceptAction = { label: string; run(): Promise<void> }
+
+export type DiffSourceAccept = { left: DiffAcceptAction; right: DiffAcceptAction }
 
 /** One thing that a source can compare: what is not committed yet, a whole branch, one commit or one turn. */
 export type DiffScope = {

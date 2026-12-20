@@ -192,6 +192,68 @@ test('Escape in the file search clears it and leaves the window open; a second E
   expect(windowClose).toHaveBeenCalledTimes(1)
 })
 
+test('Accept Left and Accept Right are in the band only when the source supplies them, and say a refusal', async () => {
+  const buttons = () =>
+    [...host.querySelectorAll('button')].filter((button) => (button.textContent ?? '').startsWith('Accept'))
+  await render(plainSource(), 'window')
+  expect(buttons()).toHaveLength(0)
+  act(() => root?.unmount())
+  host.remove()
+
+  const taken: string[] = []
+  await render(
+    {
+      ...plainSource(),
+      accept: {
+        left: { label: labels.acceptLeft, run: async () => void taken.push('left') },
+        right: {
+          label: labels.acceptRight,
+          run: async () => {
+            taken.push('right')
+            throw new Error('The other machine could not be reached.')
+          },
+        },
+      },
+    },
+    'window',
+  )
+  expect(buttons().map((button) => button.textContent)).toEqual([labels.acceptLeft, labels.acceptRight])
+  await act(async () => buttons()[0]!.click())
+  expect(taken).toEqual(['left'])
+  expect(host.textContent).not.toContain('could not be reached')
+  await act(async () => buttons()[1]!.click())
+  expect(taken).toEqual(['left', 'right'])
+  expect(host.textContent).toContain('The other machine could not be reached.')
+})
+
+test('an SVG file is text, so its two sides are read and shown, while a picture is not read', async () => {
+  const icon: DiffFileItem = {
+    path: '/Users/dev/setup/icon.svg',
+    relativePath: 'icon.svg',
+    status: 'modified',
+    kind: 'change',
+  }
+  const photo: DiffFileItem = {
+    path: '/Users/dev/setup/photo.png',
+    relativePath: 'photo.png',
+    status: 'modified',
+    kind: 'change',
+  }
+  const reads: string[] = []
+  await render({
+    ...plainSource([icon, photo]),
+    async read(file) {
+      reads.push(file.relativePath)
+      return { state: 'ready', original: '<svg width="1"/>\n', modified: '<svg width="2"/>\n' }
+    },
+  })
+  expect(editor()?.dataset.modified).toBe('<svg width="2"/>\n')
+  await act(async () => (labelled(labels.nextFileName) as HTMLButtonElement).click())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(reads).toEqual(['icon.svg'])
+  expect(host.textContent).toContain(labels.binaryFileDiffNotShown)
+})
+
 test('moving from one turn scope to another reads the same file again, from the new scope’s snapshots', async () => {
   // A file that turn 2 changed from A to B and turn 3 from B to C.
   const latest: TurnDiffItem = {

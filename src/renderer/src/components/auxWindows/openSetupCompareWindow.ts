@@ -1,5 +1,5 @@
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
-import { readAuxWindowBounds } from './auxWindowPlacement'
+import { sideBySideBounds } from './auxWindowPlacement'
 
 /** A synced setup to compare: on the machine whose sync it is (`target`), against a paired machine. */
 export type SetupCompareRequest = { target: EnvironmentTarget; item: string; machineName: string }
@@ -29,6 +29,6 @@ export async function openSetupCompareWindow(request: SetupCompareRequest): Prom
     kind: 'diff',
     singletonKey: 'agent-sync-compare',
     params: { setupCompare: JSON.stringify(request) },
-    bounds: readAuxWindowBounds('diff'),
+    bounds: sideBySideBounds(),
   })
 }
