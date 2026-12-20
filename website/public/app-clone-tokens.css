@@ -1,4 +1,4 @@
-/* The app clone on the homepage's laptop draws with
+/* The app clone on the homepage draws with
    the app's own tokens. These values are copied from
    design-system/foundations/tokens.css (the light and dark blocks and the
    shared scale), because the site is served on its own and cannot load files
@@ -7,7 +7,7 @@
 
 /* The dark block below is the app's dark tokens, and the light block after
    it is the app's light tokens. Both are copied from
-   design-system/foundations/tokens.css. The laptop's window wears the
+   design-system/foundations/tokens.css. The window wears the
    BuildDog Dark theme and the phone wears Tokyo Night, and each of those
    blocks, further down, changes only some of the dark tokens. */
 
@@ -144,7 +144,7 @@
   --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* The app's BuildDog Dark theme, the brand's own, which the laptop's window
+/* The app's BuildDog Dark theme, the brand's own, which the window
    wears. The values are those of src/shared/themes/builddog-dark.json in the
    app. That theme sets its own status and diff colours as well as the
    surfaces, the ink, the borders and the accent, so they are copied too. The
@@ -188,7 +188,7 @@
   --side-lines: rgba(249, 241, 223, 0.05);
 }
 
-/* The app's Tokyo Night theme, which the phone beside the laptop wears. The
+/* The app's Tokyo Night theme, which the phone in front of the window wears. The
    values are those of :root[data-theme="tokyo-night"] in the app's
    index.css. The status, diff, chart and pill colours are the dark ones
    above, as in the app, where this theme changes only the surfaces, the

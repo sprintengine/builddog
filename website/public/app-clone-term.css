@@ -22,7 +22,7 @@
   --term-input-border: #5a5a5a;
 }
 
-/* BuildDog Dark's terminal, on the laptop: the theme's own ground, ink and
+/* BuildDog Dark's terminal, in the window: the theme's own ground, ink and
    ANSI colours from builddog-dark.json. Bold text takes the bright colours,
    the dim text is the theme's subtle ink, and the input's edge is its
    selection, as in Tokyo Night's terminal below. */

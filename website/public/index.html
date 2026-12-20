@@ -23,8 +23,8 @@
    corners that stands a little in from the page's edges, with white between
    the cards. The nav is on the white, above the first card. The cards' grounds
    take turns, so no card shares its colour with the one beside it. The hero
-   is on the orange gradient, with the laptop standing in the same card under
-   the words. The agents are on charcoal, the architecture is on cream, and
+   is on the orange gradient, with the app's window standing in the same card
+   under the words. The agents are on charcoal, the architecture is on cream, and
    the closing card is on orange again. All type is Inter, as in the app, and
    the headings are heavy and tightly spaced. */
 :root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f9f1df; --paper: #f5eddc; --coal: #191b1f; }
@@ -57,8 +57,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
 
 /* The hero's card is on one orange ground. The headline, the paragraph and
-   the button are at its top, and the laptop stands under them in the same
-   card, so that the top of its screen shows in the first screen. */
+   the button are at its top, and the app's window stands under them in the
+   same card, so that its top shows in the first screen. */
 .top { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
 .hero { position: relative; z-index: 1; max-width: 1312px; margin: 0 auto; padding: clamp(40px, 9vh, 112px) clamp(20px, 5vw, 56px) 0; }
 .hero p { margin-top: clamp(18px, 2.4vw, 30px); max-width: 39rem; font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.4rem); line-height: 1.45; color: rgba(25, 13, 8, 0.82); }
@@ -106,7 +106,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 
   <section class="arch card" id="how">
     <div class="wrap">
-      <h2 class="reveal">BuildDog architecture</h2>
+      <h2 class="reveal">How it works</h2>
     </div>
     <div class="ar-stage-wrap">
       <div class="ar-stage">
