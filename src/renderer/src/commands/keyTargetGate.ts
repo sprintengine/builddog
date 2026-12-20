@@ -35,7 +35,7 @@ function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
 }
 
 /** The parts of the press that the gates read to tell two chords apart. */
-type GatedPress = { shiftKey?: boolean; key?: string; code?: string }
+type GatedPress = { shiftKey?: boolean; metaKey?: boolean; altKey?: boolean; key?: string; code?: string }
 
 // A bracket key, read by its physical key as well, since Shift turns ] into }.
 function isBracketPress(press: GatedPress): boolean {
@@ -69,7 +69,8 @@ function isBracketPress(press: GatedPress): boolean {
  *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
  *   fold and unfold. Ctrl+Tab and the chat step's other keys still act there.
  * - `layout.tab.next` and `.previous` (⌘⌥] and ⌘⌥[) leave the code editor
- *   on macOS its own ⌘⌥[ and ], which fold and unfold.
+ *   on macOS its own ⌘⌥[ and ], which fold and unfold. Any other key that
+ *   they are bound to still acts there.
  * - `chat.effort.raise` and `.lower` act from a chat's composer and from
  *   anywhere that is not a text field, so that typing elsewhere keeps the keys.
  * - `chat.queued.sendNow` takes Ctrl+Enter from a chat's composer only on
@@ -100,7 +101,11 @@ export function shellTakesChordFrom(
   if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')
     return platform === 'darwin' || !isCodeEditorTarget(target) || !isBracketPress(press)
   if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous')
-    return platform !== 'darwin' || !isCodeEditorTarget(target)
+    return (
+      platform !== 'darwin' ||
+      !isCodeEditorTarget(target) ||
+      !(press.metaKey === true && press.altKey === true && isBracketPress(press))
+    )
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {
     if (isCodeSurfaceTarget(target)) return false

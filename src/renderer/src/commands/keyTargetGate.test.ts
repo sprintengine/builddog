@@ -96,10 +96,14 @@ test('the chat step reaches the composer and a terminal, but leaves the code edi
 })
 
 test('the tab step leaves the code editor its fold keys on macOS', () => {
+  const fold = { metaKey: true, altKey: true, key: ']', code: 'BracketRight' }
   for (const commandId of ['layout.tab.next', 'layout.tab.previous']) {
-    expect(shellTakesChordFrom(commandId, monaco, 'darwin')).toBe(false)
-    expect(shellTakesChordFrom(commandId, composer, 'darwin')).toBe(true)
-    expect(shellTakesChordFrom(commandId, monaco, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', fold)).toBe(false)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { ...fold, key: '[', code: 'BracketLeft' })).toBe(false)
+    expect(shellTakesChordFrom(commandId, composer, 'darwin', fold)).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', fold)).toBe(true)
+    // A key that the person rebound the tab step to still steps tabs from the editor.
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { key: 'F8', code: 'F8' })).toBe(true)
   }
 })
 
