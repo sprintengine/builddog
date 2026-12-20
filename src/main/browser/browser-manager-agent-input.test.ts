@@ -192,3 +192,24 @@ test('F6 leaves the page for the app, with or without Shift and Command or Contr
   expect(f6({ alt: true })).toBe(false)
   manager.unregister('t2')
 })
+
+test("Cmd+Shift+P in a page is the page's: it does not star the chat in the app", () => {
+  const manager = createBrowserManager({
+    listTerminalRoots: () => [],
+    isHostWindow: () => true,
+    broadcast: () => {},
+    resolveWorkspaceRoot: () => null,
+  })
+  expect(manager.register({ tabId: 't3', workspaceId: 'w1', webContentsId: guest.id }, host as never).ok).toBe(true)
+  sent.length = 0
+  const primary = process.platform === 'darwin'
+  let prevented = false
+  guest.emit(
+    'before-input-event',
+    { preventDefault: () => (prevented = true) },
+    { type: 'keyDown', key: 'P', meta: primary, control: !primary, alt: false, shift: true },
+  )
+  expect(prevented).toBe(false)
+  expect(keysToHost()).toEqual([])
+  manager.unregister('t3')
+})

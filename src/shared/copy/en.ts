@@ -341,6 +341,7 @@ export const en = {
       goToNextChatThat: 'Go to next chat that needs you',
       settleChatOrBringIt: 'Settle chat, or bring it back',
       undoSettleOrSnooze: 'Undo settle or snooze',
+      starOrUnstarChat: 'Star or unstar chat',
       regenerateChatTitle: 'Regenerate chat title',
       newConversation: 'New conversation',
       newTerminalAgent: 'New terminal agent',

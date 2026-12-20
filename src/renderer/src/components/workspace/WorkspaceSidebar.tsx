@@ -2495,6 +2495,18 @@ function WorkspaceSidebar({
         description: appCopy.workspace.workspaceSidebar.itCanBeSettledOnce,
       })
   })
+  // `chat.star` (⌘⇧P), the row menu's Star or Unstar for the chat on screen,
+  // this computer's or a paired machine's, asked as that row's menu asks it.
+  const starFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
+    const workspace = workspaceById.get(id)
+    if (workspace) {
+      setWorkspaceHighlight(id, { starred: !isStarred(workspace.highlight) })
+      return
+    }
+    const row = drawnRemote.find((conversation) => conversation.layerId === id)
+    if (row?.rowMenu) changeRemoteChatMarks(row, row, 'toggle-star')
+  })
   // `chat.regenerateTitle`, the row menu's Regenerate title for the chat on
   // screen. A chat the menu would not offer it for says why instead.
   const regenerateTitleFromCommand = useStableCallback((id: WorkspaceId) => {
@@ -2523,11 +2535,12 @@ function WorkspaceSidebar({
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
       if (!detail?.workspaceId) return
       if (detail.id === 'chat.settle') settleFromCommand(detail.workspaceId)
+      else if (detail.id === 'chat.star') starFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.regenerateTitle') regenerateTitleFromCommand(detail.workspaceId)
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
-  }, [settleFromCommand, regenerateTitleFromCommand])
+  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand])
 
   // Seed / repair the single tab stop. When no row owns it (first paint) or the
   // owning row has left the DOM (folder collapsed, workspace closed), hand it to

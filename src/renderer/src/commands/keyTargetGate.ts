@@ -93,6 +93,8 @@ function isBracketPress(press: GatedPress): boolean {
  *   which sends the queue itself when nothing is typed; Primary+Shift+Enter is
  *   taken from the composer everywhere. Outside a chat it is taken only from
  *   where no text field has focus, so that New chat's keys stay its own.
+ * - `chat.star` (⌘⇧P) is taken from the composer, as Settle is, but never
+ *   from the code editor or a terminal, which may bind it themselves.
  * - `chat.pullRequest.copyNumber` (⌘⇧K) leaves the code editor and the
  *   terminal their own ⌘⇧K.
  * - `layout.tab.close` (⌘W) stays out of text fields and the code editor, but
@@ -109,7 +111,8 @@ export function shellTakesChordFrom(
   platform: KeybindingPlatform,
   press: GatedPress = {},
 ): boolean {
-  if (commandId === 'chat.settle' || commandId === 'chat.pullRequest.copyNumber') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.pullRequest.copyNumber')
+    return !isCodeSurfaceTarget(target)
   if (commandId === 'chat.effort.raise' || commandId === 'chat.effort.lower')
     return isChatComposerTarget(target) || !isGlobalShortcutSuppressedTarget(target)
   if (commandId === 'chat.queued.sendNow') {

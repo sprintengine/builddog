@@ -36,8 +36,8 @@ const SWAPS_AS_WRITTEN: Readonly<Record<string, string | null>> = {
   'Meta+Shift+[': null,
   'Primary+`': 'Alt+`',
   'Primary+Shift+`': 'Alt+Shift+`',
-  // A private window in one browser; the palette keeps Primary+K.
-  'Primary+Shift+P': null,
+  // A private window in one browser, where Star takes the Alt chord.
+  'Primary+Shift+P': 'Alt+Shift+P',
   // A new browser tab; the pane's "+" is a click away.
   'Primary+T': null,
 }

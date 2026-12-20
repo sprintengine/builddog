@@ -51,7 +51,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.openCommandPalette,
     category: 'command_palette',
     scopes: ['global'],
-    defaultKeybindings: ['Primary+K', 'Primary+Shift+P'],
+    defaultKeybindings: ['Primary+K'],
     handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true)' },
   }),
   // Search Everywhere. `Shift Shift` is here for the reason a person reaches
@@ -282,6 +282,27 @@ export const COMMAND_REGISTRY = [
       kind: 'context-bound',
       owner: 'WorkspaceSidebar',
       action: 'chatSettleStep(activeWorkspace) -> settleWorkspaceById | setWorkspaceSettled(id, false) | toast',
+    },
+  }),
+  // Star the chat on screen, or unstar it: the row menu's Star, from the
+  // keyboard and the palette. A star keeps the chat at the top of the list
+  // and out of Auto-settle's reach. The palette kept ⌘K and gave this chord
+  // up. It reaches from a composer, as Settle does, but not from the code
+  // editor or a terminal, which keep their own.
+  command({
+    id: 'chat.star',
+    title: appCopy.commands.commandRegistry.starOrUnstarChat,
+    category: 'workspace',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Shift+P'],
+    allowInEditableTarget: true,
+    availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceSidebar',
+      action:
+        'isStarred(activeWorkspace) -> setWorkspaceHighlight(id, { starred }) | changeRemoteChatMarks(toggle-star)',
     },
   }),
   // Name the chat on screen again from its conversation: the row menu's

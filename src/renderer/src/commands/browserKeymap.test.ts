@@ -40,6 +40,9 @@ test('the registry defaults are swapped in a browser tab', () => {
   expect(inBrowser('workspace.switch.4')).toEqual(['alt+4'])
   expect(inBrowser('terminal.tab.next')).toEqual([])
   expect(inBrowser('pane.add')).toEqual([])
+  // Star takes the chord that the palette gave up, and in a browser tab the Alt one.
+  expect(inBrowser('chat.star')).toEqual(['alt+shift+p'])
+  expect(inBrowser('commandPalette.open')).toEqual(['primary+k'])
 })
 
 // The chords that a browser takes before the page sees them: close, reopen and

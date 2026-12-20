@@ -90,12 +90,12 @@ const SERVER_PROBE_TIMEOUT_MS = 1_200
 // (Primary+Shift+J), the pane's maximise (Primary+Alt+E), zoom — act, and the page never
 // sees them. F6, which moves the keyboard between the app's areas, goes too,
 // with or without a modifier. Anything not in this table stays the page's (Cmd+P prints, Cmd+G
-// finds next).
+// finds next), and so does Cmd+Shift+P, which stars the chat in the app: a key
+// pressed in a page should not star the chat.
 type Chord = { key: string; shift: boolean; alt: boolean }
 const HOST_FORWARDED_CHORDS: readonly Chord[] = [
   { key: 'w', shift: false, alt: false },
   { key: 'k', shift: false, alt: false },
-  { key: 'p', shift: true, alt: false },
   { key: 'f', shift: false, alt: true },
   { key: 'g', shift: true, alt: false },
   { key: 'b', shift: false, alt: true },

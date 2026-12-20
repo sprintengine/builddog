@@ -66,7 +66,7 @@ test('commandRegistry', async () => {
   // differs, and that identity is the whole point.
   const palette = getCommandDefinition('commandPalette.open')
   const everywhere = getCommandDefinition('search.everywhere')
-  assert.deepEqual(palette?.defaultKeybindings, ['primary+k', 'primary+shift+p'])
+  assert.deepEqual(palette?.defaultKeybindings, ['primary+k'])
   assert.deepEqual(everywhere?.defaultKeybindings, ['shift shift'])
   assert.equal(
     (palette?.defaultKeybindings ?? []).includes('shift shift'),

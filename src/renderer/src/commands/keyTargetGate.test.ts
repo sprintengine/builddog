@@ -95,6 +95,13 @@ test('the chat step reaches the composer and a terminal, but leaves the code edi
   }
 })
 
+test('star reaches the composer, but leaves the code editor and a terminal their own chord', () => {
+  expect(shellTakesChordFrom('chat.star', composer, 'darwin')).toBe(true)
+  expect(shellTakesChordFrom('chat.star', plain, 'linux')).toBe(true)
+  expect(shellTakesChordFrom('chat.star', monaco, 'darwin')).toBe(false)
+  expect(shellTakesChordFrom('chat.star', terminal, 'windows')).toBe(false)
+})
+
 test('on macOS the chat step leaves an Option press to whatever it types into', () => {
   // The chords that a browser tab gives the chat step: ⌥⇧] types ’, ⌥⇧[ types ” and ⌥` is the grave accent.
   const option = [

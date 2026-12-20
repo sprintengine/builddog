@@ -79,13 +79,15 @@ test('commandDispatcher', async () => {
   assert.equal(result.kind, 'matched')
   assert.equal(result.kind === 'matched' ? result.commandId : null, 'commandPalette.open')
 
+  // Ctrl+Shift+P stars the chat on screen; the palette kept Ctrl+K alone.
   result = dispatcher.resolve(key({ key: 'p', code: 'KeyP', ctrlKey: true, shiftKey: true }), {
-    activeScopes: ['global'],
+    activeScopes: ['global', 'workspace'],
     platform: 'linux',
+    availability: { activeWorkspace: true },
     now: 10,
   })
   assert.equal(result.kind, 'matched')
-  assert.equal(result.kind === 'matched' ? result.commandId : null, 'commandPalette.open')
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'chat.star')
 
   result = dispatcher.resolve(key({ key: 'p', code: 'KeyP', ctrlKey: true }), {
     activeScopes: ['global'],
