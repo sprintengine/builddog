@@ -9231,8 +9231,7 @@ export const en = {
         pasteARepositoryURL: 'Paste a repository URL',
         clone: 'Clone',
         readingTheRepositories: 'Reading the repositories',
-        repositoryChanged: (fullName: string, age: string | null) =>
-          age ? `${fullName}, changed ${age}` : fullName,
+        repositoryChanged: (fullName: string, age: string | null) => (age ? `${fullName}, changed ${age}` : fullName),
         signInToGitHubOn: (desktop: string) => `Sign in to GitHub on ${desktop}`,
         startingTheSignIn: 'Starting the sign-in…',
         enterCodeOnThePage: (code: string) => `Enter ${code} on the page that opened.`,
@@ -17873,7 +17872,8 @@ export const en = {
         loadingYourRepositories: 'Loading your repositories…',
         noneOfYoursMatch: 'None of yours match. A URL works too.',
         signInToGitHub: 'Sign in to GitHub to see your repositories here.',
-        signInToGitHubOn: (machineName: unknown) => `Sign in to GitHub on ${machineName} to see your repositories here.`,
+        signInToGitHubOn: (machineName: unknown) =>
+          `Sign in to GitHub on ${machineName} to see your repositories here.`,
         openingGitHub: 'Opening GitHub…',
         enterTheCode: (code: unknown) => `Enter ${code} on the page that opened.`,
         finishSigningIn: 'Finish signing in on the page that opened.',
