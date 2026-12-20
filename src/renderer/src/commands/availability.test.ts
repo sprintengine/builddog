@@ -86,17 +86,22 @@ test('availability', async () => {
     assert.equal(isCommandIdEnabled(id, ['global'], { activeWorkspace: true, gitPanelActive: true }), false)
   }
 
-  // Terminal focus/stop need a live terminal session (terminalActive); new does not.
-  // terminalActive is the exact precondition both real handlers require — focus
-  // targets the workspace's live terminal, and stop deterministically stops the
-  // focused terminal tab or, failing that, the workspace's first live terminal —
-  // so the command is never offered in a context where runCommand returns false.
-  for (const id of ['terminal.focus', 'terminal.stop']) {
-    assert.equal(isCommandIdEnabled(id, workspaceScopes, { activeWorkspace: true }), false)
-    assert.equal(isCommandIdEnabled(id, workspaceScopes, { activeWorkspace: true, terminalActive: true }), true)
-    // Scope still gates it: a live terminal alone does not enable the command.
-    assert.equal(isCommandIdEnabled(id, ['global'], { activeWorkspace: true, terminalActive: true }), false)
-  }
+  // Stop needs a live terminal session (terminalActive), the exact
+  // precondition its handler requires, so it is never offered where runCommand
+  // would return false. Focus does not: it opens a terminal when there is none,
+  // so it needs what opening one needs, as terminal.new does.
+  assert.equal(isCommandIdEnabled('terminal.stop', workspaceScopes, { activeWorkspace: true }), false)
+  assert.equal(
+    isCommandIdEnabled('terminal.stop', workspaceScopes, { activeWorkspace: true, terminalActive: true }),
+    true,
+  )
+  // Scope still gates it: a live terminal alone does not enable the command.
+  assert.equal(isCommandIdEnabled('terminal.stop', ['global'], { activeWorkspace: true, terminalActive: true }), false)
+  assert.equal(isCommandIdEnabled('terminal.focus', workspaceScopes, { activeWorkspace: true }), false)
+  assert.equal(
+    isCommandIdEnabled('terminal.focus', workspaceScopes, { activeWorkspace: true, activeRecord: true }),
+    true,
+  )
 
   // Unknown ids never enable.
   assert.equal(isCommandIdEnabled('does.not.exist', workspaceScopes, { activeWorkspace: true }), false)

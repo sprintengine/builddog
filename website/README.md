@@ -94,7 +94,15 @@ folder:
 ```sh
 npm ci
 npm run dev       # the site on localhost, with the download routes
+npm run perf      # Lighthouse on every page, three runs each
 npm run deploy    # publish to builddog.dev (needs `npx wrangler login` once)
 ```
+
+Run `npm run perf` before you ship a change to the site, and compare it with
+the same command on `main`. It serves `public/` itself and checks each page on
+Lighthouse's phone profile. A layout shift or blocking time over the limits in
+`lighthouserc.js` fails it, and a lower score only warns. The reports are
+written to `.lighthouseci/reports`. The Website performance workflow runs the
+same check on every pull request that changes `website/`.
 
 A push deploys nothing.

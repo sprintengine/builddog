@@ -426,6 +426,19 @@ export function resumeNewChatDraft(key: string, id: string): boolean {
   return true
 }
 
+/**
+ * Keep a draft in the Drafts list as no window's: a chat that New chat had
+ * already closed for, and that its machine then refused, hands its draft back
+ * here. Answers its id, which `resumeNewChatDraft` opens.
+ */
+export function keepNewChatDraft(draft: NewChatDraft): string {
+  ensureLoaded()
+  const id = newDraftId()
+  entries.set(id, { id, createdAt: beginTime(), draft })
+  changed()
+  return id
+}
+
 /** The window's draft's id, or null when it has none. */
 export function currentNewChatDraftId(key: string): string | null {
   return adopt(key) ?? null

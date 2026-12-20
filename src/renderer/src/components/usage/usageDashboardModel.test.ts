@@ -11,7 +11,9 @@ import {
   usagePeriodCosts,
   usagePeriodRows,
   usageSeries,
+  usageShortcut,
   usageWindow,
+  type UsageKeyPress,
 } from './usageDashboardModel'
 
 const HOUR = 3_600_000
@@ -195,4 +197,38 @@ test('the cost splits by kind, dearest first, and by speed only when more than o
   assert.deepEqual(usageCostParts(report({ standard: 43, fast: 0, ultrafast: 0 })).speeds, [])
   // A report from a BuildDog that does not split its cost.
   assert.deepEqual(usageCostParts({ totals: {} } as unknown as UsageReport), { kinds: [], speeds: [] })
+})
+
+const press = (key: string, code: string, mods: Partial<Omit<UsageKeyPress, 'key' | 'code'>> = {}): UsageKeyPress => ({
+  key,
+  code,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...mods,
+})
+
+test('C, T and L alone pick the views, and any modifier leaves them to the rest of the app', () => {
+  assert.deepEqual(usageShortcut(press('c', 'KeyC'), true), { view: 'cost' })
+  assert.deepEqual(usageShortcut(press('t', 'KeyT'), false), { view: 'tokens' })
+  assert.deepEqual(usageShortcut(press('L', 'KeyL'), true), { view: 'limits' })
+  assert.equal(usageShortcut(press('c', 'KeyC', { metaKey: true }), true), null)
+  assert.equal(usageShortcut(press('x', 'KeyX'), true), null)
+})
+
+test('Primary+Shift with 1 and 2 picks the two shorter ranges on every platform', () => {
+  assert.deepEqual(usageShortcut(press('!', 'Digit1', { metaKey: true, shiftKey: true }), true), { range: '24h' })
+  assert.deepEqual(usageShortcut(press('@', 'Digit2', { ctrlKey: true, shiftKey: true }), false), { range: '7d' })
+  assert.equal(usageShortcut(press('!', 'Digit1', { ctrlKey: true, shiftKey: true }), true), null)
+})
+
+test('the two longer ranges are on Primary+Shift off a Mac and on Cmd+Option on a Mac', () => {
+  assert.deepEqual(usageShortcut(press('#', 'Digit3', { ctrlKey: true, shiftKey: true }), false), { range: '30d' })
+  assert.deepEqual(usageShortcut(press('$', 'Digit4', { ctrlKey: true, shiftKey: true }), false), { range: '90d' })
+  assert.deepEqual(usageShortcut(press('£', 'Digit3', { metaKey: true, altKey: true }), true), { range: '30d' })
+  assert.deepEqual(usageShortcut(press('¢', 'Digit4', { metaKey: true, altKey: true }), true), { range: '90d' })
+  // Cmd+Shift+3 and 4 stay the system's screenshot keys.
+  assert.equal(usageShortcut(press('#', 'Digit3', { metaKey: true, shiftKey: true }), true), null)
+  assert.equal(usageShortcut(press('2', 'Digit2', { metaKey: true }), true), null)
 })

@@ -3,9 +3,10 @@ import React from 'react'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import type { Workspace } from '../../../../shared/workspace'
+import type { FolderOpenTargetId } from '../../../../shared/folder-open-targets'
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { followedCheckoutOf } from './followedCheckout'
-import { folderOpenTargetLabel } from './openInEditorTargets'
+import { availableFolderOpenTargets, folderOpenTargetLabel, resolveFolderOpenPrimary } from './openInEditorTargets'
 import { copy } from '../../../../shared/copy'
 
 // The card that says the workspace folder could not be revealed. It exists
@@ -17,13 +18,15 @@ const CursorErrorPopover = React.lazy(() =>
 )
 
 /**
- * `Primary+O` (workspace.folder.reveal): reveal the followed checkout in the
- * file manager. The title bar used to carry an "Open in" control for this and
- * for external editors; it went (owner ruling 2026-11-02) and the shortcut
- * stayed, so it routes here rather than calling the IPC from the command,
- * keeping the folder it reveals the one the panel's Branch row names. A host
- * of no chrome of its own, mounted for as long as the window is: the shortcut
- * has no control to outlive.
+ * `workspace.folder.reveal` reveals the followed checkout in the file manager,
+ * and `workspace.folder.openInEditor` (`Primary+O`) opens it in the person's
+ * editor: the one they last opened a folder in while it is still installed,
+ * else the first installed one. The title bar used to carry an "Open in"
+ * control for both; it went (owner ruling 2026-11-02) and the shortcuts
+ * stayed, so they route here rather than calling the IPC from the command,
+ * keeping the folder they open the one the panel's Branch row names. A host
+ * of no chrome of its own, mounted for as long as the window is: the shortcuts
+ * have no control to outlive.
  */
 export function WorkspaceFolderReveal({
   activeWorkspace,
@@ -45,12 +48,29 @@ export function WorkspaceFolderReveal({
 
   React.useEffect(() => {
     if (!activeWorkspaceId) return
-    const reveal = async () => {
-      // No resolved checkout means there is nothing to reveal.
+    const isMac = window.api.platform === 'darwin'
+    const reveal = async (inEditor: boolean) => {
+      // No resolved checkout means there is nothing to open.
       if (!openPath) return
-      const label = folderOpenTargetLabel('finder', window.api.platform === 'darwin')
+      let label = folderOpenTargetLabel('finder', isMac)
       try {
-        const result = await window.api.openFolderInTarget({ target: 'finder', path: openPath })
+        let target: FolderOpenTargetId = 'finder'
+        if (inEditor) {
+          const editors = availableFolderOpenTargets(await window.api.listFolderOpenTargets()).filter(
+            (id) => id !== 'finder',
+          )
+          const editor = resolveFolderOpenPrimary(
+            editors,
+            useWorkspaceStore.getState().appSettings.lastFolderOpenTarget,
+          )
+          if (!editor) {
+            setFailure(copy.workspace.workspaceFolderReveal.noEditorIsInstalled)
+            return
+          }
+          target = editor
+          label = folderOpenTargetLabel(editor, isMac)
+        }
+        const result = await window.api.openFolderInTarget({ target, path: openPath })
         if (!result.ok) setFailure(copy.workspace.workspaceFolderReveal.couldNotOpen(label, result.message))
       } catch (error) {
         // The channel itself failed, which is not one of the typed outcomes;
@@ -65,9 +85,9 @@ export function WorkspaceFolderReveal({
     }
     const onPanelCommand = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
-      if (detail?.id !== 'workspace.folder.reveal') return
+      if (detail?.id !== 'workspace.folder.reveal' && detail?.id !== 'workspace.folder.openInEditor') return
       if (detail.workspaceId && detail.workspaceId !== activeWorkspaceId) return
-      void reveal()
+      void reveal(detail.id === 'workspace.folder.openInEditor')
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)

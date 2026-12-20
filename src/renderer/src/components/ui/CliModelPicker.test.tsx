@@ -372,6 +372,25 @@ test('CliModelPicker', async () => {
       view.unmount()
     })
 
+    await run('Primary+Shift with Up and Down steps the rail through the providers, and round', async () => {
+      const view = mountSurface({})
+      const checked = () => view.tabs().map((tab) => tab.getAttribute('aria-checked'))
+      await view.key(view.search(), 'ArrowDown', { ctrlKey: true, shiftKey: true })
+      assert.deepEqual(checked(), ['false', 'true'], 'down from Claude Code is Codex')
+      assert.equal(view.rows().length, 3, 'and the list shows Codex’s rows')
+      await view.key(view.search(), 'ArrowDown', { ctrlKey: true, shiftKey: true })
+      assert.deepEqual(checked(), ['true', 'false'], 'down from the last provider wraps to the first')
+      await view.type('gpt')
+      await view.key(view.search(), 'ArrowUp', { ctrlKey: true, shiftKey: true })
+      assert.deepEqual(checked(), ['false', 'true'], 'a step clears the search and lands on the provider above')
+      assert.equal(view.search().value, '')
+      assert.ok(
+        view.container.querySelector('[data-suppress-shortcuts]'),
+        'the window’s commands stay out of the surface',
+      )
+      view.unmount()
+    })
+
     // ---- The keyboard model -------------------------------
     //
     // This list used to move real DOM focus onto the row, so the first arrow took

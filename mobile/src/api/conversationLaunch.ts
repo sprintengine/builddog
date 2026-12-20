@@ -264,7 +264,7 @@ export function findLaunchedThread(
 }
 
 /** A command id for one New: its retries carry the same id, so the desktop starts the chat once. */
-function newCommandId(): string {
+export function newCommandId(): string {
   return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 

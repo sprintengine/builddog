@@ -39,6 +39,19 @@ test('conversation lines use the sidebar status idiom', () => {
   assert.equal(combinedAgentActivity('failed', [session('ready')]), 'failed')
 })
 
+test('a chat that is still working does not read as failed', () => {
+  const reviewer = { ...session('failed'), sessionId: 'conversation-2', agentId: 'agent-reviewer' }
+  // Another agent in the chat failed, but this one is still at work.
+  assert.equal(combinedAgentActivity('idle', [session('active'), reviewer]), 'working')
+  assert.equal(combinedAgentActivity('failed', [session('active')]), 'working')
+  // Once nothing is running, the chat's own failure shows.
+  assert.equal(combinedAgentActivity('idle', [session('failed')]), 'failed')
+  // A sub-agent's failure is its parent's to handle, so it never marks the chat.
+  const subagents = new Set(['agent-reviewer'])
+  assert.equal(combinedAgentActivity('idle', [session('ready'), reviewer], subagents), 'idle')
+  assert.equal(combinedAgentActivity('idle', [session('failed'), reviewer], subagents), 'failed')
+})
+
 test('a chat line names the CLI it rides, the way a terminal line does', () => {
   const claude = conversationLineMark({ providerId: 'claude-agent', modelId: 'default', displayName: 'Mara Quill' })
   assert.equal(claude.cli, 'claude-code')

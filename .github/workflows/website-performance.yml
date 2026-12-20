@@ -1,0 +1,57 @@
+name: Website performance
+
+# Lighthouse on builddog.dev's pages, for every pull request that changes the
+# site. It runs `npm run perf` in website/, which is the same check a person
+# runs before shipping, with its limits in website/lighthouserc.js: a layout
+# shift or blocking time over the limit fails it, and a lower score only warns.
+#
+# It runs only when website/ or this file changes, so the app's pull requests
+# never wait on it. The reports are kept as an artifact, so a failure can be
+# opened and read.
+on:
+  pull_request:
+    paths:
+      - 'website/**'
+      - '.github/workflows/website-performance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-performance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Lighthouse
+        run: npm run perf
+
+      - name: Keep the reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-reports
+          path: website/.lighthouseci/reports
+          if-no-files-found: ignore
+          retention-days: 14

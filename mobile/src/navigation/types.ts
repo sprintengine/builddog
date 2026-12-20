@@ -62,11 +62,18 @@ export type HomeStackParamList = {
     /** Opens as a scheduled agent: New from the Scheduled list. */
     scheduled?: boolean;
   };
+  /**
+   * A chat New has sent to a desktop that has not answered yet, by the
+   * create's command id. The chat's own screen takes its place on the answer.
+   */
+  StartingChat: { deviceId: string; commandId: string; desktopName: string; text: string };
   Conversation: {
     deviceId: string;
     thread: import("../../../packages/conversation-protocol/src/public").ConversationListedThread;
     /** New's first message, when it carries pictures: its words, and the pictures New uploaded to the chat. */
     opening?: import("../features/conversations/photoLaunch").ChatOpening;
+    /** It takes the place of its starting screen, so it comes in with no slide. */
+    replacesStarting?: boolean;
     /**
      * The chat this one was started from, when it is a subagent: the list leaves
      * it out, and its screen links back up to this.

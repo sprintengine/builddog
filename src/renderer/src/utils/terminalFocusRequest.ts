@@ -92,3 +92,18 @@ export function onTerminalFocusRequest(identity: TerminalFocusIdentity, focus: (
   window.addEventListener(TERMINAL_FOCUS_EVENT, listener)
   return () => window.removeEventListener(TERMINAL_FOCUS_EVENT, listener)
 }
+
+/**
+ * Asks one terminal to take the keyboard, and asks again for a short while
+ * when none answered: a tab that was selected a moment ago may not have
+ * mounted its terminal yet.
+ */
+export function focusTerminalWhenMounted(target: TerminalFocusTarget): void {
+  if (requestTerminalFocus(target)) return
+  let settled = false
+  for (const delay of TERMINAL_FOCUS_RETRY_DELAYS_MS) {
+    window.setTimeout(() => {
+      if (!settled) settled = requestTerminalFocus(target)
+    }, delay)
+  }
+}

@@ -17,10 +17,21 @@ export async function loadModelPicks(): Promise<ModelPicks> {
   try {
     const stored = file();
     if (!stored.exists) return {};
-    return normalizeModelPicks(JSON.parse(await stored.text()));
+    known = normalizeModelPicks(JSON.parse(await stored.text()));
+    return known;
   } catch {
     return {};
   }
+}
+
+// The picks as last read or made, so that New opens on the pick in its first
+// frame. Read as the app starts.
+let known: ModelPicks = {};
+void loadModelPicks();
+
+/** The picks as this phone holds them now: empty until the file has been read. */
+export function knownModelPicks(): ModelPicks {
+  return known;
 }
 
 // Writes are chained so that two quick picks land in the order they were made.
@@ -30,6 +41,7 @@ let writing: Promise<unknown> = Promise.resolve();
 export function rememberModelPick(deviceId: string, selection: PickerSelection, effort: string | null): void {
   writing = writing.then(async () => {
     const next = recordModelPick(await loadModelPicks(), deviceId, selection, effort);
+    known = next;
     try {
       file().write(JSON.stringify(next));
     } catch {

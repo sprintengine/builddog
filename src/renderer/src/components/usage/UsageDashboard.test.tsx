@@ -267,6 +267,35 @@ test('one machine can be picked, without asking the machines again', async () =>
   expect(requests).toHaveLength(3)
 })
 
+test('C, T and L pick the view, and Primary+Shift with a digit picks the range', async () => {
+  const view = await mount()
+  const press = async (key: string, code: string, mods: KeyboardEventInit = {}) =>
+    act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, ...mods }))
+    })
+  const checked = (label: string) =>
+    view.querySelector(`[aria-label="${label}"] [role="radio"][aria-checked="true"]`)?.textContent
+  await press('t', 'KeyT')
+  expect(checked('Usage view')).toBe('Tokens')
+  await press('@', 'Digit2', { ctrlKey: true, shiftKey: true })
+  expect(checked('Period')).toBe('7 days')
+  const last = requests.at(-1)!
+  expect(last.to - last.from).toBeLessThan(8 * 86_400_000)
+  // Typing in a field leaves the letters to the field.
+  const field = document.createElement('input')
+  document.body.appendChild(field)
+  await act(async () => {
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', bubbles: true }))
+  })
+  field.remove()
+  expect(checked('Usage view')).toBe('Tokens')
+  // Back to what the later tests open on.
+  await press('c', 'KeyC')
+  await press('#', 'Digit3', { ctrlKey: true, shiftKey: true })
+  expect(checked('Usage view')).toBe('Cost')
+  expect(checked('Period')).toBe('30 days')
+})
+
 // Very last: once a server is seen to ignore the agent filter, the filter is not offered again.
 test('a server that counts every agent whatever it is asked is not offered the agent filter', async () => {
   Element.prototype.scrollIntoView ??= () => undefined

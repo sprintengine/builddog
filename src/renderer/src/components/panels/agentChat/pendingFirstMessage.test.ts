@@ -1,6 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 
-import { chatSetupSteps } from './pendingFirstMessage'
+import { chatSetupSteps, StartingElsewhere } from './pendingFirstMessage'
 
 const base = {
   hadWorktree: true,
@@ -44,4 +46,20 @@ test('a chat with no worktree only starts its agent', () => {
   expect(chatSetupSteps({ ...base, hadWorktree: false, preparingWorktree: false })).toEqual([
     { id: 'agent', label: 'Starting Claude', done: false },
   ])
+})
+
+test('a chat starting on another machine draws the message as sent and one line naming that machine', () => {
+  const html = renderToStaticMarkup(
+    createElement(StartingElsewhere, {
+      text: 'Fix the login redirect',
+      images: [],
+      files: [],
+      since: Date.now(),
+      machineName: 'mac-mini',
+    }),
+  )
+  expect(html).toContain('data-starting-elsewhere')
+  expect(html).toContain('Fix the login redirect')
+  expect(html).toContain('data-working-line')
+  expect(html).toContain('Starting on mac-mini')
 })

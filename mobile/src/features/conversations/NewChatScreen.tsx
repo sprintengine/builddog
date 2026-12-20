@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } fro
 
 import {
   createConversation,
+  newCommandId,
   findLaunchedThread,
   threadFromLaunch,
   type LaunchedConversation,
@@ -75,7 +76,16 @@ import {
   restoredModelPick,
   type PickerSelection,
 } from "./modelPickerLogic";
-import { loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
+import { knownModelPicks, loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
+import {
+  keepNewChatPlacesFor,
+  rememberNewChatPlace,
+  rememberNewChatRuntimes,
+  rememberNewChatWorktreeOn,
+  savedNewChatPlace,
+  savedNewChatRuntimes,
+  savedNewChatWorktree,
+} from "../../storage/newChatPlaces";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
@@ -148,6 +158,8 @@ export function NewChatScreen({
   initialScheduled = false,
   onCancel,
   onStarted,
+  onStarting,
+  onStartRefused,
   onScheduled,
 }: {
   deviceId: string;
@@ -160,6 +172,14 @@ export function NewChatScreen({
   initialSheet?: "model";
   onCancel: () => void;
   onStarted: (deviceId: string, thread: ConversationThread, opening?: ChatOpening) => void;
+  /**
+   * The chat was sent and its desktop has not answered yet: shown at once as
+   * starting, by the create's command id. `onStarted` or `onStartRefused`
+   * follows with the same id.
+   */
+  onStarting?: (starting: { deviceId: string; commandId: string; desktopName: string; text: string }) => void;
+  /** The desktop refused the chat that `onStarting` showed: New is in front again, with the words. */
+  onStartRefused?: (commandId: string) => void;
   /** Opens as a scheduled agent, on the desktop's default repeat: New from the Scheduled list. */
   initialScheduled?: boolean;
   /** A schedule was made. Absent, the "+" offers no Schedule. */
@@ -169,6 +189,10 @@ export function NewChatScreen({
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
   const { apiFor, desktops, markChatOpened } = useChats();
+  // What New keeps for each desktop goes with the desktop's pairing.
+  useEffect(() => {
+    if (desktops.length > 0) keepNewChatPlacesFor(desktops.map((desktop) => desktop.deviceId));
+  }, [desktops]);
 
   // Where it runs. Starts as the place the person chose; "Run on" may move
   // it to the same project on another machine, or under no project there.
@@ -205,12 +229,25 @@ export function NewChatScreen({
   // file is drawn by its name, a photo by its thumbnail.
   const [images, setImages] = useState<(PickedImage & { file?: true })[]>([]);
   const [picking, setPicking] = useState(false);
-  const [runtimes, setRuntimes] = useState<CliRuntime[]>([]);
+  // What New read on this desktop and at this place last time, so that it
+  // opens whole in its first frame and reads them again behind it
+  // (`storage/newChatPlaces.ts`).
+  const [opening] = useState(() => {
+    const listed = savedNewChatRuntimes(deviceId);
+    const place = savedNewChatPlace(`${deviceId}\n${newChatStartKey(initialStart)}`);
+    return {
+      runtimes: listed,
+      pick: restoredModelPick(newChatProviders(listed), knownModelPicks()[deviceId]),
+      place: initialStart.kind === "none" ? { ...place, git: false } : place,
+      worktreeOn: savedNewChatWorktree(deviceId, place.folderPath) ?? true,
+    };
+  });
+  const [runtimes, setRuntimes] = useState<CliRuntime[]>(opening.runtimes);
   // The CLI and model; no CLI is the desktop's own last-used one. New opens
-  // on the pick last made here for the desktop, once its CLIs are listed.
-  const [selection, setSelection] = useState<PickerSelection>({ cli: null, model: null });
+  // on the pick last made here for the desktop.
+  const [selection, setSelection] = useState<PickerSelection>(opening.pick?.selection ?? { cli: null, model: null });
   // The effort picked on the CLI; null is Auto, the CLI's own default.
-  const [effort, setEffort] = useState<string | null>(null);
+  const [effort, setEffort] = useState<string | null>(opening.pick?.effort ?? null);
   // The desktop whose remembered pick New has opened on, and whether the
   // person has picked here since: a pick made before the memory was read wins.
   const restoredFor = useRef<string | null>(null);
@@ -219,7 +256,7 @@ export function NewChatScreen({
   // (owner ruling 2026-12-03): on until the desktop says otherwise, as the
   // desktop's own New chat opens it. It is sent only where it is offered
   // (`worktreeOffered`).
-  const [worktreeOn, setWorktreeOn] = useState(true);
+  const [worktreeOn, setWorktreeOn] = useState(opening.worktreeOn);
   // Each place (desktop and project) where the person turned the switch here,
   // with how they left it: the desktop's memory no longer moves it there, and
   // coming back finds it as it was left.
@@ -288,12 +325,7 @@ export function NewChatScreen({
     checkout: WorkspaceCheckout | null;
     /** Whether the folder is a git repository; null until the checkout read says. */
     git: boolean | null;
-  }>({
-    hue: null,
-    folderPath: null,
-    checkout: null,
-    git: null,
-  });
+  }>(opening.place);
   // Set from the first tap until the launch settles: two taps inside one
   // frame both read the same `state`, and each would start a chat.
   const launching = useRef(false);
@@ -305,25 +337,30 @@ export function NewChatScreen({
   // strings to the gateway, so a list kept here would be wrong the day the
   // desktop gained a model. A failure is silent — the chip simply offers no
   // models and the desktop's own default is used.
+  const runtimesOf = target.deviceId;
   useEffect(() => {
     if (!api) return;
     let cancelled = false;
     void api.listCliRuntimes().then((result) => {
       if (cancelled || !result.ok) return;
+      rememberNewChatRuntimes(runtimesOf, result.data ?? []);
       setRuntimes(result.data ?? []);
     });
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, runtimesOf]);
 
   useEffect(() => {
     if (!api) return;
     let cancelled = false;
-    setPlace({ hue: null, folderPath: null, checkout: null, git: null });
-    // A place opens the switch as the person left it here, else on until its
-    // desktop says otherwise.
-    setWorktreeOn(worktreeTurned.current.get(placeKey) ?? true);
+    const deviceId = target.deviceId;
+    // A place opens on what was read about it last time, and is read again.
+    const known = savedNewChatPlace(placeKey);
+    setPlace(known);
+    // A place opens the switch as the person left it here, else as its
+    // desktop said last time, else on until its desktop says otherwise.
+    setWorktreeOn(worktreeTurned.current.get(placeKey) ?? savedNewChatWorktree(deviceId, known.folderPath) ?? true);
     // Under no project there is no folder until the chat is made, so no
     // checkout and no worktree to read.
     if (startIn.kind === "none") {
@@ -337,24 +374,30 @@ export function NewChatScreen({
       const listed = startIn.kind === "project" ? await api.listWorkspaces().catch(() => null) : null;
       const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === workspaceId) : undefined;
       if (cancelled) return;
+      // A project list that did not answer leaves what was read last time.
+      if (startIn.kind === "project" && !listed?.ok) return;
       const folderPath = startIn.kind === "folder" ? startIn.folder : (workspace?.folderPath ?? null);
-      setPlace((current) => ({
-        ...current,
+      const facts = {
         hue: workspace?.projectHue ?? null,
         folderPath,
         ...(startIn.kind === "folder" ? { git: startIn.repository } : {}),
-      }));
+      };
+      rememberNewChatPlace(placeKey, facts);
+      setPlace((current) => ({ ...current, ...facts }));
       const pending = pendingWorktreeTurn.current;
       if (folderPath && pending?.place === placeKey) {
         // Turned while the folder was still being read: remember it now.
         pendingWorktreeTurn.current = null;
+        rememberNewChatWorktreeOn(deviceId, folderPath, pending.on);
         void api.rememberNewChatWorktree(folderPath, pending.on).catch(() => null);
       } else if (folderPath && !worktreeTurned.current.has(placeKey)) {
         void api
           .readNewChatMemory(folderPath)
           .catch(() => null)
           .then((memory) => {
-            if (cancelled || worktreeTurned.current.has(placeKey)) return;
+            // A desktop that did not answer leaves the switch as it was left last time.
+            if (memory?.ok) rememberNewChatWorktreeOn(deviceId, folderPath, rememberedWorktreeOn(memory));
+            if (cancelled || worktreeTurned.current.has(placeKey) || !memory?.ok) return;
             setWorktreeOn(rememberedWorktreeOn(memory));
           });
       }
@@ -362,6 +405,7 @@ export function NewChatScreen({
       const checkout = await api.readCheckout({ workspaceId, folderPath }).catch(() => null);
       if (cancelled || !checkout?.ok) return;
       // An answer with no checkout is a folder that is no repository.
+      rememberNewChatPlace(placeKey, { checkout: checkout.data ?? null, git: checkout.data != null });
       setPlace((current) => ({ ...current, checkout: checkout.data ?? null, git: checkout.data != null }));
     })();
     return () => {
@@ -591,14 +635,20 @@ export function NewChatScreen({
       conversation = launched.conversation;
       opening = { text, uploads: launched.uploads };
     } else {
-      const result = await createConversation(launchTarget, { ...launchInput, prompt: text });
+      // Shown as starting at once, rather than after the desktop has cut the
+      // worktree and started the CLI, which is when it answers. Pictures go
+      // the long way above: they are uploaded first, and New keeps them.
+      const commandId = newCommandId();
+      onStarting?.({ deviceId: target.deviceId, commandId, desktopName: target.desktopName, text });
+      const result = await createConversation(launchTarget, { ...launchInput, prompt: text }, { commandId });
       if (!result.ok) {
-        // Nothing was started, so the prompt stays where it is.
+        // Nothing was started, so the prompt stays where it is, and New comes back to it.
         setState({
           status: "error",
           message: [result.title, result.message].filter(Boolean).join(" "),
           ...(result.code ? { code: result.code } : {}),
         });
+        onStartRefused?.(commandId);
         return;
       }
       conversation = result.conversation;
@@ -787,6 +837,7 @@ export function NewChatScreen({
     setWorktreeOn(next);
     // The project's next new chats open the switch here too, on every client.
     worktreeTurned.current.set(placeKey, next);
+    if (place.folderPath) rememberNewChatWorktreeOn(target.deviceId, place.folderPath, next);
     if (api && place.folderPath) void api.rememberNewChatWorktree(place.folderPath, next).catch(() => null);
     else pendingWorktreeTurn.current = { place: placeKey, on: next };
     if (state.status === "error" && state.code === "worktree_unavailable") setState({ status: "editing" });

@@ -31,6 +31,8 @@ vi.mock('../../../studio/agentSetup', () => import('../../../studio/agentSetup.d
 // the store's launch settings instead, which the checks set directly.
 const newChatMemory = vi.hoisted(() => ({
   worktree: new Map<string, boolean>(),
+  // While set, a machine is asked and never answers.
+  silent: false,
   reads: [] as Array<{ route: string; folder: string }>,
   writes: [] as Array<{ route: string; folder: string; worktree: boolean }>,
 }))
@@ -40,6 +42,7 @@ vi.mock('../../../studio/newChatMemory', async (importOriginal) => {
     ...actual,
     readNewChatMemory: async (target: { route: string }, folder: string) => {
       newChatMemory.reads.push({ route: target.route, folder })
+      if (newChatMemory.silent) return new Promise(() => {})
       return { ok: true, value: { projectRoot: folder, worktree: newChatMemory.worktree.get(folder) ?? true } }
     },
     rememberNewChatWorktree: async (target: { route: string }, folder: string, worktree: boolean) => {
@@ -1942,6 +1945,260 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    // Every machine asked from here on is asked and never answers, nor does
+    // this window's list of machines: what a panel shows then is only what the
+    // machines answered before. Returns the undo.
+    const silenceMachines = (): (() => void) => {
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const before = {
+        list: api.environmentsList,
+        browse: pairedStudio.answers['workspaces.list'],
+        checkout: pairedStudio.answers['workspaces.checkout'],
+      }
+      const never = () => new Promise<never>(() => {})
+      api.environmentsList = never
+      pairedStudio.answers['workspaces.list'] = never
+      pairedStudio.answers['workspaces.checkout'] = never
+      newChatMemory.silent = true
+      return () => {
+        api.environmentsList = before.list
+        pairedStudio.answers['workspaces.list'] = before.browse!
+        pairedStudio.answers['workspaces.checkout'] = before.checkout!
+        newChatMemory.silent = false
+      }
+    }
+    // The panel's first commit, read before any effect of the panel has run.
+    const firstFrameOf = async (props: Record<string, unknown>) => {
+      const container = dom.window.document.createElement('div')
+      dom.window.document.body.appendChild(container)
+      const root = createRoot(container)
+      let frame: { machine: string; text: string } | null = null
+      const FirstFrame = ({ children }: { children: React.ReactNode }) => {
+        React.useLayoutEffect(() => {
+          frame = {
+            machine: container.querySelector('[data-machine-trigger="true"]')?.textContent?.trim() ?? '',
+            text: container.textContent ?? '',
+          }
+        }, [])
+        return children
+      }
+      const launches: Array<Record<string, unknown>> = []
+      await act(async () => {
+        root.render(
+          React.createElement(
+            FirstFrame,
+            null,
+            React.createElement(NewAgentPanel, {
+              workspaceId: 'ws-1',
+              initialSelection: { kind: 'general' },
+              permissionPreset: 'none',
+              onLaunch: () => {},
+              folderPath: '/proj',
+              projectOptions: [{ path: '/proj', label: 'proj' }],
+              onSelectProject: () => {},
+              onLaunchRemote: async (launch: Record<string, unknown>) => {
+                launches.push(launch)
+              },
+              ...props,
+            } as never),
+          ),
+        )
+      })
+      const view = {
+        container,
+        launches,
+        unmount: () => {
+          liveViews.delete(view)
+          act(() => root.unmount())
+          container.remove()
+        },
+      }
+      liveViews.add(view)
+      return { frame: frame as { machine: string; text: string } | null, view }
+    }
+    const sendFrom = async (container: HTMLElement, words: string) => {
+      const textarea = composerField(container)
+      await act(async () => {
+        typeIntoComposer(textarea, words)
+      })
+      await act(async () => {
+        textarea.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        )
+      })
+      await settle()
+    }
+    // A machine with two projects, of which beta is a copy of the project in
+    // hand here, on its own branch and with its Worktree switch left off.
+    const answerTwoProjects = () => {
+      const builddog = {
+        canonicalKey: 'github.com/acme/builddog',
+        remoteUrl: 'git@github.com:acme/builddog.git',
+        name: 'builddog',
+      }
+      localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? builddog : null)
+      machineBrowse = (id) => ({
+        connectionId: id,
+        reachable: true,
+        unreachableReason: null,
+        unauthorized: false,
+        scopes: [],
+        workspaces: [
+          workspace('w1', 'alpha', '/srv/alpha'),
+          { ...workspace('w2', 'beta', '/srv/beta'), repository: builddog },
+        ],
+        gaps: [],
+      })
+      machineCheckout = (_c, workspaceId) => ({
+        ok: true,
+        checkout: {
+          workspaceId,
+          git: true,
+          branch: `kept-${workspaceId}`,
+          defaultBranch: 'main',
+          branches: [{ name: `kept-${workspaceId}`, current: true }],
+          worktrees: [],
+        },
+      })
+      newChatMemory.worktree.set('/srv/beta', false)
+    }
+
+    await check(
+      "New chat reopened on the session's machine is whole in its first frame, from that machine's last answers",
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        newChatMemory.worktree.clear()
+        meshConnections = [machine('m1', 'Air')]
+        answerTwoProjects()
+        const first = await remoteRender()
+        await settle()
+        await pickMachine(first, 'Air', 'beta')
+        await settle()
+        first.unmount()
+
+        // Reopened in a window that has not read its machines yet, with no
+        // machine answering: everything shown is what they said last time.
+        resetEnvironmentsForTests()
+        const undo = silenceMachines()
+        try {
+          localIdentityAnswer = () => new Promise(() => {}) as never
+          const { frame, view } = await firstFrameOf({})
+          assert.ok(frame?.machine.includes('Air'), `the first frame is on the machine picked last: ${frame?.machine}`)
+          assert.ok(!frame?.text.includes('Choose a project'), 'and not waiting for its projects')
+          await settle()
+          assert.ok(machineTrigger(view as never)?.textContent?.includes('Air'), 'it stays there while Air is asked')
+          await sendFrom(view.container, 'fix the build')
+          assert.equal(view.launches.length, 1, 'a chat starts from what was kept')
+          assert.equal(view.launches[0]?.route, 'tailnet:m1')
+          assert.equal(view.launches[0]?.remoteWorkspaceId, 'w2', 'in the project picked there last')
+          assert.equal(view.launches[0]?.branch, 'kept-w2', 'on the branch Air named for it')
+          assert.equal('worktree' in (view.launches[0] ?? {}), false, 'with the Worktree switch where it was left')
+          view.unmount()
+        } finally {
+          undo()
+          localIdentityAnswer = () => null
+        }
+      },
+    )
+
+    await check(
+      "New chat from a paired machine's chat, the first after the app starts, opens on that machine's last answers",
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        newChatMemory.worktree.clear()
+        meshConnections = [machine('m1', 'Air')]
+        answerTwoProjects()
+        const first = await remoteRender({ remoteProject: { route: 'tailnet:m1', workspaceId: 'w2' } })
+        await settle()
+        assert.ok(buttonWithText(first.container, 'beta'), 'the chat stands in beta')
+        first.unmount()
+
+        // The app starts again: this session picked no machine, the window
+        // has listed none and holds nothing, and the disk has what was kept.
+        resetEnvironmentsForTests()
+        const { rememberedEnvironment } = await import('./newChatMachines')
+        rememberedEnvironment.route = null
+        const { reopenNewChatMachineCacheForTests } = await import('./newChatMachineCache')
+        reopenNewChatMachineCacheForTests()
+        const undo = silenceMachines()
+        try {
+          const { frame, view } = await firstFrameOf({ remoteProject: { route: 'tailnet:m1', workspaceId: 'w2' } })
+          assert.ok(frame?.machine.includes('Air'), `the first frame is on the chat's machine: ${frame?.machine}`)
+          assert.ok(frame?.text.includes('beta'), 'in the project its chat stands in')
+          await sendFrom(view.container, 'fix the build')
+          assert.equal(view.launches[0]?.remoteWorkspaceId, 'w2')
+          assert.equal(view.launches[0]?.branch, 'kept-w2')
+          assert.equal('worktree' in (view.launches[0] ?? {}), false)
+          view.unmount()
+        } finally {
+          undo()
+          localIdentityAnswer = () => null
+        }
+      },
+    )
+
+    await check(
+      "a machine's fresh answer replaces the project drawn from its last one, and an asleep one says so",
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: true,
+          unreachableReason: null,
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'alpha', '/srv/alpha')],
+          gaps: [],
+        })
+        const first = await remoteRender()
+        await settle()
+        await pickMachine(first, 'Air')
+        await settle()
+        first.unmount()
+
+        // Air has a second project now, so it no longer picks one for you.
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: true,
+          unreachableReason: null,
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'alpha', '/srv/alpha'), workspace('w2', 'beta', '/srv/beta')],
+          gaps: [],
+        })
+        const { frame, view } = await firstFrameOf({})
+        assert.ok(frame?.text.includes('alpha'), 'the first frame shows the lone project of last time')
+        await settle()
+        await settle()
+        assert.ok(view.container.textContent?.includes('Choose a project'), 'the fresh answer asks for a choice')
+        view.unmount()
+
+        // Gone offline: the machine is still the one aimed at, and says so.
+        const { closeEnvironmentStudio } = await import('../../../studio/environmentStudio')
+        closeEnvironmentStudio('tailnet:m1', (dom.window as unknown as { api: never }).api)
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: false,
+          unreachableReason: 'Air is asleep.',
+          unauthorized: false,
+          scopes: [],
+          workspaces: [],
+          gaps: [],
+        })
+        const offline = await firstFrameOf({})
+        assert.ok(offline.frame?.machine.includes('Air'))
+        await settle()
+        await settle()
+        assert.ok(machineTrigger(offline.view as never)?.textContent?.includes('Air'), 'still on Air')
+        assert.ok(offline.view.container.textContent?.includes('Unavailable'), 'which says it is unavailable')
+        offline.view.unmount()
+      },
+    )
+
     // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
@@ -2017,6 +2274,40 @@ test('NewAgentPanel', async () => {
             assert.equal(remoteLaunches[0]?.folder, '/home/dev/proj')
             view.unmount()
           }
+        })
+      },
+    )
+
+    await check(
+      'New chat reopened on a folder that an SSH machine refused shows that folder, not the project the door was scoped to',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        await withSshMachine(async () => {
+          const remoteLaunches: Array<Record<string, unknown>> = []
+          const view = await remoteRender({
+            folderPath: FAR_PROJECT,
+            projectOptions: [{ path: FAR_PROJECT, label: 'proj' }],
+            remoteProject: { route: 'ssh:m1', workspaceId: '', folder: '/home/dev/missing' },
+            onLaunchRemote: async (launch: Record<string, unknown>) => {
+              remoteLaunches.push(launch)
+            },
+          })
+          await settle()
+          await settle()
+          assert.equal(folderThere(view), '/home/dev/missing', 'the refused folder comes back')
+          const textarea = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(textarea, 'fix the build')
+          })
+          await act(async () => {
+            textarea.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.equal(remoteLaunches[0]?.folder, '/home/dev/missing', 'and is the folder that is sent again')
+          view.unmount()
         })
       },
     )

@@ -4,6 +4,7 @@ import { conversationProviderForCli } from '../../../../../shared/conversation-h
 import type { AgentCliCatalogOption } from '../newWorkspace/cliRuntimeOptions'
 import type { ChatProviderSource } from '../../panels/agentChat/chatServices'
 import { windowChatServices } from '../../panels/agentChat/windowChat'
+import { rememberModels, savedModels } from './newChatMachineCache'
 
 // The models a New chat offers for a CLI whose agent names its own (an ACP
 // agent, whose provider declares `capabilities.models`): what the agent said,
@@ -74,8 +75,9 @@ const LOCAL_SCOPE = localAgentModelScope()
  * Asks, while `active`, which chat CLIs' agents name their own models on the
  * scope's machine, and asks each of those agents for its list in the scope's
  * folder (a bare session of its own where it has not said; that machine's
- * Studio keeps the answer). Asked again when the machine or folder changes;
- * until it answers, an agent's row offers its default alone.
+ * Studio keeps the answer). Asked again when the machine or folder changes.
+ * Until it answers, an agent's row offers what it named there last time, or
+ * its default alone where it has never named any there.
  */
 export function useAgentReportedModels(
   options: readonly AgentCliCatalogOption[],
@@ -83,28 +85,31 @@ export function useAgentReportedModels(
   scope: AgentModelScope = LOCAL_SCOPE,
 ): AgentReportedModels {
   const scopeKey = `${scope.key}\u0000${scope.cwd ?? ''}`
-  const [held, setHeld] = React.useState<{ scope: string; reported: AgentReportedModels }>({
+  const [held, setHeld] = React.useState<{ scope: string; reported: AgentReportedModels }>(() => ({
     scope: scopeKey,
-    reported: {},
-  })
+    reported: savedModels(scopeKey) ?? {},
+  }))
+  // Whether an agent has answered since the panel opened, so that what it
+  // said is kept for the next one, and what was kept is not written back.
+  const heard = React.useRef(false)
   const clis = options.map((option) => option.value).join('\u0000')
   const scopeRef = React.useRef(scope)
   scopeRef.current = scope
   React.useEffect(() => {
     // Another machine or folder: what was said for the last is not this one's.
     setHeld((current) =>
-      current.scope === scopeKey
-        ? current
-        : { scope: scopeKey, reported: Object.fromEntries(Object.keys(current.reported).map((cli) => [cli, null])) },
+      current.scope === scopeKey ? current : { scope: scopeKey, reported: unsaid(scopeKey, current.reported) },
     )
     if (!active || !clis) return
     let alive = true
     const { source, cwd } = scopeRef.current
     const providers = source()
-    const tell = (update: (reported: AgentReportedModels) => AgentReportedModels) =>
+    const tell = (update: (reported: AgentReportedModels) => AgentReportedModels) => {
+      heard.current = true
       setHeld((current) =>
         current.scope === scopeKey ? { scope: scopeKey, reported: update(current.reported) } : current,
       )
+    }
     void (async () => {
       const listed = await providers.list().catch(() => null)
       if (!alive || !listed?.ok) return
@@ -113,8 +118,11 @@ export function useAgentReportedModels(
         const provider = listed.providers.find((entry) => entry.id === providerId)
         return provider && Array.isArray(provider.capabilities?.models) ? [{ cli, providerId: provider.id }] : []
       })
+      // The agents that name their own models there now: one that named a
+      // list last time keeps it until it says again, and one that no longer
+      // names any offers its CLI's catalog.
+      tell((current) => Object.fromEntries(agentNamed.map(({ cli }) => [cli, current[cli] ?? null])))
       if (!agentNamed.length) return
-      tell((current) => ({ ...Object.fromEntries(agentNamed.map(({ cli }) => [cli, null])), ...current }))
       await Promise.all(
         agentNamed.map(async ({ cli, providerId }) => {
           const answer = await providers.models({ providerId, probe: true, ...(cwd ? { cwd } : {}) }).catch(() => null)
@@ -130,7 +138,13 @@ export function useAgentReportedModels(
       alive = false
     }
   }, [active, clis, scopeKey])
-  return held.scope === scopeKey
-    ? held.reported
-    : Object.fromEntries(Object.keys(held.reported).map((cli) => [cli, null]))
+  React.useEffect(() => {
+    if (heard.current) rememberModels(held.scope, held.reported)
+  }, [held])
+  return held.scope === scopeKey ? held.reported : unsaid(scopeKey, held.reported)
+}
+
+/** What a scope offers before its agents answer: what they named there last time, else nothing yet. */
+function unsaid(scopeKey: string, before: AgentReportedModels): AgentReportedModels {
+  return savedModels(scopeKey) ?? Object.fromEntries(Object.keys(before).map((cli) => [cli, null]))
 }

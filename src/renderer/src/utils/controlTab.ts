@@ -46,11 +46,17 @@ function isSelected(item: Element): boolean {
  * Returns false only when focus is outside a group, allowing the caller to fall
  * back to layout tabs. A group with fewer than two destinations still owns and
  * consumes the gesture; focus in one panel must never switch an unrelated one.
+ * A nearest group that matches `except` is treated as no group at all.
  */
-export function cycleFocusedControlTabScope(focused: Element | null, step: 1 | -1): boolean {
+export function cycleFocusedControlTabScope(
+  focused: Element | null,
+  step: 1 | -1,
+  options: { except?: string } = {},
+): boolean {
   if (!focused) return false
   const scope = focused.closest(`[${CONTROL_TAB_SCOPE_ATTRIBUTE}]`)
   if (!scope) return false
+  if (options.except && scope.matches(options.except)) return false
 
   const items = itemsIn(scope)
   if (items.length < 2) return true

@@ -20,6 +20,25 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+,'],
     handlerPath: { kind: 'workspace-manager', handler: 'openSettings(false)' },
   }),
+  // The theme picker, in Settings at its appearance page. A for "appearance".
+  command({
+    id: 'app.theme.open',
+    title: appCopy.commands.commandRegistry.chooseTheme,
+    category: 'settings',
+    scopes: ['global'],
+    defaultKeybindings: ['Primary+Alt+A'],
+    handlerPath: { kind: 'workspace-manager', handler: "openSettings(false, 'appearance')" },
+  }),
+  // Step the theme from light to dark to following the system, and round:
+  // the light and dark themes are the ones picked for System's two sides.
+  command({
+    id: 'app.theme.cycle',
+    title: appCopy.commands.commandRegistry.switchLightDarkOrSystem,
+    category: 'settings',
+    scopes: ['global'],
+    defaultKeybindings: ['Primary+Alt+Shift+A'],
+    handlerPath: { kind: 'workspace-manager', handler: 'setAppearanceTheme(nextThemeInCycle(appearance))' },
+  }),
   command({
     id: 'app.updates.check',
     title: appCopy.commands.commandRegistry.checkForUpdates,
@@ -73,9 +92,9 @@ export const COMMAND_REGISTRY = [
   }),
   // Open file…: any one file on this computer, picked in its open dialog, in a
   // workspace or not, opened where the person opens files (renderer
-  // utils/openAnyFile.ts). Unbound here, because ⌘O is the workspace folder's
-  // reveal and ⌘⇧O the code editor's toggle; the editor window, where no chat
-  // or workspace chord competes, binds it to ⌘O itself.
+  // utils/openAnyFile.ts). Unbound here, because ⌘O opens the workspace folder
+  // in the person's editor and ⌘⇧O starts a new chat; the editor window, where
+  // no chat or workspace chord competes, binds it to ⌘O itself.
   command({
     id: 'file.open',
     title: appCopy.commands.commandRegistry.openFile,
@@ -99,13 +118,14 @@ export const COMMAND_REGISTRY = [
   // Opens the pre-creation New Chat panel — the one way to start (owner,
   // 2026-09-04; the New workspace command and its hub are gone). Global-scope:
   // openNewChatPanel() resolves to the active workspace's folder when one exists
-  // and to null otherwise, so it works with no active workspace.
+  // and to null otherwise, so it works with no active workspace. ⌘⇧O is a
+  // second key for it, the one many people already press for a new chat.
   command({
     id: 'chat.new',
     title: appCopy.commands.commandRegistry.newChat,
     category: 'workspace',
     scopes: ['global'],
-    defaultKeybindings: ['Primary+N'],
+    defaultKeybindings: ['Primary+N', 'Primary+Shift+O'],
     handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel()' },
   }),
   // New chat, scoped to "No project": the chat runs in a folder of its own
@@ -121,10 +141,24 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Alt+N'],
     handlerPath: { kind: 'workspace-manager', handler: 'openNewChatWithoutProject()' },
   }),
+  // New chat in the project in front, with its worktree chip off, for a quick
+  // change that belongs on the checkout as it is. ⌘⇧N because it is New chat
+  // with one thing changed, as ⌘⌥N is; bound nowhere else in the app.
+  command({
+    id: 'chat.newWithoutWorktree',
+    title: appCopy.commands.commandRegistry.newChatWithoutAWorktree,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['Primary+Shift+N'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel() with the worktree chip off' },
+  }),
   // Start the chat typed in New chat and stay there, on a fresh empty box with
   // the same project and engine, to fire off the next task at once. ⌘⏎
-  // because it is ⏎ held a little harder: the same send, kept in place. Plain ⏎
-  // still opens the chat it starts. Its `new-chat` scope is never pushed onto
+  // because it is ⏎ held a little harder: the same send, kept in place. ⌘⌥⏎
+  // does the same here, because in a chat's composer it sends and then goes to
+  // New chat, and here the person is already in New chat. Plain ⏎ still opens
+  // the chat it starts. Its `new-chat` scope is never pushed onto
   // the window's active scopes: NewAgentPanel resolves the binding in the
   // prompt's keydown, after its slash and mention menus and an input method
   // have had the key, so the window dispatcher never matches it. It has a scope
@@ -135,7 +169,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.startChatAndStayOn,
     category: 'workspace',
     scopes: ['new-chat'],
-    defaultKeybindings: ['Primary+Enter'],
+    defaultKeybindings: ['Primary+Enter', 'Primary+Alt+Enter'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
@@ -143,6 +177,31 @@ export const COMMAND_REGISTRY = [
       owner: 'NewAgentPanel',
       action: 'onPromptKeyDown -> launch(prompt, { stay: true })',
     },
+  }),
+  // The New chat composer's pickers from the keyboard: ⌘⇧H opens the machine
+  // the chat runs on (H for "host") and ⌘⇧X turns the worktree chip on or
+  // off. Each does nothing while its control is not shown. They are resolved
+  // in the prompt's own keydown, as ⌘⏎ is, so the scope only puts them in the
+  // Shortcuts tab.
+  command({
+    id: 'chat.new.machinePicker.open',
+    title: appCopy.commands.commandRegistry.pickTheMachineInNew,
+    category: 'workspace',
+    scopes: ['new-chat'],
+    defaultKeybindings: ['Primary+Shift+H'],
+    allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: { kind: 'context-bound', owner: 'NewAgentPanel', action: 'onPromptKeyDown -> machine chip click()' },
+  }),
+  command({
+    id: 'chat.new.worktree.toggle',
+    title: appCopy.commands.commandRegistry.turnTheWorktreeOnOr,
+    category: 'workspace',
+    scopes: ['new-chat'],
+    defaultKeybindings: ['Primary+Shift+X'],
+    allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: { kind: 'context-bound', owner: 'NewAgentPanel', action: 'onPromptKeyDown -> changeWorktree()' },
   }),
   // Send what is in a chat's composer and go straight to New chat, to fire off
   // the next task while this one runs. ⌘⌥⏎: the chat's ⌘⏎ is the other of
@@ -188,15 +247,15 @@ export const COMMAND_REGISTRY = [
   }),
   // The chats waiting on the person, one press each: blocked on a question or
   // an approval first, then a failed turn, longest-waiting first within each —
-  // the same chats the Home badge counts. J for "jump"; ⌘⇧J is spoken for
-  // nowhere in the app or its modules, and a person reaches for it from a
-  // composer, so it works there too.
+  // the same chats the Home badge counts. J for "jump", with Option because ⌘J
+  // is the terminal's key and ⌘⇧J the browser's. A person reaches for it from
+  // a composer, so it works there too.
   command({
     id: 'chat.nextWaiting',
     title: appCopy.commands.commandRegistry.goToNextChatThat,
     category: 'workspace',
     scopes: ['global'],
-    defaultKeybindings: ['Primary+Shift+J'],
+    defaultKeybindings: ['Primary+Alt+J'],
     allowInEditableTarget: true,
     handlerPath: {
       kind: 'context-bound',
@@ -273,15 +332,99 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'chat.modelPicker.toggle' },
   }),
+  // ⌘⇧E steps through the chat's effort levels and back to the CLI's own
+  // default. E for "effort"; it works from the composer, where the person is
+  // when they decide the next turn needs more or less thought.
   command({
     id: 'chat.effort.cycle',
     title: appCopy.commands.commandRegistry.cycleReasoningEffort,
     category: 'panel',
     scopes: ['workspace'],
-    defaultKeybindings: [],
+    defaultKeybindings: ['Primary+Shift+E'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'chat.effort.cycle' },
+  }),
+  // One step up or down the chat's effort levels, stopping at either end.
+  // The keys are the ones people know for "more" and "less" thought, with the
+  // physical Control key on every platform. They act from the chat's composer
+  // or from anywhere that is not a text field (`shellTakesChordFrom`).
+  command({
+    id: 'chat.effort.raise',
+    title: appCopy.commands.commandRegistry.raiseReasoningEffort,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Ctrl+Shift+.'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.effort.raise' },
+  }),
+  command({
+    id: 'chat.effort.lower',
+    title: appCopy.commands.commandRegistry.lowerReasoningEffort,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Ctrl+Shift+,'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.effort.lower' },
+  }),
+  // The permission mode menu, which sits on the model picker's trailing row:
+  // ⌘⇧A opens the picker when it is closed and then the menu. A for "access".
+  // In a chat's composer and in New chat, wherever the control is shown.
+  command({
+    id: 'chat.permissionMode.open',
+    title: appCopy.commands.commandRegistry.openPermissionModeMenu,
+    category: 'panel',
+    scopes: ['workspace', 'new-chat'],
+    defaultKeybindings: ['Primary+Shift+A'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.permissionMode.open' },
+  }),
+  // The queued message's Send now, from the keyboard: steered into the turn,
+  // or sent once the turn is stopped where the provider takes no steer.
+  // Ctrl+Enter is the physical Control key on every platform. Off macOS that
+  // is also Primary+Enter, the composer's own key, so there it is the
+  // composer's while the composer holds focus (`shellTakesChordFrom`), and the
+  // composer sends the queue itself when nothing is typed.
+  command({
+    id: 'chat.queued.sendNow',
+    title: appCopy.commands.commandRegistry.sendQueuedMessageNow,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Ctrl+Enter', 'Primary+Shift+Enter'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.queued.sendNow' },
+  }),
+  // The queued message's Edit, from the composer: the last queued message
+  // comes back into the composer. ⌥↑ because the message is just above the
+  // field. Resolved in the composer's own keydown, so that with nothing queued
+  // the key keeps its meaning in the field.
+  command({
+    id: 'chat.queued.editLast',
+    title: appCopy.commands.commandRegistry.editLastQueuedMessage,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Alt+ArrowUp'],
+    allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: { kind: 'context-bound', owner: 'AgentChatView', action: 'composer onKeyDown -> editLastQueued()' },
+  }),
+  // Copy the chat's pull request number as "#123", to paste into a message
+  // or a commit. K, as in the palette's ⌘K, is free with Shift held. It does
+  // nothing when the chat has no pull request, and leaves the code editor its
+  // own ⌘⇧K (`shellTakesChordFrom`).
+  command({
+    id: 'chat.pullRequest.copyNumber',
+    title: appCopy.commands.commandRegistry.copyPullRequestNumber,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Shift+K'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.pullRequest.copyNumber' },
   }),
   // Resume in terminal: the focused chat's conversation carried on by a
   // terminal agent running the CLI's own resume.
@@ -414,13 +557,15 @@ export const COMMAND_REGISTRY = [
   // what the chord inserts, and on a US layout ⌘⇧. is ⌘> — the physical key is
   // what the dispatcher matches, so the chord is written unshifted. Outside
   // editable targets only: the selection it acts on is in the transcript, and
-  // focus is there with it.
+  // focus is there with it. On a Mac only: on Windows and Linux Ctrl+Shift+. is
+  // the key that raises reasoning effort (`chat.effort.raise`), so the quote
+  // has no default there.
   command({
     id: 'chat.quoteSelection',
     title: appCopy.commands.commandRegistry.quoteSelectionInReply,
     category: 'panel',
     scopes: ['workspace'],
-    defaultKeybindings: ['Primary+Shift+.'],
+    defaultKeybindings: ['Meta+Shift+.'],
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'panel-event', eventId: 'chat.quoteSelection' },
   }),
@@ -453,13 +598,22 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'chat.dictate' },
   }),
+  // Step through the chats in the order the sidebar draws them. ⌘⇧] and
+  // Ctrl+Tab are the keys people expect for stepping through what is open,
+  // so they lead; ⌘` and ⌘⌥→ stay as they were. Ctrl+Tab uses the physical
+  // Control key on every platform, because ⌘Tab belongs to the system's app
+  // switcher. From a text field too, where the person usually is: only the
+  // code editor keeps the brackets, for its fold keys (`shellTakesChordFrom`).
+  // Inside a terminal on a Mac, ⌘⇧] and ⌘⇧[ step through the pane's tabs
+  // instead (`terminal.tab.next`), which outranks this on the terminal scope.
   command({
     id: 'workspace.switch.next',
     title: appCopy.commands.commandRegistry.switchWorkspaceForward,
     category: 'workspace',
     scopes: ['workspace-navigation'],
-    defaultKeybindings: ['Primary+`', 'Meta+Alt+ArrowRight'],
+    defaultKeybindings: ['Primary+Shift+]', 'Ctrl+Tab', 'Primary+`', 'Meta+Alt+ArrowRight'],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
@@ -473,8 +627,9 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.switchWorkspaceBack,
     category: 'workspace',
     scopes: ['workspace-navigation'],
-    defaultKeybindings: ['Primary+Shift+`', 'Meta+Alt+ArrowLeft'],
+    defaultKeybindings: ['Primary+Shift+[', 'Ctrl+Shift+Tab', 'Primary+Shift+`', 'Meta+Alt+ArrowLeft'],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
@@ -483,12 +638,18 @@ export const COMMAND_REGISTRY = [
         'getNextWorkspaceId(numberedChatIds(drawn, ...), -1) -> setActiveWorkspaceForWindow(workspaceWindowId, previousWorkspaceId)',
     },
   }),
+  // Back and forward through the places this window has shown. ⌘[ and ⌘] are
+  // the back and forward keys people already know. They reach into a text
+  // field, but never into a terminal, where Ctrl+[ is Escape, nor into the
+  // code editor, where they indent and outdent (`shellTakesChordFrom`).
   command({
     id: 'workspace.history.back',
     title: appCopy.commands.commandRegistry.goBackRecentWorkspace,
     category: 'workspace',
     scopes: ['workspace-navigation'],
+    defaultKeybindings: ['Primary+['],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
@@ -501,7 +662,9 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.goForwardRecentWorkspace,
     category: 'workspace',
     scopes: ['workspace-navigation'],
+    defaultKeybindings: ['Primary+]'],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
@@ -539,11 +702,11 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.nextTab,
     category: 'workspace',
     scopes: ['global'],
-    // Tab cycling uses the physical Control key on every platform. On macOS,
-    // Primary is Command, whose Tab chord belongs to application switching;
-    // Control+Tab is the in-window gesture people expect. It must also work
-    // while the terminal, editor, or another editable surface owns focus.
-    defaultKeybindings: ['Ctrl+Tab', 'Meta+Shift+]'],
+    // ⌘⌥] and ⌘⌥[ step through the tabs, one Option away from the ⌘⇧] and
+    // ⌘⇧[ that step through chats. It must also work while the terminal,
+    // editor, or another editable surface owns focus. Inside a terminal on a
+    // Mac, ⌘⇧] and ⌘⇧[ do the same (`terminal.tab.next`).
+    defaultKeybindings: ['Primary+Alt+]'],
     allowInEditableTarget: true,
     handlerPath: {
       kind: 'context-bound',
@@ -556,7 +719,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.previousTab,
     category: 'workspace',
     scopes: ['global'],
-    defaultKeybindings: ['Ctrl+Shift+Tab', 'Meta+Shift+['],
+    defaultKeybindings: ['Primary+Alt+['],
     allowInEditableTarget: true,
     handlerPath: {
       kind: 'context-bound',
@@ -605,14 +768,29 @@ export const COMMAND_REGISTRY = [
   // is on screen. A door surface replaces the identity cluster with its own bar
   // (WorkspaceBand), so this is inert there — the same shape as the git.*
   // panel commands, which gate on `gitPanelActive` for the same reason.
+  //
+  // No default key: ⌘O opens the same folder in the person's editor
+  // (`workspace.folder.openInEditor`), which is what people reach for it to do.
   command({
     id: 'workspace.folder.reveal',
     title: appCopy.commands.commandRegistry.revealWorkspaceFolder,
     category: 'workspace',
     scopes: ['workspace'],
-    defaultKeybindings: ['Primary+O'],
+    defaultKeybindings: [],
     availability: ['activeWorkspace', 'activeRecord'],
     handlerPath: { kind: 'panel-event', eventId: 'workspace.folder.reveal' },
+  }),
+  // Open the followed checkout in the person's editor: the one they last
+  // picked, else the first one this computer has. ⌘O, the open key. It routes
+  // to the same host as the reveal, so that both name the same folder.
+  command({
+    id: 'workspace.folder.openInEditor',
+    title: appCopy.commands.commandRegistry.openWorkspaceFolderInEditor,
+    category: 'workspace',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+O'],
+    availability: ['activeWorkspace', 'activeRecord'],
+    handlerPath: { kind: 'panel-event', eventId: 'workspace.folder.openInEditor' },
   }),
   // Files, Git and (later) the browser live in the workspace pane — the
   // full-height column on the right (browser-pane epic). The pane toggle takes
@@ -627,6 +805,36 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Alt+B'],
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'workspace-manager', handler: 'togglePaneMenu(windowActiveWorkspaceId)' },
+  }),
+  // Give the pane the whole window, or put it back beside the chat: the pane's
+  // own maximise control, from the keyboard. ⌘⌥E, one Option away like the
+  // pane's other keys. A closed pane opens maximised.
+  command({
+    id: 'pane.maximise',
+    title: appCopy.commands.commandRegistry.maximiseOrRestorePanel,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Alt+E'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'setWorkspacePaneMaximised(!workspacePaneMaximised)' },
+  }),
+  // The pane's browser: shown, ⌘⇧J goes away from it and closes the pane;
+  // there but behind another tab, it comes forward; absent, a new one opens.
+  command({
+    id: 'pane.browser.toggle',
+    title: appCopy.commands.commandRegistry.showOrHideTheBrowser,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Shift+J'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceManager',
+      action: 'browser showing ? setPaneOpen(false) : showPaneTab(browser) | openPaneTab({ kind: "browser" })',
+    },
   }),
   // The pane's "+" from the keyboard: the menu of what can be opened there,
   // with the pane shown first if it was closed. T for "tab", as a new tab is
@@ -653,7 +861,10 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.toggleFileExplorer,
     category: 'panel',
     scopes: ['workspace'],
-    defaultKeybindings: ['Primary+Shift+E'],
+    // F for "files", with Option like the pane's other keys. ⌘⇧E is the
+    // reasoning effort's (`chat.effort.cycle`). The app menu carries the same
+    // key (src/main/app-menu.ts).
+    defaultKeybindings: ['Primary+Alt+F'],
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'app-menu', command: 'panel.files.toggle' },
   }),
@@ -662,7 +873,9 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.toggleCodeEditor,
     category: 'panel',
     scopes: ['workspace'],
-    defaultKeybindings: ['Primary+Shift+O'],
+    // O for "open the editor", with Option. ⌘⇧O is New chat's second key. The
+    // app menu carries the same key (src/main/app-menu.ts).
+    defaultKeybindings: ['Primary+Alt+O'],
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'app-menu', command: 'panel.editor.toggle' },
   }),
@@ -773,16 +986,39 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace', 'chatTerminal'],
     handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
-  // Focus/stop act on the active workspace's live terminal, so they require a
-  // terminal session to exist. Unbound by default: focus is benign but bindable,
-  // and stop kills a session (destructive) so it ships without a default key.
+  // A new terminal from inside a terminal, the way a terminal app opens one.
+  // ⌘N on a Mac only, on the `terminal` scope, which outranks New chat's ⌘N
+  // there. Off macOS Ctrl+N stays the shell's own key (the next command in its
+  // history), and ⌘⇧' opens a terminal everywhere.
+  command({
+    id: 'terminal.newFromTerminal',
+    title: appCopy.commands.commandRegistry.newTerminalFromATerminal,
+    category: 'terminal',
+    scopes: ['terminal'],
+    defaultKeybindings: ['Meta+N'],
+    availability: ['activeWorkspace', 'activeRecord'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
+  }),
+  // ⌘J goes between the chat and its terminal: from the terminal it puts the
+  // keyboard back in the chat's composer, and from anywhere else it focuses
+  // the chat's terminal, opening one when there is none. It is a toggle, so
+  // it has to reach into a terminal and a text field alike.
   command({
     id: 'terminal.focus',
     title: appCopy.commands.commandRegistry.focusTerminal,
     category: 'terminal',
     scopes: ['workspace'],
-    availability: ['activeWorkspace', 'terminalActive'],
-    handlerPath: { kind: 'workspace-manager', handler: 'focusActiveTerminal()' },
+    defaultKeybindings: ['Primary+J'],
+    availability: ['activeWorkspace', 'activeRecord'],
+    allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceManager',
+      action:
+        'focus in a terminal ? focusChatComposer(windowActiveWorkspaceId) : focusOrAddTerminalTab | addNewTerminal()',
+    },
   }),
   // Find in the pane you are looking at — the scrollback of one terminal.
   //
@@ -835,6 +1071,41 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'terminal.promptNext' },
   }),
+  // Step through the pane's tabs from inside a terminal, which is how a person
+  // steps through their terminals. On a Mac that is ⌘⇧] and ⌘⇧[, the keys a
+  // terminal app uses for its tabs; they sit on the `terminal` scope, which
+  // outranks the chat step (`workspace.switch.next`) that holds ⌘⇧] and ⌘⇧[
+  // everywhere else. Written with Meta so that they are a Mac's alone: on
+  // Windows and Linux Ctrl+Shift+] stays the chat step, and the tab step from
+  // a terminal is Ctrl+Alt+], which is `layout.tab.next`'s own key there.
+  command({
+    id: 'terminal.tab.next',
+    title: appCopy.commands.commandRegistry.nextTabFromATerminal,
+    category: 'terminal',
+    scopes: ['terminal'],
+    defaultKeybindings: ['Meta+Shift+]'],
+    allowInEditableTarget: true,
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceManager',
+      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, 1)',
+    },
+  }),
+  command({
+    id: 'terminal.tab.previous',
+    title: appCopy.commands.commandRegistry.previousTabFromATerminal,
+    category: 'terminal',
+    scopes: ['terminal'],
+    defaultKeybindings: ['Meta+Shift+['],
+    allowInEditableTarget: true,
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceManager',
+      action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, -1)',
+    },
+  }),
+  // Stop acts on the active workspace's live terminal, so it needs one to
+  // exist. It kills a session, so it ships without a default key.
   command({
     id: 'terminal.stop',
     title: appCopy.commands.commandRegistry.stopActiveTerminal,
@@ -844,12 +1115,13 @@ export const COMMAND_REGISTRY = [
     handlerPath: { kind: 'workspace-manager', handler: 'stopActiveTerminal()' },
   }),
   // The Usage page (cost and tokens per agent, and the plan limits), the same
-  // page the account menu's Usage row opens. Unbound.
+  // page the account menu's Usage row opens. U for "usage".
   command({
     id: 'usage.show',
     title: appCopy.commands.commandRegistry.showUsage,
     category: 'settings',
     scopes: ['global'],
+    defaultKeybindings: ['Primary+U'],
     handlerPath: { kind: 'workspace-manager', handler: 'openGlobalSurface(USAGE_SURFACE_ID)' },
   }),
   // The performance diagnostics panel is a dev/diagnostics-only engineering
