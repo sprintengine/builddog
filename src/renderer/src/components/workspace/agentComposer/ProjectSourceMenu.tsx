@@ -418,7 +418,8 @@ export function CloneStep({
   const matches = repositoriesMatching(github.repositories, urlDraft)
   // The list stands under the field until a URL is pasted or a row is picked;
   // the rest of the form then takes its place.
-  const listShown = github.account === 'signed-in' && !cloning && !listMakesWay(urlDraft, github.repositories)
+  const listShown =
+    github.account === 'signed-in' && !cloning && !listMakesWay(urlDraft, github.repositories, github.exhausted)
   const [highlighted, setHighlighted] = React.useState(0)
   const active = Math.min(highlighted, matches.length - 1)
   // A typed text that is no URL is a search until Clone is pressed: only then is it wrong.

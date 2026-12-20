@@ -11,6 +11,7 @@ import React from 'react'
 
 import type { VersionControlRepository } from '../../../../../../packages/studio-protocol/src/public'
 import type { GitHubAccount, ProjectSources } from '../../../studio/projectSources'
+import { validateCloneUrl } from '../../../../../shared/git-clone-url'
 
 /** How many pages of 100 are read, at most, while a search finds nothing in the ones read so far. */
 const MAX_PAGES = 10
@@ -25,15 +26,29 @@ export function repositoriesMatching(
   return repositories.filter((repository) => repository.fullName.toLowerCase().includes(needle))
 }
 
+/** A bare `owner/name`, which is a search until no repository of the person's matches it. */
+const BARE_NAME = /^[\w.-]+\/[\w.-]+$/u
+
 /**
- * Whether the list makes way for the rest of the form: the field holds a URL
- * (it was pasted, not searched for), or a row was picked, which fills it with
- * that repository's clone URL.
+ * Whether the list makes way for the rest of the form. It does for a row
+ * picked, which fills the field with that repository's clone URL, and for any
+ * repository the field takes that is plainly not a search: a URL with or
+ * without its scheme, or a pasted `git clone` command. A bare `owner/name`
+ * is a search while any of the person's repositories may still match it,
+ * and once none can (`exhausted`: every page that will be read is in), it is
+ * someone else's repository to clone.
  */
-export function listMakesWay(typed: string, repositories: readonly VersionControlRepository[]): boolean {
+export function listMakesWay(
+  typed: string,
+  repositories: readonly VersionControlRepository[],
+  exhausted: boolean,
+): boolean {
   const text = typed.trim()
-  if (/^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/iu.test(text)) return true
-  return repositories.some((repository) => repository.cloneUrl === text || repository.fullName === text)
+  if (!text) return false
+  if (repositories.some((repository) => repository.cloneUrl === text || repository.fullName === text)) return true
+  if (!validateCloneUrl(text).ok) return false
+  if (!BARE_NAME.test(text)) return true
+  return exhausted && repositoriesMatching(repositories, text).length === 0
 }
 
 export type GitHubSignIn =
@@ -45,6 +60,8 @@ export type GitHubRepositories = {
   repositories: VersionControlRepository[]
   /** A page is being read. */
   loading: boolean
+  /** No more pages will be read for what is typed: every one there is, or as many as are read. */
+  exhausted: boolean
   signIn: GitHubSignIn | null
   startSignIn(): void
 }
@@ -73,8 +90,12 @@ export function useGitHubRepositories(
       const listed = await sources.listRepositories(page).catch(() => null)
       if (!active.current) return
       setLoading(false)
-      // A list that could not be read is said as nothing: a pasted URL still clones.
-      if (!listed?.ok) return
+      // A list that could not be read is said as nothing, as on a machine
+      // without `gh`: a pasted URL still clones.
+      if (!listed?.ok) {
+        if (page === 1) setAccount('absent')
+        return
+      }
       setRepositories((current) => (page === 1 ? listed.repositories : [...current, ...listed.repositories]))
       setPages({ read: page, more: listed.more })
     },
@@ -98,11 +119,15 @@ export function useGitHubRepositories(
   }, [readAccount, sources])
 
   // A search that finds nothing in the pages read so far reads the next one.
+  // A URL is no search, so it reads none.
+  const text = typed.trim()
+  const searching = Boolean(text) && !(validateCloneUrl(text).ok && !BARE_NAME.test(text))
   const found = repositoriesMatching(repositories, typed).length
+  const exhausted = !loading && (!pages.more || pages.read >= MAX_PAGES)
   React.useEffect(() => {
-    if (!typed.trim() || found > 0 || loading || !pages.more || pages.read >= MAX_PAGES) return
+    if (!searching || found > 0 || exhausted || loading) return
     void readPage(pages.read + 1)
-  }, [typed, found, loading, pages, readPage])
+  }, [searching, found, exhausted, loading, pages, readPage])
 
   const startSignIn = React.useCallback(() => {
     if (signIn && signIn.state !== 'failed') return
@@ -129,5 +154,5 @@ export function useGitHubRepositories(
     })()
   }, [signIn, sources, openLink, readAccount])
 
-  return { account, repositories, loading, signIn, startSignIn }
+  return { account, repositories, loading, exhausted, signIn, startSignIn }
 }

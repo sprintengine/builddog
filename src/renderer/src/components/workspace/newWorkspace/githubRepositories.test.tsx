@@ -134,10 +134,19 @@ test('a search keeps the repositories whose owner/name holds it, and a URL or a 
     'case does not matter, and the owner counts',
   )
   assert.deepEqual(repositoriesMatching(REPOS, '  '), REPOS)
-  assert.equal(listMakesWay('https://gitlab.acme.dev/a/b', REPOS), true)
-  assert.equal(listMakesWay('git@github.com:acme/bark.git', REPOS), true)
-  assert.equal(listMakesWay('https://github.com/acme/bark.git', REPOS), true)
-  assert.equal(listMakesWay('acme/ba', REPOS), false, 'half a name is still a search')
+  assert.equal(listMakesWay('https://gitlab.acme.dev/a/b', REPOS, false), true)
+  assert.equal(listMakesWay('git@github.com:acme/bark.git', REPOS, false), true)
+  assert.equal(listMakesWay('https://github.com/acme/bark.git', REPOS, false), true)
+  assert.equal(listMakesWay('github.com/vercel/next.js', REPOS, false), true, 'a host without its scheme is a URL')
+  assert.equal(
+    listMakesWay('git clone https://github.com/vercel/next.js.git', REPOS, false),
+    true,
+    'a pasted clone command is a URL',
+  )
+  assert.equal(listMakesWay('acme/ba', REPOS, true), false, 'half a name of theirs is still a search')
+  assert.equal(listMakesWay('vercel/next.js', REPOS, false), false, 'while pages are still to be read, a name searches')
+  assert.equal(listMakesWay('vercel/next.js', REPOS, true), true, 'none of theirs can match: someone else’s to clone')
+  assert.equal(listMakesWay('labs', REPOS, true), false, 'a word is no repository')
 })
 
 test('the field says only what it takes, the list stands under it, and typing narrows it', async () => {
@@ -192,6 +201,15 @@ test('a machine signed out offers its own sign-in, opens the page here and says 
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
   assert.deepEqual(rows(root), ['acme/bark', 'acme/wingfoil', 'acme-labs/multicode'], 'signed in, it lists them')
+})
+
+test('signed in, a pasted clone command or a URL without its scheme still clones', async () => {
+  const root = await mount(fakeSources())
+  await type(field(root), 'git clone https://github.com/vercel/next.js.git')
+  assert.deepEqual(rows(root), [], 'the list made way')
+  assert.ok(root.querySelector('input[id$="-branch"]'), 'the rest of the form is there')
+  await type(field(root), 'github.com/vercel/next.js')
+  assert.ok(root.querySelector('input[id$="-branch"]'))
 })
 
 test('a machine without GitHub’s tool lists nothing and says nothing; a pasted URL still clones', async () => {
