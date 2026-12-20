@@ -32,6 +32,7 @@ function conversationsOver(service: ConversationService): StudioConversationBack
     toolDetail: notServed,
     event: notServed,
     turnDiff: notServed,
+    conversationDiff: notServed,
     command: async () => ({ ok: false, code: 'unavailable', message: 'A window drives a chat by its session.' }),
     stop: async () => ({ ok: true }),
     findCreated: () => null,

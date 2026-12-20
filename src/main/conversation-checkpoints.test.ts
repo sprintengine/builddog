@@ -221,6 +221,66 @@ test('new staged files remain captured when their names match ignore rules', asy
   }
 })
 
+test('the conversation diff spans its turns that changed files, and only the files that they changed', async () => {
+  const f = await repository()
+  try {
+    const checkpoints = new ConversationCheckpoints()
+    const empty = await checkpoints.getConversationDiff({ key: f.key })
+    assert.ok(empty.ok)
+    assert.deepEqual(empty.turns, [], 'a chat with no checkpoints has no turns')
+
+    assert.ok((await checkpoints.capture(f.key, 5, 'pre')).ok)
+    await writeFile(join(f.root, 'existing.txt'), 'turn one\n')
+    assert.ok((await checkpoints.capture(f.key, 5, 'post')).ok)
+    // A turn that changed nothing, and a change that the person made between turns.
+    assert.ok((await checkpoints.capture(f.key, 12, 'pre')).ok)
+    assert.ok((await checkpoints.capture(f.key, 12, 'post')).ok)
+    await writeFile(join(f.root, 'deleted.txt'), 'the person, between turns\n')
+    assert.ok((await checkpoints.capture(f.key, 20, 'pre')).ok)
+    await writeFile(join(f.root, 'new.txt'), 'turn three\n')
+    await writeFile(join(f.root, 'existing.txt'), 'turn three\n')
+    assert.ok((await checkpoints.capture(f.key, 20, 'post')).ok)
+    // A turn that is still running has no snapshot after it.
+    assert.ok((await checkpoints.capture(f.key, 27, 'pre')).ok)
+
+    const whole = await checkpoints.getConversationDiff({ key: f.key })
+    assert.ok(whole.ok)
+    // Numbered as a person counts the turns, whatever their place in the event log.
+    assert.deepEqual(
+      whole.turns.map((turn) => [turn.turnSeq, turn.number]),
+      [
+        [5, 1],
+        [20, 3],
+      ],
+    )
+    assert.ok(whole.turns.every((turn) => turn.at > 0))
+    assert.deepEqual(whole.diff.files.map((file) => [file.path, file.status]).sort(), [
+      ['existing.txt', 'modified'],
+      ['new.txt', 'added'],
+    ])
+    const sides = await checkpoints.getConversationDiff({ key: f.key, path: 'existing.txt' })
+    assert.ok(sides.ok)
+    assert.equal(sides.original, 'original\n')
+    assert.equal(sides.modified, 'turn three\n')
+    const outside = await checkpoints.getConversationDiff({ key: f.key, path: 'deleted.txt' })
+    assert.equal(outside.ok, false, 'a file that no turn changed is not part of the conversation')
+  } finally {
+    await rm(f.directory, { recursive: true, force: true })
+  }
+})
+
+test('a folder that is not a repository has no conversation diff, and says so without throwing', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'conversation-checkpoints-'))
+  try {
+    const result = await new ConversationCheckpoints().getConversationDiff({
+      key: { workspaceRoot: directory, workspaceId: 'workspace', agentId: 'agent' },
+    })
+    assert.equal(result.ok, false)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 test('revert restores modified/deleted files, removes later files, and can undo without touching ignored files', async () => {
   const f = await repository()
   try {

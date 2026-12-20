@@ -273,6 +273,27 @@ export type ConversationCheckpointDiff = { files: ConversationCheckpointFile[]; 
 export type ConversationTurnDiffResult =
   | { ok: true; diff: ConversationCheckpointDiff; patch?: string; original?: string; modified?: string }
   | { ok: false; message: string }
+/**
+ * A finished turn that changed files, and when it started (milliseconds since
+ * 1970). `turnSeq` is its place in the conversation's event log, which counts
+ * every event, so `number` says which turn it is to a person: 1 for the first
+ * turn that the app took snapshots around, whether or not that turn changed files.
+ */
+export type ConversationTurnCheckpoint = { turnSeq: number; number: number; at: number }
+/**
+ * The whole conversation's changes: from before its first turn that changed
+ * files to after its last one, limited to the files that its turns changed.
+ * `turns` lists those turns, oldest first. With a path, the file's two sides.
+ */
+export type ConversationDiffResult =
+  | {
+      ok: true
+      turns: ConversationTurnCheckpoint[]
+      diff: ConversationCheckpointDiff
+      original?: string
+      modified?: string
+    }
+  | { ok: false; message: string }
 
 export type ConversationRevertResult =
   | {

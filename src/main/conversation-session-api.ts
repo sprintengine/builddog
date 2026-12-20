@@ -10,6 +10,7 @@ import type {
   ConversationSetModelInput,
   ConversationSetPermissionInput,
   ConversationTurnDiffInput,
+  ConversationDiffInput,
   ConversationRevertInput,
   ConversationRewindInput,
   ConversationHandoffInput,
@@ -34,6 +35,9 @@ export class ConversationSessionApi {
   }
   getTurnDiff(input: ConversationTurnDiffInput) {
     return this.runtime.getTurnDiff(input)
+  }
+  getConversationDiff(input: ConversationDiffInput) {
+    return this.runtime.getConversationDiff(input)
   }
   revertToTurn(input: ConversationRevertInput) {
     return this.runtime.revertToTurn(input)

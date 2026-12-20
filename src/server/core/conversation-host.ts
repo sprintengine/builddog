@@ -220,6 +220,8 @@ export type ConversationGatewayHost = {
   /** One event as stored, by the sequence and id it was sent under. */
   getEvent(key: ConversationKey, seq: number, id: string): ReturnType<ConversationBackend['readConversationEvent']>
   getTurnDiff(key: ConversationKey, turnSeq: number, path?: string): ReturnType<ConversationSessionApi['getTurnDiff']>
+  /** The whole conversation's changes, from before its first turn to after its last; with a path, that file's sides. */
+  getConversationDiff(key: ConversationKey, path?: string): ReturnType<ConversationSessionApi['getConversationDiff']>
   /**
    * Where the picture one step made or looked at is on this disk, read from
    * the conversation's own record of that step. `unknown_conversation` when
@@ -1807,6 +1809,7 @@ export function createConversationGatewayHost(
     getToolDetail: (key, toolUseId) => api.getToolDetail({ ...key, toolUseId }),
     getEvent: (key, seq, id) => api.readEvent({ ...key, seq, id }),
     getTurnDiff: (key, turnSeq, path) => api.getTurnDiff({ key, turnSeq, path }),
+    getConversationDiff: (key, path) => api.getConversationDiff({ key, path }),
     toolImagePath(key, toolUseId) {
       const id = JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId, toolUseId])
       const now = Date.now()

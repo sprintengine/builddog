@@ -58,6 +58,8 @@ import type {
   ConversationEventReadResult,
   ConversationTurnDiffInput,
   ConversationTurnDiffResult,
+  ConversationDiffInput,
+  ConversationDiffResult,
 } from '../../../../../shared/conversation-runtime'
 import type { ConversationCommandCatalog } from '../../../../../shared/conversation/commands'
 import type { ConversationAddress } from '../../../../../../packages/studio-protocol/src/public'
@@ -147,6 +149,8 @@ export type ConversationTransport = {
   /** The whole of an event that crossed cut to fit (`wireClipped`), by the `seq` and `id` it came under. */
   readEvent(input: ConversationEventReadInput): Promise<ConversationEventReadResult>
   turnDiff(input: ConversationTurnDiffInput): Promise<ConversationTurnDiffResult>
+  /** The whole chat's changes and the turns that made them (`conversation.conversationDiff`). */
+  conversationDiff(input: ConversationDiffInput): Promise<ConversationDiffResult>
   send(input: ConversationSendTurnInput): Promise<ConversationTransportResult>
   interrupt(input: ConversationInterruptInput): Promise<ConversationTransportResult>
   respond(input: ConversationRespondToRequestInput): Promise<ConversationTransportResult>
@@ -524,6 +528,7 @@ function studioCalls(
     toolDetail: (input) => parts().toolDetail(input),
     readEvent: (input) => parts().readEvent(input),
     turnDiff: (input) => parts().turnDiff(input),
+    conversationDiff: (input) => parts().conversationDiff(input),
     send: (input) => parts().send(input),
     interrupt: (input) => parts().interrupt(input),
     respond: (input) => parts().respond(input),
@@ -607,6 +612,7 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'toolDetail',
   'readEvent',
   'turnDiff',
+  'conversationDiff',
   'attachment',
   'toolImage',
   'readContextBreakdown',
