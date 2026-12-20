@@ -153,6 +153,19 @@ Its project and machine chips are sliding menus: the project chip in
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
+with `github.clone`, `github.cloneProgress` and `github.newProject`
+(`src/renderer/src/studio/projectSources.ts`,
+`src/renderer/src/components/workspace/agentComposer/machineProjectSources.tsx`). Where the project goes is typed,
+since no folder dialog here shows that disk, and it starts beside most of the machine's projects. The made folder is
+then picked as a folder typed there. As on the phone, they are offered only to a connection that holds the owner's
+grant there. Tests: `src/renderer/src/components/workspace/agentComposer/machineProjectSources.test.ts`.
+On every machine, Import from Git lists the repositories that the machine's own `gh` sign-in reaches, under a field
+that says only "Paste a repository URL" (owner ruling 2026-12-20). Typing narrows the list, and a row fills the field.
+A machine that is signed out offers its own sign-in, by `providers.signInStart`, and a machine without `gh` lists
+nothing (`versionControl.probeProviders`, `versionControl.listRepositories`;
+`src/renderer/src/components/workspace/newWorkspace/githubRepositories.ts`). Tests:
+`src/renderer/src/components/workspace/newWorkspace/githubRepositories.test.tsx`.
 Its field walks that machine's folders as a path is typed in it
 (`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
 `files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
@@ -166,16 +179,24 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 `createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
-The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, New project
-and No project (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no field to type a
-path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the same
-`files.listFolders` (`mobile/src/features/conversations/ChooseFolderScreen.tsx`). New project makes the folder with
-`github.newProject`, never published, in the folder the desktop puts new projects in or one walked to
+The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
+Git, New project and No project (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
+field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the
+same `files.listFolders` (`mobile/src/features/conversations/ChooseFolderScreen.tsx`). Import from Git takes a pasted
+URL, or lists the repositories that the desktop's `gh` reaches (`versionControl.probeProviders` and
+`versionControl.listRepositories`), and where `gh` is signed out it signs it in on the desktop with
+`providers.signIn*`, opening the page in the phone's browser. It clones with `github.clone` into the folder the desktop
+puts new projects in, shows `github.cloneProgress`, and opens New on the clone
+(`mobile/src/features/conversations/GitImportScreen.tsx`, `mobile/src/features/conversations/gitImportLogic.ts`, the
+calls in `mobile/src/api/tailnetWorkspaces.ts`). New project makes the folder with `github.newProject`, never
+published, in the folder the desktop puts new projects in or one walked to
 (`mobile/src/features/conversations/NewProjectScreen.tsx`). A folder goes to `conversation.create` as `folder`, and to
-`schedules.create` as `workspaceRoot`. Open a folder and New project are offered only to a pairing that holds the
-owner's grant there (`folderChats` and `newProjects` in `mobile/src/api/chatOffers.ts`). Tests:
-`mobile/src/features/conversations/folderPickLogic.regression.test.js`,
-`mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/api/scheduledAgents.regression.test.js`.
+`schedules.create` as `workspaceRoot`. Open a folder, Import from Git and New project are offered only to a pairing
+that holds the owner's grant there (`folderChats`, `gitClones`, `repositoryLists`, `githubSignIn` and `newProjects` in
+`mobile/src/api/chatOffers.ts`). Tests: `mobile/src/features/conversations/folderPickLogic.regression.test.js`,
+`mobile/src/features/conversations/gitImport.regression.test.js`, `mobile/src/api/gitImport.regression.test.js`,
+`mobile/src/api/chatOffers.regression.test.js`, `mobile/src/api/conversationLaunch.regression.test.js`,
+`mobile/src/api/scheduledAgents.regression.test.js`.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
 `src/renderer/src/studio/environmentFolders.test.ts`, `src/server/rpc/studio-file-system.test.ts`.

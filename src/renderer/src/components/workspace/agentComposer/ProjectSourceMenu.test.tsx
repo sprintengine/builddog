@@ -420,15 +420,14 @@ test('ProjectSourceMenu', async () => {
     }
 
     await check(
-      'a pasted page URL previews its host and fills the branch and folder; edits ride the request',
+      'a pasted page URL fills the branch and folder, with nothing under it restating the host; edits ride the request',
       async () => {
         const view = await mount(async () => ({ ok: false, message: 'unused' }))
         try {
           const url = await openGitStep()
           await type(url, 'https://gitlab.acme.dev/platform/backend/api/-/tree/develop')
           const text = surface()!.textContent ?? ''
-          assert.match(text, /GitLab/, 'the provider is named')
-          assert.match(text, /gitlab\.acme\.dev\/platform\/backend\/api/, 'with where the repository lives')
+          assert.doesNotMatch(text, /GitLab|gitlab\.acme\.dev/, 'the field says it already (owner ruling 2026-12-20)')
           const branch = surface()!.querySelector<HTMLInputElement>('input[id$="-branch"]')!
           const folder = surface()!.querySelector<HTMLInputElement>('input[id$="-folder"]')!
           assert.equal(branch.value, 'develop', 'the branch the page was on')
@@ -466,12 +465,17 @@ test('ProjectSourceMenu', async () => {
       }
     })
 
-    await check('a URL that does not parse says why under the field, and Clone stays off', async () => {
+    await check('a URL that does not parse says why once Clone is asked for, and Clone stays off', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
         const url = await openGitStep()
         await type(url, 'ftp://example.com/repo')
+        assert.equal(url.getAttribute('aria-invalid'), null, 'typing is not yet wrong: it may be a search')
+        await act(async () => {
+          url.closest('form')!.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }))
+        })
         assert.equal(url.getAttribute('aria-invalid'), 'true')
+        assert.equal(view.clones.length, 0)
         assert.ok(buttonWithText(surface()!, 'Clone')!.disabled, 'nothing to clone')
       } finally {
         view.unmount()

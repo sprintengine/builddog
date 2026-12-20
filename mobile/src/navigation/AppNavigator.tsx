@@ -22,6 +22,7 @@ import { useChats } from "../features/conversations/ChatsContext";
 import { ChooseFolderScreen } from "../features/conversations/ChooseFolderScreen";
 import { ChooseProjectScreen, type ProjectChoice } from "../features/conversations/ChooseProjectScreen";
 import { NewProjectScreen } from "../features/conversations/NewProjectScreen";
+import { GitImportScreen } from "../features/conversations/GitImportScreen";
 import { folderName } from "../features/conversations/folderPickLogic";
 import { ConversationsScreen } from "../features/conversations/ConversationsScreen";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
@@ -396,6 +397,9 @@ export function AppNavigator() {
             onNewProject={(desktop) =>
               navigation.navigate("NewProject", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
             }
+            onImportFromGit={(desktop) =>
+              navigation.navigate("GitImport", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
+            }
             onOpenFolder={(desktop) =>
               navigation.navigate("ChooseFolder", {
                 ...desktop,
@@ -467,6 +471,27 @@ export function AppNavigator() {
               });
             }}
             {...(route.params.parentDir ? { parentDir: route.params.parentDir } : {})}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="GitImport">
+        {({ navigation, route }) => (
+          <GitImportScreen
+            desktopName={route.params.desktopName}
+            deviceId={route.params.deviceId}
+            onBack={() => navigation.goBack()}
+            onCloned={(clone) => {
+              // New takes the form's place, as after New project: Back from it is Back to the projects.
+              navigation.replace("NewChat", {
+                ...newChatParams({
+                  deviceId: route.params.deviceId,
+                  desktopName: route.params.desktopName,
+                  projectName: clone.name,
+                  start: { kind: "folder", folder: clone.path, repository: true },
+                }),
+                ...(route.params.scheduled ? { scheduled: true } : {}),
+              });
+            }}
           />
         )}
       </HomeStack.Screen>

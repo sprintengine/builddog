@@ -220,6 +220,41 @@ export const fakeWorkspacesApi: WorkspacesApi = {
     VERIFY_FOLDERS[path] = [];
     return { ok: true as const, data: { path, warning: null } };
   },
+  // Signed in, with a few of acme's repositories, most recently changed first.
+  async readGitHubAccount() {
+    return { ok: true as const, data: "signed-in" as const };
+  },
+  async listRepositories() {
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const repository = (name: string, hours: number) => ({
+      fullName: `acme/${name}`,
+      name,
+      description: null,
+      updatedAt: ago(hours),
+      cloneUrl: `https://github.com/acme/${name}.git`,
+    });
+    return {
+      ok: true as const,
+      data: {
+        repositories: [repository("website", 2), repository("api", 30), repository("design-system", 24 * 9)],
+        more: false,
+      },
+    };
+  },
+  async startGitHubSignIn() {
+    return { ok: true as const, data: { id: "sign-in-1", url: "https://github.com/login/device", code: "ABCD-1234" } };
+  },
+  async waitForSignIn() {
+    return { ok: true as const, data: null };
+  },
+  async cancelSignIn() {},
+  async cloneRepository(input, onProgress) {
+    onProgress({ cloneId: input.cloneId ?? "", stage: "receiving", percent: 60, detail: null });
+    const path = `${input.parentDir.replace(/\/+$/u, "")}/${input.folderName}`;
+    VERIFY_FOLDERS[input.parentDir] = [...(VERIFY_FOLDERS[input.parentDir] ?? []), { name: input.folderName, repository: true }];
+    VERIFY_FOLDERS[path] = [];
+    return { ok: true as const, data: { ok: true as const, path } };
+  },
   async rememberNewChatWorktree(folder, worktree) {
     newChatWorktree.set(folder, worktree);
     return { ok: true as const, data: { projectRoot: folder, worktree } };

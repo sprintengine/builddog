@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
-import { FolderGlyph, iconSize, NoProjectGlyph, PlusIcon, RemoteMachineGlyph } from "../../components/glyphs";
+import { DownloadIcon, FolderGlyph, iconSize, NoProjectGlyph, PlusIcon, RemoteMachineGlyph } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
@@ -25,8 +25,8 @@ export interface ProjectChoice {
 /**
  * Step one of a new chat: the projects each desktop that may start one has
  * open, and under them the other places a chat can start there, as the
- * desktop's own picker offers them: a folder walked to on its disk, a new
- * project, or no project (`OtherPlaces`).
+ * desktop's own picker offers them: a folder walked to on its disk, a
+ * repository cloned onto it, a new project, or no project (`OtherPlaces`).
  *
  * Grouped under the desktop they are on, with the machine glyph as the heading
  * — and no heading at all when one desktop is paired, because a heading that
@@ -45,6 +45,7 @@ export function ChooseProjectScreen({
   onChoose,
   onOpenFolder,
   onNewProject,
+  onImportFromGit,
   scheduled = false,
 }: {
   onBack: () => void;
@@ -53,6 +54,8 @@ export function ChooseProjectScreen({
   onOpenFolder: (desktop: { deviceId: string; desktopName: string }) => void;
   /** Make a new project on a desktop and start the chat in it. */
   onNewProject: (desktop: { deviceId: string; desktopName: string }) => void;
+  /** Clone a repository onto a desktop and start the chat in the clone. */
+  onImportFromGit: (desktop: { deviceId: string; desktopName: string }) => void;
   /**
    * New from the Scheduled list. A schedule runs in a project or a folder, so
    * no project is not offered.
@@ -107,6 +110,7 @@ export function ChooseProjectScreen({
         group.projects.length > 0 ||
         group.desktop.startsIn.folder ||
         group.desktop.startsIn.newProject ||
+        group.desktop.startsIn.gitClone ||
         (group.desktop.startsIn.noProject && !scheduled),
     );
   const oneDesktop = groups.length <= 1;
@@ -157,6 +161,7 @@ export function ChooseProjectScreen({
               <OtherPlaces
                 desktop={{ deviceId: group.desktop.deviceId, desktopName: group.desktop.name }}
                 onChoose={onChoose}
+                onImportFromGit={onImportFromGit}
                 onNewProject={onNewProject}
                 onOpenFolder={onOpenFolder}
                 startsIn={scheduled ? { ...group.desktop.startsIn, noProject: false } : group.desktop.startsIn}
@@ -172,7 +177,7 @@ export function ChooseProjectScreen({
 /**
  * The places on a desktop that are not one of its open projects, after them,
  * as the desktop's own picker has them: a folder found by walking its disk,
- * a new project, and no project at all. Each is offered only where this
+ * a repository cloned onto it, a new project, and no project at all. Each is offered only where this
  * pairing may start a chat there that way.
  */
 function OtherPlaces({
@@ -181,12 +186,14 @@ function OtherPlaces({
   onChoose,
   onOpenFolder,
   onNewProject,
+  onImportFromGit,
 }: {
   desktop: { deviceId: string; desktopName: string };
-  startsIn: { noProject: boolean; folder: boolean; newProject: boolean };
+  startsIn: { noProject: boolean; folder: boolean; newProject: boolean; gitClone: boolean };
   onChoose: (choice: ProjectChoice) => void;
   onOpenFolder: (desktop: { deviceId: string; desktopName: string }) => void;
   onNewProject: (desktop: { deviceId: string; desktopName: string }) => void;
+  onImportFromGit: (desktop: { deviceId: string; desktopName: string }) => void;
 }) {
   const words = copy.phone.conversations.chooseProjectScreen;
   const rows = [
@@ -198,6 +205,16 @@ function OtherPlaces({
           leading: <FolderGlyph size={iconSize.sm} tone="textSubtle" />,
           chevron: true,
           onPress: () => onOpenFolder(desktop),
+        }
+      : null,
+    startsIn.gitClone
+      ? {
+          key: "git",
+          title: words.importFromGit,
+          label: words.importFromGitOn(desktop.desktopName),
+          leading: <DownloadIcon size={iconSize.sm} tone="textSubtle" />,
+          chevron: true,
+          onPress: () => onImportFromGit(desktop),
         }
       : null,
     startsIn.newProject

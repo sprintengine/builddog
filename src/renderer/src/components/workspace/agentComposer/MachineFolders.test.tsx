@@ -502,3 +502,24 @@ test('a machine that lists no folders keeps the typed path and offers no walk', 
   type(field(searchOnly.root), '/home/')
   assert.deepEqual(disk.asked(), [])
 })
+
+test('a machine that takes a folder offers Import from Git and New project before No project, and one that does not offers neither', () => {
+  const sources = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLElement>('[data-project-source]')].map((row) => row.dataset.projectSource)
+  const offered = mount({ sourcesRoute: 'tailnet:pair-1' })
+  assert.deepEqual(sources(offered.root), ['git', 'new'])
+  assert.match(
+    offered.root.textContent ?? '',
+    /Import from GitNew projectNo project$/u,
+    'the sources sit before No project',
+  )
+  const hidden = mount({ sourcesRoute: null })
+  assert.deepEqual(sources(hidden.root), [], 'a host that offers no sources shows none')
+  const noFolder = mount({
+    sourcesRoute: 'tailnet:pair-1',
+    listing: { projects: [], takesFolder: false, error: null },
+  })
+  assert.deepEqual(sources(noFolder.root), [], 'a machine that takes no folder could not be aimed at the clone')
+  const away = mount({ sourcesRoute: 'tailnet:pair-1', listing: { projects: [], takesFolder: true, error: 'Away.' } })
+  assert.deepEqual(sources(away.root), [], 'nor one that did not answer')
+})

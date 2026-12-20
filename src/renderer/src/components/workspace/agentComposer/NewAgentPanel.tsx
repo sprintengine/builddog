@@ -164,6 +164,7 @@ import {
   type MachineBrowseEntry,
 } from './newChatMachines'
 import { MachineFolders, RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
+import { machineProjectSources, machineSourcePage, type MachineProjectSources } from './machineProjectSources'
 import { localAgentModelScope } from './agentReportedModels'
 import { remoteScheduleActionWords } from '../sidebar/useRemoteScheduledAgents'
 import { ComposerStrip } from './ComposerStrip'
@@ -1206,6 +1207,21 @@ export default function NewAgentPanel({
     }
     if (folder !== undefined) setTypedFolder(folder)
     setRemoteTarget((current) => (current ? { ...current, picked, checkout: null } : current))
+  }
+  const chooseMachineFolderRef = React.useRef(chooseMachineFolder)
+  chooseMachineFolderRef.current = chooseMachineFolder
+  // Each machine's Import from Git and New project, kept for the panel's life
+  // so that a menu's pages keep what they asked of it. A clone or a project
+  // made there aims the chat at its folder, read at the time it finishes,
+  // which may be long after the menu that started it closed.
+  const machineSourcesRef = React.useRef(new Map<string, MachineProjectSources>())
+  const machineSourcesOf = (target: EnvironmentTarget): MachineProjectSources => {
+    let held = machineSourcesRef.current.get(target.route)
+    if (!held) {
+      held = machineProjectSources(target, (path) => chooseMachineFolderRef.current(target, REMOTE_TYPED_FOLDER, path))
+      machineSourcesRef.current.set(target.route, held)
+    }
+    return held
   }
   // A project carries the machine it is on. One of another machine's picked
   // after the door opened (its row in the project list here) moves the chat to
@@ -3252,12 +3268,23 @@ export default function NewAgentPanel({
     </span>
   ) : remoteTarget ? (
     <RemoteProjectPicker
+      // One per machine, so that what was typed for a clone on one machine,
+      // or a clone still running there, is not shown as another machine's.
+      key={remoteTarget.target.route}
       target={remoteTarget}
       color={scopeProjectColor}
       typedFolder={typedFolder}
       browse={folderBrowseOn(remoteTarget.target)}
       // A scheduled agent's runs start in a project over there, by its scheduler.
       noProjectOffered={!scheduled && remoteTarget.reached}
+      // As on the phone: only a connection that holds the owner's grant there
+      // names any folder on its disk, so only it is offered a clone or a new
+      // project, which its server would refuse anyone else.
+      sources={
+        remoteTarget.reached && folderBrowseOn(remoteTarget.target)?.fromHome
+          ? machineSourcesOf(remoteTarget.target)
+          : null
+      }
       onPick={(project, folder) => chooseMachineFolder(remoteTarget.target, project, folder)}
     />
   ) : canChooseProject ? (
@@ -3944,6 +3971,7 @@ export default function NewAgentPanel({
                       typedFolder={aimed ? typedFolder : (lastTypedFolders.get(target.route) ?? '')}
                       noProjectOffered={!scheduled}
                       browse={folderBrowseOn(target)}
+                      sourcesRoute={folderBrowseOn(target)?.fromHome ? target.route : null}
                       inHandFolder={
                         answered && answered !== 'loading'
                           ? (machineCopyOf(answered, activeIdentity)?.folderPath ?? null)
@@ -3957,6 +3985,21 @@ export default function NewAgentPanel({
                         chooseMachineFolder(target, project, folder)
                       }}
                     />
+                  )
+                }}
+                folderPage={(entry, id, close) => {
+                  const target = { route: environmentRouteOf(entry), name: entry.displayName }
+                  const answered = browseOf(machineBrowses.get(target.route))
+                  return machineSourcePage(
+                    id,
+                    target.route,
+                    machineSourcesOf(target),
+                    answered && answered !== 'loading' ? remoteListingOf(answered, entry.displayName) : null,
+                    (path) => {
+                      close()
+                      chooseMachineFolder(target, REMOTE_TYPED_FOLDER, path)
+                    },
+                    close,
                   )
                 }}
               />

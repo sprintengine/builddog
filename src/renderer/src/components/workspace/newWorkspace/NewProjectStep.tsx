@@ -14,7 +14,7 @@ import {
 } from '../../ui'
 import { basename } from '../../../utils/paths'
 import { isImeKey } from '../../../utils/imeKey'
-import { gitApi } from '../../../studio/git'
+import { thisMachineProjectSources, type ProjectSources } from '../../../studio/projectSources'
 import { copy } from '../../../../../shared/copy'
 
 // The New-chat project selector's "New project" step: a name, where it goes on
@@ -34,6 +34,7 @@ export function NewProjectStep({
   defaultParent,
   onCreate,
   onDone,
+  sources = thisMachineProjectSources,
 }: {
   /** Where the folder lands unless the person changes it; null on a cold start. */
   defaultParent: string | null
@@ -41,6 +42,8 @@ export function NewProjectStep({
   onCreate: (request: NewProjectRequest) => Promise<NewProjectResult>
   /** The project was made: the host closes the menu. */
   onDone: () => void
+  /** The machine the project is made on; this computer unless said. */
+  sources?: ProjectSources
 }) {
   const fieldId = React.useId()
   const [name, setName] = React.useState('')
@@ -71,8 +74,8 @@ export function NewProjectStep({
 
   const loadOwners = () => {
     setOwners({ status: 'loading' })
-    void gitApi
-      .listGitHubOwners()
+    void sources
+      .listOwners()
       .then((result) => {
         if (mounted.current) setOwners(result)
       })
@@ -93,8 +96,10 @@ export function NewProjectStep({
     if (next && !('ok' in owners && owners.ok)) loadOwners()
   }
 
+  const chooseFolder = sources.chooseFolder
   const chooseParent = async (): Promise<void> => {
-    const picked = await window.api.openDir(parentDir ? { defaultPath: parentDir } : undefined).catch(() => null)
+    if (!chooseFolder) return
+    const picked = await chooseFolder(parentDir).catch(() => null)
     if (!picked || !mounted.current) return
     setParentOverride(picked)
     setError(null)
@@ -223,28 +228,46 @@ export function NewProjectStep({
         <span className="text-meta text-[color:var(--text-muted)]">
           {copy.workspace.newWorkspace.newProjectStep.makeItIn}
         </span>
-        <Tooltip
-          content={
-            parentDir
-              ? copy.workspace.newWorkspace.newProjectStep.changeWhereItIsMade(parentDir)
-              : copy.workspace.newWorkspace.newProjectStep.chooseWhereToMakeIt
-          }
-          wrapperClassName="min-w-0 justify-self-start"
-        >
-          <OutlineButton
-            size="sm"
-            onClick={() => void chooseParent()}
-            disabled={creating}
-            aria-label={
+        {/* Another machine's disk shows in no dialog here: its folder is typed. */}
+        {chooseFolder ? (
+          <Tooltip
+            content={
               parentDir
-                ? copy.workspace.newWorkspace.newProjectStep.changeWhereItIsMade2(parentDir)
+                ? copy.workspace.newWorkspace.newProjectStep.changeWhereItIsMade(parentDir)
                 : copy.workspace.newWorkspace.newProjectStep.chooseWhereToMakeIt
             }
-            className="min-w-0"
+            wrapperClassName="min-w-0 justify-self-start"
           >
-            <span className="min-w-0 truncate">{parentLabel}</span>
-          </OutlineButton>
-        </Tooltip>
+            <OutlineButton
+              size="sm"
+              onClick={() => void chooseParent()}
+              disabled={creating}
+              aria-label={
+                parentDir
+                  ? copy.workspace.newWorkspace.newProjectStep.changeWhereItIsMade2(parentDir)
+                  : copy.workspace.newWorkspace.newProjectStep.chooseWhereToMakeIt
+              }
+              className="min-w-0"
+            >
+              <span className="min-w-0 truncate">{parentLabel}</span>
+            </OutlineButton>
+          </Tooltip>
+        ) : (
+          <Input
+            size="sm"
+            value={parentDir ?? ''}
+            onChange={(event) => {
+              setParentOverride(event.target.value)
+              setError(null)
+            }}
+            placeholder={copy.workspace.agentComposer.projectSourceMenu.parentFolder}
+            aria-label={copy.workspace.newWorkspace.newProjectStep.chooseWhereToMakeIt}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={creating}
+            className="min-w-0 font-mono"
+          />
+        )}
       </div>
 
       <Checkbox
