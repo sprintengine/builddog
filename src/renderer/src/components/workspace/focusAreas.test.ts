@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { moveFocusToAdjacentArea } from './focusAreas'
 
-function draw({ sidebar = true, pane = true, newChat = false } = {}): void {
+function draw({ sidebar = true, pane = true, newChat = false, paneMaximised = false } = {}): void {
   document.body.innerHTML = `
     <aside data-focus-area="sidebar" ${sidebar ? '' : 'inert'}>
       <button id="new-chat-button">New chat</button>
@@ -12,7 +12,7 @@ function draw({ sidebar = true, pane = true, newChat = false } = {}): void {
         <div role="treeitem" id="row-b" tabindex="0" aria-current="true" data-workspace-id="b"></div>
       </div>
     </aside>
-    <div data-focus-area="chat">
+    <div data-focus-area="chat" ${paneMaximised ? 'data-focus-area-covered' : ''}>
       <div ${newChat ? 'aria-hidden="true"' : ''}>
         <div data-chat-pane>
           <div id="transcript" tabindex="0"></div>
@@ -67,6 +67,15 @@ test('an area that is not shown is skipped', () => {
   document.getElementById('composer')?.focus()
   expect(moveFocusToAdjacentArea(1)).toBe(true)
   expect(focused()).toBe('row-b')
+})
+
+test('a maximised pane covers the chat, so Shift+F6 from the pane goes to the sidebar', () => {
+  draw({ paneMaximised: true })
+  document.getElementById('terminal')!.focus()
+  expect(moveFocusToAdjacentArea(-1)).toBe(true)
+  expect(focused()).toBe('row-b')
+  expect(moveFocusToAdjacentArea(1)).toBe(true)
+  expect(focused()).toBe('terminal')
 })
 
 test('New chat in front takes the keyboard in its own message box', () => {

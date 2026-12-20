@@ -266,7 +266,7 @@ import {
   type ExtensionsSurfaceHostPorts,
 } from './globalSurface/extensions/extensionsSurfaceHost'
 import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
-import { FOCUS_AREA_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
+import { FOCUS_AREA_ATTRIBUTE, FOCUS_AREA_COVERED_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
 import { undoNewest, useUndoAvailable } from './sidebar/chatUndo'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
@@ -5298,8 +5298,15 @@ export default function WorkspaceManager() {
                 }`}
               >
                 {/* The chat, New chat and a door: the middle of the areas that F6
-                    moves between (focusAreas.ts). */}
-                <div className="relative min-h-0 flex-1" {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}>
+                    moves between (focusAreas.ts), left out while a maximised
+                    pane covers it. */}
+                <div
+                  className="relative min-h-0 flex-1"
+                  {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}
+                  {...(activeWorkspacePaneOpen && paneMaximised && !chatCovered
+                    ? { [FOCUS_AREA_COVERED_ATTRIBUTE]: '' }
+                    : {})}
+                >
                   <div
                     className="absolute inset-0"
                     // A door or New chat has the card: the strips in the band go

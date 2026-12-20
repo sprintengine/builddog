@@ -1,9 +1,12 @@
 // The window's three areas that F6 moves the keyboard between: the sidebar,
 // the chat (with New chat or a door when one covers it), and the pane, in that
 // order and wrapping round. Each area's root carries `data-focus-area`, and an
-// area that is not shown (a collapsed sidebar, a closed pane) is skipped.
+// area that is not shown (a collapsed sidebar, a closed pane) is skipped, as
+// is one that something else covers (the chat under a maximised pane), which
+// its root says with `data-focus-area-covered`.
 
 export const FOCUS_AREA_ATTRIBUTE = 'data-focus-area'
+export const FOCUS_AREA_COVERED_ATTRIBUTE = 'data-focus-area-covered'
 
 export type FocusArea = 'sidebar' | 'chat' | 'pane'
 
@@ -56,7 +59,9 @@ function areaOf(element: Element | null): FocusArea | null {
 
 /** Where the keyboard goes in one area, or null when nothing in it is shown. */
 function naturalTarget(area: FocusArea, root: ParentNode): HTMLElement | null {
-  const roots = Array.from(root.querySelectorAll<HTMLElement>(`[${FOCUS_AREA_ATTRIBUTE}="${area}"]`)).filter(shown)
+  const roots = Array.from(root.querySelectorAll<HTMLElement>(`[${FOCUS_AREA_ATTRIBUTE}="${area}"]`)).filter(
+    (areaRoot) => !areaRoot.hasAttribute(FOCUS_AREA_COVERED_ATTRIBUTE) && shown(areaRoot),
+  )
   for (const areaRoot of roots) {
     for (const selector of [...NATURAL_TARGETS[area], FOCUSABLE]) {
       const target = Array.from(areaRoot.querySelectorAll<HTMLElement>(selector)).find(shown)
