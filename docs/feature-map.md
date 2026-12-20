@@ -376,9 +376,19 @@ SSH machine's chat has none yet. Where a chat's terminals run is `paneReachOf` i
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
 `src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in
-`src/renderer/src/components/panels/agentChat/paneFolder.ts`. The phone has no terminals. Tests:
+`src/renderer/src/components/panels/agentChat/paneFolder.ts`. The chat's shells that are already running there,
+opened from any window, that desktop's own included, are read off that server's list (`terminalSessionsStoreOn` in
+`src/renderer/src/hooks/terminalSessionsStore.ts`, `useChatShells` in `paneChat.ts`). They are lines on the chat's
+sidebar row (`shellLinesThere` in `src/renderer/src/components/workspace/terminalLines.ts`), and the terminal keys
+(`terminal.focus` on Cmd+J, `terminal.newFromTerminal`, `terminal.stop`) focus, open and stop them as a local chat's.
+A paired chat's layer that is not in front has its shells' output held on that server, as a local layer's is
+(`pairedShellPaints` in `src/renderer/src/components/workspace/manager/terminalPaintVisibility.ts`). A CLI agent's
+terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
 `src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
-`src/renderer/src/components/panels/agentChat/paneChat.test.ts`.
+`src/renderer/src/components/panels/agentChat/paneChat.test.ts`,
+`src/renderer/src/components/panels/agentChat/paneChat.shells.test.tsx`,
+`src/renderer/src/hooks/terminalSessionsStore.elsewhere.test.ts`,
+`src/renderer/src/components/workspace/manager/terminalPaintVisibility.test.ts`.
 
 **Project knowledge base** (Settings ▸ Knowledge, "+" ▸ Knowledge base in New chat and in a chat, and
 New chat's knowledge chip): a folder, a GitHub repository kept as a local copy, or an MCP server, per

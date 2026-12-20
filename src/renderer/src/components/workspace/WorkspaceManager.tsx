@@ -71,6 +71,7 @@ import {
   type TerminalSessionsChange,
   reconcileTerminalSessions,
   subscribeLiveTerminalSessionSnapshots,
+  useTerminalSessionsOn,
 } from '../../hooks/useTerminalSessions'
 import { useAgentEditorReveal } from '../../hooks/useAgentEditorReveal'
 import { useExtensionOpenRequests } from '../../hooks/useExtensionOpenRequests'
@@ -178,7 +179,7 @@ import {
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
-import { machineNameOfRoute, paneReachNow, useChatShells } from '../panels/agentChat/paneChat'
+import { machineNameOfRoute, paneReachNow, paneTerminalsNow, useChatShells } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
@@ -359,7 +360,7 @@ import { selectSubagentIds, selectWorkspaceManagerWorkspaces } from './manager/w
 import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/terminalPaneVisibility'
-import { shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
+import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatIds, numberedChatIds } from './manager/numberedChats'
 import { shellTakesChordFrom } from '../../commands/keyTargetGate'
 import {
@@ -968,6 +969,19 @@ export default function WorkspaceManager() {
   // The active chat's shells, on the machine that runs them: what the
   // terminal keys focus, open and stop.
   const activeChatShells = useChatShells(windowActiveWorkspaceId)
+  // The layers of other machines' chats whose shells their own server runs,
+  // and those servers' sessions, for the paint sweep below.
+  const pairedShellLayers = useMemo(
+    () =>
+      viewOnlyLayerIds.flatMap((layerId) => {
+        const server = paneReachNow(layerId).terminal?.server
+        return server ? [{ layerId, server }] : []
+      }),
+    [viewOnlyLayerIds],
+  )
+  const pairedShellSessions = useTerminalSessionsOn(
+    useMemo(() => pairedShellLayers.map((layer) => layer.server.target), [pairedShellLayers]),
+  )
   const collapsedStaleDetachedWindowsRef = useRef(false)
   // A full-canvas pre-creation surface owns the window: the workspace under it
   // is not what the chrome is describing any more. The New chat door counts —
@@ -2218,12 +2232,37 @@ export default function WorkspaceManager() {
       if (shouldPaint) clearPaneAttachedHidden(session.sessionId)
       void setTerminalVisible(session.sessionId, shouldPaint).catch(() => {})
     }
+    // The same for the shells of another machine's chats held here, which
+    // that machine's own server runs and is told through.
+    const paired = pairedShellPaints({
+      layers: pairedShellLayers,
+      sessionsByRoute: pairedShellSessions,
+      paintingLayerId: paintingWorkspaceId,
+      applied,
+      paneMounted: hasTerminalInstance,
+      paneAttachedHidden,
+    })
+    for (const key of paired.keys) liveSessionIds.add(key)
+    for (const paint of paired.paints) {
+      applied.set(paint.key, paint.visible)
+      if (paint.visible) clearPaneAttachedHidden(paint.sessionId)
+      void paneTerminalsNow(paint.layerId)
+        .setTerminalVisible(paint.sessionId, paint.visible)
+        .catch(() => {})
+    }
     // Forget sessions that unmounted or moved to another window; their own
     // TerminalView teardown already set them hidden on the main side.
     for (const sessionId of [...applied.keys()]) {
       if (!liveSessionIds.has(sessionId)) applied.delete(sessionId)
     }
-  }, [terminalSessions, windowShowsTerminals, windowActiveWorkspaceId, visibleWorkspaceIdSet])
+  }, [
+    terminalSessions,
+    windowShowsTerminals,
+    windowActiveWorkspaceId,
+    visibleWorkspaceIdSet,
+    pairedShellLayers,
+    pairedShellSessions,
+  ])
 
   // What retention weighs: every layer this window holds, records' and views
   // no record stands for, and which are busy (`layerRetentionInputs`).
