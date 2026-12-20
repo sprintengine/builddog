@@ -2494,7 +2494,11 @@ export function createConversationGatewayHost(
               retryAfterMs: SEND_BUSY_RETRY_MS,
               message: copy.server.core.conversationHost.aConversationSendIsAlready,
             })
-      const hasImages = Boolean(command.uploadIds?.length || carried?.images.length)
+      // A send with pictures holds one of the two places until its turn ends.
+      // A steer is answered only when the turn that it joins ends, so it is
+      // not counted: counted, a third picture in one turn, or one in a chat
+      // while two others run with pictures, would be queued, not steered.
+      const hasImages = !beside && Boolean(command.uploadIds?.length || carried?.images.length)
       if (hasImages && imageSends >= 2)
         return Promise.resolve({
           ok: false,
