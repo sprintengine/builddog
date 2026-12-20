@@ -3,13 +3,14 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
+import type { DiffScopeSelection } from '../../../../shared/workspace'
 import { useBranchSteps } from './useBranchSteps'
 
 // A pane's Diff tab unmounts its viewer while another tab is shown. The step
 // the strip had open comes back with it, and an agent's request the person had
 // moved on from is not applied again.
 
-type Kept = { step: BranchStepSelection; afterReveal: string | null }
+type Kept = { step: DiffScopeSelection; afterReveal: string | null }
 
 const SNAPSHOT: BranchStepsSnapshot = {
   branch: 'feat',
@@ -61,17 +62,25 @@ async function mount(props: Parameters<typeof Probe>[0]) {
   return root
 }
 
-test('a remount opens on the step the strip had open, not the whole branch', async () => {
+test('a diff opens on what is not committed yet, and a remount on the step the strip had open', async () => {
   const first = await mount({ requested: null, kept: null })
-  expect(selection).toEqual({ kind: 'span' })
-  await act(async () => select!({ kind: 'uncommitted' }))
   expect(selection).toEqual({ kind: 'uncommitted' })
+  await act(async () => select!({ kind: 'span' }))
+  expect(selection).toEqual({ kind: 'span' })
   const kept = keptWrites.at(-1)!
-  expect(kept).toEqual({ step: { kind: 'uncommitted' }, afterReveal: null })
+  expect(kept).toEqual({ step: { kind: 'span' }, afterReveal: null })
   act(() => first.unmount())
 
   await mount({ requested: null, kept })
-  expect(selection).toEqual({ kind: 'uncommitted' })
+  expect(selection).toEqual({ kind: 'span' })
+})
+
+test('a clean tree has nothing uncommitted, so the diff falls back to the whole branch', async () => {
+  ;(window as unknown as { api: { getBranchSteps: () => Promise<BranchStepsSnapshot> } }).api.getBranchSteps = vi.fn(
+    async () => ({ ...SNAPSHOT, hasUncommitted: false }),
+  )
+  await mount({ requested: null, kept: null })
+  expect(selection).toEqual({ kind: 'span' })
 })
 
 test('an agent request is applied once; a remount keeps where the person went from there', async () => {

@@ -654,7 +654,7 @@ lists none.
 ### 6.5 What chat needs in v1
 
 From the chat view, its composer and panels (`AgentChatView.tsx`,
-`agentChat/*`, `CheckpointDiffWindow.tsx`, `composerContextPicker.tsx`,
+`agentChat/*`, `editDiffSource.ts`, `composerContextPicker.tsx`,
 `changedFilesCard.tsx`, `NewAgentPanel.tsx`, the history palette and the
 sessions store):
 

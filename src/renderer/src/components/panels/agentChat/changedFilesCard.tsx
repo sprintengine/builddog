@@ -1,5 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { ConversationCheckpointFile, ConversationTurnDiffResult } from '../../../../../shared/conversation-runtime'
+import type {
+  ConversationCheckpointFile,
+  ConversationKey,
+  ConversationTurnDiffResult,
+} from '../../../../../shared/conversation-runtime'
 import {
   CollapseAllGlyph,
   ExpandAllGlyph,
@@ -438,26 +442,32 @@ let turnDiffReveals = 0
 
 /**
  * A turn's changes in the app's diff viewer — the pane or the window, as the
- * person has chosen for every diff — narrowed to the files the turn touched
- * and landed on `focus`. The viewer reads the working tree, so each file reads
- * as it stands now against what is committed — including anything a later turn
- * or the person did to it since — rather than as this one turn's before/after.
+ * person has chosen for every diff — on that turn, landed on `focus`. The
+ * viewer reads the turn's own checkpoints, so it lists the files that the turn
+ * touched, each as it was before and after this turn. Nothing narrows the
+ * list, so another scope that the filter picks shows all of its own files.
  */
 async function openTurnInDiffViewer(
   files: ChatFileSource,
-  context: Pick<ConversationLinkContext, 'workspaceId' | 'workspaceRoot'>,
+  key: ConversationKey,
   turnSeq: number,
-  paths: readonly string[],
   focus: string,
 ): Promise<void> {
   try {
-    const repoRoot = (await files.repoRoot(context.workspaceRoot).catch(() => null)) || context.workspaceRoot
+    const repoRoot = (await files.repoRoot(key.workspaceRoot).catch(() => null)) || key.workspaceRoot
     openGitDiff({
-      workspaceId: context.workspaceId,
+      workspaceId: key.workspaceId,
       repoRoot,
       focusPath: joinTreePath(repoRoot, focus),
       scope: 'unstaged',
-      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, paths: [...paths] },
+      // On the turn itself, read from its checkpoints, so that its files are
+      // there whether or not they have been committed since. The chat is named,
+      // so the filter offers this chat's turns and not another's.
+      reveal: {
+        key: `turn-changes:${turnSeq}:${++turnDiffReveals}`,
+        step: { kind: 'turn', turnSeq },
+        chat: { agentId: key.agentId, workspaceRoot: key.workspaceRoot },
+      },
     })
   } catch (failure) {
     showToast({
@@ -515,17 +525,9 @@ export function ChangedFilesCard({
   // Opens in the app's diff viewer, which reads this machine's working tree —
   // so, like the file itself, only for a conversation on this machine. One on
   // another machine keeps the inline preview below instead.
-  const openDiff =
-    localKey && context
-      ? (path: string, list = files) =>
-          void openTurnInDiffViewer(
-            transport.services.files,
-            context,
-            turnSeq,
-            (list ?? []).map((file) => file.path),
-            path,
-          )
-      : undefined
+  const openDiff = localKey
+    ? (path: string) => void openTurnInDiffViewer(transport.services.files, localKey, turnSeq, path)
+    : undefined
   const openFile =
     localKey && context ? (path: string) => void openChangedFile(transport.services.files, context, path) : undefined
   async function openTurnDiff() {
@@ -539,7 +541,7 @@ export function ChangedFilesCard({
         setFiles(list)
       }
       const first = firstChangedFile(changeTree(list.filter((file) => !file.binary)))
-      if (first) openDiff?.(first.path, list)
+      if (first) openDiff?.(first.path)
       else showToast({ tone: 'warn', title: copy.panels.agentChat.changedFilesCard.onlyBinaryFilesChangedNo })
     } catch (failure) {
       showToast({

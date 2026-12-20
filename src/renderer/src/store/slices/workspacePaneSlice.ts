@@ -115,6 +115,10 @@ function normalizeDiffStep(input: unknown): DiffStep | null {
   const raw = input as Partial<{ kind: unknown; hash: unknown }>
   if (raw.kind === 'span' || raw.kind === 'uncommitted') return { kind: raw.kind }
   if (raw.kind === 'commit' && typeof raw.hash === 'string') return { kind: 'commit', hash: raw.hash }
+  if (raw.kind === 'conversation' || raw.kind === 'latest-turn') return { kind: raw.kind }
+  const turnSeq = (input as { turnSeq?: unknown }).turnSeq
+  if (raw.kind === 'turn' && Number.isSafeInteger(turnSeq) && (turnSeq as number) > 0)
+    return { kind: 'turn', turnSeq: turnSeq as number }
   return null
 }
 
@@ -136,6 +140,15 @@ function normalizeDiffReveal(input: unknown): DiffReveal | null {
   if (step) reveal.step = step
   if (raw.range && typeof raw.range === 'object' && typeof raw.range.startLine === 'number') reveal.range = raw.range
   if (raw.side === 'modified' || raw.side === 'original') reveal.side = raw.side
+  const chat = raw.chat as Partial<NonNullable<DiffReveal['chat']>> | undefined
+  if (
+    chat &&
+    typeof chat.agentId === 'string' &&
+    chat.agentId &&
+    typeof chat.workspaceRoot === 'string' &&
+    chat.workspaceRoot
+  )
+    reveal.chat = { agentId: chat.agentId, workspaceRoot: chat.workspaceRoot }
   return reveal
 }
 

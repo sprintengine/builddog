@@ -20,7 +20,6 @@ import {
   type EditorTreePrefs,
 } from './editorTreePrefs'
 import type { DiffFileItem } from './diffFileList'
-import type { BranchDiffItem } from './branchSteps'
 import { copy } from '../../../../shared/copy'
 
 // The diff viewer's file list, as a tree: the workspace's Files tree
@@ -77,10 +76,8 @@ function summarise(items: readonly DiffFileItem[]): Map<string, PathSummary> {
     const key = normalizePathKey(item.path)
     const summary = byPath.get(key) ?? { status: item.status, kinds: new Set(), additions: 0, deletions: 0 }
     summary.kinds.add(item.kind)
-    if (item.kind === 'branch') {
-      summary.additions += (item as BranchDiffItem).additions
-      summary.deletions += (item as BranchDiffItem).deletions
-    }
+    summary.additions += item.additions ?? 0
+    summary.deletions += item.deletions ?? 0
     byPath.set(key, summary)
   }
   return byPath
@@ -127,8 +124,10 @@ type Props = {
   bandClassName?: string
   /** What leads the band: the column's switch. */
   bandLeading?: React.ReactNode
-  /** What stands between the band and the tree: which step, which changelist. */
+  /** What stands between the band and the tree: the search, what is compared, which changelist. */
   belowBand?: React.ReactNode
+  /** What the tree says when it has no files to show; by default, that the diff has none. */
+  emptyTitle?: string
 }
 
 export function DiffFileTree({
@@ -147,14 +146,12 @@ export function DiffFileTree({
   bandClassName = 'h-7 pl-3 pr-1',
   bandLeading,
   belowBand,
+  emptyTitle = copy.auxWindows.diffFileTree.noChangedFiles,
 }: Props): JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null)
   const treeRef = useRef<FileExplorerTreeHandle>(null)
   const entries = useMemo(() => diffTreeEntries(items), [items])
-  const source = useMemo<FileExplorerTreeSource>(
-    () => ({ kind: 'paths', entries, emptyTitle: copy.auxWindows.diffFileTree.noChangedFiles }),
-    [entries],
-  )
+  const source = useMemo<FileExplorerTreeSource>(() => ({ kind: 'paths', entries, emptyTitle }), [entries, emptyTitle])
   const summaries = useMemo(() => summarise(items), [items])
   const currentPath = currentIndex >= 0 ? (items[currentIndex]?.path ?? null) : null
 

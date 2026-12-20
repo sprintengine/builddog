@@ -122,7 +122,10 @@ export async function performEditorReveal(request: EditorRevealRequest, mode: Re
       reveal: {
         key: request.requestId,
         ...(diff.paths ? { paths: diff.paths } : {}),
-        ...(diff.step ? { step: diff.step } : {}),
+        // Named files without a step open on the whole branch, so that they
+        // are there whether or not they have been committed. The viewer opens
+        // on Uncommitted otherwise, which would leave nothing once they are.
+        ...(diff.step ? { step: diff.step } : diff.paths ? { step: { kind: 'span' as const } } : {}),
         ...(diff.focusRange ? { range: diff.focusRange } : {}),
         side: diff.focusSide,
       },

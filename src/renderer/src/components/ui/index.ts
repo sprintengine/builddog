@@ -63,6 +63,9 @@ export {
   GroupByGlyph,
   MoveToChangelistGlyph,
   NextDifferenceGlyph,
+  NextFileGlyph,
+  PreviousFileGlyph,
+  CollapseUnchangedGlyph,
   OpenInEditorGlyph,
   PreviousDifferenceGlyph,
   RollbackGlyph,
@@ -221,7 +224,7 @@ export {
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'
 
-export { Toolbar, ToolbarButton, ToolbarDivider, ToolbarSpacer } from './Toolbar'
+export { Toolbar, ToolbarButton, ToolbarDivider } from './Toolbar'
 
 export { Badge } from './Badge'
 export type { MarkBadge } from './Badge'

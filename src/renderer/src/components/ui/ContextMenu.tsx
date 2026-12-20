@@ -757,7 +757,17 @@ function MenuFlyoutSurface({
         }
         roveMenuFocus(event, ref.current)
       }}
-      style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: MENU_Z_INDEX }}
+      style={{
+        position: 'fixed',
+        left: pos.left,
+        top: pos.top,
+        zIndex: MENU_Z_INDEX,
+        // A long flyout, such as a branch's commits, is bounded to the window
+        // and scrolls, as the menu it came from is. The clamp measures the
+        // bounded height, so the whole surface stays on screen.
+        maxHeight: `calc(100vh - ${MENU_VIEWPORT_MARGIN * 2}px)`,
+        overflowY: 'auto',
+      }}
       // design-tokens-allow: tabIndex -1 flyout surface focused only to seed roving focus; the menu item that takes focus carries the shared ring
       className={`${MENU_SURFACE_CLASS} focus:outline-none ${surfaceClassName ?? ''}`}
     >

@@ -181,6 +181,51 @@ export function PreviousDifferenceGlyph({ className = 'icon-sm' }: GlyphProps): 
   return <DifferenceStep className={className} flipped />
 }
 
+// The one file-stepping drawing: an arrow along the line of reading.
+// `PreviousFileGlyph` is this drawing mirrored about x = 8, not a second shape.
+const FILE_ARROW = 'M3 8h10M9.25 4.25 13 8l-3.75 3.75'
+
+function FileStep({ className, flipped }: { className: string; flipped: boolean }): JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <g transform={flipped ? 'matrix(-1 0 0 1 16 0)' : undefined}>
+        <path d={FILE_ARROW} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  )
+}
+
+/** Step to the next file of a diff. */
+export function NextFileGlyph({ className = 'icon-sm' }: GlyphProps): JSX.Element {
+  return <FileStep className={className} flipped={false} />
+}
+
+/** Step to the previous file of a diff — the same drawing, mirrored. */
+export function PreviousFileGlyph({ className = 'icon-sm' }: GlyphProps): JSX.Element {
+  return <FileStep className={className} flipped />
+}
+
+/**
+ * Fold away the lines that a diff leaves unchanged: two chevrons closing on a
+ * rule, the lines between them drawn together. Not `CollapseAllGlyph`, which
+ * the files beside the diff spend on folding their folders, and which has no
+ * rule because nothing is left between its chevrons.
+ */
+export function CollapseUnchangedGlyph({ className = 'icon-sm' }: GlyphProps): JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5 2.25 8 5.25l3-3M5 13.75 8 10.75l3 3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M2.75 8h10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /**
  * Show the diff of this file — the Commit window's toolbar item and its row
  * menu's.

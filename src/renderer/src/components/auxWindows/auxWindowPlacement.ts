@@ -31,3 +31,25 @@ export function writeAuxWindowBounds(kind: AuxWindowKind, bounds: WindowBounds):
     // means the next window opens at the default size.
   }
 }
+
+// Wide enough for the diff viewer to show two sides beside its files column:
+// the viewer shows one column when its body is narrower than 900 pixels, and
+// the files column takes 260 of the window at first.
+const SIDE_BY_SIDE_WINDOW = { width: 1280, height: 800 }
+
+/**
+ * Where to open a diff window that is meant to be read side by side: where the
+ * last diff window was, made wide enough, or centred over the window that
+ * opens it. The main process keeps it on a screen.
+ */
+export function sideBySideBounds(): WindowBounds {
+  const last = readAuxWindowBounds('diff')
+  if (last) return { ...last, width: Math.max(last.width, SIDE_BY_SIDE_WINDOW.width) }
+  const { width, height } = SIDE_BY_SIDE_WINDOW
+  return {
+    x: Math.round(window.screenX + (window.outerWidth - width) / 2),
+    y: Math.round(window.screenY + (window.outerHeight - height) / 2),
+    width,
+    height,
+  }
+}

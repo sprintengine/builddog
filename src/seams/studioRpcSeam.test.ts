@@ -418,6 +418,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'conversation.toolDetail': 'conversations.toolDetail',
     'conversation.event': 'conversations.event',
     'conversation.turnDiff': 'conversations.turnDiff',
+    'conversation.conversationDiff': 'conversations.conversationDiff',
     // What a follower of a chat reads and does beside its stream, as a chat
     // followed from another desktop or the phone uses them, called by name.
     ...(Object.fromEntries(Object.keys(STUDIO_FOLLOWED_METHODS).map((method) => [method, 'request'])) as Record<

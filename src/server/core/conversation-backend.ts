@@ -66,6 +66,7 @@ export type ConversationBackendMember =
   | 'readConversationPage'
   | 'recoverTranscript'
   | 'getTurnDiff'
+  | 'getConversationDiff'
   | 'listApprovalRules'
   | 'revokeApprovalRule'
   | 'revertToTurn'

@@ -187,6 +187,9 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
     async turnDiff() {
       return { ok: false, message: 'No checkpoint.' }
     },
+    async conversationDiff() {
+      return { ok: false, message: 'No checkpoint.' }
+    },
     async command(key, clientId, commandId, command, fingerprint, limit) {
       const prior = receipts.get(commandId)
       if (prior) return prior

@@ -61,6 +61,8 @@ import type {
   ConversationJsonValue,
   ConversationToolStatus,
   ConversationTurnDiffInput,
+  ConversationDiffInput,
+  ConversationDiffResult,
   ConversationTurnDiffResult,
   ConversationRevertInput,
   ConversationRevertResult,
@@ -4993,6 +4995,9 @@ export class ConversationRuntime {
 
   getTurnDiff(input: ConversationTurnDiffInput): Promise<ConversationTurnDiffResult> {
     return this.checkpoints.getTurnDiff(input)
+  }
+  getConversationDiff(input: ConversationDiffInput): Promise<ConversationDiffResult> {
+    return this.checkpoints.getConversationDiff(input)
   }
   async listApprovalRules() {
     try {

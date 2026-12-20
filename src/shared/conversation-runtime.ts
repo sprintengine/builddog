@@ -90,6 +90,8 @@ export type {
   ConversationCheckpointFile,
   ConversationCheckpointDiff,
   ConversationTurnDiffResult,
+  ConversationTurnCheckpoint,
+  ConversationDiffResult,
   ConversationRevertResult,
   ConversationRewindResult,
   ConversationHandoffResult,
@@ -417,6 +419,8 @@ export type ConversationToolDetailInput = ConversationTranscriptInput & { toolUs
 /** An event by the sequence and id a wire sent it under (`ConversationEventReadResult`). */
 export type ConversationEventReadInput = ConversationTranscriptInput & { seq: number; id: string }
 export type ConversationTurnDiffInput = { key: ConversationKey; turnSeq: number; path?: string }
+/** The whole conversation's changes, or one file's two sides in them (`ConversationDiffResult`). */
+export type ConversationDiffInput = { key: ConversationKey; path?: string }
 /** A confirmed revert names the exact paths the preview showed; any drift refuses with `changed`. */
 export type ConversationRevertInput = {
   key: ConversationKey

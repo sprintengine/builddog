@@ -10,8 +10,13 @@ export type DiffFileItem = {
   status: GitFileStatus
   // 'branch' items come from a commit step rather than the working tree
   // (the-diff-an-agent-made / changed-files-and-commit-steps); their two sides
-  // are revisions, carried on BranchDiffItem in branchSteps.ts.
-  kind: 'staged' | 'unstaged' | 'branch'
+  // are revisions, carried on BranchDiffItem in branchSteps.ts. A 'change' is
+  // a file of a source that is not a git checkout (diffSource.ts), which has
+  // one diff of each file and no stage to put it in.
+  kind: 'staged' | 'unstaged' | 'branch' | 'change'
+  /** The lines that the diff adds and removes, when the source counts them. */
+  additions?: number
+  deletions?: number
 }
 
 // Builds the ordered changed-file list the viewer steps through. Order matches
@@ -94,4 +99,15 @@ export function findDiffFocusIndex(
     if (exact >= 0) return exact
   }
   return items.findIndex(samePath)
+}
+
+/**
+ * The files that a search over the diff's files keeps, by their place in
+ * `items`: those whose path holds the query, in any case. Null when there is
+ * no query, and every file is kept.
+ */
+export function searchDiffFiles(items: readonly DiffFileItem[], query: string): number[] | null {
+  const wanted = query.trim().toLowerCase()
+  if (!wanted) return null
+  return items.flatMap((item, index) => (item.relativePath.toLowerCase().includes(wanted) ? [index] : []))
 }

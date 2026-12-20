@@ -1,6 +1,14 @@
 import type { EditorRange } from './editor-reveal'
 import type { ProjectIconSetting } from './project-icon'
 import type { BranchStepSelection } from './electron-api'
+
+/**
+ * What a chat's diff shows of its agent's turns: the whole conversation, its
+ * latest turn as the turns move on, or one turn by its number.
+ */
+export type DiffTurnSelection = { kind: 'conversation' } | { kind: 'latest-turn' } | { kind: 'turn'; turnSeq: number }
+/** What a diff compares: a step of the branch, or the chat's turns. */
+export type DiffScopeSelection = BranchStepSelection | DiffTurnSelection
 import type { IJsonModel } from 'flexlayout-react'
 import type { ChatViewKey } from './chat-views'
 import type { BrowserViewport } from './browser-devices'
@@ -623,11 +631,17 @@ export type WorkspacePaneTab = {
     reveal?: {
       key: string
       paths?: string[]
-      step?: BranchStepSelection
+      step?: DiffScopeSelection
       range?: EditorRange
       side?: 'modified' | 'original'
       /** In a repository other than the chat's own checkout, which a paired tab cannot read yet. */
       elsewhere?: boolean
+      /**
+       * The chat whose turns the filter offers: a turn's changes card names
+       * its own chat, as its checkpoints are keyed. Absent, the diff looks for
+       * the workspace's chat itself.
+       */
+      chat?: { agentId: string; workspaceRoot: string }
     }
     /**
      * Diff tours. `tour` is the tour the viewer has open and whether it was
@@ -643,7 +657,7 @@ export type WorkspacePaneTab = {
      * agent reveal it was chosen after, which a remount does not apply again.
      * Session-only, like `reveal`.
      */
-    kept?: { step: BranchStepSelection; afterReveal: string | null }
+    kept?: { step: DiffScopeSelection; afterReveal: string | null }
   }
   // Document only: the markdown file the tab reads, absolute. Required — a
   // document tab is always opened ON something (a plan an agent proposed), so

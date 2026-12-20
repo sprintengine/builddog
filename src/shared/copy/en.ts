@@ -82,15 +82,14 @@ export const en = {
       missingPaneForThisWindow: 'Missing pane for this window.',
       missingRepositoryForDiffViewer: 'Missing repository for diff viewer.',
     },
-    // src/renderer/src/components/auxWindows/BranchStepPicker.tsx
-    branchStepPicker: {
-      branchSteps: 'Branch steps',
-    },
     // src/renderer/src/components/auxWindows/branchSteps.ts
     branchSteps: {
+      whatToCompare: 'What to compare',
+      commits: 'Commits',
+      commit: 'Commit',
       uncommitted: 'Uncommitted',
       allChanges: 'All changes',
-      allCommits: (length: unknown) => `All commits ${length}`,
+      allCommits: 'All commits',
       thisChatSharesItsCheckout: (branch: string | null | undefined) =>
         `This chat shares its checkout, so these are ${branch ?? 'the branch'}’s changes — a person or another chat may have made some of them.`,
       workingOnThereIsNo: (branch: unknown) =>
@@ -98,27 +97,31 @@ export const en = {
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
     },
-    // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
-    setupCompareWindow: {
-      title: (runtime: string, machine: string) => `${runtime}: this machine and ${machine}`,
-      titleThere: (runtime: string, there: string, machine: string) => `${runtime}: ${there} and ${machine}`,
-      files: 'Files that differ',
-      loading: 'Reading both setups',
-      retry: 'Retry',
-      same: 'The two setups are the same now.',
-      notText: 'This file is not text, so it cannot be shown side by side.',
+    // src/renderer/src/components/auxWindows/turnScopes.ts
+    turnScopes: {
+      thisConversation: 'This conversation',
+      latestTurn: 'Latest turn',
+      turn: 'Turn',
+      beforeTurnAt: (time: string) => `Before the turn at ${time}`,
+      afterTurnAt: (time: string) => `After the turn at ${time}`,
+      beforeFirstTurn: 'Before the first turn',
+      afterLatestTurn: 'After the latest turn',
+      turns: 'Turns',
+      turnsAndCommits: 'Turns and commits',
+      chatIsInAnotherRepository: 'This chat works in another repository.',
     },
-    // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
-    checkpointDiffWindow: {
+    // src/renderer/src/components/auxWindows/setupCompareSource.ts
+    setupCompareSource: {
+      thisMachine: 'This machine',
+      title: (runtime: string) => `${runtime} setup`,
+    },
+    // src/renderer/src/components/auxWindows/editDiffSource.ts
+    editDiffSource: {
+      title: (fileName: string) => `Edit to ${fileName}`,
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
-      theToolEditCouldNot: "Could not display this edit's diff.",
-      invalidCheckpointDiffRequest: 'Invalid checkpoint diff request.',
-      checkpointDiff: 'Checkpoint diff',
-      loadingCheckpointDiff: 'Loading checkpoint diff',
-      retry: 'Retry',
-      turnChanges: 'Turn changes',
-      recordedEditAndSurroundingContext: 'Recorded edit and surrounding context',
-      beforeAfterTurn: 'Before / after turn',
+      couldNotShowThisEdit: 'This edit cannot be shown.',
+      before: 'Before',
+      after: 'After',
     },
     // src/renderer/src/components/auxWindows/DiffChatToolbar.tsx
     diffChatToolbar: {
@@ -137,8 +140,14 @@ export const en = {
       changedFiles: 'Changed files',
       resizeChangedFiles: 'Resize changed files',
     },
+    // src/renderer/src/components/auxWindows/DiffScopeFilter.tsx
+    diffScopeFilter: {
+      whatToCompare: 'What to compare',
+    },
     // src/renderer/src/components/auxWindows/DiffViewer.tsx
     diffViewer: {
+      acceptLeft: 'Accept Left',
+      acceptRight: 'Accept Right',
       thisFileCannotBeRead: 'This file cannot be read from here.',
       showInTheApp: 'Show in the app',
       diffSettings: 'Diff settings',
@@ -161,15 +170,21 @@ export const en = {
       nextChangeF7: 'Next change (F7)',
       nextChange: 'Next change',
       openInEditor: 'Open in editor',
-      ctrlCtrl: 'Ctrl+↑ / Ctrl+↓',
-      changedFilesInThisDiff: 'Changed files in this diff',
-      collapseUnchangedRegions: 'Collapse unchanged regions',
+      previousFile: (shortcut: string) => `Previous file (${shortcut})`,
+      previousFileName: 'Previous file',
+      nextFile: (shortcut: string) => `Next file (${shortcut})`,
+      nextFileName: 'Next file',
+      ctrlUp: 'Ctrl+↑',
+      ctrlDown: 'Ctrl+↓',
+      collapseUnchangedLines: 'Collapse unchanged lines',
+      searchFiles: 'Search files',
+      noFilesMatch: 'No files match',
+      sidesCompared: (base: string, current: string) => `${base} → ${current}`,
       diffView: 'Diff view',
       sideBySide: 'Side by side',
       unified: 'Unified',
       showOneChangelist: 'Show one changelist',
       thatChangelistIsGone: 'That changelist is gone',
-      renamedFrom: (path: string) => `renamed from ${path}`,
       includeSChangesToIn: (name: unknown, relativePath: unknown) =>
         `Include ${name}\u2019s changes to ${relativePath} in the commit`,
       includeInTheCommit: (relativePath: unknown) => `Include ${relativePath} in the commit`,
@@ -186,11 +201,6 @@ export const en = {
       fileOf: (position: number, total: number, viewed: boolean) =>
         `File ${position} of ${total}${viewed ? ', viewed' : ''}`,
       commitFile: (fileName: string) => `Commit: ${fileName}`,
-      added: 'Added',
-      modified: 'Modified',
-      deleted: 'Deleted',
-      renamed: 'Renamed',
-      conflicted: 'Conflicted',
       noChanges: 'No changes',
       thoseLinesAreTooLong: 'Those lines are too long to add to the chat. Select fewer.',
       noOpenChatToAdd: 'No open chat to add these lines to',
@@ -282,6 +292,10 @@ export const en = {
       tourModel: {
         stepOf: (step: number, count: number) => `Step ${step} of ${count}`,
       },
+    },
+    // src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx
+    ribbonDiffEditor: {
+      unchangedLines: (count: number) => (count === 1 ? '⋯ 1 unchanged line' : `⋯ ${count} unchanged lines`),
     },
     // src/renderer/src/components/auxWindows/diffToolbarModel.ts
     diffToolbarModel: {
@@ -14533,6 +14547,8 @@ export const en = {
       notAvailable: "This machine's agents use your own folders, so it does not sync.",
       unknownItem: 'BuildDog does not sync that.',
       unknownMachine: (machine: string) => `This machine does not sync with ${machine} now.`,
+      changedSinceCompared: (machine: string) =>
+        `The setup on ${machine} changed after you compared them, so nothing was taken.`,
       takeStoppedPartWay:
         "A take into this setup stopped part way, so this machine's setup is not whole. Fix what stopped the take, then take the other machine's setup again.",
       noFile: 'That is not on this machine.',

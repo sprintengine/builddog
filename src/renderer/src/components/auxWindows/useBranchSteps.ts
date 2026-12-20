@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { selectedEntry, stripEntriesFrom } from './branchSteps'
+import { selectedEntry, stripEntriesFrom, UNCOMMITTED_STEP } from './branchSteps'
 import { isWindowVisible, onWindowVisibilityChange } from '../../utils/windowActivity'
 import type { BranchStepDiff, BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
 import type { DiffViewerSource } from './diffViewerSource'
+import type { DiffScopeSelection, DiffTurnSelection } from '../../../../shared/workspace'
+import { isTurnSelection } from './turnScopes'
 import { gitApi } from '../../studio/git'
 
 /**
@@ -28,9 +30,12 @@ import { gitApi } from '../../studio/git'
 export type BranchStepsState = {
   snapshot: BranchStepsSnapshot | null
   diff: BranchStepDiff | null
+  /** The branch's step: the one chosen, or Uncommitted while one of the chat's turns is. */
   selection: BranchStepSelection
+  /** One of the chat's turns, when that is what is chosen. The branch's diff is not read meanwhile. */
+  turn: DiffTurnSelection | null
   loading: boolean
-  select: (selection: BranchStepSelection) => void
+  select: (selection: DiffScopeSelection) => void
 }
 
 const SPAN: BranchStepSelection = { kind: 'span' }
@@ -42,13 +47,13 @@ export function useBranchSteps(
   // A step someone outside the strip asked for — an agent's editor.open_diff
   // naming the branch, the uncommitted tail or one commit. Applied once per
   // `key`, after which the strip is the person's again.
-  requested: { selection: BranchStepSelection; key: string } | null = null,
+  requested: { selection: DiffScopeSelection; key: string } | null = null,
   // What the host kept of an earlier mount: the step that was open and the
   // request it was chosen after. A pane tab unmounts its viewer when another
   // tab is shown, and coming back put the strip on the whole branch, or on an
   // agent's request the person had already moved on from.
-  kept: { step: BranchStepSelection; afterReveal: string | null } | null = null,
-  onKeep?: (kept: { step: BranchStepSelection; afterReveal: string | null }) => void,
+  kept: { step: DiffScopeSelection; afterReveal: string | null } | null = null,
+  onKeep?: (kept: { step: DiffScopeSelection; afterReveal: string | null }) => void,
   // A checkout on another machine: its machine says how it stands (its
   // snapshot, again as `revision` moves) and reads a step's files, in place of
   // this computer's git.
@@ -58,7 +63,11 @@ export function useBranchSteps(
   const snapshot = far ? far.snapshot : localSnapshot
   const farSource = far?.source ?? null
   const [diff, setDiff] = useState<BranchStepDiff | null>(null)
-  const [selection, setSelection] = useState<BranchStepSelection>(() => kept?.step ?? SPAN)
+  const [selection, setSelection] = useState<DiffScopeSelection>(() => kept?.step ?? UNCOMMITTED_STEP)
+  const turn = isTurnSelection(selection) ? selection : null
+  const showsTurn = turn !== null
+  // A turn is read from the chat's checkpoints, not from git's steps.
+  const branchSelection: BranchStepSelection = turn ? UNCOMMITTED_STEP : (selection as BranchStepSelection)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -115,7 +124,7 @@ export function useBranchSteps(
     shownRepoRoot.current = repoRoot
     keptAfter.current = null
     setSnapshot(null)
-    setSelection(SPAN)
+    setSelection(UNCOMMITTED_STEP)
   }, [repoRoot])
 
   // After the repo reset above, so a request that arrives with a new repository
@@ -139,10 +148,14 @@ export function useBranchSteps(
   // A selection can stop existing under us — a rebase drops the hash a person
   // had open. Resolving through the strip's own entries means the surface falls
   // back to the span rather than showing an empty list beneath a dead chip.
+  // Until the strip has been read there is nothing to resolve against, and the
+  // step that was asked for is read as it is: the diff opens on what is not
+  // committed yet without reading the whole branch first.
   const resolved = useMemo(() => {
     if (!enabled) return SPAN
-    return selectedEntry(stripEntriesFrom(snapshot), selection).selection
-  }, [enabled, snapshot, selection])
+    if (!snapshot) return branchSelection
+    return selectedEntry(stripEntriesFrom(snapshot), branchSelection).selection
+  }, [enabled, snapshot, branchSelection])
 
   useEffect(() => {
     if (!enabled || !repoRoot || (!farSource && typeof gitApi.getBranchStepDiff !== 'function')) {
@@ -152,6 +165,11 @@ export function useBranchSteps(
     // Nothing to ask the machine until it has said the checkout is one.
     if (far && !far.snapshot) {
       setDiff(null)
+      return
+    }
+    // A turn is on screen: the branch is read again once a step is chosen.
+    if (showsTurn) {
+      setLoading(false)
       return
     }
     let cancelled = false
@@ -178,9 +196,10 @@ export function useBranchSteps(
     far !== null && far.snapshot !== null,
     resolved.kind,
     resolved.kind === 'commit' ? resolved.hash : '',
+    showsTurn,
   ])
 
-  const select = useCallback((next: BranchStepSelection) => setSelection(next), [])
+  const select = useCallback((next: DiffScopeSelection) => setSelection(next), [])
 
-  return { snapshot, diff, selection: resolved, loading, select }
+  return { snapshot, diff, selection: resolved, turn, loading, select }
 }
