@@ -45,10 +45,10 @@ test("a held send has landed only when a later user message carries its words as
   assert.equal(heldSendLanded({ type: "user_message", payload: { text: "x" } }, "x", 0), false, "an event with no sequence cannot be placed");
 });
 
-test("a steer carries its words alone, and is refused before the outbox otherwise", () => {
+test("a steer carries its pictures, and one that is also queued is refused before the outbox", () => {
   assert.equal(conversationSendProblem("c1", { kind: "send", message: "and add tests", steer: true }), null);
-  assert.match(conversationSendProblem("c2", { kind: "send", message: "x", steer: true, queue: true }), /words alone/);
-  assert.match(conversationSendProblem("c3", { kind: "send", message: "x", steer: true, uploadIds: [] }), /words alone/);
+  assert.match(conversationSendProblem("c2", { kind: "send", message: "x", steer: true, queue: true }), /not both/);
+  assert.equal(conversationSendProblem("c3", { kind: "send", message: "x", steer: true, uploadIds: ["upload-1"] }), null);
 });
 
 test("a lost session is read from its code, or from the runtime's own sentence where no code came with it", () => {

@@ -1,6 +1,6 @@
 import { testChatDatabase } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, vi } from 'vitest'
@@ -417,6 +417,55 @@ test("a steer the runtime refuses for its caller's limit is refused, never held 
     assert.equal(answer.ok, false)
     assert.equal(answer.code, 'ceiling_exceeded')
     assert.deepEqual(f.holds, [])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('steers with pictures are never turned away for the places that sends with pictures take', async () => {
+  const f = await fixture()
+  try {
+    f.running()
+    // Each send, the steers among them, is answered when the turn ends.
+    const releases: Array<() => void> = []
+    const send = vi
+      .spyOn(f.runtime, 'sendTurn')
+      .mockImplementation(
+        () => new Promise((resolve) => releases.push(() => resolve({ ok: true, session: f.session }))),
+      )
+    const picture = async (index: number) => {
+      const path = join(f.key.workspaceRoot, `picture-${index}.png`)
+      await writeFile(path, 'png-bytes')
+      return f.host.registerUpload!({
+        deviceId: 'phone',
+        workspaceId: f.key.workspaceId,
+        agentId: f.key.agentId,
+        path,
+        name: `picture-${index}.png`,
+        mediaType: 'image/png',
+        bytes: 9,
+        dispose: () => undefined,
+      })
+    }
+    const first = f.host.command(f.key, 'phone', 'first', {
+      kind: 'send',
+      message: 'Fix the chart',
+      uploadIds: [await picture(0)],
+    })
+    const steers = []
+    for (const index of [1, 2, 3])
+      steers.push(
+        f.host.command(f.key, 'phone', `steer-${index}`, {
+          kind: 'send',
+          message: `And this one, ${index}`,
+          steer: true,
+          uploadIds: [await picture(index)],
+        }),
+      )
+    await vi.waitFor(() => assert.equal(send.mock.calls.filter((call) => call[0].steer).length, 3))
+    assert.deepEqual(f.holds, [], 'none of them is held for the turn to end')
+    for (const release of releases) release()
+    for (const answer of await Promise.all([first, ...steers])) assert.equal(answer.ok, true, answer.message ?? '')
   } finally {
     await f.cleanup()
   }
