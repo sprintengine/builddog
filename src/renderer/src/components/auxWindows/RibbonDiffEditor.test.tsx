@@ -30,11 +30,15 @@ type ScrollEvent = { scrollTop: number; scrollLeft: number; scrollTopChanged: bo
 
 const log: string[] = []
 let zoneIds = 0
+// Monaco's `CursorChangeReason` values that the tests use.
+const CURSOR_CONTENT_FLUSH = 1
+const CURSOR_EXPLICIT = 3
 
 function fakeEditor(name: string, text: string, options: Record<string, unknown>) {
   const scroll = emitter<ScrollEvent>()
   const contentSize = emitter<{ contentHeightChanged: boolean }>()
   const disposed = emitter<void>()
+  const cursor = emitter<{ reason: number; position: { lineNumber: number } }>()
   const model = {
     text,
     getLineCount: () => model.text.split('\n').length,
@@ -65,6 +69,14 @@ function fakeEditor(name: string, text: string, options: Record<string, unknown>
         },
         removeZone: (id) => editor.zones.delete(id),
       })
+    },
+    selection: null as null | { startLineNumber: number; endLineNumber: number },
+    getSelection: () => editor.selection,
+    onDidChangeCursorPosition: cursor.event,
+    /** Puts the selection on the given lines, as Find or Go to Line would, for the given reason. */
+    select(startLineNumber: number, endLineNumber: number, reason = CURSOR_EXPLICIT) {
+      editor.selection = { startLineNumber, endLineNumber }
+      cursor.fire({ reason, position: { lineNumber: endLineNumber } })
     },
     getModel: () => model,
     getTopForLineNumber: (line: number) => (line - 1) * LINE,
@@ -125,6 +137,7 @@ const monaco = {
     ) {}
   },
   editor: {
+    CursorChangeReason: { NotSet: 0, ContentFlush: CURSOR_CONTENT_FLUSH, Explicit: CURSOR_EXPLICIT },
     remeasureFonts() {},
     createDiffEditor(_element: HTMLElement, options: Record<string, unknown>) {
       const update = emitter<void>()
@@ -390,6 +403,30 @@ describe('RibbonDiffEditor', () => {
     act(() => handle.updateOptions({ hideUnchangedRegions: { enabled: false } }))
     expect(original.hidden).toEqual([])
     expect(modified.zones.size).toBe(0)
+  })
+
+  it('opens a fold on both sides when the selection moves into it, but not when the text is replaced', () => {
+    const { original, modified } = mount({ options: { hideUnchangedRegions: { enabled: true } } })
+    act(() => fake.engine!.fireUpdate())
+    // Replacing the text moves the cursor too, and that move opens nothing.
+    act(() => modified.select(30, 30, CURSOR_CONTENT_FLUSH))
+    expect(modified.hidden).toEqual([{ startLineNumber: 17, endLineNumber: 43 }])
+    // A selection on a line that is still in view opens nothing.
+    act(() => modified.select(16, 16))
+    expect(modified.hidden).toHaveLength(1)
+    // Find selects a match on a folded line of the original side, so the fold
+    // opens on both sides, and its rows go with it.
+    act(() => original.select(13, 20))
+    expect(original.hidden).toEqual([])
+    expect(modified.hidden).toEqual([])
+    expect(original.zones.size + modified.zones.size).toBe(0)
+  })
+
+  it("passes a tour's smooth scrolling on to both sides", () => {
+    const { onMount, original, modified } = mount()
+    act(() => onMount.mock.calls[0][0].updateOptions({ smoothScrolling: true }))
+    expect(original.options.smoothScrolling).toBe(true)
+    expect(modified.options.smoothScrolling).toBe(true)
   })
 
   it('lets the diff go before the models that it holds are disposed', () => {

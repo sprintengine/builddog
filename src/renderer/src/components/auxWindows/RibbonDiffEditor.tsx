@@ -95,6 +95,8 @@ function sideOptions(
     wordWrap: options.wordWrap,
     scrollBeyondLastLine: options.scrollBeyondLastLine,
     contextmenu: options.contextmenu,
+    // A playing tour eases each step into view.
+    smoothScrolling: options.smoothScrolling,
     // The hunk boxes hang in the modified side's glyph margin, as they do in
     // the diff editor. The original side needs none.
     glyphMargin: original ? false : options.glyphMargin,
@@ -228,6 +230,7 @@ export function RibbonDiffEditor({
     // diff closes them again, because its folds are not the same runs.
     const revealed = new Set<number>()
     const zones: Record<DiffSide, string[]> = { original: [], modified: [] }
+    let shownFolds: Fold[] = []
 
     const measure = (): void => {
       edges = blockEdges(blocks, measureOf(left), measureOf(right))
@@ -321,6 +324,7 @@ export function RibbonDiffEditor({
       const folds: Fold[] = collapse
         ? unchangedFolds(blocks, lastLine(left)).filter((fold) => !revealed.has(fold.original.start))
         : []
+      shownFolds = folds
       const rows: FoldRow[] = []
       for (const [side, editor] of [
         ['original', left],
@@ -395,6 +399,27 @@ export function RibbonDiffEditor({
         editor.onDidLayoutChange(() => {
           measure()
           draw()
+        }),
+      )
+    }
+    // A cursor that moves onto a folded line, as Find and Go to Line move it,
+    // opens that fold on both sides, so that what it selects can be seen.
+    // Replacing the text also moves the cursor, and that move opens nothing.
+    for (const [side, editor] of [
+      ['original', left],
+      ['modified', right],
+    ] as const) {
+      subscriptions.push(
+        editor.onDidChangeCursorPosition((event) => {
+          if (event.reason === monaco.editor.CursorChangeReason.ContentFlush) return
+          const selection = editor.getSelection()
+          const lines = selection ? [selection.startLineNumber, selection.endLineNumber] : [event.position.lineNumber]
+          const hit = shownFolds.filter((fold) =>
+            lines.some((line) => line >= fold[side].start && line < fold[side].end),
+          )
+          if (hit.length === 0) return
+          for (const fold of hit) revealed.add(fold.original.start)
+          applyFolds()
         }),
       )
     }
