@@ -15,6 +15,7 @@ import { copy } from '../shared/copy'
 import { spellcheckAllowed } from './spellcheck-policy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
 import { isFittedToFirstRunSetup } from './first-run-setup-window'
+import { reloadWhenRendererGone } from './renderer-gone'
 import {
   keepMainWindowPlacement,
   MAIN_WINDOW_DEFAULT_SIZE,
@@ -155,6 +156,18 @@ function allowOnlyEmbeddedBrowserGuests(win: BrowserWindow): void {
  */
 function keepOffPeerNetworks(win: BrowserWindow): void {
   win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+}
+
+// Every window made here gets its page back when its renderer dies
+// (renderer-gone.ts), unless the app is quitting or the window is gone.
+function recoverFromRendererLoss(win: BrowserWindow, name: string, load: () => void): void {
+  reloadWhenRendererGone(win.webContents, {
+    window: name,
+    reload: () => {
+      if (win.isDestroyed() || appQuitInProgress) return
+      load()
+    },
+  })
 }
 
 export function revealMainWindow(win: BrowserWindow): void {
@@ -370,16 +383,22 @@ export function createMainWindow({
     allowAppWindowPermissionCheck(permission, details, app),
   )
 
-  if (process.env['ELECTRON_RENDERER_URL']) {
-    const url = new URL(process.env['ELECTRON_RENDERER_URL'])
-    url.searchParams.set('windowId', windowId)
-    url.searchParams.set('restoreDetached', restoreDetached ? '1' : '0')
-    win.loadURL(url.toString())
-  } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'), {
-      query: { windowId, restoreDetached: restoreDetached ? '1' : '0' },
-    })
+  const load = (restore: boolean): void => {
+    if (process.env['ELECTRON_RENDERER_URL']) {
+      const url = new URL(process.env['ELECTRON_RENDERER_URL'])
+      url.searchParams.set('windowId', windowId)
+      url.searchParams.set('restoreDetached', restore ? '1' : '0')
+      void win.loadURL(url.toString())
+    } else {
+      void win.loadFile(join(__dirname, '../renderer/index.html'), {
+        query: { windowId, restoreDetached: restore ? '1' : '0' },
+      })
+    }
   }
+  // The page loaded again after a crash never restores the detached windows:
+  // they are still open, and restoring them would open each one twice.
+  recoverFromRendererLoss(win, `workspace ${windowId}`, () => load(false))
+  load(restoreDetached)
 
   return win
 }
@@ -419,6 +438,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
   diagnosticsWindow = win
   keepOffPeerNetworks(win)
   installAppWindowContextMenu(win)
+  recoverFromRendererLoss(win, 'diagnostics', () => win.webContents.reload())
 
   win.on('ready-to-show', () => {
     win.show()
@@ -557,6 +577,7 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   auxWindows.set(registryKey, win)
   keepOffPeerNetworks(win)
   installAppWindowContextMenu(win)
+  recoverFromRendererLoss(win, kind, () => win.webContents.reload())
   if (hostsPane) {
     panePopOutWindows.add(win)
     win.on('closed', () => panePopOutWindows.delete(win))
