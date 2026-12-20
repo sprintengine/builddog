@@ -178,7 +178,7 @@ import {
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
-import { machineNameOfRoute, paneReachNow } from '../panels/agentChat/paneChat'
+import { machineNameOfRoute, paneReachNow, useChatShells } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
@@ -965,6 +965,9 @@ export default function WorkspaceManager() {
   // Last terminal-visibility we pushed to main per session, so the painting
   // effect only fires an IPC call on an actual transition.
   const appliedTerminalVisibilityRef = useRef<Map<string, boolean>>(new Map())
+  // The active chat's shells, on the machine that runs them: what the
+  // terminal keys focus, open and stop.
+  const activeChatShells = useChatShells(windowActiveWorkspaceId)
   const collapsedStaleDetachedWindowsRef = useRef(false)
   // A full-canvas pre-creation surface owns the window: the workspace under it
   // is not what the chrome is describing any more. The New chat door counts —
@@ -1056,14 +1059,7 @@ export default function WorkspaceManager() {
     ) {
       context.gitPanelActive = true
     }
-    if (
-      terminalSessions.some(
-        (session) =>
-          session.kind === 'terminal' && session.workspaceId === windowActiveWorkspaceId && session.terminalId,
-      )
-    ) {
-      context.terminalActive = true
-    }
+    if (activeChatShells.length > 0) context.terminalActive = true
     return context
   }, [
     workspaceActionsEnabled,
@@ -1071,7 +1067,7 @@ export default function WorkspaceManager() {
     moduleEnablement,
     activeCommandScopes,
     windowActiveWorkspaceId,
-    terminalSessions,
+    activeChatShells,
   ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
   // hosted in another window resolves to its real workspace and is filtered out
@@ -4354,9 +4350,9 @@ export default function WorkspaceManager() {
           const workspaceId = windowActiveWorkspaceId
           return focusChatComposer(workspaceId, (agentId) => focusAgentTab(workspaceId, agentId))
         }
-        const session = terminalSessions.find(
-          (item) => item.kind === 'terminal' && item.workspaceId === windowActiveWorkspaceId && item.terminalId,
-        )
+        // The chat's first shell on its machine, which may have been opened
+        // there or from another window: its tab here opens and follows it.
+        const session = activeChatShells[0]
         if (!session?.terminalId) {
           // No terminal yet: open one, as the new-terminal key does. A new
           // terminal takes the keyboard as it mounts.
@@ -4375,7 +4371,7 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'terminal.stop' && windowActiveWorkspaceId) {
-        return stopActiveTerminal(windowActiveWorkspaceId, terminalSessions)
+        return stopActiveTerminal(windowActiveWorkspaceId, activeChatShells, terminalSessions)
       }
       if (commandId === 'file.open') {
         if (!canOpenAnyFile()) return false
@@ -4438,6 +4434,7 @@ export default function WorkspaceManager() {
       stepNavigation,
       workspaceWindowId,
       terminalSessions,
+      activeChatShells,
       moduleEnablement,
       moduleCommandContext,
       dispatchPanelCommand,

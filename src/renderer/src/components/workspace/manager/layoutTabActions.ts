@@ -133,11 +133,16 @@ export function killTerminalForLayoutTab(
 }
 
 // Stop the process behind a live terminal without closing its tab. The focused
-// terminal tab wins; otherwise the workspace's first live terminal session is
-// stopped. This succeeds whenever the workspace has a live terminal, so it
-// matches the command's `terminalActive` availability exactly (no
-// available-but-no-op gap). Returns false only when no live terminal exists.
-export function stopActiveTerminal(workspaceId: string, terminalSessions: TerminalSessionSnapshot[]): boolean {
+// terminal tab wins; otherwise the chat's first shell is stopped, on the
+// machine that runs it (`chatShells`, as that machine lists them). This
+// succeeds whenever the chat has a shell, so it matches the command's
+// `terminalActive` availability exactly (no available-but-no-op gap). Returns
+// false only when it has none.
+export function stopActiveTerminal(
+  workspaceId: string,
+  chatShells: TerminalSessionSnapshot[],
+  terminalSessions: TerminalSessionSnapshot[],
+): boolean {
   const model = getModel(workspaceId)
   const tabset = model?.getActiveTabset() ?? (model ? firstTabset(model) : null)
   const selectedNode = tabset?.getChildren()[tabset.getSelected()]
@@ -145,18 +150,13 @@ export function stopActiveTerminal(workspaceId: string, terminalSessions: Termin
     killTerminalForLayoutTab(workspaceId, selectedNode, terminalSessions)
     return true
   }
-  const session = terminalSessions.find(
-    (item) => item.kind === 'terminal' && item.workspaceId === workspaceId && item.terminalId,
-  )
-  if (!session?.terminalId) return false
-  const sessionIds = new Set<string>([`terminal-${session.terminalId}`])
-  terminalSessions
-    .filter(
-      (item) => item.kind === 'terminal' && item.workspaceId === workspaceId && item.terminalId === session.terminalId,
-    )
-    .forEach((item) => sessionIds.add(item.sessionId))
+  const terminalId = chatShells.find((item) => item.terminalId)?.terminalId
+  if (!terminalId) return false
+  const sessionIds = new Set<string>([`terminal-${terminalId}`])
+  for (const item of chatShells) if (item.terminalId === terminalId) sessionIds.add(item.sessionId)
+  const terminals = paneTerminalsNow(workspaceId)
   sessionIds.forEach((sessionId) => {
-    void closeTerminal(sessionId).catch(() => {})
+    void terminals.closeTerminal(sessionId).catch(() => {})
   })
   return true
 }
