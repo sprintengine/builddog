@@ -10,6 +10,7 @@ import {
   createConversationCheckoutChanges,
   type ConversationChangesSaid,
 } from './conversation-checkout-changes'
+import { CHECKPOINT_REFS_PREFIX } from './conversation-checkpoints'
 
 // A paired device reading a chat's changes in a real checkout: what the Diff
 // tab here reads, and nothing the change does not list.
@@ -177,6 +178,29 @@ test('a watch is told when the checkout moves, an edit to a file already changed
     await new Promise((resolve) => setTimeout(resolve, 10))
   assert.equal(second[0]?.revision, said[1]!.revision)
   stopSecond()
+  stop()
+})
+
+test('a watch is told when a turn’s snapshot is written, though no file moved', async () => {
+  const { root } = repository()
+  const pending: Array<() => void> = []
+  const changes = createConversationCheckoutChanges({
+    checkoutOf: () => root,
+    timers: { setTimeout: (run) => pending.push(run), clearTimeout: () => undefined },
+  })
+  const said: ConversationChangesSaid[] = []
+  const stop = changes.watch(chat, (reading) => said.push(reading))
+  const settle = async (count: number) => {
+    for (let attempt = 0; attempt < 200 && said.length < count; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  await settle(1)
+  // The turn ends: its snapshot after it is written, and the files stand still.
+  git(root, 'update-ref', `${CHECKPOINT_REFS_PREFIX}chat-id/12-post`, 'HEAD')
+  pending.shift()!()
+  await settle(2)
+  assert.equal(said.length, 2)
+  assert.notEqual(said[1]!.revision, said[0]!.revision)
   stop()
 })
 
