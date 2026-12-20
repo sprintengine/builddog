@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { copy } from '../../../../shared/copy'
 import { RIBBON_CLASSES } from './ribbonDiffModel'
 import { RibbonDiffEditor, type RibbonDiffEditorHandle } from './RibbonDiffEditor'
 
@@ -28,6 +29,7 @@ function emitter<T>() {
 type ScrollEvent = { scrollTop: number; scrollLeft: number; scrollTopChanged: boolean; scrollLeftChanged: boolean }
 
 const log: string[] = []
+let zoneIds = 0
 
 function fakeEditor(name: string, text: string, options: Record<string, unknown>) {
   const scroll = emitter<ScrollEvent>()
@@ -44,6 +46,26 @@ function fakeEditor(name: string, text: string, options: Record<string, unknown>
     top: 0,
     left: 0,
     decorations: [] as Array<{ range: { startLineNumber: number }; options: Record<string, unknown> }>,
+    hidden: [] as Array<{ startLineNumber: number; endLineNumber: number }>,
+    zones: new Map<string, { afterLineNumber: number; domNode: HTMLElement; showInHiddenAreas?: boolean }>(),
+    setHiddenAreas(ranges: Array<{ startLineNumber: number; endLineNumber: number }>) {
+      editor.hidden = ranges.map(({ startLineNumber, endLineNumber }) => ({ startLineNumber, endLineNumber }))
+    },
+    changeViewZones(
+      change: (accessor: {
+        addZone(zone: { afterLineNumber: number; domNode: HTMLElement; showInHiddenAreas?: boolean }): string
+        removeZone(id: string): void
+      }) => void,
+    ) {
+      change({
+        addZone(zone) {
+          const id = `zone-${(zoneIds += 1)}`
+          editor.zones.set(id, zone)
+          return id
+        },
+        removeZone: (id) => editor.zones.delete(id),
+      })
+    },
     getModel: () => model,
     getTopForLineNumber: (line: number) => (line - 1) * LINE,
     getBottomForLineNumber: (line: number) => line * LINE,
@@ -234,11 +256,11 @@ describe('RibbonDiffEditor', () => {
       RIBBON_CLASSES.removedLine,
       RIBBON_CLASSES.removedWord,
     ])
-    expect(modified.decorations.map((d) => d.options.className ?? d.options.inlineClassName)).toEqual([
-      RIBBON_CLASSES.addedLine,
-      RIBBON_CLASSES.addedWord,
-      RIBBON_CLASSES.addedLine,
-    ])
+    expect(
+      modified.decorations
+        .filter((d) => !d.options.overviewRuler)
+        .map((d) => d.options.className ?? d.options.inlineClassName),
+    ).toEqual([RIBBON_CLASSES.addedLine, RIBBON_CLASSES.addedWord, RIBBON_CLASSES.addedLine])
     const paths = [...gutter.querySelectorAll('path')]
     expect(paths.map((path) => path.getAttribute('class'))).toEqual([
       'ribbon-diff-ribbon ribbon-diff-ribbon-changed',
@@ -309,6 +331,65 @@ describe('RibbonDiffEditor', () => {
     )
     expect(modified.options.wordWrap).toBe('off')
     expect(fake.engine?.options.ignoreTrimWhitespace).toBe(true)
+  })
+
+  it("marks each change down the right edge of the modified side, in the theme's diff inks", async () => {
+    document.documentElement.style.setProperty('--sem-color-diff-added', 'light-added-ink')
+    document.documentElement.style.setProperty('--sem-color-diff-removed', 'light-removed-ink')
+    const { modified } = mount()
+    act(() => fake.engine!.fireUpdate())
+    const marks = () =>
+      modified.decorations
+        .filter((d) => d.options.overviewRuler)
+        .map((d) => {
+          const ruler = d.options.overviewRuler as { color: string; position: number }
+          return [d.range.startLineNumber, ruler.color, ruler.position]
+        })
+    expect(marks()).toEqual([
+      // The changed lines, in both inks: removed on the left, added on the right.
+      [3, 'light-removed-ink', 1],
+      [3, 'light-added-ink', 4],
+      // The added line, across the whole ruler.
+      [13, 'light-added-ink', 7],
+    ])
+    // Another theme has other inks, and the marks follow it.
+    document.documentElement.style.setProperty('--sem-color-diff-added', 'dark-added-ink')
+    document.documentElement.setAttribute('data-theme', 'another')
+    await Promise.resolve()
+    expect(marks()[1]).toEqual([3, 'dark-added-ink', 4])
+    document.documentElement.removeAttribute('data-theme')
+    document.documentElement.style.removeProperty('--sem-color-diff-added')
+    document.documentElement.style.removeProperty('--sem-color-diff-removed')
+  })
+
+  it('folds the same unchanged lines on both sides, and a row shows them again', () => {
+    const { onMount, original, modified } = mount({ options: { hideUnchangedRegions: { enabled: true } } })
+    act(() => fake.engine!.fireUpdate())
+    // After the last change (modified line 13), three lines of context stay,
+    // and the remaining 27 unchanged lines fold on each side.
+    expect(original.hidden).toEqual([{ startLineNumber: 14, endLineNumber: 40 }])
+    expect(modified.hidden).toEqual([{ startLineNumber: 17, endLineNumber: 43 }])
+    const rows = (editor: FakeEditor) => [...editor.zones.values()]
+    expect(rows(original).map((zone) => zone.afterLineNumber)).toEqual([13])
+    expect(rows(modified).map((zone) => zone.afterLineNumber)).toEqual([16])
+    // The line after each row is hidden, so the row must ask to be shown anyway.
+    expect([...rows(original), ...rows(modified)].every((zone) => zone.showInHiddenAreas)).toBe(true)
+    const row = rows(modified)[0].domNode.querySelector('button')!
+    expect(row.textContent).toBe(copy.auxWindows.ribbonDiffEditor.unchangedLines(27))
+
+    act(() => row.click())
+    expect(original.hidden).toEqual([])
+    expect(modified.hidden).toEqual([])
+    expect(original.zones.size + modified.zones.size).toBe(0)
+
+    // Collapse is turned off and on again: the fold comes back closed.
+    const handle = onMount.mock.calls[0][0]
+    act(() => handle.updateOptions({ hideUnchangedRegions: { enabled: false } }))
+    act(() => handle.updateOptions({ hideUnchangedRegions: { enabled: true } }))
+    expect(original.hidden).toEqual([{ startLineNumber: 14, endLineNumber: 40 }])
+    act(() => handle.updateOptions({ hideUnchangedRegions: { enabled: false } }))
+    expect(original.hidden).toEqual([])
+    expect(modified.zones.size).toBe(0)
   })
 
   it('lets the diff go before the models that it holds are disposed', () => {

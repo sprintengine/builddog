@@ -1,6 +1,8 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffOnMount } from '@monaco-editor/react'
 import { DiffEditor } from '../editor/MonacoEditor'
+import type { DiffEditorHandle } from './diffEditorHandle'
+import { RibbonDiffEditor, type RibbonDiffEditorHandle } from './RibbonDiffEditor'
 import type * as Monaco from 'monaco-editor'
 import type { GitRepoState } from '../../hooks/useGitStatus'
 import { hunkKey, type GitHunkView } from '../../../../shared/git/hunks'
@@ -203,6 +205,11 @@ const NO_REFRESH = async (): Promise<void> => {}
  *  every function that takes one. */
 const ALL_CHANGES = '__all-changes__'
 
+// The narrowest body that shows two sides: the width below which Monaco's own
+// diff editor switched to one column (`renderSideBySideInlineBreakpoint`'s
+// default), kept so the switch happens where it always has.
+const SIDE_BY_SIDE_MIN_WIDTH = 900
+
 // Two reads of the same file that say the same thing. The live re-read below
 // drops a result that matches what is on screen, so an unchanged file costs two
 // file reads and no render — no model reset, no scroll jump, no diff recompute.
@@ -343,15 +350,19 @@ export function contentAcrossTargetChange(previous: DiffContent, sameRepo: boole
 /**
  * Exported for `DiffViewer.remount.test.tsx`, which calls it as a plain
  * function (it holds no hooks, deliberately) and reads the element it returns.
- * Two calls whose only difference is a view preference must return an element
- * of the same `type` and the same `key` — that, and nothing else, is what
- * decides whether React remounts Monaco.
+ * The view decides the editor: side by side is the ribbon editor, and unified
+ * is Monaco's own diff editor, so changing the view mounts the other one. Two
+ * calls whose only difference is any other preference must return an element
+ * of the same `type` and the same `key`, because that, and nothing else, is
+ * what decides whether React remounts the editor.
  */
 export function DiffBody({
   content,
   repoState,
   currentItem,
+  view,
   onMount,
+  onRibbonMount,
   monacoTheme,
   options,
   stepLoading,
@@ -359,7 +370,10 @@ export function DiffBody({
   content: DiffContent
   repoState: GitRepoState
   currentItem: DiffFileItem | null
+  /** The view on screen, which is the person's choice unless a tour or a narrow window decides it. */
+  view: DiffViewMode
   onMount: DiffOnMount
+  onRibbonMount: (editor: RibbonDiffEditorHandle, monaco: typeof Monaco) => void
   monacoTheme: 'vs' | 'vs-dark'
   /** The construction options, already carrying the current preferences. */
   options: Monaco.editor.IStandaloneDiffEditorConstructionOptions
@@ -384,6 +398,17 @@ export function DiffBody({
   if (content.state === 'too-large')
     return <CenteredMessage>{appCopy.auxWindows.diffViewer.fileIsTooLargeTo}</CenteredMessage>
 
+  if (view === 'side-by-side')
+    return (
+      <RibbonDiffEditor
+        theme={monacoTheme}
+        original={content.original}
+        modified={content.modified}
+        language={content.language}
+        options={options}
+        onMount={onRibbonMount}
+      />
+    )
   return (
     <DiffEditor
       height="100%"
@@ -398,11 +423,11 @@ export function DiffBody({
       // Keep them, and dispose them after the editor is gone (see onMount).
       keepCurrentOriginalModel
       keepCurrentModifiedModel
-      // NO `key` here, and none above: the view preferences reach Monaco
+      // NO `key` here, and none above: the other preferences reach Monaco
       // through `options` at construction and through `editor.updateOptions`
       // afterwards (diffToolbarModel), never through a new element. A key that
-      // moved with the toggle would dispose the models under the diff widget
-      // mid-reset — the exact failure the workaround above exists for.
+      // moved with them would dispose the models under the diff widget
+      // mid-reset, which is the exact failure the workaround above exists for.
       options={options}
       onMount={onMount}
     />
@@ -619,7 +644,7 @@ export function DiffSourceViewer({
   // the diff was read.
   const contentRef = useRef<DiffContent>(content)
   contentRef.current = content
-  const diffEditorRef = useRef<Monaco.editor.IStandaloneDiffEditor | null>(null)
+  const diffEditorRef = useRef<DiffEditorHandle | null>(null)
   // The MODIFIED editor and the lane its glyph margin hangs widgets in — the
   // two things the per-hunk include boxes need. State rather than a ref
   // because the boxes are React's to render and must appear when Monaco does.
@@ -627,14 +652,16 @@ export function DiffSourceViewer({
   // The editor and Monaco itself, for the tour layer — state, like the gutter
   // host, because the layer is React's to draw and must follow the mount.
   const [mountedEditor, setMountedEditor] = useState<{
-    editor: Monaco.editor.IStandaloneDiffEditor
+    editor: DiffEditorHandle
     monaco: typeof Monaco
+    /** Which editor it is: the ribbon editor side by side, or Monaco's diff editor. */
+    kind: DiffViewMode
   } | null>(null)
   // The last diff Monaco drew and which item it was for: a tour step is placed
   // on a file only once that file's diff is the one on screen.
   const [diffState, setDiffState] = useState<{ version: number; key: string | null }>({ version: 0, key: null })
   const tourActiveRef = useRef(false)
-  const tourPlayingKeyRef = useRef<Monaco.editor.IContextKey<boolean> | null>(null)
+  const tourPlayingKeysRef = useRef<Monaco.editor.IContextKey<boolean>[]>([])
   const tourKeyRef = useRef<(direction: 'next' | 'prev') => void>(() => {})
   // The tour's `]` / `[` outside the editor (the strip, the step list), read
   // through a ref by key handlers declared before the tour itself is.
@@ -832,33 +859,21 @@ export function DiffSourceViewer({
   }, [revealKey, landPendingRange])
   useEffect(() => () => clearRangeHighlightRef.current?.(), [])
 
-  const handleDiffMount = useCallback<DiffOnMount>(
-    (editor, monaco) => {
+  // What every editor needs once it is mounted, whichever of the two it is.
+  const attachEditor = useCallback(
+    (editor: DiffEditorHandle, monaco: typeof Monaco, kind: DiffViewMode) => {
       diffEditorRef.current = editor
-      setMountedEditor({ editor, monaco })
-      // `]` / `[` step a tour while the diff has the keyboard — and only while
-      // one plays: the context key keeps both keys ordinary characters
-      // otherwise, and neither touches F7 or ⌘↑ / ⌘↓.
-      const tourPlaying = editor.createContextKey('builddogTourPlaying', tourActiveRef.current)
-      tourPlayingKeyRef.current = tourPlaying
-      editor.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'builddogTourPlaying')
-      editor.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'builddogTourPlaying')
-      // The diff editor's own commands reach the modified side; an old-side
-      // step plays in the original editor, so the keys are bound there too.
+      setMountedEditor({ editor, monaco, kind })
       const original = editor.getOriginalEditor()
-      original.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'builddogTourPlaying')
-      original.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'builddogTourPlaying')
-      // The one editor drawn in BOTH views: side-by-side shows it beside the
-      // original, unified relays both sides into it. Every hunk box goes here,
-      // so the gutter does not half-vanish with the layout toggle.
-      const modified = editor.getModifiedEditor() as unknown as GlyphMarginHost
+      const modifiedEditor = editor.getModifiedEditor()
+      // The modified editor is drawn in both views: side by side it is the
+      // right-hand side, and unified relays both sides into it. Every hunk
+      // box goes here.
+      const modified = modifiedEditor as unknown as GlyphMarginHost
       setGutterHost({
         editor: modified,
         lane: monaco.editor.GlyphMarginLane?.Center ?? GLYPH_MARGIN_LANE_CENTER,
       })
-      // The models the wrapper created for this mount; it keeps them (see the
-      // props), so they are released here once the widget has let go of them.
-      const model = editor.getModel()
       editor.onDidDispose(() => {
         // Let go of the gutter first: its widgets belong to an editor that no
         // longer exists, and a later effect must not try to remove them from it.
@@ -867,15 +882,13 @@ export function DiffSourceViewer({
         // gutter that has already been handed its new home.
         setGutterHost((current) => (current && current.editor === modified ? null : current))
         setMountedEditor((current) => (current && current.editor === editor ? null : current))
-        window.setTimeout(() => {
-          model?.original.dispose()
-          model?.modified.dispose()
-        }, 0)
+        // Changing the view unmounts this editor and mounts the other one; an
+        // update meant for the new one must not reach this one.
+        if (diffEditorRef.current === editor) diffEditorRef.current = null
       })
-      // An editor mounted before the mono face arrived measured a fallback;
-      // see `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
-      remeasureMonacoFontsOnLoad(editor, monaco)
-      // The steppers, registered ON THE EDITOR as well as on the window.
+      // The keys, bound on BOTH sides' editors, so that they work from
+      // whichever side has the keyboard. An old-side tour step plays in the
+      // original editor, and side by side a person may click into either.
       //
       // Monaco has the keyboard whenever the diff is focused, and the window
       // listener deliberately keeps out of it (`takesNavigationKey`), so
@@ -885,9 +898,21 @@ export function DiffSourceViewer({
       // supersedes nothing Monaco itself binds: F7 is unbound in a read-only
       // diff, and ⌘↑ / ⌘↓ are only its "cursor to top / bottom", which the
       // ⌘Home / ⌘End of the same editor still gives.
-      // "Add to chat" as an action of both sides' editors, so the editor's
-      // own command list and ⌘⇧A reach the toolbar's field (DiffChatToolbar).
-      for (const side of [editor.getModifiedEditor(), original]) {
+      //
+      // `]` / `[` step a tour while the diff has the keyboard, and only while
+      // one plays: the context key keeps both keys ordinary characters
+      // otherwise, and neither touches F7 or ⌘↑ / ⌘↓.
+      const keys: Monaco.editor.IContextKey<boolean>[] = []
+      for (const side of [modifiedEditor, original]) {
+        keys.push(side.createContextKey('builddogTourPlaying', tourActiveRef.current))
+        side.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'builddogTourPlaying')
+        side.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'builddogTourPlaying')
+        side.addCommand(monaco.KeyCode.F7, () => navigateRef.current('next'))
+        side.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F7, () => navigateRef.current('prev'))
+        side.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.DownArrow, () => navigateWholeFileRef.current('next'))
+        side.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.UpArrow, () => navigateWholeFileRef.current('prev'))
+        // "Add to chat" as an action of both sides' editors, so the editor's
+        // own command list and ⌘⇧A reach the toolbar's field (DiffChatToolbar).
         side.addAction({
           id: 'builddog.diff.addSelectionToChat',
           label: appCopy.auxWindows.diffViewer.addSelectionToChat,
@@ -895,10 +920,7 @@ export function DiffSourceViewer({
           run: () => askChatRef.current(),
         })
       }
-      editor.addCommand(monaco.KeyCode.F7, () => navigateRef.current('next'))
-      editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F7, () => navigateRef.current('prev'))
-      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.DownArrow, () => navigateWholeFileRef.current('next'))
-      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.UpArrow, () => navigateWholeFileRef.current('prev'))
+      tourPlayingKeysRef.current = keys
       editor.onDidUpdateDiff(() => {
         const changes = editor.getLineChanges() ?? []
         monacoStepsRef.current = changes.map(monacoStep)
@@ -923,6 +945,32 @@ export function DiffSourceViewer({
       })
     },
     [revealHunk, landPendingRange],
+  )
+
+  // Monaco's diff editor, in the unified view.
+  const handleDiffMount = useCallback<DiffOnMount>(
+    (editor, monaco) => {
+      // The models the wrapper created for this mount; it keeps them (see the
+      // props), so they are released here once the widget has let go of them.
+      const model = editor.getModel()
+      editor.onDidDispose(() => {
+        window.setTimeout(() => {
+          model?.original.dispose()
+          model?.modified.dispose()
+        }, 0)
+      })
+      // An editor mounted before the mono face arrived measured a fallback;
+      // see `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
+      remeasureMonacoFontsOnLoad(editor, monaco)
+      attachEditor(editor, monaco, 'unified')
+    },
+    [attachEditor],
+  )
+
+  // The ribbon editor, side by side. It keeps its own models and its fonts.
+  const handleRibbonMount = useCallback(
+    (editor: RibbonDiffEditorHandle, monaco: typeof Monaco) => attachEditor(editor, monaco, 'side-by-side'),
+    [attachEditor],
   )
 
   const navigate = useCallback(
@@ -1128,7 +1176,12 @@ export function DiffSourceViewer({
   // makes for a new options object, and the effect below puts the live options
   // and a playing tour's overrides back on top of it.
   const codeFontFamily = useCodeFontFamily()
-  const editorOptions = useMemo(() => diffEditorOptions(editorPrefs, codeFontFamily), [editorPrefs, codeFontFamily])
+  // Monaco's own editor only ever draws the unified view: side by side is the
+  // ribbon editor, which takes no layout options.
+  const editorOptions = useMemo(
+    () => ({ ...diffEditorOptions(editorPrefs, codeFontFamily), renderSideBySide: false }),
+    [editorPrefs, codeFontFamily],
+  )
 
   // ── The tour, played ────────────────────────────────────────────────────
   const [tourHostNode, setTourHostNode] = useState<HTMLElement | null>(null)
@@ -1163,7 +1216,7 @@ export function DiffSourceViewer({
   tourHandleKeyRef.current = tour.handleKey
   tourKeyRef.current = (direction) => tour.stepByKeyRef.current(direction)
   useEffect(() => {
-    tourPlayingKeyRef.current?.set(tour.active)
+    for (const key of tourPlayingKeysRef.current) key.set(tour.active)
   }, [tour.active, mountedEditor])
   const tourOptionsKey = JSON.stringify(tour.optionOverrides)
 
@@ -1176,7 +1229,7 @@ export function DiffSourceViewer({
     if (!editor) return
     // A playing tour may pin the layout (an old-side step plays side by side)
     // and turns smooth scrolling on; both go back when it stops.
-    editor.updateOptions({ ...liveDiffEditorOptions(editorPrefs), ...tour.optionOverrides })
+    editor.updateOptions({ ...liveDiffEditorOptions(editorPrefs), ...tour.optionOverrides, renderSideBySide: false })
     if (tourActiveRef.current) return
     // Switching to unified relays both sides into one editor. Monaco keeps the
     // scroll offset, which is not the same thing as keeping the HUNK — so the
@@ -1184,6 +1237,22 @@ export function DiffSourceViewer({
     revealHunk(hunkIndexRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editorPrefs, revealHunk, tourOptionsKey, codeFontFamily])
+
+  // The view on screen. A playing tour may pin it. Side by side also needs
+  // room for two columns of code and the gutter between them, so below the
+  // width at which Monaco's own diff editor gave up on two columns (its
+  // `renderSideBySideInlineBreakpoint`), the diff is shown unified, as it was
+  // before the ribbon editor.
+  const [hostWidth, setHostWidth] = useState<number | null>(null)
+  useEffect(() => {
+    if (!tourHostNode || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setHostWidth(entry.contentRect.width))
+    observer.observe(tourHostNode)
+    return () => observer.disconnect()
+  }, [tourHostNode])
+  const roomForTwoColumns = hostWidth === null || hostWidth >= SIDE_BY_SIDE_MIN_WIDTH
+  const bodyView: DiffViewMode =
+    tour.layout ?? (diffView === 'side-by-side' && roomForTwoColumns ? 'side-by-side' : 'unified')
 
   const setDiffView = useCallback((next: DiffViewMode) => {
     // See auxSettingsWrite: an aux window may only write a setting after
@@ -1565,26 +1634,22 @@ export function DiffSourceViewer({
 
   // The titles over the two sides: each side's name and the file's path, one
   // over each side when they stand side by side, and "left → right" over one
-  // column. Monaco folds side by side into one column when the space is
-  // narrow, so what is measured is what it drew. Monaco marks two columns with
-  // a `side-by-side` class, and the left title is as wide as the left side. In
-  // one column Monaco keeps a thin strip of the left side for its line numbers,
-  // so that strip's width alone cannot tell the two apart.
+  // column. Side by side is the ribbon editor, and each title is as wide as
+  // the editor under it, with the ribbon gutter's width between them. Monaco
+  // draws the unified view in one column.
   const sides = currentItem ? source.sides(currentItem) : null
-  const [leftWidth, setLeftWidth] = useState<number | null>(null)
+  const [titleWidths, setTitleWidths] = useState<{ left: number; gap: number } | null>(null)
   useEffect(() => {
-    const editor = mountedEditor?.editor
-    if (!editor) {
-      setLeftWidth(null)
+    if (!mountedEditor || mountedEditor.kind !== 'side-by-side') {
+      setTitleWidths(null)
       return
     }
+    const { editor } = mountedEditor
     const measure = () => {
-      const root = editor.getContainerDomNode()
-      const diff = root.classList.contains('monaco-diff-editor') ? root : root.querySelector('.monaco-diff-editor')
-      const right = editor.getModifiedEditor().getDomNode()
-      if (!diff || !right) return
-      const offset = right.getBoundingClientRect().left - diff.getBoundingClientRect().left
-      setLeftWidth(diff.classList.contains('side-by-side') ? Math.max(0, Math.round(offset)) : 0)
+      const left = editor.getOriginalEditor().getDomNode()?.getBoundingClientRect()
+      const right = editor.getModifiedEditor().getDomNode()?.getBoundingClientRect()
+      if (!left || !right) return
+      setTitleWidths({ left: Math.round(left.width), gap: Math.max(0, Math.round(right.left - left.right)) })
     }
     measure()
     const listeners = [
@@ -1593,8 +1658,7 @@ export function DiffSourceViewer({
     ]
     return () => listeners.forEach((listener) => listener.dispose())
   }, [mountedEditor])
-  // Before Monaco has drawn, the layout that the person chose stands in.
-  const sideBySide = leftWidth === null ? diffView === 'side-by-side' : leftWidth > 0
+  const sideBySide = bodyView === 'side-by-side'
   const sideTitles =
     sides && relativePath && content.state === 'ready' ? (
       <div className="flex h-7 shrink-0 items-center text-meta">
@@ -1603,8 +1667,8 @@ export function DiffSourceViewer({
             <SideTitle
               name={sides.base}
               path={tour.renamedFrom ?? relativePath}
-              style={leftWidth ? { width: leftWidth } : undefined}
-              className={leftWidth ? 'shrink-0' : 'w-1/2'}
+              style={titleWidths ? { width: titleWidths.left, marginRight: titleWidths.gap } : undefined}
+              className={titleWidths ? 'shrink-0' : 'w-1/2'}
             />
             <SideTitle name={sides.current} path={relativePath} className="min-w-0 flex-1" />
           </>
@@ -1915,7 +1979,9 @@ export function DiffSourceViewer({
                 content={content}
                 repoState={repoState}
                 currentItem={currentItem}
+                view={bodyView}
                 onMount={handleDiffMount}
+                onRibbonMount={handleRibbonMount}
                 monacoTheme={monacoTheme}
                 options={editorOptions}
                 stepLoading={Boolean(scopes?.loading)}

@@ -7,7 +7,9 @@ import type { DiffFileItem } from './diffFileList'
 import { test } from 'vitest'
 
 test('DiffViewerRemount', async () => {
-  // "Toggling the view does not remount Monaco", asserted where React actually decides it.
+  // "Changing a preference other than the view does not remount the editor",
+  // asserted where React actually decides it. The view itself does change the
+  // editor: side by side is the ribbon editor and unified is Monaco's own.
   //
   // React remounts a child when the ELEMENT's `type` or `key` changes, and for
   // nothing else — new props on the same type are an update. `DiffBody` holds no
@@ -38,28 +40,48 @@ test('DiffViewerRemount', async () => {
 
   const READY = { state: 'ready' as const, original: 'a\n', modified: 'b\n', language: 'typescript' }
 
-  function bodyFor(diffView: 'side-by-side' | 'unified', hideUnchanged = false): React.ReactElement {
+  function bodyFor(
+    diffView: 'side-by-side' | 'unified',
+    hideUnchanged = false,
+    prefs: Partial<typeof DEFAULT_DIFF_EDITOR_PREFS> = {},
+  ): React.ReactElement {
     const element = DiffBody({
       content: READY,
       repoState: 'ready',
       currentItem: item,
+      view: diffView,
       onMount: () => {},
+      onRibbonMount: () => {},
       monacoTheme: 'vs',
-      options: diffEditorOptions({ diffView, ...DEFAULT_DIFF_EDITOR_PREFS, hideUnchanged }, 'mono'),
+      options: diffEditorOptions({ diffView, ...DEFAULT_DIFF_EDITOR_PREFS, hideUnchanged, ...prefs }, 'mono'),
     })
     assert.ok(React.isValidElement(element), 'a ready diff renders an element')
     return element as React.ReactElement
   }
 
-  run('the view toggle changes props, not the element identity', () => {
+  run('the view picks the editor: the ribbon editor side by side, Monaco unified', () => {
     const side = bodyFor('side-by-side')
     const unified = bodyFor('unified')
-    assert.equal(side.type, unified.type, 'the same component type — anything else is a remount')
+    assert.notEqual(side.type, unified.type)
     assert.equal(side.key, null, 'no key at all, so no key can change under the editor')
     assert.equal(unified.key, null)
   })
 
-  run('the content the editor is showing is untouched by a view change', () => {
+  run('every other preference changes props, not the element identity', () => {
+    for (const view of ['side-by-side', 'unified'] as const) {
+      const plain = bodyFor(view)
+      for (const changed of [
+        bodyFor(view, true),
+        bodyFor(view, false, { wordWrap: true }),
+        bodyFor(view, false, { ignoreTrimWhitespace: false }),
+      ]) {
+        assert.equal(changed.type, plain.type, 'the same component type — anything else is a remount')
+        assert.equal(changed.key, null)
+      }
+    }
+  })
+
+  run('the content the editor is showing is the same in either view', () => {
     const side = bodyFor('side-by-side')
     const unified = bodyFor('unified')
     // The wrapper creates new models when these change, so a toggle that altered
@@ -71,18 +93,15 @@ test('DiffViewerRemount', async () => {
         `${prop} must not move with the view`,
       )
     }
-    assert.equal((side.props as Record<string, unknown>).keepCurrentOriginalModel, true)
-    assert.equal((side.props as Record<string, unknown>).keepCurrentModifiedModel, true)
+    assert.equal((unified.props as Record<string, unknown>).keepCurrentOriginalModel, true)
+    assert.equal((unified.props as Record<string, unknown>).keepCurrentModifiedModel, true)
   })
 
-  run('the toggle does reach the editor — the options carry it', () => {
-    const side = bodyFor('side-by-side')
-    const unified = bodyFor('unified')
+  run('the preferences reach the editor — the options carry them', () => {
     const options = (element: React.ReactElement): Record<string, unknown> =>
       (element.props as Record<string, unknown>).options as Record<string, unknown>
-    assert.equal(options(side).renderSideBySide, true)
-    assert.equal(options(unified).renderSideBySide, false)
     assert.deepEqual(options(bodyFor('unified', true)).hideUnchangedRegions, { enabled: true })
+    assert.deepEqual(options(bodyFor('side-by-side', true)).hideUnchangedRegions, { enabled: true })
   })
 
   run('the states before a diff are still plain messages, with no editor at all', () => {
@@ -90,7 +109,9 @@ test('DiffViewerRemount', async () => {
       content: { state: 'loading' },
       repoState: 'ready',
       currentItem: item,
+      view: 'side-by-side',
       onMount: () => {},
+      onRibbonMount: () => {},
       monacoTheme: 'vs',
       options: diffEditorOptions({ diffView: 'side-by-side', ...DEFAULT_DIFF_EDITOR_PREFS }, 'mono'),
     })
@@ -112,7 +133,9 @@ test('DiffViewerRemount', async () => {
       content: kept,
       repoState: 'ready',
       currentItem: next,
+      view: 'side-by-side',
       onMount: () => {},
+      onRibbonMount: () => {},
       monacoTheme: 'vs',
       options: diffEditorOptions({ diffView: 'side-by-side', ...DEFAULT_DIFF_EDITOR_PREFS }, 'mono'),
     }) as React.ReactElement

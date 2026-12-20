@@ -1,19 +1,27 @@
 import type * as Monaco from 'monaco-editor'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
+import { copy } from '../../../../shared/copy'
 import { MonacoEditor } from '../editor/MonacoEditor'
+import { GhostButton } from '../ui/Buttons'
+import type { DiffEditorHandle } from './diffEditorHandle'
+import { hideLines } from './hiddenLines'
 import {
   blockEdges,
   blocksFromLineChanges,
   type DiffSide,
+  type Fold,
   type LineMeasure,
+  overviewMarks,
   type RibbonBlock,
   scrollAnchors,
   sideDecorations,
   syncScroll,
+  unchangedFolds,
   unchangedLineAnchors,
   visibleGaps,
   visibleRibbons,
@@ -31,9 +39,11 @@ import {
 // diff editor that the viewer has used so far, with the same options. Its own
 // decorations are tied to its own hidden editors and never reach these two.
 //
-// Folding unchanged lines is not here. Monaco's diff editor hides lines
-// through a method of the code editor that is not part of its public API, and
-// a plain editor offers no other way to take lines out of view.
+// When the viewer collapses unchanged lines, the same runs of unchanged lines
+// are hidden on both sides (`unchangedFolds`), so the two sides stay level
+// around each fold. A row in each editor says how many lines a fold hides and
+// shows them again when it is clicked. Hiding lines goes through
+// `hiddenLines.ts`, because Monaco has no public way to do it.
 
 type CodeEditor = Monaco.editor.IStandaloneCodeEditor
 
@@ -43,18 +53,9 @@ type CodeEditor = Monaco.editor.IStandaloneCodeEditor
  * so that the viewer's stepper, its change count and its keybindings read it
  * the way that they read the diff editor.
  */
-export type RibbonDiffEditorHandle = {
-  getOriginalEditor(): CodeEditor
-  getModifiedEditor(): CodeEditor
-  /** Monaco's line changes, with their character changes, or null before the first diff. */
-  getLineChanges(): Monaco.editor.ILineChange[] | null
-  /** The same changes as blocks, the form that the ribbons are drawn from. */
+export type RibbonDiffEditorHandle = DiffEditorHandle & {
+  /** The changes as blocks, the form that the ribbons are drawn from. */
   getBlocks(): readonly RibbonBlock[]
-  /** Fires after each new diff has been drawn. */
-  onDidUpdateDiff(listener: () => void): Monaco.IDisposable
-  /** Takes the live part of the diff editor's options, as `diffToolbarModel` builds them. */
-  updateOptions(options: Monaco.editor.IDiffEditorOptions): void
-  onDidDispose(listener: () => void): Monaco.IDisposable
 }
 
 export type RibbonDiffEditorProps = {
@@ -124,11 +125,6 @@ function lastLine(editor: CodeEditor): number {
   return editor.getModel()?.getLineCount() ?? 1
 }
 
-function wraps(editor: CodeEditor): boolean {
-  const wordWrap = editor.getRawOptions().wordWrap
-  return wordWrap !== undefined && wordWrap !== 'off'
-}
-
 /** Puts one 2px line in `layer` for each gap, at the gap's own offset. */
 function placeGaps(layer: HTMLElement | null, gaps: readonly { kind: string; y: number }[]): void {
   if (!layer) return
@@ -142,6 +138,17 @@ function placeGaps(layer: HTMLElement | null, gaps: readonly { kind: string; y: 
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** A fold's row in one editor, which React draws into the editor's view zone. */
+type FoldRow = { key: string; node: HTMLElement; count: number; fold: number }
+
+/** The fold row's height: the design system's smallest control, which the row's button is. */
+function foldRowHeight(): number {
+  const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--control-xs'))
+  return Number.isFinite(value) && value > 0 ? value : 26
+}
+
+const LANES = { left: 1, right: 4, full: 7 } as const
 
 const EMPTY_OPTIONS: Monaco.editor.IStandaloneDiffEditorConstructionOptions = {}
 
@@ -161,6 +168,8 @@ export function RibbonDiffEditor({
   const originalGapsRef = useRef<HTMLDivElement | null>(null)
   const modifiedGapsRef = useRef<HTMLDivElement | null>(null)
   const engineRef = useRef<{ updateOptions(options: Monaco.editor.IDiffEditorOptions): void } | null>(null)
+  const [foldRows, setFoldRows] = useState<FoldRow[]>([])
+  const foldControlRef = useRef<{ setCollapse(enabled: boolean): void; reveal(fold: number): void } | null>(null)
   const onMountRef = useRef(onMount)
   onMountRef.current = onMount
   const gradientId = `ribbon-diff-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -214,15 +223,19 @@ export function RibbonDiffEditor({
     const modifiedGaps = modifiedGapsRef.current
     const leftDecorations = left.createDecorationsCollection()
     const rightDecorations = right.createDecorationsCollection()
+    let collapse = Boolean(withFont.hideUnchangedRegions?.enabled)
+    // The folds that a person has opened, by their first original line. A new
+    // diff closes them again, because its folds are not the same runs.
+    const revealed = new Set<number>()
+    const zones: Record<DiffSide, string[]> = { original: [], modified: [] }
 
     const measure = (): void => {
       edges = blockEdges(blocks, measureOf(left), measureOf(right))
-      // With word wrap on, the two panes wrap an unchanged line to different
-      // heights, so every unchanged line is anchored as well.
-      const lines =
-        wraps(left) || wraps(right)
-          ? unchangedLineAnchors(blocks, lastLine(left), measureOf(left), measureOf(right))
-          : []
+      // Every unchanged line is anchored. With word wrap on, the two panes
+      // wrap a line to different heights, and a tour's callout is a view zone
+      // on one side only, so anchoring only the edges of the changes would let
+      // the lines between them drift apart.
+      const lines = unchangedLineAnchors(blocks, lastLine(left), measureOf(left), measureOf(right))
       anchors = scrollAnchors(
         edges,
         {
@@ -283,13 +296,90 @@ export function RibbonDiffEditor({
           : { inlineClassName: decoration.className },
       }))
 
+    // The ruler is drawn on a canvas, which cannot read a CSS variable, so
+    // the theme's two diff inks are read from the page as colours.
+    const rulerMarks = (): Monaco.editor.IModelDeltaDecoration[] => {
+      const style = getComputedStyle(document.documentElement)
+      const ink = {
+        added: style.getPropertyValue('--sem-color-diff-added').trim(),
+        removed: style.getPropertyValue('--sem-color-diff-removed').trim(),
+      }
+      return overviewMarks(blocks, lastLine(right)).map((mark) => ({
+        range: new monaco.Range(mark.first, 1, mark.last, 1),
+        options: { overviewRuler: { color: ink[mark.kind], position: LANES[mark.lane] } },
+      }))
+    }
+    const decorateModified = (): void => {
+      rightDecorations.set([...toDecorations('modified'), ...rulerMarks()])
+    }
+    // A change of theme changes the inks; the app marks it on the page's root.
+    const themeWatch = new MutationObserver(decorateModified)
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] })
+
+    // Hides the folded lines on both sides and puts a row above each fold.
+    const applyFolds = (): void => {
+      const folds: Fold[] = collapse
+        ? unchangedFolds(blocks, lastLine(left)).filter((fold) => !revealed.has(fold.original.start))
+        : []
+      const rows: FoldRow[] = []
+      for (const [side, editor] of [
+        ['original', left],
+        ['modified', right],
+      ] as const) {
+        hideLines(
+          editor,
+          folds.map((fold) => ({ first: fold[side].start, last: fold[side].end - 1 })),
+        )
+        editor.changeViewZones((accessor) => {
+          for (const id of zones[side]) accessor.removeZone(id)
+          zones[side] = folds.map((fold) => {
+            const node = document.createElement('div')
+            rows.push({
+              key: `${side}:${fold.original.start}`,
+              node,
+              count: fold.original.end - fold.original.start,
+              fold: fold.original.start,
+            })
+            // The row runs on across the line numbers, as a plain band.
+            const margin = document.createElement('div')
+            margin.className = 'ribbon-diff-fold-margin'
+            return accessor.addZone({
+              afterLineNumber: fold[side].start - 1,
+              heightInPx: foldRowHeight(),
+              domNode: node,
+              marginDomNode: margin,
+              // The line after the row is the first folded line, and Monaco
+              // hides a zone that sits before a hidden line unless told not to.
+              showInHiddenAreas: true,
+              suppressMouseDown: true,
+            })
+          })
+        })
+      }
+      setFoldRows(rows)
+      measure()
+      sync.resync()
+    }
+    foldControlRef.current = {
+      setCollapse(enabled) {
+        if (enabled === collapse) return
+        collapse = enabled
+        revealed.clear()
+        applyFolds()
+      },
+      reveal(fold) {
+        revealed.add(fold)
+        applyFolds()
+      },
+    }
+
     const subscriptions: Monaco.IDisposable[] = [
       engine.onDidUpdateDiff(() => {
         blocks = blocksFromLineChanges(engine.getLineChanges() ?? [])
         leftDecorations.set(toDecorations('original'))
-        rightDecorations.set(toDecorations('modified'))
-        measure()
-        sync.resync()
+        decorateModified()
+        revealed.clear()
+        applyFolds()
         for (const listener of [...updateListeners]) listener()
       }),
     ]
@@ -322,6 +412,7 @@ export function RibbonDiffEditor({
         left.updateOptions(sideOptions(next, 'original'))
         right.updateOptions(sideOptions(next, 'modified'))
         engine.updateOptions(engineOptions(next))
+        if (next.hideUnchangedRegions) foldControlRef.current?.setCollapse(Boolean(next.hideUnchangedRegions.enabled))
       },
       onDidDispose(listener) {
         disposeListeners.add(listener)
@@ -333,6 +424,7 @@ export function RibbonDiffEditor({
     return () => {
       for (const listener of [...disposeListeners]) listener()
       for (const subscription of subscriptions) subscription.dispose()
+      themeWatch.disconnect()
       sync.dispose()
       leftDecorations.clear()
       rightDecorations.clear()
@@ -340,6 +432,8 @@ export function RibbonDiffEditor({
       engine.setModel(null)
       engine.dispose()
       engineRef.current = null
+      foldControlRef.current = null
+      setFoldRows([])
       ribbonLayer?.replaceChildren()
       originalGaps?.replaceChildren()
       modifiedGaps?.replaceChildren()
@@ -351,6 +445,7 @@ export function RibbonDiffEditor({
 
   useEffect(() => {
     engineRef.current?.updateOptions(engineOptions(withFont))
+    foldControlRef.current?.setCollapse(Boolean(withFont.hideUnchangedRegions?.enabled))
   }, [withFont])
 
   const editorTheme = theme ?? baseTheme
@@ -395,6 +490,20 @@ export function RibbonDiffEditor({
         />
         <div ref={modifiedGapsRef} className="ribbon-diff-gaps" aria-hidden="true" />
       </div>
+      {foldRows.map((row) =>
+        createPortal(
+          <GhostButton
+            size="xs"
+            align="start"
+            className="ribbon-diff-fold"
+            onClick={() => foldControlRef.current?.reveal(row.fold)}
+          >
+            {copy.auxWindows.ribbonDiffEditor.unchangedLines(row.count)}
+          </GhostButton>,
+          row.node,
+          row.key,
+        ),
+      )}
     </div>
   )
 }

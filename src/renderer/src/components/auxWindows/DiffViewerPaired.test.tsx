@@ -24,6 +24,12 @@ vi.mock('../editor/MonacoEditor', () => ({
     <div data-diff-editor="" data-original={props.original} data-modified={props.modified} />
   ),
 }))
+// Side by side is the ribbon editor, which draws the same two texts.
+vi.mock('./RibbonDiffEditor', () => ({
+  RibbonDiffEditor: (props: { original: string; modified: string }) => (
+    <div data-diff-editor="" data-original={props.original} data-modified={props.modified} />
+  ),
+}))
 // The selection toolbar reads Monaco's selection; what it hands on is what is tested.
 const toolbar = vi.hoisted(() => ({
   onSend: null as null | ((selection: DiffChatSelection, note: string) => Promise<boolean>),
