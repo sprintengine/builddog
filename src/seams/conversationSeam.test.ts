@@ -226,11 +226,17 @@ test('conversationSeam', async () => {
 
       // The race the guard closes: a flush that beats the projection update (the
       // event channel is serialized off the send path, so this ordering is real).
-      const raced = await conversationApi.conversationSessionSendTurn({ sessionId, message: 'and this too' })
-      assert.deepEqual(
-        raced,
-        { ok: false, code: 'busy', retryAfterMs: 1_000, message: 'Conversation turn is already in progress.' },
-        'the runtime refuses the racing send rather than taking the continuation turn over',
+      // The runtime refuses it busy rather than let it take the continuation
+      // turn over, and the window sends it again quietly under the same id.
+      let racedSettled = false
+      const raced = conversationApi.conversationSessionSendTurn({ sessionId, message: 'and this too' })
+      void raced.finally(() => (racedSettled = true))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.equal(racedSettled, false, 'the racing send waits, rather than taking the continuation turn over')
+      assert.equal(
+        broadcast.filter((event) => event.type === 'user_message').length,
+        1,
+        'and while it waits it leaves no user bubble behind',
       )
 
       // Nothing was suppressed: the continuation streams on, and its events still
@@ -249,22 +255,16 @@ test('conversationSeam', async () => {
         ['subagent reported', 'and finished'],
         'every event of the continuation turn survives the racing send',
       )
-      assert.equal(
-        broadcast.filter((event) => event.type === 'user_message').length,
-        1,
-        'and the refused send left no user bubble behind',
-      )
 
       // Once the continuation closes, both sides agree the session is free again
-      // and the queued message goes out as an ordinary follow-up turn.
+      // and the waiting message goes out once, as an ordinary follow-up turn.
       const afterContinuation = projectConversation(broadcast)
       assert.equal(
         isConversationBusy(afterContinuation.activeTurn, afterContinuation.awaitingApproval, null),
         false,
         'the composer’s auto-send gate opens when the continuation closes',
       )
-      const flushed = await conversationApi.conversationSessionSendTurn({ sessionId, message: 'and this too' })
-      assert.equal(flushed.ok, true, 'and the same message is accepted')
+      assert.equal((await raced).ok, true, 'and the same message is accepted')
       assert.equal(broadcast.filter((event) => event.type === 'user_message').length, 2)
 
       await runtime.stopSession({ sessionId })

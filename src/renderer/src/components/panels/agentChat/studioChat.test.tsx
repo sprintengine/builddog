@@ -736,3 +736,90 @@ test('a push stream that cannot be followed waits longer each time, and a minute
     vi.useRealTimers()
   }
 })
+
+// A message refused for a reason that usually passes is sent again quietly,
+// as the same message: one command id, and its pictures sent up once.
+test('a send refused busy that clears on the second try is sent once, under one command id, with its picture sent up once', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const asked: Array<{ method: string; params: Record<string, unknown> }> = []
+  let refusals = 1
+  const client = {
+    supports: () => true,
+    request: async (method: string, params: Record<string, unknown>) => {
+      asked.push({ method, params })
+      if (method === 'uploads.begin') return { uploadId: 'upload-1', chunkBytes: 65_536 }
+      if (method === 'uploads.append') return { received: 8 }
+      if (method === 'uploads.discard') return { discarded: 1 }
+      if (refusals-- > 0)
+        return { ok: false, code: 'busy', retryAfterMs: 10, message: 'Conversation turn is already in progress.' }
+      return { ok: true, session: { sessionId: 'session', workspaceId: 'workspace', agentId: 'agent' } }
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never)
+  const picture = { id: 'one', mediaType: 'image/png' as const, dataBase64: 'iVBORw0KGgo=', byteLength: 8 }
+  const sent = await parts.send({ sessionId: 'session', message: 'look', attachments: [picture] })
+  expect(sent.ok).toBe(true)
+  const sends = asked.filter((call) => call.method === 'session.send')
+  expect(sends).toHaveLength(2)
+  expect(sends[1]!.params.commandId).toBe(sends[0]!.params.commandId)
+  expect(sends[1]!.params.attachments).toEqual(sends[0]!.params.attachments)
+  expect(asked.filter((call) => call.method === 'uploads.begin')).toHaveLength(1)
+  expect(
+    asked.filter((call) => call.method === 'uploads.discard'),
+    'nothing is given back',
+  ).toHaveLength(0)
+})
+
+test("another machine's refusal as busy is waited out the same way, under one command id", async () => {
+  const { StudioError } = await import('../../../../../../packages/client-runtime/src/public')
+  const { askToSend } = await import('./studioChat')
+  const ids: string[] = []
+  let refusals = 1
+  const client = {
+    request: async (_method: string, params: { commandId: string }) => {
+      ids.push(params.commandId)
+      if (refusals-- > 0) throw new StudioError('busy', 'A conversation send is already in progress.', 10)
+      return {}
+    },
+  }
+  const params = { key: { workspaceId: 'workspace', agentId: 'agent' }, message: 'look', commandId: 'command-1' }
+  await expect(askToSend(async () => client as never, 'conversation.send', params as never)).resolves.toEqual({})
+  expect(ids).toEqual(['command-1', 'command-1'])
+})
+
+test('a send that cannot go for the whole window says so: busy there, or that machine out of reach', async () => {
+  const { StudioError } = await import('../../../../../../packages/client-runtime/src/public')
+  const { askToSend, SEND_RETRY_WINDOW_MS } = await import('./studioChat')
+  // Each try takes a third of the window, by the clock the retry reads.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    let tries = 0
+    const away = {
+      request: async () => {
+        tries++
+        vi.setSystemTime(Date.now() + SEND_RETRY_WINDOW_MS / 3)
+        throw new StudioError('disconnected', 'The connection closed.')
+      },
+    }
+    const params = { key: { workspaceId: 'workspace', agentId: 'agent' }, message: 'look', commandId: 'command-1' }
+    await expect(askToSend(async () => away as never, 'conversation.send', params as never)).rejects.toThrow(
+      'This window could not reach the machine that runs this chat for 30 seconds, so the message was not sent.',
+    )
+    expect(tries).toBe(3)
+    const busy = {
+      request: async () => {
+        vi.setSystemTime(Date.now() + SEND_RETRY_WINDOW_MS / 3)
+        return { ok: false, code: 'busy', retryAfterMs: 10, message: 'Conversation turn is already in progress.' }
+      },
+    }
+    // Said in words and with no busy code: nothing above starts the wait again.
+    await expect(
+      askToSend(async () => busy as never, 'session.send', { sessionId: 'session', message: 'look', commandId: 'c' }),
+    ).resolves.toEqual({
+      ok: false,
+      message: 'The chat was still busy after 30 seconds of trying, so the message was not sent.',
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})

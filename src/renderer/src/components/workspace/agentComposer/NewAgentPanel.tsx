@@ -238,6 +238,7 @@ import type { RemoteExtensionsPlace } from './SkillsAndMcpsPicker'
 import { RemoteInlineSkillPicker } from '../../panels/agentChat/composerContextPicker'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
 export type NewAgentLaunch = AgentComposerConfirm & {
@@ -2775,6 +2776,9 @@ export default function NewAgentPanel({
     if (off > 0.5) dropBootComposerSnapshot()
   }, [])
 
+  const greetingSized = useSizeAttributes<HTMLDivElement>(GREETING_SIZES)
+  const ideasSized = useSizeAttributes<HTMLDivElement>(IDEAS_SIZES)
+
   // Escape cancels from anywhere on the surface — the prompt is where focus
   // starts, but a person who has tabbed to a chip must not be trapped. The
   // `defaultPrevented` guard is the topmost-surface contract: an open popover or
@@ -3543,7 +3547,10 @@ export default function NewAgentPanel({
           2026-12-09). It gives way first when the pane is short, and nothing
           here overlaps the box. An extension asks its own question in the
           same place. */}
-      <div className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8">
+      <div
+        ref={greetingSized}
+        className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8"
+      >
         {extensionMode ? (
           <>
             <ExtensionsGlyph className="new-chat-greeting-hound icon-lg shrink-0 text-[color:var(--text-strong)]" />
@@ -3562,7 +3569,7 @@ export default function NewAgentPanel({
           first message is sent and the chat opens around it. What goes with
           the box (its tray, the strip under it, the notes and the cards)
           moves with it. */}
-      <div className="@container chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1">
+      <div className="chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1 contain-inline-size">
         {terminalUnavailable ? (
           <EmptyState
             density="list"
@@ -4196,7 +4203,7 @@ export default function NewAgentPanel({
                   : appCopy.workspace.agentComposer.newAgentPanel.showAll(EXTENSION_IDEAS.length)}
               </LinkButton>
             </div>
-            <div className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2">
+            <div ref={ideasSized} className="grid grid-cols-1 gap-2 data-[columns=2]:grid-cols-2">
               {(allIdeas ? EXTENSION_IDEAS : EXTENSION_IDEAS.slice(0, EXTENSION_IDEAS_FIRST)).map((idea) => (
                 <ExtensionIdeaCard key={idea.id} idea={idea} onPick={() => pickIdea(idea)} />
               ))}
@@ -4210,6 +4217,16 @@ export default function NewAgentPanel({
     </div>
   )
 }
+
+// The greeting gives way as the space above the box runs short (see
+// `.new-chat-greeting` in index.css): short at 5.5rem, and cramped at 2rem.
+const GREETING_SIZES: SizeAttributes = {
+  'data-short': ({ height }) => height <= 88,
+  'data-cramped': ({ height }) => height <= 32,
+}
+
+// The extension ideas take two columns from 520px of the box's width.
+const IDEAS_SIZES: SizeAttributes = { 'data-columns': ({ width }) => (width >= 520 ? '2' : '1') }
 
 // An image staged on the prompt: the chat composer's attachment shape (so the
 // shared strip renders it) plus the file path that stands in for it once the

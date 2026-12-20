@@ -21,7 +21,15 @@ import type {
 } from './conversationTransport'
 import { environmentConversationTransport } from './environmentChat'
 import { studioPullRequestHost } from './pullRequestHost'
-import { ask, askUntilAnswered, commanded, createStudioConversationParts, outcome, upload } from './studioChat'
+import {
+  ask,
+  askToSend,
+  askUntilAnswered,
+  commanded,
+  createStudioConversationParts,
+  outcome,
+  upload,
+} from './studioChat'
 import { copy } from '../../../../../shared/copy'
 import { readyEnvironmentForSend } from '../../../studio/chatContainers'
 
@@ -155,9 +163,13 @@ export function createPairedChatTransport(input: {
       ...(turn.confirmedStale ? { confirmedStale: true as const } : {}),
     } as StudioMethodParams<'conversation.send'>
     // A held message is asked again under its id while its answer is lost:
-    // held there once, not once there and again when the view keeps it.
+    // held there once, not once there and again when the view keeps it. A
+    // message or a steer is sent again quietly while it is refused busy or
+    // the connection is away (`askToSend`); its uploads went up once, above.
     const sent = await commanded(() =>
-      turn.queue ? askUntilAnswered(client, 'conversation.send', params) : ask(client, 'conversation.send', params),
+      turn.queue
+        ? askUntilAnswered(client, 'conversation.send', params)
+        : askToSend(client, 'conversation.send', params),
     )
     if (!sent.ok) giveBack(uploadIds)
     return sent

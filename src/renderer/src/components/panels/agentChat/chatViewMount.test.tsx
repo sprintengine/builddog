@@ -1729,11 +1729,11 @@ test('⌘↵ mid-turn sends the draft now; a provider without steering stops the
   }
 })
 
-test('a message queued during Studio’s own compaction stays queued through a busy refusal and goes on the retry', async () => {
+test('a message queued during Studio’s own compaction is sent again quietly through a busy refusal, and goes on the retry', async () => {
   // The compaction's end reaches the view before the chat there has let go of
   // its turn, and this view sent none of it, so nothing holds the queue back:
   // its first send is refused busy. Put back in the composer then, the
-  // message never went.
+  // message never went. It is shown as sent while it is asked again.
   const answers: Array<{ ok: boolean; message?: string; code?: string; retryAfterMs?: number }> = [
     { ok: false, code: 'busy', retryAfterMs: 50, message: 'Conversation turn is already in progress.' },
     { ok: true },
@@ -1765,7 +1765,8 @@ test('a message queued during Studio’s own compaction stays queued through a b
     })
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(sendTurn).toHaveBeenCalledOnce()
-    expect(queuedRow()?.textContent, 'refused busy, it waits in the queue').toContain('Then check the release notes')
+    expect(queuedRow(), 'refused busy, it is still on its way, not queued again').toBeNull()
+    expect(chat.host.textContent, 'its bubble stays').toContain('Then check the release notes')
     expect(chat.draft(), 'not dropped back into the composer').toBe('')
     expect(chat.host.textContent).not.toContain('Conversation turn is already in progress.')
 
@@ -1773,6 +1774,7 @@ test('a message queued during Studio’s own compaction stays queued through a b
     expect(sendTurn).toHaveBeenCalledTimes(2)
     expect(sendTurn.mock.calls[1]![0]).toMatchObject({ message: 'Then check the release notes' })
     expect(queuedRow()).toBeNull()
+    expect(chat.host.textContent).not.toContain('Conversation turn is already in progress.')
   } finally {
     await chat.unmount()
   }
@@ -1891,6 +1893,63 @@ test('a steer refused before its message landed goes back to the queue', async (
     expect(chat.host.textContent).toContain('This agent cannot take a message while it is working.')
     expect(sendTurn, 'a refused steer is not handed straight back').toHaveBeenCalledTimes(2)
   } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+// A steer refused busy (the turn could not take it just then) is sent again
+// quietly, and the person sees it as on its way, with nothing said.
+test('a steer refused busy that clears on the second try goes in once, with no warning', async () => {
+  const turn = runningTurnSend()
+  let refusals = 1
+  const sendTurn = vi.fn<SendTurn>(async (input) =>
+    (input as { steer?: boolean }).steer && refusals-- > 0
+      ? { ok: false, code: 'busy', retryAfterMs: 10, message: 'The turn could not take a message just now.' }
+      : turn.sendTurn(input),
+  )
+  const chat = await mountChat({ capabilities: { steer: true }, sendTurn })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await steerQueued(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    const steers = sendTurn.mock.calls.filter(([input]) => (input as { steer?: boolean }).steer)
+    expect(steers, 'refused once, then taken').toHaveLength(2)
+    expect(
+      turn.calls.filter((input) => input.steer),
+      'it reaches the chat once',
+    ).toHaveLength(1)
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).toBeNull()
+    expect(chat.host.textContent, 'its bubble stays').toContain('Use the staging config')
+    expect(chat.host.textContent).not.toContain('The turn could not take a message just now.')
+    expect(chat.host.textContent).not.toContain('lost its connection')
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a steer still refused busy when the window is over goes back to the queue, and says the chat stayed busy', async () => {
+  const turn = runningTurnSend()
+  // Each refusal takes half the window, by the clock the retry reads.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    if (!(input as { steer?: boolean }).steer) return turn.sendTurn(input)
+    vi.setSystemTime(Date.now() + 15_000)
+    return { ok: false, code: 'busy', retryAfterMs: 10, message: 'The turn could not take a message just now.' }
+  })
+  const chat = await mountChat({ capabilities: { steer: true }, sendTurn })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await steerQueued(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
+    expect(chat.host.textContent).toContain(
+      'The chat was still busy after 30 seconds of trying, so the message was not sent.',
+    )
+    expect(chat.host.textContent).not.toContain('lost its connection')
+  } finally {
+    vi.useRealTimers()
     turn.release()
     await chat.unmount()
   }

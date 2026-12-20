@@ -128,6 +128,72 @@ export async function askUntilAnswered<M extends StudioMethod>(
   }
 }
 
+/**
+ * How long a message is sent again quietly after a refusal that usually
+ * passes, before the person is told (owner ruling 2026-12-20). Busy is one:
+ * the chat there had not let go of a turn yet, or was still taking another
+ * message. A dropped or reconnecting connection is the other. Every try
+ * carries the same command id and names the same uploads, so the machine
+ * takes the message once however often it is asked.
+ */
+export const SEND_RETRY_WINDOW_MS = 30_000
+const SEND_RETRY_FIRST_MS = 500
+const SEND_RETRY_LONGEST_MS = 4_000
+
+/** Whether a refusal's code is one that asking again soon usually gets past (`presentStudioFailure`'s `connection`). */
+const passes = (code: unknown): code is string =>
+  typeof code === 'string' && presentStudioFailure(new StudioError(code, '')).kind === 'connection'
+
+/**
+ * Send a message (`session.send`, or a keyed `conversation.send`), asked
+ * again under the same params while it is refused for a reason that passes.
+ * The desktop's own chats say busy in their answer, and another machine's
+ * chat says it as a refusal. Only once the window is over does it fail, in
+ * words that say whether the chat stayed busy or its machine could not be
+ * reached. That failure carries no busy code, because the waiting has been
+ * done here and nothing above should start it again.
+ */
+export async function askToSend<M extends 'session.send' | 'conversation.send'>(
+  client: ClientSource,
+  method: M,
+  params: StudioMethodParams<M>,
+): Promise<StudioMethodResult<M>> {
+  const startedAt = Date.now()
+  for (let tries = 0; ; tries++) {
+    let busy: boolean
+    let retryAfterMs: unknown
+    let answered: boolean
+    try {
+      const answer = await (await client()).request(method, params)
+      const refused = answer as { ok?: unknown; code?: unknown; retryAfterMs?: unknown }
+      if (refused.ok !== false || !passes(refused.code)) return answer
+      busy = refused.code === 'busy'
+      retryAfterMs = refused.retryAfterMs
+      answered = true
+    } catch (error) {
+      if (!(error instanceof StudioError) || !passes(error.code))
+        throw lostConnection(error) ? new Error(CONNECTION_LOST) : error
+      busy = error.code === 'busy'
+      retryAfterMs = error.retryAfterMs
+      answered = false
+    }
+    // As long as the machine asked, where it said; otherwise a little longer each time.
+    const wait =
+      typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs)
+        ? Math.max(100, retryAfterMs)
+        : Math.min(SEND_RETRY_LONGEST_MS, SEND_RETRY_FIRST_MS * 2 ** tries)
+    if (Date.now() - startedAt + wait > SEND_RETRY_WINDOW_MS) {
+      const seconds = SEND_RETRY_WINDOW_MS / 1000
+      const message = busy
+        ? copy.panels.agentChat.studioChat.theChatStayedBusy(seconds)
+        : copy.panels.agentChat.studioChat.couldNotReachToSend(seconds)
+      if (answered) return { ok: false, message } as StudioMethodResult<M>
+      throw new Error(message)
+    }
+    await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+}
+
 /** A call whose answer has an `ok` of its own: a refused request reads as that call failing. */
 export async function outcome<T>(work: () => Promise<T>): Promise<T | { ok: false; message: string }> {
   try {
@@ -596,7 +662,7 @@ export function createStudioConversationParts(
             return uploadId
           })
         : undefined
-      return await ask(client, 'session.send', {
+      return await askToSend(client, 'session.send', {
         ...rest,
         ...(files?.length && !sendsUp ? { files } : {}),
         ...(fileUploadIds?.length ? { fileUploadIds } : {}),

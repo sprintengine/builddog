@@ -7486,6 +7486,10 @@ export const en = {
           'This copy of BuildDog is older than this window and cannot fork a chat. Update it, then try again.',
         thisWindowLostItsConnection:
           'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.',
+        theChatStayedBusy: (seconds: number) =>
+          `The chat was still busy after ${seconds} seconds of trying, so the message was not sent.`,
+        couldNotReachToSend: (seconds: number) =>
+          `This window could not reach the machine that runs this chat for ${seconds} seconds, so the message was not sent.`,
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
       subagentChatHost: {
@@ -15923,7 +15927,6 @@ export const en = {
         thePictureIsNoLonger: (name: unknown) => `The picture ${name} is no longer on this machine.`,
         aFileThisMessageCarried: 'A file this message carried is no longer on this machine as it was.',
         aConversationSendIsAlready: 'A conversation send is already in progress.',
-        imageSendsAreBusyPlease: 'Image sends are busy. Please retry shortly.',
         thisChatHasNoAgent2: 'This chat has no agent running. Your next message starts one.',
         reasoningEffortAppliesFromThe: 'Reasoning effort applies from the next turn.',
         soItIsQueuedAnd: (replace: unknown) => `${replace}, so it is queued and goes when this turn ends.`,

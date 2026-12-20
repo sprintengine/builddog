@@ -1006,6 +1006,33 @@ test('Send now on a message the machine holds takes it back and steers it in, an
   }
 })
 
+test('a steer that machine refuses busy is sent again quietly, never told as a lost connection', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    steerSends: true,
+    capabilities: { ...thread.capabilities!, steer: true },
+  })
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: true }) }),
+    )
+    await chat.act(async () => chat.type('Keep the print styles square'))
+    await chat.act(async () => chat.enter())
+    chat.far['conversation.send'].mockImplementationOnce(() => {
+      throw new StudioError('busy', 'A conversation send is already in progress.', 10)
+    })
+    await chat.act(async () => chat.button('Send now')!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
+    const steers = chat.far['conversation.send'].mock.calls.filter(([asked]) => (asked as { steer?: boolean }).steer)
+    expect(steers, 'refused once, then taken').toHaveLength(2)
+    expect(chat.host.textContent).not.toContain('lost its connection')
+    expect(chat.host.textContent).not.toContain('A conversation send is already in progress.')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('Primary+Enter with nothing typed steers in the message the machine holds', async () => {
   const chat = await holdingMessage({ steerSends: true })
   try {
