@@ -178,7 +178,16 @@ test.skipIf(!DOCKER_TESTS)(
         // A shell on build-box, in a folder there: the install put the
         // machine's own terminal module beside the server, so the server runs
         // terminals for the window, which reads back what it typed.
-        assert.ok(window.supports(STUDIO_TERMINALS_CAPABILITY), 'the server says it runs terminals')
+        // When it doesn't, the server's own Node loads the build to say why.
+        const whyNoTerminals = () =>
+          fixture.exec(
+            `app=$(tr '\\0' '\\n' < /proc/${serverPid}/cmdline | grep '/server.cjs$'); ` +
+              `cd "$(dirname "$app")" && /proc/${serverPid}/exe -e "require(require('path').resolve(process.argv[1]))" ` +
+              `node_modules/node-pty/prebuilds/*/pty.node 2>&1 | grep -m1 Error || true`,
+            'dev',
+          )
+        if (!window.supports(STUDIO_TERMINALS_CAPABILITY))
+          assert.fail(`the server runs no terminals: ${whyNoTerminals()}`)
         assert.ok(
           !env.summary().notes.some((note) => note.startsWith("Terminals can't open")),
           env.summary().notes.join('\n'),

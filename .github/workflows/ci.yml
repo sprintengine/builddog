@@ -309,7 +309,10 @@ jobs:
   ssh-machines:
     name: SSH machines (dockerized sshd)
     if: ${{ inputs.release_gate || github.event_name == 'workflow_dispatch' || github.event.repository.private == false }}
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04, as the release builds the terminal module on, and no newer
+    # than the sshd image below: a module built on a newer Ubuntu needs a
+    # newer glibc than that image has, and does not load there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
