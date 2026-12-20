@@ -343,6 +343,12 @@ export async function environmentWorkspaceExtensions(
 
 /** What New chat asks of another environment. */
 export type EnvironmentChatLaunch = {
+  /**
+   * The create's command id, made by the caller when it names the chat by it
+   * before the machine answers (a row and a pane drawn at once). Absent, one
+   * is made here.
+   */
+  commandId?: string
   /** A project there; absent with `noProject` or `folder`. */
   workspaceId?: string
   noProject?: boolean
@@ -450,7 +456,7 @@ export async function createEnvironmentChat(
   const refused = [folder, worktreePath].map((path) => (path && unreached?.refusal(path)) || null).find(Boolean)
   if (refused) return { ok: false, code: 'folder_missing', message: refused }
   const create = {
-    commandId: environmentCommandId(),
+    commandId: launch.commandId ?? environmentCommandId(),
     // The workspace names the project the picker chose, not a chat to join,
     // so the chat is asked for as a new one; under no project it is new by what it is.
     ...(launch.noProject

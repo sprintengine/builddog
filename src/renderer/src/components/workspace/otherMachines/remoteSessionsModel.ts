@@ -1,4 +1,5 @@
 import type { RepositoryIdentity } from '../../../../../shared/repository-identity'
+import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import type { StudioChatSeen, StudioLocalServer } from '../../../../../../packages/studio-protocol/src/public'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import {
@@ -693,6 +694,37 @@ export type PendingNewChat = {
   folder: string | null
   /** When its machine answered that it was made, by this computer's clock. */
   createdAt: number
+  /**
+   * Where its row sits: when the person sent its first message, which is
+   * before its machine answered. Absent, `createdAt`. A chat that started
+   * from a row drawn at once keeps that row's place.
+   */
+  sentAt?: number
+  /**
+   * The chat is still starting: its machine has not answered yet, so
+   * `chatId` is the create's command id, which no list will ever name. Its
+   * row stays until the answer replaces it with the chat, or a refusal takes
+   * it away (`pendingChatChanges.ts`). What it holds is what its pane draws
+   * meanwhile.
+   */
+  starting?: StartingChatMessage
+}
+
+const NOTHING_TO_MANAGE: MeshConversationManage = {
+  rename: false,
+  autoCompact: false,
+  unwatchPullRequest: false,
+  deleteSettled: false,
+  search: false,
+}
+
+/** A chat that is starting on another machine, as its pane draws it until that machine answers. */
+export type StartingChatMessage = {
+  machineName: string
+  text: string
+  images: readonly ConversationImageAttachment[]
+  /** Files attached from this computer's disk, by path. */
+  files: readonly string[]
 }
 
 /**
@@ -829,7 +861,14 @@ export function environmentChatRows(input: {
     // creation answered. Before any browse has answered, nothing says it is not there.
     for (const chat of input.made ?? []) {
       if (chat.route !== source.route || chats.some((listed) => listed.workspaceId === chat.chatId)) continue
-      if (typeof entry.browseAskedAt === 'number' && !drawnBeforeListed(chat.createdAt, entry.browseAskedAt)) continue
+      // A chat still starting is drawn until its machine answers, whatever a list says meanwhile.
+      if (
+        !chat.starting &&
+        typeof entry.browseAskedAt === 'number' &&
+        !drawnBeforeListed(chat.createdAt, entry.browseAskedAt)
+      )
+        continue
+      const at = chat.sentAt ?? chat.createdAt
       const workspace: MeshWorkspace = {
         id: chat.chatId,
         name: chat.title,
@@ -837,9 +876,22 @@ export function environmentChatRows(input: {
         folderPath: chat.folder,
         repository: null,
         settledAt: null,
-        row: { createdAt: chat.createdAt, recencyAt: chat.createdAt },
+        row: { createdAt: at, recencyAt: at },
       }
-      chats.push(chatOf(source, workspace, [], rest))
+      const drawnChat = chatOf(source, workspace, [], rest)
+      // One that is starting is at work, and there is nothing over there yet to settle, star or rename.
+      chats.push(
+        chat.starting
+          ? {
+              ...drawnChat,
+              activity: 'working',
+              lifecycle: false,
+              rowMenu: false,
+              markUnread: false,
+              manage: NOTHING_TO_MANAGE,
+            }
+          : drawnChat,
+      )
     }
     lists.push(chats.sort(compareByRecency))
   }

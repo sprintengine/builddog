@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'vitest'
+
+import type { MeshBrowse, MeshWorkspace } from '../../../../../shared/tailnet-mesh'
+import type { EnvironmentChatCreated } from '../../../studio/environmentDiscovery'
+import { pendingNewChats, resetPendingChatChanges, startingEnvironmentChat } from '../../../studio/pendingChatChanges'
+import type { ShowToastInput } from '../../../store/toastStore'
+import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
+import {
+  clearNewChatDraft,
+  listNewChatDrafts,
+  readNewChatDraft,
+  resetNewChatDraftsForTests,
+  writeNewChatDraft,
+} from '../agentComposer/newChatDraft'
+import {
+  environmentChatRows,
+  NEW_CHAT_GRACE_MS,
+  type EnvironmentChatSourceView,
+  type RemoteSessionOpenSpec,
+} from '../otherMachines/remoteSessionsModel'
+import { startEnvironmentNewChat, type StartingInFront } from './environmentNewChat'
+
+// New chat on a paired machine draws the chat's row and a pane with the
+// message at once, before that machine answers, and the chat takes their
+// place when it does. The paired machine is simulated here: its answer is a
+// promise that each test settles.
+
+const ROUTE = 'tailnet:c1'
+const MINI_ID = '3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a'
+const COMMAND = 'cmd-0001'
+const WINDOW = 'window-main'
+const SENT_AT = 10_000
+
+const launch: RemoteNewChatLaunch = {
+  route: ROUTE,
+  machineName: 'mac-mini',
+  remoteWorkspaceId: 'ws-app',
+  remoteWorkspaceName: 'app',
+  remoteWorkspaceRoot: '/Users/dev/app',
+  prompt: 'Fix the login redirect',
+  cli: 'claude-code',
+  permissionPreset: 'auto',
+  branch: 'main',
+  remoteRepository: null,
+}
+
+const browse = (workspaces: MeshWorkspace[] = []): MeshBrowse => ({
+  connectionId: 'c1',
+  reachable: true,
+  unreachableReason: null,
+  unauthorized: false,
+  scopes: ['workspace:read', 'conversation:operate'],
+  workspaces,
+  gaps: [],
+})
+
+/** The paired machine's list as this window has it, asked at `browseAskedAt`. */
+const rowsNow = (browseAskedAt: number) => {
+  const source: EnvironmentChatSourceView = {
+    route: ROUTE,
+    machineName: 'mac-mini',
+    environmentId: MINI_ID,
+    connectionId: 'c1',
+    live: true,
+    entry: { browse: browse(), browseAskedAt, loading: false, error: null, at: 1, lifecycle: true, access: 'operate' },
+  }
+  return environmentChatRows({ sources: [source], environments: [], layers: new Map(), made: pendingNewChats() })
+}
+
+function harness() {
+  let answer!: (created: EnvironmentChatCreated) => void
+  const asked: Array<{ commandId?: string }> = []
+  let inFront: StartingInFront | null = null
+  let newChatOpen = true
+  const calls: string[] = []
+  const toasts: ShowToastInput[] = []
+  const opened: RemoteSessionOpenSpec[] = []
+  let land!: (landed: boolean) => void
+  let clock = SENT_AT
+  const reopened: Array<{ draftId: string | null; remoteProject: unknown }> = []
+  const run = startEnvironmentNewChat(launch, {
+    draftKey: WINDOW,
+    create: (_target, sent) => {
+      asked.push(sent)
+      return new Promise((resolve) => (answer = resolve))
+    },
+    // As the window's own close on purpose does: the draft is forgotten.
+    closeNewChat: () => {
+      clearNewChatDraft(WINDOW)
+      newChatOpen = false
+      calls.push('close New chat')
+    },
+    showStarting: (starting) => {
+      inFront = starting
+      calls.push('show starting')
+    },
+    letStartingGo: (commandId) => {
+      if (inFront?.commandId === commandId) inFront = null
+      calls.push('starting goes')
+    },
+    startingInFront: (commandId) => inFront?.commandId === commandId,
+    reopenNewChat: (draftId, remoteProject) => {
+      newChatOpen = true
+      reopened.push({ draftId, remoteProject })
+    },
+    openChat: (spec, options) => {
+      opened.push(spec)
+      calls.push(`open ${spec.chatId}${options.replacesStarting ? ' in the starting pane' : ''}`)
+      return { landed: new Promise<boolean>((resolve) => (land = resolve)) }
+    },
+    toast: (toast) => void toasts.push(toast),
+    now: () => clock,
+    commandId: () => COMMAND,
+  })
+  return {
+    run,
+    asked,
+    calls,
+    toasts,
+    opened,
+    reopened,
+    answer: (created: EnvironmentChatCreated) => answer(created),
+    land: (landed: boolean) => land(landed),
+    inFront: () => inFront,
+    newChatOpen: () => newChatOpen,
+    moveOn: () => (inFront = null),
+    tick: (ms: number) => (clock += ms),
+  }
+}
+
+const startedChat: EnvironmentChatCreated = {
+  ok: true,
+  environmentId: MINI_ID,
+  workspaceId: 'ws-new-chat',
+  agentId: 'agent-1',
+  title: 'Login redirect',
+  providerId: 'claude-agent',
+  modelId: 'opus',
+  worktree: null,
+}
+
+/** Lets the answer reach the code that waits on it. */
+const answered = async () => {
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve()
+}
+
+beforeEach(() => {
+  resetPendingChatChanges()
+  resetNewChatDraftsForTests()
+  writeNewChatDraft(WINDOW, { prompt: 'Fix the login redirect', files: ['/Users/dev/notes.md'] })
+})
+
+test('Enter draws the chat’s row and its pane before the paired machine answers', async () => {
+  const chat = harness()
+  // Nothing has been answered yet.
+  assert.deepEqual(chat.calls, ['close New chat', 'show starting'])
+  assert.equal(chat.newChatOpen(), false)
+  assert.equal(chat.asked[0]?.commandId, COMMAND, 'the create goes under the id the row is drawn by')
+  const pane = chat.inFront()
+  assert.equal(pane?.commandId, COMMAND)
+  assert.equal(pane?.message.text, 'Fix the login redirect')
+  assert.equal(pane?.message.machineName, 'mac-mini')
+  const rows = rowsNow(SENT_AT + 100)
+  assert.deepEqual(
+    rows.map((row) => [row.workspaceId, row.title, row.activity, row.rowMenu]),
+    [[COMMAND, 'Fix the login redirect', 'working', false]],
+  )
+  // A browse long after Enter that does not name it leaves it, since no list ever names a starting chat.
+  assert.equal(rowsNow(SENT_AT + NEW_CHAT_GRACE_MS * 4).length, 1)
+  chat.answer(startedChat)
+  await answered()
+  chat.land(true)
+  await chat.run
+})
+
+test('the answer turns the row and the pane into the chat, in the same place, with no second row', async () => {
+  const chat = harness()
+  const before = rowsNow(SENT_AT + 100)
+  chat.tick(7_000)
+  chat.answer(startedChat)
+  await answered()
+  const after = rowsNow(SENT_AT + 100)
+  assert.equal(after.length, 1, 'one row, not the starting one beside the chat')
+  assert.equal(after[0]!.workspaceId, 'ws-new-chat')
+  assert.equal(after[0]!.title, 'Login redirect')
+  assert.equal(after[0]!.recencyAt, before[0]!.recencyAt, 'it keeps the starting row’s place')
+  assert.equal(startingEnvironmentChat(ROUTE, COMMAND), null)
+  // The chat opens in the starting pane's place, which stays up until the chat's own pane lands.
+  assert.deepEqual(chat.calls.slice(2), ['open ws-new-chat in the starting pane'])
+  assert.equal(chat.opened[0]?.agent?.agentId, 'agent-1')
+  assert.equal(chat.inFront()?.commandId, COMMAND)
+  chat.land(true)
+  await chat.run
+  assert.equal(chat.inFront(), null)
+  assert.equal(chat.toasts.at(-1)?.tone, 'good')
+})
+
+test('a person who moved on is left where they are when the chat starts', async () => {
+  const chat = harness()
+  chat.moveOn()
+  chat.answer(startedChat)
+  await chat.run
+  assert.deepEqual(chat.opened, [], 'nothing is pulled in front of what the person opened')
+  assert.deepEqual(
+    rowsNow(SENT_AT + 100).map((row) => row.workspaceId),
+    ['ws-new-chat'],
+  )
+})
+
+test('a refusal takes the row away and opens New chat again on the prompt', async () => {
+  const chat = harness()
+  chat.answer({ ok: false, code: 'folder_missing', message: 'That folder is not on mac-mini.' })
+  await chat.run
+  assert.deepEqual(rowsNow(SENT_AT + 100), [], 'no starting row is left')
+  assert.equal(chat.inFront(), null)
+  assert.equal(chat.newChatOpen(), true)
+  const [reopened] = chat.reopened
+  assert.deepEqual(reopened?.remoteProject, { route: ROUTE, workspaceId: 'ws-app' })
+  const kept = listNewChatDrafts().find((entry) => entry.id === reopened?.draftId)
+  assert.equal(kept?.draft.prompt, 'Fix the login redirect')
+  assert.deepEqual(kept?.draft.files, ['/Users/dev/notes.md'])
+  assert.equal(readNewChatDraft(WINDOW), null, 'the window’s own draft was cleared on Enter')
+  assert.deepEqual(
+    chat.toasts.map((toast) => [toast.tone, toast.description]),
+    [['error', 'That folder is not on mac-mini.']],
+  )
+})
+
+test('a refusal after the person moved on keeps the prompt in Drafts', async () => {
+  const chat = harness()
+  chat.moveOn()
+  chat.answer({ ok: false, code: 'outdated', message: 'mac-mini is too old.' })
+  await chat.run
+  assert.deepEqual(chat.reopened, [])
+  assert.deepEqual(
+    listNewChatDrafts().map((entry) => entry.draft.prompt),
+    ['Fix the login redirect'],
+  )
+  assert.deepEqual(rowsNow(SENT_AT + 100), [])
+})

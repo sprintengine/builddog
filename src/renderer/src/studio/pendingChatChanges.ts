@@ -10,6 +10,7 @@ import {
   type PendingNewChat,
   type RemoteChatPending,
   type RemoteConversation,
+  type StartingChatMessage,
 } from '../components/workspace/otherMachines/remoteSessionsModel'
 import { changeEnvironmentChat, settleEnvironmentChat, type ChatRestAsked } from './environmentChatRecords'
 import { followedEnvironmentChats, onFollowedEnvironmentChats, type EnvironmentRows } from './environmentChats'
@@ -131,6 +132,8 @@ function releaseRead(): void {
     released = true
   }
   for (const [key, chat] of made) {
+    // A chat still starting goes only when its machine answers (`startedEnvironmentChat`).
+    if (chat.starting) continue
     const rows = rowsOf.get(chat.route)
     if (rows && !newChatListed(rows, chat)) continue
     made.delete(key)
@@ -157,6 +160,37 @@ function newChatListed(rows: EnvironmentRows, chat: PendingNewChat): boolean {
 export function recordNewEnvironmentChat(chat: PendingNewChat): void {
   made.set(pendingChatKey(chat.route, chat.chatId), chat)
   publish()
+}
+
+/**
+ * A chat starts on another machine from here: its row is drawn at once, under
+ * the create's command id, before that machine has answered. It stays until
+ * `startedEnvironmentChat` puts the chat in its place or takes it away.
+ */
+export function recordStartingEnvironmentChat(chat: PendingNewChat & { starting: StartingChatMessage }): void {
+  made.set(pendingChatKey(chat.route, chat.chatId), chat)
+  publish()
+}
+
+/**
+ * The machine answered a chat that `recordStartingEnvironmentChat` drew: the
+ * starting row gives way to the chat, in the same place, in one change, so the
+ * list never shows the two together or neither. With no chat (a refusal) the
+ * row goes.
+ */
+export function startedEnvironmentChat(route: string, commandId: string, chat: PendingNewChat | null): void {
+  made.delete(pendingChatKey(route, commandId))
+  if (chat) made.set(pendingChatKey(chat.route, chat.chatId), chat)
+  publish()
+}
+
+/** A chat still starting from here, by the route and command id its row is drawn under; null when there is none. */
+export function startingEnvironmentChat(
+  route: string,
+  commandId: string,
+): (PendingNewChat & { starting: StartingChatMessage }) | null {
+  const chat = made.get(pendingChatKey(route, commandId))
+  return chat?.starting ? { ...chat, starting: chat.starting } : null
 }
 
 /**
