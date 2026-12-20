@@ -87,7 +87,19 @@ test('the chat step reaches the composer and a terminal, but leaves the code edi
     expect(shellTakesChordFrom(commandId, composer, 'windows')).toBe(true)
     expect(shellTakesChordFrom(commandId, terminal, 'windows')).toBe(true)
     expect(shellTakesChordFrom(commandId, plain, 'darwin')).toBe(true)
-    expect(shellTakesChordFrom(commandId, monaco, 'windows')).toBe(false)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', { key: '}', code: 'BracketRight' })).toBe(false)
+    expect(shellTakesChordFrom(commandId, monaco, 'linux', { key: '{', code: 'BracketLeft' })).toBe(false)
+    // Ctrl+Tab means nothing to the editor, so it steps the chats from there.
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', { key: 'Tab', code: 'Tab' })).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { key: ']', code: 'BracketRight' })).toBe(true)
+  }
+})
+
+test('the tab step leaves the code editor its fold keys on macOS', () => {
+  for (const commandId of ['layout.tab.next', 'layout.tab.previous']) {
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin')).toBe(false)
+    expect(shellTakesChordFrom(commandId, composer, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows')).toBe(true)
   }
 })
 

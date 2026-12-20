@@ -118,6 +118,7 @@ import {
   addNewAgentTab,
   addTerminalTab,
   convertNewAgentTabToTerminal,
+  focusAgentTab,
   focusOrAddAgentTab,
   focusOrAddFileTab,
   focusOrAddTerminalTab,
@@ -264,7 +265,7 @@ import {
   setExtensionsSurfaceHost,
   type ExtensionsSurfaceHostPorts,
 } from './globalSurface/extensions/extensionsSurfaceHost'
-import { isWorkspacePaneFocused, keepFocusOutOfClosedPane } from './pane/paneFocus'
+import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
@@ -4250,10 +4251,6 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
-        // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
-        // conversations tree) steps through that group, as it always did.
-        if (cycleFocusedControlTabScope(document.activeElement, commandId === 'workspace.switch.previous' ? -1 : 1))
-          return true
         // The same drawn order the number keys count (`numberedChats.ts`).
         const byId = new Map(railWorkspaces.map((workspace) => [workspace.id, workspace]))
         const drawnOrder = numberedChatIds(
@@ -4403,7 +4400,10 @@ export default function WorkspaceManager() {
       if (commandId === 'terminal.focus' && windowActiveWorkspaceId) {
         // A toggle: from a terminal the keyboard goes back to the chat's
         // composer, and from anywhere else to the chat's terminal.
-        if (isTerminalKeyTarget(document.activeElement)) return focusChatComposer(windowActiveWorkspaceId)
+        if (isTerminalKeyTarget(document.activeElement)) {
+          const workspaceId = windowActiveWorkspaceId
+          return focusChatComposer(workspaceId, (agentId) => focusAgentTab(workspaceId, agentId))
+        }
         const session = terminalSessions.find(
           (item) => item.kind === 'terminal' && item.workspaceId === windowActiveWorkspaceId && item.terminalId,
         )
@@ -4548,6 +4548,21 @@ export default function WorkspaceManager() {
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
       if (!shellTakesChordFrom(result.commandId, event.target, context.platform, event)) return
+      // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
+      // conversations tree) steps through that group, as it always did. The
+      // chat step's other keys, and every key inside the pane, step the chats.
+      if (
+        (result.commandId === 'workspace.switch.next' || result.commandId === 'workspace.switch.previous') &&
+        event.key === 'Tab' &&
+        event.ctrlKey &&
+        cycleFocusedControlTabScope(document.activeElement, result.commandId === 'workspace.switch.previous' ? -1 : 1, {
+          except: `[${WORKSPACE_PANE_DATA_ATTRIBUTE}]`,
+        })
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       if (runPersonCommand(result.commandId)) {
         event.preventDefault()
         event.stopPropagation()

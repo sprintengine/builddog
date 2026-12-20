@@ -777,3 +777,25 @@ test('the parsed bindings are rebuilt when the overrides change', () => {
   assert.equal(dispatcher.resolve(pressF9, { ...second, now: 10 }).kind, 'unmatched', 'the old binding is gone')
   assert.equal(dispatcher.resolve(pressF8, { ...second, now: 20 }).kind, 'matched', 'the new binding fires')
 })
+
+test('a key typed with AltGr off macOS is a character, not Primary+Alt', () => {
+  const context = {
+    activeScopes: ['global', 'workspace'] as const,
+    platform: 'windows' as const,
+    availability: { activeWorkspace: true },
+    moduleContext: {} as never,
+  }
+  const dispatcher = new RendererCommandDispatcher()
+  // Windows reports AltGr as Ctrl and Alt held together.
+  const altGr = (key: string, code: string) => ({
+    key,
+    code,
+    ctrlKey: true,
+    altKey: true,
+    getModifierState: (modifier: string) => modifier === 'AltGraph',
+  })
+  assert.equal(dispatcher.resolve(altGr('€', 'KeyE'), { ...context, now: 0 }).kind, 'unmatched')
+  assert.equal(dispatcher.resolve(altGr('~', 'BracketRight'), { ...context, now: 10 }).kind, 'unmatched')
+  const pressed = dispatcher.resolve({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true }, { ...context, now: 20 })
+  assert.equal(pressed.kind === 'matched' ? pressed.commandId : null, 'pane.maximise', 'Ctrl+Alt+E still maximises')
+})

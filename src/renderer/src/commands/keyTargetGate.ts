@@ -34,8 +34,17 @@ function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
   return element.closest('[data-chat-pane] [data-composer-field]') != null
 }
 
-/** The modifier state of the press, for the one gate that tells two chords apart. */
-type GatedPress = { shiftKey?: boolean }
+/** The parts of the press that the gates read to tell two chords apart. */
+type GatedPress = { shiftKey?: boolean; key?: string; code?: string }
+
+// A bracket key, read by its physical key as well, since Shift turns ] into }.
+function isBracketPress(press: GatedPress): boolean {
+  return (
+    press.code === 'BracketLeft' ||
+    press.code === 'BracketRight' ||
+    (press.key !== undefined && ['[', ']', '{', '}'].includes(press.key))
+  )
+}
 
 /**
  * Whether a shell command's chord is the shell's to take from where it was
@@ -56,9 +65,12 @@ type GatedPress = { shiftKey?: boolean }
  *   but never a terminal, where Ctrl+[ is Escape, nor the code editor, where
  *   they indent and outdent.
  * - `workspace.switch.next` and `.previous` (⌘⇧], ⌘⇧[ and Ctrl+Tab among
- *   them) reach every text field and the terminal, but not the code editor,
- *   whose Ctrl+Shift+[ and ] fold and unfold on Windows and Linux.
- * * - `chat.effort.raise` and `.lower` act from a chat's composer and from
+ *   them) reach every text field and the terminal. In the code editor off
+ *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
+ *   fold and unfold. Ctrl+Tab and the chat step's other keys still act there.
+ * - `layout.tab.next` and `.previous` (⌘⌥] and ⌘⌥[) leave the code editor
+ *   on macOS its own ⌘⌥[ and ], which fold and unfold.
+ * - `chat.effort.raise` and `.lower` act from a chat's composer and from
  *   anywhere that is not a text field, so that typing elsewhere keeps the keys.
  * - `chat.queued.sendNow` takes Ctrl+Enter from a chat's composer only on
  *   macOS. Elsewhere Ctrl+Enter is Primary+Enter, the composer's own key,
@@ -86,7 +98,9 @@ export function shellTakesChordFrom(
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
     return !isCodeSurfaceTarget(target)
   if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')
-    return !isCodeEditorTarget(target)
+    return platform === 'darwin' || !isCodeEditorTarget(target) || !isBracketPress(press)
+  if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous')
+    return platform !== 'darwin' || !isCodeEditorTarget(target)
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {
     if (isCodeSurfaceTarget(target)) return false

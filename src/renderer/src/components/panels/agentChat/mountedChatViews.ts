@@ -281,13 +281,17 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
 
 /**
  * Put the keyboard in the composer of a workspace's chat: the one most
- * recently mounted there, as the other chat commands pick it. Whether a view
- * took it.
+ * recently mounted there, as the other chat commands pick it. `showChat`
+ * brings the chat's own tab forward first, since a terminal can share the
+ * chat's tabset and cover it; the composer takes focus again once the tab has
+ * drawn. Whether a view took it.
  */
-export function focusChatComposer(workspaceId: string): boolean {
+export function focusChatComposer(workspaceId: string, showChat?: (agentId: string) => void): boolean {
   const view = [...mountedChatViews].reverse().find((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
   if (!view?.focusComposer) return false
+  if (view.agentId) showChat?.(view.agentId)
   view.focusComposer()
+  requestAnimationFrame(() => view.focusComposer?.())
   return true
 }
 
