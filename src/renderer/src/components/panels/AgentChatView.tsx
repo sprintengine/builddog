@@ -3792,6 +3792,7 @@ function ConversationChatBodyAt({
         quoteMemory: () => quoteMemoryRef.current(),
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
+        focusComposer: () => composerRef.current?.focus(),
         openSideQuestion: () => openSideQuestionRef.current(),
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
         ensureSession: () => ensureSessionRef.current(),

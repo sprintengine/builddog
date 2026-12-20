@@ -22,6 +22,8 @@ export type MountedChatView = {
   restartSession?: () => void
   /** Show the find bar and put the caret in it (`chat.find`). */
   openFind?: () => void
+  /** Put the keyboard in the composer (`terminal.focus`, pressed from a terminal). */
+  focusComposer?: () => void
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
   insertQuote?: (text: string) => void
   /**
@@ -231,6 +233,18 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
       const index = newChatComposers.indexOf(entry)
       if (index >= 0) newChatComposers.splice(index, 1)
     })
+}
+
+/**
+ * Put the keyboard in the composer of a workspace's chat: the one most
+ * recently mounted there, as the other chat commands pick it. Whether a view
+ * took it.
+ */
+export function focusChatComposer(workspaceId: string): boolean {
+  const view = [...mountedChatViews].reverse().find((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  if (!view?.focusComposer) return false
+  view.focusComposer()
+  return true
 }
 
 /** The mounted view of one chat, if this window draws it. */

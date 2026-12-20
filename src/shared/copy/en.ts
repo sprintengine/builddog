@@ -383,6 +383,8 @@ export const en = {
       findInTerminal: 'Find in terminal',
       jumpToPreviousPrompt: 'Jump to previous prompt',
       jumpToNextPrompt: 'Jump to next prompt',
+      nextTabFromATerminal: 'Next tab, from a terminal',
+      previousTabFromATerminal: 'Previous tab, from a terminal',
       stopActiveTerminal: 'Stop active terminal',
       showUsage: 'Show usage',
       showUsageLimits: 'Show usage limits',

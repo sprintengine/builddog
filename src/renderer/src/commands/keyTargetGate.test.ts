@@ -72,3 +72,21 @@ test('the find chord is taken inside a chat, and left to everything else', () =>
 test('any other command is left to the dispatcher', () => {
   expect(shellTakesChordFrom('chat.nextWaiting', monaco, 'darwin')).toBe(true)
 })
+
+test('back and forward reach the composer and the page, never an editor or a terminal', () => {
+  for (const commandId of ['workspace.history.back', 'workspace.history.forward']) {
+    expect(shellTakesChordFrom(commandId, composer, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, plain, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin')).toBe(false)
+    expect(shellTakesChordFrom(commandId, terminal, 'linux')).toBe(false)
+  }
+})
+
+test('the chat step reaches the composer and a terminal, but leaves the code editor its fold keys', () => {
+  for (const commandId of ['workspace.switch.next', 'workspace.switch.previous']) {
+    expect(shellTakesChordFrom(commandId, composer, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, terminal, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, plain, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows')).toBe(false)
+  }
+})

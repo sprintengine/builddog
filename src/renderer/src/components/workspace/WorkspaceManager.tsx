@@ -152,6 +152,7 @@ import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
+import { focusChatComposer } from '../panels/agentChat/mountedChatViews'
 import { layerChatAddress } from '../panels/agentChat/chatMemory'
 import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { followForgottenEnvironments } from '../../studio/environmentOwnedData'
@@ -195,6 +196,7 @@ import { startTerminalSessionRecovery } from '../../hooks/terminalSessionRecover
 import {
   TERMINAL_FOCUS_RETRY_DELAYS_MS,
   focusRequestWouldInterrupt,
+  focusTerminalWhenMounted,
   requestTerminalFocus,
 } from '../../utils/terminalFocusRequest'
 import { AppMenuButton, SidebarChrome } from './SidebarChrome'
@@ -4227,6 +4229,10 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
+        // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
+        // conversations tree) steps through that group, as it always did.
+        if (cycleFocusedControlTabScope(document.activeElement, commandId === 'workspace.switch.previous' ? -1 : 1))
+          return true
         // The same drawn order the number keys count (`numberedChats.ts`).
         const byId = new Map(railWorkspaces.map((workspace) => [workspace.id, workspace]))
         const drawnOrder = numberedChatIds(
@@ -4253,8 +4259,13 @@ export default function WorkspaceManager() {
         setActiveWorkspaceForWindow(workspaceWindowId, workspaceId)
         return true
       }
-      if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous') {
-        const step = commandId === 'layout.tab.previous' ? -1 : 1
+      if (
+        commandId === 'layout.tab.next' ||
+        commandId === 'layout.tab.previous' ||
+        commandId === 'terminal.tab.next' ||
+        commandId === 'terminal.tab.previous'
+      ) {
+        const step = commandId === 'layout.tab.previous' || commandId === 'terminal.tab.previous' ? -1 : 1
         if (cycleFocusedControlTabScope(document.activeElement, step)) return true
         if (!windowActiveWorkspaceId) return false
         return cycleActiveLayoutTab(windowActiveWorkspaceId, step)
@@ -4333,15 +4344,28 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'terminal.focus' && windowActiveWorkspaceId) {
+        // A toggle: from a terminal the keyboard goes back to the chat's
+        // composer, and from anywhere else to the chat's terminal.
+        if (isTerminalKeyTarget(document.activeElement)) return focusChatComposer(windowActiveWorkspaceId)
         const session = terminalSessions.find(
           (item) => item.kind === 'terminal' && item.workspaceId === windowActiveWorkspaceId && item.terminalId,
         )
-        if (!session?.terminalId) return false
-        return focusOrAddTerminalTab(
-          windowActiveWorkspaceId,
-          session.terminalId,
-          appCopy.workspace.workspaceManager.terminal,
+        if (!session?.terminalId) {
+          // No terminal yet: open one, as the new-terminal key does. A new
+          // terminal takes the keyboard as it mounts.
+          addNewTerminal()
+          return true
+        }
+        if (
+          !focusOrAddTerminalTab(
+            windowActiveWorkspaceId,
+            session.terminalId,
+            appCopy.workspace.workspaceManager.terminal,
+          )
         )
+          return false
+        focusTerminalWhenMounted({ workspaceId: windowActiveWorkspaceId, terminalId: session.terminalId })
+        return true
       }
       if (commandId === 'terminal.stop' && windowActiveWorkspaceId) {
         return stopActiveTerminal(windowActiveWorkspaceId, terminalSessions)

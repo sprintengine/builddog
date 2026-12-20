@@ -80,20 +80,39 @@ test('commandRegistry', async () => {
     'both commands raise the same overlay — they differ only in what a user can rebind',
   )
 
-  // Layout tabs use the physical Control key even on macOS, where Primary is
-  // Command and Command+Tab is reserved for switching applications. These
-  // commands also have to cross the editable-target guard because agent tabs
-  // are normally focused inside xterm, Monaco, or a composer.
+  // Layout tabs step on ⌘⌥] and ⌘⌥[. They also have to cross the
+  // editable-target guard, because agent tabs are normally focused inside
+  // xterm, Monaco, or a composer.
   const nextLayoutTab = getCommandDefinition('layout.tab.next')
   const previousLayoutTab = getCommandDefinition('layout.tab.previous')
-  assert.deepEqual(nextLayoutTab?.defaultKeybindings, ['ctrl+tab', 'shift+meta+]'])
-  assert.deepEqual(previousLayoutTab?.defaultKeybindings, ['ctrl+shift+tab', 'shift+meta+['])
+  assert.deepEqual(nextLayoutTab?.defaultKeybindings, ['primary+alt+]'])
+  assert.deepEqual(previousLayoutTab?.defaultKeybindings, ['primary+alt+['])
   assert.equal(nextLayoutTab?.allowInEditableTarget, true)
   assert.equal(previousLayoutTab?.allowInEditableTarget, true)
   assert.deepEqual(nextLayoutTab?.scopes, ['global'])
   assert.deepEqual(previousLayoutTab?.scopes, ['global'])
   assert.equal(nextLayoutTab?.availability, undefined)
   assert.equal(previousLayoutTab?.availability, undefined)
+
+  // The chats step on ⌘⇧] and ⌘⇧[ and on Ctrl+Tab, with the physical Control
+  // key on every platform because ⌘Tab is the system's app switcher. The
+  // older keys stay beside them.
+  assert.deepEqual(getCommandDefinition('workspace.switch.next')?.defaultKeybindings, [
+    'primary+shift+]',
+    'ctrl+tab',
+    'primary+`',
+    'alt+meta+arrowright',
+  ])
+  assert.deepEqual(getCommandDefinition('workspace.switch.previous')?.defaultKeybindings, [
+    'primary+shift+[',
+    'ctrl+shift+tab',
+    'primary+shift+`',
+    'alt+meta+arrowleft',
+  ])
+  // Inside a terminal on a Mac, ⌘⇧] and ⌘⇧[ step through the pane's tabs.
+  assert.deepEqual(getCommandDefinition('terminal.tab.next')?.defaultKeybindings, ['shift+meta+]'])
+  assert.deepEqual(getCommandDefinition('terminal.tab.previous')?.defaultKeybindings, ['shift+meta+['])
+  assert.deepEqual(getCommandDefinition('terminal.tab.next')?.scopes, ['terminal'])
 })
 
 test('the chat turn chords share the terminal prompt chords without a blocking conflict', () => {
@@ -124,9 +143,9 @@ test('send and start a new chat ships on Primary+Alt+Enter, free of conflicts', 
 test('the New chat chord and the waiting-chats chord ship free of conflicts on every platform', () => {
   const stay = getCommandDefinition('chat.new.launchInBackground')
   const waiting = getCommandDefinition('chat.nextWaiting')
-  assert.deepEqual(stay?.defaultKeybindings, ['primary+enter'])
+  assert.deepEqual(stay?.defaultKeybindings, ['primary+enter', 'primary+alt+enter'])
   assert.deepEqual(stay?.scopes, ['new-chat'], 'resolved by the composer, never by the window dispatcher')
-  assert.deepEqual(waiting?.defaultKeybindings, ['primary+shift+j'])
+  assert.deepEqual(waiting?.defaultKeybindings, ['primary+alt+j'])
   assert.deepEqual(waiting?.scopes, ['global'])
   assert.equal(waiting?.allowInEditableTarget, true, 'a person reaches for it from a composer')
   for (const command of [stay!, waiting!]) {
