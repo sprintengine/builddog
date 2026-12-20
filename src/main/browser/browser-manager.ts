@@ -88,7 +88,8 @@ const SERVER_PROBE_TIMEOUT_MS = 1_200
 // window (`browser:host-key`) so the app's own bindings — close tab, palette,
 // pane toggle, Files (Primary+Alt+F) and Git, the browser's own show-or-hide
 // (Primary+Shift+J), the pane's maximise (Primary+Alt+E), zoom — act, and the page never
-// sees them. Anything not in this table stays the page's (Cmd+P prints, Cmd+G
+// sees them. F6, which moves the keyboard between the app's areas, goes too,
+// with or without a modifier. Anything not in this table stays the page's (Cmd+P prints, Cmd+G
 // finds next).
 type Chord = { key: string; shift: boolean; alt: boolean }
 const HOST_FORWARDED_CHORDS: readonly Chord[] = [
@@ -787,6 +788,25 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         // would close a tab of the app's or reload the page under the agent.
         if (tab.agentInputDepth > 0) return
         humanTookOver(tab)
+        const toHost = () => {
+          event.preventDefault()
+          const hostKey: BrowserHostKey = {
+            key: input.key,
+            meta: input.meta,
+            ctrl: input.control,
+            alt: input.alt,
+            shift: input.shift,
+          }
+          if (!tab.host.isDestroyed()) tab.host.send('browser:host-key', { tabId: tab.tabId, key: hostKey })
+        }
+        // F6 moves the keyboard to the app's next or previous area, with or
+        // without Shift and Command or Control (`focus.area.next` and
+        // `.previous`), so it leaves the page for the app, which a key with no
+        // Command or Control otherwise never does.
+        if (input.key === 'F6' && !input.alt) {
+          toHost()
+          return
+        }
         const primary = process.platform === 'darwin' ? input.meta : input.control
         if (!primary) return
         const key = input.key.toLowerCase()
@@ -804,17 +824,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         const forwarded = HOST_FORWARDED_CHORDS.some(
           (chord) => chord.key === key && chord.shift === input.shift && chord.alt === input.alt,
         )
-        if (forwarded) {
-          event.preventDefault()
-          const hostKey: BrowserHostKey = {
-            key: input.key,
-            meta: input.meta,
-            ctrl: input.control,
-            alt: input.alt,
-            shift: input.shift,
-          }
-          if (!tab.host.isDestroyed()) tab.host.send('browser:host-key', { tabId: tab.tabId, key: hostKey })
-        }
+        if (forwarded) toHost()
       },
     )
 
