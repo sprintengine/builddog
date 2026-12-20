@@ -1,6 +1,7 @@
 // The workspace store selector WorkspaceManager renders from, and the
 // equality check that keeps it from re-rendering on fields it never reads.
 
+import { isSubagentRecord } from '../../../../../shared/agent-state'
 import type { Workspace } from '../../../../../shared/workspace'
 import { workspaceLastUserMessageAt } from '../../../utils/workspaceRecency'
 
@@ -52,6 +53,21 @@ export function workspaceManagerWorkspaceFieldsEqual(left: Workspace, right: Wor
     // the active list until something unrelated moved the projection.
     left.snoozedUntil === right.snoozedUntil
   )
+}
+
+/**
+ * The agent ids of every sub-agent, for a chat's status in the sidebar, which
+ * leaves a sub-agent's failure out. Read off the store and not the manager's
+ * projection, which keeps a workspace's old object when only its agents moved.
+ */
+export function selectSubagentIds(workspaces: Workspace[]): string[] {
+  const ids: string[] = []
+  for (const workspace of workspaces) {
+    for (const [agentId, agent] of Object.entries(workspace.agents ?? {})) {
+      if (isSubagentRecord(agent)) ids.push(agentId)
+    }
+  }
+  return ids
 }
 
 export function selectWorkspaceManagerWorkspaces(workspaces: Workspace[]): Workspace[] {

@@ -200,15 +200,30 @@ export function workspaceIsWorking(
   )
 }
 
-/** The row's existing status vocabulary, including when a terminal shares it. */
+const NO_SUBAGENT_IDS: ReadonlySet<string> = new Set()
+
+/**
+ * The row's existing status vocabulary, including when a terminal shares it.
+ *
+ * Working outranks failed. While anything in the chat is still running, the
+ * chat has not failed, and a red mark over a running chat read as the app
+ * being broken. The failure shows once the work stops.
+ *
+ * A sub-agent's failure is left out. It is reported to the agent that started
+ * it, which handles it, and it shows on the sub-agent's own line. Without this,
+ * one failed reviewer marked its whole chat failed for good, while the chat's
+ * own agent was working or had already moved on.
+ */
 export function combinedAgentActivity(
   terminal: Activity,
   conversations: readonly ConversationSessionSummary[],
+  subagentIds: ReadonlySet<string> = NO_SUBAGENT_IDS,
 ): Activity {
-  const rank: Record<Activity, number> = { idle: 0, working: 1, failed: 2, 'needs-input': 3 }
+  const rank: Record<Activity, number> = { idle: 0, failed: 1, working: 2, 'needs-input': 3 }
   let result = terminal
   for (const summary of conversations) {
     const next = conversationPhaseActivity(conversationSummaryPhase(summary))
+    if (next === 'failed' && subagentIds.has(summary.agentId)) continue
     if (rank[next] > rank[result]) result = next
   }
   return result

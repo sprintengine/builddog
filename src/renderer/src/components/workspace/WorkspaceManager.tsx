@@ -350,7 +350,7 @@ import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cli
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
-import { selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
+import { selectSubagentIds, selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
 import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/terminalPaneVisibility'
@@ -2663,6 +2663,9 @@ export default function WorkspaceManager() {
   // Rebuilt whenever a terminal or a chat moves anywhere, but handed on as the
   // previous object while no workspace's answer changed: the sidebar and its
   // settle sweep are keyed on it.
+  // A sub-agent's failure does not mark its chat failed (`combinedAgentActivity`).
+  const subagentIdList = useWorkspaceStore(useShallow((s) => selectSubagentIds(s.workspaces)))
+  const subagentIds = useMemo(() => new Set(subagentIdList), [subagentIdList])
   const activityByWorkspaceIdRef = useRef<Record<string, WorkspaceActivity> | null>(null)
   const activityByWorkspaceId = useMemo(() => {
     const map: Record<string, WorkspaceActivity> = {}
@@ -2670,12 +2673,13 @@ export default function WorkspaceManager() {
       map[workspace.id] = combinedAgentActivity(
         getWorkspaceActivity(workspace, terminalSessions),
         conversationSessionsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATION_SESSIONS,
+        subagentIds,
       )
     }
     const stable = stableRecord(map, activityByWorkspaceIdRef.current)
     activityByWorkspaceIdRef.current = stable
     return stable
-  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId])
+  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId, subagentIds])
 
   // Workspaces whose agents are resident (live PTY) right now, so the sidebar can
   // bold them as "hot" — instant to switch into, versus suspended/exited rows that
