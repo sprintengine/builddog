@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 import type * as Monaco from 'monaco-editor'
 
-import { revealShownFor } from '../hooks/useAgentEditorReveal'
+import type { EditorRevealDiffTarget } from '../../../shared/editor-reveal'
+import { performEditorReveal, revealShownFor } from '../hooks/useAgentEditorReveal'
+import { openGitDiff } from './openGitDiff'
 import {
   isOwnerTyping,
   OWNER_TYPING_WINDOW_MS,
@@ -14,6 +16,8 @@ import {
   takeEditorLanding,
   trackWindowKeystrokes,
 } from './agentEditorReveal'
+
+vi.mock('./openGitDiff', () => ({ openGitDiff: vi.fn() }))
 
 type Listener = () => void
 
@@ -148,4 +152,27 @@ test('a key just pressed in any text field of the window counts as typing, not o
   assert.equal(isOwnerTyping('ws-terminal', Date.now(), button), false)
   assert.equal(isOwnerTyping('ws-terminal', Date.now() + OWNER_TYPING_WINDOW_MS + 1, terminalInput), false)
   stop()
+})
+
+test('a diff reveal that names files but no step opens on the whole branch, and a named step is kept', async () => {
+  const diff: EditorRevealDiffTarget = {
+    repoRoot: '/Users/dev/app',
+    scope: null,
+    step: null,
+    changelistId: null,
+    paths: ['src/a.ts'],
+    totalChangedFiles: 1,
+    focusPath: '/Users/dev/app/src/a.ts',
+    focusKind: null,
+    focusRange: null,
+    focusSide: 'modified',
+  }
+  const opened = vi.mocked(openGitDiff)
+  opened.mockClear()
+  await performEditorReveal({ requestId: 'r1', workspaceId: 'ws', files: [], diff }, 'background')
+  assert.deepEqual(opened.mock.calls[0][0].reveal?.step, { kind: 'span' })
+
+  const step = { kind: 'commit' as const, hash: 'abc1234' }
+  await performEditorReveal({ requestId: 'r2', workspaceId: 'ws', files: [], diff: { ...diff, step } }, 'background')
+  assert.deepEqual(opened.mock.calls[1][0].reveal?.step, step)
 })
