@@ -140,6 +140,15 @@ function normalizeDiffReveal(input: unknown): DiffReveal | null {
   if (step) reveal.step = step
   if (raw.range && typeof raw.range === 'object' && typeof raw.range.startLine === 'number') reveal.range = raw.range
   if (raw.side === 'modified' || raw.side === 'original') reveal.side = raw.side
+  const chat = raw.chat as Partial<NonNullable<DiffReveal['chat']>> | undefined
+  if (
+    chat &&
+    typeof chat.agentId === 'string' &&
+    chat.agentId &&
+    typeof chat.workspaceRoot === 'string' &&
+    chat.workspaceRoot
+  )
+    reveal.chat = { agentId: chat.agentId, workspaceRoot: chat.workspaceRoot }
   return reveal
 }
 

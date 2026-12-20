@@ -1,52 +1,74 @@
 import { useMemo } from 'react'
 
 import { conversationWorkingRoot, isSubagentRecord } from '../../../../shared/agent-state'
-import { useWorkspaceStore } from '../../store/workspaceStore'
-import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
-import { conversationTransportOfKey } from '../panels/agentChat/environmentChat'
+import type { ConversationDiffResult, ConversationTurnDiffResult } from '../../../../shared/conversation-runtime'
+import { copy } from '../../../../shared/copy'
 import type { Workspace } from '../../../../shared/workspace'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { conversationTransportOfKey } from '../panels/agentChat/environmentChat'
 import type { TurnCheckpointReader } from './turnScopes'
 
+/** A chat as its checkpoints are keyed: the agent, and the folder that it works in. */
+export type TurnChat = { agentId: string; workspaceRoot: string }
+
 /**
- * The turns of the chat whose pane shows this diff, read through the chat's
- * own transport as its changes card reads them. The chat is the workspace's
- * one conversation that is not a sub-agent. With several, it is the one that
- * last worked there, and with none of them that, there is no reader. There is
- * none either when the pane's chat is not one that the app runs (a terminal
- * agent has no checkpoints), or when the diff is of another repository than
- * the chat's own checkout, whose turns would name files that are not there.
+ * The turns of a chat, for a diff of `repoRoot`, read through the chat's own
+ * transport as its changes card reads them.
+ *
+ * A turn's changes card names its chat (`named`), and that chat is read as it
+ * is. A plain Diff tab names none, so the diff looks for the workspace's chat
+ * itself (`turnChatOf`). That chat is offered only when the git top level of
+ * its folder is the repository that the diff reads. Its turns would otherwise
+ * name files that are not there. Until that is known, its reads wait, and a
+ * chat in another repository answers that it has no turns.
  */
-export function useChatTurnReader(workspaceId: string, repoRoot: string): TurnCheckpointReader | null {
+export function useChatTurnReader(
+  workspaceId: string,
+  repoRoot: string,
+  named: TurnChat | null,
+): TurnCheckpointReader | null {
+  const told = named ? JSON.stringify([named.workspaceRoot, named.agentId, true]) : null
   // A string, so the store's every change does not build a new reader.
-  const chat = useWorkspaceStore((s) => {
+  const found = useWorkspaceStore((s) => {
+    if (told) return null
     const workspace = s.workspaces.find((each) => each.id === workspaceId)
-    const found = workspace ? turnChatOf(workspace, repoRoot) : null
-    return found ? JSON.stringify([found.root, found.agentId]) : null
+    const chat = workspace ? turnChatOf(workspace) : null
+    return chat ? JSON.stringify([chat.workspaceRoot, chat.agentId, false]) : null
   })
+  const chat = told ?? found
   return useMemo(() => {
     if (!chat) return null
-    const [workspaceRoot, agentId] = JSON.parse(chat) as [string, string]
+    const [workspaceRoot, agentId, isNamed] = JSON.parse(chat) as [string, string, boolean]
     const key = { workspaceRoot, workspaceId, agentId }
     const transport = conversationTransportOfKey(key)
+    const inRepository = isNamed
+      ? Promise.resolve(true)
+      : transport.services.files
+          .repoRoot(workspaceRoot)
+          .then((top) => top === repoRoot)
+          .catch(() => false)
+    const refused = { ok: false as const, message: copy.auxWindows.turnScopes.chatIsInAnotherRepository }
     return {
-      conversation: (path) => transport.conversationDiff({ key, ...(path === undefined ? {} : { path }) }),
-      turn: (turnSeq, path) => transport.turnDiff({ key, turnSeq, ...(path === undefined ? {} : { path }) }),
+      conversation: async (path): Promise<ConversationDiffResult> =>
+        (await inRepository) ? transport.conversationDiff({ key, ...(path === undefined ? {} : { path }) }) : refused,
+      turn: async (turnSeq, path): Promise<ConversationTurnDiffResult> =>
+        (await inRepository) ? transport.turnDiff({ key, turnSeq, ...(path === undefined ? {} : { path }) }) : refused,
     }
-  }, [chat, workspaceId])
+  }, [chat, workspaceId, repoRoot])
 }
 
-/** The chat whose turns a diff of `repoRoot` in this workspace offers, and the folder that it works in. */
-export function turnChatOf(
-  workspace: Pick<Workspace, 'agents' | 'folderPath' | 'worktree' | 'lastActiveAgentId'>,
-  repoRoot: string,
-): { root: string; agentId: string } | null {
+/**
+ * The workspace's chat, for a diff that names none: its one conversation that
+ * is not a sub-agent, or with several, the one that last worked there. None
+ * when that is not known.
+ */
+export function turnChatOf(workspace: Pick<Workspace, 'agents' | 'folderPath' | 'lastActiveAgentId'>): TurnChat | null {
   const chats = Object.entries(workspace.agents)
     .filter(([, agent]) => agent.conversation && !isSubagentRecord(agent))
     .map(([agentId]) => agentId)
   const last = workspace.lastActiveAgentId
   const agentId = chats.length === 1 ? chats[0]! : last && chats.includes(last) ? last : null
   if (!agentId) return null
-  const checkout = resolveWorkspaceWorktree(workspace)?.gitRoot ?? workspace.folderPath
-  const root = conversationWorkingRoot(workspace.agents[agentId], workspace.folderPath)
-  return root && checkout === repoRoot ? { root, agentId } : null
+  const workspaceRoot = conversationWorkingRoot(workspace.agents[agentId], workspace.folderPath)
+  return workspaceRoot ? { agentId, workspaceRoot } : null
 }

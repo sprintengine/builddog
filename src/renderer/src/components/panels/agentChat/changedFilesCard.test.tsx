@@ -140,7 +140,12 @@ test('a small change set shows its tree at once, and its files open in the app d
   type DiffRequest = {
     focusPath: string
     repoRoot: string
-    reveal: { key: string; paths?: string[]; step?: { kind: string; turnSeq?: number } }
+    reveal: {
+      key: string
+      paths?: string[]
+      step?: { kind: string; turnSeq?: number }
+      chat?: { agentId: string; workspaceRoot: string }
+    }
   }
   const opened: DiffRequest[] = []
   const turnDiffs: unknown[] = []
@@ -249,6 +254,8 @@ test('a small change set shows its tree at once, and its files open in the app d
     expect(opened[0].repoRoot).toBe('/workspace')
     expect(opened[0].reveal.paths).toBeUndefined()
     expect(opened[0].reveal.step).toEqual({ kind: 'turn', turnSeq: 2 })
+    // It names its chat, so the viewer offers this chat's turns and no other's.
+    expect(opened[0].reveal.chat).toEqual({ agentId: 'agent', workspaceRoot: '/workspace/app' })
     expect(new Set(opened.map((input) => input.reveal.key)).size).toBe(4)
   } finally {
     useWorkspaceStore.setState({ openPaneTab })

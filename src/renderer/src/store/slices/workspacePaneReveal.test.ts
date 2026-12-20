@@ -35,6 +35,22 @@ test('the pane keeps an agent reveal and its changelist through normalization', 
   assert.deepEqual(pane?.tabs[0].diff, diffTab.diff)
 })
 
+test('a turn card’s reveal keeps the chat that it names, as a pop-out window normalizes it too', () => {
+  const chat = { agentId: 'agent-7', workspaceRoot: '/Users/dev/repo/packages/web' }
+  const turnTab = {
+    ...diffTab,
+    diff: { ...diffTab.diff, reveal: { key: 'turn-changes:12:1', step: { kind: 'turn' as const, turnSeq: 12 }, chat } },
+  }
+  const pane = normalizeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [turnTab] })
+  assert.deepEqual(pane?.tabs[0].diff?.reveal, turnTab.diff.reveal)
+  const broken = {
+    ...turnTab,
+    diff: { ...turnTab.diff, reveal: { ...turnTab.diff.reveal, chat: { agentId: 'agent-7' } } },
+  }
+  const dropped = normalizeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [broken] })
+  assert.equal(dropped?.tabs[0].diff?.reveal?.chat, undefined)
+})
+
 test('a restart restores the Diff tab but not the reveal', () => {
   const persisted = partializeWorkspacePaneState({ open: true, activeTabId: 'tab-diff', tabs: [diffTab] })
   const { reveal: _reveal, ...withoutReveal } = diffTab.diff

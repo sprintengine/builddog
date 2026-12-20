@@ -1,5 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { ConversationCheckpointFile, ConversationTurnDiffResult } from '../../../../../shared/conversation-runtime'
+import type {
+  ConversationCheckpointFile,
+  ConversationKey,
+  ConversationTurnDiffResult,
+} from '../../../../../shared/conversation-runtime'
 import {
   CollapseAllGlyph,
   ExpandAllGlyph,
@@ -445,20 +449,25 @@ let turnDiffReveals = 0
  */
 async function openTurnInDiffViewer(
   files: ChatFileSource,
-  context: Pick<ConversationLinkContext, 'workspaceId' | 'workspaceRoot'>,
+  key: ConversationKey,
   turnSeq: number,
   focus: string,
 ): Promise<void> {
   try {
-    const repoRoot = (await files.repoRoot(context.workspaceRoot).catch(() => null)) || context.workspaceRoot
+    const repoRoot = (await files.repoRoot(key.workspaceRoot).catch(() => null)) || key.workspaceRoot
     openGitDiff({
-      workspaceId: context.workspaceId,
+      workspaceId: key.workspaceId,
       repoRoot,
       focusPath: joinTreePath(repoRoot, focus),
       scope: 'unstaged',
       // On the turn itself, read from its checkpoints, so that its files are
-      // there whether or not they have been committed since.
-      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, step: { kind: 'turn', turnSeq } },
+      // there whether or not they have been committed since. The chat is named,
+      // so the filter offers this chat's turns and not another's.
+      reveal: {
+        key: `turn-changes:${turnSeq}:${++turnDiffReveals}`,
+        step: { kind: 'turn', turnSeq },
+        chat: { agentId: key.agentId, workspaceRoot: key.workspaceRoot },
+      },
     })
   } catch (failure) {
     showToast({
@@ -516,10 +525,9 @@ export function ChangedFilesCard({
   // Opens in the app's diff viewer, which reads this machine's working tree —
   // so, like the file itself, only for a conversation on this machine. One on
   // another machine keeps the inline preview below instead.
-  const openDiff =
-    localKey && context
-      ? (path: string) => void openTurnInDiffViewer(transport.services.files, context, turnSeq, path)
-      : undefined
+  const openDiff = localKey
+    ? (path: string) => void openTurnInDiffViewer(transport.services.files, localKey, turnSeq, path)
+    : undefined
   const openFile =
     localKey && context ? (path: string) => void openChangedFile(transport.services.files, context, path) : undefined
   async function openTurnDiff() {

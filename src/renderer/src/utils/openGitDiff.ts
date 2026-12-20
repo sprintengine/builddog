@@ -24,8 +24,9 @@ export type OpenGitDiffInput = {
   changelistId?: string
   /**
    * An agent's reveal (editor.open_diff) or a turn's changes card: the files
-   * to narrow to, the branch step or the chat's turn, and the lines to land on. `takeFocus: false` never takes the keyboard
-   * or raises the window; `background` only writes the tab, opening no window.
+   * to narrow to, the branch step or the chat's turn, and the lines to land
+   * on. `takeFocus: false` never takes the keyboard or raises the window;
+   * `background` only writes the tab, opening no window.
    */
   reveal?: {
     key: string
@@ -33,6 +34,8 @@ export type OpenGitDiffInput = {
     step?: DiffScopeSelection
     range?: EditorRange
     side?: 'modified' | 'original'
+    /** The chat whose turns the filter offers, as a turn's changes card names it. */
+    chat?: { agentId: string; workspaceRoot: string }
   }
   takeFocus?: boolean
   background?: boolean

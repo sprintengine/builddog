@@ -636,6 +636,12 @@ export type WorkspacePaneTab = {
       side?: 'modified' | 'original'
       /** In a repository other than the chat's own checkout, which a paired tab cannot read yet. */
       elsewhere?: boolean
+      /**
+       * The chat whose turns the filter offers: a turn's changes card names
+       * its own chat, as its checkpoints are keyed. Absent, the diff looks for
+       * the workspace's chat itself.
+       */
+      chat?: { agentId: string; workspaceRoot: string }
     }
     /**
      * Diff tours. `tour` is the tour the viewer has open and whether it was
