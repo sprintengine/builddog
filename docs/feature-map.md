@@ -148,7 +148,10 @@ over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and
 machine in `src/renderer/src/studio/environmentDiscovery.ts`. It opens whole in its first frame from what each machine
 answered last time (its listed machines, projects, checkouts, CLIs, models and Worktree switches), kept for the window
 and in its storage by `src/renderer/src/components/workspace/agentComposer/newChatMachineCache.ts`, and asks each
-machine again in the background; the launch in
+machine again in the background. The phone's New chat does the same for its desktop's CLIs, the place's folder, hue
+and checkout, and the Worktree switch (`mobile/src/storage/newChatPlaces.ts` over
+`mobile/src/features/conversations/newChatPlaceLogic.ts`; tests:
+`mobile/src/features/conversations/newChatPlaceLogic.regression.test.js`); the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
 Its project and machine chips are sliding menus: the project chip in
