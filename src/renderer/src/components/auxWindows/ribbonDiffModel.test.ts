@@ -6,12 +6,14 @@ import {
   type LineChangeLike,
   type LineMeasure,
   mapScroll,
+  overviewMarks,
   RIBBON_CLASSES,
   ribbonPath,
   type ScrollablePane,
   scrollAnchors,
   sideDecorations,
   syncScroll,
+  unchangedFolds,
   unchangedLineAnchors,
   visibleGaps,
   visibleRibbons,
@@ -192,6 +194,50 @@ describe('visibleGaps', () => {
     const wrapped = blockEdges(blocks, measured([20, 60, 20, 20, 20, 20, 20]), even)
     const gaps = visibleGaps(blocks, wrapped, { original: 10, modified: 0 }, 400)
     expect(gaps.filter((gap) => gap.side === 'original').map((gap) => gap.y)).toEqual([70])
+  })
+})
+
+describe('overviewMarks', () => {
+  it('marks added lines in place, removed lines where they would go, and a change in both colours', () => {
+    const blocks = blocksFromLineChanges([change(2, 0, 3, 4), change(6, 7, 8, 0), change(9, 9, 10, 11)])
+    expect(overviewMarks(blocks, 20)).toEqual([
+      { first: 3, last: 4, kind: 'added', lane: 'full' },
+      { first: 8, last: 8, kind: 'removed', lane: 'full' },
+      { first: 10, last: 11, kind: 'removed', lane: 'left' },
+      { first: 10, last: 11, kind: 'added', lane: 'right' },
+    ])
+  })
+
+  it('puts a removal at the top of the file on line 1', () => {
+    expect(overviewMarks(blocksFromLineChanges([change(1, 2, 0, 0)]), 20)).toEqual([
+      { first: 1, last: 1, kind: 'removed', lane: 'full' },
+    ])
+  })
+})
+
+describe('unchangedFolds', () => {
+  it('folds the unchanged runs on both sides alike, with context next to each change', () => {
+    // Original line 20 became modified lines 20 to 24; 60 original lines.
+    const folds = unchangedFolds(blocksFromLineChanges([change(20, 20, 20, 24)]), 60)
+    expect(folds).toEqual([
+      // From the top of the file to three lines above the change.
+      { original: { start: 1, end: 17 }, modified: { start: 1, end: 17 } },
+      // From three lines below the change to the end of the file, four lines further down on the modified side.
+      { original: { start: 24, end: 61 }, modified: { start: 28, end: 65 } },
+    ])
+    for (const fold of folds) {
+      expect(fold.original.end - fold.original.start).toBe(fold.modified.end - fold.modified.start)
+    }
+  })
+
+  it('keeps context on both ends of a run between two changes, and leaves a short run in view', () => {
+    const blocks = blocksFromLineChanges([change(5, 5, 5, 5), change(20, 20, 20, 20), change(27, 27, 27, 27)])
+    // 6 to 19 folds to 9 to 16; 21 to 26 is too short once its context is kept.
+    expect(unchangedFolds(blocks, 27)).toEqual([{ original: { start: 9, end: 17 }, modified: { start: 9, end: 17 } }])
+  })
+
+  it('folds nothing in a file with no changes', () => {
+    expect(unchangedFolds([], 500)).toEqual([])
   })
 })
 

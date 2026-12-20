@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type * as Monaco from 'monaco-editor'
+import type { DiffEditorHandle } from '../diffEditorHandle'
 
 import type { LiveTourStep } from '../../../../../shared/tours/tour-types'
 import { mapRangeAcross, stepEditorSide } from './tourModel'
@@ -20,9 +21,9 @@ import { mapRangeAcross, stepEditorSide } from './tourModel'
 //   and nowhere else; the diff's own red and green stay the diff's.
 // - **The callout.** A view zone after the step's last line, filled by a React
 //   portal and resized to its content, so it pushes the code down and never
-//   covers it. In side-by-side view Monaco's diff widget pads the other side by
-//   the same height on its own (it re-aligns on every view-zone change), so the
-//   two sides stay line-for-line without a spacer of ours.
+//   covers it. Side by side, the other side gets no spacer: the ribbon editor
+//   keeps each side's own lines, and its scroll mapping anchors every
+//   unchanged line, so the lines after the callout stay level.
 // - **Dim.** Every line outside the step, on both sides, takes an inline class
 //   whose opacity is `--tour-dim`: a registered custom property animated on
 //   the host, so the dim eases in rather than snapping.
@@ -33,7 +34,7 @@ import { mapRangeAcross, stepEditorSide } from './tourModel'
 // scrolls, then the highlight and callout fade in as the dim settles. Reduced
 // motion jumps.
 
-type DiffEditor = Monaco.editor.IStandaloneDiffEditor
+type DiffEditor = DiffEditorHandle
 type MonacoApi = typeof Monaco
 
 /** A best first guess at the callout's height, used until it has been measured. */

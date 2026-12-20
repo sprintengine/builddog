@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type * as Monaco from 'monaco-editor'
+import type { DiffEditorHandle } from '../diffEditorHandle'
 
 import type { LiveTourStep, TourAsk } from '../../../../../shared/tours/tour-types'
 import { tourStepLocation } from '../../../../../shared/tours/tour-ask'
@@ -170,7 +171,7 @@ export type TourPlayerInput = {
   contentState: 'loading' | 'error' | 'binary' | 'too-large' | 'ready'
   /** The last diff Monaco drew, and for which item (`kind:path`). */
   diffState: DiffState
-  editor: Monaco.editor.IStandaloneDiffEditor | null
+  editor: DiffEditorHandle | null
   monaco: typeof Monaco | null
   host: HTMLElement | null
   /** Whether this viewer is on screen: the pane's Diff tab is the one showing. */
@@ -589,6 +590,8 @@ export function useTourPlayer({
     active,
     offerChip,
     optionOverrides,
+    /** The view that the step on screen must be played in, or null for the person's own. */
+    layout,
     swapping: active && swapping,
     strip,
     stepList,

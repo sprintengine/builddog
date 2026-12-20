@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type * as Monaco from 'monaco-editor'
+import type { DiffEditorHandle } from './diffEditorHandle'
 
 import { GhostButton, Input } from '../ui'
 import { OVERLAY_SURFACE_CLASS } from '../ui/tokens'
@@ -80,7 +81,7 @@ export function DiffChatToolbar({
   onSend,
   focusRequest,
 }: {
-  diffEditor: Monaco.editor.IStandaloneDiffEditor | null
+  diffEditor: DiffEditorHandle | null
   /** The file on screen, relative to the repository; null with none. */
   path: string | null
   onSend: DiffChatSend

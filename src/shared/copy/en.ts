@@ -287,6 +287,10 @@ export const en = {
         stepOf: (step: number, count: number) => `Step ${step} of ${count}`,
       },
     },
+    // src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx
+    ribbonDiffEditor: {
+      unchangedLines: (count: number) => (count === 1 ? '⋯ 1 unchanged line' : `⋯ ${count} unchanged lines`),
+    },
     // src/renderer/src/components/auxWindows/diffToolbarModel.ts
     diffToolbarModel: {
       newFile: 'New file',
