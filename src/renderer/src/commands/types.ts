@@ -29,8 +29,11 @@ export type CommandAvailability =
   | 'activeWorkspace'
   // A record on this computer stands for the chat in front: it is not another
   // machine's chat held by its address. What needs that record (its local
-  // folder, a terminal of this computer, its title) is offered only then.
+  // folder, its title) is offered only then.
   | 'activeRecord'
+  // The chat in front can open a terminal on the machine it runs on: this
+  // computer's, or a paired desktop's through its own server (`paneReachOf`).
+  | 'chatTerminal'
   | 'activeFile'
   // The Git tab is showing in the active workspace's pane, so its
   // panel-command handlers (refresh/fetch/commit) can receive and act on a
