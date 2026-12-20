@@ -93,6 +93,7 @@ type Commanded = { sessionId: string; commandId?: string; commandFingerprint?: s
  * The runtime's command receipts, as it keeps them: a session command's id is
  * answered with its first result for every repeat (a request resent after a
  * dropped connection), and the same id for a different command is refused.
+ * A refusal as busy ran nothing and keeps nothing, so a repeat runs again.
  * The stubs stand in for the IPC, whose runtime never sees an id, so they are
  * called once per command and without its id or fingerprint, as over IPC.
  */
@@ -116,6 +117,12 @@ function receiptsKeeper() {
       }
       const result = carry(rest)
       kept.set(key, { fingerprint: commandFingerprint, result })
+      void result.then(
+        (answer: { ok?: boolean; code?: string } | undefined) => {
+          if (answer?.ok === false && answer.code === 'busy' && kept.get(key)?.result === result) kept.delete(key)
+        },
+        () => undefined,
+      )
       return result
     },
     receipt: async (sessionId: string, commandId: string) =>
