@@ -81,5 +81,6 @@ export function useEditDiffSource(request: string): DiffSource {
     failure: read.loaded && 'failure' in read.loaded ? read.loaded.failure : null,
     revision: read.revision,
     sides: { base: copy.auxWindows.editDiffSource.before, current: copy.auxWindows.editDiffSource.after },
+    ...(input ? { title: copy.auxWindows.editDiffSource.title(input.path.split(/[\\/]/u).pop() || input.path) } : {}),
   })
 }

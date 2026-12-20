@@ -223,10 +223,15 @@ function sameDiffContent(a: DiffContent, b: DiffContent): boolean {
 }
 
 // One file's diff as the viewer draws it: the source's two sides, in the
-// language that the file's name says. An image is never read as text.
+// language that the file's name says. A picture is never read as text, but an
+// SVG file is text, so its two sides are read and shown.
+function isPictureFile(path: string): boolean {
+  return isImageFile(path) && !/\.svg$/iu.test(path)
+}
+
 async function loadDiffContent(read: DiffSource['read'], item: DiffFileItem): Promise<DiffContent> {
   const language = detectLanguage(item.relativePath)
-  if (isImageFile(item.path) || isImageFile(item.relativePath)) {
+  if (isPictureFile(item.path) || isPictureFile(item.relativePath)) {
     return { state: 'binary' }
   }
   const sides = await read(item)
@@ -1554,7 +1559,8 @@ export function DiffSourceViewer({
   // window.
   const relativePath = currentItem?.relativePath ?? null
   const fileName = relativePath ? (relativePath.split('/').filter(Boolean).pop() ?? relativePath) : null
-  const windowTitle = fileName ? appCopy.auxWindows.diffViewer.commitFile(fileName) : appCopy.auxWindows.diffViewer.diff
+  const windowTitle =
+    source.title ?? (fileName ? appCopy.auxWindows.diffViewer.commitFile(fileName) : appCopy.auxWindows.diffViewer.diff)
   useEffect(() => {
     if (variant !== 'window') return
     document.title = windowTitle

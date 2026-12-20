@@ -29,13 +29,15 @@ export type StaticDiffSourceInput = {
   revision: number
   /** The names of the two sides. */
   sides: { base: string; current: string }
+  /** The window's name. */
+  title?: string
   accept?: { left: DiffAcceptAction; right: DiffAcceptAction }
 }
 
 const NO_FILES: DiffFileItem[] = []
 
 export function useStaticDiffSource(input: StaticDiffSourceInput): DiffSource {
-  const { root, files, failure, revision, accept } = input
+  const { root, files, failure, revision, title, accept } = input
   const { base, current } = input.sides
   const byPath = useMemo(() => new Map((files ?? []).map((file) => [`${root}/${file.path}`, file])), [files, root])
   const items = useMemo<DiffFileItem[]>(
@@ -68,6 +70,7 @@ export function useStaticDiffSource(input: StaticDiffSourceInput): DiffSource {
     revision,
     read,
     sides,
+    ...(title ? { title } : {}),
     ...(accept ? { accept } : {}),
   }
 }

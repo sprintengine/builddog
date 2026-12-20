@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { AgentSyncSettle } from '../../../../../packages/studio-protocol/src/public'
+import type { AgentSyncSettle, AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
+import { agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
 import { usePairedMachineName } from '../../hooks/useMachineIdentity'
-import { holdAgentSync } from '../../studio/agentSync'
+import { holdAgentSync, type AgentSyncHold } from '../../studio/agentSync'
 import { holdEnvironmentStudio } from '../../studio/environmentStudio'
 import type { DiffSource } from './diffSource'
 import { parseSetupCompareRequest, type SetupCompareRequest } from './openSetupCompareWindow'
@@ -16,7 +17,7 @@ import { useStaticDiffSource, type StaticDiffFile } from './staticDiffSource'
 // machine's are the right side. Where that machine takes the person's answer,
 // Accept Left keeps its own setup and Accept Right takes the other machine's,
 // which are the two answers that the toast and Settings give
-// (`agentSync.settle`). After an answer both sides are read again.
+// (`agentSync.settle`).
 
 type Loaded = { files: StaticDiffFile[]; canSettle: boolean } | { failure: string }
 
@@ -44,12 +45,18 @@ async function readCompare(request: SetupCompareRequest): Promise<Loaded> {
   }
 }
 
-async function settle(request: SetupCompareRequest, keep: AgentSyncSettle['keep']): Promise<void> {
-  const sync = holdAgentSync(request.target)
-  try {
-    await sync.settle({ item: request.item, machineName: request.machineName, keep })
-  } finally {
-    sync.release()
+/**
+ * What sync on that machine says of the pair: whether the setup still waits on
+ * the person with the other machine, and a key that moves whenever either
+ * machine's setup may have changed.
+ */
+function pairOf(state: AgentSyncState, request: SetupCompareRequest): { waits: boolean; key: string } {
+  const item = state.items.find((each) => each.item === request.item)
+  const peer = item?.peers.find((each) => each.machineName === request.machineName)
+  return {
+    waits: Boolean(state.enabled && item && !item.tooLarge && peer?.waiting),
+    // An answer alone changes neither setup, so `waiting` is left out of it.
+    key: JSON.stringify([state.enabled, item?.version ?? null, item?.tooLarge ?? false, peer?.same, peer?.newer]),
   }
 }
 
@@ -57,13 +64,56 @@ async function settle(request: SetupCompareRequest, keep: AgentSyncSettle['keep'
  * The diff source of a setup compare, from the window's request. `nonce` moves
  * each time Compare is pressed again while the window is open, and both sides
  * are then read again.
+ *
+ * Sync on that machine is followed while the window is open. The answers are
+ * offered only while the setup still waits on the person, so an answer takes
+ * them away at once. Both sides are read again whenever sync says that the
+ * pair moved: when this machine takes the other's setup, and when the other
+ * machine takes this one's, which it does the next time that it asks.
  */
 export function useSetupCompareSource(request: string, nonce: number): DiffSource {
   const input = useMemo(() => parseSetupCompareRequest(request), [request])
   // The name that the owner gave the other machine in Settings, else its own.
   const machine = usePairedMachineName(input?.machineName ?? null, input?.machineName ?? '')
-  const [answered, setAnswered] = useState(0)
+  const [moved, setMoved] = useState(0)
+  const [waits, setWaits] = useState(false)
   const [read, setRead] = useState<{ loaded: Loaded | null; revision: number }>({ loaded: null, revision: 0 })
+  const syncRef = useRef<AgentSyncHold | null>(null)
+  const lastKeyRef = useRef<string | null>(null)
+
+  const take = useCallback(
+    (state: AgentSyncState) => {
+      if (!input) return
+      const pair = pairOf(state, input)
+      setWaits(pair.waits)
+      if (lastKeyRef.current !== null && lastKeyRef.current !== pair.key) setMoved((count) => count + 1)
+      lastKeyRef.current = pair.key
+    },
+    [input],
+  )
+
+  useEffect(() => {
+    lastKeyRef.current = null
+    setWaits(false)
+    if (!input) return
+    const sync = holdAgentSync(input.target)
+    syncRef.current = sync
+    let ended = false
+    const deliver = (state: AgentSyncState) => {
+      if (!ended) take(state)
+    }
+    void sync.read().then(
+      (state) => (state ? deliver(state) : undefined),
+      () => undefined,
+    )
+    const stop = sync.follow(deliver)
+    return () => {
+      ended = true
+      stop()
+      sync.release()
+      if (syncRef.current === sync) syncRef.current = null
+    }
+  }, [input, take])
 
   useEffect(() => {
     let cancelled = false
@@ -83,19 +133,19 @@ export function useSetupCompareSource(request: string, nonce: number): DiffSourc
     return () => {
       cancelled = true
     }
-  }, [input, nonce, answered])
+  }, [input, nonce, moved])
 
   const answer = useCallback(
     async (keep: AgentSyncSettle['keep']) => {
-      if (!input) return
-      await settle(input, keep)
-      setAnswered((count) => count + 1)
+      const sync = syncRef.current
+      if (!input || !sync) return
+      take(await sync.settle({ item: input.item, machineName: input.machineName, keep }))
     },
-    [input],
+    [input, take],
   )
-  // Offered while the two setups differ, and where the machine takes an answer.
+  // Offered while the setup waits on the person and the two setups differ, where the machine takes an answer.
   const canSettle = Boolean(
-    read.loaded && 'files' in read.loaded && read.loaded.canSettle && read.loaded.files.length > 0,
+    waits && read.loaded && 'files' in read.loaded && read.loaded.canSettle && read.loaded.files.length > 0,
   )
   const accept = useMemo(
     () =>
@@ -107,6 +157,7 @@ export function useSetupCompareSource(request: string, nonce: number): DiffSourc
         : undefined,
     [canSettle, answer],
   )
+  const runtime = input ? agentSyncRuntimeName(input.item.slice(input.item.indexOf(':') + 1)) : ''
 
   return useStaticDiffSource({
     root: `agent-sync:${input?.target.route ?? ''}/${input?.item ?? ''}`,
@@ -115,6 +166,7 @@ export function useSetupCompareSource(request: string, nonce: number): DiffSourc
     revision: read.revision,
     // The machine whose sync it is, which is this one unless Settings named another.
     sides: { base: input?.target.name || copy.auxWindows.setupCompareSource.thisMachine, current: machine },
+    ...(runtime ? { title: copy.auxWindows.setupCompareSource.title(runtime) } : {}),
     accept,
   })
 }

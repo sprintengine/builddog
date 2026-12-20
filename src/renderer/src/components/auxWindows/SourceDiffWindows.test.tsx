@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 
@@ -10,7 +11,26 @@ import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 // paired machine, and one edit of an agent's tool call. Each is the diff
 // viewer on a source of its own.
 
+/** Sync on this machine, as it says the setup stands with build-box. */
+const syncState = vi.hoisted(
+  () =>
+    ({ waiting, version, same = false }: { waiting: boolean; version: number; same?: boolean }) => ({
+      enabled: true,
+      available: true,
+      items: [
+        {
+          item: 'setup:claude-code',
+          runtime: 'claude-code',
+          version: { n: version },
+          peers: [{ machineName: 'build-box', same, newer: false, ...(waiting ? { waiting: 'conflict' } : {}) }],
+        },
+      ],
+    }),
+)
+
 const asked = vi.hoisted(() => ({
+  sync: null as unknown,
+  deliver: null as null | ((state: unknown) => void),
   compares: 0,
   settled: [] as unknown[],
   local: [] as unknown[],
@@ -23,7 +43,9 @@ vi.mock('../../studio/environmentStudio', async (original) => ({
     client: Promise.resolve({
       request: async () => {
         asked.compares += 1
-        return asked.settled.length > 0
+        const peer = (asked.sync as ReturnType<typeof syncState>).items[0]!.peers[0]!
+        const version = (asked.sync as ReturnType<typeof syncState>).items[0]!.version.n
+        return peer.same || version === 2
           ? { files: [] }
           : { files: [{ path: 'CLAUDE.md', mine: `mine ${asked.compares}\n`, theirs: 'theirs\n' }] }
       },
@@ -46,9 +68,16 @@ vi.mock('../../studio/environmentStudio', async (original) => ({
 vi.mock('../../studio/agentSync', () => ({
   holdAgentSync: () => ({
     canSettle: async () => true,
-    settle: async (answer: unknown) => {
+    read: async () => asked.sync,
+    follow: (deliver: (state: unknown) => void) => {
+      asked.deliver = deliver
+      return () => undefined
+    },
+    settle: async (answer: { keep: string }) => {
       asked.settled.push(answer)
-      return { enabled: true, items: [] }
+      // Keeping this machine's setup only records the answer. Taking the other's takes it now.
+      asked.sync = syncState({ waiting: false, version: answer.keep === 'theirs' ? 2 : 1 })
+      return asked.sync
     },
     release: () => undefined,
   }),
@@ -87,6 +116,8 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Object.assign(window, { api: { platform: 'darwin' } })
   asked.compares = 0
+  asked.sync = syncState({ waiting: true, version: 1 })
+  asked.deliver = null
   asked.settled = []
   asked.local = []
   asked.far = []
@@ -128,24 +159,47 @@ test("the setup compare shows this machine's setup on the left and the paired ma
   expect(editor()?.dataset.original).toBe('mine 2\n')
 })
 
-test('Accept Left keeps this machine’s setup, Accept Right takes the other’s, and both sides are read again', async () => {
+test('an answer takes the two buttons away at once, and both sides are read again once a setup moves', async () => {
   await show(<SetupCompareDiffWindow request={COMPARE} nonce={0} />)
   await settle()
+  expect(asked.compares).toBe(1)
   await act(async () => button(copy.auxWindows.diffViewer.acceptLeft)!.click())
   await settle()
   expect(asked.settled).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'mine' }])
+  // The answer is recorded here, and the other machine takes it when it next asks. Until then the
+  // diff stays as it was, with no answer left to give.
+  expect(asked.compares).toBe(1)
+  expect(editor()?.dataset.original).toBe('mine 1\n')
+  expect(button(copy.auxWindows.diffViewer.acceptLeft)).toBeUndefined()
+  expect(button(copy.auxWindows.diffViewer.acceptRight)).toBeUndefined()
+
+  // The other machine took this one's setup, and sync says that the two are the same now.
+  asked.sync = syncState({ waiting: false, version: 1, same: true })
+  await act(async () => asked.deliver!(asked.sync))
+  await settle()
   expect(asked.compares).toBe(2)
-  // The two setups are the same now, so there is nothing left to show.
   expect(editor()).toBeNull()
   expect(host.textContent).toContain(copy.auxWindows.diffViewer.noChangedFiles)
-  expect(button(copy.auxWindows.diffViewer.acceptLeft)).toBeUndefined()
+})
 
-  asked.settled = []
-  await show(<SetupCompareDiffWindow request={COMPARE} nonce={1} />)
+test('Accept Right takes the other machine’s setup, and both sides are read again at once', async () => {
+  await show(<SetupCompareDiffWindow request={COMPARE} nonce={0} />)
   await settle()
   await act(async () => button(copy.auxWindows.diffViewer.acceptRight)!.click())
   await settle()
   expect(asked.settled).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'theirs' }])
+  expect(asked.compares).toBe(2)
+  expect(editor()).toBeNull()
+  expect(button(copy.auxWindows.diffViewer.acceptRight)).toBeUndefined()
+})
+
+test("each source names its window: the setup that is compared, and the edited file's name", async () => {
+  await show(<SetupCompareDiffWindow request={COMPARE} nonce={0} />)
+  await settle()
+  expect(document.title).toBe(copy.auxWindows.setupCompareSource.title(agentSyncRuntimeName('claude-code')))
+  await show(<EditDiffWindow request={JSON.stringify(EDIT)} />)
+  await settle()
+  expect(document.title).toBe(copy.auxWindows.editDiffSource.title('lexer.ts'))
 })
 
 const EDIT = {

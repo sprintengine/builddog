@@ -100,9 +100,11 @@ export const en = {
     // src/renderer/src/components/auxWindows/setupCompareSource.ts
     setupCompareSource: {
       thisMachine: 'This machine',
+      title: (runtime: string) => `${runtime} setup`,
     },
     // src/renderer/src/components/auxWindows/editDiffSource.ts
     editDiffSource: {
+      title: (fileName: string) => `Edit to ${fileName}`,
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
       couldNotShowThisEdit: 'This edit cannot be shown.',
       before: 'Before',

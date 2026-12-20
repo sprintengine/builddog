@@ -224,3 +224,31 @@ test('Accept Left and Accept Right are in the band only when the source supplies
   expect(taken).toEqual(['left', 'right'])
   expect(host.textContent).toContain('The other machine could not be reached.')
 })
+
+test('an SVG file is text, so its two sides are read and shown, while a picture is not read', async () => {
+  const icon: DiffFileItem = {
+    path: '/Users/dev/setup/icon.svg',
+    relativePath: 'icon.svg',
+    status: 'modified',
+    kind: 'change',
+  }
+  const photo: DiffFileItem = {
+    path: '/Users/dev/setup/photo.png',
+    relativePath: 'photo.png',
+    status: 'modified',
+    kind: 'change',
+  }
+  const reads: string[] = []
+  await render({
+    ...plainSource([icon, photo]),
+    async read(file) {
+      reads.push(file.relativePath)
+      return { state: 'ready', original: '<svg width="1"/>\n', modified: '<svg width="2"/>\n' }
+    },
+  })
+  expect(editor()?.dataset.modified).toBe('<svg width="2"/>\n')
+  await act(async () => (labelled(labels.nextFileName) as HTMLButtonElement).click())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(reads).toEqual(['icon.svg'])
+  expect(host.textContent).toContain(labels.binaryFileDiffNotShown)
+})
