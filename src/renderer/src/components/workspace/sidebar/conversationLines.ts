@@ -171,8 +171,8 @@ export function conversationPhaseActivity(phase: ConversationPhase): Activity {
  * Whether anything in the chat is still working, which Settle and Snooze
  * refuse and the rest sweep waits for: both end the chat's agent processes,
  * and the work with them. Read per session — chat and terminal alike — as well
- * as from the row's combined activity, because a waiting prompt or a failed
- * turn outranks working there: one terminal agent at a prompt hid another
+ * as from the row's combined activity, because a waiting prompt outranks
+ * working there: one terminal agent at a prompt hid another
  * still mid-turn beside it, and Settle ended that one. An agent the chat
  * launched in the background counts whatever its parent's phase says: it goes
  * on working while the parent waits on the person, or after the parent's turn
