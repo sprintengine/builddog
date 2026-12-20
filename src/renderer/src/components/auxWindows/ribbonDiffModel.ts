@@ -154,6 +154,77 @@ export function sideDecorations(blocks: readonly RibbonBlock[], side: DiffSide):
   return out
 }
 
+/** Where a change shows in the modified side's overview ruler, and in which colour. */
+export type OverviewMark = { first: number; last: number; kind: 'removed' | 'added'; lane: 'left' | 'right' | 'full' }
+
+/**
+ * The marks down the right edge of the modified side. Added lines are marked
+ * where they are. Removed lines have no lines on that side, so they are marked
+ * on the line where they would go. A change on both sides is marked in both
+ * colours, removed on the left of the ruler and added on the right.
+ */
+export function overviewMarks(blocks: readonly RibbonBlock[], modifiedLineCount: number): OverviewMark[] {
+  return blocks.flatMap((block): OverviewMark[] => {
+    const span = block.modified
+    if (block.kind === 'removed') {
+      const line = Math.max(1, Math.min(span.start - 1, modifiedLineCount))
+      return [{ first: line, last: line, kind: 'removed', lane: 'full' }]
+    }
+    const first = span.start
+    const last = span.end - 1
+    if (block.kind === 'added') return [{ first, last, kind: 'added', lane: 'full' }]
+    return [
+      { first, last, kind: 'removed', lane: 'left' },
+      { first, last, kind: 'added', lane: 'right' },
+    ]
+  })
+}
+
+/* ------------------------------------------------------------------ *
+ * Folding unchanged lines
+ * ------------------------------------------------------------------ */
+
+/** A run of unchanged lines to hide: the same number of lines on each side. */
+export type Fold = { original: LineSpan; modified: LineSpan }
+
+/** The lines of context that stay in view on each side of a change, as Monaco's own collapse keeps. */
+export const FOLD_CONTEXT_LINES = 3
+/** A run shorter than this stays in view: a row that hides two lines saves nothing. */
+export const FOLD_MINIMUM_LINES = 3
+
+/**
+ * The runs of unchanged lines that collapse, each leaving a few lines of
+ * context next to the changes around it. Both sides of an unchanged run have
+ * the same lines, so a fold hides the same number of lines on each side, and
+ * the two sides stay level around it. A file with no changes has nothing to
+ * show context around, and folds nothing.
+ */
+export function unchangedFolds(
+  blocks: readonly RibbonBlock[],
+  originalLineCount: number,
+  context = FOLD_CONTEXT_LINES,
+  minimum = FOLD_MINIMUM_LINES,
+): Fold[] {
+  if (blocks.length === 0) return []
+  const folds: Fold[] = []
+  const run = (o: number, m: number, until: number, atTop: boolean, atBottom: boolean): void => {
+    const start = o + (atTop ? 0 : context)
+    const end = until - (atBottom ? 0 : context)
+    if (end - start < minimum) return
+    const shift = m - o
+    folds.push({ original: { start, end }, modified: { start: start + shift, end: end + shift } })
+  }
+  let o = 1
+  let m = 1
+  blocks.forEach((block, index) => {
+    run(o, m, block.original.start, index === 0, false)
+    o = block.original.end
+    m = block.modified.end
+  })
+  run(o, m, originalLineCount + 1, false, true)
+  return folds
+}
+
 /* ------------------------------------------------------------------ *
  * Geometry
  * ------------------------------------------------------------------ */

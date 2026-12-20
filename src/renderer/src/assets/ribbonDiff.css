@@ -97,3 +97,20 @@
 .ribbon-diff-stop-added {
   stop-color: var(--sem-color-diff-added);
 }
+
+/* The row over a fold of unchanged lines, which shows them again when it is
+   clicked. It fills the view zone that the editor makes for it. */
+.ribbon-diff-fold,
+.ribbon-diff-fold-margin {
+  background: var(--sem-color-bg-well);
+  border-block: 1px solid var(--sem-color-border-subtle);
+}
+.ribbon-diff-fold-margin {
+  height: 100%;
+}
+.ribbon-diff-fold {
+  width: 100%;
+  border-radius: 0;
+  color: var(--sem-color-text-muted);
+  font-family: var(--sem-font-family-ui);
+}
