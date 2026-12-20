@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState, type JSX } from 'react'
 
 import { FilterGlyph } from './CommonGlyphs'
+import { MenuFlyoutItem, MenuItem } from './ContextMenu'
 import { Popover } from './Popover'
 import type { SelectItem } from './Select'
 import { MENU_DIVIDER_CLASS, MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS, MENU_LIST_CLASS } from './menuClasses'
@@ -16,8 +17,11 @@ import { copy } from '../../../../shared/copy'
 // The surface is a `menu` of `group`s. A group is one value out of several
 // (`menuitemradio` options, the checked one the group's tab stop), or a set of
 // things that each show or hide on their own (`menuitemcheckbox` options, such
-// as the catalogues on Settings › Extensions). Arrow/Home/End rove across the
-// whole list — the same keyboard contract as OverflowMenu. Picking an option
+// as the catalogues on Settings › Extensions). A one-value group may hold a
+// flyout among its options: a row that opens its own list of values (one
+// commit out of a branch's), ticked while the group's value is one of them.
+// Arrow/Home/End rove across the whole list — the same keyboard contract as
+// OverflowMenu — and ArrowRight opens a flyout. Picking an option
 // does not close the menu, so several axes can be set in one visit; Escape /
 // outside-click close and restore focus to the glyph.
 
@@ -33,9 +37,23 @@ type FilterMenuGroupBase = {
   labelHidden?: boolean
 }
 
+/** One value of a group, with a quiet hint at the row's end, such as a time or a short hash. */
+export type FilterMenuOption = SelectItem<string> & { hint?: string }
+
+/** A row that opens its own list of the group's values. */
+export type FilterMenuFlyout = {
+  kind: 'flyout'
+  /** Names the row among the group's options; it is never the group's value. */
+  value: string
+  label: string
+  /** The accessible name of the list that it opens. */
+  ariaLabel: string
+  items: ReadonlyArray<FilterMenuOption>
+}
+
 export type FilterMenuRadioGroup = FilterMenuGroupBase & {
   kind?: 'radio'
-  items: ReadonlyArray<SelectItem<string>>
+  items: ReadonlyArray<FilterMenuOption | FilterMenuFlyout>
   value: string
   // The "no filter applied" baseline the active marker is measured against.
   // Absent for a group that is a saved choice rather than a filter (how the
@@ -70,25 +88,40 @@ type FilterMenuProps = {
 
 const TRIGGER_BOX = { sm: 'h-6 w-6', md: 'size-control-sm' } as const
 
-const OPTION_SELECTOR = '[data-filter-option="true"]'
+// The rows that the arrow keys rove across: the options, and the rows that
+// open a flyout. A flyout's own options are its surface's to rove, not these.
+const OPTION_SELECTOR = '[data-filter-option="true"], [aria-haspopup="menu"]'
+
+function optionsOf(surface: HTMLElement): HTMLButtonElement[] {
+  return Array.from(surface.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR)).filter(
+    (node) => node.closest('[role="menu"]') === surface,
+  )
+}
+
+function isFlyout(item: FilterMenuOption | FilterMenuFlyout): item is FilterMenuFlyout {
+  return 'kind' in item && item.kind === 'flyout'
+}
 
 export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: FilterMenuProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const surfaceRef = useRef<HTMLElement | null>(null)
 
-  // On open, land focus on the first checked option (or the first option) so
-  // the menu is immediately keyboard-operable from its current state.
+  // On open, land focus on the first checked option (or the row of the flyout
+  // that holds it, or the first option) so the menu is immediately
+  // keyboard-operable from its current state.
   const focusSelected = useCallback((surface: HTMLElement) => {
     surfaceRef.current = surface
-    const checked = surface.querySelector<HTMLButtonElement>(`${OPTION_SELECTOR}[data-selected="true"]`)
-    const target = checked ?? surface.querySelector<HTMLButtonElement>(OPTION_SELECTOR)
+    const checked =
+      surface.querySelector<HTMLButtonElement>('[data-filter-option="true"][data-selected="true"]') ??
+      surface.querySelector<HTMLButtonElement>('[data-selected-flyout="true"] [aria-haspopup="menu"]')
+    const target = checked ?? optionsOf(surface)[0]
     target?.focus()
   }, [])
 
   const focusByOffset = (current: HTMLElement, offset: 1 | -1) => {
     const surface = surfaceRef.current
     if (!surface) return
-    const nodes = Array.from(surface.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR))
+    const nodes = optionsOf(surface)
     const idx = nodes.indexOf(current as HTMLButtonElement)
     if (idx < 0 || nodes.length === 0) return
     nodes[(idx + offset + nodes.length) % nodes.length]?.focus()
@@ -103,11 +136,11 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
       focusByOffset(event.currentTarget, -1)
     } else if (event.key === 'Home') {
       event.preventDefault()
-      surfaceRef.current?.querySelector<HTMLButtonElement>(OPTION_SELECTOR)?.focus()
+      if (surfaceRef.current) optionsOf(surfaceRef.current)[0]?.focus()
     } else if (event.key === 'End') {
       event.preventDefault()
-      const nodes = surfaceRef.current?.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR)
-      nodes?.[nodes.length - 1]?.focus()
+      const nodes = surfaceRef.current ? optionsOf(surfaceRef.current) : []
+      nodes[nodes.length - 1]?.focus()
     }
   }
 
@@ -183,7 +216,7 @@ function FilterGroup({
 }: {
   label: string
   labelHidden: boolean
-  items: ReadonlyArray<SelectItem<string>>
+  items: ReadonlyArray<FilterMenuOption | FilterMenuFlyout>
   current: string
   onSelect: (value: string) => void
   onOptionKey: (event: React.KeyboardEvent<HTMLButtonElement>) => void
@@ -200,6 +233,34 @@ function FilterGroup({
     >
       <GroupStart label={label} labelHidden={labelHidden} divider={divider === true} />
       {items.map((item) => {
+        if (isFlyout(item)) {
+          const holds = item.items.some((option) => option.value === current)
+          return (
+            <div key={item.value} role="none" data-selected-flyout={holds || undefined}>
+              <MenuFlyoutItem
+                label={item.label}
+                ariaLabel={item.ariaLabel}
+                icon={<OptionTick ticked={holds} />}
+                onItemKeyDown={onOptionKey}
+                surfaceClassName="min-w-[14rem]"
+              >
+                {item.items.map((option) => (
+                  <MenuItem
+                    key={option.value}
+                    checked={option.value === current}
+                    selection="one-of"
+                    icon={<OptionTick ticked={option.value === current} />}
+                    hint={option.hint}
+                    disabled={option.disabled}
+                    onClick={() => onSelect(option.value)}
+                  >
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </MenuFlyoutItem>
+            </div>
+          )
+        }
         const selected = item.value === current
         return (
           <button
@@ -223,6 +284,9 @@ function FilterGroup({
           >
             <OptionTick ticked={selected} />
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.hint ? (
+              <span className="shrink-0 text-micro text-[color:var(--text-disabled)] font-mono">{item.hint}</span>
+            ) : null}
           </button>
         )
       })}

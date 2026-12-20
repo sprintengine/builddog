@@ -100,3 +100,14 @@ export function findDiffFocusIndex(
   }
   return items.findIndex(samePath)
 }
+
+/**
+ * The files that a search over the diff's files keeps, by their place in
+ * `items`: those whose path holds the query, in any case. Null when there is
+ * no query, and every file is kept.
+ */
+export function searchDiffFiles(items: readonly DiffFileItem[], query: string): number[] | null {
+  const wanted = query.trim().toLowerCase()
+  if (!wanted) return null
+  return items.flatMap((item, index) => (item.relativePath.toLowerCase().includes(wanted) ? [index] : []))
+}

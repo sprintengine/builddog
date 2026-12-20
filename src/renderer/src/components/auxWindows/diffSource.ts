@@ -1,14 +1,13 @@
-import type { BranchStepSelection, GitFileStatus, GitStatusSnapshot } from '../../../../shared/electron-api'
+import type { GitFileStatus, GitStatusSnapshot } from '../../../../shared/electron-api'
 import type { Changelist } from '../../../../shared/git/changelists'
 import type { GitHunkView } from '../../../../shared/git/hunks'
 import type { GitRepoState } from '../../hooks/useGitStatus'
-import type { StripEntry } from './branchSteps'
 import type { DiffFileItem } from './diffFileList'
 
 // What a diff viewer shows, from wherever it comes. At its core a source is
 // data: the files that it holds, a way to read one file's two sides, and the
 // names of those two sides. Everything else that the viewer can do is a
-// capability that a source offers only when it can: steps through a branch,
+// capability that a source offers only when it can: scopes that choose what is compared,
 // changelists, including a file or a hunk in the next commit, viewed marks,
 // tours, opening a file in an editor, and handing the diff back to the app.
 // The viewer draws the controls of a capability only when the source has it,
@@ -48,8 +47,8 @@ export type DiffSource = {
   sides(file: DiffFileItem): { base: string; current: string }
   /** The chat whose changes these are, which "Add to chat" quotes into; absent, the workspace's chat. */
   chatAgentId?: string
-  /** Steps that choose which part of the history the files come from. */
-  steps?: DiffSourceSteps
+  /** The scopes that choose what is compared, which the filter over the files offers. */
+  scopes?: DiffSourceScopes
   /** One changelist's files in place of all of them. */
   changelists?: DiffSourceChangelists
   /** The next commit of this computer's checkout: what of each file is in it, and the way to put it in or out. */
@@ -64,15 +63,41 @@ export type DiffSource = {
   showInApp?: (file: DiffFileItem | null) => Promise<boolean>
 }
 
-export type DiffSourceSteps = {
-  entries: StripEntry[]
-  selection: BranchStepSelection
-  select(selection: BranchStepSelection): void
-  /** What the source may claim about the step, in words; null when there is nothing to say. */
+/** One thing that a source can compare: what is not committed yet, a whole branch, one commit or one turn. */
+export type DiffScope = {
+  id: string
+  label: string
+  /** A quiet word at the row's end, such as a time or a short commit hash. */
+  hint?: string
+}
+
+/** A row that opens its own list of scopes, such as one commit out of a branch's. */
+export type DiffScopeFlyout = {
+  kind: 'flyout'
+  id: string
+  label: string
+  scopes: DiffScope[]
+}
+
+/** Scopes that belong together in the menu, with a rule between one group and the next. */
+export type DiffScopeGroup = {
+  /** Names the group to a screen reader; the menu draws no heading. */
+  label: string
+  items: Array<DiffScope | DiffScopeFlyout>
+}
+
+export type DiffSourceScopes = {
+  groups: DiffScopeGroup[]
+  /** The id of the scope on screen. */
+  selected: string
+  /** The id of the scope that the viewer opened on. The filter marks itself active when another one is chosen. */
+  initial: string
+  select(id: string): void
+  /** What the source may claim about the scope, in words; null when there is nothing to say. */
   note: string | null
-  /** The chosen step's files are still being read. */
+  /** The chosen scope's files are still being read. */
   loading: boolean
-  /** The chosen step reaches the working tree, the one step that a changelist can honestly leave empty. */
+  /** The chosen scope reaches the working tree, the one scope that a changelist can honestly leave empty. */
   showsWorktree: boolean
 }
 

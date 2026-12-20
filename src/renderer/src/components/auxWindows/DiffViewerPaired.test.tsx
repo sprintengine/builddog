@@ -144,19 +144,20 @@ test('reads the steps, the files and each file’s two sides from the machine th
   expect(host.textContent).toContain('Loading changes')
   far.say(ready('rev-1'))
   await settle()
-  expect(far.reads).toEqual(['diff:span', 'file:span:src/calendar.ts'])
-  // The far branch's commits are offered in the step select over the files.
-  const steps = host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Branch steps"]')
-  expect(steps).not.toBeNull()
-  // jsdom lays nothing out, so it has no scrolling for the open list to do.
-  Element.prototype.scrollIntoView ??= () => {}
-  act(() => steps!.click())
-  expect(document.body.textContent).toContain('ccccccc Count the weeks')
-  act(() => steps!.click())
+  // It opens on what is not committed yet.
+  expect(far.reads).toEqual(['diff:uncommitted', 'file:uncommitted:src/calendar.ts'])
+  // The far branch's commits are offered in the filter's Commit flyout.
+  const filter = host.querySelector<HTMLButtonElement>('button[aria-label="What to compare"]')
+  expect(filter).not.toBeNull()
+  act(() => filter!.click())
+  const commit = document.querySelector<HTMLButtonElement>('[role="menu"] [aria-haspopup="menu"]')
+  act(() => commit!.click())
+  expect(document.querySelector('[role="menu"][aria-label="Commit"]')?.textContent).toContain('Count the weeks')
+  act(() => filter!.click())
   expect(editor()?.dataset.original).toBe('export const days = 7\n')
   expect(editor()?.dataset.modified).toBe('export const days = 7\nexport const weeks = 52\n')
-  // The band names the file on screen, its whole path in its tooltip.
-  expect(host.querySelector('[title^="src/calendar.ts"]')?.textContent).toContain('calendar.ts')
+  // The titles over the two sides name the file on screen.
+  expect(host.querySelector('[title="src/calendar.ts"]')?.textContent).toContain('src/calendar.ts')
   // Nothing that opens a folder here is offered for a checkout that is not here.
   expect(host.querySelector('[aria-label="Open in editor"]')).toBeNull()
   expect(host.querySelector('[aria-label="Open in separate window"]')).toBeNull()

@@ -206,6 +206,9 @@ export type ToolbarButtonProps = {
    *  glyph off centre. */
   menu?: boolean
   expanded?: boolean
+  /** The item is a toggle, and this says whether it is on: `IconButton`'s
+   *  thrown fill and `aria-pressed`. Absent for an item that acts. */
+  pressed?: boolean
   /** HARD-disabled: out of the walk, out of the tab order, and unable to
    *  receive a pointer event — so nothing it is wrapped in can explain it.
    *  Right for an item that is momentarily busy, wrong for one that is
@@ -228,6 +231,7 @@ export const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonPr
     ariaLabel,
     menu = false,
     expanded,
+    pressed,
     disabled = false,
     ariaDisabled = false,
     disabledReason,
@@ -253,6 +257,7 @@ export const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonPr
       aria-label={soft && disabledReason ? `${ariaLabel} — ${disabledReason}` : ariaLabel}
       aria-haspopup={menu ? 'menu' : undefined}
       aria-expanded={menu ? (expanded ?? false) : undefined}
+      pressed={pressed}
       aria-disabled={soft || undefined}
       disabled={disabled}
       // A soft-disabled item is a real, pressable button as far as the DOM is

@@ -82,15 +82,14 @@ export const en = {
       missingPaneForThisWindow: 'Missing pane for this window.',
       missingRepositoryForDiffViewer: 'Missing repository for diff viewer.',
     },
-    // src/renderer/src/components/auxWindows/BranchStepPicker.tsx
-    branchStepPicker: {
-      branchSteps: 'Branch steps',
-    },
     // src/renderer/src/components/auxWindows/branchSteps.ts
     branchSteps: {
+      whatToCompare: 'What to compare',
+      commits: 'Commits',
+      commit: 'Commit',
       uncommitted: 'Uncommitted',
       allChanges: 'All changes',
-      allCommits: (length: unknown) => `All commits ${length}`,
+      allCommits: 'All commits',
       thisChatSharesItsCheckout: (branch: string | null | undefined) =>
         `This chat shares its checkout, so these are ${branch ?? 'the branch'}’s changes — a person or another chat may have made some of them.`,
       workingOnThereIsNo: (branch: unknown) =>
@@ -137,6 +136,10 @@ export const en = {
       changedFiles: 'Changed files',
       resizeChangedFiles: 'Resize changed files',
     },
+    // src/renderer/src/components/auxWindows/DiffScopeFilter.tsx
+    diffScopeFilter: {
+      whatToCompare: 'What to compare',
+    },
     // src/renderer/src/components/auxWindows/DiffViewer.tsx
     diffViewer: {
       thisFileCannotBeRead: 'This file cannot be read from here.',
@@ -161,15 +164,21 @@ export const en = {
       nextChangeF7: 'Next change (F7)',
       nextChange: 'Next change',
       openInEditor: 'Open in editor',
-      ctrlCtrl: 'Ctrl+↑ / Ctrl+↓',
-      changedFilesInThisDiff: 'Changed files in this diff',
-      collapseUnchangedRegions: 'Collapse unchanged regions',
+      previousFile: (shortcut: string) => `Previous file (${shortcut})`,
+      previousFileName: 'Previous file',
+      nextFile: (shortcut: string) => `Next file (${shortcut})`,
+      nextFileName: 'Next file',
+      ctrlUp: 'Ctrl+↑',
+      ctrlDown: 'Ctrl+↓',
+      collapseUnchangedLines: 'Collapse unchanged lines',
+      searchFiles: 'Search files',
+      noFilesMatch: 'No files match',
+      sidesCompared: (base: string, current: string) => `${base} → ${current}`,
       diffView: 'Diff view',
       sideBySide: 'Side by side',
       unified: 'Unified',
       showOneChangelist: 'Show one changelist',
       thatChangelistIsGone: 'That changelist is gone',
-      renamedFrom: (path: string) => `renamed from ${path}`,
       includeSChangesToIn: (name: unknown, relativePath: unknown) =>
         `Include ${name}\u2019s changes to ${relativePath} in the commit`,
       includeInTheCommit: (relativePath: unknown) => `Include ${relativePath} in the commit`,
@@ -186,11 +195,6 @@ export const en = {
       fileOf: (position: number, total: number, viewed: boolean) =>
         `File ${position} of ${total}${viewed ? ', viewed' : ''}`,
       commitFile: (fileName: string) => `Commit: ${fileName}`,
-      added: 'Added',
-      modified: 'Modified',
-      deleted: 'Deleted',
-      renamed: 'Renamed',
-      conflicted: 'Conflicted',
       noChanges: 'No changes',
       thoseLinesAreTooLong: 'Those lines are too long to add to the chat. Select fewer.',
       noOpenChatToAdd: 'No open chat to add these lines to',

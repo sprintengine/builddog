@@ -8,7 +8,7 @@ import { useGitStatus, useGitTreeRevision } from '../../hooks/useGitStatus'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { joinFilePath } from '../../utils/paths'
-import { branchItemsFrom, scopeNote, stripEntriesFrom, type BranchDiffItem } from './branchSteps'
+import { branchItemsFrom, branchStepScopes, UNCOMMITTED_STEP, type BranchDiffItem } from './branchSteps'
 import type { DiffSides, DiffSource, IncludeAction, IncludeResult } from './diffSource'
 import { buildDiffFileList, type DiffFileItem } from './diffFileList'
 import { diffSideNames } from './diffToolbarModel'
@@ -72,8 +72,6 @@ export function useGitDiffSource(input: GitDiffSourceInput): DiffSource {
     keptStep,
     onKeepStep,
   )
-  const stripEntries = useMemo(() => stripEntriesFrom(steps.snapshot), [steps.snapshot])
-  const stepNote = useMemo(() => scopeNote(steps.snapshot), [steps.snapshot])
 
   // ── The changelist filter ───────────────────────────────────────────────
   //
@@ -192,15 +190,8 @@ export function useGitDiffSource(input: GitDiffSourceInput): DiffSource {
     revision: treeRevision,
     read,
     sides: diffSideNames,
-    steps: branchSteps
-      ? {
-          entries: stripEntries,
-          selection: steps.selection,
-          select: steps.select,
-          note: stepNote,
-          loading: steps.loading,
-          showsWorktree: branchShowsWorktree,
-        }
+    scopes: branchSteps
+      ? branchStepScopes(steps, focusStep && revealKey ? focusStep : UNCOMMITTED_STEP, branchShowsWorktree)
       : undefined,
     changelists: filtering
       ? { lists: changelists, list: filterList, pending: filterPending, missing: filterMissing, choose: chooseFilter }

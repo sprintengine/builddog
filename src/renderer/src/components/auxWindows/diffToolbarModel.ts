@@ -34,14 +34,15 @@ import { copy } from '../../../../shared/copy'
  */
 export type DiffEditorPrefs = {
   diffView: DiffViewMode
-  /** Monaco's `hideUnchangedRegions` — the settings menu's "collapse unchanged". */
+  /** Monaco's `hideUnchangedRegions` — the band's "collapse unchanged lines" toggle. */
   hideUnchanged: boolean
   wordWrap: boolean
   ignoreTrimWhitespace: boolean
 }
 
 export const DEFAULT_DIFF_EDITOR_PREFS: Omit<DiffEditorPrefs, 'diffView'> = {
-  hideUnchanged: false,
+  // On, so a diff opens on its changes with the lines between them folded away.
+  hideUnchanged: true,
   wordWrap: false,
   // Monaco's own default, and it means what it says: a line whose only change
   // is leading or trailing whitespace is NOT drawn as a difference. (The

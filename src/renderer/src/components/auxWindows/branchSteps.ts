@@ -1,4 +1,5 @@
 import type { DiffFileItem } from './diffFileList'
+import type { DiffScopeGroup, DiffSourceScopes } from './diffSource'
 import { joinFilePath } from '../../utils/paths'
 import type { BranchStepDiff, BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
 import { copy } from '../../../../shared/copy'
@@ -13,8 +14,8 @@ export type StripEntry = {
   /** Stable across a re-read: a commit keeps its identity by hash. */
   key: string
   label: string
-  /** The short hash for a commit; absent for the span and the tail. */
-  hash?: string
+  /** The muted note after the label: a commit's short hash, or how many commits the span holds. */
+  hint?: string
   /** Merge steps carry a diff (what they brought in) and say so. */
   isMerge?: boolean
   selection: BranchStepSelection
@@ -40,9 +41,9 @@ export type BranchDiffItem = DiffFileItem & {
 }
 
 /**
- * The strip, left to right: the whole branch first because it is the default
- * view, then the uncommitted tail (which is where an agent mid-task lives), then
- * the commits oldest first.
+ * The strip, in order: the whole branch, then the uncommitted tail (which is
+ * where an agent mid-task lives), then the commits oldest first. The filter
+ * over the files offers them as scopes (`scopeGroupsFrom`).
  *
  * A checkout with no commits of its own and nothing uncommitted has one entry —
  * the span — rather than none, so the surface always has something selected and
@@ -63,7 +64,12 @@ export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEnt
   }
 
   const entries: StripEntry[] = [
-    { key: 'span', label: copy.auxWindows.branchSteps.allCommits(steps.length), selection: { kind: 'span' } },
+    {
+      key: 'span',
+      label: copy.auxWindows.branchSteps.allCommits,
+      hint: String(steps.length),
+      selection: { kind: 'span' },
+    },
   ]
   if (snapshot?.hasUncommitted) {
     entries.push({
@@ -79,7 +85,7 @@ export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEnt
       // two commits that share one. An empty subject is legal, so the hash
       // stands alone rather than leaving a blank chip.
       label: step.subject.trim() || step.shortHash,
-      hash: step.shortHash,
+      hint: step.shortHash,
       isMerge: step.isMerge,
       selection: { kind: 'commit', hash: step.hash },
     })
@@ -186,5 +192,90 @@ export function scopeNote(snapshot: BranchStepsSnapshot | null): string | null {
         : copy.auxWindows.branchSteps.noBranchToMeasureSo
     default:
       return null
+  }
+}
+
+/** The step that a diff opens on, from the Git panel and from the Diff tab alike: what is not committed yet. */
+export const UNCOMMITTED_STEP: BranchStepSelection = { kind: 'uncommitted' }
+
+/** A step's id as a scope of a diff source. */
+export function scopeIdOf(selection: BranchStepSelection): string {
+  return selection.kind === 'commit' ? `commit:${selection.hash}` : selection.kind
+}
+
+/** The step that a scope's id names, or null for an id that names no step. */
+export function selectionOfScope(id: string): BranchStepSelection | null {
+  if (id === 'span' || id === 'uncommitted') return { kind: id }
+  if (id.startsWith('commit:')) return { kind: 'commit', hash: id.slice('commit:'.length) }
+  return null
+}
+
+/**
+ * The strip's entries as the filter's scopes: what is not committed yet and
+ * the whole branch, and then a Commit row whose flyout lists each commit,
+ * newest first, with its short hash.
+ */
+export function scopeGroupsFrom(entries: StripEntry[]): DiffScopeGroup[] {
+  const plain = entries
+    .filter((entry) => entry.selection.kind !== 'commit')
+    .sort((a, b) => Number(b.selection.kind === 'uncommitted') - Number(a.selection.kind === 'uncommitted'))
+  const commits = entries.filter((entry) => entry.selection.kind === 'commit').reverse()
+  const groups: DiffScopeGroup[] = [
+    {
+      label: copy.auxWindows.branchSteps.whatToCompare,
+      items: plain.map((entry) => ({
+        id: scopeIdOf(entry.selection),
+        label: entry.label,
+        ...(entry.hint ? { hint: entry.hint } : {}),
+      })),
+    },
+  ]
+  if (commits.length > 0) {
+    groups.push({
+      label: copy.auxWindows.branchSteps.commits,
+      items: [
+        {
+          kind: 'flyout',
+          id: 'commits',
+          label: copy.auxWindows.branchSteps.commit,
+          scopes: commits.map((entry) => ({
+            id: scopeIdOf(entry.selection),
+            label: entry.label,
+            ...(entry.hint ? { hint: entry.hint } : {}),
+          })),
+        },
+      ],
+    })
+  }
+  return groups
+}
+
+/**
+ * A branch's steps as a diff source's scopes. `opened` is the step that the
+ * viewer opened on, which the filter measures itself against; when the branch
+ * has no such step, it is the step that the strip falls back to.
+ */
+export function branchStepScopes(
+  steps: {
+    snapshot: BranchStepsSnapshot | null
+    selection: BranchStepSelection
+    loading: boolean
+    select: (selection: BranchStepSelection) => void
+  },
+  opened: BranchStepSelection,
+  showsWorktree: boolean,
+): DiffSourceScopes {
+  const entries = stripEntriesFrom(steps.snapshot)
+  return {
+    groups: scopeGroupsFrom(entries),
+    selected: scopeIdOf(steps.selection),
+    initial: scopeIdOf(steps.snapshot ? selectedEntry(entries, opened).selection : opened),
+    select: (id) => {
+      const selection = selectionOfScope(id)
+      if (selection) steps.select(selection)
+    },
+    note: scopeNote(steps.snapshot),
+    loading: steps.loading,
+    showsWorktree,
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { selectedEntry, stripEntriesFrom } from './branchSteps'
+import { selectedEntry, stripEntriesFrom, UNCOMMITTED_STEP } from './branchSteps'
 import { isWindowVisible, onWindowVisibilityChange } from '../../utils/windowActivity'
 import type { BranchStepDiff, BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
 import type { DiffViewerSource } from './diffViewerSource'
@@ -58,7 +58,7 @@ export function useBranchSteps(
   const snapshot = far ? far.snapshot : localSnapshot
   const farSource = far?.source ?? null
   const [diff, setDiff] = useState<BranchStepDiff | null>(null)
-  const [selection, setSelection] = useState<BranchStepSelection>(() => kept?.step ?? SPAN)
+  const [selection, setSelection] = useState<BranchStepSelection>(() => kept?.step ?? UNCOMMITTED_STEP)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -115,7 +115,7 @@ export function useBranchSteps(
     shownRepoRoot.current = repoRoot
     keptAfter.current = null
     setSnapshot(null)
-    setSelection(SPAN)
+    setSelection(UNCOMMITTED_STEP)
   }, [repoRoot])
 
   // After the repo reset above, so a request that arrives with a new repository
@@ -139,8 +139,12 @@ export function useBranchSteps(
   // A selection can stop existing under us — a rebase drops the hash a person
   // had open. Resolving through the strip's own entries means the surface falls
   // back to the span rather than showing an empty list beneath a dead chip.
+  // Until the strip has been read there is nothing to resolve against, and the
+  // step that was asked for is read as it is: the diff opens on what is not
+  // committed yet without reading the whole branch first.
   const resolved = useMemo(() => {
     if (!enabled) return SPAN
+    if (!snapshot) return selection
     return selectedEntry(stripEntriesFrom(snapshot), selection).selection
   }, [enabled, snapshot, selection])
 

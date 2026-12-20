@@ -11,7 +11,7 @@ import { DiffSourceViewer } from './DiffViewer'
 
 // The viewer draws what its source offers. A source that is not a git
 // checkout gives files, their two sides and the sides' names, and the viewer
-// draws the diff with none of git's controls: no steps, no changelists, no
+// draws the diff with none of git's controls: no scopes, no changelists, no
 // include boxes, no viewed marks, no tours and nothing that opens a folder.
 
 vi.mock('../editor/MonacoEditor', () => ({
@@ -102,15 +102,16 @@ test('a source with no git capabilities draws its diff and none of git’s contr
   expect(source.reads).toEqual(['settings.json'])
   expect(editor()?.dataset.original).toBe('{ "a": 1 }\n')
   expect(editor()?.dataset.modified).toBe('{ "a": 2 }\n')
-  // The band names the file, the source's names for its two sides, and its line counts.
-  const titles = [...host.querySelectorAll('[title]')].map((element) => element.getAttribute('title'))
-  expect(titles).toContain('settings.json\nThis computer → build-box')
-  expect(host.textContent).toContain('+2')
-  expect(host.textContent).toContain('−1')
+  // The titles over the two sides: the source's names for them, and the file's path over each.
+  const titles = [...host.querySelectorAll('[title="settings.json"]')].map((element) => element.textContent)
+  expect(titles).toEqual(['This computersettings.json', 'build-boxsettings.json'])
+  // The file arrows: the first file has no file before it.
+  expect(labelled(labels.previousFileName)?.hasAttribute('disabled')).toBe(true)
+  expect(labelled(labels.nextFileName)?.hasAttribute('disabled')).toBe(false)
 
   // No include box and no viewed mark: the band has no checkbox at all.
   expect(checkboxes()).toHaveLength(0)
-  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).toBeNull()
+  expect(labelled(copy.auxWindows.diffScopeFilter.whatToCompare)).toBeNull()
   expect(labelled(labels.showOneChangelist)).toBeNull()
   expect(labelled(labels.openInEditor)).toBeNull()
   expect(labelled('Tours')).toBeNull()
@@ -122,12 +123,10 @@ test('the same source draws each control once it offers that capability', async 
   const source: DiffSource = {
     ...plainSource([unstaged]),
     read: async () => ({ state: 'ready', original: 'a\n', modified: 'b\n' }),
-    steps: {
-      entries: [
-        { key: 'span', label: 'All changes', selection: { kind: 'span' } },
-        { key: 'uncommitted', label: 'Uncommitted', selection: { kind: 'uncommitted' } },
-      ],
-      selection: { kind: 'span' },
+    scopes: {
+      groups: [{ label: 'What to compare', items: [{ id: 'uncommitted', label: 'Uncommitted' }] }],
+      selected: 'uncommitted',
+      initial: 'uncommitted',
       select: () => undefined,
       note: null,
       loading: false,
@@ -150,7 +149,7 @@ test('the same source draws each control once it offers that capability', async 
   expect(labelled(labels.includeInTheCommit('settings.json'))).not.toBeNull()
   expect(host.textContent).toContain(labels.viewed)
   expect(checkboxes()).toHaveLength(2)
-  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).not.toBeNull()
+  expect(labelled(copy.auxWindows.diffScopeFilter.whatToCompare)).not.toBeNull()
   expect(labelled(labels.showOneChangelist)).not.toBeNull()
   expect(labelled(labels.openInEditor)).not.toBeNull()
 })
