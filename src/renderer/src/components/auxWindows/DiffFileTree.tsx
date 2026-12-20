@@ -20,7 +20,6 @@ import {
   type EditorTreePrefs,
 } from './editorTreePrefs'
 import type { DiffFileItem } from './diffFileList'
-import type { BranchDiffItem } from './branchSteps'
 import { copy } from '../../../../shared/copy'
 
 // The diff viewer's file list, as a tree: the workspace's Files tree
@@ -77,10 +76,8 @@ function summarise(items: readonly DiffFileItem[]): Map<string, PathSummary> {
     const key = normalizePathKey(item.path)
     const summary = byPath.get(key) ?? { status: item.status, kinds: new Set(), additions: 0, deletions: 0 }
     summary.kinds.add(item.kind)
-    if (item.kind === 'branch') {
-      summary.additions += (item as BranchDiffItem).additions
-      summary.deletions += (item as BranchDiffItem).deletions
-    }
+    summary.additions += item.additions ?? 0
+    summary.deletions += item.deletions ?? 0
     byPath.set(key, summary)
   }
   return byPath

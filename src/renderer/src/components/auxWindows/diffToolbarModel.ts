@@ -153,7 +153,7 @@ export function includeAction(state: IncludeBoxState): 'stage' | 'unstage' {
  */
 export function isIncludable(item: DiffFileItem | null): boolean {
   if (item === null) return false
-  if (item.kind !== 'branch') return true
+  if (item.kind === 'staged' || item.kind === 'unstaged') return true
   return (item as BranchDiffItem).againstHead === true
 }
 
@@ -321,4 +321,10 @@ export function headerStripModel(item: DiffFileItem | null): HeaderStripModel | 
         : { text: copy.auxWindows.diffToolbarModel.currentVersion, mono: false },
     includable,
   }
+}
+
+/** The names of a git diff's two sides, for words: `HEAD` and the working tree, a commit and its parent. */
+export function diffSideNames(item: DiffFileItem): { base: string; current: string } {
+  const header = headerStripModel(item)!
+  return { base: header.base.text, current: header.current.text }
 }

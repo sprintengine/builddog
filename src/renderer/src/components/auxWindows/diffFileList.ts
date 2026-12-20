@@ -10,8 +10,13 @@ export type DiffFileItem = {
   status: GitFileStatus
   // 'branch' items come from a commit step rather than the working tree
   // (the-diff-an-agent-made / changed-files-and-commit-steps); their two sides
-  // are revisions, carried on BranchDiffItem in branchSteps.ts.
-  kind: 'staged' | 'unstaged' | 'branch'
+  // are revisions, carried on BranchDiffItem in branchSteps.ts. A 'change' is
+  // a file of a source that is not a git checkout (diffSource.ts), which has
+  // one diff of each file and no stage to put it in.
+  kind: 'staged' | 'unstaged' | 'branch' | 'change'
+  /** The lines that the diff adds and removes, when the source counts them. */
+  additions?: number
+  deletions?: number
 }
 
 // Builds the ordered changed-file list the viewer steps through. Order matches
