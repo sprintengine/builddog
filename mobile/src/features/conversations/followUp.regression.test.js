@@ -7,20 +7,19 @@ const {
   steerOffered,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/followUp.js");
 
-const offered = { declared: true, chatSteers: true, turnBusy: true, uploads: 0 };
+const offered = { declared: true, chatSteers: true, turnBusy: true };
 
 test("only a stored steer reads as Steer; anything else is Queue, what the phone always did", () => {
   assert.equal(readFollowUpBehavior("queue"), "queue", "picked in Settings");
   for (const value of ["steer", null, undefined, "", "QUEUE", "true"]) assert.equal(readFollowUpBehavior(value), "steer");
 });
 
-test("Steer is offered only to a desktop and chat that take one, mid-turn, with no pictures", () => {
+test("Steer is offered only to a desktop and chat that take one, mid-turn", () => {
   assert.equal(steerOffered(offered), true);
   assert.equal(steerOffered({ ...offered, declared: false }), false, "an older desktop drops steer and refuses the send as busy");
   assert.equal(steerOffered({ ...offered, chatSteers: false }), false, "the chat's CLI cannot take one");
   assert.equal(steerOffered({ ...offered, chatSteers: undefined }), false, "unknown offers nothing");
   assert.equal(steerOffered({ ...offered, turnBusy: false }), false, "with no turn running a send starts one");
-  assert.equal(steerOffered({ ...offered, uploads: 1 }), false, "a held message is its words alone, so pictures never steer");
 });
 
 test("with no turn running the send is a plain send, whatever the setting or press", () => {

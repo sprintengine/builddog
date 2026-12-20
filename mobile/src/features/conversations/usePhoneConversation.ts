@@ -1389,11 +1389,11 @@ export function usePhoneConversation(
         // to the desktop with the send (`composedAt`).
         const queuedAt = Date.now();
         // A steer goes now, like a send with no turn running: it is neither
-        // held by the phone nor handed to the desktop to hold. Where the turn
-        // cannot take it after all, the desktop holds it and its `queued`
-        // frame draws it there.
-        const steer =
-          options.steer === true && takesSteer && turnBusyRef.current && uploadIds.length === 0;
+        // held by the phone nor handed to the desktop to hold. Its pictures
+        // and files go into the turn with it. Where the turn cannot take it
+        // after all, the desktop holds it with them, and its `queued` frame
+        // draws it there.
+        const steer = options.steer === true && takesSteer && turnBusyRef.current;
         // Behind a running turn, a desktop that holds messages takes this
         // one now and sends it itself (`queuedSends.ts` says when not).
         const handOver = !steer && holdsOnDesktop({
@@ -1409,7 +1409,13 @@ export function usePhoneConversation(
         // refuses `queue` beside even an empty list, and is never handed one
         // with any (`holdsOnDesktop`).
         const command: Extract<ConversationCommand, { kind: "send" }> = steer
-          ? { kind: "send", message: plainLineBreaks(message), steer: true, composedAt: queuedAt }
+          ? {
+              kind: "send",
+              message: plainLineBreaks(message),
+              steer: true,
+              ...(uploadIds.length ? { uploadIds } : {}),
+              composedAt: queuedAt,
+            }
           : handOver
             ? {
                 kind: "send",
