@@ -2279,6 +2279,40 @@ test('NewAgentPanel', async () => {
     )
 
     await check(
+      'New chat reopened on a folder that an SSH machine refused shows that folder, not the project the door was scoped to',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        await withSshMachine(async () => {
+          const remoteLaunches: Array<Record<string, unknown>> = []
+          const view = await remoteRender({
+            folderPath: FAR_PROJECT,
+            projectOptions: [{ path: FAR_PROJECT, label: 'proj' }],
+            remoteProject: { route: 'ssh:m1', workspaceId: '', folder: '/home/dev/missing' },
+            onLaunchRemote: async (launch: Record<string, unknown>) => {
+              remoteLaunches.push(launch)
+            },
+          })
+          await settle()
+          await settle()
+          assert.equal(folderThere(view), '/home/dev/missing', 'the refused folder comes back')
+          const textarea = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(textarea, 'fix the build')
+          })
+          await act(async () => {
+            textarea.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.equal(remoteLaunches[0]?.folder, '/home/dev/missing', 'and is the folder that is sent again')
+          view.unmount()
+        })
+      },
+    )
+
+    await check(
       "This device picked over an SSH machine's project leaves that project: no chat here in another machine's folder",
       async () => {
         seedStore()

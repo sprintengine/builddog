@@ -773,7 +773,13 @@ export default function NewAgentPanel({
     return {
       target,
       keep: asked.keep,
-      typedFolder: folderSeed?.route === target.route ? folderSeed.folder : (lastTypedFolders.get(target.route) ?? ''),
+      // A refused chat's own folder comes back before the folder that the door was scoped to.
+      typedFolder:
+        remoteProject?.route === target.route && remoteProject.folder !== undefined
+          ? remoteProject.folder
+          : folderSeed?.route === target.route
+            ? folderSeed.folder
+            : (lastTypedFolders.get(target.route) ?? ''),
       state: answered ? remoteTargetAnswered(unanswered, answered, asked, false) : unanswered,
     }
   })
@@ -1238,9 +1244,11 @@ export default function NewAgentPanel({
     if (composer.selection.kind !== 'conversation') composer.setSelection({ kind: 'conversation' })
     setTypedFolder(
       choice?.folder ??
-        (seededFolderRef.current?.route === target.route
-          ? seededFolderRef.current.folder
-          : (lastTypedFolders.get(target.route) ?? '')),
+        (seededProjectRef.current?.route === target.route && seededProjectRef.current.folder !== undefined
+          ? seededProjectRef.current.folder
+          : seededFolderRef.current?.route === target.route
+            ? seededFolderRef.current.folder
+            : (lastTypedFolders.get(target.route) ?? '')),
     )
     // A machine that answered before starts from that answer, and the browse
     // below refreshes it. A pick made on the machine's page was made from its
