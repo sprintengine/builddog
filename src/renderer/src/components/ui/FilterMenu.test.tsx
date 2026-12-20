@@ -95,6 +95,15 @@ test('a value picked in a flyout is the group’s, and marks the filter active',
   expect(flyoutRow().closest('[data-selected-flyout="true"]')).not.toBeNull()
 })
 
+test('a flyout is bounded to the window and scrolls, so a long list of commits stays reachable', async () => {
+  await render('uncommitted')
+  act(() => trigger().click())
+  act(() => flyoutRow().click())
+  const commits = document.querySelector<HTMLElement>('[role="menu"][aria-label="Commits"]')!
+  expect(commits.style.maxHeight).toBe('calc(100vh - 12px)')
+  expect(commits.style.overflowY).toBe('auto')
+})
+
 test('the arrow keys reach the flyout’s row, and opening on a value inside it lands there', async () => {
   await render('uncommitted')
   act(() => trigger().click())
