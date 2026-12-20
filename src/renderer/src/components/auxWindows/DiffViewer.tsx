@@ -68,7 +68,7 @@ import { revealEditorRange } from '../../utils/agentEditorReveal'
 import type { EditorRange } from '../../../../shared/editor-reveal'
 import type { GitFileStatus } from '../../../../shared/electron-api'
 import type { DiffScopeSelection } from '../../../../shared/workspace'
-import type { TurnCheckpointReader } from './turnScopes'
+import { isTurnItem, turnSpanKeyOf, type TurnCheckpointReader } from './turnScopes'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { writeAuxWindowSetting } from './auxSettingsWrite'
 import { getGitEntry } from '../../hooks/useGitStatus'
@@ -703,6 +703,10 @@ export function DiffSourceViewer({
   // new function for a new place to read from. A step within one source may
   // keep the previous diff on screen; a change of source may not.
   const contentReadRef = useRef(source.read)
+  // A turn scope can read the same file from other snapshots when the scope
+  // moves, as from Latest turn to This conversation. Nothing else about the
+  // file changes then.
+  const currentTurnSpan = currentItem && isTurnItem(currentItem) ? turnSpanKeyOf(currentItem.span) : null
 
   useEffect(() => {
     if (!currentItem) {
@@ -740,6 +744,7 @@ export function DiffSourceViewer({
     // move; without these the pane would keep showing the previous step's diff.
     (currentItem as BranchDiffItem | null)?.originalRev,
     (currentItem as BranchDiffItem | null)?.modifiedRev,
+    currentTurnSpan,
   ])
 
   // Live content. The file LIST re-read when the working tree moved; the open
