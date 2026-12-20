@@ -8,8 +8,14 @@
   position: relative; overflow: clip;
   padding: clamp(36px, 5.5vw, 76px) clamp(0px, 3vw - 12px, 40px) clamp(8px, 1.5vw, 20px);
 }
-.mb-stage { position: relative; max-width: 1280px; margin: 0 auto; }
-.mb-view { position: relative; }
+.mb-stage { position: relative; max-width: 1280px; margin: 0 auto; container-type: inline-size; }
+/* The view's height is the one that layout() in mb-scene.js gives it, worked
+   out here from the stage's width, so that the page does not move down when
+   the script runs. Wide: the window (1180 by 740, and 56 below it) is scaled
+   to the view's width, up to 1240px. Narrow: a crop 580 high, scaled down
+   when the view is under 420px wide. Keep the numbers in step with layout(). */
+.mb-view { position: relative; height: calc(min(100cqw, 1240px) * 796 / 1180); }
+@container (max-width: 759px) { .mb-view { height: calc(min(100cqw, 420px) * 580 / 420); } }
 .mb-view.mb-crop { overflow: hidden; transition: opacity 0.6s ease; }
 /* On a phone the crop stands a little in from the card's sides, with round
    top corners, so that it reads as a screen inside the card. */

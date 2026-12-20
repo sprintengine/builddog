@@ -680,7 +680,7 @@ test('each keybinding keeps its own condition, even beside another on the same c
             { command: 'notes.open', key: 'Mod+Alt+Y', when: 'workspace' },
             { command: 'usage.show', key: 'Mod+Alt+U' },
             { command: 'usage.show', key: 'Mod+Alt+K', when: 'workspace' },
-            { command: 'git.fetch', key: 'Mod+Alt+F' },
+            { command: 'git.fetch', key: 'Mod+Alt+G' },
           ],
         },
       },
@@ -696,7 +696,7 @@ test('each keybinding keeps its own condition, even beside another on the same c
   assert.deepEqual(command('studio-action:usage.show:workspace')?.defaultKeybindings, ['primary+alt+k'])
   assert.deepEqual(command('studio-action:usage.show:workspace')?.availability, ['activeWorkspace'])
   assert.ok(command('run.git.fetch'), 'the extension’s own command')
-  assert.deepEqual(command('studio-action:git.fetch')?.defaultKeybindings, ['primary+alt+f'])
+  assert.deepEqual(command('studio-action:git.fetch')?.defaultKeybindings, ['primary+alt+g'])
 })
 
 test('a key the system keeps, or one Studio’s shortcuts use, is never bound, even past validation', async () => {

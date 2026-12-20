@@ -89,4 +89,19 @@ test('contextual Control-Tab cycling', () => {
     true,
     'a one-item scope owns the gesture instead of falling through to another panel',
   )
+
+  document.body.innerHTML = `
+    <section data-control-tab-scope data-workspace-pane="ws">
+      <button role="tab" aria-selected="true">Browser</button>
+      <button role="tab">Git</button>
+    </section>
+  `
+  clicked = ''
+  document.querySelectorAll<HTMLElement>('button')[1]!.addEventListener('click', () => (clicked = 'Git'))
+  assert.equal(
+    cycleFocusedControlTabScope(document.querySelector('button'), 1, { except: '[data-workspace-pane]' }),
+    false,
+    'a group that the caller excepts is left alone, so the chat step can act',
+  )
+  assert.equal(clicked, '')
 })

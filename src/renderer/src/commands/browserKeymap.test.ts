@@ -10,7 +10,9 @@ test('a browser tab gets the chords the browser leaves alone', () => {
   expect(defaultKeybindingsHere(['Primary+W'], true)).toEqual(['Alt+W'])
   expect(defaultKeybindingsHere(['Primary+N'], true)).toEqual(['Alt+N'])
   expect(defaultKeybindingsHere(['Primary+3'], true)).toEqual(['Alt+3'])
-  expect(defaultKeybindingsHere(['Ctrl+Tab', 'Meta+Shift+]'], true)).toEqual(['Alt+]'])
+  expect(defaultKeybindingsHere(['Primary+Shift+]', 'Ctrl+Tab', 'Primary+`'], true)).toEqual(['Alt+Shift+]', 'Alt+`'])
+  // The terminal's tab step on a Mac: the tab step's own keys serve there.
+  expect(defaultKeybindingsHere(['Meta+Shift+]'], true)).toEqual([])
   expect(defaultKeybindingsHere(['Primary+K', 'Primary+Shift+P'], true)).toEqual(['Primary+K'])
   // A new browser tab: the pane's "+" has no chord there.
   expect(defaultKeybindingsHere(['Primary+T'], true)).toEqual([])

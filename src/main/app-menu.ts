@@ -184,12 +184,12 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       submenu: [
         {
           label: copy.main.appMenu.toggleFileExplorer,
-          accelerator: menuAccelerator('panel.files.toggle', 'CmdOrCtrl+Shift+E'),
+          accelerator: menuAccelerator('panel.files.toggle', 'CmdOrCtrl+Alt+F'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.files.toggle'),
         },
         {
           label: copy.main.appMenu.toggleCodeEditor,
-          accelerator: menuAccelerator('panel.editor.toggle', 'CmdOrCtrl+Shift+O'),
+          accelerator: menuAccelerator('panel.editor.toggle', 'CmdOrCtrl+Alt+O'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.editor.toggle'),
         },
         {

@@ -12,6 +12,14 @@ export type MountedChatView = {
   isFocused: () => boolean
   toggleModelPicker: () => void
   cycleEffort?: () => void
+  /** One step up or down the effort levels (`chat.effort.raise` and `.lower`). */
+  stepEffort?: (direction: -1 | 1) => void
+  /** Open the permission mode menu, opening the model picker that holds it (`chat.permissionMode.open`). */
+  openPermissionMenu?: () => void
+  /** Send the first queued message now, as its row's Send now does (`chat.queued.sendNow`). */
+  sendQueuedNow?: () => void
+  /** Copy the chat's pull request number as "#123" (`chat.pullRequest.copyNumber`). */
+  copyPullRequestNumber?: () => void
   resumeInTerminal?: () => void
   stepTurn?: (direction: -1 | 1) => void
   /** Play the conversation back from its first message (`chat.replay.start`). */
@@ -22,6 +30,8 @@ export type MountedChatView = {
   restartSession?: () => void
   /** Show the find bar and put the caret in it (`chat.find`). */
   openFind?: () => void
+  /** Put the keyboard in the composer (`terminal.focus`, pressed from a terminal). */
+  focusComposer?: () => void
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
   insertQuote?: (text: string) => void
   /**
@@ -70,6 +80,11 @@ const REPLAY_COMMAND = 'chat.replay.start'
 const RESTART_SESSION_COMMAND = 'chat.restartSession'
 export const SIDE_QUESTION_COMMAND = 'chat.sideQuestion'
 export const DICTATE_COMMAND = 'chat.dictate'
+export const PERMISSION_MENU_COMMAND = 'chat.permissionMode.open'
+const EFFORT_RAISE_COMMAND = 'chat.effort.raise'
+const EFFORT_LOWER_COMMAND = 'chat.effort.lower'
+const QUEUED_SEND_NOW_COMMAND = 'chat.queued.sendNow'
+const COPY_PULL_REQUEST_NUMBER_COMMAND = 'chat.pullRequest.copyNumber'
 /** The palette's Export chat commands, by the export each asks for. */
 export const CHAT_EXPORT_COMMANDS: Readonly<Record<string, ChatExportAction>> = {
   'chat.export.copy': 'copy',
@@ -108,6 +123,35 @@ function onModelPickerPanelCommand(event: Event): void {
         .reverse()
         .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.cycleEffort?.()
+  }
+  if (
+    detail?.id === EFFORT_RAISE_COMMAND ||
+    detail?.id === EFFORT_LOWER_COMMAND ||
+    detail?.id === QUEUED_SEND_NOW_COMMAND ||
+    detail?.id === COPY_PULL_REQUEST_NUMBER_COMMAND
+  ) {
+    const responder =
+      mountedChatViews.find((view) => view.isFocused()) ??
+      [...mountedChatViews]
+        .reverse()
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
+    if (detail.id === EFFORT_RAISE_COMMAND) responder?.stepEffort?.(1)
+    else if (detail.id === EFFORT_LOWER_COMMAND) responder?.stepEffort?.(-1)
+    else if (detail.id === QUEUED_SEND_NOW_COMMAND) responder?.sendQueuedNow?.()
+    else responder?.copyPullRequestNumber?.()
+  }
+  // The permission menu goes to the composer the keyboard is in, a chat's or
+  // New chat's, as dictation does; failing that, a New chat in front, and
+  // failing that, the active workspace's chat.
+  if (detail?.id === PERMISSION_MENU_COMMAND) {
+    const responder =
+      mountedChatViews.find((view) => view.isFocused()) ??
+      newChatComposers.find((composer) => composer.isFocused()) ??
+      [...newChatComposers].reverse().find((composer) => composer.isShown()) ??
+      [...mountedChatViews]
+        .reverse()
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
+    responder?.openPermissionMenu?.()
   }
   if (detail?.id === RESUME_IN_TERMINAL_COMMAND) {
     const responder =
@@ -219,6 +263,8 @@ export type MountedNewChatComposer = {
   /** It is drawn in front: not under a door, nor in a workspace that is not shown. */
   isShown: () => boolean
   toggleDictation: () => void
+  /** Open the permission mode menu, opening the model picker that holds it. */
+  openPermissionMenu?: () => void
 }
 
 const newChatComposers: MountedNewChatComposer[] = []
@@ -231,6 +277,22 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
       const index = newChatComposers.indexOf(entry)
       if (index >= 0) newChatComposers.splice(index, 1)
     })
+}
+
+/**
+ * Put the keyboard in the composer of a workspace's chat: the one most
+ * recently mounted there, as the other chat commands pick it. `showChat`
+ * brings the chat's own tab forward first, since a terminal can share the
+ * chat's tabset and cover it; the composer takes focus again once the tab has
+ * drawn. Whether a view took it.
+ */
+export function focusChatComposer(workspaceId: string, showChat?: (agentId: string) => void): boolean {
+  const view = [...mountedChatViews].reverse().find((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  if (!view?.focusComposer) return false
+  if (view.agentId) showChat?.(view.agentId)
+  view.focusComposer()
+  requestAnimationFrame(() => view.focusComposer?.())
+  return true
 }
 
 /** The mounted view of one chat, if this window draws it. */

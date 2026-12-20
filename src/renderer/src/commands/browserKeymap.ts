@@ -16,12 +16,18 @@ const SWAPS: Readonly<Record<string, string | null>> = {
   'Primary+Shift+T': 'Alt+Shift+T',
   'Primary+N': 'Alt+N',
   'Primary+,': 'Alt+,',
-  'Ctrl+Tab': 'Alt+]',
-  'Meta+Shift+]': 'Alt+]',
-  'Ctrl+Shift+Tab': 'Alt+[',
-  'Meta+Shift+[': 'Alt+[',
+  // The chat step: Ctrl+Tab and ⌘⇧] are the browser's own tab step, and ⌘⌥→
+  // its next tab on a Mac. They all become the one Alt chord.
+  'Ctrl+Tab': 'Alt+Shift+]',
+  'Primary+Shift+]': 'Alt+Shift+]',
+  'Ctrl+Shift+Tab': 'Alt+Shift+[',
+  'Primary+Shift+[': 'Alt+Shift+[',
   'Meta+Alt+ArrowRight': 'Alt+Shift+]',
   'Meta+Alt+ArrowLeft': 'Alt+Shift+[',
+  // The tab step from a terminal on a Mac. In a browser tab the terminal
+  // keeps ⌘⌥] and ⌘⌥[, the tab step's own keys, which the browser leaves alone.
+  'Meta+Shift+]': null,
+  'Meta+Shift+[': null,
   'Primary+`': 'Alt+`',
   'Primary+Shift+`': 'Alt+Shift+`',
   // A private window in one browser; the palette keeps Primary+K.

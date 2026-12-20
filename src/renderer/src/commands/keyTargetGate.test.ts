@@ -72,3 +72,76 @@ test('the find chord is taken inside a chat, and left to everything else', () =>
 test('any other command is left to the dispatcher', () => {
   expect(shellTakesChordFrom('chat.nextWaiting', monaco, 'darwin')).toBe(true)
 })
+
+test('back and forward reach the composer and the page, never an editor or a terminal', () => {
+  for (const commandId of ['workspace.history.back', 'workspace.history.forward']) {
+    expect(shellTakesChordFrom(commandId, composer, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, plain, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin')).toBe(false)
+    expect(shellTakesChordFrom(commandId, terminal, 'linux')).toBe(false)
+  }
+})
+
+test('the chat step reaches the composer and a terminal, but leaves the code editor its fold keys', () => {
+  for (const commandId of ['workspace.switch.next', 'workspace.switch.previous']) {
+    expect(shellTakesChordFrom(commandId, composer, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, terminal, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, plain, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', { key: '}', code: 'BracketRight' })).toBe(false)
+    expect(shellTakesChordFrom(commandId, monaco, 'linux', { key: '{', code: 'BracketLeft' })).toBe(false)
+    // Ctrl+Tab means nothing to the editor, so it steps the chats from there.
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', { key: 'Tab', code: 'Tab' })).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { key: ']', code: 'BracketRight' })).toBe(true)
+  }
+})
+
+test('the tab step leaves the code editor its fold keys on macOS', () => {
+  const fold = { metaKey: true, altKey: true, key: ']', code: 'BracketRight' }
+  for (const commandId of ['layout.tab.next', 'layout.tab.previous']) {
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', fold)).toBe(false)
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { ...fold, key: '[', code: 'BracketLeft' })).toBe(false)
+    expect(shellTakesChordFrom(commandId, composer, 'darwin', fold)).toBe(true)
+    expect(shellTakesChordFrom(commandId, monaco, 'windows', fold)).toBe(true)
+    // A key that the person rebound the tab step to still steps tabs from the editor.
+    expect(shellTakesChordFrom(commandId, monaco, 'darwin', { key: 'F8', code: 'F8' })).toBe(true)
+  }
+})
+
+test('the effort steps act from a chat composer or the page, never while typing elsewhere', () => {
+  document.body.innerHTML = `
+    <div data-chat-pane><textarea id="chat-composer" data-composer-field></textarea></div>
+    <textarea id="new-chat" data-composer-field></textarea>
+    <div id="page" tabindex="0"></div>
+  `
+  const chatComposer = document.getElementById('chat-composer')
+  const newChat = document.getElementById('new-chat')
+  const page = document.getElementById('page')
+  for (const commandId of ['chat.effort.raise', 'chat.effort.lower']) {
+    expect(shellTakesChordFrom(commandId, chatComposer, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, page, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, newChat, 'darwin')).toBe(false)
+  }
+})
+
+test('Ctrl+Enter sends the queued message from the composer on a Mac only, and Primary+Shift+Enter everywhere', () => {
+  document.body.innerHTML = `
+    <div data-chat-pane><textarea id="chat-composer" data-composer-field></textarea><div id="transcript" tabindex="0"></div></div>
+    <textarea id="new-chat" data-composer-field></textarea>
+  `
+  const chatComposer = document.getElementById('chat-composer')
+  const transcript = document.getElementById('transcript')
+  const newChat = document.getElementById('new-chat')
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'darwin')).toBe(true)
+  // Off macOS Ctrl+Enter is Primary+Enter, which the composer keeps.
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'windows')).toBe(false)
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'linux', { shiftKey: true })).toBe(true)
+  expect(shellTakesChordFrom('chat.queued.sendNow', transcript, 'windows')).toBe(true)
+  // New chat's prompt keeps its own Primary+Enter.
+  expect(shellTakesChordFrom('chat.queued.sendNow', newChat, 'darwin')).toBe(false)
+})
+
+test('copying the pull request number leaves the code editor and the terminal their own key', () => {
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', composer, 'darwin')).toBe(true)
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', monaco, 'darwin')).toBe(false)
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', terminal, 'windows')).toBe(false)
+})
