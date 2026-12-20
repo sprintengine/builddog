@@ -445,7 +445,8 @@ export class ContainerMachines {
     if (!payload || payload.tree.digest !== server.digest) return copy.server.noServerInBuild.container
     const archive = await buildInstallArchive({
       node: payload.node.binary,
-      server: { dir: payload.tree.dir, version: server.version },
+      // With the terminal module for its processor, so that its chats' terminals run in it.
+      server: { dir: payload.tree.dir, version: server.version, target },
       extra: imageContextFiles(image, payload.node.digest),
     })
     return archive.tarGz

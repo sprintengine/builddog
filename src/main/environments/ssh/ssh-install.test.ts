@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
-import { buildInstallArchive, serverTreeCarriesPty, terminalsNote } from './ssh-install'
+import { buildInstallArchive, serverTreeCarriesPty, serverTreeDigest, terminalsNote } from './ssh-install'
 
 // An SSH machine is sent the terminal module for its own kind of machine,
 // where its server loads it from, and no other's. One that the tree has no
@@ -84,4 +84,12 @@ test("a Linux machine whose glibc is older than the build's is told so; a Mac an
   assert.equal(note('glibc-2.34'), null)
   assert.equal(note('glibc-2.39'), null)
   assert.equal(note('darwin-15.2', 'darwin-arm64'), null)
+})
+
+test("the tree's digest leaves out its terminal modules, which signing a Mac copy rewrites", () => {
+  const before = serverTreeDigest(tree)
+  writeFileSync(join(tree, 'pty/darwin-arm64/prebuilds/darwin-arm64/pty.node'), 'signed')
+  assert.equal(serverTreeDigest(tree), before)
+  writeFileSync(join(tree, 'server.cjs'), 'changed')
+  assert.notEqual(serverTreeDigest(tree), before)
 })

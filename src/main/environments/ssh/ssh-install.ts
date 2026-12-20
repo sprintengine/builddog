@@ -110,16 +110,24 @@ export async function ensureNodeBinary(
   return { binary, digest: pkg.sha256, target }
 }
 
-/** The server tree's digest, computed as WSL computes it, so both kinds of host mark one tree alike. */
+// The tree's terminal module for each kind of machine that it has a build
+// for (scripts/build-server.mjs): `pty/<target>/`, laid out as the npm package.
+const PTY_DIR = 'pty'
+
+/**
+ * The server tree's digest, computed with WSL's payload digest. It names the
+ * container image and marks an SSH install. The terminal modules are left
+ * out, unlike in WSL's digest of its own payload: signing the Mac app rewrites
+ * their macOS builds, and the app's copy of the tree must still name the image
+ * that the release published from the unsigned one. A new version is a new
+ * `server-<version>` folder, so it is installed whatever this says.
+ */
 export function serverTreeDigest(dir: string): string {
-  return appPayloadDigest([{ dir, into: '' }])
+  return appPayloadDigest([{ dir, into: '', filter: (path) => !path.startsWith(`${PTY_DIR}/`) }])
 }
 
 export type InstallArchive = { tarGz: Buffer; bytes: number; unpackedBytes: number }
 
-// The tree's terminal module for each kind of machine that it has a build
-// for (scripts/build-server.mjs): `pty/<target>/`, laid out as the npm package.
-const PTY_DIR = 'pty'
 // The program the module starts each shell through on macOS, which has to run.
 const PTY_HELPER = 'spawn-helper'
 
