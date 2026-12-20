@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { createGunzip, gzip } from 'node:zlib'
@@ -117,15 +117,69 @@ export function serverTreeDigest(dir: string): string {
 
 export type InstallArchive = { tarGz: Buffer; bytes: number; unpackedBytes: number }
 
+// The tree's terminal module for each kind of machine that it has a build
+// for (scripts/build-server.mjs): `pty/<target>/`, laid out as the npm package.
+const PTY_DIR = 'pty'
+// The program the module starts each shell through on macOS, which has to run.
+const PTY_HELPER = 'spawn-helper'
+
+/** Whether the tree carries the terminal module for a kind of machine, so that its server can run terminals. */
+export async function serverTreeCarriesPty(dir: string, target: RemoteNodeTarget): Promise<boolean> {
+  return access(join(dir, ptyBuildPath(target))).then(
+    () => true,
+    () => false,
+  )
+}
+
+/** Where the tree keeps a target's build, by its path inside the tree. */
+function ptyBuildPath(target: RemoteNodeTarget): string {
+  return `${PTY_DIR}/${target}/prebuilds/${target}/pty.node`
+}
+
+// The oldest glibc that the Linux builds of the terminal module load on: they
+// are built on Ubuntu 24.04, and `forkpty` there is GLIBC_2.34's.
+export const PTY_GLIBC_FLOOR = [2, 34] as const
+
+/**
+ * Why a machine's terminals can't open, for its notes, or null when they can:
+ * the tree has no build of the terminal module for its kind of machine, or its
+ * glibc is older than the Linux builds need. Either way its server still runs,
+ * without terminals.
+ */
+export function terminalsNote(input: {
+  label: string
+  target: RemoteNodeTarget
+  carried: boolean
+  libc: string
+}): string | null {
+  if (!input.carried) return copy.main.environments.ssh.sshInstall.noTerminalsForThisKind(input.label)
+  const glibc = /^glibc-(\d+)\.(\d+)/u.exec(input.libc)
+  if (!glibc) return null
+  const [major, minor] = [Number(glibc[1]), Number(glibc[2])]
+  const [floorMajor, floorMinor] = PTY_GLIBC_FLOOR
+  if (major > floorMajor || (major === floorMajor && minor >= floorMinor)) return null
+  return copy.main.environments.ssh.sshInstall.noTerminalsOnThisGlibc(
+    input.label,
+    `${major}.${minor}`,
+    PTY_GLIBC_FLOOR.join('.'),
+  )
+}
+
 /**
  * The one archive a session streams: `runtime/node-<v>/bin/node` (0700) when
  * `node` is given, and `server-<version>/…` when `server` is. `extra` files
  * come first: a container image's build sends this archive as its context,
  * with its Dockerfile and the install's markers added (container-image.ts).
+ *
+ * The tree's terminal modules are not sent as they are. Given the machine's
+ * `target`, its own goes in as `server-<version>/node_modules/node-pty/`,
+ * where the server loads it from, and no other's goes at all. A target that
+ * the tree has no build for is sent none, and its server runs without
+ * terminals.
  */
 export async function buildInstallArchive(input: {
   node: Buffer | null
-  server: { dir: string; version: string } | null
+  server: { dir: string; version: string; target?: RemoteNodeTarget } | null
   extra?: ReadonlyArray<{ path: string; data: Buffer; mode?: number }>
 }): Promise<InstallArchive> {
   const files: Array<{ path: string; data: Buffer; mode?: number }> = [...(input.extra ?? [])]
@@ -134,7 +188,22 @@ export async function buildInstallArchive(input: {
     // The same walk and order as the WSL payload, under the tree's own name.
     const payloadFiles = collectTree(input.server.dir)
     const tree = serverTreeName(input.server.version)
-    for (const file of payloadFiles) files.push({ path: `${tree}/${file.path}`, data: file.data })
+    const target = input.server.target
+    const own = target ? `${PTY_DIR}/${target}/` : null
+    const carried = target ? payloadFiles.some((file) => file.path === ptyBuildPath(target)) : false
+    for (const file of payloadFiles) {
+      if (!file.path.startsWith(`${PTY_DIR}/`)) {
+        files.push({ path: `${tree}/${file.path}`, data: file.data })
+        continue
+      }
+      if (!carried || !own || !file.path.startsWith(own)) continue
+      const helper = file.path.endsWith(`/${PTY_HELPER}`)
+      files.push({
+        path: `${tree}/node_modules/node-pty/${file.path.slice(own.length)}`,
+        data: file.data,
+        ...(helper ? { mode: 0o700 } : {}),
+      })
+    }
   }
   const tar = buildTar(files)
   const unpackedBytes = files.reduce((sum, file) => sum + file.data.length, 0)

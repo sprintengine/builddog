@@ -2591,6 +2591,10 @@ export const en = {
         // src/main/environments/ssh/ssh-install.ts
         sshInstall: {
           theArchiveHasNo: (wanted: unknown) => `The archive has no ${wanted}.`,
+          noTerminalsForThisKind: (label: string) =>
+            `Terminals can't open on ${label}: this copy of BuildDog has no terminal module for its kind of machine.`,
+          noTerminalsOnThisGlibc: (label: string, found: string, floor: string) =>
+            `Terminals can't open on ${label}: its glibc is ${found}, and they need ${floor} or later.`,
         },
       },
       // src/main/environments/desktop-environments.ts
