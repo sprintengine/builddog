@@ -418,3 +418,53 @@ test('a paired chat offers the same turns, read from its machine', async () => {
   expect(source!.files.map((file) => file.path)).toEqual([`${paired.root}/notes.md`])
   expect(reader.reads).toContain('turn:12:')
 })
+
+test('a card from another chat opens on its own turn, though the tab still holds the first chat’s turns', async () => {
+  const first = turnReader()
+  await mount(
+    createElement(GitProbe, {
+      input: gitInput({ branchSteps: true, turns: first, focusStep: { kind: 'turn', turnSeq: 12 }, revealKey: 'a:12' }),
+    }),
+  )
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:12')
+
+  // The second chat's turns arrive only after its card has asked for one of them.
+  let answer: (() => void) | null = null
+  const second: TurnCheckpointReader = {
+    conversation: () =>
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({
+            ok: true,
+            turns: [{ turnSeq: 30, at: Date.UTC(2026, 11, 20, 10, 0) }],
+            diff: { submodulesExcluded: true, files: [] },
+          })
+      }),
+    turn: async () => ({
+      ok: true,
+      diff: {
+        submodulesExcluded: true,
+        files: [{ path: 'later.ts', status: 'added', addedLines: 1, removedLines: 0, binary: false }],
+      },
+    }),
+  }
+  await act(async () =>
+    root!.render(
+      createElement(GitProbe, {
+        input: gitInput({
+          branchSteps: true,
+          turns: second,
+          focusStep: { kind: 'turn', turnSeq: 30 },
+          revealKey: 'b:30',
+        }),
+      }),
+    ),
+  )
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:30')
+  await act(async () => answer?.())
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:30')
+  expect(source!.files.map((file) => file.relativePath)).toEqual(['later.ts'])
+})

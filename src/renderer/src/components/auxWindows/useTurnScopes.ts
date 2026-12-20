@@ -30,27 +30,31 @@ export function useTurnScopes(
   revision: unknown,
   selection: DiffTurnSelection | null,
 ): TurnScopesState {
-  const [listing, setListing] = useState<{
+  // Each answer is kept with the reader that read it. Another chat's reader
+  // has none until its own listing arrives, so a turn that was asked of it is
+  // never looked for among the previous chat's turns.
+  const [read, setRead] = useState<{
+    reader: TurnCheckpointReader
     turns: ConversationTurnCheckpoint[]
     files: ConversationCheckpointFile[]
   } | null>(null)
   useEffect(() => {
-    if (!reader) {
-      setListing(null)
-      return
-    }
+    if (!reader) return
     let live = true
     void reader
       .conversation()
-      .then((read) => (read.ok ? { turns: read.turns, files: read.diff.files } : { turns: NO_TURNS, files: NO_FILES }))
+      .then((answer) =>
+        answer.ok ? { turns: answer.turns, files: answer.diff.files } : { turns: NO_TURNS, files: NO_FILES },
+      )
       .catch(() => ({ turns: NO_TURNS, files: NO_FILES }))
       .then((next) => {
-        if (live) setListing(next)
+        if (live) setRead({ reader, ...next })
       })
     return () => {
       live = false
     }
   }, [reader, revision])
+  const listing = read && read.reader === reader ? read : null
 
   const turns = listing?.turns ?? NO_TURNS
   const span = useMemo(() => (selection ? turnSpanOf(selection, turns) : null), [selection, turns])
@@ -59,7 +63,11 @@ export function useTurnScopes(
   // One turn's files never change once the turn is over, so they are read
   // again only when another turn is chosen. A turn that is named is read
   // at once, beside the list of turns, rather than after it.
-  const [turnFiles, setTurnFiles] = useState<{ key: string; files: ConversationCheckpointFile[] } | null>(null)
+  const [turnRead, setTurnRead] = useState<{
+    reader: TurnCheckpointReader
+    key: string
+    files: ConversationCheckpointFile[]
+  } | null>(null)
   const turnSeq = selection?.kind === 'turn' ? selection.turnSeq : span?.kind === 'turn' ? span.turnSeq : null
   useEffect(() => {
     if (!reader || turnSeq === null) return
@@ -67,15 +75,16 @@ export function useTurnScopes(
     const key = `turn:${turnSeq}`
     void reader
       .turn(turnSeq)
-      .then((read) => (read.ok ? read.diff.files : NO_FILES))
+      .then((answer) => (answer.ok ? answer.diff.files : NO_FILES))
       .catch(() => NO_FILES)
       .then((files) => {
-        if (live) setTurnFiles({ key, files })
+        if (live) setTurnRead({ reader, key, files })
       })
     return () => {
       live = false
     }
   }, [reader, turnSeq])
+  const turnFiles = turnRead && turnRead.reader === reader ? turnRead : null
 
   const files = useMemo(() => {
     if (!span) return NO_ITEMS
