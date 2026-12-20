@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { copy } from '../../../../shared/copy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
-import type { DiffSource } from './diffSource'
+import type { DiffSource, DiffSourceScopes } from './diffSource'
 import type { DiffFileItem } from './diffFileList'
 import { DiffSourceViewer } from './DiffViewer'
 import { isTurnItem, type TurnDiffItem } from './turnScopes'
@@ -288,4 +288,52 @@ test('moving from one turn scope to another reads the same file again, from the 
   )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
   expect(editor()?.dataset.original).toBe('A\n')
+})
+
+test('a turn’s card opened over Uncommitted lands on its file once the turn’s files arrive', async () => {
+  const file = (relativePath: string): DiffFileItem => ({
+    path: `/Users/dev/setup/${relativePath}`,
+    relativePath,
+    status: 'modified',
+    kind: 'change',
+  })
+  const [notes, a, b] = [file('notes.md'), file('a.ts'), file('b.ts')]
+  const scopes = (loading: boolean): DiffSourceScopes => ({
+    groups: [],
+    selected: loading ? 'turn:12' : 'uncommitted',
+    initial: 'uncommitted',
+    select: () => undefined,
+    note: null,
+    loading,
+    showsWorktree: false,
+  })
+  const read = async (item: DiffFileItem) => ({
+    state: 'ready' as const,
+    original: '',
+    modified: `${item.relativePath}\n`,
+  })
+  const sourceOf = (files: DiffFileItem[], loading: boolean): DiffSource => ({
+    ...plainSource(files),
+    read,
+    scopes: scopes(loading),
+  })
+  const draw = (source: DiffSource, focusPath: string | null) =>
+    act(async () => {
+      root!.render(
+        <ConfirmDialogProvider>
+          <DiffSourceViewer source={source} focusPath={focusPath} focusKind={null} workspaceId={WS} variant="pane" />
+        </ConfirmDialogProvider>,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+  // Open on Uncommitted, which does not hold b.ts.
+  await render(sourceOf([notes], false))
+  expect(editor()?.dataset.modified).toBe('notes.md\n')
+  // The card asks for b.ts with its turn. The request comes first, while the
+  // list is still Uncommitted's. Then the turn is read, and then its files come.
+  await draw(sourceOf([notes], false), b.path)
+  await draw(sourceOf([], true), b.path)
+  await draw(sourceOf([a, b], false), b.path)
+  expect(editor()?.dataset.modified).toBe('b.ts\n')
 })
