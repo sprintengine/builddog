@@ -78,3 +78,30 @@ test("a schedule keeps its pictures and files only where the desktop says it kee
     false,
   );
 });
+
+test("Import from Git is offered to the owner's grant where the desktop clones, and lists and signs in only where it serves those", () => {
+  const studio = ["conversations", "conversation-sessions", "conversation-create", "new-chat-folder-browse", "git", "provider-sign-in-flow"];
+  const scopes = ["conversation:read", "conversation:operate", "conversation:create", "workspaces:read", "files:read", "files:write", "providers:read", "settings:write"];
+  const owners = (overrides = {}) => {
+    const shaped = welcome({ studio: overrides.studio ?? studio, scopes });
+    return { ...shaped, grant: { ...shaped.grant, owner: overrides.owner ?? true } };
+  };
+  const all = phoneChatOffers(owners());
+  assert.equal(all.gitClones, true);
+  assert.equal(all.repositoryLists, true);
+  assert.equal(all.githubSignIn, true);
+  // Any other pairing is held to the folders the desktop already knows.
+  const guest = phoneChatOffers(owners({ owner: false }));
+  for (const name of ["gitClones", "repositoryLists", "githubSignIn"]) assert.equal(guest[name], false, name);
+  // A desktop that clones nothing offers no row, and so no list.
+  const noGit = phoneChatOffers(owners({ studio: studio.filter((name) => name !== "git") }));
+  assert.equal(noGit.gitClones, false);
+  assert.equal(noGit.repositoryLists, false);
+  // A desktop whose New chat walks no folders is offered none of it, as for a new project.
+  assert.equal(phoneChatOffers(owners({ studio: studio.filter((name) => name !== "new-chat-folder-browse") })).gitClones, false);
+  // Without its sign-in flow, a pasted URL and the list still work, and a signed-out gh offers no sign-in.
+  const noSignIn = phoneChatOffers(owners({ studio: studio.filter((name) => name !== "provider-sign-in-flow") }));
+  assert.equal(noSignIn.gitClones, true);
+  assert.equal(noSignIn.repositoryLists, true);
+  assert.equal(noSignIn.githubSignIn, false);
+});

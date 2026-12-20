@@ -41,6 +41,8 @@ export type HomeStackParamList = {
   };
   /** A new project on a desktop, made before New opens on it. `parentDir` is the folder chosen for it. */
   NewProject: { deviceId: string; desktopName: string; parentDir?: string; scheduled?: boolean };
+  /** A repository cloned onto a desktop, before New opens on the clone. */
+  GitImport: { deviceId: string; desktopName: string; scheduled?: boolean };
   /**
    * Step two: the first message of a chat on the chosen project. A chat in a
    * folder no project names has `folder` (and an empty `workspaceId`), and

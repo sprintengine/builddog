@@ -9198,6 +9198,8 @@ export const en = {
         openAFolderOn: (name: string) => `Open a folder on ${name}`,
         newProjectOn: (name: string) => `New project on ${name}`,
         noProjectOn: (name: string) => `No project, on ${name}`,
+        importFromGit: 'Import from Git',
+        importFromGitOn: (name: string) => `Import from Git on ${name}`,
       },
       // mobile/src/features/conversations/ChooseFolderScreen.tsx
       chooseFolderScreen: {
@@ -9220,6 +9222,41 @@ export const en = {
         create: 'Create',
         creating: 'Creating…',
         theDesktopDidNotSay: 'The desktop did not say where to put new projects. Choose a folder for it.',
+      },
+      // mobile/src/features/conversations/GitImportScreen.tsx and gitImportLogic.ts
+      gitImportScreen: {
+        cancel: 'Cancel',
+        importFromGit: 'Import from Git',
+        repositoryURL: 'Repository URL',
+        pasteARepositoryURL: 'Paste a repository URL',
+        clone: 'Clone',
+        readingTheRepositories: 'Reading the repositories',
+        repositoryChanged: (fullName: string, age: string | null) =>
+          age ? `${fullName}, changed ${age}` : fullName,
+        signInToGitHubOn: (desktop: string) => `Sign in to GitHub on ${desktop}`,
+        startingTheSignIn: 'Starting the sign-in…',
+        enterCodeOnThePage: (code: string) => `Enter ${code} on the page that opened.`,
+        finishOnThePage: 'Finish signing in on the page that opened.',
+        clonesInto: (folder: string, desktop: string) => `Clones into ${folder} on ${desktop}`,
+        theDesktopDidNotSay: 'The desktop did not say where to put new projects.',
+        cloning: (name: string) => `Cloning ${name}`,
+        openTheFolder: (name: string) => `Open ${name}`,
+        connecting: 'Connecting',
+        countingObjects: 'Counting objects',
+        receivingObjects: 'Receiving objects',
+        resolvingDeltas: 'Resolving deltas',
+        checkingOutFiles: 'Checking out files',
+        starting: 'Starting…',
+        changedAgo: {
+          justNow: 'just now',
+          minutes: (count: number) => (count === 1 ? '1 minute ago' : `${count} minutes ago`),
+          hours: (count: number) => (count === 1 ? '1 hour ago' : `${count} hours ago`),
+          yesterday: 'yesterday',
+          days: (count: number) => `${count} days ago`,
+          weeks: (count: number) => (count === 1 ? 'last week' : `${count} weeks ago`),
+          months: (count: number) => (count === 1 ? 'last month' : `${count} months ago`),
+          years: (count: number) => (count === 1 ? 'last year' : `${count} years ago`),
+        },
       },
       // mobile/src/features/conversations/composerOptions.ts
       composerOptions: {

@@ -80,6 +80,20 @@ export type PhoneChatOffers = ChatCapabilities & {
   folderChats: boolean;
   /** New chat may make a new project on the desktop, a folder with a repository in it, and start there (`github.newProject`). */
   newProjects: boolean;
+  /**
+   * New chat may clone a repository onto the desktop and start there
+   * (`github.clone`): Import from Git. Held to the owner's grant, as a new
+   * project is.
+   */
+  gitClones: boolean;
+  /**
+   * Import from Git lists the repositories that the desktop's `gh` reaches
+   * (`versionControl.probeProviders` and `versionControl.listRepositories`).
+   * Without it a pasted URL still clones.
+   */
+  repositoryLists: boolean;
+  /** Import from Git may sign the desktop's `gh` in, through this phone's browser (`providers.signIn*`). */
+  githubSignIn: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -87,6 +101,16 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
   const chat = negotiateChatCapabilities(welcome ? { via: "studio", welcome } : null);
   const serves = (name: string) => welcome?.conversation.capabilities.includes(name) === true;
   const follow = !!welcome && studioGrantAllowsTopic(welcome.grant, "conversation.session");
+  const gitClones =
+    !!welcome &&
+    welcome.grant.owner &&
+    studioOffers(welcome, "conversation.create") &&
+    studioOffers(welcome, "files.listFolders") &&
+    studioOffers(welcome, "github.clone");
+  const repositoryLists =
+    gitClones &&
+    studioOffers(welcome!, "versionControl.probeProviders") &&
+    studioOffers(welcome!, "versionControl.listRepositories");
   return {
     ...chat,
     said: !!welcome,
@@ -119,6 +143,13 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       studioOffers(welcome, "conversation.create") &&
       studioOffers(welcome, "files.listFolders") &&
       studioOffers(welcome, "github.newProject"),
+    gitClones,
+    repositoryLists,
+    githubSignIn:
+      repositoryLists &&
+      studioOffers(welcome!, "providers.signInStart") &&
+      studioOffers(welcome!, "providers.signInWait") &&
+      studioOffers(welcome!, "providers.signInCancel"),
     scheduleAttachments:
       !!welcome &&
       welcome.capabilities.includes(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY) &&

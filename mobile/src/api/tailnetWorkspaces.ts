@@ -1,6 +1,6 @@
 import type { ApiResult } from "./types";
 import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
-import type { StudioClient } from "../../../packages/client-runtime/src/public";
+import { presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
@@ -9,6 +9,10 @@ import {
   type KnowledgeBaseRepository,
   type KnowledgeBaseView,
   type NewChatMemory,
+  type CloneProgress,
+  type RepositoryCloneInput,
+  type RepositoryCloneResult,
+  type VersionControlRepository,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
@@ -16,6 +20,7 @@ import { readPhoneMcpServers } from "../features/conversations/chatMcpLogic";
 import type { ChatMcpServer } from "../../../packages/conversation-timeline/src/public";
 import { isProjectHue } from "../theme/projectHue";
 import { comparablePath, lastPathSegment, workspaceProject } from "../features/projects/worktreeProjectLogic";
+import { githubAccountOf, type GitHubAccount } from "../features/conversations/gitImportLogic";
 
 // The phone's reads of what a desktop holds, before and beside a chat: the
 // projects it has open (`workspaces.list`: the chat's project pill, and step
@@ -25,6 +30,10 @@ import { comparablePath, lastPathSegment, workspaceProject } from "../features/p
 // gateway tools do.
 
 const READ_TIMEOUT_MS = 10_000;
+/** How long a clone on the desktop may take before the phone stops waiting for it, as the desktop's window waits. */
+const CLONE_TIMEOUT_MS = 30 * 60_000;
+/** How long a sign-in may wait for the person to finish it in the browser: the login's own limit. */
+const SIGN_IN_TIMEOUT_MS = 15 * 60_000;
 
 /** One project the desktop has open, as `workspace.list` reports it. */
 export interface DesktopWorkspace {
@@ -152,6 +161,35 @@ export interface WorkspacesApi {
    * name is taken or cannot be a folder's.
    */
   createProject(parentDir: string, name: string): Promise<ApiResult<{ path: string; warning: string | null }>>;
+  /**
+   * Where the desktop's GitHub tool (`gh`) stands, from its provider probes
+   * (`versionControl.probeProviders`): signed in, signed out, or not there.
+   */
+  readGitHubAccount(): Promise<ApiResult<GitHubAccount>>;
+  /**
+   * One page, from 1, of the repositories that the desktop's `gh` sign-in
+   * reaches, most recently changed first (`versionControl.listRepositories`).
+   */
+  listRepositories(page: number): Promise<ApiResult<{ repositories: VersionControlRepository[]; more: boolean }>>;
+  /**
+   * Start `gh`'s sign-in on the desktop (`providers.signInStart`): the page
+   * to open, and the code to type there when it shows one.
+   */
+  startGitHubSignIn(): Promise<ApiResult<{ id: string; url: string; code: string | null }>>;
+  /** Answered when that sign-in ends, however long the person takes (`providers.signInWait`). */
+  waitForSignIn(id: string): Promise<ApiResult<null>>;
+  /** Stop a sign-in that is still waiting (`providers.signInCancel`). */
+  cancelSignIn(id: string): Promise<void>;
+  /**
+   * Clone a repository on the desktop (`github.clone`), hearing how it goes
+   * from `github.cloneProgress` for this clone's id until it ends. The
+   * desktop's refusal, such as a folder that is taken, is its answer, not a
+   * failure of the call.
+   */
+  cloneRepository(
+    input: RepositoryCloneInput,
+    onProgress: (progress: CloneProgress) => void,
+  ): Promise<ApiResult<RepositoryCloneResult>>;
 }
 
 /** One folder inside another on the desktop. */
@@ -206,13 +244,14 @@ async function ask<T>(
   options: { baseUrl: string; deviceToken: string },
   read: (client: StudioClient) => Promise<T>,
   studio: DesktopStudioOptions,
+  timeoutMs: number = READ_TIMEOUT_MS,
 ): Promise<ApiResult<T>> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const answer = await Promise.race([
       desktopStudio(options, studio).then(read),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer)), READ_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error(copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer)), timeoutMs);
       }),
     ]);
     return { ok: true, data: answer };
@@ -347,6 +386,74 @@ export function createTailnetWorkspacesApi(
         },
         studio,
       ),
+    readGitHubAccount: () =>
+      ask(
+        options,
+        async (client) => githubAccountOf((await client.rpc["versionControl.probeProviders"]({})).providers),
+        studio,
+      ),
+    listRepositories: (page) =>
+      ask(
+        options,
+        async (client) => {
+          const answer = await client.rpc["versionControl.listRepositories"]({ providerId: "gh", page });
+          if (!answer.ok) throw new Error(answer.message);
+          return { repositories: answer.repositories, more: answer.more };
+        },
+        studio,
+      ),
+    startGitHubSignIn: () =>
+      ask(
+        options,
+        async (client) => {
+          const started = await client.rpc["providers.signInStart"]({ commandId: commandId(), providerId: "github" });
+          if (!started.ok) throw new Error(started.message);
+          return { id: started.id, url: started.url, code: started.code };
+        },
+        studio,
+      ),
+    waitForSignIn: (id) =>
+      ask(
+        options,
+        async (client) => {
+          const asked = commandId();
+          const wait = () => client.rpc["providers.signInWait"]({ commandId: asked, id });
+          // The browser that the sign-in opened sends this app to the background,
+          // which can drop its connection: the same wait is asked once more.
+          const done = await wait().catch(async (error: unknown) => {
+            if (presentStudioFailure(error).kind !== "connection") throw error;
+            return (await desktopStudio(options, studio)).rpc["providers.signInWait"]({ commandId: asked, id });
+          });
+          if (!done.ok) throw new Error(done.message);
+          return null;
+        },
+        studio,
+        SIGN_IN_TIMEOUT_MS,
+      ),
+    cancelSignIn: async (id) => {
+      await ask(options, (client) => client.rpc["providers.signInCancel"]({ commandId: commandId(), id }), studio);
+    },
+    cloneRepository: async (input, onProgress) => {
+      let stop: (() => void) | null = null;
+      try {
+        return await ask(
+          options,
+          (client) => {
+            // Heard before the clone is asked for, so that its first step is not missed.
+            stop = client.subscribe("github.cloneProgress", {}, {
+              onPayload: (progress) => {
+                if (progress.cloneId === input.cloneId) onProgress(progress);
+              },
+            });
+            return client.rpc["github.clone"]({ commandId: commandId(), input });
+          },
+          studio,
+          CLONE_TIMEOUT_MS,
+        );
+      } finally {
+        (stop as (() => void) | null)?.();
+      }
+    },
     rememberNewChatWorktree: (folder, worktree) =>
       ask(
         options,

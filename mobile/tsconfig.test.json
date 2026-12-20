@@ -27,6 +27,7 @@
     "src/features/settings/browserTabsLogic.ts",
     "src/features/conversations/chatActivity.ts",
     "src/features/conversations/folderPickLogic.ts",
+    "src/features/conversations/gitImportLogic.ts",
     "src/features/conversations/chatSignInLogic.ts",
     "src/features/conversations/subagentLogic.ts",
     "src/features/conversations/quoteLogic.ts",

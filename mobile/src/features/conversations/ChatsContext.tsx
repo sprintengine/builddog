@@ -62,7 +62,9 @@ export interface ChatDesktop {
   /** Whether New may start a chat here: it streams chats and this phone may operate them. */
   canStart: boolean;
   /** Where else New may start a chat here than in one of its projects; see `PhoneChatOffers`. */
-  startsIn: { noProject: boolean; folder: boolean; newProject: boolean };
+  startsIn: { noProject: boolean; folder: boolean; newProject: boolean; gitClone: boolean };
+  /** What Import from Git may do here beside cloning a pasted URL; see `PhoneChatOffers`. */
+  gitImport: { listRepositories: boolean; signIn: boolean };
   /** How the desktop draws itself as a machine, when its identity says; see `desktopMachineMark`. */
   machineMark: { kind: string; color: string } | null;
 }
@@ -274,6 +276,11 @@ export function ChatsProvider({
           noProject: offersOf(session).noProjectChats,
           folder: offersOf(session).folderChats,
           newProject: offersOf(session).newProjects,
+          gitClone: offersOf(session).gitClones,
+        },
+        gitImport: {
+          listRepositories: offersOf(session).repositoryLists,
+          signIn: offersOf(session).githubSignIn,
         },
         machineMark: session.machineMark ?? null,
       },
