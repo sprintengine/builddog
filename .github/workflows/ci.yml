@@ -300,8 +300,8 @@ jobs:
 
   # SSH machines against a real sshd (phase 8 spec, 9.3): a container with
   # forwarding turned off, the system ssh, the askpass shim, the pinned Node
-  # downloaded and streamed, a managed server started, a session dropped
-  # mid-turn, and the relay's tcp streams; and the install scripts under
+  # downloaded and streamed, a managed server started, a terminal opened
+  # there, a session dropped mid-turn, and the relay's tcp streams; and the install scripts under
   # busybox. Also the WebSocket codec's compression through an SSH tunnel in
   # the same container, driven by Node and by headless Chromium, and ssh's own
   # compression of a session, counted on the wire. Docker is on the hosted
@@ -309,7 +309,10 @@ jobs:
   ssh-machines:
     name: SSH machines (dockerized sshd)
     if: ${{ inputs.release_gate || github.event_name == 'workflow_dispatch' || github.event.repository.private == false }}
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04, as the release builds the terminal module on, and no newer
+    # than the sshd image below: a module built on a newer Ubuntu needs a
+    # newer glibc than that image has, and does not load there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
@@ -324,8 +327,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # The install compiles the terminal module for this runner (Linux x64,
+      # the Ubuntu of the sshd image below), and the suites' server tree
+      # carries that build for the machine, so that a terminal opens there.
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          test -f node_modules/node-pty/build/Release/pty.node
 
       # The suites' sshd image, built before them: a first build pulls Ubuntu
       # and runs apt-get, which a slow mirror stretches to minutes. Built inside

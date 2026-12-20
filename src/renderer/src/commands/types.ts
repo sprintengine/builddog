@@ -29,14 +29,17 @@ export type CommandAvailability =
   | 'activeWorkspace'
   // A record on this computer stands for the chat in front: it is not another
   // machine's chat held by its address. What needs that record (its local
-  // folder, a terminal of this computer, its title) is offered only then.
+  // folder, its title) is offered only then.
   | 'activeRecord'
+  // The chat in front can open a terminal on the machine it runs on: this
+  // computer's, or a paired desktop's through its own server (`paneReachOf`).
+  | 'chatTerminal'
   | 'activeFile'
   // The Git tab is showing in the active workspace's pane, so its
   // panel-command handlers (refresh/fetch/commit) can receive and act on a
   // dispatch.
   | 'gitPanelActive'
-  // The active workspace has at least one live terminal session to focus/stop.
+  // The chat in front has a shell on the machine that runs it, to stop.
   | 'terminalActive'
   // A Settle or a Snooze from this window can still be undone (sidebar/chatUndo.ts).
   | 'undoAvailable'

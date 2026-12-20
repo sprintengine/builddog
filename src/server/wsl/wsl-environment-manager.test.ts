@@ -600,7 +600,7 @@ test("the desktop's owner connection is the server's Studio, and its end is the 
   const pid = readServerPid(home)
   assert.ok(first.owner.supports('environment-work'), 'the owner connection reaches the Studio a desktop holds')
   const work = await first.owner.request('environment.work', {})
-  assert.deepEqual(work, { working: false, schedules: [], watches: [], messages: 0, resumes: 0 })
+  assert.deepEqual(work, { working: false, schedules: [], watches: [], messages: 0, resumes: 0, terminals: 0 })
   first.owner.close()
   const second = await wsl.connect('Ubuntu')
   assert.notEqual(second, first)

@@ -16,6 +16,10 @@
 // build identity (`build.json`). The
 // app streams it into each distribution once per version.
 //
+// The tree also carries the terminal module for each kind of SSH machine
+// that it has a native build for, under `pty/<target>/`. An SSH install puts
+// the machine's own in place as `node_modules/node-pty/` (ssh-install.ts).
+//
 // The build fails if anything the server would load reaches Electron or the
 // updater, naming the file that imported it:
 // the import-graph guard (src/server/electron-boundary.test.ts) says the same
@@ -46,9 +50,9 @@ const WSL_RESOURCES = ['automation', 'hooks', 'plugins', 'studio-plugin', 'built
 //
 // The terminal's native module (node-pty) is the server's: its terminal
 // runtime loads it on first use (terminal-runtime.ts `loadPty`). It stays
-// external in both shapes: beside node_modules it loads from there, and a WSL
-// or SSH tree, which carries no native code, starts without it and serves no
-// terminals (`ptyAvailable`).
+// external in both shapes: beside node_modules it loads from there. A WSL
+// tree starts without it and serves no terminals (`ptyAvailable`). An SSH
+// machine is given its own build beside the server (`pty/` below).
 const SHELL_ONLY = /^(electron|electron-updater)(\/|$)/
 
 function buildIdentity() {
@@ -120,6 +124,7 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
   for (const name of WSL_RESOURCES) {
     cpSync(join(ROOT, 'resources', name), join(outDir, 'resources', name), { recursive: true })
   }
+  writePtyTargets(outDir)
   // The extension SDK a worker imports when it does not carry it
   // (worker-process.ts `resolveExtensionSdkRoot`), copied into the tree.
   const sdk = ensureExtensionSdk()
@@ -139,6 +144,60 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
       filter: (source) => source === tarballs || source.endsWith('.tgz'),
     })
   return outDir
+}
+
+// The kinds of SSH machine (wsl-node-runtime.ts `RemoteNodeTarget`), each of
+// which runs the terminal module's build for its own system and processor.
+export const PTY_TARGETS = ['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64']
+// Where the release puts the builds that it made on other runners: one
+// `<target>/pty.node` each (.github/workflows/release.yml).
+export const DEFAULT_PTY_BUILDS_DIR = join(ROOT, 'out', 'pty-builds')
+
+/**
+ * The native build of the terminal module for one target, as files by name,
+ * or null where none is at hand. The npm package carries the macOS builds.
+ * The Linux ones are made on a Linux runner of that processor: handed over
+ * in `builds`, or compiled by this checkout's own install on such a machine.
+ */
+export function ptyBuildFor(
+  target,
+  { builds = DEFAULT_PTY_BUILDS_DIR, pty = join(ROOT, 'node_modules', 'node-pty') } = {},
+) {
+  const prebuilt = join(pty, 'prebuilds', target)
+  if (existsSync(join(prebuilt, 'pty.node'))) {
+    const files = { 'pty.node': join(prebuilt, 'pty.node') }
+    if (existsSync(join(prebuilt, 'spawn-helper'))) files['spawn-helper'] = join(prebuilt, 'spawn-helper')
+    return files
+  }
+  if (existsSync(join(builds, target, 'pty.node'))) return { 'pty.node': join(builds, target, 'pty.node') }
+  const compiled = join(pty, 'build', 'Release', 'pty.node')
+  if (target === `${process.platform}-${process.arch}` && existsSync(compiled)) return { 'pty.node': compiled }
+  return null
+}
+
+/**
+ * Lay out the terminal module for each target that has a build, under
+ * `pty/<target>/`, as the npm package lays itself out: its package file, its
+ * licence, its JavaScript without the tests, and the build under
+ * `prebuilds/<target>/`, where the module looks for it. A target with no
+ * build gets no folder, and a machine of that kind runs without terminals.
+ */
+function writePtyTargets(outDir) {
+  const pty = join(ROOT, 'node_modules', 'node-pty')
+  for (const target of PTY_TARGETS) {
+    const build = ptyBuildFor(target)
+    if (!build) {
+      process.stdout.write(`No terminal module for ${target}: its SSH machines will run without terminals.\n`)
+      continue
+    }
+    const into = join(outDir, 'pty', target)
+    for (const name of ['package.json', 'LICENSE']) cpSync(join(pty, name), join(into, name))
+    cpSync(join(pty, 'lib'), join(into, 'lib'), {
+      recursive: true,
+      filter: (source) => !/\.test\.js$|\.map$/u.test(source),
+    })
+    for (const [name, from] of Object.entries(build)) cpSync(from, join(into, 'prebuilds', target, name))
+  }
 }
 
 /**
@@ -230,10 +289,19 @@ function common() {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // `--outfile <path>` writes the bundle somewhere else (the smoke test's own copy);
   // `--wsl [--out-dir <dir>]` builds the WSL tree instead.
+  // `--require-pty` (a release) stops when any kind of SSH machine would be
+  // left without its terminal module.
   if (process.argv.includes('--wsl')) {
     const at = process.argv.indexOf('--out-dir')
     const outDir = await buildWslServerTree(at > 0 ? { outDir: resolve(process.argv[at + 1]) } : {})
     process.stdout.write(`Built ${relative(process.cwd(), outDir) || outDir}\n`)
+    const missing = PTY_TARGETS.filter(
+      (target) => !existsSync(join(outDir, 'pty', target, 'prebuilds', target, 'pty.node')),
+    )
+    if (process.argv.includes('--require-pty') && missing.length > 0) {
+      process.stderr.write(`The tree has no terminal module for ${missing.join(', ')}.\n`)
+      process.exit(1)
+    }
   } else {
     const at = process.argv.indexOf('--outfile')
     const outfile = await buildStudioServer(at > 0 ? { outfile: resolve(process.argv[at + 1]) } : {})

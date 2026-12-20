@@ -1044,7 +1044,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['workspace'],
     defaultKeybindings: ["Primary+Shift+'"],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace', 'chatTerminal'],
     handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
   // A new terminal from inside a terminal, the way a terminal app opens one.
@@ -1057,7 +1057,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['terminal'],
     defaultKeybindings: ['Meta+N'],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace', 'chatTerminal'],
     allowInEditableTarget: true,
     handlerPath: { kind: 'workspace-manager', handler: 'addNewTerminal()' },
   }),
@@ -1071,7 +1071,7 @@ export const COMMAND_REGISTRY = [
     category: 'terminal',
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+J'],
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace', 'chatTerminal'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {

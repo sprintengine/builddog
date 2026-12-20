@@ -750,8 +750,8 @@ test('the strip under a paired machine’s chat names its branch, its changed fi
       [...panel.querySelectorAll('[data-panel-row]')].find((item) => item.textContent?.startsWith(name))
     expect(row('Files')?.getAttribute('data-panel-row')).toBe('fact')
     expect(row('Files')?.textContent).toContain('On mac-mini')
-    expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('fact')
-    expect(row('Terminal')?.textContent).toContain('On mac-mini')
+    // A terminal opens on that machine, through its own server.
+    expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
     expect(row('Branch')?.getAttribute('data-panel-row')).toBe('fact')
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('fact')
     expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')

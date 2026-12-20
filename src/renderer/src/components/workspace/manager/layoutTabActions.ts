@@ -8,6 +8,7 @@ import { TabNode, Actions, type Model, TabSetNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { rememberClosedLayoutTab } from '../../../utils/recentlyClosedTabs'
 import { closeTerminal } from '../../../studio/terminals'
+import { paneTerminalsNow } from '../../panels/agentChat/paneChat'
 
 // Where a spawn should land, and what it should start with. From the tab
 // strip's "+", `tabId` names that tab's node and `prompt` is what was typed on
@@ -85,10 +86,12 @@ export function killTerminalForLayoutTab(
 ): void {
   const state = useWorkspaceStore.getState()
   const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId)
-  if (!workspace) return
 
   const config = node.getConfig() as { agentId?: string; sessionId?: string; terminalId?: string } | undefined
   if (node.getComponent() === 'agent') {
+    // An agent tab runs off its record here. A shell tab needs none: a paired
+    // desktop's chat has no record here, and its shell is still ended below.
+    if (!workspace) return
     const agentId = config?.agentId ?? node.getId()
     const agent = workspace.agents[agentId]
     const sessionIds = new Set<string>()
@@ -121,18 +124,25 @@ export function killTerminalForLayoutTab(
           session.kind === 'terminal' && session.workspaceId === workspaceId && session.terminalId === terminalId,
       )
       .forEach((session) => sessionIds.add(session.sessionId))
+    // A shell tab's pty is on its chat's machine: a paired desktop's is ended there.
+    const terminals = paneTerminalsNow(workspaceId)
     sessionIds.forEach((sessionId) => {
-      void closeTerminal(sessionId).catch(() => {})
+      void terminals.closeTerminal(sessionId).catch(() => {})
     })
   }
 }
 
 // Stop the process behind a live terminal without closing its tab. The focused
-// terminal tab wins; otherwise the workspace's first live terminal session is
-// stopped. This succeeds whenever the workspace has a live terminal, so it
-// matches the command's `terminalActive` availability exactly (no
-// available-but-no-op gap). Returns false only when no live terminal exists.
-export function stopActiveTerminal(workspaceId: string, terminalSessions: TerminalSessionSnapshot[]): boolean {
+// terminal tab wins; otherwise the chat's first shell is stopped, on the
+// machine that runs it (`chatShells`, as that machine lists them). This
+// succeeds whenever the chat has a shell, so it matches the command's
+// `terminalActive` availability exactly (no available-but-no-op gap). Returns
+// false only when it has none.
+export function stopActiveTerminal(
+  workspaceId: string,
+  chatShells: TerminalSessionSnapshot[],
+  terminalSessions: TerminalSessionSnapshot[],
+): boolean {
   const model = getModel(workspaceId)
   const tabset = model?.getActiveTabset() ?? (model ? firstTabset(model) : null)
   const selectedNode = tabset?.getChildren()[tabset.getSelected()]
@@ -140,18 +150,13 @@ export function stopActiveTerminal(workspaceId: string, terminalSessions: Termin
     killTerminalForLayoutTab(workspaceId, selectedNode, terminalSessions)
     return true
   }
-  const session = terminalSessions.find(
-    (item) => item.kind === 'terminal' && item.workspaceId === workspaceId && item.terminalId,
-  )
-  if (!session?.terminalId) return false
-  const sessionIds = new Set<string>([`terminal-${session.terminalId}`])
-  terminalSessions
-    .filter(
-      (item) => item.kind === 'terminal' && item.workspaceId === workspaceId && item.terminalId === session.terminalId,
-    )
-    .forEach((item) => sessionIds.add(item.sessionId))
+  const terminalId = chatShells.find((item) => item.terminalId)?.terminalId
+  if (!terminalId) return false
+  const sessionIds = new Set<string>([`terminal-${terminalId}`])
+  for (const item of chatShells) if (item.terminalId === terminalId) sessionIds.add(item.sessionId)
+  const terminals = paneTerminalsNow(workspaceId)
   sessionIds.forEach((sessionId) => {
-    void closeTerminal(sessionId).catch(() => {})
+    void terminals.closeTerminal(sessionId).catch(() => {})
   })
   return true
 }

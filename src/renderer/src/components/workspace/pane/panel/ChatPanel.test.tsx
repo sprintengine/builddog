@@ -155,12 +155,13 @@ test('on a paired machine what this computer cannot open says so, and nothing of
       }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Terminal', 'Branch'])
+  for (const name of ['Changes', 'Files', 'Branch'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('fact')
   // No environment list in this test: the machine is named by its route.
   expect(row('Files')?.textContent).toContain('On tailnet:connection-1')
-  expect(row('Terminal')?.textContent).toContain('On tailnet:connection-1')
   expect(row('Branch')?.textContent).toContain('agent/calendar')
+  // A terminal opens on that machine, through its own server.
+  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
   expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')
 })
 
@@ -227,7 +228,7 @@ test('on a paired machine that does not read them, Changes stays its count and o
   }
 })
 
-test('an SSH machine’s chat opens its Files, Changes and Branch there, and says its terminals stay there', () => {
+test('an SSH machine’s chat opens its Files, Changes, Branch and Terminal there', () => {
   const layer = seedFar('ssh:build-box', 'far-workspace')
   render(layer)
   act(() =>
@@ -242,12 +243,9 @@ test('an SSH machine’s chat opens its Files, Changes and Branch there, and say
       }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Branch'])
+  for (const name of ['Changes', 'Files', 'Branch', 'Terminal'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   expect(row('Files')?.textContent).not.toContain('On ')
-  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('fact')
-  // No environment list in this test: the machine is named by its route.
-  expect(row('Terminal')?.textContent).toContain('On ssh:build-box')
   act(() => row('Files')!.click())
   act(() => row('Changes')!.click())
   const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []

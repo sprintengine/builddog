@@ -48,10 +48,13 @@ export const SERVER_BASE = 'opt/builddog'
 /**
  * Home folders that may be named: the container's own user, the repository's
  * placeholders, Homebrew's own prefix on Linux (`/home/linuxbrew/.linuxbrew`,
- * which the server looks in for commands), and `user`, which a library's
- * documentation uses as its example.
+ * which the server looks in for commands), `user`, which a library's
+ * documentation uses as its example, and `runner`, the account of a hosted
+ * build machine, whose path a library's own native build keeps (the terminal
+ * module's macOS builds name `/Users/runner/work/…`). This release's own
+ * build machine is still found by its folders (`buildMachineValues`).
  */
-const HOME_NAMES_ALLOWED = new Set(['node', 'dev', 'me', 'linuxbrew', 'user'])
+const HOME_NAMES_ALLOWED = new Set(['node', 'dev', 'me', 'linuxbrew', 'user', 'runner'])
 
 /**
  * Addresses that are part of the code rather than anybody's own: the host

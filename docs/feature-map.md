@@ -375,6 +375,38 @@ A first message the CLI never read (`src/main/deferred-prompt-delivery.ts`, take
 `src/renderer/src/utils/undeliveredPrompt.ts`). Tests: `src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.test.tsx`,
 `src/renderer/src/utils/undeliveredPrompt.test.ts`.
 
+**A chat's terminals, on the machine it runs on** (the pane's Terminal, a layout terminal tab, `terminal.new`):
+the shell opens where the chat runs, in its folder or worktree there. A chat of this computer, a WSL distribution's
+included (`wsl.exe` here), opens it through the window's own Studio. A paired desktop's chat opens it through that
+desktop's own server, over this window's connection to it, in the chat's folder as that desktop spells it, which only
+the owner's own device may (`terminal.*` is an owner's, and `machine:operate` makes a pairing the owner's there). An
+SSH machine's chat opens it through that machine's own server, over the window's connection there, which is the
+owner's. That server runs terminals with the terminal module that its install put beside it: the server tree carries
+one build for each kind of machine in its `pty` folder (`writePtyTargets` in `scripts/build-server.mjs`; the macOS
+builds from the npm package, the Linux ones compiled at release on Ubuntu 24.04 runners of each processor in
+`.github/workflows/release.yml`), and `buildInstallArchive` in `src/main/environments/ssh/ssh-install.ts` sends the
+machine's own as `node_modules/node-pty/`. A machine with no build, or a glibc older than 2.34, runs without terminals,
+and its notes in Settings say why (`terminalsNote`). Where a chat's terminals run is `paneReachOf` in
+`src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
+another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
+`src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in
+`src/renderer/src/components/panels/agentChat/paneFolder.ts`. The chat's shells that are already running there,
+opened from any window, that desktop's own included, are read off that server's list (`terminalSessionsStoreOn` in
+`src/renderer/src/hooks/terminalSessionsStore.ts`, `useChatShells` in `paneChat.ts`). They are lines on the chat's
+sidebar row (`shellLinesThere` in `src/renderer/src/components/workspace/terminalLines.ts`), and the terminal keys
+(`terminal.focus` on Cmd+J, `terminal.newFromTerminal`, `terminal.stop`) focus, open and stop them as a local chat's.
+A paired chat's layer that is not in front has its shells' output held on that server, as a local layer's is
+(`pairedShellPaints` in `src/renderer/src/components/workspace/manager/terminalPaintVisibility.ts`). The same holds
+for an SSH machine's chat, whose shells its own server lists. A CLI agent's
+terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
+`src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
+`src/renderer/src/components/panels/agentChat/paneChat.test.ts`,
+`src/renderer/src/components/panels/agentChat/paneChat.shells.test.tsx`,
+`src/renderer/src/hooks/terminalSessionsStore.elsewhere.test.ts`,
+`src/renderer/src/components/workspace/manager/terminalPaintVisibility.test.ts`,
+`src/main/environments/ssh/ssh-install.test.ts`, and the SSH machines CI job's
+`src/main/environments/ssh/ssh-environment.docker.test.ts`, which opens a shell on the test machine.
+
 **Project knowledge base** (Settings ▸ Knowledge, "+" ▸ Knowledge base in New chat and in a chat, and
 New chat's knowledge chip): a folder, a GitHub repository kept as a local copy, or an MCP server, per
 project, on the machine that runs the chat. The setting is `projectKnowledgeRoots`; its kinds, the

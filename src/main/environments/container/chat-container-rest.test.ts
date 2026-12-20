@@ -85,7 +85,7 @@ test('the check stops only connected chats’ containers that rest, and counts a
   rest.stop()
 })
 
-test('a kept message or a resume after a usage limit counts as work, and a window’s report of use counts as use', async () => {
+test('a kept message, a resume after a usage limit or an open shell counts as work, and a window’s report of use counts as use', async () => {
   let now = 100 * MINUTE
   const machine = {
     id: 'a000000000000000',
@@ -100,7 +100,7 @@ test('a kept message or a resume after a usage limit counts as work, and a windo
       chat: { workspaceId: 'chat-1' },
     },
   } as unknown as SavedSshEnvironment
-  let work = { messages: 1, resumes: 0 }
+  let work = { messages: 1, resumes: 0, terminals: 0 }
   const owner = {
     request: async (method: string) =>
       method === 'workspaces.list'
@@ -128,10 +128,13 @@ test('a kept message or a resume after a usage limit counts as work, and a windo
   now += 10 * MINUTE
   await rest.check()
   assert.deepEqual(stopped, [], 'a message kept to send later holds it')
-  work = { messages: 0, resumes: 1 }
+  work = { messages: 0, resumes: 1, terminals: 0 }
   await rest.check()
   assert.deepEqual(stopped, [], 'so does a resume set for when a limit resets')
-  work = { messages: 0, resumes: 0 }
+  work = { messages: 0, resumes: 0, terminals: 1 }
+  await rest.check()
+  assert.deepEqual(stopped, [], 'so does a shell open in one of its terminals')
+  work = { messages: 0, resumes: 0, terminals: 0 }
   used!(machine.id)
   now += 1 * MINUTE
   await rest.check()
@@ -168,7 +171,7 @@ test('a chat that its own server no longer lists leaves its container with no ow
     method === 'workspaces.list'
       ? { workspaces: [] }
       : method === 'environment.work'
-        ? { messages: 0, resumes: 0 }
+        ? { messages: 0, resumes: 0, terminals: 0 }
         : { conversations: [] }
   const servers: Record<
     string,

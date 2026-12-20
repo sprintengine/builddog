@@ -526,7 +526,9 @@ rested. The shell checks every minute. A container stops when its chat is
 settled and has been for 2 minutes, or when its chat has not worked for 30
 minutes (none of starting, running or waiting for an approval or an answer).
 A message kept to send later, or a resume set for when a usage limit resets,
-counts as work, since the server in the container holds them. Both times
+counts as work, since the server in the container holds them. So does a
+shell open in one of the chat's terminals, since stopping the container would
+end what runs in it. Both times
 count from the later of that and the last use: a connection, or a window
 that has the chat open, which says so every minute. A stopped container is
 marked so, and nothing connects to it in the background. Sending a message

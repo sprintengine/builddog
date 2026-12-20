@@ -27,7 +27,7 @@ import {
   spaceFor,
   type Probe,
 } from './ssh-connect-script'
-import { buildInstallArchive } from './ssh-install'
+import { buildInstallArchive, serverTreeCarriesPty, terminalsNote } from './ssh-install'
 import { RemoteSession, SessionClosedError, type SessionProcess } from './ssh-session'
 import {
   connect,
@@ -580,6 +580,14 @@ export class SshEnvironment {
           current.kill()
           throw new StepError('unsupported', assessed.reason)
         }
+        // A machine whose terminals can't open still runs its server: its notes say why.
+        const terminals = terminalsNote({
+          label,
+          target: assessed.target,
+          carried: await serverTreeCarriesPty(tree.dir, assessed.target),
+          libc: probe.libc,
+        })
+        if (terminals) this.view.notes = [...assessed.notes, terminals]
         if (assessed.needs.node || assessed.needs.server) {
           if (installs >= 2) {
             current.kill()
@@ -764,7 +772,7 @@ export class SshEnvironment {
     const node = needs.node && !fetchHere ? (await this.deps.nodeBinary(target)).binary : null
     const archive = await buildInstallArchive({
       node,
-      server: needs.server ? { dir: tree.dir, version: this.deps.app.version } : null,
+      server: needs.server ? { dir: tree.dir, version: this.deps.app.version, target } : null,
     })
     const space = spaceFor(probe, archive.unpackedBytes + (fetchHere ? 120 * 1024 * 1024 : 0), label)
     if (space) {

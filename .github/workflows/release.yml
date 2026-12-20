@@ -135,6 +135,45 @@ jobs:
       ref: ${{ needs.validate.outputs.ref }}
       release_gate: true
 
+  # The terminal module for an SSH machine on Linux arm64, compiled on an arm64
+  # runner of the same Ubuntu as the server tree's, from the version that the
+  # lockfile pins. The npm package carries builds for macOS only, and the
+  # server tree's own runner compiles the Linux x64 one as it installs. The
+  # build needs glibc 2.34 on the machine (ssh-install.ts `PTY_GLIBC_FLOOR`).
+  # Release runs only: a pull request builds none of this.
+  pty-linux-arm64:
+    name: Build the terminal module (Linux arm64)
+    needs: validate
+    if: needs.validate.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Only the terminal module is built: no other package's install runs.
+      - name: Compile the terminal module
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild node-pty
+          test -f node_modules/node-pty/build/Release/pty.node
+
+      - name: Upload the terminal module
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pty-linux-arm64-${{ needs.validate.outputs.version }}
+          path: node_modules/node-pty/build/Release/pty.node
+          if-no-files-found: error
+          retention-days: 14
+
   # The server tree that a WSL distribution, an SSH machine and a chat
   # container run, built ONCE for the release and handed to every package leg
   # and to the container image. The published image is found by a tag that is
@@ -143,11 +182,16 @@ jobs:
   # time, and on Windows in its line endings, and an app would then never find
   # its image. Guarded like the package steps: a promotion may build a commit
   # from before the WSL tree existed, and then nothing is built or handed on.
+  #
+  # It carries the terminal module for each kind of SSH machine (pty/<target>/):
+  # the macOS ones from the npm package, Linux x64 compiled by this runner's
+  # own install, and Linux arm64 from the job above. The runner is pinned
+  # rather than `latest`, because its glibc is the floor of the Linux x64 build.
   server-tree:
     name: Build the server tree
-    needs: validate
+    needs: [validate, pty-linux-arm64]
     if: needs.validate.outputs.should_build == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       built: ${{ steps.tree.outputs.built }}
@@ -186,11 +230,23 @@ jobs:
             echo "This commit predates the bundled module SDK; building the tree without it."
           fi
 
+      - name: Download the Linux arm64 terminal module
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pty-linux-arm64-${{ needs.validate.outputs.version }}
+          path: out/pty-builds/linux-arm64
+
+      # A tree that would leave any kind of SSH machine without terminals
+      # stops the release. Guarded: a commit from before the terminal module
+      # was shipped builds its tree as it did.
       - name: Build the server tree
         id: tree
         shell: bash
         run: |
-          if grep -q -- "--wsl" scripts/build-server.mjs 2>/dev/null; then
+          if grep -q -- "--require-pty" scripts/build-server.mjs 2>/dev/null; then
+            node scripts/build-server.mjs --wsl --require-pty
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          elif grep -q -- "--wsl" scripts/build-server.mjs 2>/dev/null; then
             npm run build:server:wsl
             echo "built=true" >> "$GITHUB_OUTPUT"
           else

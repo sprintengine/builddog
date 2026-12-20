@@ -35,8 +35,11 @@ import type {
 //
 // Every method and stream is an owner's: a terminal is a shell on the
 // machine, so only the app's own windows and the owner's credential reach
-// them. No scope reaches them, and no paired device, local app or browser is
-// given them, whatever it holds.
+// them. No scope reaches them. A paired device reaches them only when it is
+// the owner's own device (`machine:operate`), whose grant there is the
+// owner's: that is how a window opens a terminal for a chat on a paired
+// desktop. No other paired device, local app or browser is given them,
+// whatever it holds.
 
 export type TerminalKind = 'agent' | 'terminal'
 export type TerminalPathStyle = 'posix' | 'windows' | 'wsl'

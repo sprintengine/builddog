@@ -932,7 +932,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // The terminals and their agents run here, in every mode: the ptys, the
   // reporter's listener, the launch service every terminal launch goes
   // through, the control plane and the launch notices. None where this
-  // process cannot load the pty module (a WSL or SSH machine's server).
+  // process cannot load the pty module (a WSL distribution's server, or an SSH
+  // machine's that has no build of it).
   agentTerminals = createStudioAgentTerminals({
     platform,
     // A desktop that could not take the directory carries on as builds

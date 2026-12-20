@@ -31,6 +31,7 @@ import { SshEnvironment } from './ssh-environment'
 import { ensureNodeBinary, serverTreeDigest } from './ssh-install'
 import type { SessionProcess } from './ssh-session'
 import { createLoopbackRoute } from '../environment-route'
+import { STUDIO_TERMINALS_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
 import {
   connect,
   webSocketTransport,
@@ -173,6 +174,57 @@ test.skipIf(!DOCKER_TESTS)(
         assert.equal(window.welcome.environment.hostKind, 'ssh')
         assert.equal(window.welcome.environment.id, connection.owner.welcome.environment.id)
         assert.ok((await window.request('conversation.list', {})).conversations)
+
+        // A shell on build-box, in a folder there: the install put the
+        // machine's own terminal module beside the server, so the server runs
+        // terminals for the window, which reads back what it typed.
+        // When it doesn't, the server's own Node loads the build to say why.
+        const whyNoTerminals = () =>
+          fixture.exec(
+            `app=$(tr '\\0' '\\n' < /proc/${serverPid}/cmdline | grep '/server.cjs$'); ` +
+              `cd "$(dirname "$app")" && /proc/${serverPid}/exe -e "require(require('path').resolve(process.argv[1]))" ` +
+              `node_modules/node-pty/prebuilds/*/pty.node 2>&1 | grep -m1 Error || true`,
+            'dev',
+          )
+        if (!window.supports(STUDIO_TERMINALS_CAPABILITY))
+          assert.fail(`the server runs no terminals: ${whyNoTerminals()}`)
+        assert.ok(
+          !env.summary().notes.some((note) => note.startsWith("Terminals can't open")),
+          env.summary().notes.join('\n'),
+        )
+        const sessionId = 'terminal-ssh-1'
+        let printed = ''
+        const stopOutput = window.subscribe(
+          'terminal.output',
+          { sessionId },
+          {
+            onPayload: (event) => {
+              if (event.type === 'data' || event.type === 'replay') printed += event.data
+            },
+          },
+        )
+        const opened = await window.request('terminal.open', {
+          commandId: 'open-1',
+          sessionId,
+          cols: 80,
+          rows: 24,
+          cwd: '/home/dev',
+          shellOnly: true,
+          kind: 'terminal',
+          terminalId: 'ssh-1',
+          workspaceId: 'chat-on-build-box',
+          visible: true,
+        })
+        assert.equal(opened.ok, true, JSON.stringify(opened))
+        await window.request('terminal.write', {
+          sessionId,
+          data: 'echo "on $(hostname -s 2>/dev/null || uname -n): $((6 * 7))" && pwd\r',
+          writer: 'docker-test',
+          seq: 1,
+        })
+        assert.ok(await until(() => /: 42\r?\n/u.test(printed) && printed.includes('/home/dev'), 10_000), printed)
+        await window.request('terminal.close', { commandId: 'close-1', sessionId })
+        stopOutput()
         window.close()
         // Good once, and only from the origin it was minted for.
         await assert.rejects(

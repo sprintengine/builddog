@@ -4,7 +4,7 @@ import type {
   WorkspaceChangeSummary,
 } from '../../../../shared/electron-api'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
-import { sessionRecencyOf } from '../../hooks/useTerminalSessions'
+import { chatShellsOf, isLiveTerminal, sessionRecencyOf } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { agentCheckoutOf, agentCheckoutProbePath } from './agentCheckout'
@@ -542,6 +542,22 @@ export function lineOfRemoteRow(row: RemoteSessionRow): TerminalLine {
     idleSince: row.activity === 'working' ? null : (row.lastTurnEndedAt ?? row.since),
     idleLabel: copy.workspace.terminalLines.idle,
   }
+}
+
+// What a shell's line reads of a chat whose record is not here: nothing.
+const NO_RECORD: TerminalLinesWorkspace = { folderPath: null, agents: {} }
+
+/**
+ * A chat's running shells on another machine, as lines of its row there:
+ * drawn as a local chat's shells are, from the sessions that machine's own
+ * server lists for the chat's id there. Its folder is on that machine's disk,
+ * so a line has no path to hover and claims no changes. A CLI agent's
+ * terminal there is left out: its tab here would need a record of the agent.
+ */
+export function shellLinesThere(sessions: readonly TerminalSessionSnapshot[], chatId: string): TerminalLine[] {
+  return chatShellsOf(sessions, chatId)
+    .filter(isLiveTerminal)
+    .map((session) => ({ ...lineOfSession(NO_RECORD, session, {}), cwd: null }))
 }
 
 /** The moment a line last did anything, for ordering; a line that never said is oldest. */

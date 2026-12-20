@@ -2595,6 +2595,10 @@ export const en = {
         // src/main/environments/ssh/ssh-install.ts
         sshInstall: {
           theArchiveHasNo: (wanted: unknown) => `The archive has no ${wanted}.`,
+          noTerminalsForThisKind: (label: string) =>
+            `Terminals can't open on ${label}: this copy of BuildDog has no terminal module for its kind of machine.`,
+          noTerminalsOnThisGlibc: (label: string, found: string, floor: string) =>
+            `Terminals can't open on ${label}: its glibc is ${found}, and they need ${floor} or later.`,
         },
       },
       // src/main/environments/desktop-environments.ts
@@ -8758,6 +8762,10 @@ export const en = {
       terminalWasNotStarted: 'Terminal was not started',
       failedToStartTerminal: 'Failed to start terminal.',
       couldNotDropTheCommit: 'Could not drop the commit into the terminal.',
+      fileDropOnOtherMachine: (machine: string) =>
+        `This terminal runs on ${machine}, so a file from this computer cannot be dropped into it.`,
+      folderNotListedThere: (machine: string) =>
+        `${machine} does not let this computer read its chats' folders, so the terminal cannot start there.`,
       couldNotDropTheFile: 'Could not drop the file into the terminal.',
       savedWorkspaceFolderIsMissing:
         'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.',

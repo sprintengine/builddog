@@ -53,23 +53,26 @@ test("a view at a paired desktop's address is that machine's chat, read off its 
 })
 
 test('what opens beside a chat is read off its address, for all four kinds', () => {
-  expect(paneReachOf({ environment: null })).toEqual({ machine: null, files: true, terminal: {} })
-  // An SSH machine's Files and Git are asked there; its server runs no terminals.
-  expect(paneReachOf({ environment: { route: 'ssh:build-box', name: 'dev@build-box' } })).toEqual({
+  expect(paneReachOf({ environment: null, chatId: 'chat-1' })).toEqual({ machine: null, files: true, terminal: {} })
+  // An SSH machine's Files, Git and terminals are asked there, its terminals of its own server.
+  const ssh = { route: 'ssh:build-box', name: 'dev@build-box' }
+  expect(paneReachOf({ environment: ssh, chatId: 'chat-1' })).toEqual({
     machine: 'dev@build-box',
     files: true,
-    terminal: null,
+    terminal: { server: { target: ssh, chatId: 'chat-1' } },
   })
   // A WSL distribution's terminals are this computer's `wsl.exe`, picked by its route.
-  expect(paneReachOf({ environment: { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' } })).toEqual({
+  expect(paneReachOf({ environment: { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }, chatId: 'chat-1' })).toEqual({
     machine: 'WSL: Ubuntu',
     files: true,
     terminal: { hostId: 'wsl:Ubuntu' },
   })
-  expect(paneReachOf({ environment: { route: 'tailnet:connection', name: 'mac-mini' } })).toEqual({
+  // A paired desktop's terminals are opened on it, through its own server, under the chat's id there.
+  const paired = { route: 'tailnet:connection', name: 'mac-mini' }
+  expect(paneReachOf({ environment: paired, chatId: 'chat-1' })).toEqual({
     machine: 'mac-mini',
     files: false,
-    terminal: null,
+    terminal: { server: { target: paired, chatId: 'chat-1' } },
   })
 })
 

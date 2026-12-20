@@ -1,5 +1,6 @@
 import { NotOnMachineYet } from '../environments/NotOnMachineYet'
-import { usePaneReach } from './agentChat/paneChat'
+import { terminalsOfReach, usePaneReach } from './agentChat/paneChat'
+import { useChatFolderThere } from './agentChat/paneFolder'
 import React, { useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceFolderStatus } from '../../hooks/useWorkspaceFolderStatus'
@@ -20,7 +21,7 @@ import {
   type TerminalShellMarkTracker,
 } from '../../utils/terminalShellMarks'
 import { createXtermOutputQueue, createXtermReplayGate } from '../../utils/xtermOutputQueue'
-import { createSessionAckReporter } from '../../utils/terminalOutputAck'
+import { createTerminalAckReporter } from '../../utils/terminalOutputAck'
 import { registerTerminalInstance, unregisterTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { TerminalReplaySkeleton } from '../ui/TerminalReplaySkeleton'
 import { bindTerminalClipboardHandlers } from '../../utils/terminalClipboard'
@@ -40,18 +41,6 @@ import { TerminalJumpToLatest } from '../terminal/TerminalJumpToLatest'
 import { TerminalLinkMenu } from '../terminal/TerminalLinkMenu'
 import type { TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { hostPlatform } from '../../clientCapabilities'
-import {
-  closeTerminal,
-  onTerminalData,
-  onTerminalError,
-  onTerminalExit,
-  onTerminalReplay,
-  openTerminal,
-  resizeTerminal,
-  setTerminalVisible,
-  terminalStatus,
-  writeTerminal,
-} from '../../studio/terminals'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -65,7 +54,7 @@ interface Props {
   fontSize?: number
 }
 
-function PlainTerminalPanelOnThisComputer({
+function PlainTerminalPanelOnItsMachine({
   workspaceId,
   terminalId,
   cwdOverride = null,
@@ -105,10 +94,17 @@ function PlainTerminalPanelOnThisComputer({
     checkingFolder,
     message: folderStatusMessage,
   } = useWorkspaceFolderStatus(workspaceId)
-  // The host the shell runs on, by the chat's route: a WSL distribution's
-  // chat's shell is `wsl.exe` there; this computer's chats leave it to main
-  // (their folder's distribution, else this machine).
-  const terminalHostId = usePaneReach(workspaceId).terminal?.hostId
+  // Where the shell runs, by the chat's route: a WSL distribution's chat's
+  // shell is `wsl.exe` there, and this computer's chats leave the host to main
+  // (their folder's distribution, else this machine). A paired desktop's chat
+  // has its shell on that desktop, opened through its own server in the
+  // chat's folder as that desktop spells it, under the chat's id there.
+  const terminalReach = usePaneReach(workspaceId).terminal
+  const terminalHostId = terminalReach?.hostId
+  const server = terminalReach?.server
+  const serverChatId = server?.chatId ?? null
+  const terminals = terminalsOfReach(terminalReach)
+  const folderThere = useChatFolderThere(server)
   // Derived string, not the workspace object: a workspace record churns object
   // identity on every store write, but the gitRoot string is stable, so the
   // spawn effect below re-runs at most once (null -> path).
@@ -129,6 +125,9 @@ function PlainTerminalPanelOnThisComputer({
     const mount = terminalMountRef.current
     if (!container || !mount) return
     if (!cwdOverride && savedFolderPath && !folderReadyPath) return
+    // A shell on another machine waits for that machine's list to say where
+    // the chat's folder is, rather than starting in its home folder.
+    if (serverChatId !== null && !folderThere.known) return
 
     const sessionId = sessionIdRef.current
     // A shell pane carries its workspace root and no launch-time execution root:
@@ -154,6 +153,11 @@ function PlainTerminalPanelOnThisComputer({
     let launchExecutionRoot: string | null = null
     let oscExecutionRoot: string | null = null
     const inspectPath = async (path: string): Promise<{ exists: boolean; isDirectory: boolean }> => {
+      // A shell on another machine prints that machine's paths, which this
+      // computer has no spelling for (as a paired desktop's files have none,
+      // `chatFileToOpen`): none of them is looked for on this computer's disk,
+      // where a folder of the same name would be another one.
+      if (serverChatId !== null) return { exists: false, isDirectory: false }
       try {
         const stat = await filesApi.statPath(path)
         return { exists: true, isDirectory: stat.isDirectory }
@@ -290,7 +294,7 @@ function PlainTerminalPanelOnThisComputer({
       if (mount.clientWidth === 0 || mount.clientHeight === 0) return
       fitAddon.fit()
       if (term.cols > 0 && term.rows > 0) {
-        void resizeTerminal(sessionId, term.cols, term.rows)
+        void terminals.resizeTerminal(sessionId, term.cols, term.rows)
       }
     }
 
@@ -361,7 +365,7 @@ function PlainTerminalPanelOnThisComputer({
     // Flow control: tell main what this pane has parsed, so a burst the pane
     // cannot keep up with pauses the pty instead of queueing ahead of the
     // person's own keystroke echo.
-    const ackReporter = createSessionAckReporter(sessionId)
+    const ackReporter = createTerminalAckReporter((units) => terminals.ackTerminal(sessionId, units))
     const outputQueue = createXtermOutputQueue(term, {
       recordWrite: terminalDiagnostics.recordOutputWrite,
       onConsumed: ackReporter.ack,
@@ -387,14 +391,14 @@ function PlainTerminalPanelOnThisComputer({
       },
     })
 
-    const disposeData = onTerminalData(sessionId, (data) => {
+    const disposeData = terminals.onTerminalData(sessionId, (data) => {
       replayGate.handleLiveData(data)
     })
-    const disposeReplay = onTerminalReplay(sessionId, (data) => {
+    const disposeReplay = terminals.onTerminalReplay(sessionId, (data) => {
       replayGate.handleReplay(data)
     })
 
-    const disposeExit = onTerminalExit(sessionId, (code) => {
+    const disposeExit = terminals.onTerminalExit(sessionId, (code) => {
       term.write(`\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)}\x1b[0m\r\n`)
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
@@ -411,7 +415,7 @@ function PlainTerminalPanelOnThisComputer({
       }
     })
 
-    const disposeError = onTerminalError(sessionId, (message) => {
+    const disposeError = terminals.onTerminalError(sessionId, (message) => {
       term.write(`\r\n\x1b[31m${message}\x1b[0m\r\n`)
       reportedTerminalFailure = true
       publishDiagnosticSync({
@@ -428,12 +432,12 @@ function PlainTerminalPanelOnThisComputer({
 
     const onDataDisposable = term.onData((data) => {
       terminalDiagnostics.recordInput(data)
-      writeTerminal(sessionId, data)
+      terminals.writeTerminal(sessionId, data)
       terminalDiagnostics.recordInputDispatch(data)
     })
 
     const onResizeDisposable = term.onResize(({ cols, rows }) => {
-      void resizeTerminal(sessionId, cols, rows)
+      void terminals.resizeTerminal(sessionId, cols, rows)
     })
 
     const fitScheduler = createTerminalFitScheduler(fitTerminal, mount)
@@ -476,7 +480,10 @@ function PlainTerminalPanelOnThisComputer({
           filesApi.pathExists,
         )
         if (disposed) return
-        const terminalCwd = cwdOverride ?? resolved.cwd ?? folderReadyPath ?? undefined
+        const terminalCwd =
+          serverChatId !== null
+            ? (folderThere.folderPath ?? undefined)
+            : (cwdOverride ?? resolved.cwd ?? folderReadyPath ?? undefined)
         // The directory the pty is about to start in — the resolution base for
         // relative paths until the shell reports one of its own. It matters most
         // for a pane with a `cwdOverride` or a worktree redirect, where it is
@@ -487,7 +494,8 @@ function PlainTerminalPanelOnThisComputer({
             `\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.worktreeMissingBanner(terminalCwd ?? savedFolderPath)}\x1b[0m\r\n`,
           )
         }
-        void terminalStatus(sessionId)
+        void terminals
+          .terminalStatus(sessionId)
           .then((status) => {
             logPerfEvent(
               'PlainTerminalPanel',
@@ -505,18 +513,23 @@ function PlainTerminalPanelOnThisComputer({
           })
           .catch(() => {})
         replayGate.beginReplayWait()
-        void openTerminal(sessionId, term.cols, term.rows, terminalCwd, false, undefined, undefined, undefined, true, {
-          kind: 'terminal',
-          workspaceId,
-          terminalId,
-          visible: true,
-          ...(terminalHostId ? { hostId: terminalHostId } : {}),
-        })
+        void terminals
+          .openTerminal(sessionId, term.cols, term.rows, terminalCwd, false, undefined, undefined, undefined, true, {
+            kind: 'terminal',
+            workspaceId: serverChatId ?? workspaceId,
+            terminalId,
+            visible: true,
+            ...(terminalHostId ? { hostId: terminalHostId } : {}),
+          })
           .then((spawnResult) => {
             replayGate.finishReplayWait()
             // A pane gone before its answer came — a popped-out terminal brought
             // back, whose re-attach main refused — has nothing to report.
             if (spawnResult.ok || disposed) return
+            // Said in the pane too: a shell refused (another machine that
+            // does not take this device as its owner's) must not look like
+            // one that is only slow to print.
+            term.write(`\r\n\x1b[31m${spawnResult.message}\x1b[0m\r\n`)
             if (!reportedTerminalFailure) {
               reportedTerminalFailure = true
               publishDiagnosticSync({
@@ -591,7 +604,7 @@ function PlainTerminalPanelOnThisComputer({
       // above may still be reading `term`.
       studioTerminal.dispose()
       if (killOnUnmount || shouldKillOnUnmount?.(sessionId)) {
-        void closeTerminal(sessionId).catch(() => {})
+        void terminals.closeTerminal(sessionId).catch(() => {})
       } else {
         logPerfEvent('PlainTerminalPanel', 'terminal-detached-from-renderer', {
           sessionId,
@@ -599,18 +612,21 @@ function PlainTerminalPanelOnThisComputer({
           terminalId,
           kind: 'terminal',
         })
-        void setTerminalVisible(sessionId, false).catch(() => {})
+        void terminals.setTerminalVisible(sessionId, false).catch(() => {})
       }
     }
   }, [
     cwdOverride,
     folderReadyPath,
+    folderThere,
     fontSize,
     killOnUnmount,
     savedFolderPath,
+    serverChatId,
     shouldKillOnUnmount,
     terminalHostId,
     terminalId,
+    terminals,
     workspaceId,
     workspaceWorktreeGitRoot,
   ])
@@ -642,11 +658,18 @@ function PlainTerminalPanelOnThisComputer({
       const commitResult = await pasteDroppedCommitIntoTerminal({
         dataTransfer: event.dataTransfer,
         sessionId: sessionIdRef.current,
+        terminals,
       }).catch((error): { ok: false; message: string } => ({
         ok: false,
         message: error instanceof Error ? error.message : appCopy.panels.plainTerminalPanel.couldNotDropTheCommit,
       }))
       if (!commitResult.ok) showDropError(commitResult.message)
+      return
+    }
+
+    // A path on this computer names nothing on the machine that runs the shell.
+    if (server) {
+      showDropError(appCopy.panels.plainTerminalPanel.fileDropOnOtherMachine(server.target.name))
       return
     }
 
@@ -706,6 +729,11 @@ function PlainTerminalPanelOnThisComputer({
             onError={(message) => setCursorError({ message, x: linkMenu.x, y: linkMenu.y })}
           />
         ) : null}
+        {server && folderThere.unreadable ? (
+          <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
+            {appCopy.panels.plainTerminalPanel.folderNotListedThere(server.target.name)}
+          </div>
+        ) : null}
         {folderBlocked && folderMissing ? (
           <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
             {folderStatusMessage ?? appCopy.panels.plainTerminalPanel.savedWorkspaceFolderIsMissing}
@@ -717,13 +745,14 @@ function PlainTerminalPanelOnThisComputer({
 }
 
 /**
- * A terminal is a pty of this computer's, on the host its chat runs on (a WSL
- * distribution's through `wsl.exe`, picked by the chat's route). A chat whose
- * terminals cannot run from here (an SSH machine's, a paired desktop's) says so.
+ * A terminal is a pty on the machine its chat runs on: this computer's, on
+ * the host the chat runs on (a WSL distribution's through `wsl.exe`, picked
+ * by the chat's route), or a paired desktop's, through that desktop's own
+ * server. A chat whose terminals cannot be opened yet (an SSH machine's) says so.
  */
 export default function PlainTerminalPanel(props: Props) {
   const reach = usePaneReach(props.workspaceId)
   if (!reach.terminal && reach.machine)
     return <NotOnMachineYet what={appCopy.panels.plainTerminalPanel.terminals} machine={reach.machine} />
-  return <PlainTerminalPanelOnThisComputer {...props} />
+  return <PlainTerminalPanelOnItsMachine {...props} />
 }
