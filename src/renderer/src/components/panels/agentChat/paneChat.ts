@@ -12,6 +12,7 @@ import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-vi
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import { readRemoteChat, useRemoteChat } from './remoteChatRegistry'
 import { terminalsOn, type Terminals } from '../../../studio/terminals'
+import { chatShellsOf, useWorkspaceTerminalSessionsOn } from '../../../hooks/useTerminalSessions'
 import { copy } from '../../../../../shared/copy'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
@@ -189,6 +190,20 @@ export function terminalsOfReach(terminal: PaneTerminalReach | null): Terminals 
  */
 export function paneTerminalsNow(workspaceId: string): Terminals {
   return terminalsOfReach(paneReachNow(workspaceId).terminal)
+}
+
+/**
+ * The plain shells of the chat a layer holds, as the machine that runs them
+ * lists them: this window's own Studio for a chat of this computer's, a paired
+ * desktop's server for a chat of that desktop's, under the chat's id there.
+ * Opened from any window, that machine's own included. Empty for no layer,
+ * and where no terminal of the chat's can be opened.
+ */
+export function useChatShells(workspaceId: string | null): TerminalSessionSnapshot[] {
+  const terminal = usePaneReach(workspaceId ?? '').terminal
+  const chatId = workspaceId === null || !terminal ? null : (terminal.server?.chatId ?? workspaceId)
+  const sessions = useWorkspaceTerminalSessionsOn(terminal?.server?.target ?? null, chatId)
+  return useMemo(() => chatShellsOf(sessions, chatId), [sessions, chatId])
 }
 
 /** What a paired chat's tab saves to follow it (`MESH_CONVERSATION_COMPONENT`). */

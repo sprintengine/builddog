@@ -31,3 +31,52 @@ export function shouldSendTerminalPaintVisibility(input: {
   if (input.shouldPaint) return !input.mainVisible && input.paneAttachedHidden
   return input.mainVisible && input.paneMounted
 }
+
+/** A layer of another machine's chat whose shells that machine's own server runs, and the chat's id there. */
+export type PairedShellLayer = {
+  layerId: string
+  server: { target: { route: string }; chatId: string }
+}
+
+/** One show or hide to send to the server that runs a shell. */
+export type PairedShellPaint = { layerId: string; sessionId: string; key: string; visible: boolean }
+
+/**
+ * The shows and hides that the shells of other machines' chats held here
+ * need, by the same rule as this window's own sessions. A shell counts only
+ * while a pane here draws it: its server takes a hide or a show only from the
+ * window that it sends the output to, and a shell that is on screen in that
+ * machine's own window is not this window's to hide. `applied` is keyed by
+ * route and session, since two machines can each run a session of one id.
+ * Returns the sends and the keys still in play; the caller records the sends.
+ */
+export function pairedShellPaints(input: {
+  layers: readonly PairedShellLayer[]
+  sessionsByRoute: ReadonlyMap<string, readonly TerminalSessionSnapshot[]>
+  /** The layer this window paints: its active one, in a window that is visible. */
+  paintingLayerId: string | null
+  applied: ReadonlyMap<string, boolean>
+  paneMounted: (sessionId: string) => boolean
+  paneAttachedHidden: (sessionId: string) => boolean
+}): { paints: PairedShellPaint[]; keys: Set<string> } {
+  const paints: PairedShellPaint[] = []
+  const keys = new Set<string>()
+  for (const { layerId, server } of input.layers) {
+    const shouldPaint = layerId === input.paintingLayerId
+    for (const session of input.sessionsByRoute.get(server.target.route) ?? []) {
+      if (session.kind !== 'terminal' || session.workspaceId !== server.chatId) continue
+      if (!input.paneMounted(session.sessionId)) continue
+      const key = `${server.target.route}\n${session.sessionId}`
+      keys.add(key)
+      const send = shouldSendTerminalPaintVisibility({
+        shouldPaint,
+        lastSent: input.applied.get(key),
+        mainVisible: session.visible !== false,
+        paneMounted: true,
+        paneAttachedHidden: input.paneAttachedHidden(session.sessionId),
+      })
+      if (send) paints.push({ layerId, sessionId: session.sessionId, key, visible: shouldPaint })
+    }
+  }
+  return { paints, keys }
+}

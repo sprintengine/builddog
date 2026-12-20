@@ -99,7 +99,7 @@ test('availability', async () => {
   assert.equal(isCommandIdEnabled('terminal.stop', ['global'], { activeWorkspace: true, terminalActive: true }), false)
   assert.equal(isCommandIdEnabled('terminal.focus', workspaceScopes, { activeWorkspace: true }), false)
   assert.equal(
-    isCommandIdEnabled('terminal.focus', workspaceScopes, { activeWorkspace: true, activeRecord: true }),
+    isCommandIdEnabled('terminal.focus', workspaceScopes, { activeWorkspace: true, chatTerminal: true }),
     true,
   )
 

@@ -39,7 +39,7 @@ export type CommandAvailability =
   // panel-command handlers (refresh/fetch/commit) can receive and act on a
   // dispatch.
   | 'gitPanelActive'
-  // The active workspace has at least one live terminal session to focus/stop.
+  // The chat in front has a shell on the machine that runs it, to stop.
   | 'terminalActive'
   // Dev build or BUILDDOG_DIAGNOSTICS=1: the performance diagnostics panel is
   // an engineering tool, so its command is offered only when diagnostics are on.

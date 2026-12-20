@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
+import type { EnvironmentTarget } from '../studio/environmentStudio'
 import {
   getLiveTerminalSessionsSnapshot,
   getTerminalSessionsSnapshot,
@@ -8,6 +9,7 @@ import {
   subscribeLiveTerminalSessions,
   subscribeLiveTerminalSessionSnapshots,
   subscribeTerminalSessions,
+  terminalSessionsStoreOn,
 } from './terminalSessionsStore'
 import { copy } from '../../../shared/copy'
 
@@ -46,6 +48,83 @@ export function useTerminalSessions(options?: UseTerminalSessionsOptions): Termi
 export function useWorkspaceTerminalSessions(workspaceId: string): TerminalSessionSnapshot[] {
   const getSnapshot = useCallback(() => getWorkspaceTerminalSessionsSnapshot(workspaceId), [workspaceId])
   return useSyncExternalStore(subscribeTerminalSessions, getSnapshot, getSnapshot)
+}
+
+const NO_SESSIONS: TerminalSessionSnapshot[] = []
+
+/**
+ * The sessions one chat's surfaces can be about, as the Studio that runs its
+ * terminals lists them: the window's own for a null target, another
+ * environment's (a paired desktop's) for its target. Null `chatId` reads
+ * nothing and connects to nothing. Same identity rule as
+ * {@link useWorkspaceTerminalSessions}.
+ */
+export function useWorkspaceTerminalSessionsOn(
+  target: EnvironmentTarget | null,
+  chatId: string | null,
+): TerminalSessionSnapshot[] {
+  const store = chatId === null ? null : terminalSessionsStoreOn(target)
+  const subscribe = useCallback((listener: () => void) => store?.subscribeSemantic(listener) ?? (() => {}), [store])
+  const getSnapshot = useCallback(
+    () => (store && chatId !== null ? store.getWorkspaceSemanticSnapshot(chatId) : NO_SESSIONS),
+    [store, chatId],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+type SessionsByRoute = ReadonlyMap<string, TerminalSessionSnapshot[]>
+
+/**
+ * Each other environment's sessions, by route, for the targets given: what a
+ * paired desktop's own server runs and lists. A route's list keeps its
+ * identity until one of its sessions changes in a rendered way, and the map
+ * keeps its identity until one of the lists does.
+ */
+export function useTerminalSessionsOn(targets: readonly EnvironmentTarget[]): SessionsByRoute {
+  const key = JSON.stringify(targets.map((target) => [target.route, target.name]))
+  const stores = useMemo(
+    () =>
+      (JSON.parse(key) as [string, string][]).map(
+        ([route, name]) => [route, terminalSessionsStoreOn({ route, name })] as const,
+      ),
+    [key],
+  )
+  const held = useRef<{
+    stores: typeof stores
+    lists: TerminalSessionSnapshot[][]
+    byRoute: SessionsByRoute
+  } | null>(null)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const stops = stores.map(([, store]) => store.subscribeSemantic(listener))
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
+    [stores],
+  )
+  const getSnapshot = useCallback(() => {
+    const lists = stores.map(([, store]) => store.getSemanticSnapshot())
+    const previous = held.current
+    if (previous?.stores === stores && previous.lists.every((list, i) => list === lists[i])) return previous.byRoute
+    const byRoute: SessionsByRoute = new Map(stores.map(([route], i) => [route, lists[i]]))
+    held.current = { stores, lists, byRoute }
+    return byRoute
+  }, [stores])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
+ * A chat's plain shells in a list of sessions: the terminals that name it,
+ * which a terminal tab of its opens and follows by their terminal id.
+ */
+export function chatShellsOf(
+  sessions: readonly TerminalSessionSnapshot[],
+  chatId: string | null,
+): TerminalSessionSnapshot[] {
+  return sessions.filter(
+    (session) => session.kind === 'terminal' && session.workspaceId === chatId && session.terminalId,
+  )
 }
 
 export function isLiveTerminal(session: TerminalSessionSnapshot | null | undefined): boolean {
