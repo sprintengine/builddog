@@ -35,7 +35,19 @@ function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
 }
 
 /** The parts of the press that the gates read to tell two chords apart. */
-type GatedPress = { shiftKey?: boolean; metaKey?: boolean; altKey?: boolean; key?: string; code?: string }
+type GatedPress = {
+  shiftKey?: boolean
+  metaKey?: boolean
+  ctrlKey?: boolean
+  altKey?: boolean
+  key?: string
+  code?: string
+}
+
+// A press that types a character on macOS: Option, with no Command or Control.
+function typesOnMac(press: GatedPress): boolean {
+  return press.altKey === true && press.metaKey !== true && press.ctrlKey !== true
+}
 
 // A bracket key, read by its physical key as well, since Shift turns ] into }.
 function isBracketPress(press: GatedPress): boolean {
@@ -68,6 +80,9 @@ function isBracketPress(press: GatedPress): boolean {
  *   them) reach every text field and the terminal. In the code editor off
  *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
  *   fold and unfold. Ctrl+Tab and the chat step's other keys still act there.
+ *   On macOS a press of theirs with Option and no Command or Control (the
+ *   chords that a browser tab gives them) is left to a text field, the code
+ *   editor or a terminal, where it types a character.
  * - `layout.tab.next` and `.previous` (⌘⌥] and ⌘⌥[) leave the code editor
  *   on macOS its own ⌘⌥[ and ], which fold and unfold. Any other key that
  *   they are bound to still acts there.
@@ -103,8 +118,12 @@ export function shellTakesChordFrom(
   }
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
     return !isCodeSurfaceTarget(target)
-  if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')
+  if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
+    // On macOS, Option with no Command or Control types a character (’, ” or
+    // the grave accent), so a press like that stays with what it types into.
+    if (platform === 'darwin' && typesOnMac(press) && isGlobalShortcutSuppressedTarget(target)) return false
     return platform === 'darwin' || !isCodeEditorTarget(target) || !isBracketPress(press)
+  }
   if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous')
     return (
       platform !== 'darwin' ||
