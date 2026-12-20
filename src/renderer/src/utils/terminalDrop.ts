@@ -1,6 +1,6 @@
 import { isWindowsPath, isWslDriveMountPath, toWslPath, wslToWindowsPath } from '../../../shared/host-paths'
 import { powerShellSingleQuoted } from '../../../shared/powershell-quote'
-import { listTerminals, writeTerminal } from '../studio/terminals'
+import { listTerminals, writeTerminal, type Terminals } from '../studio/terminals'
 import { copy as appCopy } from '../../../shared/copy'
 import { outgoingFileDragPayload } from './outgoingFileDrag'
 
@@ -46,15 +46,18 @@ export function hasCommitDropData(dataTransfer: DataTransfer): boolean {
 export async function pasteDroppedCommitIntoTerminal(input: {
   dataTransfer: DataTransfer
   sessionId: string
+  /** The terminals the session is on: another machine's for a shell there; the window's own unless given. */
+  terminals?: Pick<Terminals, 'listTerminals' | 'writeTerminal'>
 }): Promise<TerminalDropResult> {
   const hash = parseCommitDropHash(input.dataTransfer)
   if (!hash) return { ok: false, message: appCopy.utils.terminalDrop.noCommitHashWasDropped }
 
-  const sessions = await listTerminals()
+  const terminals = input.terminals ?? { listTerminals, writeTerminal }
+  const sessions = await terminals.listTerminals()
   const session = sessions.find((candidate) => candidate.sessionId === input.sessionId && candidate.processAlive)
   if (!session) return { ok: false, message: appCopy.utils.terminalDrop.terminalSessionIsNoLonger }
 
-  await writeTerminal(input.sessionId, bracketedPaste(hash))
+  await terminals.writeTerminal(input.sessionId, bracketedPaste(hash))
   return { ok: true, text: hash }
 }
 

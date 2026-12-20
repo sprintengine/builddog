@@ -86,10 +86,12 @@ export function killTerminalForLayoutTab(
 ): void {
   const state = useWorkspaceStore.getState()
   const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId)
-  if (!workspace) return
 
   const config = node.getConfig() as { agentId?: string; sessionId?: string; terminalId?: string } | undefined
   if (node.getComponent() === 'agent') {
+    // An agent tab runs off its record here. A shell tab needs none: a paired
+    // desktop's chat has no record here, and its shell is still ended below.
+    if (!workspace) return
     const agentId = config?.agentId ?? node.getId()
     const agent = workspace.agents[agentId]
     const sessionIds = new Set<string>()

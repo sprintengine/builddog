@@ -92,15 +92,23 @@ export function usePaneFolder(workspaceId: string): PaneFolder {
   }, [text])
 }
 
-/** A chat's folder on its own machine, as that machine's list says it: whether the list has said, and the folder. */
-export type ChatFolderThere = { known: boolean; folderPath: string | null }
+/**
+ * A chat's folder on its own machine, as that machine's list says it: whether
+ * the list has said, the folder, and whether that machine does not let this
+ * pairing read its list at all, so it never will.
+ */
+export type ChatFolderThere = { known: boolean; folderPath: string | null; unreadable: boolean }
 
-const UNKNOWN_THERE = JSON.stringify([false, null])
+const UNKNOWN_THERE = JSON.stringify([false, null, false])
 
 /** A listed chat's folder as its machine spells it, as one string (stable for a store read). */
 export function chatFolderThereOf(snapshot: Pick<EnvironmentChatsSnapshot, 'rows'>, chatId: string): string {
-  const row = snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)
-  return row ? JSON.stringify([true, row.folderPath ?? null]) : UNKNOWN_THERE
+  const browse = snapshot.rows.browse
+  const row = browse?.workspaces.find((workspace) => workspace.id === chatId)
+  if (row) return JSON.stringify([true, row.folderPath ?? null, false])
+  // Its list was not read (the pairing lacks `workspaces:read`, or it was refused): no row will come.
+  const unreadable = browse?.gaps?.some((gap) => gap.part === 'workspaces') ?? false
+  return JSON.stringify([false, null, unreadable])
 }
 
 /**
@@ -117,7 +125,7 @@ export function useChatFolderThere(server: { target: EnvironmentTarget; chatId: 
   const read = () => (source && chatId ? chatFolderThereOf(source.snapshot(), chatId) : UNKNOWN_THERE)
   const text = useSyncExternalStore((listener) => (source ? source.subscribe(listener) : () => undefined), read, read)
   return useMemo(() => {
-    const [known, folderPath] = JSON.parse(text) as [boolean, string | null]
-    return { known, folderPath }
+    const [known, folderPath, unreadable] = JSON.parse(text) as [boolean, string | null, boolean]
+    return { known, folderPath, unreadable }
   }, [text])
 }

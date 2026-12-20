@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import { formatDroppedPathsForTerminal, sendFileDropToTerminal, type FileDropPayload } from './terminalDrop'
+import {
+  formatDroppedPathsForTerminal,
+  pasteDroppedCommitIntoTerminal,
+  sendFileDropToTerminal,
+  setCommitDropData,
+  type FileDropPayload,
+} from './terminalDrop'
 import { test, vi } from 'vitest'
 import { terminalsDouble } from '../studio/terminals.double'
 
@@ -231,4 +237,32 @@ test('terminalDrop', async () => {
     })
 
   await suiteRun
+})
+
+test("a commit dropped onto a shell on another machine goes to that machine's terminals, not this window's", async () => {
+  const data = new Map<string, string>()
+  const dataTransfer = {
+    effectAllowed: 'none',
+    setData: (type: string, value: string) => void data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+  } as unknown as DataTransfer
+  setCommitDropData(dataTransfer, 'abc1234')
+  const written: Array<[string, string]> = []
+  terminalsDouble.listTerminals = async () => {
+    throw new Error('the window was asked')
+  }
+  const result = await pasteDroppedCommitIntoTerminal({
+    dataTransfer,
+    sessionId: 'terminal-t1',
+    terminals: {
+      listTerminals: async () =>
+        [{ sessionId: 'terminal-t1', processAlive: true }] as unknown as TerminalSessionSnapshot[],
+      writeTerminal: async (sessionId, text) => {
+        written.push([sessionId, text])
+        return true
+      },
+    },
+  })
+  assert.deepEqual(result, { ok: true, text: 'abc1234' })
+  assert.deepEqual(written, [['terminal-t1', '\x1b[200~abc1234\x1b[201~']])
 })

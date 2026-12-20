@@ -104,7 +104,6 @@ function PlainTerminalPanelOnItsMachine({
   const server = terminalReach?.server
   const serverChatId = server?.chatId ?? null
   const terminals = terminalsOfReach(terminalReach)
-  const { onTerminalData, onTerminalError, onTerminalExit, onTerminalReplay, resizeTerminal, writeTerminal } = terminals
   const folderThere = useChatFolderThere(server)
   // Derived string, not the workspace object: a workspace record churns object
   // identity on every store write, but the gitRoot string is stable, so the
@@ -295,7 +294,7 @@ function PlainTerminalPanelOnItsMachine({
       if (mount.clientWidth === 0 || mount.clientHeight === 0) return
       fitAddon.fit()
       if (term.cols > 0 && term.rows > 0) {
-        void resizeTerminal(sessionId, term.cols, term.rows)
+        void terminals.resizeTerminal(sessionId, term.cols, term.rows)
       }
     }
 
@@ -392,14 +391,14 @@ function PlainTerminalPanelOnItsMachine({
       },
     })
 
-    const disposeData = onTerminalData(sessionId, (data) => {
+    const disposeData = terminals.onTerminalData(sessionId, (data) => {
       replayGate.handleLiveData(data)
     })
-    const disposeReplay = onTerminalReplay(sessionId, (data) => {
+    const disposeReplay = terminals.onTerminalReplay(sessionId, (data) => {
       replayGate.handleReplay(data)
     })
 
-    const disposeExit = onTerminalExit(sessionId, (code) => {
+    const disposeExit = terminals.onTerminalExit(sessionId, (code) => {
       term.write(`\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)}\x1b[0m\r\n`)
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
@@ -416,7 +415,7 @@ function PlainTerminalPanelOnItsMachine({
       }
     })
 
-    const disposeError = onTerminalError(sessionId, (message) => {
+    const disposeError = terminals.onTerminalError(sessionId, (message) => {
       term.write(`\r\n\x1b[31m${message}\x1b[0m\r\n`)
       reportedTerminalFailure = true
       publishDiagnosticSync({
@@ -433,12 +432,12 @@ function PlainTerminalPanelOnItsMachine({
 
     const onDataDisposable = term.onData((data) => {
       terminalDiagnostics.recordInput(data)
-      writeTerminal(sessionId, data)
+      terminals.writeTerminal(sessionId, data)
       terminalDiagnostics.recordInputDispatch(data)
     })
 
     const onResizeDisposable = term.onResize(({ cols, rows }) => {
-      void resizeTerminal(sessionId, cols, rows)
+      void terminals.resizeTerminal(sessionId, cols, rows)
     })
 
     const fitScheduler = createTerminalFitScheduler(fitTerminal, mount)
@@ -659,11 +658,18 @@ function PlainTerminalPanelOnItsMachine({
       const commitResult = await pasteDroppedCommitIntoTerminal({
         dataTransfer: event.dataTransfer,
         sessionId: sessionIdRef.current,
+        terminals,
       }).catch((error): { ok: false; message: string } => ({
         ok: false,
         message: error instanceof Error ? error.message : appCopy.panels.plainTerminalPanel.couldNotDropTheCommit,
       }))
       if (!commitResult.ok) showDropError(commitResult.message)
+      return
+    }
+
+    // A path on this computer names nothing on the machine that runs the shell.
+    if (server) {
+      showDropError(appCopy.panels.plainTerminalPanel.fileDropOnOtherMachine(server.target.name))
       return
     }
 
@@ -722,6 +728,11 @@ function PlainTerminalPanelOnItsMachine({
             // error surface the link click already used, at the click point.
             onError={(message) => setCursorError({ message, x: linkMenu.x, y: linkMenu.y })}
           />
+        ) : null}
+        {server && folderThere.unreadable ? (
+          <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
+            {appCopy.panels.plainTerminalPanel.folderNotListedThere(server.target.name)}
+          </div>
         ) : null}
         {folderBlocked && folderMissing ? (
           <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
