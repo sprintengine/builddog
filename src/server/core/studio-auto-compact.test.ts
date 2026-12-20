@@ -23,7 +23,7 @@ const summary: ConversationSessionSummary = {
   promptCache: { ttl: '5m', expiresAt: NOW + 30_000, recacheTokens: 221_000 },
 }
 
-function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null) {
+function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null, minTokens?: number) {
   const listeners: Array<(event: ConversationEvent) => void> = []
   const timers: Array<() => void> = []
   const commands: Array<{ origin: unknown; clientId: string; command: unknown }> = []
@@ -38,6 +38,7 @@ function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number
     },
     workspaceRecord: () => (record ? { ...record, agents: { 'agent-1': {} } } : null),
     enabledByDefault: () => false,
+    minTokensOf: () => minTokens,
     createHost: (options) => {
       origin = options.origin
       return {
@@ -98,5 +99,14 @@ test('a chat switched off, settled, or not in the registry is not compacted', as
     chat.compact.recompute()
     await chat.run()
     assert.deepEqual(chat.commands, [], JSON.stringify(record))
+  }
+})
+
+test('Dog’s chat, which has a floor of its own, compacts even with every switch off', async () => {
+  for (const record of [{ autoCompactEnabled: false }, { autoCompactEnabled: null }]) {
+    const chat = wired(record, 50_000)
+    chat.compact.recompute()
+    await chat.run()
+    assert.equal(chat.commands.length, 1, JSON.stringify(record))
   }
 })

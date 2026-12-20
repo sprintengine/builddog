@@ -84,7 +84,7 @@ export type StudioAutoCompactDeps = {
     agents: Record<string, unknown>
   } | null
   enabledByDefault: () => boolean
-  /** A chat's own size floor, where it has one (Dog's); undefined for the app's. */
+  /** A chat's own size floor, where it has one (Dog's, which then always compacts); undefined for the app's. */
   minTokensOf?: (workspaceId: string, agentId: string) => number | undefined
   /** A conversation host whose sends carry `origin` and stamp no one's message clock. */
   createHost: (options: {
@@ -109,8 +109,16 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
       const record = deps.workspaceRecord(workspaceId)
       if (!record || !Object.hasOwn(record.agents, agentId)) return null
       const minTokens = deps.minTokensOf?.(workspaceId, agentId)
+      // A chat with a floor of its own is Dog's. His chat is the simple one,
+      // with no cache notice to offer a compaction, so it always compacts by
+      // itself, whatever the chat's switch or the app-wide default says.
+      const own = minTokens !== undefined
       return {
-        autoCompactEnabled: typeof record.autoCompactEnabled === 'boolean' ? record.autoCompactEnabled : null,
+        autoCompactEnabled: own
+          ? true
+          : typeof record.autoCompactEnabled === 'boolean'
+            ? record.autoCompactEnabled
+            : null,
         settled: isSettledWorkspace(record),
         ...(minTokens === undefined ? {} : { minTokens }),
       }

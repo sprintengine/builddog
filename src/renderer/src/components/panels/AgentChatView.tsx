@@ -5936,7 +5936,9 @@ function ConversationChatBodyAt({
                     <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
                   </ComposerTrayRow>
                 ) : null}
-                {requestPending ? null : (
+                {/* Dog's chat is the simple one, and he compacts by himself
+                (studio-auto-compact.ts), so it shows no cache or context notice. */}
+                {requestPending || dogThread ? null : (
                   <>
                     {/* The prompt cache about to go cold, or gone: what the next
                     message puts at stake, and `/compact` — which Claude Code runs
