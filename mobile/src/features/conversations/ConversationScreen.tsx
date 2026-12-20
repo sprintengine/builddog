@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   Alert,
   AppState,
@@ -2538,6 +2538,79 @@ export function ConversationScreen({
   );
 }
 
+/** The person's bubble, with Copy at its foot on the open side, and the pictures they sent above the words. */
+function UserBubble({
+  copyText,
+  words,
+  images,
+  sent,
+  onOpenQuote,
+}: {
+  /** What Copy copies: the message as it was sent. */
+  copyText: string;
+  /** What the bubble says. */
+  words: string;
+  images: ComponentProps<typeof SentPhotoSquares>["images"];
+  sent: ComponentProps<typeof SentPhotoSquares>["sent"];
+  onOpenQuote?: (quote: ChatQuoteToken) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.userLine}>
+      {messageCopyText(copyText) ? <CopyButton label={appCopy.phone.conversations.conversationScreen.copyMessage} text={messageCopyText(copyText)} /> : null}
+      <View style={styles.user}>
+        {images.length ? <SentPhotoSquares images={images} sent={sent} /> : null}
+        {words ? <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} /> : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A chat that New has sent to a desktop that has not answered yet: the
+ * person's message in their bubble, and under the chat's name one line that
+ * says where it is starting. The chat's own screen takes its place when the
+ * desktop answers, and New comes back if the desktop refuses it.
+ */
+export function StartingChatScreen({
+  text,
+  desktopName,
+  onBack,
+}: {
+  text: string;
+  desktopName: string;
+  onBack: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const title = text.trim().split(/\r?\n/u)[0]?.trim() || appCopy.phone.conversations.conversationScreen.conversation;
+  return (
+    <ScreenFrame ground="agent">
+      <View style={styles.stage}>
+        <View pointerEvents="box-none" style={styles.float}>
+          <CircleButton
+            icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.goBack}
+            onPress={onBack}
+          />
+          <View pointerEvents="box-none" style={styles.floatTitle}>
+            <View style={styles.titlePill}>
+              <Text numberOfLines={1} style={styles.titlePillText}>
+                {title}
+              </Text>
+            </View>
+            <Text accessibilityLiveRegion="polite" style={styles.floatStatus}>
+              {appCopy.phone.conversations.conversationScreen.startingOn(desktopName)}
+            </Text>
+          </View>
+        </View>
+        <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
+          <UserBubble copyText={text} words={text} images={[]} sent={null} />
+        </ScrollView>
+      </View>
+    </ScreenFrame>
+  );
+}
+
 /**
  * One transcript row. Memoised: the list draws every mounted row whenever the
  * screen renders (a keystroke, the clock, a delta to the last reply), and a
@@ -2607,13 +2680,13 @@ const ConversationItem = memo(function ConversationItem({
       // alone has no line of words under them.
       const images = row.images ?? [];
       const bubble = (words: string) => (
-        <View style={styles.userLine}>
-          {messageCopyText(row.text) ? <CopyButton label={appCopy.phone.conversations.conversationScreen.copyMessage} text={messageCopyText(row.text)} /> : null}
-          <View style={styles.user}>
-            {images.length ? <SentPhotoSquares images={images} sent={source.sentImages ?? null} /> : null}
-            {words ? <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} /> : null}
-          </View>
-        </View>
+        <UserBubble
+          copyText={row.text}
+          words={words}
+          images={images}
+          sent={source.sentImages ?? null}
+          onOpenQuote={onOpenQuote}
+        />
       );
       // The person's words, then the files they attached by path under them.
       // A message of files alone has no bubble: its cards say it all.

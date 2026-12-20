@@ -25,7 +25,7 @@ import { NewProjectScreen } from "../features/conversations/NewProjectScreen";
 import { GitImportScreen } from "../features/conversations/GitImportScreen";
 import { folderName } from "../features/conversations/folderPickLogic";
 import { ConversationsScreen } from "../features/conversations/ConversationsScreen";
-import { ConversationScreen } from "../features/conversations/ConversationScreen";
+import { ConversationScreen, StartingChatScreen } from "../features/conversations/ConversationScreen";
 import { ConversationLinkScreen } from "../features/conversations/ConversationLinkScreen";
 import { ChatLinkScreen } from "../features/conversations/ChatLinkScreen";
 import { routesInPlaceOfTop } from "../features/conversations/conversationListLogic";
@@ -43,7 +43,7 @@ import { PullRequestFileScreen } from "../features/pullRequests/PullRequestFileS
 import { PullRequestScreen } from "../features/pullRequests/PullRequestScreen";
 import { openPullRequest } from "../features/conversations/ChatMarkViews";
 import { NewChatScreen } from "../features/conversations/NewChatScreen";
-import { routesAfterNewChat, routesAfterSchedule } from "../features/conversations/launchLogic";
+import { routesAfterNewChat, routesAfterRefusedStart, routesAfterSchedule } from "../features/conversations/launchLogic";
 import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScreen";
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
@@ -178,7 +178,20 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Conversation" options={{ headerShown: false }}>
+      <HomeStack.Screen name="StartingChat" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
+          <StartingChatScreen
+            text={route.params.text}
+            desktopName={route.params.desktopName}
+            onBack={() => navigation.goBack()}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen
+        name="Conversation"
+        // A chat that takes its starting screen's place is that screen becoming the chat: it does not slide in.
+        options={({ route }) => ({ headerShown: false, ...(route.params.replacesStarting ? { animation: "none" as const } : {}) })}
+      >
         {({ navigation, route }) => {
           const chat = { deviceId: route.params.deviceId, workspaceId: route.params.thread.workspaceId, agentId: route.params.thread.agentId };
           return (
@@ -507,11 +520,20 @@ export function AppNavigator() {
               // One reset, not a replace: the picker under the composer leaves
               // too, so Back from the new chat lands on the list.
               navigation.dispatch((state: NavigationState) => {
+                const replacesStarting = state.routes[state.routes.length - 1]?.name === "StartingChat";
                 const routes = routesAfterNewChat(state.routes, {
                   // not-copy: this is a route name that the navigator matches, and no person reads it.
                   name: "Conversation",
-                  params: { deviceId, thread, ...(opening ? { opening } : {}) },
+                  params: { deviceId, thread, ...(opening ? { opening } : {}), ...(replacesStarting ? { replacesStarting } : {}) },
                 });
+                return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+              })
+            }
+            // Sent: the chat shows at once as starting, over New, which keeps the words until the desktop answers.
+            onStarting={(starting) => navigation.push("StartingChat", starting)}
+            onStartRefused={(commandId) =>
+              navigation.dispatch((state: NavigationState) => {
+                const routes = routesAfterRefusedStart(state.routes, commandId);
                 return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
               })
             }

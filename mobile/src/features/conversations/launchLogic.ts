@@ -288,8 +288,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// The screens that make up New: the project picker and the composer.
-const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat"]);
+// The screens that make up New: the project picker, the composer, and the
+// chat that is starting while its desktop has not answered.
+const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat", "StartingChat"]);
 
 /**
  * The stack once New has started a chat: the picker and the composer leave
@@ -301,6 +302,20 @@ export function routesAfterNewChat<R extends { name: string }, C>(routes: readon
   let end = routes.length;
   while (end > 0 && NEW_CHAT_FLOW.has(routes[end - 1].name)) end--;
   return [...routes.slice(0, end), chat];
+}
+
+/**
+ * The stack once a desktop has refused a chat that New showed as starting:
+ * that starting screen goes, wherever it is, so New is on top again with the
+ * words still in it, unless the person has gone somewhere else meanwhile.
+ */
+export function routesAfterRefusedStart<R extends { name: string; params?: object }>(
+  routes: readonly R[],
+  commandId: string,
+): R[] {
+  return routes.filter(
+    (route) => !(route.name === "StartingChat" && (route.params as { commandId?: string } | undefined)?.commandId === commandId),
+  );
 }
 
 /**
