@@ -10,6 +10,7 @@ import {
 import type { ShowToastInput } from '../../../store/toastStore'
 import { containerRoute } from '../agentComposer/ContainerMenu'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
+import type { RemoteSeed } from '../agentComposer/newChatMachines'
 import {
   keepNewChatDraft,
   newChatDraftHasContent,
@@ -56,10 +57,12 @@ export type EnvironmentNewChatDeps = {
   showStarting: (starting: StartingInFront) => void
   /** Let the starting chat go, when it is still the one in front. */
   letStartingGo: (commandId: string) => void
-  /** Whether that starting chat is the one in front of the window now. */
+  /** Whether that starting chat is the one in front of the window now, shown or under a door. */
   startingInFront: (commandId: string) => boolean
-  /** Open New chat again on a kept draft, and on that machine's project when there is one. */
-  reopenNewChat: (draftId: string | null, remoteProject: { route: string; workspaceId: string } | null) => void
+  /** Whether that starting chat is showing now: in front, and no door or New chat over it. */
+  startingShown: (commandId: string) => boolean
+  /** Open New chat again on a kept draft, at the place on that machine that the chat was sent to. */
+  reopenNewChat: (draftId: string | null, destination: RemoteSeed | null) => void
   /** Open the chat by its address (`openEnvironmentChatAt`), keeping the starting pane up while it lands when asked. */
   openChat: (spec: RemoteSessionOpenSpec, options: { replacesStarting: boolean }) => { landed: Promise<boolean> }
   toast: (toast: ShowToastInput) => void
@@ -149,15 +152,14 @@ export async function startEnvironmentNewChat(
     if (instant) {
       startedEnvironmentChat(launch.route, commandId, null)
       const kept = draft && newChatDraftHasContent(draft) ? keepNewChatDraft(draft) : null
-      // New chat opens again on what was sent while the person is still
-      // looking at it starting. Otherwise the draft waits in Drafts.
-      if (deps.startingInFront(commandId)) {
-        deps.letStartingGo(commandId)
-        deps.reopenNewChat(
-          kept,
-          launch.remoteWorkspaceId ? { route: launch.route, workspaceId: launch.remoteWorkspaceId } : null,
-        )
-      }
+      // New chat opens again on what was sent, at the same place on the same
+      // machine, while the person is still looking at it starting. Otherwise
+      // the draft waits in Drafts, and a door the person opened stays open.
+      // Either way the starting pane goes, so it does not come back when a
+      // door over it closes.
+      const shown = deps.startingShown(commandId)
+      deps.letStartingGo(commandId)
+      if (shown) deps.reopenNewChat(kept, destinationOf(launch))
     }
     deps.toast({
       tone: 'error',
@@ -210,10 +212,7 @@ export async function startEnvironmentNewChat(
   else recordNewEnvironmentChat(made)
   // A person who has moved on from the starting pane is left where they
   // are: the chat is in its row for them.
-  if (instant && !deps.startingInFront(commandId)) {
-    started()
-    return
-  }
+  if (instant && !deps.startingInFront(commandId)) return
   const { landed } = deps.openChat(
     {
       route,
@@ -234,7 +233,8 @@ export async function startEnvironmentNewChat(
     },
     { replacesStarting: instant },
   )
-  started()
+  // A chat that showed at once needs no word that it started: its row and pane say so.
+  if (!instant) started()
   const opened = await landed
   // The chat's own pane is up: the starting one gives way to it.
   if (instant) deps.letStartingGo(commandId)
@@ -244,4 +244,12 @@ export async function startEnvironmentNewChat(
       title: appCopy.workspace.workspaceManager.startedOnButNoPane(launch.machineName),
       description: appCopy.workspace.workspaceManager.findItInTheSidebar(created.title),
     })
+}
+
+/** Where on its machine a chat was sent: a project there, a folder typed for it, or no project. */
+function destinationOf(launch: RemoteNewChatLaunch): RemoteSeed | null {
+  if (launch.noProject) return { route: launch.route, workspaceId: '', noProject: true }
+  if (launch.remoteWorkspaceId) return { route: launch.route, workspaceId: launch.remoteWorkspaceId }
+  if (launch.folder) return { route: launch.route, workspaceId: '', folder: launch.folder }
+  return null
 }

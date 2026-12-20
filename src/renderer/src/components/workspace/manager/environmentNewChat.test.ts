@@ -19,6 +19,8 @@ import {
   type EnvironmentChatSourceView,
   type RemoteSessionOpenSpec,
 } from '../otherMachines/remoteSessionsModel'
+import { remoteTargetAnswered } from '../agentComposer/newChatMachines'
+import { isRemoteNoProject, isRemoteTypedFolder } from '../agentComposer/remoteProjects'
 import { startEnvironmentNewChat, type StartingInFront } from './environmentNewChat'
 
 // New chat on a paired machine draws the chat's row and a pane with the
@@ -68,10 +70,12 @@ const rowsNow = (browseAskedAt: number) => {
   return environmentChatRows({ sources: [source], environments: [], layers: new Map(), made: pendingNewChats() })
 }
 
-function harness() {
+function harness(sent: RemoteNewChatLaunch = launch) {
   let answer!: (created: EnvironmentChatCreated) => void
   const asked: Array<{ commandId?: string }> = []
   let inFront: StartingInFront | null = null
+  // A door the person opened over the starting pane, which hides it without letting it go.
+  let doorOpen = false
   let newChatOpen = true
   const calls: string[] = []
   const toasts: ShowToastInput[] = []
@@ -79,7 +83,7 @@ function harness() {
   let land!: (landed: boolean) => void
   let clock = SENT_AT
   const reopened: Array<{ draftId: string | null; remoteProject: unknown }> = []
-  const run = startEnvironmentNewChat(launch, {
+  const run = startEnvironmentNewChat(sent, {
     draftKey: WINDOW,
     create: (_target, sent) => {
       asked.push(sent)
@@ -100,6 +104,7 @@ function harness() {
       calls.push('starting goes')
     },
     startingInFront: (commandId) => inFront?.commandId === commandId,
+    startingShown: (commandId) => !doorOpen && inFront?.commandId === commandId,
     reopenNewChat: (draftId, remoteProject) => {
       newChatOpen = true
       reopened.push({ draftId, remoteProject })
@@ -125,6 +130,7 @@ function harness() {
     inFront: () => inFront,
     newChatOpen: () => newChatOpen,
     moveOn: () => (inFront = null),
+    openDoor: () => (doorOpen = true),
     tick: (ms: number) => (clock += ms),
   }
 }
@@ -193,7 +199,7 @@ test('the answer turns the row and the pane into the chat, in the same place, wi
   chat.land(true)
   await chat.run
   assert.equal(chat.inFront(), null)
-  assert.equal(chat.toasts.at(-1)?.tone, 'good')
+  assert.deepEqual(chat.toasts, [], 'the row and the pane say it started: no toast repeats them')
 })
 
 test('a person who moved on is left where they are when the chat starts', async () => {
@@ -238,4 +244,77 @@ test('a refusal after the person moved on keeps the prompt in Drafts', async () 
     ['Fix the login redirect'],
   )
   assert.deepEqual(rowsNow(SENT_AT + 100), [])
+})
+
+test('a refusal while a door covers the starting pane leaves the door open and keeps the prompt in Drafts', async () => {
+  const chat = harness()
+  chat.openDoor()
+  chat.answer({ ok: false, code: 'folder_missing', message: 'That folder is not on mac-mini.' })
+  await chat.run
+  assert.deepEqual(chat.reopened, [], 'New chat does not open over the door, which would close it')
+  assert.equal(chat.newChatOpen(), false)
+  assert.equal(chat.inFront(), null, 'the starting pane is let go, so it does not come back when the door closes')
+  assert.deepEqual(
+    listNewChatDrafts().map((entry) => entry.draft.prompt),
+    ['Fix the login redirect'],
+  )
+  assert.equal(chat.toasts[0]?.tone, 'error')
+})
+
+test('a refusal reopens New chat on the folder typed for that machine, or on no project there', async () => {
+  const typed = harness({
+    ...launch,
+    remoteWorkspaceId: '',
+    remoteWorkspaceRoot: '/srv/new-app',
+    folder: '/srv/new-app',
+  })
+  typed.answer({ ok: false, code: 'folder_missing', message: 'That folder is not on mac-mini.' })
+  await typed.run
+  assert.deepEqual(typed.reopened[0]?.remoteProject, { route: ROUTE, workspaceId: '', folder: '/srv/new-app' })
+
+  resetPendingChatChanges()
+  const none = harness({ ...launch, remoteWorkspaceId: '', remoteWorkspaceRoot: null, noProject: true })
+  none.answer({ ok: false, code: 'outdated', message: 'mac-mini is too old.' })
+  await none.run
+  assert.deepEqual(none.reopened[0]?.remoteProject, { route: ROUTE, workspaceId: '', noProject: true })
+})
+
+test('New chat reopened on a refused folder or no project keeps that place, not the machine’s one project', () => {
+  const answered = (seed: Parameters<typeof remoteTargetAnswered>[2]['seed']) =>
+    remoteTargetAnswered(
+      {
+        target: { route: ROUTE, name: 'mac-mini' },
+        workspaces: null,
+        projects: null,
+        error: null,
+        picked: null,
+        checkout: null,
+        reached: false,
+        takesFolder: false,
+      },
+      {
+        route: ROUTE,
+        reachable: true,
+        unreachableReason: null,
+        unauthorized: false,
+        workspaces: [
+          {
+            id: 'ws-app',
+            name: 'app',
+            mode: 'standard',
+            folderPath: '/Users/dev/app',
+            repository: null,
+            settledAt: null,
+          },
+        ],
+        gaps: [],
+        takesFolder: true,
+        grantScopes: [],
+      },
+      { keep: null, seed, folderSeed: null, editedOn: null },
+      false,
+    ).picked
+  assert.equal(answered(null)?.workspaceId, 'ws-app', 'with nothing asked, the one project is picked')
+  assert.ok(isRemoteTypedFolder(answered({ route: ROUTE, workspaceId: '', folder: '/srv/new-app' })))
+  assert.ok(isRemoteNoProject(answered({ route: ROUTE, workspaceId: '', noProject: true })))
 })

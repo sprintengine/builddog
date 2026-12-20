@@ -13,6 +13,7 @@ import type { MachineFolderBrowse } from './machineFolderBrowse'
 import { resetNewChatMachineCacheForTests, savedCheckout } from './newChatMachineCache'
 import type { RemoteTargetState } from './RemoteProjectPicker'
 import {
+  REMOTE_NO_PROJECT,
   REMOTE_TYPED_FOLDER,
   remoteProjectOfFolder,
   remoteProjectOfWorkspace,
@@ -170,12 +171,19 @@ export function remoteListingOf(browse: EnvironmentBrowse, machineName: string):
   return { projects: remoteProjectsOf(browse.workspaces), takesFolder: browse.takesFolder, error: null }
 }
 
+/**
+ * A place on another machine that New chat opens on: the project of a chat
+ * there ("New chat in project"), or, for a chat that machine refused, the
+ * folder typed for it (`folder`) or no project (`noProject`).
+ */
+export type RemoteSeed = { route: string; workspaceId: string; folder?: string; noProject?: true }
+
 /** What New chat asks of another machine's answer: the project that it opens on there, if any. */
 export type RemoteAsked = {
   /** The repository in hand, whose copy there is kept when the machine changes. */
   keep: RepositoryIdentity | null
-  /** Another machine's "New chat in project": that machine, and the chat whose project it is. */
-  seed: { route: string; workspaceId: string } | null
+  /** The place on that machine that New chat was opened on (`RemoteSeed`). */
+  seed: RemoteSeed | null
   /** A folder in hand that is that machine's, as it spells it. */
   folderSeed: { route: string; folder: string } | null
   /** The machine and folder of a schedule being edited there. */
@@ -221,8 +229,16 @@ export function remoteTargetAnswered(
   const kept = copy ? remoteProjectOfWorkspace(projects, browse.workspaces, copy.id) : null
   // The project another machine's "New chat in project" asked for: one of
   // its projects, or a folder there that none of them is yet.
-  const seeded =
-    asked.seed?.route === route ? remoteProjectOfWorkspace(projects, browse.workspaces, asked.seed.workspaceId) : null
+  const seed = asked.seed?.route === route ? asked.seed : null
+  const seeded = !seed
+    ? null
+    : seed.noProject
+      ? REMOTE_NO_PROJECT
+      : seed.folder !== undefined
+        ? takesFolder
+          ? REMOTE_TYPED_FOLDER
+          : null
+        : remoteProjectOfWorkspace(projects, browse.workspaces, seed.workspaceId)
   const folderSeed = asked.folderSeed?.route === route ? asked.folderSeed.folder : null
   const openThere = folderSeed ? remoteProjectOfFolder(projects, folderSeed) : null
   const inFolder = folderSeed ? (openThere?.workspaceId ? openThere : takesFolder ? REMOTE_TYPED_FOLDER : null) : null

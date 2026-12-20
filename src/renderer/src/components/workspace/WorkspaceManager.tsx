@@ -209,6 +209,7 @@ import {
 import { useSurfaceView } from './surfaceView'
 import { useDoorNav } from '../../modules/door-nav'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
+import type { RemoteSeed } from './agentComposer/newChatMachines'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
 import {
   remoteScheduledAgentNow,
@@ -843,8 +844,9 @@ export default function WorkspaceManager() {
       agent: ScheduledAgentView
     } | null
     // Opened on another machine's project ("New chat in project" on its chat
-    // or header): the panel starts on that machine and project.
-    remoteProject?: { route: string; workspaceId: string } | null
+    // or header): the panel starts on that machine and project. A chat that
+    // machine refused reopens it on the folder or on no project it was sent to.
+    remoteProject?: RemoteSeed | null
   } | null>(null)
   // A chat starting on another machine, drawn in the card where New chat was
   // until that machine answers (`confirmEnvironmentNewChat`), and again by a
@@ -1156,6 +1158,8 @@ export default function WorkspaceManager() {
   // Any way of bringing another chat to the front (a shortcut, Back, the chat
   // that a starting one became landing) lets it go too. Its row brings it back.
   useEffect(() => setStartingInFront(null), [windowActiveWorkspaceId])
+  const startingShownRef = useRef(startingShown)
+  startingShownRef.current = startingShown
 
   // `extension.open` and an extension's `openPanel`: a panel or custom editor,
   // in the workspace the ask names when this window holds it, else in the one it shows.
@@ -4002,6 +4006,7 @@ export default function WorkspaceManager() {
         letStartingGo: (commandId) =>
           setStartingInFront((current) => (current?.commandId === commandId ? null : current)),
         startingInFront: (commandId) => startingInFrontRef.current?.commandId === commandId,
+        startingShown: (commandId) => startingShownRef.current?.commandId === commandId,
         reopenNewChat: (draftId, remoteProject) => {
           if (draftId && resumeNewChatDraft(workspaceWindowId, draftId))
             setNewChatDraftGeneration((generation) => generation + 1)

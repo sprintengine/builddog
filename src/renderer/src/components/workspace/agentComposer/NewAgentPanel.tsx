@@ -163,6 +163,7 @@ import {
   typedFolderProblem,
   type MachineBrowseEntry,
   type RemoteAsked,
+  type RemoteSeed,
 } from './newChatMachines'
 import {
   rememberBrowse,
@@ -379,9 +380,10 @@ export type NewAgentPanelProps = {
    * Open on a paired machine's project (a remote chat's or project's "New chat
    * in project"): that machine is picked, and the project its chat
    * `workspaceId` stands in, as a person would pick them. Applied once, as the
-   * remembered machine is; absent, the door opens as it always does.
+   * remembered machine is; absent, the door opens as it always does. A chat
+   * that machine refused reopens on its folder or on no project the same way.
    */
-  remoteProject?: { route: string; workspaceId: string } | null
+  remoteProject?: RemoteSeed | null
   /**
    * Door-only: clone a repository for the project selector's Import-from-Git
    * source. The HOST runs the clone so a finish after the selector closed
