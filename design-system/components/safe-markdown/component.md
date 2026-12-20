@@ -94,8 +94,9 @@ them, so the compact variant and a quote each move with one declaration.
   every cell takes tabular figures and the GFM column alignment. The header is
   the author's own words, so it is semibold in the strong ink and holds its
   line. The table is sized to its content, a cell wraps only past a reading
-  cap, and a table wider than the pane scrolls inside
-  `.ds-safe-markdown__table-scroll`. Its outer columns sit flush with the
+  cap (20rem, or two thirds of the scroller's width, which the renderer
+  writes as `--ds-safe-markdown-table-width`, if that is less), and a table
+  wider than the pane scrolls inside `.ds-safe-markdown__table-scroll`. Its outer columns sit flush with the
   prose. Under it, `.ds-safe-markdown__table-footer` holds the copy glyph and
   a Copy as menu, as `xs` icon buttons.
 - **Rules.** A `border.default` hairline with `space.xl` above and below. A

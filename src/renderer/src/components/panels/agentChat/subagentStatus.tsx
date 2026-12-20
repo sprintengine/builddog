@@ -14,6 +14,7 @@ import { subagentResultPreview, subagentRunsOn } from './subagentResult'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { formatTokenCount } from '../../../utils/tokenFormat'
+import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { copy } from '../../../../../shared/copy'
 
 /** The glyph state of the agent a lane spawned. */
@@ -176,11 +177,14 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   )
 }
 
-// An agent's first line, in a `@container`. A pane is usually narrow, so below
-// 320px the words that would squeeze the name drop to their own line, rather
-// than the name running out of the row or a badge shrinking under its text.
-export const AGENT_LINE_CLASS = 'flex min-w-0 items-center gap-2 @max-[320px]:flex-wrap @max-[320px]:gap-y-0.5'
-export const AGENT_NAME_CLASS = 'min-w-0 truncate @max-[320px]:flex-1'
+// An agent's first line, in a summary that marks itself narrow by its own
+// width (`data-narrow`). A pane is usually narrow, so below 320px the words
+// that would squeeze the name drop to their own line, rather than the name
+// running out of the row or a badge shrinking under its text.
+export const AGENT_LINE_CLASS =
+  'flex min-w-0 items-center gap-2 group-data-narrow/lane:flex-wrap group-data-narrow/lane:gap-y-0.5'
+export const AGENT_NAME_CLASS = 'min-w-0 truncate group-data-narrow/lane:flex-1'
+const LANE_SIZES: SizeAttributes = { 'data-narrow': ({ width }) => width < 320 }
 
 /** How an agent is doing: working and for how long, or how it ended. */
 export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element {
@@ -216,17 +220,18 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
   // set it to run on, which explain most of the difference.
   const tokens = lane.agent?.usage?.totalTokens
   const spend = [subagentRunsOn(lane), tokens ? formatTokens(tokens) : null].filter(Boolean).join(' · ')
+  const sized = useSizeAttributes<HTMLSpanElement>(LANE_SIZES)
   return (
-    <span className="@container flex min-w-0 flex-1 flex-col gap-0.5">
+    <span ref={sized} className="group/lane flex min-w-0 flex-1 flex-col gap-0.5 contain-inline-size">
       <span className={`${AGENT_LINE_CLASS} text-meta`}>
         <LaneGlyph tool={lane} />
         <span
-          className={`max-w-1/2 shrink-0 @max-[320px]:max-w-none @max-[320px]:shrink ${AGENT_NAME_CLASS} ${running ? 'font-medium text-[color:var(--text-default)]' : ''}`}
+          className={`max-w-1/2 shrink-0 group-data-narrow/lane:max-w-none group-data-narrow/lane:shrink ${AGENT_NAME_CLASS} ${running ? 'font-medium text-[color:var(--text-default)]' : ''}`}
         >
           {subagentLaneLabel(lane)}
         </span>
         {task ? (
-          <span className="flex min-w-0 text-[color:var(--text-muted)] @max-[320px]:order-last @max-[320px]:basis-full @max-[320px]:pl-6">
+          <span className="flex min-w-0 text-[color:var(--text-muted)] group-data-narrow/lane:order-last group-data-narrow/lane:basis-full group-data-narrow/lane:pl-6">
             <TruncatedText as="span" text={task} className="min-w-0" />
           </span>
         ) : null}
@@ -235,9 +240,9 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
         </span>
       </span>
       {detail || spend ? (
-        <span className="flex min-w-0 items-center gap-2 pl-6 text-micro @max-[320px]:flex-wrap @max-[320px]:gap-y-0.5">
+        <span className="flex min-w-0 items-center gap-2 pl-6 text-micro group-data-narrow/lane:flex-wrap group-data-narrow/lane:gap-y-0.5">
           {detail ? (
-            <span className="flex min-w-0 @max-[320px]:basis-full">
+            <span className="flex min-w-0 group-data-narrow/lane:basis-full">
               <TruncatedText
                 as="span"
                 text={detail}
@@ -246,7 +251,7 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
             </span>
           ) : null}
           {spend ? (
-            <span className="ml-auto max-w-full shrink-0 truncate pl-2 tabular-nums text-[color:var(--text-subtle)] @max-[320px]:ml-0 @max-[320px]:pl-0">
+            <span className="ml-auto max-w-full shrink-0 truncate pl-2 tabular-nums text-[color:var(--text-subtle)] group-data-narrow/lane:ml-0 group-data-narrow/lane:pl-0">
               {spend}
             </span>
           ) : null}

@@ -375,7 +375,7 @@
 }
 .ds-safe-markdown__table-scroll {
   overflow-x: auto;
-  container-type: inline-size;
+  contain: inline-size;
 }
 /* The renderer marks which edges hide columns, and only those edges fade, so a
  * table cut off at the pane's edge does not read as one that ends there. The
@@ -427,9 +427,11 @@
 }
 /* A cell wraps only past a cap: a readable line, and never most of the pane,
  * so a two-column table of prose still fits a narrow pane. The cap is a
- * reading measure and a share of the scroller, not a spacing step. */
+ * reading measure and a share of the scroller, not a spacing step. The
+ * renderer writes the scroller's width as `--ds-safe-markdown-table-width`;
+ * the scroller is not a size container, because the app's window has none. */
 .ds-safe-markdown td {
-  max-width: min(20rem, 66cqw);
+  max-width: min(20rem, calc(var(--ds-safe-markdown-table-width, 100vw) * 0.66));
   border-bottom: 1px solid var(--sem-color-border-subtle);
   vertical-align: top;
 }

@@ -633,12 +633,14 @@ type TabPanelProps = {
   active: boolean
   children: React.ReactNode
   className?: string
+  ref?: React.Ref<HTMLDivElement>
 }
 
-export function TabPanel({ idPrefix, tabId, active, children, className }: TabPanelProps) {
+export function TabPanel({ idPrefix, tabId, active, children, className, ref }: TabPanelProps) {
   if (!active) return null
   return (
     <div
+      ref={ref}
       role="tabpanel"
       id={`${idPrefix}-panel-${tabId}`}
       aria-labelledby={`${idPrefix}-tab-${tabId}`}

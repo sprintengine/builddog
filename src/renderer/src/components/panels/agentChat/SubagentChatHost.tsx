@@ -15,6 +15,7 @@ import {
   type SubagentView,
 } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { presentAgentFailure } from '../../../../../../packages/conversation-timeline/src/agentFailure'
 
 // A chat's tab, with the subagents the person went into drawn in its place. The
@@ -76,6 +77,13 @@ export function foldSubagentCrumbs(crumbs: readonly SubagentChatCrumb[]): {
   return { first: crumbs[0], folded: crumbs.slice(1, -1), last: crumbs.at(-1) }
 }
 
+// Narrow, below 36rem, the chat folds into the menu. Tight, below 420px, what
+// the agent runs on gives way to its status.
+const BAND_SIZES: SizeAttributes = {
+  'data-narrow': ({ width }) => width < 576,
+  'data-tight': ({ width }) => width < 420,
+}
+
 /** The band over a subagent's chat: the way back up, its name, and how it is doing. */
 export function SubagentViewHeader({
   crumbs,
@@ -97,8 +105,10 @@ export function SubagentViewHeader({
   const { first, folded, last } = foldSubagentCrumbs(crumbs)
   // In a narrow band (the side panel open beside the chat) the chat it started
   // from folds too, behind the same "…", and the parent just above is the one
-  // named way back. A wide band folds only what lies between. The band is its
-  // own container, so the width read is its own and not the window's.
+  // named way back. A wide band folds only what lies between. The band marks
+  // its own width (BAND_SIZES), so the width read is its own and not the
+  // window's.
+  const sized = useSizeAttributes<HTMLDivElement>(BAND_SIZES)
   const foldMenu = (items: readonly SubagentChatCrumb[], className: string) =>
     items.length ? (
       <span className={`shrink-0 items-center gap-2 ${className}`}>
@@ -132,8 +142,9 @@ export function SubagentViewHeader({
   )
   return (
     <div
+      ref={sized}
       data-subagent-header=""
-      className="@container flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)]"
+      className="group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size"
     >
       <nav
         aria-label={copy.panels.agentChat.subagentChatHost.backUpToTheChat}
@@ -142,10 +153,10 @@ export function SubagentViewHeader({
         {first ? (
           <>
             {/* Wide: the chat it started from, then what lies between folded. */}
-            {crumbLink(first, last ? 'flex @max-xl:hidden' : 'flex')}
-            {foldMenu(folded, 'flex @max-xl:hidden')}
+            {crumbLink(first, last ? 'flex group-data-narrow/band:hidden' : 'flex')}
+            {foldMenu(folded, 'flex group-data-narrow/band:hidden')}
             {/* Narrow: all but the parent folded, the chat included. */}
-            {last ? foldMenu([first, ...folded], 'hidden @max-xl:flex') : null}
+            {last ? foldMenu([first, ...folded], 'hidden group-data-narrow/band:flex') : null}
           </>
         ) : null}
         {last ? crumbLink(last, 'flex') : null}
@@ -155,9 +166,9 @@ export function SubagentViewHeader({
       </nav>
       {facts || status ? (
         <span className="ml-auto flex shrink-0 items-center gap-1 text-micro tabular-nums">
-          {facts ? <span className="@max-[420px]:hidden">{facts}</span> : null}
+          {facts ? <span className="group-data-tight/band:hidden">{facts}</span> : null}
           {facts && status ? (
-            <span aria-hidden="true" className="@max-[420px]:hidden">
+            <span aria-hidden="true" className="group-data-tight/band:hidden">
               ·
             </span>
           ) : null}

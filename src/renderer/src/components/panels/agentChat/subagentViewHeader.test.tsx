@@ -23,7 +23,7 @@ test('the crumbs are built from the stack the view was reached through', () => {
   )
 })
 
-// The band is its own container, and each step is a row link that truncates
+// The band reads its own width, and each step is a row link that truncates
 // inside its own box: an inline link cannot be narrower than its words, which
 // is how the steps of a nested agent's path came to be drawn over each other.
 test('a nested sub-agent band truncates each step and folds the middle behind a menu', () => {
@@ -36,7 +36,7 @@ test('a nested sub-agent band truncates each step and folds the middle behind a 
       onCrumb={() => undefined}
     />,
   )
-  expect(html).toContain('@container')
+  expect(html).toContain('group/band')
   expect(html).toContain('‹ Rebuild containers')
   expect(html).toContain('Map agent CLI catalog')
   expect(html).toContain('Audit the sign-in flow')
