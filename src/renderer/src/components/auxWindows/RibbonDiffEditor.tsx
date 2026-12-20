@@ -14,6 +14,8 @@ import {
   scrollAnchors,
   sideDecorations,
   syncScroll,
+  unchangedLineAnchors,
+  visibleGaps,
   visibleRibbons,
 } from './ribbonDiffModel'
 
@@ -122,6 +124,23 @@ function lastLine(editor: CodeEditor): number {
   return editor.getModel()?.getLineCount() ?? 1
 }
 
+function wraps(editor: CodeEditor): boolean {
+  const wordWrap = editor.getRawOptions().wordWrap
+  return wordWrap !== undefined && wordWrap !== 'off'
+}
+
+/** Puts one 2px line in `layer` for each gap, at the gap's own offset. */
+function placeGaps(layer: HTMLElement | null, gaps: readonly { kind: string; y: number }[]): void {
+  if (!layer) return
+  while (layer.childNodes.length > gaps.length) layer.lastChild?.remove()
+  while (layer.childNodes.length < gaps.length) layer.appendChild(document.createElement('div'))
+  gaps.forEach((gap, index) => {
+    const line = layer.childNodes[index] as HTMLElement
+    line.className = `ribbon-diff-gap ribbon-diff-gap-${gap.kind}`
+    line.style.top = `${gap.y}px`
+  })
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 const EMPTY_OPTIONS: Monaco.editor.IStandaloneDiffEditorConstructionOptions = {}
@@ -139,6 +158,8 @@ export function RibbonDiffEditor({
   const [editors, setEditors] = useState<{ original?: CodeEditor; modified?: CodeEditor; monaco?: typeof Monaco }>({})
   const gutterRef = useRef<SVGSVGElement | null>(null)
   const ribbonLayerRef = useRef<SVGGElement | null>(null)
+  const originalGapsRef = useRef<HTMLDivElement | null>(null)
+  const modifiedGapsRef = useRef<HTMLDivElement | null>(null)
   const engineRef = useRef<{ updateOptions(options: Monaco.editor.IDiffEditorOptions): void } | null>(null)
   const onMountRef = useRef(onMount)
   onMountRef.current = onMount
@@ -189,15 +210,27 @@ export function RibbonDiffEditor({
     let anchors = scrollAnchors([], { original: 0, modified: 0 })
     let edges = blockEdges([], measureOf(left), measureOf(right))
     const ribbonLayer = ribbonLayerRef.current
+    const originalGaps = originalGapsRef.current
+    const modifiedGaps = modifiedGapsRef.current
     const leftDecorations = left.createDecorationsCollection()
     const rightDecorations = right.createDecorationsCollection()
 
     const measure = (): void => {
       edges = blockEdges(blocks, measureOf(left), measureOf(right))
-      anchors = scrollAnchors(edges, {
-        original: left.getBottomForLineNumber(lastLine(left)),
-        modified: right.getBottomForLineNumber(lastLine(right)),
-      })
+      // With word wrap on, the two panes wrap an unchanged line to different
+      // heights, so every unchanged line is anchored as well.
+      const lines =
+        wraps(left) || wraps(right)
+          ? unchangedLineAnchors(blocks, lastLine(left), measureOf(left), measureOf(right))
+          : []
+      anchors = scrollAnchors(
+        edges,
+        {
+          original: left.getBottomForLineNumber(lastLine(left)),
+          modified: right.getBottomForLineNumber(lastLine(right)),
+        },
+        lines,
+      )
     }
 
     // Drawn straight into the DOM from the scroll event, so the ribbons move
@@ -206,12 +239,16 @@ export function RibbonDiffEditor({
       const gutter = gutterRef.current
       const layer = ribbonLayerRef.current
       if (!gutter || !layer) return
-      const ribbons = visibleRibbons(
-        blocks,
-        edges,
-        { original: left.getScrollTop(), modified: right.getScrollTop() },
-        gutter.clientWidth,
-        gutter.clientHeight,
+      const scroll = { original: left.getScrollTop(), modified: right.getScrollTop() }
+      const ribbons = visibleRibbons(blocks, edges, scroll, gutter.clientWidth, gutter.clientHeight)
+      const gaps = visibleGaps(blocks, edges, scroll, gutter.clientHeight)
+      placeGaps(
+        originalGaps,
+        gaps.filter((gap) => gap.side === 'original'),
+      )
+      placeGaps(
+        modifiedGaps,
+        gaps.filter((gap) => gap.side === 'modified'),
       )
       while (layer.childNodes.length > ribbons.length) layer.lastChild?.remove()
       while (layer.childNodes.length < ribbons.length) layer.appendChild(document.createElementNS(SVG_NS, 'path'))
@@ -233,8 +270,8 @@ export function RibbonDiffEditor({
 
     const updateListeners = new Set<() => void>()
     const disposeListeners = new Set<() => void>()
-    const toDecorations = (side: DiffSide, editor: CodeEditor): Monaco.editor.IModelDeltaDecoration[] =>
-      sideDecorations(blocks, side, lastLine(editor)).map((decoration) => ({
+    const toDecorations = (side: DiffSide): Monaco.editor.IModelDeltaDecoration[] =>
+      sideDecorations(blocks, side).map((decoration) => ({
         range: new monaco.Range(
           decoration.range.startLine,
           decoration.range.startColumn,
@@ -249,10 +286,10 @@ export function RibbonDiffEditor({
     const subscriptions: Monaco.IDisposable[] = [
       engine.onDidUpdateDiff(() => {
         blocks = blocksFromLineChanges(engine.getLineChanges() ?? [])
-        leftDecorations.set(toDecorations('original', left))
-        rightDecorations.set(toDecorations('modified', right))
+        leftDecorations.set(toDecorations('original'))
+        rightDecorations.set(toDecorations('modified'))
         measure()
-        sync.resync('modified')
+        sync.resync()
         for (const listener of [...updateListeners]) listener()
       }),
     ]
@@ -260,9 +297,10 @@ export function RibbonDiffEditor({
     // ribbons and the points that scrolling keeps level.
     for (const editor of [left, right]) {
       subscriptions.push(
-        editor.onDidContentSizeChange(() => {
+        editor.onDidContentSizeChange((event) => {
+          if (!event.contentHeightChanged) return
           measure()
-          sync.resync('modified')
+          sync.resync()
         }),
         editor.onDidLayoutChange(() => {
           measure()
@@ -303,6 +341,8 @@ export function RibbonDiffEditor({
       engine.dispose()
       engineRef.current = null
       ribbonLayer?.replaceChildren()
+      originalGaps?.replaceChildren()
+      modifiedGaps?.replaceChildren()
     }
     // `withFont` is read for the first diff only; later changes reach the
     // engine through the effect below, without a new engine.
@@ -327,6 +367,7 @@ export function RibbonDiffEditor({
           keepCurrentModel
           onMount={mountOriginal}
         />
+        <div ref={originalGapsRef} className="ribbon-diff-gaps" aria-hidden="true" />
       </div>
       <svg ref={gutterRef} className="ribbon-diff-gutter" aria-hidden="true">
         <defs>
@@ -352,6 +393,7 @@ export function RibbonDiffEditor({
           keepCurrentModel
           onMount={mountModified}
         />
+        <div ref={modifiedGapsRef} className="ribbon-diff-gaps" aria-hidden="true" />
       </div>
     </div>
   )

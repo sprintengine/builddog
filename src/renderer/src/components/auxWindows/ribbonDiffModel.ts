@@ -111,12 +111,6 @@ export const RIBBON_CLASSES = {
   addedLine: 'ribbon-diff-added-line',
   removedWord: 'ribbon-diff-removed-word',
   addedWord: 'ribbon-diff-added-word',
-  // The 2px line that marks where an empty side's lines would go: below the
-  // line before the gap, or above line 1 when the gap is at the top.
-  removedGapBelow: 'ribbon-diff-removed-gap-below',
-  removedGapAbove: 'ribbon-diff-removed-gap-above',
-  addedGapBelow: 'ribbon-diff-added-gap-below',
-  addedGapAbove: 'ribbon-diff-added-gap-above',
 } as const
 
 /** A decoration as plain data. The editor turns each into Monaco's own. */
@@ -133,11 +127,11 @@ function lineRange(first: number, last: number): CharSpan {
 
 /**
  * The decorations for one side. Its own lines in a change get the soft
- * background, the words that differ get the strong one, and a change that has
- * no lines on this side gets a 2px line where they would go. The line is in
- * the other side's colour, because it stands for the other side's lines.
+ * background, and the words that differ get the strong one. A change that has
+ * no lines on this side is marked by `visibleGaps` instead, because a
+ * decoration on a wrapped line is drawn once on every row that it wraps to.
  */
-export function sideDecorations(blocks: readonly RibbonBlock[], side: DiffSide, lineCount: number): SideDecoration[] {
+export function sideDecorations(blocks: readonly RibbonBlock[], side: DiffSide): SideDecoration[] {
   const out: SideDecoration[] = []
   const removedSide = side === 'original'
   for (const block of blocks) {
@@ -155,18 +149,7 @@ export function sideDecorations(blocks: readonly RibbonBlock[], side: DiffSide, 
           className: removedSide ? RIBBON_CLASSES.removedWord : RIBBON_CLASSES.addedWord,
         })
       }
-      continue
     }
-    const below = span.start > 1
-    const line = below ? Math.min(span.start - 1, lineCount) : 1
-    const className = removedSide
-      ? below
-        ? RIBBON_CLASSES.addedGapBelow
-        : RIBBON_CLASSES.addedGapAbove
-      : below
-        ? RIBBON_CLASSES.removedGapBelow
-        : RIBBON_CLASSES.removedGapAbove
-    out.push({ range: lineRange(line, line), wholeLine: true, className })
   }
   return out
 }
@@ -216,15 +199,26 @@ export type ScrollAnchor = { original: number; modified: number }
 
 /**
  * The points that scrolling keeps level: the top of each file, the top and
- * the bottom of each change, and the end of each file. Between two anchors
- * the lines are either unchanged, so both sides move together, or inside one
- * change, so each side moves across its own half of the change in proportion.
+ * the bottom of each change, any `lines` given, and the end of each file.
+ * Between two anchors the lines are either unchanged, so both sides move
+ * together, or inside one change, so each side moves across its own half of
+ * the change in proportion.
  */
-export function scrollAnchors(edges: readonly BlockEdges[], ends: ScrollAnchor): ScrollAnchor[] {
+export function scrollAnchors(
+  edges: readonly BlockEdges[],
+  ends: ScrollAnchor,
+  lines: readonly ScrollAnchor[] = [],
+): ScrollAnchor[] {
   const anchors: ScrollAnchor[] = [{ original: 0, modified: 0 }]
   for (const edge of edges) {
     anchors.push({ original: edge.originalTop, modified: edge.modifiedTop })
     anchors.push({ original: edge.originalBottom, modified: edge.modifiedBottom })
+  }
+  if (lines.length > 0) {
+    anchors.push(...lines)
+    // Both lists run down the file, so ordering them by both offsets puts
+    // each unchanged line between the changes around it.
+    anchors.sort((a, b) => a.original - b.original || a.modified - b.modified)
   }
   anchors.push(ends)
   // Measured offsets only ever go down the file, but a rounding error or a
@@ -236,6 +230,33 @@ export function scrollAnchors(edges: readonly BlockEdges[], ends: ScrollAnchor):
     }
   }
   return anchors
+}
+
+/**
+ * The top of every unchanged line on both sides, as anchors. With word wrap
+ * on, the two panes are not the same width, so one unchanged line can wrap
+ * to a different height on each side, and anchoring only the edges of the
+ * changes would let the lines between them drift apart.
+ */
+export function unchangedLineAnchors(
+  blocks: readonly RibbonBlock[],
+  originalLineCount: number,
+  original: LineMeasure,
+  modified: LineMeasure,
+): ScrollAnchor[] {
+  const out: ScrollAnchor[] = []
+  let o = 1
+  let m = 1
+  const run = (until: number): void => {
+    for (; o < until; o++, m++) out.push({ original: original.top(o), modified: modified.top(m) })
+  }
+  for (const block of blocks) {
+    run(block.original.start)
+    o = block.original.end
+    m = block.modified.end
+  }
+  run(originalLineCount + 1)
+  return out
 }
 
 /**
@@ -252,16 +273,19 @@ export function mapScroll(anchors: readonly ScrollAnchor[], offset: number, from
   if (anchors.length === 0) return offset
   const first = anchors[0]
   if (offset <= first[from]) return first[to] + (offset - first[from])
-  for (let i = anchors.length - 2; i >= 0; i--) {
-    const a = anchors[i]
-    const b = anchors[i + 1]
-    if (offset < a[from] || offset > b[from]) continue
-    const span = b[from] - a[from]
-    if (span === 0) return b[to]
-    return a[to] + ((offset - a[from]) * (b[to] - a[to])) / span
+  // The last anchor at or above `offset`. Taking the last one is what sends a
+  // change that has no height on this side to its end on the other side.
+  let low = 0
+  let high = anchors.length - 1
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (anchors[middle][from] <= offset) low = middle
+    else high = middle - 1
   }
-  const last = anchors[anchors.length - 1]
-  return last[to] + (offset - last[from])
+  const a = anchors[low]
+  const b = anchors[low + 1]
+  if (!b) return a[to] + (offset - a[from])
+  return a[to] + ((offset - a[from]) * (b[to] - a[to])) / (b[from] - a[from])
 }
 
 /* ------------------------------------------------------------------ *
@@ -318,6 +342,34 @@ export function visibleRibbons(
   return out
 }
 
+/**
+ * A change that has no lines on one side, marked on that side by a line where
+ * its lines would go. `y` is in pixels from the top of that side's editor.
+ * The line is in the other side's colour, because it stands for the other
+ * side's lines.
+ */
+export type Gap = { side: DiffSide; kind: 'removed' | 'added'; y: number }
+
+/** The gap lines that can be seen in editors `height` tall, scrolled as given. */
+export function visibleGaps(
+  blocks: readonly RibbonBlock[],
+  edges: readonly BlockEdges[],
+  scroll: ScrollAnchor,
+  height: number,
+): Gap[] {
+  const out: Gap[] = []
+  edges.forEach((edge, index) => {
+    const kind = blocks[index].kind
+    if (kind === 'changed') return
+    const gap: Gap =
+      kind === 'added'
+        ? { side: 'original', kind, y: edge.originalTop - scroll.original }
+        : { side: 'modified', kind, y: edge.modifiedTop - scroll.modified }
+    if (gap.y >= 0 && gap.y <= height) out.push(gap)
+  })
+  return out
+}
+
 /* ------------------------------------------------------------------ *
  * Scroll sync
  * ------------------------------------------------------------------ */
@@ -341,20 +393,27 @@ export type ScrollablePane = {
  * Keeps two panes level. Whichever pane a person scrolls leads, and the other
  * follows through `mapScroll`. The follower's own scroll event, which Monaco
  * fires while the leader is still setting it, is not treated as a lead, or
- * the two would chase each other's rounding. `onScrolled` runs after both
- * panes have moved, which is when the ribbons are redrawn.
+ * the two would chase each other's rounding. A scroll that moves only
+ * sideways leaves the follower's vertical position alone, because mapping an
+ * offset that has not moved can still move the other pane out of a change.
+ * `onScrolled` runs after both panes have moved, which is when the ribbons
+ * are redrawn.
+ *
+ * `resync` levels the panes again after the lines have moved, from the pane
+ * that led last, so that the pane a person is reading stays where it is.
  */
 export function syncScroll(
   panes: Record<DiffSide, ScrollablePane>,
   anchors: () => readonly ScrollAnchor[],
   onScrolled: () => void,
-): { resync(from?: DiffSide): void; dispose(): void } {
+): { resync(): void; dispose(): void } {
   let following = false
-  const follow = (from: DiffSide, top: number, left: number | null): void => {
+  let lead: DiffSide = 'modified'
+  const follow = (from: DiffSide, top: number | null, left: number | null): void => {
     const to: DiffSide = from === 'original' ? 'modified' : 'original'
     following = true
     try {
-      panes[to].setScrollTop(mapScroll(anchors(), top, from))
+      if (top !== null) panes[to].setScrollTop(mapScroll(anchors(), top, from))
       if (left !== null) panes[to].setScrollLeft(left)
     } finally {
       following = false
@@ -364,14 +423,15 @@ export function syncScroll(
     panes[side].onDidScrollChange((event) => {
       if (following) return
       if (event.scrollTopChanged || event.scrollLeftChanged) {
-        follow(side, event.scrollTop, event.scrollLeftChanged ? event.scrollLeft : null)
+        lead = side
+        follow(side, event.scrollTopChanged ? event.scrollTop : null, event.scrollLeftChanged ? event.scrollLeft : null)
       }
       onScrolled()
     }),
   )
   return {
-    resync(from: DiffSide = 'modified') {
-      follow(from, panes[from].getScrollTop(), null)
+    resync() {
+      follow(lead, panes[lead].getScrollTop(), null)
       onScrolled()
     },
     dispose() {

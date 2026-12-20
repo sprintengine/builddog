@@ -31,6 +31,7 @@ const log: string[] = []
 
 function fakeEditor(name: string, text: string, options: Record<string, unknown>) {
   const scroll = emitter<ScrollEvent>()
+  const contentSize = emitter<{ contentHeightChanged: boolean }>()
   const disposed = emitter<void>()
   const model = {
     text,
@@ -56,7 +57,9 @@ function fakeEditor(name: string, text: string, options: Record<string, unknown>
       editor.left = value
     },
     onDidScrollChange: scroll.event,
-    onDidContentSizeChange: emitter<void>().event,
+    onDidContentSizeChange: contentSize.event,
+    fireContentSize: contentSize.fire,
+    getRawOptions: () => editor.options,
     onDidLayoutChange: emitter<void>().event,
     onDidDispose: disposed.event,
     updateOptions(next: Record<string, unknown>) {
@@ -230,7 +233,6 @@ describe('RibbonDiffEditor', () => {
     expect(original.decorations.map((d) => d.options.className ?? d.options.inlineClassName)).toEqual([
       RIBBON_CLASSES.removedLine,
       RIBBON_CLASSES.removedWord,
-      RIBBON_CLASSES.addedGapBelow,
     ])
     expect(modified.decorations.map((d) => d.options.className ?? d.options.inlineClassName)).toEqual([
       RIBBON_CLASSES.addedLine,
@@ -257,6 +259,33 @@ describe('RibbonDiffEditor', () => {
     expect(original.top).toBe(3 * LINE)
     const [first] = [...gutter.querySelectorAll('path')]
     expect(first.getAttribute('d')).toBe('M0 -20 C17 -20 17 -40 34 -40 L34 40 C17 40 17 20 0 20 Z')
+  })
+
+  it('draws a gap line once over the side that has no lines in a change', () => {
+    const { original } = mount()
+    act(() => fake.engine!.fireUpdate())
+    const [originalGaps, modifiedGaps] = [...container.querySelectorAll('.ribbon-diff-gaps')]
+    // One line was added after original line 10: one line, on the original side only.
+    expect([...originalGaps.children].map((line) => [line.className, (line as HTMLElement).style.top])).toEqual([
+      ['ribbon-diff-gap ribbon-diff-gap-added', '200px'],
+    ])
+    expect(modifiedGaps.children).toHaveLength(0)
+    expect(original.decorations.map((d) => d.options.className)).not.toContain('ribbon-diff-gap')
+    act(() => original.setScrollTop(50))
+    expect((originalGaps.children[0] as HTMLElement).style.top).toBe('150px')
+  })
+
+  it('levels the panes again only when the content has grown or shrunk', () => {
+    const { original, modified } = mount()
+    act(() => fake.engine!.fireUpdate())
+    act(() => original.setScrollTop(11 * LINE))
+    modified.top = 0
+    act(() => modified.fireContentSize({ contentHeightChanged: false }))
+    expect(modified.top).toBe(0)
+    act(() => modified.fireContentSize({ contentHeightChanged: true }))
+    // The original led last, so it stays put and the modified side follows.
+    expect(original.top).toBe(11 * LINE)
+    expect(modified.top).toBe(14 * LINE)
   })
 
   it('passes the live options to the side that each one belongs to', () => {

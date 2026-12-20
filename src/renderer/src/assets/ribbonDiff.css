@@ -13,9 +13,11 @@
 }
 
 .ribbon-diff-side {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   height: 100%;
+  overflow: hidden;
 }
 
 .ribbon-diff-gutter {
@@ -45,31 +47,26 @@
 }
 
 /* A change with no lines on this side: a line where its lines would go, in
-   the other side's colour, drawn across the boundary between two lines. */
-.monaco-editor .ribbon-diff-removed-gap-below::after,
-.monaco-editor .ribbon-diff-removed-gap-above::after,
-.monaco-editor .ribbon-diff-added-gap-below::after,
-.monaco-editor .ribbon-diff-added-gap-above::after {
-  content: '';
+   the other side's colour, drawn across the boundary between two lines. The
+   editor places each one at its measured offset, over the editor rather than
+   on a line, so that a wrapped line does not draw it once on every row. */
+.ribbon-diff-gaps {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ribbon-diff-gap {
   position: absolute;
   inset-inline: 0;
-  /* The line's drawn width from the design, not spacing. */
+  /* The line's drawn width from the design, not spacing. It is centred on
+     the boundary between the two lines. */
   height: 2px;
+  margin-top: -1px;
 }
-.monaco-editor .ribbon-diff-removed-gap-below::after,
-.monaco-editor .ribbon-diff-added-gap-below::after {
-  bottom: -1px;
-}
-.monaco-editor .ribbon-diff-removed-gap-above::after,
-.monaco-editor .ribbon-diff-added-gap-above::after {
-  top: 0;
-}
-.monaco-editor .ribbon-diff-removed-gap-below::after,
-.monaco-editor .ribbon-diff-removed-gap-above::after {
+.ribbon-diff-gap-removed {
   background: var(--sem-color-diff-removed);
 }
-.monaco-editor .ribbon-diff-added-gap-below::after,
-.monaco-editor .ribbon-diff-added-gap-above::after {
+.ribbon-diff-gap-added {
   background: var(--sem-color-diff-added);
 }
 
