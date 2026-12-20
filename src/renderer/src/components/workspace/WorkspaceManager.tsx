@@ -5320,7 +5320,7 @@ export default function WorkspaceManager() {
                         // Where the chat's pane will be, on the chat's own ground.
                         <CardCover
                           data-starting-chat={startingShown.commandId}
-                          className="z-10 isolate overflow-hidden rounded-[var(--shell-card-radius)] bg-[color:var(--agent-surface)]"
+                          className="z-[var(--z-sticky)] isolate overflow-hidden rounded-[var(--shell-card-radius)] bg-[color:var(--agent-surface)]"
                         >
                           <React.Suspense fallback={null}>
                             <StartingElsewhere
