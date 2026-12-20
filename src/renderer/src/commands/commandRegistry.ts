@@ -51,7 +51,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.openCommandPalette,
     category: 'command_palette',
     scopes: ['global'],
-    defaultKeybindings: ['Primary+K', 'Primary+Shift+P'],
+    defaultKeybindings: ['Primary+K'],
     handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true)' },
   }),
   // Search Everywhere. `Shift Shift` is here for the reason a person reaches
@@ -284,9 +284,42 @@ export const COMMAND_REGISTRY = [
       action: 'chatSettleStep(activeWorkspace) -> settleWorkspaceById | setWorkspaceSettled(id, false) | toast',
     },
   }),
+  // Star the chat on screen, or unstar it: the row menu's Star, from the
+  // keyboard and the palette. A star keeps the chat at the top of the list
+  // and out of Auto-settle's reach. The palette kept ⌘K and gave this chord
+  // up. It reaches from a composer, as Settle does, but not from the code
+  // editor or a terminal, which keep their own.
+  command({
+    id: 'chat.star',
+    title: appCopy.commands.commandRegistry.starOrUnstarChat,
+    category: 'workspace',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Shift+P'],
+    allowInEditableTarget: true,
+    availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: {
+      kind: 'context-bound',
+      owner: 'WorkspaceSidebar',
+      action:
+        'isStarred(activeWorkspace) -> setWorkspaceHighlight(id, { starred }) | changeRemoteChatMarks(toggle-star)',
+    },
+  }),
   // Name the chat on screen again from its conversation: the row menu's
   // Regenerate title, for someone who renames chats often enough to want a
   // key for it. No chord by default; one can be set in Keyboard shortcuts.
+  // ⌘Z undoes the newest Settle or Snooze group while its toast shows
+  // (sidebar/chatUndo.ts). Never from a text field, the code editor or a
+  // terminal, whose ⌘Z is their own undo.
+  command({
+    id: 'chat.undo',
+    title: appCopy.commands.commandRegistry.undoSettleOrSnooze,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['Primary+Z'],
+    availability: ['undoAvailable'],
+    handlerPath: { kind: 'workspace-manager', handler: 'undoNewest()' },
+  }),
   command({
     id: 'chat.regenerateTitle',
     title: appCopy.commands.commandRegistry.regenerateChatTitle,
@@ -689,6 +722,30 @@ export const COMMAND_REGISTRY = [
       },
     })
   }),
+  // F6 moves the keyboard to the next area of the window (the sidebar, the
+  // chat, the pane, and round again), skipping one that is not shown, and
+  // Shift+F6 to the previous one. It reaches every text field and the
+  // terminal, because that is where the keyboard usually is when a person
+  // wants out. ⌘F6 and ⌘⇧F6 are the same, for a browser that keeps the plain
+  // keys.
+  command({
+    id: 'focus.area.next',
+    title: appCopy.commands.commandRegistry.focusNextArea,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['F6', 'Primary+F6'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(1)' },
+  }),
+  command({
+    id: 'focus.area.previous',
+    title: appCopy.commands.commandRegistry.focusPreviousArea,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['Shift+F6', 'Primary+Shift+F6'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(-1)' },
+  }),
   command({
     id: 'workspace.sidebar.toggle',
     title: appCopy.commands.commandRegistry.toggleSidebar,
@@ -727,6 +784,9 @@ export const COMMAND_REGISTRY = [
       action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, -1)',
     },
   }),
+  // ⌘W closes the tab in front. It reaches a terminal on macOS, where a ⌘W
+  // that nothing took would close the whole window, and nowhere else that
+  // types: off macOS Ctrl+W is a terminal's delete-a-word (`shellTakesChordFrom`).
   command({
     id: 'layout.tab.close',
     title: appCopy.commands.commandRegistry.closeLayoutTab,
@@ -734,6 +794,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+W'],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',

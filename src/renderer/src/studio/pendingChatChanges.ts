@@ -250,6 +250,27 @@ async function askHeld<T extends { ok: boolean }>(
   }
 }
 
+/** What was asked of a chat: its rest (Settle or Un-settle), or a change by its kind. */
+export type ChatAsk = 'rest' | MeshConversationChange['kind']
+
+const askListeners = new Set<(chat: string, ask: ChatAsk) => void>()
+
+/**
+ * Hear every change asked of any chat from this window, by the chat's key
+ * (`pendingChatKey`), as it is asked. Every gesture on every kind of chat
+ * comes through here, so this is where a newer change to a chat is told
+ * apart from an older one (`chatUndo.ts`). Returns the unsubscribe.
+ */
+export function onChatAsked(listener: (chat: string, ask: ChatAsk) => void): () => void {
+  askListeners.add(listener)
+  return () => askListeners.delete(listener)
+}
+
+function told(target: EnvironmentTarget, chatId: string, ask: ChatAsk): void {
+  const key = pendingChatKey(target.route, chatId)
+  for (const listener of askListeners) listener(key, ask)
+}
+
 /** A row menu or management change to a chat (`changeEnvironmentChat`), its row wearing `facts` until its list says them. */
 export function askChatChange(
   target: EnvironmentTarget,
@@ -257,6 +278,7 @@ export function askChatChange(
   change: MeshConversationChange,
   facts?: RemoteChatPending,
 ): Promise<MeshChangeConversationResult> {
+  told(target, chatId, change.kind)
   return askHeld(target, chatId, facts, () => changeEnvironmentChat(target, chatId, change))
 }
 
@@ -268,6 +290,7 @@ export function askChatRest(
   asked: ChatRestAsked | undefined,
   facts?: RemoteChatPending,
 ): Promise<MeshSettleConversationResult> {
+  told(target, chatId, 'rest')
   return askHeld(target, chatId, facts, () => settleEnvironmentChat(target, chatId, settled, asked))
 }
 

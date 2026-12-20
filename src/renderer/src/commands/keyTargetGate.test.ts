@@ -95,6 +95,33 @@ test('the chat step reaches the composer and a terminal, but leaves the code edi
   }
 })
 
+test('star reaches the composer, but leaves the code editor and a terminal their own chord', () => {
+  expect(shellTakesChordFrom('chat.star', composer, 'darwin')).toBe(true)
+  expect(shellTakesChordFrom('chat.star', plain, 'linux')).toBe(true)
+  expect(shellTakesChordFrom('chat.star', monaco, 'darwin')).toBe(false)
+  expect(shellTakesChordFrom('chat.star', terminal, 'windows')).toBe(false)
+})
+
+test('on macOS the chat step leaves an Option press to whatever it types into', () => {
+  // The chords that a browser tab gives the chat step: ⌥⇧] types ’, ⌥⇧[ types ” and ⌥` is the grave accent.
+  const option = [
+    { altKey: true, shiftKey: true, key: '’', code: 'BracketRight' },
+    { altKey: true, shiftKey: true, key: '”', code: 'BracketLeft' },
+    { altKey: true, key: 'Dead', code: 'Backquote' },
+  ]
+  for (const commandId of ['workspace.switch.next', 'workspace.switch.previous']) {
+    for (const press of option) {
+      for (const typing of [composer, monaco, terminal])
+        expect(shellTakesChordFrom(commandId, typing, 'darwin', press)).toBe(false)
+      expect(shellTakesChordFrom(commandId, plain, 'darwin', press)).toBe(true)
+      // Off macOS, Alt types nothing, so it steps the chats from a text field.
+      expect(shellTakesChordFrom(commandId, composer, 'windows', press)).toBe(true)
+    }
+    // With Command, the press types nothing, so it still steps the chats.
+    expect(shellTakesChordFrom(commandId, composer, 'darwin', { ...option[0], metaKey: true })).toBe(true)
+  }
+})
+
 test('the tab step leaves the code editor its fold keys on macOS', () => {
   const fold = { metaKey: true, altKey: true, key: ']', code: 'BracketRight' }
   for (const commandId of ['layout.tab.next', 'layout.tab.previous']) {
@@ -144,4 +171,19 @@ test('copying the pull request number leaves the code editor and the terminal th
   expect(shellTakesChordFrom('chat.pullRequest.copyNumber', composer, 'darwin')).toBe(true)
   expect(shellTakesChordFrom('chat.pullRequest.copyNumber', monaco, 'darwin')).toBe(false)
   expect(shellTakesChordFrom('chat.pullRequest.copyNumber', terminal, 'windows')).toBe(false)
+})
+
+test('closing the tab reaches a terminal on a Mac only, and never a text field or the code editor', () => {
+  const close = { metaKey: true, key: 'w', code: 'KeyW' }
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'darwin', close)).toBe(true)
+  expect(shellTakesChordFrom('layout.tab.close', plain, 'darwin', close)).toBe(true)
+  // Off a Mac, Ctrl+W in a terminal deletes a word in the shell.
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'windows', { key: 'w' })).toBe(false)
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'linux', { key: 'w' })).toBe(false)
+  // A Control key that the person bound it to on a Mac stays the shell's too.
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'darwin', { key: 'w' })).toBe(false)
+  for (const platform of ['darwin', 'windows'] as const) {
+    expect(shellTakesChordFrom('layout.tab.close', composer, platform, close)).toBe(false)
+    expect(shellTakesChordFrom('layout.tab.close', monaco, platform, close)).toBe(false)
+  }
 })

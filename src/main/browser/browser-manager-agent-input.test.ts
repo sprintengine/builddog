@@ -158,3 +158,58 @@ test("a chord the agent presses on a page without focus is still the agent's, no
   control.forget('t1')
   manager.unregister('t1')
 })
+
+test('F6 leaves the page for the app, with or without Shift and Command or Control', () => {
+  const manager = createBrowserManager({
+    listTerminalRoots: () => [],
+    isHostWindow: () => true,
+    broadcast: () => {},
+    resolveWorkspaceRoot: () => null,
+  })
+  expect(manager.register({ tabId: 't2', workspaceId: 'w1', webContentsId: guest.id }, host as never).ok).toBe(true)
+  sent.length = 0
+  const f6 = (modifiers: { meta?: boolean; control?: boolean; shift?: boolean; alt?: boolean }) => {
+    let prevented = false
+    guest.emit(
+      'before-input-event',
+      { preventDefault: () => (prevented = true) },
+      { type: 'keyDown', key: 'F6', meta: false, control: false, alt: false, shift: false, ...modifiers },
+    )
+    return prevented
+  }
+  expect(f6({})).toBe(true)
+  expect(f6({ shift: true })).toBe(true)
+  expect(f6({ meta: true })).toBe(true)
+  expect(f6({ control: true, shift: true })).toBe(true)
+  const forwarded = sent.filter((message) => message.channel === 'browser:host-key')
+  expect(forwarded.map((message) => (message.payload as { key: { key: string; shift: boolean } }).key)).toEqual([
+    expect.objectContaining({ key: 'F6', shift: false }),
+    expect.objectContaining({ key: 'F6', shift: true }),
+    expect.objectContaining({ key: 'F6', meta: true }),
+    expect.objectContaining({ key: 'F6', ctrl: true, shift: true }),
+  ])
+  // Alt+F6 is still the page's.
+  expect(f6({ alt: true })).toBe(false)
+  manager.unregister('t2')
+})
+
+test("Cmd+Shift+P in a page is the page's: it does not star the chat in the app", () => {
+  const manager = createBrowserManager({
+    listTerminalRoots: () => [],
+    isHostWindow: () => true,
+    broadcast: () => {},
+    resolveWorkspaceRoot: () => null,
+  })
+  expect(manager.register({ tabId: 't3', workspaceId: 'w1', webContentsId: guest.id }, host as never).ok).toBe(true)
+  sent.length = 0
+  const primary = process.platform === 'darwin'
+  let prevented = false
+  guest.emit(
+    'before-input-event',
+    { preventDefault: () => (prevented = true) },
+    { type: 'keyDown', key: 'P', meta: primary, control: !primary, alt: false, shift: true },
+  )
+  expect(prevented).toBe(false)
+  expect(keysToHost()).toEqual([])
+  manager.unregister('t3')
+})

@@ -38,6 +38,8 @@ export type CommandAvailability =
   | 'gitPanelActive'
   // The active workspace has at least one live terminal session to focus/stop.
   | 'terminalActive'
+  // A Settle or a Snooze from this window can still be undone (sidebar/chatUndo.ts).
+  | 'undoAvailable'
   // Dev build or BUILDDOG_DIAGNOSTICS=1: the performance diagnostics panel is
   // an engineering tool, so its command is offered only when diagnostics are on.
   | 'diagnosticsEnabled'

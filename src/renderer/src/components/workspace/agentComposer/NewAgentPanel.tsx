@@ -98,7 +98,7 @@ import { AttachmentChip } from '../../ui/AttachmentChip'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import { CliInstallCta } from '../cliInstallRoute'
-import { SpawnPermissionFooter, usePermissionMenuShortcut } from './spawnFooter'
+import { SpawnPermissionFooter, usePermissionMenuShortcut, usePermissionModeOptions } from './spawnFooter'
 import { EnginePickerChip } from './enginePicker'
 import { ProjectScopePicker } from './ProjectScopePicker'
 import {
@@ -1670,17 +1670,21 @@ export default function NewAgentPanel({
   // opens the same picker, with the rail narrowed to the CLIs that have a chat
   // runtime (`composer.optionsFor`).
   const launchCli: AgentCli | null = selection.kind === 'terminal' ? null : composer.selectionCli
+  const pickerOptions = composer.optionsFor(selection)
   // The permission menu from the keyboard (`chat.permissionMode.open`): opens
-  // the engine picker when it is shut and presses its permission chip. A plain
-  // shell has no permissions to pick. The ref lets the composer's one-time
-  // registration reach the current opener.
+  // the engine picker when it is shut and presses its permission chip. It does
+  // nothing where the picker holds no permission menu: a plain shell, a picker
+  // with no runtime to list, or a runtime with no modes to pick. Opening the
+  // picker there would only show the models. The ref lets the composer's
+  // one-time registration reach the current opener.
   const permissionShortcut = usePermissionMenuShortcut(enginePopoverOpen, () => setEnginePopoverOpen(true))
+  const permissionModeOptions = usePermissionModeOptions(launchCli, isChatLaunch ? 'chat' : 'terminal')
+  const permissionMenuOffered = launchCli !== null && pickerOptions.length > 0 && permissionModeOptions.length > 0
   const openPermissionMenu = React.useCallback(() => {
-    if (launchCli) permissionShortcut()
-  }, [launchCli, permissionShortcut])
+    if (permissionMenuOffered) permissionShortcut()
+  }, [permissionMenuOffered, permissionShortcut])
   const openPermissionMenuRef = React.useRef(openPermissionMenu)
   openPermissionMenuRef.current = openPermissionMenu
-  const pickerOptions = composer.optionsFor(selection)
   // No installed CLI can run as a chat: the Chat agent choice has nothing to
   // start, and says so with the install route rather than a dead chip.
   const chatUnavailable = isChatLaunch && composer.catalogStatus === 'ready' && pickerOptions.length === 0
@@ -2941,7 +2945,7 @@ export default function NewAgentPanel({
     }
     if (
       !event.nativeEvent.defaultPrevented &&
-      launchCli &&
+      permissionMenuOffered &&
       keydownMatchesKeybindings(event, permissionMenuKeys, keyPlatform)
     ) {
       event.preventDefault()

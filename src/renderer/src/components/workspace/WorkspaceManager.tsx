@@ -266,6 +266,8 @@ import {
   type ExtensionsSurfaceHostPorts,
 } from './globalSurface/extensions/extensionsSurfaceHost'
 import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
+import { FOCUS_AREA_ATTRIBUTE, FOCUS_AREA_COVERED_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
+import { undoNewest, useUndoAvailable } from './sidebar/chatUndo'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
@@ -1032,6 +1034,7 @@ export default function WorkspaceManager() {
   // dispatch and palette rows agree on which commands are actually runnable.
   // `activeFile` is intentionally omitted: no command declares it yet, and
   // inventing a value here would be a fake precondition.
+  const undoAvailable = useUndoAvailable()
   const commandAvailability = useMemo((): CommandAvailabilityContext => {
     const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
@@ -1041,6 +1044,7 @@ export default function WorkspaceManager() {
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
+    if (undoAvailable) context.undoAvailable = true
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
@@ -1069,6 +1073,7 @@ export default function WorkspaceManager() {
     activeCommandScopes,
     windowActiveWorkspaceId,
     terminalSessions,
+    undoAvailable,
   ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
   // hosted in another window resolves to its real workspace and is filtered out
@@ -4112,6 +4117,12 @@ export default function WorkspaceManager() {
         void openNewChatWithoutProject()
         return true
       }
+      if (commandId === 'chat.undo') return undoNewest()
+      if (commandId === 'focus.area.next' || commandId === 'focus.area.previous') {
+        moveFocusToAdjacentArea(commandId === 'focus.area.next' ? 1 : -1)
+        // Taken even where no other area is shown, so the press goes nowhere else.
+        return true
+      }
       if (commandId === 'workspace.sidebar.toggle') {
         // Collapsing snaps (the rail is display:none, not a narrowed width), so
         // the terminals beside it fit once at the new size straight away. A
@@ -4121,7 +4132,7 @@ export default function WorkspaceManager() {
         else setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
-      if (commandId === 'chat.settle' || commandId === 'chat.regenerateTitle') {
+      if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.regenerateTitle') {
         // The chat on screen, which the sidebar settles or renames the way its
         // row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
@@ -5235,7 +5246,16 @@ export default function WorkspaceManager() {
                     : 'mr-[var(--shell-card-gap)] rounded-b-[var(--shell-card-radius)]'
                 }`}
               >
-                <div className="relative min-h-0 flex-1">
+                {/* The chat, New chat and a door: the middle of the areas that F6
+                    moves between (focusAreas.ts), left out while a maximised
+                    pane covers it. */}
+                <div
+                  className="relative min-h-0 flex-1"
+                  {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}
+                  {...(activeWorkspacePaneOpen && paneMaximised && !chatCovered
+                    ? { [FOCUS_AREA_COVERED_ATTRIBUTE]: '' }
+                    : {})}
+                >
                   <div
                     className="absolute inset-0"
                     // A door or New chat has the card: the strips in the band go

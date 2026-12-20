@@ -25,8 +25,10 @@ test('KeyboardShortcutsTab', async () => {
 
   // --- Defaults preserve registry behavior -----------------------------------
   const paletteDefault = rowFor('commandPalette.open')
-  assert.deepEqual(paletteDefault.defaults, ['primary+k', 'primary+shift+p'])
-  assert.deepEqual(paletteDefault.effective, ['primary+k', 'primary+shift+p'])
+  assert.deepEqual(paletteDefault.defaults, ['primary+k'])
+  assert.deepEqual(paletteDefault.effective, ['primary+k'])
+  // Star or unstar has a row of its own, on the chord the palette gave up.
+  assert.deepEqual(rowFor('chat.star').defaults, ['primary+shift+p'])
   assert.equal(paletteDefault.overrides, null)
   assert.equal(paletteDefault.disabled, false)
   assert.equal(paletteDefault.customized, false)
@@ -48,7 +50,7 @@ test('KeyboardShortcutsTab', async () => {
   assert.deepEqual(everywhereDisabled.effective, [], 'the gesture can be turned off on its own…')
   assert.deepEqual(
     rowFor('commandPalette.open', { overrides: {}, disabled: { 'search.everywhere': true } }).effective,
-    ['primary+k', 'primary+shift+p'],
+    ['primary+k'],
     '…and ⌘K survives it',
   )
 
@@ -59,7 +61,7 @@ test('KeyboardShortcutsTab', async () => {
   })
   assert.deepEqual(paletteOverride.overrides, ['primary+j'], 'override is normalized and de-duplicated')
   assert.deepEqual(paletteOverride.effective, ['primary+j'], 'effective follows the override')
-  assert.deepEqual(paletteOverride.defaults, ['primary+k', 'primary+shift+p'], 'defaults are still surfaced')
+  assert.deepEqual(paletteOverride.defaults, ['primary+k'], 'defaults are still surfaced')
   assert.equal(paletteOverride.customized, true)
 
   // --- Disable / reset --------------------------------------------------------
