@@ -340,6 +340,7 @@ export const en = {
       stashPromptOrOpenStashed: 'Stash prompt, or open stashed prompts',
       goToNextChatThat: 'Go to next chat that needs you',
       settleChatOrBringIt: 'Settle chat, or bring it back',
+      undoSettleOrSnooze: 'Undo settle or snooze',
       regenerateChatTitle: 'Regenerate chat title',
       newConversation: 'New conversation',
       newTerminalAgent: 'New terminal agent',
@@ -19343,6 +19344,13 @@ export const en = {
         snooze2: (chats: unknown) => `Snooze ${chats}`,
         hideUntilASetTime: 'Hide until a set time; skips busy chats',
         snoozeUntil: (toLowerCase: unknown, whenLabel: unknown) => `Snooze until ${toLowerCase}, ${whenLabel}`,
+      },
+      // src/renderer/src/components/workspace/sidebar/chatUndo.ts
+      chatUndo: {
+        settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
+        snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
+        undo: 'Undo',
+        wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },
       // src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx
       chatListGroupingMenu: {

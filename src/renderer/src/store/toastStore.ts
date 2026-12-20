@@ -20,7 +20,7 @@ import type { Tone } from '../components/ui/tokens'
 // Details section (owner ruling 2026-11-29, lifting the rule that only the
 // named producers below may have buttons). One error has two: "BuildDog server
 // stopped", with Retry and Open log (studioServer/studioServerToast.ts, owner
-// ruling 2026-12-03). Beyond errors, SIX producers carry
+// ruling 2026-12-03). Beyond errors, these producers carry
 // these: the CLI-update toast (owner
 // ruling 2026-09-04 — "Update available: Codex 0.153.3" with Settings and
 // Update), the app-update toast (owner ruling 2026-09-23 — Later and Restart
@@ -28,8 +28,10 @@ import type { Tone } from '../components/ui/tokens'
 // capability module's `RendererHost.toast` with its one optional action
 // (components/workspace/moduleToasts.ts), "Prompt stashed" after ⌘S in a
 // composer (Undo; agentChat/promptStashPicker.tsx), and "Chat exported" after
-// Export chat (Reveal in Finder; agentChat/chatExport.ts). Every other toast
-// stays button-free; the design-system toast spec names all six consumers.
+// Export chat (Reveal in Finder; agentChat/chatExport.ts). "Settled 3 chats"
+// and "Snoozed 1 chat" after a Settle or a Snooze carry one too (Undo;
+// workspace/sidebar/chatUndo.ts). Every other toast stays button-free; the
+// design-system toast spec names every consumer.
 type ToastAction = {
   id: string
   label: string

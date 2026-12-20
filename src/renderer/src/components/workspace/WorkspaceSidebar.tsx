@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
-import { askChatChange, askChatRest } from '../../studio/pendingChatChanges'
+import { askChatChange, askChatRest, pendingChatKey } from '../../studio/pendingChatChanges'
+import { recordUndoable } from './sidebar/chatUndo'
 import {
   environmentRouteAvailable,
   environmentStudioAvailable,
@@ -1142,6 +1143,15 @@ function WorkspaceSidebar({
         agreed: () => {
           quietSettledWorkspace(id)
           if (stillLeaving(id, isSettledWorkspace)) handOff()
+          // Undone by Un-settle, through the chat's own server, while it is still settled.
+          recordUndoable('settle', {
+            chat: pendingChatKey(WINDOW_STUDIO_ROUTE, id),
+            restore: () => void useWorkspaceStore.getState().setWorkspaceSettled(id, false),
+            stillAsLeft: () => {
+              const now = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)
+              return now !== undefined && isSettledWorkspace(now)
+            },
+          })
         },
         refused: (answer) => showToast(restRefusalToast(rowName(id), 'settle', answer)),
       })
@@ -1203,10 +1213,21 @@ function WorkspaceSidebar({
     (id: WorkspaceId, wakeAt: number) => {
       if (rowIsWorking(id)) return
       const handOff = handOffFrom(id)
+      // A chat snoozed already goes back to its earlier wake, while that is still ahead.
+      const before = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)?.snoozedUntil
       void followRestAnswer(setWorkspaceSnoozed(id, wakeAt), {
         agreed: () => {
           quietSnoozedWorkspace(id, wakeAt)
           if (stillLeaving(id, (workspace) => workspace.snoozedUntil === wakeAt)) handOff()
+          recordUndoable('snooze', {
+            chat: pendingChatKey(WINDOW_STUDIO_ROUTE, id),
+            restore: () =>
+              void useWorkspaceStore
+                .getState()
+                .setWorkspaceSnoozed(id, typeof before === 'number' && before > Date.now() ? before : null),
+            stillAsLeft: () =>
+              useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === id)?.snoozedUntil === wakeAt,
+          })
         },
         refused: (answer) => showToast(restRefusalToast(rowName(id), 'snooze', answer)),
       })
@@ -1620,6 +1641,26 @@ function WorkspaceSidebar({
     route: conversation.route,
     name: conversation.machineName,
   })
+  // Bring another environment's chat back from Settled, there: the undo of a Settle.
+  const unsettleRemoteConversation = (conversation: RemoteConversation) => {
+    const refused = (message: string) =>
+      showToast({
+        tone: 'error',
+        title: appCopy.workspace.sidebar.chatUndo.wasNotBroughtBack(conversation.title),
+        description: message,
+      })
+    void askChatRest(
+      { route: conversation.route, name: conversation.machineName },
+      conversation.workspaceId,
+      false,
+      undefined,
+      { settledAt: undefined },
+    )
+      .then((answer) => {
+        if (!answer.ok) refused(answer.message)
+      })
+      .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+  }
   // Settle another environment's chat: its environment owns the chat's rest,
   // so the row goes now and the environment is asked; a refusal brings it
   // back with the environment's own words.
@@ -1650,6 +1691,11 @@ function WorkspaceSidebar({
             return
           }
           handOff()
+          // Undone by Un-settle, asked of its own machine.
+          recordUndoable('settle', {
+            chat: pendingChatKey(conversation.route, conversation.workspaceId),
+            restore: () => unsettleRemoteConversation(conversation),
+          })
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
@@ -1723,8 +1769,22 @@ function WorkspaceSidebar({
         const presetId = action.slice('snooze:'.length)
         const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
         const seen = remoteChatSeen(current) ?? undefined
+        // A chat snoozed already goes back to its earlier wake, while that is still ahead.
+        const before = current.snoozedUntil
         if (preset)
-          changeRemoteChat(target, { kind: 'snooze', until: preset.wakeAt, seen }, { snoozedUntil: preset.wakeAt })
+          changeRemoteChat(
+            target,
+            { kind: 'snooze', until: preset.wakeAt, seen },
+            { snoozedUntil: preset.wakeAt },
+            () =>
+              recordUndoable('snooze', {
+                chat: pendingChatKey(target.route, target.workspaceId),
+                restore: () => {
+                  const until = typeof before === 'number' && before > Date.now() ? before : null
+                  changeRemoteChat(target, { kind: 'snooze', until }, { snoozedUntil: until })
+                },
+              }),
+          )
       }
     },
     [changeRemoteChat],

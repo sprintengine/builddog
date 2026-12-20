@@ -267,6 +267,7 @@ import {
 } from './globalSurface/extensions/extensionsSurfaceHost'
 import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
 import { FOCUS_AREA_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
+import { undoNewest, useUndoAvailable } from './sidebar/chatUndo'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
@@ -1018,6 +1019,7 @@ export default function WorkspaceManager() {
   // dispatch and palette rows agree on which commands are actually runnable.
   // `activeFile` is intentionally omitted: no command declares it yet, and
   // inventing a value here would be a fake precondition.
+  const undoAvailable = useUndoAvailable()
   const commandAvailability = useMemo((): CommandAvailabilityContext => {
     const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
@@ -1027,6 +1029,7 @@ export default function WorkspaceManager() {
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
+    if (undoAvailable) context.undoAvailable = true
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
@@ -1055,6 +1058,7 @@ export default function WorkspaceManager() {
     activeCommandScopes,
     windowActiveWorkspaceId,
     terminalSessions,
+    undoAvailable,
   ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
   // hosted in another window resolves to its real workspace and is filtered out
@@ -4166,6 +4170,7 @@ export default function WorkspaceManager() {
         void openNewChatWithoutProject()
         return true
       }
+      if (commandId === 'chat.undo') return undoNewest()
       if (commandId === 'focus.area.next' || commandId === 'focus.area.previous') {
         moveFocusToAdjacentArea(commandId === 'focus.area.next' ? 1 : -1)
         // Taken even where no other area is shown, so the press goes nowhere else.

@@ -287,6 +287,18 @@ export const COMMAND_REGISTRY = [
   // Name the chat on screen again from its conversation: the row menu's
   // Regenerate title, for someone who renames chats often enough to want a
   // key for it. No chord by default; one can be set in Keyboard shortcuts.
+  // ⌘Z undoes the newest Settle or Snooze group while its toast shows
+  // (sidebar/chatUndo.ts). Never from a text field, the code editor or a
+  // terminal, whose ⌘Z is their own undo.
+  command({
+    id: 'chat.undo',
+    title: appCopy.commands.commandRegistry.undoSettleOrSnooze,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['Primary+Z'],
+    availability: ['undoAvailable'],
+    handlerPath: { kind: 'workspace-manager', handler: 'undoNewest()' },
+  }),
   command({
     id: 'chat.regenerateTitle',
     title: appCopy.commands.commandRegistry.regenerateChatTitle,
