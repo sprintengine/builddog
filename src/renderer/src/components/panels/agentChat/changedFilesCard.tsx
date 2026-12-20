@@ -438,16 +438,15 @@ let turnDiffReveals = 0
 
 /**
  * A turn's changes in the app's diff viewer — the pane or the window, as the
- * person has chosen for every diff — narrowed to the files the turn touched
- * and landed on `focus`. The viewer reads the working tree, so each file reads
- * as it stands now against what is committed — including anything a later turn
- * or the person did to it since — rather than as this one turn's before/after.
+ * person has chosen for every diff — on that turn, landed on `focus`. The
+ * viewer reads the turn's own checkpoints, so it lists the files that the turn
+ * touched, each as it was before and after this turn. Nothing narrows the
+ * list, so another scope that the filter picks shows all of its own files.
  */
 async function openTurnInDiffViewer(
   files: ChatFileSource,
   context: Pick<ConversationLinkContext, 'workspaceId' | 'workspaceRoot'>,
   turnSeq: number,
-  paths: readonly string[],
   focus: string,
 ): Promise<void> {
   try {
@@ -457,10 +456,9 @@ async function openTurnInDiffViewer(
       repoRoot,
       focusPath: joinTreePath(repoRoot, focus),
       scope: 'unstaged',
-      // The whole branch, so that the turn's files are there whether or not
-      // they have been committed since. The viewer opens on Uncommitted
-      // otherwise, which would leave nothing once they are.
-      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, paths: [...paths], step: { kind: 'span' } },
+      // On the turn itself, read from its checkpoints, so that its files are
+      // there whether or not they have been committed since.
+      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, step: { kind: 'turn', turnSeq } },
     })
   } catch (failure) {
     showToast({
@@ -520,14 +518,7 @@ export function ChangedFilesCard({
   // another machine keeps the inline preview below instead.
   const openDiff =
     localKey && context
-      ? (path: string, list = files) =>
-          void openTurnInDiffViewer(
-            transport.services.files,
-            context,
-            turnSeq,
-            (list ?? []).map((file) => file.path),
-            path,
-          )
+      ? (path: string) => void openTurnInDiffViewer(transport.services.files, context, turnSeq, path)
       : undefined
   const openFile =
     localKey && context ? (path: string) => void openChangedFile(transport.services.files, context, path) : undefined
@@ -542,7 +533,7 @@ export function ChangedFilesCard({
         setFiles(list)
       }
       const first = firstChangedFile(changeTree(list.filter((file) => !file.binary)))
-      if (first) openDiff?.(first.path, list)
+      if (first) openDiff?.(first.path)
       else showToast({ tone: 'warn', title: copy.panels.agentChat.changedFilesCard.onlyBinaryFilesChangedNo })
     } catch (failure) {
       showToast({
