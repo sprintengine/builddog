@@ -14505,6 +14505,8 @@ export const en = {
       notAvailable: "This machine's agents use your own folders, so it does not sync.",
       unknownItem: 'BuildDog does not sync that.',
       unknownMachine: (machine: string) => `This machine does not sync with ${machine} now.`,
+      changedSinceCompared: (machine: string) =>
+        `The setup on ${machine} changed after you compared them, so nothing was taken.`,
       takeStoppedPartWay:
         "A take into this setup stopped part way, so this machine's setup is not whole. Fix what stopped the take, then take the other machine's setup again.",
       noFile: 'That is not on this machine.',

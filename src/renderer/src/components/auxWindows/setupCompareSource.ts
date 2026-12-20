@@ -19,7 +19,8 @@ import { useStaticDiffSource, type StaticDiffFile } from './staticDiffSource'
 // which are the two answers that the toast and Settings give
 // (`agentSync.settle`).
 
-type Loaded = { files: StaticDiffFile[]; canSettle: boolean } | { failure: string }
+/** The files that differ, whether the machine takes an answer, and the checksum of the other machine's setup that was read. */
+type Loaded = { files: StaticDiffFile[]; canSettle: boolean; compared?: string } | { failure: string }
 
 async function readCompare(request: SetupCompareRequest): Promise<Loaded> {
   const held = holdEnvironmentStudio(request.target)
@@ -38,6 +39,7 @@ async function readCompare(request: SetupCompareRequest): Promise<Loaded> {
         ...(file.notText ? { binary: true } : {}),
       })),
       canSettle,
+      ...(compare.theirs ? { compared: compare.theirs } : {}),
     }
   } finally {
     sync.release()
@@ -135,13 +137,29 @@ export function useSetupCompareSource(request: string, nonce: number): DiffSourc
     }
   }, [input, nonce, moved])
 
+  // An answer names the other machine's setup as it was compared, and that machine refuses to have a
+  // setup taken that has changed since. Both sides are then read again, so that what is shown is what
+  // an answer would take.
+  const compared = read.loaded && 'files' in read.loaded ? read.loaded.compared : undefined
   const answer = useCallback(
     async (keep: AgentSyncSettle['keep']) => {
       const sync = syncRef.current
       if (!input || !sync) return
-      take(await sync.settle({ item: input.item, machineName: input.machineName, keep }))
+      try {
+        take(
+          await sync.settle({
+            item: input.item,
+            machineName: input.machineName,
+            keep,
+            ...(compared ? { compared } : {}),
+          }),
+        )
+      } catch (error) {
+        setMoved((count) => count + 1)
+        throw error
+      }
     },
-    [input, take],
+    [input, take, compared],
   )
   // Offered while the setup waits on the person and the two setups differ, where the machine takes an answer.
   const canSettle = Boolean(
