@@ -2,26 +2,20 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import type { DiffOnMount } from '@monaco-editor/react'
 import { DiffEditor } from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
-import { useGitStatus, useGitTreeRevision, type GitRepoState } from '../../hooks/useGitStatus'
-import { useChangelists } from '../../hooks/useChangelists'
-import { hunkKey, hunkToggleScope, type GitHunkView } from '../../../../shared/git/hunks'
-import {
-  hunkOwnerId,
-  normalizeChangelistPath,
-  pathsOfChangelist,
-  type Changelist,
-} from '../../../../shared/git/changelists'
+import type { GitRepoState } from '../../hooks/useGitStatus'
+import { hunkKey, type GitHunkView } from '../../../../shared/git/hunks'
+import { hunkOwnerId, normalizeChangelistPath, type Changelist } from '../../../../shared/git/changelists'
 import { detectLanguage, isImageFile } from '../../utils/files'
-import { joinFilePath } from '../../utils/paths'
 import { BranchStepPicker } from './BranchStepPicker'
 import { DiffWindowChromeContext, type DiffWindowChrome } from './diffWindowChrome'
-import { branchItemsFrom, scopeNote, stripEntriesFrom, type BranchDiffItem } from './branchSteps'
-import { useBranchSteps } from './useBranchSteps'
-import { useDiffSourceReading, type DiffSourceReading, type DiffViewerSource } from './diffViewerSource'
-import type { ConversationChangedFileSide } from '../../../../../packages/conversation-protocol/src/checkoutChanges'
+import type { BranchDiffItem } from './branchSteps'
+import type { DiffViewerSource } from './diffViewerSource'
+import type { DiffSource } from './diffSource'
+import { useGitDiffSource } from './gitDiffSource'
+import { usePairedDiffSource } from './pairedDiffSource'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
-import { buildDiffFileList, findDiffFocusIndex, type DiffFileItem } from './diffFileList'
+import { findDiffFocusIndex, type DiffFileItem } from './diffFileList'
 import {
   countViewed,
   diffViewedKey,
@@ -69,7 +63,7 @@ import { openFileSurface } from '../../utils/openFileSurface'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { revealEditorRange } from '../../utils/agentEditorReveal'
 import type { EditorRange } from '../../../../shared/editor-reveal'
-import type { BranchStepSelection } from '../../../../shared/electron-api'
+import type { BranchStepSelection, GitFileStatus } from '../../../../shared/electron-api'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { writeAuxWindowSetting } from './auxSettingsWrite'
 import { getGitEntry } from '../../hooks/useGitStatus'
@@ -85,7 +79,6 @@ import {
   DEFAULT_DIFF_EDITOR_PREFS,
   diffEditorOptions,
   differenceCounterLabel,
-  headerStripModel,
   includeAction,
   includeBoxState,
   isIncludable,
@@ -103,8 +96,6 @@ import {
   writeTreeColumnPrefs,
   type EditorTreePrefs,
 } from './editorTreePrefs'
-import { filesApi } from '../../studio/files'
-import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The diff viewer: the changed-file list, a read-only Monaco DiffEditor, and
@@ -201,7 +192,9 @@ type DiffContent =
   | { state: 'too-large' }
   | { state: 'ready'; original: string; modified: string; language: string }
 
-const NUL = '\u0000'
+const NO_CHANGELISTS: Changelist[] = []
+const NO_DIRECTORY_STATUS: Record<string, GitFileStatus> = {}
+const NO_REFRESH = async (): Promise<void> => {}
 
 /** The changelist select's "no filter" option. Not a list id — the model has no
  *  id for "everything", and inventing one would put a phantom list in front of
@@ -228,185 +221,15 @@ const STATUS_LABEL: Record<DiffFileItem['status'], string> = {
   conflicted: appCopy.auxWindows.diffViewer.conflicted,
 }
 
-// Reads one stage side of the diff from Git. A missing object resolves to empty
-// content (new file → empty original; staged deletion → empty modified) rather
-// than an error.
-async function readStageSide(
-  repoRoot: string,
-  path: string,
-  stage: 'head' | 'index',
-): Promise<{ content: string; binary: boolean; tooLarge: boolean } | { error: string }> {
-  const result = await gitApi.getGitFileAtStage(repoRoot, path, stage)
-  if (!result.ok) return { error: result.message }
-  return { content: result.content, binary: result.binary, tooLarge: result.tooLarge }
-}
-
-/**
- * Stage (or unstage) exactly the hunks a changelist owns in one file.
- *
- * One `git apply` per hunk, in arrival order, stopping at the first refusal so
- * the person is told about the hunk that actually failed rather than about the
- * last one. Hunks whose state already matches the direction are skipped, which
- * is what makes a second click on a half-done file finish it instead of
- * flipping the half that was already there.
- *
- * There is no batched IPC for this and there deliberately is not one: main
- * finds a hunk by re-reading the diff at that instant (`git-hunks.ts`), so a
- * batch would be a list of fingerprints against a file that moved under it
- * halfway through. Sequential calls each read the file as it is now.
- */
-async function stageOwnedHunks(input: {
-  repoRoot: string
-  filePath: string
-  hunks: GitHunkView[]
-  action: 'stage' | 'unstage'
-}): Promise<{ ok: boolean; message?: string | null; stderr?: string | null }> {
-  const wanted = input.action === 'stage'
-  const targets = input.hunks.filter((hunk) => hunk.included !== wanted)
-  for (const hunk of targets) {
-    const ref = {
-      repoRoot: input.repoRoot,
-      filePath: input.filePath,
-      scope: hunkToggleScope(hunk),
-      index: hunk.index,
-      fingerprint: hunk.fingerprint,
-    }
-    const result = wanted ? await gitApi.stageGitHunk(ref) : await gitApi.unstageGitHunk(ref)
-    if (!result.ok) return result
-  }
-  return { ok: true }
-}
-
-// Reads the working-tree side off disk. A deleted-on-disk file (unstaged
-// deletion) resolves to an empty modified pane.
-async function readWorktreeSide(path: string): Promise<{ content: string; binary: boolean }> {
-  try {
-    const content = await filesApi.readfile(path)
-    return { content, binary: content.includes(NUL) }
-  } catch {
-    return { content: '', binary: false }
-  }
-}
-
-// One side of a commit step, read at a revision. A revision of null means the
-// file was not there — an addition's original, a deletion's modified — and the
-// honest render for that is an empty pane, not a read failure. `absent` from
-// main means the same thing and is rendered the same way.
-async function readRevSide(
-  repoRoot: string,
-  path: string,
-  rev: string | 'worktree' | null,
-): Promise<{ content: string; binary: boolean; tooLarge: boolean }> {
-  if (rev === null) return { content: '', binary: false, tooLarge: false }
-  if (rev === 'worktree') {
-    const worktree = await readWorktreeSide(joinFilePath(repoRoot, path))
-    return { ...worktree, tooLarge: false }
-  }
-  const result = await gitApi.getGitFileAtRev(repoRoot, rev, path)
-  if (result.kind === 'too-large') return { content: '', binary: false, tooLarge: true }
-  if (result.kind === 'absent') return { content: '', binary: false, tooLarge: false }
-  return { content: result.content, binary: result.content.includes(NUL), tooLarge: false }
-}
-
-/** One side of a file as a source on another machine sent it, as this computer's reads say it. */
-function farSide(side: ConversationChangedFileSide): { content: string; binary: boolean; tooLarge: boolean } {
-  if (side.kind === 'too-large') return { content: '', binary: false, tooLarge: true }
-  if (side.kind === 'absent') return { content: '', binary: false, tooLarge: false }
-  return { content: side.content, binary: side.content.includes(NUL), tooLarge: false }
-}
-
-async function loadDiffContent(
-  repoRoot: string,
-  item: DiffFileItem,
-  source: DiffViewerSource | null = null,
-): Promise<DiffContent> {
+// One file's diff as the viewer draws it: the source's two sides, in the
+// language that the file's name says. An image is never read as text.
+async function loadDiffContent(read: DiffSource['read'], item: DiffFileItem): Promise<DiffContent> {
   const language = detectLanguage(item.relativePath)
-
   if (isImageFile(item.path) || isImageFile(item.relativePath)) {
     return { state: 'binary' }
   }
-
-  // A checkout on another machine: its machine reads both sides of the file,
-  // at the revisions it works out from the step, which is all it lets be read.
-  if (source) {
-    const selection = item.kind === 'branch' ? (item as BranchDiffItem).selection : undefined
-    if (!selection) return { state: 'error', message: appCopy.auxWindows.diffViewer.thisFileCannotBeRead }
-    try {
-      const sides = await source.file(selection, item.relativePath)
-      const original = farSide(sides.original)
-      const modified = farSide(sides.modified)
-      if (original.tooLarge || modified.tooLarge) return { state: 'too-large' }
-      if (original.binary || modified.binary) return { state: 'binary' }
-      return { state: 'ready', original: original.content, modified: modified.content, language }
-    } catch (failure) {
-      return { state: 'error', message: failure instanceof Error ? failure.message : String(failure) }
-    }
-  }
-
-  if (item.kind === 'branch') {
-    const branch = item as BranchDiffItem
-    // A tour's file reads from the tour's own repository (a worktree agent's
-    // may not be the pane's), its old side from the path before a rename, and
-    // a deleted file is played as its old text on both sides (tourModel).
-    const tour = isTourItem(item) ? item : null
-    const root = tour?.repoRoot ?? repoRoot
-    const originalPath = tour?.originalRelativePath ?? branch.relativePath
-    const [original, modified] = await Promise.all([
-      readRevSide(root, originalPath, branch.originalRev),
-      tour?.mirrorOriginal ? null : readRevSide(root, branch.relativePath, branch.modifiedRev),
-    ])
-    const other = modified ?? original
-    if (original.tooLarge || other.tooLarge) return { state: 'too-large' }
-    if (original.binary || other.binary) return { state: 'binary' }
-    return { state: 'ready', original: original.content, modified: other.content, language }
-  }
-
-  if (item.kind === 'staged') {
-    const [head, index] = await Promise.all([
-      readStageSide(repoRoot, item.path, 'head'),
-      readStageSide(repoRoot, item.path, 'index'),
-    ])
-    if ('error' in head) return { state: 'error', message: head.error }
-    if ('error' in index) return { state: 'error', message: index.error }
-    if (head.tooLarge || index.tooLarge) return { state: 'too-large' }
-    if (head.binary || index.binary) return { state: 'binary' }
-    return { state: 'ready', original: head.content, modified: index.content, language }
-  }
-
-  // unstaged: original = index (committed/staged baseline), modified = worktree.
-  const [index, worktree] = await Promise.all([
-    readStageSide(repoRoot, item.path, 'index'),
-    readWorktreeSide(item.path),
-  ])
-  if ('error' in index) return { state: 'error', message: index.error }
-  if (index.tooLarge) return { state: 'too-large' }
-  if (index.binary || worktree.binary) return { state: 'binary' }
-  return { state: 'ready', original: index.content, modified: worktree.content, language }
-}
-
-/**
- * A cheap answer to "may this file's diff have changed?", for the viewed
- * marks: its size and time on disk, and for a staged diff the index's too,
- * since staging more of a file changes the index and not the file. A commit
- * step between two revisions never changes. Null when it cannot be told,
- * which reads the file again.
- */
-async function probeDiffItem(repoRoot: string, item: DiffFileItem): Promise<string | null> {
-  const branch = item.kind === 'branch' ? (item as BranchDiffItem) : null
-  if (branch && branch.modifiedRev !== 'worktree') return 'revisions'
-  const stamp = async (path: string) => {
-    const stat = await filesApi.statPath(path)
-    return `${stat.sizeBytes}@${stat.modifiedAtMs}`
-  }
-  try {
-    const file = await stamp(item.path)
-    if (item.kind !== 'staged') return file
-    // A linked worktree's `.git` is a file, and its index lives elsewhere:
-    // that stat fails, and the staged diff is read every time.
-    return `${file}|${await stamp(joinFilePath(repoRoot, '.git/index'))}`
-  } catch {
-    return null
-  }
+  const sides = await read(item)
+  return sides.state === 'ready' ? { ...sides, language } : sides
 }
 
 // The window's way home: the same diff in the workspace's own Diff tab, which
@@ -599,143 +422,102 @@ export function DiffBody({
   )
 }
 
+/** What the viewer takes from its host, whatever its source is. */
+type HostProps = Omit<
+  Props,
+  'repoRoot' | 'changelistId' | 'branchSteps' | 'focusStep' | 'keptStep' | 'onKeepStep' | 'source'
+>
+
+/**
+ * The viewer as its hosts open it: on this computer's checkout, read through
+ * git, or on a paired machine's chat with `source`. Each is a diff source
+ * (diffSource.ts), and the viewer draws what its source offers.
+ */
 export function DiffViewer({
   repoRoot,
+  changelistId = null,
+  branchSteps = false,
+  focusStep = null,
+  keptStep = null,
+  onKeepStep,
+  source = null,
+  ...host
+}: Props) {
+  const steps = { branchSteps, focusStep, revealKey: host.revealKey ?? null, keptStep, onKeepStep }
+  return source ? (
+    <PairedDiffViewer paired={source} steps={steps} host={host} />
+  ) : (
+    <GitDiffViewer input={{ repoRoot, changelistId, ...steps }} host={host} />
+  )
+}
+
+function GitDiffViewer({
+  input,
+  host,
+}: {
+  input: Omit<Parameters<typeof useGitDiffSource>[0], 'workspaceId' | 'focusPath' | 'focusKind'>
+  host: HostProps
+}) {
+  const source = useGitDiffSource({
+    ...input,
+    workspaceId: host.workspaceId ?? null,
+    focusPath: host.focusPath,
+    focusKind: host.focusKind,
+  })
+  return <DiffSourceViewer {...host} source={source} />
+}
+
+function PairedDiffViewer({
+  paired,
+  steps,
+  host,
+}: {
+  paired: DiffViewerSource
+  steps: Parameters<typeof usePairedDiffSource>[1]
+  host: HostProps
+}) {
+  const source = usePairedDiffSource(paired, steps)
+  return <DiffSourceViewer {...host} source={source} />
+}
+
+/**
+ * The viewer on any diff source: the files it holds, each file's two sides,
+ * and the controls of what else the source offers. A source that offers none
+ * of git's capabilities draws none of git's controls.
+ */
+export function DiffSourceViewer({
+  source,
   focusPath,
   focusKind,
-  changelistId = null,
   workspaceId = null,
   variant = 'window',
   onItemCountChange,
-  branchSteps = false,
   pathsFilter = null,
   focusRange = null,
   focusSide = 'modified',
-  focusStep = null,
   revealKey = null,
-  keptStep = null,
-  onKeepStep,
   tourHost = null,
   onTourOfferTaken,
   onTourCurrentChange,
   visible = true,
-  source = null,
-}: Props) {
-  // A checkout on another machine is read from it: its machine's word on how
-  // it stands takes the place of `git status`, and its tick that of the tree
-  // revision. This computer's git is not asked about it at all.
-  const far = useDiffSourceReading(source)
-  const local = useGitStatus(source ? null : repoRoot)
-  const { status, directoryStatus, refresh: refreshGitStatus } = local
-  const repoState: GitRepoState = source ? farRepoState(far.reading) : local.repoState
-  const gitRoot = source ? source.root : local.repoRoot
-  // Ticks once per completed status read of this repository — the cue that the
-  // working tree moved under the open file. Given the RESOLVED root so it joins
-  // the subscription the line above already opened.
-  const localTreeRevision = useGitTreeRevision(source ? null : gitRoot)
-  const treeRevision = source ? far.tick : localTreeRevision
-  const farSnapshot = far.reading.state === 'ready' ? far.reading.snapshot : null
+}: HostProps & { source: DiffSource }) {
+  const repoState = source.state
+  const treeRevision = source.revision
+  const include = source.include ?? null
+  const changelists = source.changelists ?? null
+  const filterList = changelists?.list ?? null
+  const lists = changelists?.lists ?? NO_CHANGELISTS
   const isMac = window.api.platform === 'darwin'
   const monacoTheme = useMonacoBaseTheme()
 
-  // The branch's steps, re-read when the git watcher says the tree moved. The
-  // status snapshot is the revision token: a rebase or a commit changes it, and
-  // a strip held across one would be confidently wrong about hashes that no
-  // longer exist.
-  const steps = useBranchSteps(
-    repoRoot,
-    branchSteps,
-    source ? treeRevision : status,
-    focusStep && revealKey ? { selection: focusStep, key: revealKey } : null,
-    keptStep,
-    onKeepStep,
-    source ? { source, snapshot: farSnapshot } : null,
-  )
-  const stripEntries = useMemo(() => stripEntriesFrom(steps.snapshot), [steps.snapshot])
-  const stepNote = useMemo(() => scopeNote(steps.snapshot), [steps.snapshot])
-  // ── The changelist filter ───────────────────────────────────────────────
-  //
-  // The viewer OPENS on `changelistId` and the person owns it from there: the
-  // strip's select is the only writer, so "show me all changes" is one click
-  // and never a reopen. The prop still wins whenever the host changes it (a
-  // retarget, a new tab), which is what `chosenFilter.from` compares.
-  //
-  // The lists are read only when there IS a filter. That is the whole of "no
-  // changelist means today's behaviour, byte for byte": an ordinary diff makes
-  // no changelist IPC call, draws no select, and labels no hunk.
-  const filtering = Boolean(changelistId)
-  const { changelists, refresh: refreshChangelists } = useChangelists(filtering ? gitRoot : null)
-  const [chosenFilter, setChosenFilter] = useState<{ from: string | null; id: string | null }>(() => ({
-    from: changelistId ?? null,
-    id: changelistId ?? null,
-  }))
-  const filterId = chosenFilter.from === (changelistId ?? null) ? chosenFilter.id : (changelistId ?? null)
-  const filterList = filterId ? (changelists.find((list) => list.id === filterId) ?? null) : null
-
-  // "Not read yet" and "gone" are the same shape — a list that is not in the
-  // array — and they must not be told apart by guessing. The first completed
-  // read is the moment the difference becomes real, so nothing is called gone
-  // before it, and until then the filter is honoured with an EMPTY list rather
-  // than by falling back to the whole repository: a window opened on an agent's
-  // list must not flash every file in the checkout before narrowing to seven.
-  const [listsRead, setListsRead] = useState(false)
-  useEffect(() => {
-    if (!filtering || !gitRoot) return
-    let live = true
-    void refreshChangelists().then(() => {
-      if (live) setListsRead(true)
-    })
-    return () => {
-      live = false
-    }
-  }, [filtering, gitRoot, refreshChangelists])
-  // A repository that is not one never gets a changelist read, so "the lists
-  // have not landed" would be forever there; the viewer's own answer about the
-  // repository is the one worth showing.
-  const filterReadable = repoState !== 'not-git' && repoState !== 'error'
-  const filterPending = Boolean(filterId) && !filterList && !listsRead && filterReadable
-  const filterMissing = Boolean(filterId) && !filterList && (listsRead || !filterReadable)
-  const pendingList = useMemo<Changelist | null>(
-    () => (filterPending && filterId ? { id: filterId, name: '', paths: [], active: false } : null),
-    [filterPending, filterId],
-  )
-  const showAllChanges = useCallback(() => {
-    setChosenFilter({ from: changelistId ?? null, id: null })
-  }, [changelistId])
-
-  const workingItems = useMemo(
-    () => buildDiffFileList(status, { changelist: filterList ?? pendingList }),
-    [status, filterList, pendingList],
-  )
-  const unfilteredBranchItems = useMemo(
-    () => branchItemsFrom(steps.diff, steps.selection, steps.snapshot, repoRoot, source !== null),
-    [steps.diff, steps.selection, steps.snapshot, repoRoot, source],
-  )
-  // The pane steps through the BRANCH, and its file list is a step's diff, not
-  // git status — so the filter has to be applied here too, or the pane shows
-  // the right name in the select over the whole checkout's files. It applies to
-  // the WORKING-TREE step only: a changelist describes uncommitted lines, and
-  // a commit is a step the list has already been pruned out of, so filtering
-  // history by it would show an empty commit under an agent's name.
-  const branchItems = useMemo(() => {
-    const list = filterList ?? pendingList
-    if (!list) return unfilteredBranchItems
-    const owned = new Set(pathsOfChangelist(list))
-    return unfilteredBranchItems.filter(
-      (item) => item.modifiedRev !== 'worktree' || owned.has(normalizeChangelistPath(item.relativePath)),
-    )
-  }, [unfilteredBranchItems, filterList, pendingList])
-  // Whether what the pane is showing is the working tree at all — the one step
-  // the filter can empty honestly.
-  const branchShowsWorktree = unfilteredBranchItems.some((item) => item.modifiedRev === 'worktree')
   // ── Diff tours ──────────────────────────────────────────────────────────
   // While a tour plays, the viewer steps through the tour's files instead of
   // the working tree's or a commit step's: one list swapped for another under
   // the same mounted editor (tours/useTourMode). An agent's `paths` narrowing
   // below applies to the ordinary list only.
   // Tours are written and played in this computer's checkouts.
-  const tourState = useTourState({ workspaceId: source ? null : workspaceId, host: tourHost, visible })
-  const unnarrowedItems = branchSteps ? branchItems : workingItems
+  const tourState = useTourState({ workspaceId: source.tours ? workspaceId : null, host: tourHost, visible })
+  const unnarrowedItems = source.files
   // The agent's `paths` narrowing. The person owns it from the first click on
   // "Show all"; a new reveal (a new key) narrows again.
   const pathsKey = pathsFilter && pathsFilter.length > 0 ? `${revealKey ?? ''}\n${pathsFilter.join('\n')}` : null
@@ -815,22 +597,17 @@ export function DiffViewer({
   const [content, setContent] = useState<DiffContent>({ state: 'loading' })
   // Viewed marks (diffViewedMarks.ts): working-tree and commit-step files can
   // be ticked off as read; a tour's stops are the agent's, not a review list.
-  const viewedEnabled = !tourState.items
+  const viewedEnabled = Boolean(source.viewed) && !tourState.items
   const viewed = useDiffViewedMarks({
-    repoRoot: viewedEnabled ? (gitRoot ?? repoRoot) : null,
+    repoRoot: viewedEnabled ? source.root : null,
     items,
     revision: treeRevision,
     ready: repoState === 'ready',
-    complete: !branchSteps && !filterList && !pendingList && !narrowing,
+    complete: Boolean(source.viewed?.complete) && !narrowing,
     active: visible,
     currentKey: currentItem ? diffViewedKey(currentItem) : null,
-    load: (item) => loadDiffContent(repoRoot, item, source),
-    // A file on another machine is read again whenever its machine says the
-    // checkout moved; a commit step's sides never do.
-    probe: (item) =>
-      source
-        ? Promise.resolve((item as BranchDiffItem).modifiedRev === 'worktree' ? `far:${treeRevision}` : 'revisions')
-        : probeDiffItem(repoRoot, item),
+    load: (item) => loadDiffContent(source.read, item),
+    probe: (item) => source.viewed?.probe(item) ?? Promise.resolve(null),
   })
   // Which file the content on screen was read for: a step keeps the previous
   // file's diff drawn while the next one loads, and that diff must not be
@@ -903,7 +680,7 @@ export function DiffViewer({
     // tree that is harmless — the list IS the status — but a commit step holds
     // only its own files, so a Git-panel row for a file this step never touched
     // would silently move the cursor to an unrelated one. Stay put instead.
-    if (branchSteps && focusPath && items[index]?.path !== focusPath) return
+    if (source.steps && focusPath && items[index]?.path !== focusPath) return
     hunkIndexRef.current = 0
     pendingEdgeRef.current = null
     currentPathKeyRef.current = keyFor(items[index])
@@ -930,9 +707,10 @@ export function DiffViewer({
   const currentItemRef = useRef<DiffFileItem | null>(null)
   currentItemRef.current = currentItem
 
-  // Which repository the content on screen came from. A step within one repo
-  // may keep the previous diff on screen; a change of repository may not.
-  const contentRepoRef = useRef(repoRoot)
+  // Which source the content on screen was read from: its `read`, which is a
+  // new function for a new place to read from. A step within one source may
+  // keep the previous diff on screen; a change of source may not.
+  const contentReadRef = useRef(source.read)
 
   useEffect(() => {
     if (!currentItem) {
@@ -944,8 +722,8 @@ export function DiffViewer({
     }
     loadSeqRef.current += 1
     const token = loadSeqRef.current
-    const sameRepo = contentRepoRef.current === repoRoot
-    contentRepoRef.current = repoRoot
+    const sameRepo = contentReadRef.current === source.read
+    contentReadRef.current = source.read
     const next = contentAcrossTargetChange(contentRef.current, sameRepo)
     if (next.state !== 'ready') {
       // Only when the editor is going away anyway: leaving these behind while
@@ -957,14 +735,13 @@ export function DiffViewer({
     setContent(next)
     hunkIndexRef.current = 0
     const loadingFor = diffViewedKey(currentItem)
-    void loadDiffContent(repoRoot, currentItem, source).then((next) => {
+    void loadDiffContent(source.read, currentItem).then((next) => {
       if (loadSeqRef.current !== token) return
       setContent(next)
       setContentFor(loadingFor)
     })
   }, [
-    repoRoot,
-    source,
+    source.read,
     currentItem?.path,
     currentItem?.kind,
     // Stepping to another commit leaves path and kind identical while both sides
@@ -998,7 +775,7 @@ export function DiffViewer({
     const loadToken = loadSeqRef.current
     liveSeqRef.current += 1
     const liveToken = liveSeqRef.current
-    void loadDiffContent(repoRoot, item, source).then((next) => {
+    void loadDiffContent(source.read, item).then((next) => {
       // A file switch during the read supersedes it: its own load is authoritative.
       if (loadSeqRef.current !== loadToken) return
       // And a LATER live re-read supersedes an earlier one: two ticks of the
@@ -1008,7 +785,7 @@ export function DiffViewer({
       setContent((previous) => (sameDiffContent(previous, next) ? previous : next))
       setContentFor(diffViewedKey(item))
     })
-  }, [liveRevision, repoRoot, source])
+  }, [liveRevision, source.read])
 
   // The steppers, reachable from the mount callback above the definitions they
   // point at. Monaco keybindings are registered ONCE, at mount, and a keybinding
@@ -1318,40 +1095,32 @@ export function DiffViewer({
       // A chat's own changes are quoted into that chat, wherever it runs.
       const accepted =
         variant === 'pane'
-          ? deliverQuoteToWorkspaceChat(workspaceId, quote.text, source?.chatAgentId) !== null
+          ? deliverQuoteToWorkspaceChat(workspaceId, quote.text, source.chatAgentId) !== null
           : (await window.api.sendDiffToChat({ workspaceId, text: quote.text }).catch(() => null))?.accepted === true
       if (!accepted) setBandError(appCopy.auxWindows.diffViewer.noOpenChatToAdd)
       return accepted
     },
-    [variant, workspaceId, source],
+    [variant, workspaceId, source.chatAgentId],
   )
+  const handBack = source.showInApp
   const showInApp = useCallback(() => {
-    if (!workspaceId) return
-    const target = currentItem ?? items[0]
-    const kind = target?.kind === 'branch' ? 'unstaged' : target?.kind
+    if (!handBack) return
+    const target = currentItem ?? items[0] ?? null
     void (async () => {
       setBandError(null)
-      const result = await window.api.dockDiffToWorkspace({
-        workspaceId,
-        repoRoot,
-        focusPath: target?.path ?? focusPath ?? null,
-        focusKind: kind ?? focusKind ?? null,
-        // The filter the person is looking at — the strip's choice, not the
-        // one the window opened on — so the pane tab shows the same list.
-        changelistId: filterId,
-      })
+      const accepted = await handBack(target)
       // Closed only once a window has SAID it took the diff. "On its way" was
       // not enough: the hand-off is a broadcast that every workspace window is
       // free to ignore (none of them holds this workspace, or none is open at
       // all), and closing on the strength of that left the person with neither
       // the window nor the tab. On a refusal the window stays up and says why.
-      if (!result?.accepted) {
+      if (!accepted) {
         setBandError(appCopy.auxWindows.diffViewer.noOpenWorkspaceToShow)
         return
       }
       await window.api.windowClose()
     })()
-  }, [currentItem, filterId, focusKind, focusPath, items, repoRoot, workspaceId])
+  }, [currentItem, items, handBack])
 
   // ── How the diff is drawn ───────────────────────────────────────────────
   // `diffView` is the persisted app setting (settingsSlice); the other three
@@ -1435,7 +1204,7 @@ export function DiffViewer({
   // ── The file include box ────────────────────────────────────────────────
   // Whole-file stage / unstage of the file on screen, through the same
   // `git:stage` / `git:unstage` IPC the Git panel's rows use.
-  const gitEntry = getGitEntry(status, currentItem?.path ?? null)
+  const gitEntry = getGitEntry(include?.status ?? null, currentItem?.path ?? null)
   const observedInclude = useMemo(
     () => includeBoxState(gitEntry ? { staged: gitEntry.staged, unstaged: gitEntry.unstaged } : null),
     [gitEntry?.staged, gitEntry?.unstaged],
@@ -1475,7 +1244,7 @@ export function DiffViewer({
 
   const toggleInclude = useCallback(() => {
     const item = currentItem
-    if (!item || !isIncludable(item) || includeBusyRef.current) return
+    if (!include || !item || !isIncludable(item) || includeBusyRef.current) return
     const owned = listStageRef.current
     const action = includeAction(fileInclude)
     includeBusyRef.current = true
@@ -1492,15 +1261,8 @@ export function DiffViewer({
         // main locates a hunk by the fingerprint of its body, not by an index
         // that staging the hunk above it would have moved.
         const result = owned.list
-          ? await stageOwnedHunks({
-              repoRoot,
-              filePath: item.path,
-              hunks: owned.hunks,
-              action,
-            })
-          : action === 'stage'
-            ? await gitApi.stageGitPaths(repoRoot, [item.relativePath])
-            : await gitApi.unstageGitPaths(repoRoot, [item.relativePath])
+          ? await include.setHunks(item, owned.hunks, action)
+          : await include.setFile(item, action)
         if (!result.ok) {
           // Let the real state win rather than leaving a box that lies.
           setIncludeOverride(null)
@@ -1508,7 +1270,7 @@ export function DiffViewer({
         } else {
           setBandError(null)
         }
-        await refreshGitStatus()
+        await include.refresh()
       } catch (error) {
         setBandError(error instanceof Error ? error.message : appCopy.auxWindows.diffViewer.couldNotChangeWhatIs)
       } finally {
@@ -1520,43 +1282,44 @@ export function DiffViewer({
         includeBusyRef.current = false
       }
     })()
-  }, [currentItem, fileInclude, refreshGitStatus, repoRoot])
+  }, [currentItem, fileInclude, include])
 
   // ── The hunk include boxes ──────────────────────────────────────────────
   // One box per hunk of the diff on screen, in Monaco's glyph margin, and the
   // file's own "N differences, M included" count. Both come from ONE read in
   // main, so the boxes and the sentence above them can never be describing two
   // different moments (useFileHunks / src/main/git-hunks.ts).
+  // Only a source that offers the next commit has hunks to read.
   const fileHunks = useFileHunks({
-    repoRoot,
-    item: currentItem,
+    repoRoot: include?.repoRoot ?? source.root,
+    item: include ? currentItem : null,
     treeRevision,
-    refreshGitStatus,
+    refreshGitStatus: include?.refresh ?? NO_REFRESH,
   })
   // Whose hunks these are, for the hunks the filtered list does NOT own. The
   // model answers per hunk (`hunkOwnerId` — most new-side lines covered, the
   // file's home list for the remainder), so a file that three agents touched
   // reads as three names down one gutter. Empty whenever there is no filter,
   // which is what leaves the ordinary gutter exactly as T7 drew it.
-  const currentIncludable = isIncludable(currentItem)
+  const currentIncludable = Boolean(include) && isIncludable(currentItem)
   const foreignHunkOwners = useMemo(() => {
     if (!filterList || !currentItem || !currentIncludable) return undefined
-    const names = new Map(changelists.map((list) => [list.id, list.name]))
+    const names = new Map(lists.map((list) => [list.id, list.name]))
     const owners: Record<string, string> = {}
     for (const hunk of fileHunks.hunks) {
-      const ownerId = hunkOwnerId(changelists, currentItem.relativePath, hunk)
+      const ownerId = hunkOwnerId(lists, currentItem.relativePath, hunk)
       if (ownerId === filterList.id) continue
       owners[hunkKey(hunk)] = names.get(ownerId) ?? ownerId
     }
     return Object.keys(owners).length > 0 ? owners : undefined
-  }, [filterList, changelists, fileHunks.hunks, currentIncludable, currentItem?.relativePath])
+  }, [filterList, lists, fileHunks.hunks, currentIncludable, currentItem?.relativePath])
 
   // The hunks the FILTERED list owns in the file on screen — what its include
   // box acts on, and what its tri-state reads.
   const listHunks = useMemo(() => {
     if (!filterList || !currentItem || !currentIncludable) return []
-    return fileHunks.hunks.filter((hunk) => hunkOwnerId(changelists, currentItem.relativePath, hunk) === filterList.id)
-  }, [filterList, changelists, fileHunks.hunks, currentIncludable, currentItem?.relativePath])
+    return fileHunks.hunks.filter((hunk) => hunkOwnerId(lists, currentItem.relativePath, hunk) === filterList.id)
+  }, [filterList, lists, fileHunks.hunks, currentIncludable, currentItem?.relativePath])
   listStageRef.current = { list: filterList && listHunks.length > 0 ? filterList.id : null, hunks: listHunks }
 
   // The include box under a filter is the LIST's tri-state, not the file's: all
@@ -1666,7 +1429,7 @@ export function DiffViewer({
   )
   // A tour may read another checkout (a worktree agent's); its files are
   // rooted where they were written.
-  const treeRoot = isTourItem(items[0]) ? items[0].repoRoot : (gitRoot ?? repoRoot)
+  const treeRoot = isTourItem(items[0]) ? items[0].repoRoot : source.root
   // The tree's Open: any file, not only the one on screen — routed as the
   // band's "Open in editor" is.
   const openPathInEditor = useCallback(
@@ -1693,8 +1456,6 @@ export function DiffViewer({
     hunkSummary: fileHunks.summary,
   })
 
-  const header = headerStripModel(currentItem)
-
   // The select IS the name: one control and one fact rather than a label beside
   // a control that could disagree with it. The file count is NOT repeated here
   // — the toolbar's stepper already reads "1/7 files" over the same list, and in
@@ -1703,9 +1464,9 @@ export function DiffViewer({
   const filterOptions = useMemo(
     () => [
       { value: ALL_CHANGES, label: appCopy.auxWindows.diffViewer.allChanges },
-      ...changelists.map((list) => ({ value: list.id, label: list.name })),
+      ...lists.map((list) => ({ value: list.id, label: list.name })),
     ],
-    [changelists],
+    [lists],
   )
 
   // The window's name, editor-style: `Commit: <file>`. ONE string, used by
@@ -1744,7 +1505,7 @@ export function DiffViewer({
   // agent's work has all been committed. That is an ANSWER, not an empty
   // repository, so it says whose list it is and offers the one click out.
   const filteredEmpty =
-    Boolean(filterList) && items.length === 0 && repoState === 'ready' && (!branchSteps || branchShowsWorktree)
+    Boolean(filterList) && items.length === 0 && repoState === 'ready' && (!source.steps || source.steps.showsWorktree)
 
   // The files column's switch: first in the band over the column it opens, the
   // same mark and place as the editor window's. With the column hidden it
@@ -1770,13 +1531,14 @@ export function DiffViewer({
   // changes. They choose the list, so they stand over it — in the files
   // column, or at the head of the band when the column is hidden. A playing
   // tour steps through its own files, and its strip says which.
+  const steps = source.steps
   const stepPicker =
-    branchSteps && !tour.active ? (
-      <BranchStepPicker entries={stripEntries} selection={steps.selection} onSelect={steps.select} note={stepNote} />
+    steps && !tour.active ? (
+      <BranchStepPicker entries={steps.entries} selection={steps.selection} onSelect={steps.select} note={steps.note} />
     ) : null
   // WHOSE changes you are looking at, and the one click back to all of them.
   // Only under a filter: an ordinary diff has nothing to choose between.
-  const filterControl = filtering ? (
+  const filterControl = changelists ? (
     <div className="flex min-w-0 items-center gap-1.5">
       <Select
         size="xs"
@@ -1785,14 +1547,9 @@ export function DiffViewer({
         triggerMinWidthClassName="min-w-0"
         value={filterList ? filterList.id : ALL_CHANGES}
         items={filterOptions}
-        onChange={(next) =>
-          setChosenFilter({
-            from: changelistId ?? null,
-            id: next === ALL_CHANGES ? null : next,
-          })
-        }
+        onChange={(next) => changelists.choose(next === ALL_CHANGES ? null : next)}
       />
-      {filterMissing ? (
+      {changelists.missing ? (
         // The list this window was opened on has been deleted, or its agent
         // exited and reconcile cleared it. Say so and show everything — a
         // viewer that went blank because its filter outlived its list is the
@@ -1808,7 +1565,8 @@ export function DiffViewer({
   // working tree, a commit and its parent) are in the tooltip: the select over
   // the files already says which step this is.
   const fileFolder = relativePath ? relativePath.split('/').slice(0, -1).join('/') : ''
-  const comparison = header ? `${header.base.text} → ${header.current.text}` : null
+  const sides = currentItem ? source.sides(currentItem) : null
+  const comparison = sides ? `${sides.base} → ${sides.current}` : null
   const fileTitle = relativePath ? (comparison ? `${relativePath}\n${comparison}` : relativePath) : undefined
 
   return (
@@ -1835,14 +1593,14 @@ export function DiffViewer({
             items={items}
             currentIndex={currentIndex}
             rootPath={treeRoot}
-            workspaceId={source ? null : workspaceId}
+            workspaceId={source.openInEditor ? workspaceId : null}
             workspaceWindow={variant === 'pane'}
-            // A far checkout's files have nothing here for the tree's menu to
-            // act on, and opening one shows its diff.
-            readOnly={Boolean(source)}
-            gitStatus={status}
-            directoryStatus={directoryStatus}
-            refreshGitStatus={refreshGitStatus}
+            // Files that are not on this computer's disk have nothing here for
+            // the tree's menu to act on, and opening one shows its diff.
+            readOnly={!source.openInEditor}
+            gitStatus={include?.status ?? null}
+            directoryStatus={include?.directoryStatus ?? NO_DIRECTORY_STATUS}
+            refreshGitStatus={include?.refresh ?? NO_REFRESH}
             onSelectIndex={goToFileIndex}
             onOpenFile={openPathInEditor}
             onEscape={() => diffEditorRef.current?.getModifiedEditor().focus()}
@@ -1916,7 +1674,7 @@ export function DiffViewer({
           {/* The file on screen. It drags the window like the rest of the band:
               only its include box takes a click. */}
           <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-2 text-meta">
-            {header?.includable && currentItem ? (
+            {currentIncludable && currentItem ? (
               <span className="app-no-drag inline-flex shrink-0">
                 <Checkbox
                   checked={boxInclude.checked}
@@ -1954,16 +1712,15 @@ export function DiffViewer({
             {currentItem ? (
               <span className="shrink-0 whitespace-nowrap text-micro text-[color:var(--text-subtle)]">
                 {STATUS_LABEL[currentItem.status]}
-                {currentItem.kind === 'branch' &&
-                (currentItem as BranchDiffItem).additions + (currentItem as BranchDiffItem).deletions > 0 ? (
+                {(currentItem.additions ?? 0) + (currentItem.deletions ?? 0) > 0 ? (
                   /* One channel for the whole diff surface: +N/−N read --diff-*,
                      the same tokens the body's ink and the gutter use. */
                   <span className="ml-1 font-mono tabular-nums">
                     <span className="text-[color:var(--diff-added)]">
-                      +{formatDiffCount((currentItem as BranchDiffItem).additions)}
+                      +{formatDiffCount(currentItem.additions ?? 0)}
                     </span>
                     <span className="ml-1 text-[color:var(--diff-removed)]">
-                      −{formatDiffCount((currentItem as BranchDiffItem).deletions)}
+                      −{formatDiffCount(currentItem.deletions ?? 0)}
                     </span>
                   </span>
                 ) : null}
@@ -2020,7 +1777,7 @@ export function DiffViewer({
               prefs={editorPrefs}
               onChange={(patch) => setSessionPrefs((prefs) => ({ ...prefs, ...patch }))}
             />
-            {workspaceId && !source ? (
+            {workspaceId && source.tours ? (
               <TourMenu
                 workspaceId={workspaceId}
                 currentTourId={tourState.openTourId}
@@ -2030,8 +1787,8 @@ export function DiffViewer({
                 }}
               />
             ) : null}
-            {/* A file on another machine has no editor here to open in. */}
-            {source ? null : (
+            {/* A file that is not on this computer's disk has no editor here to open in. */}
+            {source.openInEditor ? (
               <Tooltip content={appCopy.auxWindows.diffViewer.openInEditor} placement="bottom">
                 <ToolbarButton
                   ariaLabel={appCopy.auxWindows.diffViewer.openInEditor}
@@ -2041,9 +1798,9 @@ export function DiffViewer({
                   <OpenInEditorGlyph />
                 </ToolbarButton>
               </Tooltip>
-            )}
+            ) : null}
             {/* The window reads this computer's checkout; a far one stays in the pane. */}
-            {variant === 'window' && workspaceId ? <ShowInAppButton onClick={showInApp} /> : null}
+            {variant === 'window' && handBack ? <ShowInAppButton onClick={showInApp} /> : null}
           </Toolbar>
           {chrome?.controls ? (
             <div className="app-no-drag flex shrink-0 items-stretch self-stretch">{chrome.controls}</div>
@@ -2084,10 +1841,10 @@ export function DiffViewer({
             className="tour-host relative min-h-0 min-w-0 flex-1"
             data-swapping={tour.swapping ? 'true' : undefined}
           >
-            {source && far.reading.state === 'error' ? (
-              // The machine could not be asked, or would not say: in its words.
-              <CenteredError message={far.reading.message} />
-            ) : !tour.active && filterPending ? (
+            {source.failure !== null ? (
+              // The source could not be asked, or would not say: in its words.
+              <CenteredError message={source.failure} />
+            ) : !tour.active && changelists?.pending ? (
               // The lists are one IPC read behind the status snapshot.
               <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingChangesU2026}</CenteredMessage>
             ) : !tour.active && filteredEmpty ? (
@@ -2097,7 +1854,7 @@ export function DiffViewer({
                 )}
                 body={appCopy.auxWindows.diffViewer.itsChangesWereCommittedMoved}
                 action={
-                  <OutlineButton size="sm" onClick={showAllChanges}>
+                  <OutlineButton size="sm" onClick={() => changelists?.choose(null)}>
                     {appCopy.auxWindows.diffViewer.showAllChanges}
                   </OutlineButton>
                 }
@@ -2110,7 +1867,7 @@ export function DiffViewer({
                 onMount={handleDiffMount}
                 monacoTheme={monacoTheme}
                 options={editorOptions}
-                stepLoading={branchSteps && steps.loading}
+                stepLoading={Boolean(steps?.loading)}
               />
             )}
             {/* Renders nothing of its own — only portals into the widget nodes
@@ -2142,11 +1899,6 @@ export function DiffViewer({
       </div>
     </div>
   )
-}
-
-/** How a far checkout stands, as the viewer's own reading of a repository says it. */
-function farRepoState(reading: DiffSourceReading): GitRepoState {
-  return reading.state
 }
 
 function keyFor(item: DiffFileItem | undefined): string | null {

@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { copy } from '../../../../shared/copy'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import type { DiffSource } from './diffSource'
+import type { DiffFileItem } from './diffFileList'
+import { DiffSourceViewer } from './DiffViewer'
+
+// The viewer draws what its source offers. A source that is not a git
+// checkout gives files, their two sides and the sides' names, and the viewer
+// draws the diff with none of git's controls: no steps, no changelists, no
+// include boxes, no viewed marks, no tours and nothing that opens a folder.
+
+vi.mock('../editor/MonacoEditor', () => ({
+  DiffEditor: (props: { original: string; modified: string }) => (
+    <div data-diff-editor="" data-original={props.original} data-modified={props.modified} />
+  ),
+}))
+vi.mock('./DiffChatToolbar', () => ({ DiffChatToolbar: () => null }))
+// The include capability's hunk read is git's; what is tested here is which controls are drawn.
+vi.mock('./useFileHunks', () => ({
+  useFileHunks: () => ({ hunks: [], summary: null, override: null, error: null, toggle: () => undefined }),
+}))
+
+const WS = 'ws-source'
+const labels = copy.auxWindows.diffViewer
+
+const SETTINGS: DiffFileItem = {
+  path: '/Users/dev/setup/settings.json',
+  relativePath: 'settings.json',
+  status: 'modified',
+  kind: 'change',
+  additions: 2,
+  deletions: 1,
+}
+const HOOKS: DiffFileItem = {
+  path: '/Users/dev/setup/hooks/stop.sh',
+  relativePath: 'hooks/stop.sh',
+  status: 'new',
+  kind: 'change',
+}
+
+function plainSource(files: DiffFileItem[] = [SETTINGS, HOOKS]): DiffSource & { reads: string[] } {
+  const reads: string[] = []
+  return {
+    reads,
+    root: '/Users/dev/setup',
+    state: 'ready',
+    failure: null,
+    files,
+    revision: 1,
+    async read(file) {
+      reads.push(file.relativePath)
+      return file === SETTINGS
+        ? { state: 'ready', original: '{ "a": 1 }\n', modified: '{ "a": 2 }\n' }
+        : { state: 'ready', original: '', modified: 'echo done\n' }
+    },
+    sides: () => ({ base: 'This computer', current: 'build-box' }),
+  }
+}
+
+let root: Root | null = null
+let host: HTMLElement
+
+async function render(source: DiffSource) {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () =>
+    root!.render(
+      <DiffSourceViewer source={source} focusPath={null} focusKind={null} workspaceId={WS} variant="pane" />,
+    ),
+  )
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+}
+
+const editor = () => host.querySelector<HTMLElement>('[data-diff-editor]')
+const checkboxes = () => host.querySelectorAll('input[type="checkbox"]')
+const labelled = (label: string) => host.querySelector(`[aria-label="${label}"]`)
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  Object.assign(window, { api: { platform: 'darwin' } })
+  useWorkspaceStore.setState({
+    workspaces: [{ id: WS, name: 'setup', folderPath: '/Users/dev/setup', agents: {} }] as never,
+  })
+})
+
+afterEach(() => {
+  act(() => root?.unmount())
+  root = null
+  host.remove()
+})
+
+test('a source with no git capabilities draws its diff and none of git’s controls', async () => {
+  const source = plainSource()
+  await render(source)
+
+  expect(source.reads).toEqual(['settings.json'])
+  expect(editor()?.dataset.original).toBe('{ "a": 1 }\n')
+  expect(editor()?.dataset.modified).toBe('{ "a": 2 }\n')
+  // The band names the file, the source's names for its two sides, and its line counts.
+  const titles = [...host.querySelectorAll('[title]')].map((element) => element.getAttribute('title'))
+  expect(titles).toContain('settings.json\nThis computer → build-box')
+  expect(host.textContent).toContain('+2')
+  expect(host.textContent).toContain('−1')
+
+  // No include box and no viewed mark: the band has no checkbox at all.
+  expect(checkboxes()).toHaveLength(0)
+  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).toBeNull()
+  expect(labelled(labels.showOneChangelist)).toBeNull()
+  expect(labelled(labels.openInEditor)).toBeNull()
+  expect(labelled('Tours')).toBeNull()
+  expect(labelled(labels.showInTheApp)).toBeNull()
+})
+
+test('the same source draws each control once it offers that capability', async () => {
+  const unstaged: DiffFileItem = { ...SETTINGS, kind: 'unstaged', additions: undefined, deletions: undefined }
+  const source: DiffSource = {
+    ...plainSource([unstaged]),
+    read: async () => ({ state: 'ready', original: 'a\n', modified: 'b\n' }),
+    steps: {
+      entries: [
+        { key: 'span', label: 'All changes', selection: { kind: 'span' } },
+        { key: 'uncommitted', label: 'Uncommitted', selection: { kind: 'uncommitted' } },
+      ],
+      selection: { kind: 'span' },
+      select: () => undefined,
+      note: null,
+      loading: false,
+      showsWorktree: true,
+    },
+    changelists: { lists: [], list: null, pending: false, missing: false, choose: () => undefined },
+    include: {
+      repoRoot: '/Users/dev/setup',
+      status: null,
+      directoryStatus: {},
+      refresh: async () => undefined,
+      setFile: async () => ({ ok: true }),
+      setHunks: async () => ({ ok: true }),
+    },
+    viewed: { probe: async () => null, complete: true },
+    openInEditor: true,
+  }
+  await render(source)
+
+  expect(labelled(labels.includeInTheCommit('settings.json'))).not.toBeNull()
+  expect(host.textContent).toContain(labels.viewed)
+  expect(checkboxes()).toHaveLength(2)
+  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).not.toBeNull()
+  expect(labelled(labels.showOneChangelist)).not.toBeNull()
+  expect(labelled(labels.openInEditor)).not.toBeNull()
+})
+
+test('a source’s failure is drawn in its own words in place of the diff', async () => {
+  await render({ ...plainSource(), state: 'error', failure: 'build-box cannot be reached.' })
+  expect(host.textContent).toContain('build-box cannot be reached.')
+  expect(editor()).toBeNull()
+})
