@@ -94,7 +94,7 @@ export function conversationSendProblem(
   command: Extract<ConversationCommand, { kind: "send" }>,
 ): string | null {
   // The desktop refuses the frame whole, so it is never offered at all.
-  if (command.steer === true && (command.queue === true || command.uploadIds !== undefined))
+  if (command.steer === true && command.queue === true)
     return copy.phone.conversations.sendRules.aMessageSteeredIntoThe;
   if (command.message.length > CONVERSATION_MAX_MESSAGE_CHARS)
     return copy.phone.conversations.sendRules.thisMessageIsCharacters(

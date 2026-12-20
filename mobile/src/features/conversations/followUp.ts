@@ -29,16 +29,16 @@ export function readFollowUpBehavior(value: string | null | undefined): FollowUp
  * - Only to a desktop that takes a steer, and only into a chat whose CLI the
  *   desktop says can take one: an unknown answer offers no Steer.
  * - Only while a turn runs; with none running a send starts one.
- * - Never with pictures. Where the turn cannot take the message after all, the
- *   desktop holds it as a queued send, and a held message is its words alone.
+ *
+ * Pictures and files go into the turn with the words. Where the turn cannot
+ * take the message after all, the desktop holds it with them as a queued send.
  */
 export function steerOffered(input: {
   declared: boolean;
   chatSteers: boolean | undefined;
   turnBusy: boolean;
-  uploads: number;
 }): boolean {
-  return input.declared && input.chatSteers === true && input.turnBusy && input.uploads === 0;
+  return input.declared && input.chatSteers === true && input.turnBusy;
 }
 
 /**

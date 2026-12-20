@@ -10191,7 +10191,7 @@ export const en = {
       sendRules: {
         thisRequestEndedWithThe:
           'This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.',
-        aMessageSteeredIntoThe: 'A message steered into the turn carries its words alone.',
+        aMessageSteeredIntoThe: 'A message is either steered into the turn or queued, not both.',
         thisMessageIsTooLarge: 'This message is too large to send to the desktop.',
         thisMessageIsCharacters: (length: string, limit: string) =>
           `This message is ${length} characters; the desktop accepts at most ${limit}.`,

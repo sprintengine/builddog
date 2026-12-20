@@ -864,7 +864,6 @@ export function ConversationScreen({
           declared: chat.takesSteer,
           chatSteers: activeThread.capabilities?.steer,
           turnBusy: chat.turnBusy,
-          uploads: uploads.length,
         }),
         behavior: followUpBehavior,
         alternate,
@@ -1214,7 +1213,6 @@ export function ConversationScreen({
     declared: chat.takesSteer,
     chatSteers: activeThread.capabilities?.steer,
     turnBusy: chat.turnBusy,
-    uploads: uploads.length,
   });
   const followUp = followUpAction({ turnBusy: chat.turnBusy, steerable, behavior: followUpBehavior, alternate: false });
   const followUpLabel = followUpSendLabel({ action: followUp, steerable, behavior: followUpBehavior });
