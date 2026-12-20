@@ -21,6 +21,12 @@ function fakeSources(overrides: Partial<ProjectSources> = {}): ProjectSources {
     listOwners: async () => ({ ok: true, login: 'dev', orgs: [] }),
     defaultParent: async () => null,
     chooseFolder: null,
+    machineName: 'mac-mini',
+    githubAccount: async () => 'absent',
+    listRepositories: async () => ({ ok: false, message: 'unused' }),
+    signInToGitHub: async () => ({ ok: false, message: 'unused' }),
+    waitForSignIn: async () => ({ ok: true }),
+    cancelSignIn: async () => undefined,
     ...overrides,
   }
 }

@@ -160,6 +160,12 @@ with `github.clone`, `github.cloneProgress` and `github.newProject`
 since no folder dialog here shows that disk, and it starts beside most of the machine's projects. The made folder is
 then picked as a folder typed there. As on the phone, they are offered only to a connection that holds the owner's
 grant there. Tests: `src/renderer/src/components/workspace/agentComposer/machineProjectSources.test.ts`.
+On every machine, Import from Git lists the repositories that the machine's own `gh` sign-in reaches, under a field
+that says only "Paste a repository URL" (owner ruling 2026-12-20). Typing narrows the list, and a row fills the field.
+A machine that is signed out offers its own sign-in, by `providers.signInStart`, and a machine without `gh` lists
+nothing (`versionControl.probeProviders`, `versionControl.listRepositories`;
+`src/renderer/src/components/workspace/newWorkspace/githubRepositories.ts`). Tests:
+`src/renderer/src/components/workspace/newWorkspace/githubRepositories.test.tsx`.
 Its field walks that machine's folders as a path is typed in it
 (`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
 `files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in

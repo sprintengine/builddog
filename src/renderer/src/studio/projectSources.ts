@@ -7,7 +7,15 @@ import type {
   RepositoryCloneResult,
 } from '../../../shared/electron-api'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
-import { STUDIO_FILES_CAPABILITY, STUDIO_GIT_CAPABILITY } from '../../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_FILES_CAPABILITY,
+  STUDIO_GIT_CAPABILITY,
+  STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
+  type StudioSignInDone,
+  type StudioSignInStarted,
+  type VersionControlProviderProbe,
+  type VersionControlRepositoryPage,
+} from '../../../../packages/studio-protocol/src/public'
 import {
   environmentCommandId,
   holdEnvironmentStudio,
@@ -15,6 +23,7 @@ import {
   type EnvironmentTarget,
 } from './environmentStudio'
 import { gitApi } from './git'
+import { cancelForgeSignIn, listForgeRepositories, startForgeSignIn, waitForForgeSignIn } from './forgeSetup'
 import { filesApi } from './files'
 import { copy } from '../../../shared/copy'
 
@@ -37,7 +46,34 @@ export type ProjectSources = {
    * disk no dialog here can show: the folder is typed there instead.
    */
   chooseFolder: ((defaultPath: string | null) => Promise<string | null>) | null
+  /** The machine's name, for words about it; null for this computer. */
+  machineName: string | null
+  /** Where the machine's GitHub tool (`gh`) stands, which decides whether its repositories are listed. */
+  githubAccount(): Promise<GitHubAccount>
+  /** One page of the repositories that the machine's `gh` sign-in reaches, most recently changed first. */
+  listRepositories(page: number): Promise<VersionControlRepositoryPage>
+  /** Start the machine's `gh` sign-in. Its page is opened here; the code it shows is typed there. */
+  signInToGitHub(): Promise<StudioSignInStarted>
+  waitForSignIn(id: string): Promise<StudioSignInDone>
+  cancelSignIn(id: string): Promise<void>
 }
+
+/**
+ * `signed-in` lists the account's repositories. `signed-out` offers a sign-in
+ * instead. `absent` is a machine without `gh`, or one that could not say: it
+ * lists nothing and says nothing, and a pasted URL still clones.
+ */
+export type GitHubAccount = 'signed-in' | 'signed-out' | 'absent'
+
+/** The GitHub tool's standing, read from a machine's provider probes. */
+export function githubAccountOf(probes: readonly VersionControlProviderProbe[]): GitHubAccount {
+  const gh = probes.find((probe) => probe.id === 'gh')
+  if (!gh || !gh.resolved) return 'absent'
+  return gh.auth ? 'signed-in' : 'signed-out'
+}
+
+/** How long a sign-in may wait for the person to finish it in the browser. */
+const SIGN_IN_WAIT_MS = 15 * 60 * 1000
 
 /** This computer's: the window's own server, and the folder dialog. */
 export const thisMachineProjectSources: ProjectSources = {
@@ -48,6 +84,13 @@ export const thisMachineProjectSources: ProjectSources = {
   listOwners: () => gitApi.listGitHubOwners(),
   defaultParent: async () => (await filesApi.defaultWorkspaceParentDir?.()) ?? null,
   chooseFolder: (defaultPath) => window.api.openDir(defaultPath ? { defaultPath } : undefined),
+  machineName: null,
+  githubAccount: async () =>
+    githubAccountOf(await gitApi.probeVersionControlProviders().catch(() => [] as VersionControlProviderProbe[])),
+  listRepositories: (page) => listForgeRepositories('gh', page),
+  signInToGitHub: () => startForgeSignIn('gh'),
+  waitForSignIn: (id) => waitForForgeSignIn(id),
+  cancelSignIn: (id) => cancelForgeSignIn(id),
 }
 
 /** How long a clone or a new project on another machine may take before the window stops waiting for it. */
@@ -105,5 +148,30 @@ export function environmentProjectSources(target: EnvironmentTarget): ProjectSou
         client.supports(STUDIO_FILES_CAPABILITY) ? (await client.rpc['files.defaultWorkspaceParent']({})).path : null,
       ).catch(() => null),
     chooseFolder: null,
+    machineName: target.name,
+    githubAccount: () =>
+      ask(async (client) => githubAccountOf((await client.rpc['versionControl.probeProviders']({})).providers)).catch(
+        (): GitHubAccount => 'absent',
+      ),
+    listRepositories: (page) =>
+      ask((client) => client.rpc['versionControl.listRepositories']({ providerId: 'gh', page })).catch(
+        (error: unknown): VersionControlRepositoryPage => ({ ok: false, message: failed(error) }),
+      ),
+    signInToGitHub: () =>
+      ask(async (client) => {
+        if (!client.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
+          throw new Error(copy.studio.projectSources.cannotSignIn(target.name))
+        return client.rpc['providers.signInStart']({ commandId: environmentCommandId(), providerId: 'github' })
+      }).catch((error: unknown): StudioSignInStarted => ({ ok: false, message: failed(error) })),
+    waitForSignIn: (id) =>
+      ask(
+        (client) => client.rpc['providers.signInWait']({ commandId: environmentCommandId(), id }),
+        SIGN_IN_WAIT_MS,
+      ).catch((error: unknown): StudioSignInDone => ({ ok: false, message: failed(error) })),
+    cancelSignIn: async (id) => {
+      await ask((client) => client.rpc['providers.signInCancel']({ commandId: environmentCommandId(), id })).catch(
+        () => undefined,
+      )
+    },
   }
 }

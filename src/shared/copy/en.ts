@@ -14156,6 +14156,7 @@ export const en = {
     projectSources: {
       cannotClone: (name: unknown) => `Update BuildDog on ${name} to clone a repository there.`,
       cannotMakeProjects: (name: unknown) => `Update BuildDog on ${name} to make a project there.`,
+      cannotSignIn: (name: unknown) => `Update BuildDog on ${name} to sign in to GitHub there.`,
     },
     // src/renderer/src/studio/environmentStudio.ts
     environmentStudio: {
@@ -17830,7 +17831,15 @@ export const en = {
         importFromGit: 'Import from Git',
         repository: 'Repository',
         repositoryURL: 'Repository URL',
-        httpsOrOwnerRepo: 'https://… or owner/repo',
+        pasteARepositoryURL: 'Paste a repository URL',
+        yourRepositories: 'Your repositories',
+        loadingYourRepositories: 'Loading your repositories…',
+        noneOfYoursMatch: 'None of yours match. A URL works too.',
+        signInToGitHub: 'Sign in to GitHub to see your repositories here.',
+        signInToGitHubOn: (machineName: unknown) => `Sign in to GitHub on ${machineName} to see your repositories here.`,
+        openingGitHub: 'Opening GitHub…',
+        enterTheCode: (code: unknown) => `Enter ${code} on the page that opened.`,
+        finishSigningIn: 'Finish signing in on the page that opened.',
         notEncryptedCodeAndAny: 'Not encrypted: code and any sign-in are sent in the clear.',
         branch: 'Branch',
         defaultBranch: 'Default branch',
