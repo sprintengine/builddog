@@ -8,7 +8,7 @@ import type { DiffSource } from './diffSource'
 import type { DiffSourceReading, DiffViewerSource } from './diffViewerSource'
 import { useGitDiffSource, type GitDiffSourceInput } from './gitDiffSource'
 import { usePairedDiffSource } from './pairedDiffSource'
-import type { TurnCheckpointReader } from './turnScopes'
+import { turnTime, type TurnCheckpointReader } from './turnScopes'
 
 // This computer's checkout and a paired machine's chat, as the two diff
 // sources that the viewer's hosts open. Each gives the same files that the
@@ -283,11 +283,11 @@ test('a paired chat lists the same step’s files, read from its machine, and of
   expect(source!.failure).toBe('mac-mini cannot be reached.')
 })
 
-// A chat whose agent changed files in turns 1 and 3, as its checkpoints say.
-// Their places in the event log are 4 and 12.
+// A chat whose agent changed files in two turns, as its checkpoints say. The
+// person's messages are events 4 and 12 in its log.
 const TURNS = [
-  { turnSeq: 4, number: 1, at: Date.UTC(2026, 11, 20, 9, 0) },
-  { turnSeq: 12, number: 3, at: Date.UTC(2026, 11, 20, 9, 30) },
+  { turnSeq: 4, at: Date.UTC(2026, 11, 20, 9, 0) },
+  { turnSeq: 12, at: Date.UTC(2026, 11, 20, 9, 30) },
 ]
 function turnReader(): TurnCheckpointReader & { reads: string[] } {
   const reads: string[] = []
@@ -350,16 +350,23 @@ test('a chat’s diff offers its turns beside the branch, and the turn card open
   expect(source!.scopes?.selected).toBe('turn:12')
   expect(source!.scopes?.initial).toBe('turn:12')
   const flyout = source!.scopes!.groups[1]!.items[0]!
-  expect('kind' in flyout && flyout.scopes.map((scope) => scope.label)).toEqual(['Turn 3', 'Turn 1'])
+  // Each turn by when it started, newest first.
+  expect('kind' in flyout && flyout.scopes.map((scope) => scope.label)).toEqual([
+    turnTime(TURNS[1]!.at),
+    turnTime(TURNS[0]!.at),
+  ])
   expect(source!.files.map((file) => file.relativePath)).toEqual(['notes.md'])
-  expect(source!.sides(source!.files[0]!)).toEqual({ base: 'New file', current: 'After turn 3' })
+  expect(source!.sides(source!.files[0]!)).toEqual({
+    base: 'New file',
+    current: `After the turn at ${turnTime(TURNS[1]!.at)}`,
+  })
   expect(await source!.read(source!.files[0]!)).toEqual({ state: 'ready', original: '', modified: 'turn three\n' })
 
   // The whole conversation runs from before its first turn to after its last.
   await act(async () => source!.scopes!.select('conversation'))
   await settle()
   expect(source!.files.map((file) => file.relativePath)).toEqual(['notes.md', 'src/a.ts'])
-  expect(source!.sides(source!.files[1]!)).toEqual({ base: 'Before turn 1', current: 'After turn 3' })
+  expect(source!.sides(source!.files[1]!)).toEqual({ base: 'Before the first turn', current: 'After the latest turn' })
   expect(await source!.read(source!.files[1]!)).toEqual({ state: 'ready', original: 'before\n', modified: 'after\n' })
   expect(reader.reads).toContain('conversation:src/a.ts')
 

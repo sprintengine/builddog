@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { ConversationCheckpointFile, ConversationTurnCheckpoint } from '../../../../shared/conversation-runtime'
 import type { DiffTurnSelection } from '../../../../shared/workspace'
-import { turnItemsFrom, turnSpanOf, type TurnCheckpointReader, type TurnDiffItem, type TurnSpan } from './turnScopes'
+import { turnItemsFrom, turnSpanKeyOf, turnSpanOf, type TurnCheckpointReader, type TurnDiffItem } from './turnScopes'
 
 export type TurnScopesState = {
   /** The chat's turns that changed files, oldest first. None for a chat without checkpoints. */
@@ -54,7 +54,7 @@ export function useTurnScopes(
 
   const turns = listing?.turns ?? NO_TURNS
   const span = useMemo(() => (selection ? turnSpanOf(selection, turns) : null), [selection, turns])
-  const spanKey = spanKeyOf(span)
+  const spanKey = turnSpanKeyOf(span)
 
   // One turn's files never change once the turn is over, so they are read
   // again only when another turn is chosen. A turn that is named is read
@@ -85,9 +85,4 @@ export function useTurnScopes(
 
   const loading = selection !== null && (listing === null || (span?.kind === 'turn' && turnFiles?.key !== spanKey))
   return { turns, gone: listing !== null && selection !== null && span === null, files, loading }
-}
-
-function spanKeyOf(span: TurnSpan | null): string {
-  if (!span) return ''
-  return span.kind === 'turn' ? `turn:${span.turnSeq}` : `conversation:${span.first}-${span.last}`
 }

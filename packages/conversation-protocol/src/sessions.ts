@@ -275,11 +275,10 @@ export type ConversationTurnDiffResult =
   | { ok: false; message: string }
 /**
  * A finished turn that changed files, and when it started (milliseconds since
- * 1970). `turnSeq` is its place in the conversation's event log, which counts
- * every event, so `number` says which turn it is to a person: 1 for the first
- * turn that the app took snapshots around, whether or not that turn changed files.
+ * 1970). `turnSeq` is the place of the person's message in the conversation's
+ * event log, which counts every event, so it is not the turn's number.
  */
-export type ConversationTurnCheckpoint = { turnSeq: number; number: number; at: number }
+export type ConversationTurnCheckpoint = { turnSeq: number; at: number }
 /**
  * The whole conversation's changes: from before its first turn that changed
  * files to after its last one, limited to the files that its turns changed.

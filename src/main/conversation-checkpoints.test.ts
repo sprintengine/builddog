@@ -245,13 +245,9 @@ test('the conversation diff spans its turns that changed files, and only the fil
 
     const whole = await checkpoints.getConversationDiff({ key: f.key })
     assert.ok(whole.ok)
-    // Numbered as a person counts the turns, whatever their place in the event log.
     assert.deepEqual(
-      whole.turns.map((turn) => [turn.turnSeq, turn.number]),
-      [
-        [5, 1],
-        [20, 3],
-      ],
+      whole.turns.map((turn) => turn.turnSeq),
+      [5, 20],
     )
     assert.ok(whole.turns.every((turn) => turn.at > 0))
     assert.deepEqual(whole.diff.files.map((file) => [file.path, file.status]).sort(), [

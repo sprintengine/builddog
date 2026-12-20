@@ -39,13 +39,11 @@ export function turnSelectionOfScope(id: string): DiffTurnSelection | null {
 }
 
 /**
- * What a turn scope reads once the turns are known: one turn, or the
- * conversation from its first turn to its last. The turns are named by their
- * place in the event log, and numbered as a person counts them.
+ * What a turn scope reads once the turns are known: one turn, with when it
+ * started, or the conversation from its first turn to its last.
  */
 export type TurnSpan =
-  | { kind: 'turn'; turnSeq: number; number: number }
-  | { kind: 'conversation'; first: number; last: number; numbers: [number, number] }
+  { kind: 'turn'; turnSeq: number; at: number } | { kind: 'conversation'; first: number; last: number }
 
 /** The span that a turn scope reads, or null when the chat has no such turn that changed files. */
 export function turnSpanOf(
@@ -60,9 +58,15 @@ export function turnSpanOf(
       : selection.kind === 'latest-turn'
         ? last
         : undefined
-  if (turn) return { kind: 'turn', turnSeq: turn.turnSeq, number: turn.number }
+  if (turn) return { kind: 'turn', turnSeq: turn.turnSeq, at: turn.at }
   if (selection.kind !== 'conversation' || !first || !last) return null
-  return { kind: 'conversation', first: first.turnSeq, last: last.turnSeq, numbers: [first.number, last.number] }
+  return { kind: 'conversation', first: first.turnSeq, last: last.turnSeq }
+}
+
+/** What a span reads, as a string: two spans with the same key read the same snapshots. */
+export function turnSpanKeyOf(span: TurnSpan | null): string {
+  if (!span) return ''
+  return span.kind === 'turn' ? `turn:${span.turnSeq}` : `conversation:${span.first}-${span.last}`
 }
 
 /** A file of a turn scope: its path in the checkout, and the span that it is read from. */
@@ -101,10 +105,20 @@ export function turnItemsFrom(
 /** The names over a turn scope's two sides: before and after the turns, or a new or deleted file. */
 export function turnSideNames(item: TurnDiffItem): { base: string; current: string } {
   const words = copy.auxWindows.turnScopes
-  const [from, to] = item.span.kind === 'turn' ? [item.span.number, item.span.number] : item.span.numbers
+  const time = item.span.kind === 'turn' ? turnTime(item.span.at) : null
   return {
-    base: item.status === 'new' ? copy.auxWindows.diffToolbarModel.newFile : words.beforeTurn(from),
-    current: item.status === 'deleted' ? copy.auxWindows.diffToolbarModel.deleted : words.afterTurn(to),
+    base:
+      item.status === 'new'
+        ? copy.auxWindows.diffToolbarModel.newFile
+        : time
+          ? words.beforeTurnAt(time)
+          : words.beforeFirstTurn,
+    current:
+      item.status === 'deleted'
+        ? copy.auxWindows.diffToolbarModel.deleted
+        : time
+          ? words.afterTurnAt(time)
+          : words.afterLatestTurn,
   }
 }
 
@@ -123,12 +137,19 @@ export async function readTurnSides(reader: TurnCheckpointReader, item: TurnDiff
   }
 }
 
-/** When a turn started, as its row in the filter says it: the time of day, and the date on another day. */
-export function turnTime(at: number, now = Date.now()): string {
+/**
+ * When a turn started, as the filter says it: the time of day, and the date on
+ * another day. With `seconds`, to the second, for turns that started in the
+ * same minute.
+ */
+export function turnTime(at: number, { now = Date.now(), seconds = false } = {}): string {
   const sameDay = new Date(at).toDateString() === new Date(now).toDateString()
-  return sameDay
-    ? formatTimeOfDay(at)
-    : formatTimeOfDay(at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return formatTimeOfDay(at, {
+    ...(sameDay ? {} : { month: 'short', day: 'numeric' }),
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(seconds ? { second: '2-digit' } : {}),
+  })
 }
 
 /**
@@ -143,6 +164,8 @@ export function turnScopeRows(turns: readonly ConversationTurnCheckpoint[]): {
   const latest = turns.at(-1)
   if (!latest) return null
   const words = copy.auxWindows.turnScopes
+  const minutes = turns.map((turn) => turnTime(turn.at))
+  const seconds = new Set(minutes).size < minutes.length
   return {
     plain: [
       { id: 'conversation', label: words.thisConversation },
@@ -152,11 +175,9 @@ export function turnScopeRows(turns: readonly ConversationTurnCheckpoint[]): {
       kind: 'flyout',
       id: 'turns',
       label: words.turn,
-      scopes: [...turns].reverse().map((turn) => ({
-        id: `turn:${turn.turnSeq}`,
-        label: words.turnNumber(turn.number),
-        hint: turnTime(turn.at),
-      })),
+      scopes: [...turns]
+        .reverse()
+        .map((turn) => ({ id: `turn:${turn.turnSeq}`, label: turnTime(turn.at, { seconds }) })),
     },
   }
 }

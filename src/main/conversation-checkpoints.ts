@@ -25,7 +25,9 @@ const TURN_PATHS_KEPT = 2_000
 
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
-const PREFIX = 'refs/builddog/checkpoints/'
+/** Where every chat's turn snapshots are kept in a repository, one folder of refs for each chat. */
+export const CHECKPOINT_REFS_PREFIX = 'refs/builddog/checkpoints/'
+const PREFIX = CHECKPOINT_REFS_PREFIX
 // Where checkpoints were kept before the app was renamed BuildDog. A turn from
 // then is looked up under PREFIX like any other, so its refs are moved there
 // the first time a repository is used (`adoptRenamedRefs`). Without the move,
@@ -249,10 +251,10 @@ export class ConversationCheckpoints {
       const root = await this.repository(input.key.workspaceRoot)
       const turns: ConversationTurnCheckpoint[] = []
       const paths = new Set<string>()
-      for (const [index, turn] of (await this.finishedTurns(root, input.key)).entries()) {
+      for (const turn of await this.finishedTurns(root, input.key)) {
         const changed = await this.changedPaths(root, turn)
         if (changed.length === 0) continue
-        turns.push({ turnSeq: turn.turnSeq, number: index + 1, at: turn.at })
+        turns.push({ turnSeq: turn.turnSeq, at: turn.at })
         for (const path of changed) paths.add(path)
       }
       const first = turns[0]

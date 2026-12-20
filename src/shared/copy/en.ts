@@ -102,11 +102,13 @@ export const en = {
       thisConversation: 'This conversation',
       latestTurn: 'Latest turn',
       turn: 'Turn',
-      turnNumber: (turnSeq: number) => `Turn ${turnSeq}`,
-      beforeTurn: (turnSeq: number) => `Before turn ${turnSeq}`,
-      afterTurn: (turnSeq: number) => `After turn ${turnSeq}`,
+      beforeTurnAt: (time: string) => `Before the turn at ${time}`,
+      afterTurnAt: (time: string) => `After the turn at ${time}`,
+      beforeFirstTurn: 'Before the first turn',
+      afterLatestTurn: 'After the latest turn',
       turns: 'Turns',
       turnsAndCommits: 'Turns and commits',
+      chatIsInAnotherRepository: 'This chat works in another repository.',
     },
     // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
     setupCompareWindow: {
