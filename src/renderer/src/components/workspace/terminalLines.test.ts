@@ -16,6 +16,7 @@ import {
   lineDiffOf,
   lineOfRemoteRow,
   sessionCheckoutPath,
+  shellLinesThere,
   terminalLinesOf,
   type TerminalLinesWorkspace,
 } from './terminalLines'
@@ -771,6 +772,38 @@ test('terminalLines', async () => {
     assert.deepEqual(byKey.get('s2'), [], 'a snapshot with no answer draws what an empty one draws')
     assert.deepEqual(byKey.get('s3'), [], 'a plain shell has no conversation to have opened one')
     assert.deepEqual(byKey.get('pane-1'), [], 'a mesh pane’s checkout is another machine’s')
+  }
+
+  // A paired desktop's chat: its own server lists the shells it runs for the
+  // chat's id there. The live ones are lines, drawn as a local chat's shells
+  // are, with no path on that machine's disk to hover.
+  {
+    const lines = shellLinesThere(
+      [
+        session({
+          sessionId: 'terminal-a',
+          kind: 'terminal',
+          agentId: undefined,
+          terminalId: 'a',
+          workspaceId: 'chat-there',
+          cwd: '/Users/dev/repo',
+        }),
+        session({
+          sessionId: 'terminal-b',
+          kind: 'terminal',
+          terminalId: 'b',
+          workspaceId: 'chat-there',
+          processAlive: false,
+        }),
+        session({ sessionId: 'terminal-c', kind: 'terminal', terminalId: 'c', workspaceId: 'another-chat' }),
+        session({ sessionId: 'agent-d', kind: 'agent', workspaceId: 'chat-there' }),
+      ],
+      'chat-there',
+    )
+    assert.deepEqual(
+      lines.map((line) => [line.key, line.kind, line.cwd]),
+      [['terminal-a', 'shell', null]],
+    )
   }
 
   console.log('terminalLines: ok')

@@ -1,5 +1,6 @@
 import type { TerminalSessionSnapshot, TerminalSessionsDelta } from '../../../shared/electron-api'
-import { listTerminals, onTerminalSessionsDelta } from '../studio/terminals'
+import type { EnvironmentTarget } from '../studio/environmentStudio'
+import { listTerminals, onTerminalSessionsDelta, terminalsOn } from '../studio/terminals'
 
 /** The terminals' list and its stream, as the window's Studio connection serves them (`studio/terminals.ts`). */
 export type TerminalSessionsApi = {
@@ -441,7 +442,30 @@ export function createTerminalSessionsStore(apiProvider: () => TerminalSessionsA
   }
 }
 
+export type TerminalSessionsStore = ReturnType<typeof createTerminalSessionsStore>
+
 const terminalSessionsStore = createTerminalSessionsStore()
+// Every other environment's list, by route, made on the first ask.
+const storesElsewhere = new Map<string, TerminalSessionsStore>()
+
+/**
+ * The terminals' list of the Studio that a target names: another
+ * environment's, such as a paired desktop's, as its own server runs and lists
+ * them; the window's own for null. Each connects on its first subscriber and
+ * lets go when the last one leaves, as the window's does.
+ */
+export function terminalSessionsStoreOn(target: EnvironmentTarget | null): TerminalSessionsStore {
+  if (!target) return terminalSessionsStore
+  let store = storesElsewhere.get(target.route)
+  if (!store) {
+    store = createTerminalSessionsStore(() => {
+      const terminals = terminalsOn(target)
+      return { list: terminals.listTerminals, onDelta: terminals.onTerminalSessionsDelta }
+    })
+    storesElsewhere.set(target.route, store)
+  }
+  return store
+}
 
 export const getLiveTerminalSessionsSnapshot = terminalSessionsStore.getLiveSnapshot
 export const getTerminalSessionsSnapshot = terminalSessionsStore.getSemanticSnapshot

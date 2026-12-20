@@ -6,6 +6,7 @@ import {
   environmentStudioAvailable,
   pairedConnectionOf,
   WINDOW_STUDIO_ROUTE,
+  type EnvironmentTarget,
 } from '../../studio/environmentStudio'
 import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
@@ -25,10 +26,10 @@ import {
   conversationsWithTabs,
   workspaceIsWorking,
 } from './sidebar/conversationLines'
-import { isLiveTerminal, useTerminalSessions } from '../../hooks/useTerminalSessions'
+import { isLiveTerminal, useTerminalSessions, useTerminalSessionsOn } from '../../hooks/useTerminalSessions'
 import { groupConversationSessionsByWorkspace } from '../../hooks/conversationSessionsStore'
 import { summariesEqual, useSidebarGitSummaries } from './useSidebarGitSummaries'
-import { checkoutPathsOf, lineOfRemoteRow, terminalLinesOf } from './terminalLines'
+import { checkoutPathsOf, lineOfRemoteRow, shellLinesThere, terminalLinesOf } from './terminalLines'
 import { suspendSnoozedWorkspaceTerminals, terminateSettledWorkspaceTerminals } from './workspaceTerminalTermination'
 import { ConversationPeekPopover } from './ConversationPeekPopover'
 import { hostPlatform } from '../../clientCapabilities'
@@ -177,6 +178,7 @@ import type { EnvironmentEntry } from '../../../../shared/environments'
 import { chatAddressIn, chatAddressOn } from '../panels/agentChat/chatMemoryKeys'
 import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
+import { paneReachOf } from '../panels/agentChat/paneChat'
 import {
   remoteScheduleActionWords,
   useRemoteScheduledAgents,
@@ -1450,6 +1452,21 @@ function WorkspaceSidebar({
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
   )
+  // The shells that each machine runs for its chats here, as its own server
+  // lists them, which a chat's row draws as a local chat's row draws its own:
+  // every machine whose server runs its chats' terminals and whose list is
+  // read now.
+  const shellTargets = useMemo(() => {
+    const byRoute = new Map<string, EnvironmentTarget>()
+    for (const conversation of environmentRows) {
+      if (conversation.lastKnown) continue
+      const environment = { route: conversation.route, name: conversation.machineName }
+      const server = paneReachOf({ environment, chatId: conversation.workspaceId }).terminal?.server
+      if (server && !byRoute.has(server.target.route)) byRoute.set(server.target.route, server.target)
+    }
+    return [...byRoute.values()]
+  }, [environmentRows])
+  const shellSessionsByRoute = useTerminalSessionsOn(shellTargets)
   // The Auto compact switch each other machine's chat open here reads over
   // there, by the layer it is open in, for the tab and the chat view, which
   // read no machine's list of their own. A settled chat still open keeps its
@@ -3097,7 +3114,13 @@ function WorkspaceSidebar({
         : active
           ? activeRowClass(conversation)
           : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
-    const lines = conversation.agents.map(lineOfRemoteRow)
+    // Its agents, then the shells that its machine runs for it.
+    const lines = [
+      ...conversation.agents.map(lineOfRemoteRow),
+      ...(conversation.lastKnown
+        ? []
+        : shellLinesThere(shellSessionsByRoute.get(conversation.route) ?? [], conversation.workspaceId)),
+    ]
     const machine: RowMachine = { ref: conversation.machine, name: conversation.machineName }
     // The lines the person's layout draws, as a local row works them out
     // (`WorkspaceRow`). This chat is always on another machine, so its mark
