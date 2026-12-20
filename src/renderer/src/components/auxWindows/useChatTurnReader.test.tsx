@@ -90,6 +90,14 @@ test('a plain Diff tab finds the workspace’s chat, and offers it when its fold
   expect(asked).toEqual([])
 })
 
+test('a Diff tab opened from the pane’s menu in a subfolder workspace offers the chat’s turns', async () => {
+  // The tab reads the workspace's own folder, a subfolder of the repository, as the chat does.
+  const subfolder = `${ROOT}/packages/web`
+  const read = await readerFor({ folderPath: subfolder, agents: { 'chat-a': chat('chat-a') } }, subfolder, null)
+  expect((await read!.conversation()).ok).toBe(true)
+  expect(asked).toEqual([{ agentId: 'chat-a', workspaceRoot: subfolder }])
+})
+
 test('the workspace’s chat is its one conversation, or with several the one that last worked there', () => {
   const one = { 'chat-1': chat('chat-1'), terminal: defaultAgent('terminal') }
   expect(turnChatOf({ folderPath: ROOT, agents: one, lastActiveAgentId: 'terminal' })).toEqual({

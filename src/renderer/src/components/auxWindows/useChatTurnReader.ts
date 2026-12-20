@@ -17,9 +17,10 @@ export type TurnChat = { agentId: string; workspaceRoot: string }
  *
  * A turn's changes card names its chat (`named`), and that chat is read as it
  * is. A plain Diff tab names none, so the diff looks for the workspace's chat
- * itself (`turnChatOf`). That chat is offered only when the git top level of
- * its folder is the repository that the diff reads. Its turns would otherwise
- * name files that are not there. Until that is known, its reads wait, and a
+ * itself (`turnChatOf`). That chat is offered only when its folder and the
+ * diff's folder have the same git top level. The diff's folder is the
+ * workspace's own for a Diff tab opened from the pane's menu, which may be a
+ * subfolder. The chat's turns would otherwise name files that are not there. Until that is known, its reads wait, and a
  * chat in another repository answers that it has no turns.
  */
 export function useChatTurnReader(
@@ -41,11 +42,11 @@ export function useChatTurnReader(
     const [workspaceRoot, agentId, isNamed] = JSON.parse(chat) as [string, string, boolean]
     const key = { workspaceRoot, workspaceId, agentId }
     const transport = conversationTransportOfKey(key)
+    const { files } = transport.services
     const inRepository = isNamed
       ? Promise.resolve(true)
-      : transport.services.files
-          .repoRoot(workspaceRoot)
-          .then((top) => top === repoRoot)
+      : Promise.all([files.repoRoot(workspaceRoot), files.repoRoot(repoRoot)])
+          .then(([chatTop, diffTop]) => chatTop !== null && chatTop === diffTop)
           .catch(() => false)
     const refused = { ok: false as const, message: copy.auxWindows.turnScopes.chatIsInAnotherRepository }
     return {
