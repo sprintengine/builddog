@@ -54,9 +54,9 @@ import type { ConversationBackend } from './conversation-backend'
 // server's process: Electron main in process, the desktop's server out of
 // process, a standalone server under plain Node.
 //
-// A process that cannot load the native pty module (a WSL or SSH machine's
-// server tree, which carries no native code) builds none of it, and its server
-// does not advertise `terminals`.
+// A process that cannot load the native pty module (a WSL distribution's
+// server tree, or an SSH machine's that has no build of it) builds none of
+// it, and its server does not advertise `terminals`.
 //
 // What the desktop adds to a launch (its plugin copy, MCP sync, skills, the
 // hook install) comes in as `host.launchPreparation`, which the shell bridge

@@ -23,6 +23,8 @@ import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 // running: stopping its container would lose what it asked. So does a
 // message kept to send later, or a resume set for when a usage limit resets:
 // the server in the container holds them, and stopping it would drop them.
+// So does a shell open in one of the chat's terminals, since stopping the
+// container would end what runs in it.
 //
 // A chat can be deleted through its container's own server, from a paired
 // desktop or the phone, which leaves the container behind. When that server
@@ -98,7 +100,10 @@ export type ChatContainerRestDeps = {
         method: 'conversation.list',
         params: Record<string, never>,
       ): Promise<{ conversations: Listed['conversations'] }>
-      request(method: 'environment.work', params: Record<string, never>): Promise<{ messages: number; resumes: number }>
+      request(
+        method: 'environment.work',
+        params: Record<string, never>,
+      ): Promise<{ messages: number; resumes: number; terminals: number }>
     }
   } | null
   /** Hear each connection made: the container counts as just used from then. */
@@ -138,7 +143,7 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       workspaces: workspaces.workspaces,
       conversations: conversations.conversations,
     })
-    const pending = work.messages > 0 || work.resumes > 0
+    const pending = work.messages > 0 || work.resumes > 0 || work.terminals > 0
     const chat = listed && pending ? { ...listed, working: true } : listed
     const decision = restDecision(chat, upSince.get(saved.id)!, now(), timing)
     if (decision === 'keep') return

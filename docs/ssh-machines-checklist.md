@@ -77,7 +77,23 @@ examples call it `build-box`, with a user `dev`.
    http://localhost:5173/` answers `407`. Close the tab: the port is gone a few
    seconds later.
 
-## 4. A Windows desktop (no automated coverage yet)
+## 4. Terminals
+
+1. In a chat on build-box, open the pane's Terminal.
+   Expect: a shell on build-box, in the chat's folder there (`pwd`, `hostname`).
+   Type `echo $((6*7))`: it prints 42. Resize the pane: `tput cols` follows it.
+2. Press Cmd+J from the composer, then again from the terminal.
+   Expect: the terminal takes the keyboard, then the composer has it back.
+3. Switch to another chat for a minute while the terminal runs `ping -i 1 localhost`, then come back.
+   Expect: the chat's row shows its shell meanwhile, and the terminal catches up at once, with no line missing.
+4. On build-box: `ls ~/.local/share/builddog/server-*/node_modules/node-pty/prebuilds/`.
+   Expect: one folder, the machine's own (`linux-x64`, `linux-arm64`, `darwin-x64` or `darwin-arm64`).
+5. A Linux machine with a glibc older than 2.34 (Debian 11, Ubuntu 20.04).
+   Expect: it connects and its chats run. Settings › Machines › build-box says "Terminals can't open on build-box:
+   its glibc is 2.31, and they need 2.34 or later." Its Terminal says that the server's terminal module did not
+   load.
+
+## 5. A Windows desktop (no automated coverage yet)
 
 1. `where ssh` lists `C:\Windows\System32\OpenSSH\ssh.exe` first; Settings ›
    Machines › build-box › More › Diagnostics names that one, even with Git for
@@ -87,14 +103,16 @@ examples call it `build-box`, with a user `dev`.
 3. A key with a passphrase, with the Windows `ssh-agent` service off (the
    default): the passphrase dialog appears.
 
-## 5. A macOS machine
+## 6. A macOS machine
 
 1. Add a Mac you can SSH into. Expect: "Connected", and Settings notes that a
    CLI keeping its sign-in in the keychain cannot read it over SSH.
 2. On that Mac: `ps -axo command | grep server.cjs` shows the server running
    from `~/.local/share/builddog/server-<version>/`.
+3. Open a chat's Terminal there. Expect: a shell on that Mac. The terminal
+   module's helper runs from `server-<version>/node_modules/node-pty/`.
 
-## 6. Upgrades and other versions
+## 7. Upgrades and other versions
 
 1. With a server of this version running, connect from a newer build.
    Expect: "Updating the BuildDog server on build-box from X to Y…", then

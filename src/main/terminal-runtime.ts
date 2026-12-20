@@ -147,8 +147,8 @@ import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sy
 
 // The native pty module, loaded the first time a terminal starts rather than
 // when this file is: the Studio server runs this runtime in every process it
-// is composed in, and a server tree without the module (a WSL or SSH
-// machine's, which carries no native code) must still start. Whether it
+// is composed in, and a server tree without the module (a WSL distribution's,
+// or an SSH machine's that has no build of it) must still start. Whether it
 // loads at all is asked once, by `ptyAvailable`, before a server says it
 // serves terminals.
 let ptyModule: typeof Pty | null = null

@@ -4,10 +4,18 @@ import type { StudioCore } from './studio-core'
 
 // The work a Studio server does on its own, with no client and no chat
 // working: schedules with a run to come, pull request watches, messages kept
-// to send later, resumes after a usage limit. A server that stops ends it.
+// to send later, resumes after a usage limit, and shells open in its
+// terminals. A server that stops ends it.
+//
+// A shell counts while it is open, whether or not a command runs in it: the
+// terminal runtime cannot tell a shell at its prompt from one running a quiet
+// command (a sleep, a wait on input), so closing the terminal is what lets the
+// server stop.
 //
 // What a detached server's idle rule counts as work (bootstrap/headless.ts),
-// so an SSH machine's server is not stopped under its schedules; and what the
+// so an SSH machine's server is not stopped under its schedules or its
+// shells; what a chat's container counts before it is stopped
+// (main/environments/container/chat-container-rest.ts); and what the
 // desktop's quit question names (app-lifecycle.ts), so stopping them is never
 // silent.
 
@@ -16,7 +24,7 @@ export type BackgroundWork = Omit<StudioEnvironmentWork, 'working'>
 
 type BackgroundWorkCore = Pick<
   StudioCore,
-  'scheduledAgents' | 'pullRequests' | 'scheduledMessages' | 'usageLimitResumes'
+  'scheduledAgents' | 'pullRequests' | 'scheduledMessages' | 'usageLimitResumes' | 'agentTerminals'
 >
 
 export function backgroundWorkOf(core: BackgroundWorkCore): BackgroundWork {
@@ -33,11 +41,16 @@ export function backgroundWorkOf(core: BackgroundWorkCore): BackgroundWork {
   })
   const messages = core.scheduledMessages.state().messages.filter((message) => !message.failure).length
   const resumes = core.usageLimitResumes.state().notices.filter((notice) => notice.resumeAt !== null).length
-  return { schedules, watches, messages, resumes }
+  const terminals = (core.agentTerminals?.list() ?? []).filter(
+    (session) => session.kind === 'terminal' && session.processAlive,
+  ).length
+  return { schedules, watches, messages, resumes, terminals }
 }
 
 export function hasBackgroundWork(work: BackgroundWork): boolean {
-  return work.schedules.length > 0 || work.watches.length > 0 || work.messages > 0 || work.resumes > 0
+  return (
+    work.schedules.length > 0 || work.watches.length > 0 || work.messages > 0 || work.resumes > 0 || work.terminals > 0
+  )
 }
 
 /** A background work summary as another process sends it (`environment.work`); null when it is not one. */
@@ -62,6 +75,7 @@ export function parseBackgroundWork(value: unknown): BackgroundWork | null {
     ),
     messages: count(raw.messages),
     resumes: count(raw.resumes),
+    terminals: count(raw.terminals),
   }
 }
 

@@ -125,7 +125,8 @@ async function contextFor({ app, dir, image, version }, arch) {
   const node = await app.ensureNodeBinary(target, { cacheDir, subject: 'the published image' })
   const archive = await app.buildInstallArchive({
     node: node.binary,
-    server: { dir, version },
+    // With the terminal module for its processor, as the app sends it.
+    server: { dir, version, target },
     extra: app.imageContextFiles(image, node.digest),
   })
   return archive.tarGz
