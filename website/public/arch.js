@@ -1,4 +1,4 @@
-// The architecture section, "BuildDog architecture": one clock drives a
+// The architecture section, "How it works": one clock drives a
 // 2.5D drawing in SVG, in five beats. The server and its agents come first,
 // then containers, then pairing, then the seat (where you sit), and
 // extensions are the finale. BuildDog says what each beat shows in a white
@@ -336,15 +336,21 @@
       <path class="cursor" d="M0 0 L0 13 L3.6 9.6 L6.2 15 L8.4 14 L5.8 8.8 L10.4 8.8 Z" fill="#190d08" stroke="#fff" stroke-width="1.1" transform="scale(${clamp(w / 200, 0.55, 1.1)})"/>`
   }
 
-  // The extensions' screens. Each slides in from the right as a panel beside
-  // the chat, or over the whole screen on the phone. Its header carries a
+  // The extensions' screens. Each slides in from the right and fills the
+  // screen, as an extension opens full screen in the app: beside the rail on
+  // a desktop client, and over the whole screen on the phone. Its header carries a
   // lavender piece, the extension's mark. The part with the class "nw" is what
   // an agent adds when it calls the extension's tool.
   function extFrame(w, h, body) {
-    const full = w < 100, pw = full ? w : w * 0.5, x = w - pw, top = full ? 16 : 0, u = pw / 100, H = (h - top) / u
+    // The content is drawn 100 units wide and needs about 88 units of height.
+    // It is scaled to fit both ways and centred, while the ground and the
+    // header run the full width of the screen beside the rail.
+    const full = w < 100, x = full ? 0 : Math.max(11, w * 0.06), pw = w - x, top = full ? 16 : 0
+    const u = Math.min(pw / 100, (h - top) / 88), cx = x + (pw - 100 * u) / 2, H = (h - top) / u
     return `<rect x="${x}" y="${top}" width="${pw}" height="${h - top}" fill="#f7f3ea"/><rect x="${x}" y="${top}" width="1.2" height="${h - top}" fill="#b18af8"/>
-      <g transform="translate(${x} ${top}) scale(${u})">${body(H)}
-        <rect width="100" height="14" fill="#ece5d6"/>
+      <g transform="translate(${cx} ${top}) scale(${u})">${body(H)}</g>
+      <rect x="${x}" y="${top}" width="${pw}" height="${14 * u}" fill="#ece5d6"/>
+      <g transform="translate(${x} ${top}) scale(${u})">
         <g transform="translate(8 7) scale(.55)"><path d="M-6 -6 h4 a2.5 2.5 0 0 1 5 0 h3 v4 a2.5 2.5 0 0 1 0 5 v3 h-12 z" fill="url(#ar-gLav)"/></g>
         <rect x="15" y="5.8" width="30" height="2.6" rx="1.3" fill="#190d08" opacity=".55"/></g>`
   }
@@ -683,31 +689,28 @@
   const span = (text) => 0.45 + 2.5 + 0.25 * Math.max(0, text.split(/\s+/).length - 10) + 0.35
   const BEATS = [
     { f: beat1, dur: 19.4, lines: [
-      [0.8, 'BuildDog has a client and server architecture.', 'c0'],
-      [4.4, 'Agents and their state live on the server.', 'c0'],
-      [8.0, 'Each agent runs on the server through its own agent SDK, or through ACP.', 'c0'],
-      [13.0, 'There is a desktop app, a browser client and a mobile app.', 'browser'],
+      [0.8, 'Each machine that you own runs a BuildDog server, and your agents work there.', 'c0'],
+      [8.0, 'Claude Code, Codex and other agents run side by side.', 'c0'],
+      [13.0, 'Use them from the desktop app, a browser tab or your phone.', 'browser'],
     ] },
     { f: beatC, dur: 11.2, lines: [
-      [2.9, 'Each container gets its own server, and its agents work inside it.', 'ctrA'],
-      [7.2, 'Control all of your servers and containers from any device.', 'phone'],
+      [2.9, 'A container gets a server of its own, so its agents work inside it.', 'ctrA'],
+      [7.2, 'Reach every machine and container from any device.', 'phone'],
     ] },
     { f: beat2, dur: 14.0, lines: [
-      [1.0, 'When you pair a machine, it learns about all of the other servers on your network.', 'laptop'],
-      [6.1, 'Each client connects straight to each server.', 'rack'],
-      [9.7, 'Clients connect to the server over SSH or on your Tailscale network.', 'laptop'],
+      [1.0, 'Pair a device once, and it finds every other machine that you own.', 'laptop'],
+      [6.1, 'It talks to each machine directly, with nothing in between.', 'rack'],
+      [9.7, 'It connects on your Tailscale network or over SSH.', 'laptop'],
     ] },
     { f: beat3, dur: 14.8, lines: [
-      [1.0, 'Whichever client you are using is kept in sync with the extension state on the server.', 'c0'],
-      [6.2, 'Clients and servers hold a persistent WebSocket connection.', 'browser'],
-      [9.8, 'That lets agents act on your client through the BuildDog MCP.', 'laptop'],
+      [1.0, 'Whichever device you are on stays in sync as the work happens.', 'c0'],
+      [9.8, 'An agent can show you things, and act, on the device where you sit.', 'laptop'],
     ] },
     { f: beat4, dur: 23.8, lines: [
-      [0.5, 'The server runs your agents and the server side of each extension.', 'c0'],
-      [4.6, 'An extension plugs into the BuildDog MCP on the server, and its screen appears on every client.', 'c0'],
-      [10.0, 'When an agent calls an extension’s tool, every client shows the change.', 'browser'],
-      [14.2, 'Extension panels are described by the server and drawn by every client with our A2UI component library.', 'browser'],
-      [19.6, 'Every client is updated and matches, whatever the device.', 'phone'],
+      [0.5, 'Extensions shape BuildDog to the way that you work.', 'c0'],
+      [4.6, 'An extension plugs into the server, and it opens full screen on every device.', 'c0'],
+      [10.0, 'When an agent uses an extension, every device shows the change.', 'browser'],
+      [14.2, 'An extension can send its screen as data, and every device draws it with BuildDog’s own components.', 'browser'],
     ] },
   ]
   // The bubble that is up at time t of a beat, if any, and how far it is in.
@@ -1137,7 +1140,7 @@
       p.g.style.display = ''
       p.g.setAttribute('opacity', clamp(s.o).toFixed(3))
       if (EXTS.includes(type)) {
-        p.g.setAttribute('transform', `translate(${f1(p.w * (p.w < 100 ? 1 : 0.5) * (1 - s.k))} 0)`)
+        p.g.setAttribute('transform', `translate(${f1(p.w * (1 - s.k))} 0)`)
         if (p.nw) { const [cx, cy] = p.nc, k = Math.max(0.001, back(clamp(s.n))); p.nw.setAttribute('opacity', clamp(s.n * 3).toFixed(3)); p.nw.setAttribute('transform', `translate(${cx} ${cy}) scale(${k.toFixed(3)}) translate(${-cx} ${-cy})`) }
       }
       else if (type === 'rail') p.rows.forEach((r, i) => r.setAttribute('opacity', clamp(s.n - i).toFixed(3)))
@@ -1174,7 +1177,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const BLEND = 1.15
   let beat = 0, t = 0, T = 0, from = null, last = null, paused = false, seen = false, mode = null, lastS = null, raf = 0
-  let still = false
+  let still = false, held = false
   let plan = null // where the bubble that is up sits, chosen once per bubble
 
   for (const B of BEATS) for (const [, text] of B.lines) { const li = document.createElement('li'); li.textContent = text; linesEl.appendChild(li) }
@@ -1186,7 +1189,19 @@
     dotsEl.appendChild(btn)
     return btn.querySelector('b')
   })
-  function go(i) { from = lastS; beat = i; t = 0; plan = null; frame(0); wake() }
+  // The pause button, beside the dots, for anyone who cannot rest a mouse on
+  // the drawing: a phone, a keyboard or a screen reader.
+  const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1"/><rect x="9.4" y="3" width="2.6" height="10" rx="1"/></svg>'
+  const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z"/></svg>'
+  const hold = document.createElement('button')
+  hold.type = 'button'; hold.className = 'ar-hold'
+  const drawHold = () => { hold.innerHTML = held ? PLAY : PAUSE; hold.setAttribute('aria-label', held ? 'Play' : 'Pause') }
+  hold.addEventListener('click', () => { held = !held; drawHold(); wake() })
+  drawHold()
+  dotsEl.appendChild(hold)
+  // While the drawing is paused there is no time to blend in, so a dot draws
+  // its beat at once.
+  function go(i) { from = running() ? lastS : null; beat = i; t = 0; plan = null; frame(0); wake() }
 
   // From the drawing's units to pixels on the stage.
   function toPx(r, cam) {
@@ -1287,7 +1302,7 @@
     if (m !== mode) { mode = m; build(m); from = null; plan = null }
   }
 
-  const running = () => seen && !paused && !document.hidden && !reduce.matches
+  const running = () => seen && !paused && !held && !document.hidden && !reduce.matches
   function tick(now) {
     raf = 0
     if (!running()) { last = null; return }
