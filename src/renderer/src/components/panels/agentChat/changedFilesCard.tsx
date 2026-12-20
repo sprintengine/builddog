@@ -457,7 +457,10 @@ async function openTurnInDiffViewer(
       repoRoot,
       focusPath: joinTreePath(repoRoot, focus),
       scope: 'unstaged',
-      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, paths: [...paths] },
+      // The whole branch, so that the turn's files are there whether or not
+      // they have been committed since. The viewer opens on Uncommitted
+      // otherwise, which would leave nothing once they are.
+      reveal: { key: `turn-changes:${turnSeq}:${++turnDiffReveals}`, paths: [...paths], step: { kind: 'span' } },
     })
   } catch (failure) {
     showToast({
