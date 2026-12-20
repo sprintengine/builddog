@@ -1,4 +1,5 @@
 import { clientSupports } from '../clientCapabilities'
+import { normalizeKeybinding } from './keybindings'
 
 // The default chords a browser tab keeps for itself (phase 9 spec, 4.2;
 // decision R54). In a browser tab the browser sees a chord before the page:
@@ -9,12 +10,17 @@ import { clientSupports } from '../clientCapabilities'
 // leaves alone. These are defaults only: a person's own binding still wins,
 // and the shortcut sheet and every label read the swapped chord.
 
-const SWAPS: Readonly<Record<string, string | null>> = {
+// Written as a person reads a chord. The registry keeps its defaults in their
+// canonical form ("primary+shift+]"), so the table is read through the same
+// parser, and a chord is looked up by its canonical form too.
+const SWAPS_AS_WRITTEN: Readonly<Record<string, string | null>> = {
+  // The browser's own close-tab.
   'Primary+W': 'Alt+W',
-  'Primary+Shift+W': 'Alt+Shift+W',
   // The browser's own reopen-closed-tab.
   'Primary+Shift+T': 'Alt+Shift+T',
+  // A new window, and a new private window.
   'Primary+N': 'Alt+N',
+  'Primary+Shift+N': 'Alt+Shift+N',
   'Primary+,': 'Alt+,',
   // The chat step: Ctrl+Tab and ⌘⇧] are the browser's own tab step, and ⌘⌥→
   // its next tab on a Mac. They all become the one Alt chord.
@@ -36,10 +42,25 @@ const SWAPS: Readonly<Record<string, string | null>> = {
   'Primary+T': null,
 }
 
+function canonical(chord: string): string {
+  return normalizeKeybinding(chord) ?? chord
+}
+
+const SWAPS: ReadonlyMap<string, string | null> = new Map(
+  Object.entries(SWAPS_AS_WRITTEN).map(([from, to]) => [canonical(from), to === null ? null : canonical(to)]),
+)
+
+/** The chords that the swap table takes away from a browser tab, in canonical form. */
+export function browserSwappedChords(): readonly string[] {
+  return [...SWAPS.keys()]
+}
+
 function swap(chord: string): string | null {
-  if (Object.hasOwn(SWAPS, chord)) return SWAPS[chord]
-  const workspace = /^Primary\+([1-9])$/u.exec(chord)
-  return workspace ? `Alt+${workspace[1]}` : chord
+  const key = canonical(chord)
+  const swapped = SWAPS.get(key)
+  if (swapped !== undefined) return swapped
+  const workspace = /^primary\+([1-9])$/u.exec(key)
+  return workspace ? canonical(`Alt+${workspace[1]}`) : chord
 }
 
 /** A command's default chords as this shell can actually receive them. */
