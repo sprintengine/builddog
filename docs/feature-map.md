@@ -145,9 +145,28 @@ again when one of them sets it. The phone draws it in `mobile/src/features/conve
 
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
-machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
+machine in `src/renderer/src/studio/environmentDiscovery.ts`. It opens whole in its first frame from what each machine
+answered last time (its listed machines, projects, checkouts, CLIs, models and Worktree switches), kept for the window
+and in its storage by `src/renderer/src/components/workspace/agentComposer/newChatMachineCache.ts`, and asks each
+machine again in the background. The phone's New chat does the same for its desktop's CLIs, the place's folder, hue
+and checkout, and the Worktree switch (`mobile/src/storage/newChatPlaces.ts` over
+`mobile/src/features/conversations/newChatPlaceLogic.ts`; tests:
+`mobile/src/features/conversations/newChatPlaceLogic.regression.test.js`); the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
+A chat started on another machine shows at once, before that machine answers, which it does only once it has cut the
+worktree and started the CLI. On Enter, New chat closes, and the chat's row and a pane with the message as sent are
+drawn under the create's command id (`src/renderer/src/components/workspace/manager/environmentNewChat.ts`,
+`recordStartingEnvironmentChat` in `src/renderer/src/studio/pendingChatChanges.ts`, `StartingElsewhere` in
+`src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx`). The answer puts the chat in the row's place and
+its pane in the starting pane's. A refusal takes the row away and opens New chat again on the draft, or keeps the draft
+in Drafts when the person has moved on. A fresh container keeps New chat open on its setup steps instead. The phone
+shows the same chat as starting over New (`StartingChatScreen` in
+`mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
+`mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. Tests:
+`src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
+`src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,
+`mobile/src/features/conversations/launchLogic.regression.test.js`.
 Its project and machine chips are sliding menus: the project chip in
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,

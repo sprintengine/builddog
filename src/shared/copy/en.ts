@@ -7219,6 +7219,7 @@ export const en = {
         dependencies: (command: unknown) => `Dependencies (${command})`,
         starting: (agentName: unknown) => `Starting ${agentName}`,
         thinking: 'Thinking…',
+        startingOn: (machineName: unknown) => `Starting on ${machineName}`,
       },
       // src/renderer/src/components/panels/agentChat/planCard.tsx
       planCard: {
@@ -9728,6 +9729,7 @@ export const en = {
         connecting: 'Connecting…',
         updating: 'Updating…',
         openingItsContainer: "Opening this chat's container. A stopped one can take a few minutes to start.",
+        startingOn: (desktopName: unknown) => `Starting on ${desktopName}`,
         offline: 'Offline',
         unavailable: 'Unavailable',
         noAccess: 'No access',
