@@ -62,6 +62,7 @@ import { STUDIO_SPEECH_AUDIO } from './speech.js'
 import type { StudioProviderListResult, StudioProviderModelsResult, StudioSecretStatusResult } from './providers.js'
 import type { StudioParsed } from './contract.js'
 import type { StudioScope } from './scopes.js'
+import type { AgentPhase } from './terminals.js'
 
 // What a chat view needs beside the conversation lane: the methods Studio's
 // own chat view calls, so a window, a browser tab or any other client can
@@ -1234,6 +1235,15 @@ export type StudioChatTopicMap = {
    */
   'conversations.changed': { params: Record<string, never>; payload: StudioListChange; stream: 'push' }
   /**
+   * Every chat's phase as it moves, for the desktop that holds this server
+   * (its WSL distribution, SSH machine or container) to raise its banners,
+   * its dock badge and its keep-awake for these chats as for its own. Each
+   * push is one move, worked out here from the chat's whole events: an
+   * approval that was answered by a rule, a steered turn and a quiet compact
+   * move nothing. Nothing is replayed on subscribing.
+   */
+  'conversation.attention': { params: Record<string, never>; payload: StudioChatAttention; stream: 'push' }
+  /**
    * The making of a chat's own container, for the create that the client
    * sends with this `commandId` (`chat-container-setup`): each push is every
    * step taken so far, in words, the newest last, which is the one under way.
@@ -1249,6 +1259,27 @@ export type StudioChatTopicMap = {
 
 /** The steps that the making of a chat's container has taken so far, in words, the newest last. */
 export type StudioContainerSetup = { steps: string[] }
+
+/** One move of a chat's phase (`conversation.attention`). */
+export type StudioChatAttention = {
+  workspaceId: string
+  agentId: string
+  /** The chat's session. */
+  executionId: string | null
+  phase: AgentPhase
+  previousPhase: AgentPhase | null
+  /** The conversation event that moved it. */
+  event: string | null
+  /** The chat's turn ended, and not because the person stopped it. */
+  turnEnd: boolean
+  turnFailure: boolean
+  ts: number
+  /**
+   * The chat's title as its list shows it, empty when it has none; null for a
+   * workspace that no list shows (an extension's background host).
+   */
+  title: string | null
+}
 
 /** Which list a `conversations.changed` push says to read again. */
 export type StudioListChange = { what: 'conversations' | 'workspaces' }
@@ -1269,6 +1300,13 @@ export const STUDIO_CHAT_TOPICS: StudioTopicTable<StudioChatTopicMap> = {
   'conversations.changed': {
     scope: 'conversation:read',
     capability: STUDIO_CONVERSATIONS_CAPABILITY,
+    push: true,
+    params: studioNoParams,
+  },
+  // Served wherever the chats' lifecycle is (`conversation.events`).
+  'conversation.attention': {
+    scope: 'conversation:read',
+    capability: STUDIO_SESSION_CONTROLS_CAPABILITY,
     push: true,
     params: studioNoParams,
   },

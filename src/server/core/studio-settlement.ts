@@ -81,6 +81,13 @@ export type StudioSettlementDeps = {
    */
   recordTurnEnd?(workspaceId: string, at: number): void
   onResume(listener: () => void): () => void
+  /**
+   * Whether the chats on screen are told from elsewhere, as on a server that
+   * a desktop owns: it holds no windows, so nothing settles until the
+   * desktop's server has said which of its chats the desktop's windows have
+   * in front (`setShownElsewhere`).
+   */
+  shownElsewhere?: boolean
   now?: () => number
   schedule?: (job: () => void, ms: number) => () => void
   intervalMs?: number
@@ -97,6 +104,14 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   // pushed. In memory: a run state is live news, and a restart's first window
   // pushes it again.
   const moduleRunStates = new Map<string, LifecycleState | null>()
+  // The chats here that the windows of each desktop that owns this Studio have
+  // in front, by that desktop's Studio id, as each last said. An SSH machine
+  // may be reached by two of the person's desktops, and a chat in front on
+  // either is on screen. A list is kept while its desktop is away, which is
+  // the safe direction, and the desktop's next list replaces it when it
+  // connects again.
+  const shownElsewhere = new Map<string, ReadonlySet<string>>()
+  const shownKnown = () => !deps.shownElsewhere || shownElsewhere.size > 0
 
   /** One reading of the chats and terminals, grouped by workspace, for a pass or a single question. */
   function live(): (record: WorkspaceRegistryRecord) => SettlementSignals {
@@ -126,7 +141,11 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   const sweep = createWorkspaceSettlementSweep({
     records: () => deps.registry.getRecords(),
     record: (workspaceId) => deps.registry.getRecord(workspaceId) ?? null,
-    onScreen: () => shownWorkspaceIds(deps.registry.getState()),
+    onScreen: () => {
+      const shown = shownWorkspaceIds(deps.registry.getState())
+      for (const ids of shownElsewhere.values()) for (const id of ids) shown.add(id)
+      return shown
+    },
     live,
     pullRequests: pullRequestsOf,
     settings: () => deps.settings.get(),
@@ -140,7 +159,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
         : moduleRunStates.has(record.id)
           ? (moduleRunStates.get(record.id) ?? null)
           : 'in_progress',
-    ready: () => deps.settings.known(),
+    ready: () => deps.settings.known() && shownKnown(),
     commit: (decision) => deps.lifecycle.applySweepDecision(decision),
     // A resting chat holds no processes (owner ruling 2026-09-07). The window
     // that routes the row ends them too, as for a Settle from a phone; they
@@ -180,7 +199,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   // The first moment the settings are known asks for every chat, rather than leaving
   // it to the next minute.
   const noteReady = () => {
-    const ready = deps.settings.known()
+    const ready = deps.settings.known() && shownKnown()
     if (ready && !wasReady) sweep.request()
     wasReady = ready
   }
@@ -201,6 +220,14 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       moduleRunStates.clear()
       for (const [id, state] of next) moduleRunStates.set(id, state)
       if (moved.size > 0) sweep.request(moved)
+    },
+
+    /** The chats here that one owning desktop's windows have in front: a full list that replaces the last from the desktop `sender`. */
+    setShownElsewhere(sender: string, workspaceIds: readonly string[]): void {
+      shownElsewhere.set(sender, new Set(workspaceIds))
+      // A chat that left the screen may be due; the first list may be what the sweep waited for.
+      sweep.noteRegistryChanged()
+      noteReady()
     },
 
     start(): void {
@@ -244,7 +271,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       )
       keepTurnEnds()
       sweep.start()
-      wasReady = deps.settings.known()
+      wasReady = deps.settings.known() && shownKnown()
     },
 
     dispose(): void {

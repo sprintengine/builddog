@@ -26,6 +26,7 @@ import type {
   StudioWorkspaceExtensions,
   StudioChatExportPage,
   StudioListChange,
+  StudioChatAttention,
   StudioWindowTicketGrant,
   StudioChatSeen,
   StudioContainerChat,
@@ -394,6 +395,11 @@ export type StudioChatBackend = {
    * (`conversations.changed`). Absent where nothing says so.
    */
   onListChanged?(listener: (change: StudioListChange) => void): () => void
+  /**
+   * Every chat's phase as it moves (`conversation.attention`). Absent where
+   * nothing works it out.
+   */
+  onAttention?(listener: (attention: StudioChatAttention) => void): () => void
 }
 
 /** Who a request came from, beyond its grant. */

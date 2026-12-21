@@ -16,7 +16,10 @@ import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 const DAY = 24 * 60 * 60 * 1000
 const BORN = 1_000_000_000_000
 
-function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { known?: boolean } = {}) {
+function harness(
+  records: Array<Partial<WorkspaceRegistryRecord>>,
+  options: { known?: boolean; shownElsewhere?: boolean } = {},
+) {
   let clock = BORN + 4 * DAY
   const pending: Array<() => void> = []
   const store = new Map<string, WorkspaceRegistryRecord>()
@@ -109,6 +112,7 @@ function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { kn
       store.get(workspaceId)!.lastTurnEndedAt = at
     },
     onResume: () => () => undefined,
+    ...(options.shownElsewhere ? { shownElsewhere: true } : {}),
     now: () => clock,
     // Every timer runs on the next `flush`, whatever its delay: the minute's
     // tick is driven by hand below.
@@ -190,6 +194,47 @@ test('the chats on screen in any window are never settled, and one a window leav
   h.lifecycle.visit('other', BORN + 4 * DAY, 'ui')
   await h.flush()
   assert.equal(typeof h.row('shown').settledAt, 'number')
+})
+
+test('a server that a desktop owns settles nothing until the desktop says what is on screen, and never those', async () => {
+  const h = harness([{ id: 'shown' }, { id: 'other' }], { shownElsewhere: true })
+  h.settlement.start()
+  await h.flush()
+  assert.equal(h.row('other').settledAt ?? null, null, 'no window here, and the desktop has not said')
+  h.settlement.setShownElsewhere('desktop', ['shown'])
+  await h.flush()
+  assert.equal(h.row('shown').settledAt ?? null, null, 'in front of one of the desktop’s windows')
+  assert.equal(typeof h.row('other').settledAt, 'number', 'the first list is what it waited for')
+  // The desktop's window moves on: the chat that it left is looked at again.
+  h.settlement.setShownElsewhere('desktop', [])
+  await h.flush()
+  assert.equal(typeof h.row('shown').settledAt, 'number')
+})
+
+test('a chat in front on one of two desktops stays, whatever the other desktop says', async () => {
+  const h = harness([{ id: 'on-mac' }, { id: 'on-neither' }], { shownElsewhere: true })
+  h.settlement.start()
+  h.settlement.setShownElsewhere('mac', ['on-mac'])
+  h.settlement.setShownElsewhere('pc', [])
+  await h.flush()
+  assert.equal(h.row('on-mac').settledAt ?? null, null, 'the other desktop’s list does not replace this one')
+  assert.equal(typeof h.row('on-neither').settledAt, 'number')
+  // Once the first desktop's window moves on, the chat is looked at again.
+  h.settlement.setShownElsewhere('mac', [])
+  await h.flush()
+  assert.equal(typeof h.row('on-mac').settledAt, 'number')
+})
+
+test('a desktop that connects again replaces its own list, and a chat that it left is looked at again', async () => {
+  const h = harness([{ id: 'was-open' }], { shownElsewhere: true })
+  h.settlement.start()
+  h.settlement.setShownElsewhere('mac', ['was-open'])
+  await h.flush()
+  assert.equal(h.row('was-open').settledAt ?? null, null)
+  // The same desktop, after a reconnect, has nothing of this server's in front.
+  h.settlement.setShownElsewhere('mac', [])
+  await h.flush()
+  assert.equal(typeof h.row('was-open').settledAt, 'number', 'no list is left behind from before the reconnect')
 })
 
 test('a chat whose agent starts working wakes on the chat event, and on the terminal changing', async () => {

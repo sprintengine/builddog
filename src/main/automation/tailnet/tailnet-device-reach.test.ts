@@ -265,6 +265,8 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.changes': CHAT_READ,
   'conversation.commands': CHAT_READ,
   'conversation.events': CHAT_READ,
+  // Every chat's phase as it moves: what the lifecycle stream says, worked out.
+  'conversation.attention': CHAT_READ,
   // The chat or workspace list may read differently: what the lane's `/events`
   // told a paired desktop, and the chat list is a chat read.
   'conversations.changed': CHAT_READ,
@@ -454,6 +456,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'launchSettings.get',
           'launchSettings.update',
           'launchSettings.changed',
+          'personSettings.apply',
           'textGeneration.setSettings',
           'usageLimitResumes.setAuto',
           'mcp.sync',
@@ -693,6 +696,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'workspaceSync.dispatch',
           'workspaceSync.setSettledChatsSettings',
           'workspaceSync.setModuleRunStates',
+          'workspaceSync.setShownChats',
           'workspaceBackup.read',
           'workspaceBackup.write',
           'projectlessChats.root',

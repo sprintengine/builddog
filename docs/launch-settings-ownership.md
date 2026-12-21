@@ -125,3 +125,81 @@ those were never in localStorage's care and main's file still has them.
 
 The per-CLI permission presets an older window kept under their own
 localStorage key (`builddog.cli-permission-presets`) are not read either.
+
+## Settings that travel to the servers a desktop owns
+
+A desktop reaches servers of its own: one in each WSL distribution, one on
+each SSH machine and one in each chat container. Each keeps its own launch
+settings and its own stores, and a window's Settings writes only to the
+desktop's server. A setting that the chat's own server reads, and that the
+person means for every chat, therefore has to be carried there. Otherwise a
+chat in WSL ignores it.
+
+`src/shared/person-settings.ts` is the one list. Every field of the launch
+settings is in it, and the type check fails for a field that is not, so a new
+setting cannot be added without deciding where it belongs. The stores beside
+the launch settings that travel are listed there too, member by member.
+
+| Setting                                                                        | Where it belongs                                        |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                                   |
+| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                                   |
+| `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                                   |
+| `cliRuntimes[cli].command`                                                     | The machine's: stays                                    |
+| `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone         |
+| The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                                    |
+| `machineMarks`                                                                 | Traded between the owner's desktops by `machineMarks.*` |
+| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                                    |
+| `mcp`                                                                          | Not decided: stays for now                              |
+| Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                   |
+| Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                   |
+| The usage-limit resume switch                                                  | The person's: travels                                   |
+| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                                   |
+
+How it moves:
+
+- The desktop's server (`server/core/person-settings-push.ts`) follows each
+  server that it owns on its own owner connection to it: a WSL distribution
+  when the core connects to it, and an SSH machine or a chat container when
+  main says that it has connected. It hands that server the person's settings
+  with `personSettings.apply` at once, and again whenever one of them changes.
+  What it last sent is remembered for each server, so a change elsewhere in
+  the same stores sends nothing. A push that failed goes again with the next
+  change, or when the server connects again. Paired desktops are not sent
+  anything: each is the person's other computer, with its own Settings.
+- The server takes the settings as `system` writes to its own stores
+  (`server/core/person-settings-receiver.ts`). The desktop is the source, so a
+  later push replaces an earlier one. The person's launch fields are replaced
+  whole. Each CLI keeps the command that the server holds, and takes the
+  models that the desktop names for it. The permission level that each CLI
+  defaults to is the desktop's too, so a chat that an agent starts there
+  without naming a level gets the one that the person chose. A desktop's own server refuses the
+  method (`unavailable`), and it is an owner's only.
+- A WSL distribution is also handed its own entry. Its server takes the
+  commands as its own `cliRuntimes[cli].command` (an empty one is found on its
+  own PATH), and the environment as its own `hosts.local.env`, which every
+  launch there exports (`getTerminalEnv`). Before this, only the terminals
+  that the desktop opens there with `wsl.exe` used them.
+- The agents' setup is chosen on the server through its own setup service,
+  so its windows and its shell hear the change as if the person had chosen
+  it there.
+- The settled chats travel once the desktop has heard the person's choice.
+  The rest sweep runs where the chat is, on every server that the desktop
+  owns as well as on the desktop. Such a server holds no windows, so the
+  desktop also tells it which of its chats the desktop's windows have in
+  front (`workspaceSync.setShownChats`, from
+  `server/core/shown-chats-push.ts`), on connect and whenever that changes.
+  The sweep there waits until it has heard both, and it never settles a chat
+  that is on screen. Without `gh` on that machine, its merges are not seen,
+  so a chat there settles on its quiet days and not on a merge.
+- The usage-limit switch has one owner, the desktop. A chat's "Always resume
+  at reset" is answered by the chat's own server, which turns its own switch
+  on. The desktop follows each server's resumes, and when one that it told
+  "off" turns its switch on, it turns its own on too. The next push then
+  carries that to every server, and Settings shows it.
+
+A known limit: an SSH machine that two desktops reach takes the settings of
+whichever desktop pushed last. Its list of chats on screen is kept for each
+desktop apart, by the desktop's Studio id, so a chat in front on either
+desktop is never settled. A desktop's list stays while it is away, and its
+next list replaces it when it connects again.

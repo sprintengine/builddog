@@ -68,11 +68,12 @@ export function isAttentionEvent(event: AgentPhaseEvent): boolean {
 /**
  * The waiting item an agent counts as. An agent id is only unique within its
  * workspace — nearly every chat's first agent is `agent-1` — so two chats'
- * agents are two items, and one going back to work clears only its own. The
+ * agents are two items, and one going back to work clears only its own. A
+ * chat on another server of this desktop's is known by that server too. The
  * prefix keeps it apart from the keys `notify` is given (`tour:<id>`).
  */
 function agentKey(event: AgentPhaseEvent): string {
-  return `agent:${event.workspaceId ?? ''}\0${event.agentId}`
+  return `agent:${event.machineChat?.environmentId ?? ''}\0${event.workspaceId ?? ''}\0${event.agentId}`
 }
 
 export function createAgentAttention(deps: AgentAttentionDeps): AgentAttention {

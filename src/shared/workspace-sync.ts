@@ -8,7 +8,11 @@ import type {
   WorkspaceWindowState,
 } from './workspace'
 import { workspaceProjectRootOf } from './worktree-paths'
-import { isEnvironmentId } from '../../packages/studio-protocol/src/environment'
+import {
+  formatEnvironmentRoute,
+  isEnvironmentId,
+  parseEnvironmentRoute,
+} from '../../packages/studio-protocol/src/environment'
 import {
   chatViewKeyOf,
   EMPTY_CHAT_VIEW_LAYOUT,
@@ -614,6 +618,34 @@ export function shownWorkspaceIds(
     if (view && isOwnChatView(view)) shown.add(view.chatId)
   }
   return shown
+}
+
+/**
+ * The other Studios' chats that some window has in front, by chat id, for
+ * each route that they are reached by. A desktop tells each server that it
+ * owns which of that server's chats are on screen, since the server holds no
+ * windows of its own to know.
+ */
+export function shownChatIdsByRoute(
+  state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows' | 'activeChat'>,
+): Map<string, Set<string>> {
+  const shown = new Map<string, Set<string>>()
+  for (const key of [state.activeChat, ...state.workspaceWindows.map((windowState) => windowState.activeChat)]) {
+    if (!key) continue
+    const view = findChatView(state, key)
+    if (!view || view.route === null) continue
+    const route = canonicalRoute(view.route)
+    const ids = shown.get(route) ?? new Set<string>()
+    ids.add(view.chatId)
+    shown.set(route, ids)
+  }
+  return shown
+}
+
+/** A route as `formatEnvironmentRoute` writes it, so that two spellings of one route match. */
+export function canonicalRoute(route: string): string {
+  const parsed = parseEnvironmentRoute(route)
+  return parsed ? formatEnvironmentRoute(parsed) : route
 }
 
 /** This Studio's own chats its windows hold, by chat id, in window order (the desktop's focus hint). */

@@ -1056,7 +1056,10 @@ to `session.send`, a message's files attached by path. `session-controls`,
 `session.stopSubagent`, `session.messageSubagent`, `session.askSideQuestion`,
 `session.cancelSideQuestion`, `session.contextBreakdown` and the
 `conversation.events` stream (every chat's lifecycle, each event without its
-payload); `session.terminalHandoff`,
+payload), and beside it the `conversation.attention` stream (every chat's phase
+as the BuildDog works it out from the chat's whole events, with the chat's
+title, which the desktop that holds a WSL distribution, an SSH machine or a
+container follows for its banners, badge and keep-awake); `session.terminalHandoff`,
 advertised only by a BuildDog that opens terminals; `conversation.threads`,
 `conversation.search` (every hit at once, no partial batches) and
 `conversation.cancelSearch`; `conversation.approvalRules` and
@@ -1132,7 +1135,15 @@ machine, about the CLIs on that machine. `agent-settings` is
 `cliModels.discover` with `cliModels.changed`, `launchSettings.get`, `.update`
 and `.migrate` with `launchSettings.changed`, which are an owner's,
 `textGeneration.setSettings` and `.chatTitle`, and `commitMessage.draft` and
-`.cancel`. Installing or updating a CLI is `environment:maintain`; reading what
+`.cancel`. `personSettings.apply`, also an owner's, is how a desktop hands the
+person's settings to each server that it owns (a WSL distribution's, an SSH
+machine's or a chat container's), which takes them as its own; a desktop's
+own server answers it `unavailable`. Every server is the same build, so it
+needs no capability of its own (`docs/launch-settings-ownership.md`).
+`workspaceSync.setShownChats`, under `workspace-sync`, is how that desktop
+also tells each of those servers which of its chats the desktop's windows have
+in front, for the rest sweep there. A server from before it refuses the method,
+and its chats do not settle by themselves, as before. Installing or updating a CLI is `environment:maintain`; reading what
 can run is `providers:read`; a title or a commit message is
 `conversation:operate`. A client that is not an owner never names a CLI's
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's checkout
