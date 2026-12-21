@@ -326,6 +326,8 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'places.revokes': 'where the owner’s revokes have reached, for the owner’s own devices only',
   'machineMarks.list': 'the names that the owner gave their machines, for the owner’s own machines only',
   'machineMarks.offer': 'renames the owner’s machines on this desktop: the owner’s own machines only',
+  'layoutTemplates.list': 'the layouts that the owner saved as templates, for the owner’s own machines only',
+  'layoutTemplates.offer': 'changes the owner’s saved layout templates on this desktop: the owner’s own machines only',
 }
 
 /**

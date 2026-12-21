@@ -125,6 +125,7 @@ import {
   type HydrationStorageSource,
 } from './slices/persistenceSlice'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
+import { moveLayoutTemplatesToMain, setAsideLayoutTemplates } from './layoutTemplateMove'
 import { showToast } from './toastStore'
 import { onWindowVisibilityChange } from '../utils/windowActivity'
 import {
@@ -814,6 +815,17 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
       return null
     }
     hydrationContext.storageSource = 'localStorage'
+    // Saved layout templates are main's now; ones that this window still kept move there.
+    if (settings.raw) {
+      const kept = setAsideLayoutTemplates(settings.raw, window.localStorage)
+      if (kept !== settings.raw) {
+        try {
+          window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, kept)
+        } catch {
+          // They are set aside; the envelope is written again with the next change.
+        }
+      }
+    }
 
     const version = settings.envelope?.version ?? 0
     // Seed the settings dedup baseline so the first post-hydrate setItem can
@@ -917,7 +929,8 @@ async function attemptBackupRecovery(): Promise<void> {
     }
 
     try {
-      window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, settings)
+      // Saved layout templates in the backup are main's now: they are set aside to move there.
+      window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, setAsideLayoutTemplates(settings, window.localStorage))
     } catch {
       // Best-effort write-back; the in-memory recovery still proceeds.
     }
@@ -1447,6 +1460,19 @@ function initLaunchSettingsClient(): void {
   })
 }
 initLaunchSettingsClient()
+
+// Saved layout templates that this window kept before they were main's move
+// there once main's settings are in (layoutTemplateMove.ts).
+if (typeof window !== 'undefined' && window.localStorage) {
+  const storage = window.localStorage
+  void launchSettingsClient.ready.then(() =>
+    moveLayoutTemplatesToMain({
+      storage,
+      held: () => useWorkspaceStore.getState().appSettings.layoutTemplates,
+      update: launchSettingsClient.update,
+    }),
+  )
+}
 
 /**
  * Resolves once main's launch settings are in this window's store (or main

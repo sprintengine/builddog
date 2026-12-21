@@ -428,6 +428,28 @@ in its data folder. A phone renames its desktop with `launchSettings.update`,
 which the desktop then offers on. A WSL distribution's or an SSH machine's
 BuildDog does not list the capability.
 
+The owner's desktops keep the same saved layout templates (capability
+`layout-templates-sync`, 2026-12-21), in the same way as the machine marks.
+`layoutTemplates.list` (`{}` → `{ entries }`) answers every template that a
+desktop trades, deletes included, and `layoutTemplates.offer` (`{ commandId,
+entries }` → `{ taken }`) hands a desktop templates that changed elsewhere. An
+entry is `{ id, template, at }`: the template's id, which is the same on every
+desktop, the template (`{ name, layout }`) or null once it is deleted, and the
+time of its last change. A delete keeps its time, so an older edit that
+arrives after it does not bring the template back. For each template the later
+change wins, and a time more than five minutes ahead of the reader's clock is
+not taken. A template that the reader cannot read is left alone rather than
+taken as deleted. Both methods are the owner's own connections' only, with the
+same scopes as `machineMarks.*`. The times are kept in
+`layout-template-sync.json` in the desktop's data folder. The templates
+themselves are in the launch settings as `layoutTemplates`
+(`{ [id]: { name, layout } }`, optional), and `launchSettings.update` sets or
+deletes one by id. A window from before kept them in its own settings, and
+moves them to the launch settings once. A BuildDog from before the capability
+does not list it, so a desktop skips it, and its templates stay its own. A WSL
+distribution's or an SSH machine's BuildDog does not list the capability. The
+phone draws no layouts and does not read them.
+
 A desktop that learns a machine on the tailnet from the list asks to be
 introduced to it (`places.introduce` and `places.admit`, under the same
 capability, 2026-12-13). This is the one way in that is not decided at a desktop

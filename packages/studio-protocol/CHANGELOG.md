@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added (saved layout templates kept the same on the owner's desktops)
+
+- `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that
+  the owner saved as templates, by id, each `{ name, layout }`
+  (`LayoutTemplateSetting`). `AgentLaunchSettingsPatch.layoutTemplates` sets or
+  deletes one by id, with `null` for a delete.
+- `layoutTemplates.list` (`{}` → `{ entries }`) and `layoutTemplates.offer`
+  (`{ commandId, entries }` → `{ taken }`), the owner's, under the new
+  capability `layout-templates-sync`, trade them between the owner's desktops.
+  An entry is `LayoutTemplateSyncEntry`, `{ id, template, at }`, with `template`
+  null once it is deleted. The later change wins, and a delete keeps its time.
+
 ### Added (a save that is checked where the file is)
 
 - `files.writeText` takes `ifTextHash`, the SHA-256 in hex of the file's text

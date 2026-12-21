@@ -1,7 +1,7 @@
 /**
  * The seam between the store's `appSettings` and main's agent-launch settings.
  *
- * Thirteen `appSettings` fields are a read model of main's record rather than
+ * Fourteen `appSettings` fields are a read model of main's record rather than
  * settings this window owns: they are filled from main, never persisted to
  * localStorage, and ignored when a persisted envelope is read back. Everything that
  * needs to know which fields those are, or to convert between the two shapes,
@@ -17,12 +17,13 @@ import { normalizeProjectUsageMap } from '../../../shared/project-frecency'
 import { normalizeProjectNewChatWorktree } from '../../../shared/new-chat-memory'
 import { AGENT_BRANCH_PREFIX } from '../../../shared/worktree-branch'
 import type { AppSettings, Workspace } from '../../../shared/workspace'
-import { normalizeAppSettings } from './slices/settingsSlice'
+import { layoutTemplatesInOrder, normalizeAppSettings } from './slices/settingsSlice'
 
 export const LAUNCH_SETTINGS_KEYS = [
   'cliRuntimes',
   'hosts',
   'machineMarks',
+  'layoutTemplates',
   'mcp',
   'projectKnowledgeRoots',
   'lastSelectedCli',
@@ -50,6 +51,7 @@ export function pickLaunchSettings(appSettings: AppSettings): LaunchSettingsFiel
     cliRuntimes: appSettings.cliRuntimes,
     hosts: appSettings.hosts,
     machineMarks: appSettings.machineMarks,
+    layoutTemplates: appSettings.layoutTemplates,
     mcp: appSettings.mcp,
     projectKnowledgeRoots: appSettings.projectKnowledgeRoots,
     lastSelectedCli: appSettings.lastSelectedCli,
@@ -63,12 +65,21 @@ export function pickLaunchSettings(appSettings: AppSettings): LaunchSettingsFiel
   }
 }
 
+/** The saved layout templates as main keeps them, by id; absent when there are none. */
+function layoutTemplateSettingsOf(
+  templates: AppSettings['layoutTemplates'] | undefined,
+): Pick<AgentLaunchSettings, 'layoutTemplates'> {
+  if (!templates || templates.length === 0) return {}
+  return { layoutTemplates: Object.fromEntries(templates.map(({ id, name, layout }) => [id, { name, layout }])) }
+}
+
 /** The shape main stores, from this window's `appSettings`. */
 export function launchSettingsFromAppSettings(appSettings: AppSettings): AgentLaunchSettings {
   return {
     cliRuntimes: appSettings.cliRuntimes ?? {},
     hosts: appSettings.hosts ?? {},
     machineMarks: appSettings.machineMarks ?? {},
+    ...layoutTemplateSettingsOf(appSettings.layoutTemplates),
     mcp: appSettings.mcp ?? { syncEnabled: false, servers: {} },
     projectKnowledgeRoots: appSettings.projectKnowledgeRoots ?? {},
     lastSelectedCli: appSettings.lastSelectedCli ?? null,
@@ -104,6 +115,7 @@ export function withLaunchSettings(
       cliRuntimes: effective.cliRuntimes,
       hosts: effective.hosts,
       machineMarks: effective.machineMarks,
+      layoutTemplates: layoutTemplatesInOrder(effective.layoutTemplates),
       mcp: effective.mcp,
       projectKnowledgeRoots: effective.projectKnowledgeRoots,
       lastSelectedCli: effective.lastSelectedCli,

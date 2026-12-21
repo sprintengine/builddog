@@ -58,6 +58,7 @@ import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { withAgentSetup } from './person-settings-receiver'
 import { createMachineMarkSync } from '../machine/machine-mark-sync'
+import { createLayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import { readSelfDnsName } from '../../main/automation/tailnet/tailscale-serve'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
@@ -202,6 +203,27 @@ export function createStudioRpc(
         })
       : undefined
   machineMarkSync?.start()
+  // The chat layouts that the owner saved as templates, kept the same on the
+  // owner's desktops in the same way (layout-template-sync.ts).
+  const layoutTemplateSync =
+    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
+      ? createLayoutTemplateSync({
+          dataDir: () => core.platform.paths.dataDir(),
+          settings: core.agentLaunchSettings,
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () =>
+                mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
+              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Layout templates', message }),
+        })
+      : undefined
+  layoutTemplateSync?.start()
   // In a chat's container that BuildDog made, the setups of the desktop that
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
@@ -313,6 +335,7 @@ export function createStudioRpc(
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     ...(machineMarkSync ? { machineMarkSync } : {}),
+    ...(layoutTemplateSync ? { layoutTemplateSync } : {}),
     agentSetupMode,
     agentSetupImport: core.agentSetupImport,
     ...(containerSetups ? { containerSetups } : {}),

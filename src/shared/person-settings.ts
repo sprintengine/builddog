@@ -49,6 +49,9 @@ export const LAUNCH_SETTINGS_REACH = {
   // The names that the person gave their machines are traded between their
   // desktops by `machineMarks.*`, and a server that a desktop owns names no machine.
   machineMarks: 'machine',
+  // The person's saved layout templates are traded between their desktops by
+  // `layoutTemplates.*`, and a server that a desktop owns draws no layout.
+  layoutTemplates: 'machine',
   // A stdio MCP server's command may not exist on another machine. The owner has not decided.
   mcp: 'pending',
   // Keyed by a project's folder on this machine.

@@ -54,7 +54,12 @@ import type {
   Workspace,
 } from '../../../../shared/workspace'
 import { CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID } from '../../../../shared/workspace'
-import { parseStudioChatLayout } from '../../../../../packages/studio-protocol/src/chat-layout'
+import type { LayoutTemplateSettings } from '../../../../../packages/studio-protocol/src/agent-settings'
+import {
+  isSavedLayoutTemplateId,
+  normalizeLayoutTemplateName,
+  normalizeLayoutTemplateSettings,
+} from '../../../../shared/layout-templates'
 import { parseContainerHost, type ContainerHost } from '../../../../shared/containers'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../../../shared/cli-model-catalog'
 import {} from '../onboardingState'
@@ -659,36 +664,31 @@ export function normalizePaneDocks(value: unknown): Partial<Record<PaneDockKind,
   return docks
 }
 
-// A saved template's id, as `nanoid` makes them. The templates that ship with
-// the app use words, so an id from settings can never take the place of one.
-const SAVED_LAYOUT_TEMPLATE_ID = /^[A-Za-z0-9_-]{1,64}$/u
-const MAX_LAYOUT_TEMPLATES = 50
-const MAX_LAYOUT_TEMPLATE_NAME_LENGTH = 80
-
-/** A template's name as it is kept: trimmed and not too long, or null for none. */
-export function normalizeLayoutTemplateName(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const name = value.trim().slice(0, MAX_LAYOUT_TEMPLATE_NAME_LENGTH).trim()
-  return name.length > 0 ? name : null
-}
-
-/** The saved layout templates, keeping only the well-formed ones, each id once. */
+/**
+ * The saved layout templates, keeping only the well-formed ones, each id
+ * once, in order of their names. They are a read model of main's launch
+ * settings (`launchSettingsReadModel.ts`), kept the same on the owner's
+ * desktops.
+ */
 export function normalizeLayoutTemplates(value: unknown): ChatLayoutTemplate[] {
   if (!Array.isArray(value)) return []
-  const templates: ChatLayoutTemplate[] = []
-  const ids = new Set<string>()
+  const byId: Record<string, unknown> = {}
   for (const candidate of value) {
-    if (templates.length >= MAX_LAYOUT_TEMPLATES) break
     if (!candidate || typeof candidate !== 'object') continue
-    const raw = candidate as Partial<Record<keyof ChatLayoutTemplate, unknown>>
-    if (typeof raw.id !== 'string' || !SAVED_LAYOUT_TEMPLATE_ID.test(raw.id) || ids.has(raw.id)) continue
-    const name = normalizeLayoutTemplateName(raw.name)
-    const layout = parseStudioChatLayout(raw.layout)
-    if (!name || !layout) continue
-    ids.add(raw.id)
-    templates.push({ id: raw.id, name, layout })
+    const id = (candidate as { id?: unknown }).id
+    if (isSavedLayoutTemplateId(id) && !Object.hasOwn(byId, id)) byId[id] = candidate
   }
-  return templates
+  return layoutTemplatesInOrder(normalizeLayoutTemplateSettings(byId))
+}
+
+/** Saved templates as the launch settings keep them, as a list in order of their names. */
+export function layoutTemplatesInOrder(templates: LayoutTemplateSettings | undefined): ChatLayoutTemplate[] {
+  return Object.entries(templates ?? {})
+    .map(([id, { name, layout }]) => ({ id, name, layout }))
+    .sort(
+      (left, right) =>
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) || left.id.localeCompare(right.id),
+    )
 }
 
 /** The template New chat last started a chat with; New chat reads one it no longer has as Conversation only. */
@@ -1883,28 +1883,49 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.paneDocks = { ...state.appSettings.paneDocks, [kind]: dock }
       }),
 
-    addLayoutTemplate: (template) =>
+    // A saved template is main's, written the way a machine's mark is: the
+    // change shows at once, and main's answer replaces this copy.
+    addLayoutTemplate: (template) => {
+      const [kept] = normalizeLayoutTemplates([template])
+      if (!kept) return
+      let added = false
       set((state) => {
-        const [kept] = normalizeLayoutTemplates([template])
-        if (!kept || state.appSettings.layoutTemplates.some((saved) => saved.id === kept.id)) return
+        if (state.appSettings.layoutTemplates.some((saved) => saved.id === kept.id)) return
         state.appSettings.layoutTemplates = normalizeLayoutTemplates([...state.appSettings.layoutTemplates, kept])
-      }),
+        added = true
+      })
+      if (added)
+        void launchSettingsClient.update({ layoutTemplates: { [kept.id]: { name: kept.name, layout: kept.layout } } })
+    },
 
-    renameLayoutTemplate: (id, name) =>
+    renameLayoutTemplate: (id, name) => {
+      const kept = normalizeLayoutTemplateName(name)
+      if (!kept) return
+      let renamed: ChatLayoutTemplate | null = null
       set((state) => {
-        const kept = normalizeLayoutTemplateName(name)
         const template = state.appSettings.layoutTemplates.find((saved) => saved.id === id)
-        if (!kept || !template || template.name === kept) return
-        template.name = kept
-      }),
+        if (!template || template.name === kept) return
+        renamed = { id, name: kept, layout: template.layout }
+        state.appSettings.layoutTemplates = normalizeLayoutTemplates(
+          state.appSettings.layoutTemplates.map((saved) => (saved.id === id ? renamed : saved)),
+        )
+      })
+      const template = renamed as ChatLayoutTemplate | null
+      if (template)
+        void launchSettingsClient.update({
+          layoutTemplates: { [id]: { name: template.name, layout: template.layout } },
+        })
+    },
 
-    deleteLayoutTemplate: (id) =>
+    deleteLayoutTemplate: (id) => {
       set((state) => {
         state.appSettings.layoutTemplates = state.appSettings.layoutTemplates.filter((saved) => saved.id !== id)
         // New chat was going to start on it: it starts on the conversation alone instead.
         if (state.appSettings.lastLayoutTemplateId === id)
           state.appSettings.lastLayoutTemplateId = CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID
-      }),
+      })
+      void launchSettingsClient.update({ layoutTemplates: { [id]: null } })
+    },
 
     setLastLayoutTemplate: (id) =>
       set((state) => {

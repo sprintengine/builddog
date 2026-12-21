@@ -23,6 +23,11 @@ import {
 } from './cli-permission-preset'
 import { defaultPermissionPresetFor, parseCliPermissionModeId } from './cli-permission-mode'
 import { normalizeMachineMarkSetting, normalizeMachineMarkSettings } from './machine-identity'
+import {
+  isSavedLayoutTemplateId,
+  normalizeLayoutTemplateSetting,
+  normalizeLayoutTemplateSettings,
+} from './layout-templates'
 import { applyDogSettingsPatch, normalizeDogSettings, normalizeDogSettingsPatch } from './dog'
 import { applySpeechSettingsPatch, normalizeSpeechSettings, normalizeSpeechSettingsPatch } from './speech/settings'
 import {
@@ -279,9 +284,15 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     worktreeBranchPrefix: normalizeWorktreeBranchPrefix(raw.worktreeBranchPrefix),
     autoCompactChats: typeof raw.autoCompactChats === 'boolean' ? raw.autoCompactChats : null,
     projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
+    ...layoutTemplatesOf(raw.layoutTemplates),
     ...dogOf(raw.dog),
     ...speechOf(raw.speech),
   }
+}
+
+function layoutTemplatesOf(raw: unknown): Pick<AgentLaunchSettings, 'layoutTemplates'> {
+  const layoutTemplates = normalizeLayoutTemplateSettings(raw)
+  return Object.keys(layoutTemplates).length > 0 ? { layoutTemplates } : {}
 }
 
 function dogOf(raw: unknown): Pick<AgentLaunchSettings, 'dog'> {
@@ -337,6 +348,19 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
       if (mark) marks[id] = mark
     }
     patch.machineMarks = marks
+  }
+  if (isPlainObject(raw.layoutTemplates)) {
+    const templates: NonNullable<AgentLaunchSettingsPatch['layoutTemplates']> = {}
+    for (const [id, value] of Object.entries(raw.layoutTemplates)) {
+      if (!isSavedLayoutTemplateId(id)) continue
+      if (value === null) {
+        templates[id] = null
+        continue
+      }
+      const template = normalizeLayoutTemplateSetting(value)
+      if (template) templates[id] = template
+    }
+    patch.layoutTemplates = templates
   }
   if (isPlainObject(raw.mcp)) {
     const mcp: NonNullable<AgentLaunchSettingsPatch['mcp']> = {}
@@ -453,6 +477,15 @@ export function applyAgentLaunchSettingsPatch(
   for (const [id, mark] of Object.entries(patch.machineMarks ?? {})) {
     if (mark === null) delete next.machineMarks[id]
     else next.machineMarks[id] = mark
+  }
+  if (patch.layoutTemplates) {
+    const templates = { ...settings.layoutTemplates }
+    for (const [id, template] of Object.entries(patch.layoutTemplates)) {
+      if (template === null) delete templates[id]
+      else templates[id] = template
+    }
+    if (Object.keys(templates).length > 0) next.layoutTemplates = templates
+    else delete next.layoutTemplates
   }
   if (patch.mcp?.syncEnabled !== undefined) next.mcp.syncEnabled = patch.mcp.syncEnabled
   for (const [id, server] of Object.entries(patch.mcp?.servers ?? {})) {

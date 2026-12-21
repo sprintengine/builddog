@@ -129,7 +129,10 @@ async function serve(given: { runtimes?: boolean; settings?: boolean } = { runti
     ...(given.runtimes ? { runtimes: domains.runtimes } : {}),
     ...(given.settings ? { agentSettings: domains.settings } : {}),
     ...(given.runtimes && given.settings
-      ? { machineMarkSync: { list: async () => [], take: async (entries: readonly unknown[]) => entries.length } }
+      ? {
+          machineMarkSync: { list: async () => [], take: async (entries: readonly unknown[]) => entries.length },
+          layoutTemplateSync: { list: async () => [], take: async (entries: readonly unknown[]) => entries.length },
+        }
       : {}),
   })
   cleanups.push(() => started.dispose())
@@ -179,6 +182,8 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
   'machineMarks.list': {},
   'machineMarks.offer': { commandId: 'c-marks', entries: [] },
+  'layoutTemplates.list': {},
+  'layoutTemplates.offer': { commandId: 'c-templates', entries: [] },
   'personSettings.apply': {
     commandId: 'c-person',
     settings: {

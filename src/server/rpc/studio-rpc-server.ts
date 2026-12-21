@@ -90,6 +90,7 @@ import {
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
+  STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
   type StudioEnvironment,
@@ -138,6 +139,7 @@ import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
+import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -284,6 +286,8 @@ export type StudioRpcServerOptions = {
   sharedPlaces?: SharedPlacesService
   /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
+  /** The saved layout templates kept the same on the owner's desktops. Advertised as `layout-templates-sync` only when given. */
+  layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
   /** How this Studio is updated (`update.*`); by hand when not given. */
   updates?: StudioUpdates
   /** The protocol window this Studio speaks: this build's unless given (a test standing in for an older or newer one). */
@@ -441,6 +445,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           (options.containerSetups !== undefined && chat() !== null)) &&
         (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
         (capability !== STUDIO_MACHINE_MARKS_SYNC_CAPABILITY || options.machineMarkSync !== undefined) &&
+        (capability !== STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY || options.layoutTemplateSync !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
         (capability !== STUDIO_WEB_DEVICES_CAPABILITY || (options.webDevices?.() ?? null) !== null) &&
@@ -515,6 +520,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
+    ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
     ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
     ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
     ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
@@ -561,6 +567,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
+        ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
@@ -622,6 +629,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
+        ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),

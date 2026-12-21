@@ -151,6 +151,9 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'launchSettings.changed',
   'launchSettings.get',
   'launchSettings.update',
+  // The layouts that the owner saved as templates, traded between the owner's own desktops.
+  'layoutTemplates.list',
+  'layoutTemplates.offer',
   // The names that the owner gave their machines, traded between the owner's own desktops.
   'machineMarks.list',
   'machineMarks.offer',

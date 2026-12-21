@@ -448,14 +448,16 @@ export type AppSettings = {
    */
   paneDocks: Partial<Record<PaneDockKind, PaneDock>>
   /**
-   * The chat layouts that the person saved as templates, from a tab's menu or
-   * the command palette, in the order they were saved. New chat offers them
-   * after the ones that ship with the app.
+   * The chat layouts that the person saved as templates, in order of their
+   * names. They are main's (`AgentLaunchSettings.layoutTemplates`), kept the
+   * same on the owner's desktops. New chat offers them after the ones that
+   * ship with the app.
    */
   layoutTemplates: ChatLayoutTemplate[]
   /**
    * The layout template that New chat last started a chat with, which it
    * starts on next time: a template that ships with the app, or a saved one.
+   * It is this device's own.
    */
   lastLayoutTemplateId: string
   /**

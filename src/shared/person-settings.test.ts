@@ -41,6 +41,9 @@ function everyFieldSet(): AgentLaunchSettings {
       },
     },
     machineMarks: { 'ssh:build-box': { kind: 'server', colour: 'teal', name: 'Build box' } },
+    layoutTemplates: {
+      'tpl-1': { name: 'Mine', layout: { type: 'row', children: [{ type: 'tabset', chats: true, tools: [] }] } },
+    },
     mcp: { syncEnabled: true, servers: {} },
     projectKnowledgeRoots: { '/Users/dev/repo': 'notes' },
     lastSelectedCli: 'codex',

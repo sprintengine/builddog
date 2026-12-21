@@ -104,6 +104,7 @@ import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
+import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
@@ -335,6 +336,8 @@ export type StudioRpcRouterOptions = {
   agentSync?: AgentSyncService
   /** The machine marks kept the same on the owner's desktops; without it, `machineMarks.*` is answered `unavailable`. */
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
+  /** The saved layout templates kept the same on the owner's desktops; without it, `layoutTemplates.*` is answered `unavailable`. */
+  layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
   /** Which setup the agents here read; without it, `agentSync.setup` and `agentSync.setSetup` are answered `unavailable`. */
   agentSetupMode?: AgentSetupModeService
   /** The one-time import; without it, `agentSync.importOffer` and `agentSync.import` are answered `unavailable`. */
@@ -2268,6 +2271,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(options.runtimes ? { runtimes: options.runtimes } : {}),
       ...(options.agentSettings ? { settings: options.agentSettings } : {}),
       ...(options.machineMarkSync ? { machineMarks: options.machineMarkSync } : {}),
+      ...(options.layoutTemplateSync ? { layoutTemplates: options.layoutTemplateSync } : {}),
       mayName,
     }),
     ...createStudioAgentSetupHandlers({ ...(options.agentSetup ? { setup: options.agentSetup } : {}), mayName }),
