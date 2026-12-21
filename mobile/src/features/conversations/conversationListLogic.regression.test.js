@@ -511,8 +511,9 @@ test("a chat in one of a project's worktrees is the project's in New's picker, a
   assert.deepEqual(onlyWorktrees.map((project) => [project.projectName, project.workspaceId, project.worktree]), [["multicode", "ws-0", "pool-01"]]);
 
   // New starts a chat in the project, not in that worktree chat's folder,
-  // which may be long gone: it asks for the project's own folder.
-  assert.deepEqual(projectNewChatStart(onlyWorktrees[0], true), { kind: "folder", folder: ROOT, repository: true });
+  // which may be long gone: it carries the project's own folder, and stays a
+  // project start so a fresh container is still offered.
+  assert.deepEqual(projectNewChatStart(onlyWorktrees[0], true), { kind: "project", workspaceId: "ws-0", folder: ROOT });
   // A project with a workspace in its own folder is asked for by it.
   assert.deepEqual(projectNewChatStart(projects[0], true), { kind: "project", workspaceId: "ws-8" });
   // A desktop that takes no folder from this pairing is asked by the workspace, as before.

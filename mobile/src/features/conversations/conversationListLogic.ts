@@ -420,19 +420,21 @@ export function pickableProjects(
 
 /**
  * Where New starts a chat in a project. A project that is open on the desktop
- * only through worktree chats is asked for by its folder, as the desktop's
- * own New asks for one on another machine: its workspace is one of those
- * chats, and a chat started from it ran in that chat's worktree, or failed
- * where the worktree was long gone, not in the project. A desktop that does
- * not take a folder from this pairing is asked by the workspace, as before.
+ * only through worktree chats carries its own folder, and a chat in it starts
+ * there, as the desktop's own New asks for one on another machine: its
+ * workspace is one of those chats, and a chat started from it ran in that
+ * chat's worktree, or failed where the worktree was long gone. A desktop that
+ * does not take a folder from this pairing is asked by the workspace alone.
  */
 export function projectNewChatStart(
   project: Pick<PickableProject, "workspaceId" | "folderPath" | "worktree">,
   takesFolder: boolean,
 ): NewChatStart {
-  return project.worktree !== null && takesFolder
-    ? { kind: "folder", folder: project.folderPath, repository: true }
-    : { kind: "project", workspaceId: project.workspaceId };
+  return {
+    kind: "project",
+    workspaceId: project.workspaceId,
+    ...(project.worktree !== null && takesFolder ? { folder: project.folderPath } : {}),
+  };
 }
 
 /**

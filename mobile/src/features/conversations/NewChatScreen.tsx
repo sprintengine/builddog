@@ -199,6 +199,11 @@ export function NewChatScreen({
   const [target, setTarget] = useState({ deviceId, desktopName, start: initialStart, projectName });
   const startIn = target.start;
   const workspaceId = startIn.kind === "project" ? startIn.workspaceId : "";
+  // The folder a chat or a schedule starts in, in place of the workspace: a
+  // folder picked, or a project's own folder where its workspace is a
+  // worktree chat's (`projectNewChatStart`).
+  const launchFolder = startIn.kind === "none" ? undefined : startIn.folder;
+  const projectFolder = startIn.kind === "project" ? startIn.folder : undefined;
   const api = apiFor(target.deviceId);
   const session = sessions.find((candidate) => candidate.deviceId === target.deviceId) ?? null;
   // What the desktop's Studio lets this pairing do there, from its welcome.
@@ -376,11 +381,13 @@ export function NewChatScreen({
       if (cancelled) return;
       // A project list that did not answer leaves what was read last time.
       if (startIn.kind === "project" && !listed?.ok) return;
-      const folderPath = startIn.kind === "folder" ? startIn.folder : (workspace?.folderPath ?? null);
+      const folderPath = launchFolder ?? workspace?.folderPath ?? null;
+      // A project's own folder came from a worktree of it, so it is a
+      // repository; its checkout is not read through the worktree chat.
       const facts = {
         hue: workspace?.projectHue ?? null,
         folderPath,
-        ...(startIn.kind === "folder" ? { git: startIn.repository } : {}),
+        ...(startIn.kind === "folder" ? { git: startIn.repository } : projectFolder ? { git: true } : {}),
       };
       rememberNewChatPlace(placeKey, facts);
       setPlace((current) => ({ ...current, ...facts }));
@@ -401,7 +408,7 @@ export function NewChatScreen({
             setWorktreeOn(rememberedWorktreeOn(memory));
           });
       }
-      if (startIn.kind !== "project") return;
+      if (startIn.kind !== "project" || projectFolder) return;
       const checkout = await api.readCheckout({ workspaceId, folderPath }).catch(() => null);
       if (cancelled || !checkout?.ok) return;
       // An answer with no checkout is a folder that is no repository.
@@ -549,7 +556,7 @@ export function NewChatScreen({
     const api = createScheduledAgentsApi(studioTargetOf(paired));
     const result = await api.create({
       workspaceId,
-      ...(startIn.kind === "folder" ? { folder: startIn.folder } : {}),
+      ...(launchFolder ? { folder: launchFolder } : {}),
       prompt: draft,
       cron: picked.cron,
       once: picked.once,
@@ -580,7 +587,7 @@ export function NewChatScreen({
     const launchTarget = { ...studioTargetOf(paired), machineName: target.desktopName };
     const launchInput = {
       workspaceId,
-      ...(startIn.kind === "folder" ? { folder: startIn.folder } : {}),
+      ...(launchFolder ? { folder: launchFolder } : {}),
       ...(startIn.kind === "none" ? { noProject: true } : {}),
       newChat: true,
       cli: selection.cli ?? undefined,
