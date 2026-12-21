@@ -451,6 +451,7 @@ export function createStudioRpc(
     agentSettings: createStudioAgentSettings({
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
+      personSettings: core.personSettings,
     }),
     // What a client reads before it starts a chat: this Studio's own list of
     // its chats, the CLIs it runs and its projects' checkouts and extensions,

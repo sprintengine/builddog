@@ -64,6 +64,8 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * The one-time import of the existing setup (`agent-sync.ts`): it reads the
  * person's own agent folders and copies them into BuildDog's setup.
  * Dog's chat (`dog.ts`): he sees and runs the owner's agents.
+ * The person's settings that a desktop hands each server that it owns
+ * (`personSettings.apply`): they name the commands that run there.
  * A method joins this list with its reason, in the change that makes it an
  * owner's; anything else reaches a paired client by its scope.
  */
@@ -152,6 +154,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   // The names that the owner gave their machines, traded between the owner's own desktops.
   'machineMarks.list',
   'machineMarks.offer',
+  // The person's settings, which the desktop that owns a server hands it, and which name the commands that run there.
+  'personSettings.apply',
   'providers.signIn',
   'providers.signInCancel',
   'providers.signInPaste',

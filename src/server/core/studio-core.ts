@@ -101,6 +101,7 @@ import {
   gitPullRepository,
 } from '../../main/knowledge-repositories'
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
+import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -176,6 +177,8 @@ import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
+import { machineLaunchEnvOf } from '../../shared/person-settings'
+import { createPersonSettingsReceiver, type PersonSettingsReceiver } from './person-settings-receiver'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
 import { createStudioAgents, type StudioAgentServices } from './studio-agent-services'
@@ -366,6 +369,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // ones its cleanup recognises: read from the record on each use, so a
   // change in Settings ▸ Worktrees names the next one.
   setWorktreeBranchPrefixReader(() => effectiveAgentLaunchSettings(agentLaunchSettings.get()).worktreeBranchPrefix)
+  // What every launch here exports beyond its own environment: on a WSL
+  // distribution's server, what its desktop keeps for it (person-settings.ts).
+  setMachineLaunchEnvReader(() => machineLaunchEnvOf(agentLaunchSettings.get()))
 
   // The machines this computer offers (shared/execution-host.ts): this one,
   // and on Windows each WSL distribution. One registry, installed for the whole
@@ -1747,7 +1753,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },
   })
-  void usageLimitResumes.start()
+  // Read once: the person's settings wait on it (below).
+  const usageLimitResumesRead = usageLimitResumes.start()
+  void usageLimitResumesRead
 
   // A sub-agent that the app runs and that Studio resumes goes on as a new
   // round of its task, as `subagent.resume` sends one: its end is cleared, and
@@ -2111,6 +2119,21 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
+  // The person's settings (shared/person-settings.ts), which a desktop hands
+  // each server that it owns. Any server but a desktop's takes them as its own.
+  const personSettings: PersonSettingsReceiver | null =
+    options.role === 'desktop'
+      ? null
+      : createPersonSettingsReceiver({
+          launchSettings: agentLaunchSettings,
+          textGeneration: textGenerationSettings,
+          settledChats: settledChatsSettings,
+          usageLimitResumes: {
+            ready: usageLimitResumesRead,
+            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }),
+          },
+        })
+
   // Both of Studio's own sends stop before the chats do, listeners first, so
   // none comes due on the way out and starts an agent the quit then has to
   // stop (or, stopped already, would be recorded as sent). The desktop's quit
@@ -2327,6 +2350,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentTerminals,
     /** The model-written chat titles setting, as the windows push it. */
     textGenerationSettings,
+    /** Where a desktop's push of the person's settings is taken; null on a desktop. */
+    personSettings,
     /** The agent CLIs (detection, installs, the version check) and their setup (studio-agent-services.ts). */
     agents,
     /** The marketplace, the CLI catalogue, the scaffold and the feeds; null where this Studio serves none. */
