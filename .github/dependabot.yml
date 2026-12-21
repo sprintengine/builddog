@@ -59,6 +59,10 @@ updates:
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
       - dependency-name: 'react-native-webview'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # 13.16.2 declares `WebView<P = undefined>`, which turns every prop into
+      # `never`, so the mobile typecheck fails and holds back the whole group.
+      - dependency-name: 'react-native-webview'
+        versions: ['13.16.2']
       - dependency-name: 'eslint-config-expo'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
       # typescript-eslint reads TypeScript's JavaScript API, which TypeScript 7
