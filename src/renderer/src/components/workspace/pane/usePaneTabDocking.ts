@@ -44,13 +44,16 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: Rem
   for (const tab of tabs) {
     const label = paneTabLabel(tab)
     const node = nodes.get(tab.id)
+    // A floating player is the page's place until it docks: its tab leaves
+    // the layout, and comes back then.
+    if (tab.floating) {
+      if (node) removeQuietly(model, node.getId())
+      continue
+    }
     if (node) {
       if (node.getName() !== label) model.doAction(Actions.renameTab(node.getId(), label))
       continue
     }
-    // A floating player is the page's place until it docks: its tab comes
-    // back then.
-    if (tab.floating) continue
     dockTab(model, paneTabJson(tab, label), docks[tab.kind] ?? DEFAULT_PANE_DOCKS[tab.kind], false)
   }
   const open = new Set(tabs.map((tab) => tab.id))

@@ -246,7 +246,12 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
-import { focusedPaneTabId, maximisePaneTabStrip } from './pane/paneDockActions'
+import {
+  activateFocusedPaneTabset,
+  closeActiveToolTab,
+  focusedPaneTabId,
+  maximisePaneTabStrip,
+} from './pane/paneDockActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -4259,6 +4264,7 @@ export default function WorkspaceManager() {
         const step = commandId === 'layout.tab.previous' || commandId === 'terminal.tab.previous' ? -1 : 1
         if (cycleFocusedControlTabScope(document.activeElement, step)) return true
         if (!windowActiveWorkspaceId) return false
+        activateFocusedPaneTabset(windowActiveWorkspaceId)
         return cycleActiveLayoutTab(windowActiveWorkspaceId, step)
       }
       if (commandId === 'layout.tab.close') {
@@ -4276,6 +4282,7 @@ export default function WorkspaceManager() {
           if (tab) closePaneTabAndItsTerminal(windowActiveWorkspaceId, tab)
           return true
         }
+        if (closeActiveToolTab(windowActiveWorkspaceId)) return true
         return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions)
       }
       if (commandId === 'layout.tab.reopen') {

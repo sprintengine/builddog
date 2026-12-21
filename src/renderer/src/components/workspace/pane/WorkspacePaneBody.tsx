@@ -66,14 +66,20 @@ const OFFSCREEN_LAYER_STYLE: React.CSSProperties = {
 
 // Parked outside the window, a guest paints nothing, so a tab being recorded
 // out of view gave its recording no frames and the video froze on the last
-// one. While it records it waits where it is instead, under everything else
-// in the window: Chromium still composites it there, and nothing of it shows
-// or takes a click.
+// one. While it records it waits where it is instead, all but transparent:
+// Chromium still composites a layer that is not fully transparent, and the
+// tools' layers are drawn over the chats, so a lower tier would not hide it.
+// Nothing of it shows or takes a click.
 const BEHIND_APP_LAYER_STYLE: React.CSSProperties = {
   visibility: 'visible',
   zIndex: 'var(--z-parked)',
+  opacity: 0.01,
   pointerEvents: 'none',
 }
+
+// While a tab is dragged the layout draws where it will land under the tools'
+// layers, so they fade to let that show through.
+const DRAGGING_LAYER_OPACITY = 0.25
 
 /** How a browser layer out of view is hidden: behind the app while it records, else outside the window. */
 export function hiddenBrowserLayerStyle(recording: boolean): React.CSSProperties {
@@ -590,7 +596,9 @@ export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCoun
                   : fill
                     ? { pointerEvents: selected ? 'auto' : 'none' }
                     : slot
-                      ? { ...slot, pointerEvents: layoutDragging ? 'none' : 'auto' }
+                      ? layoutDragging
+                        ? { ...slot, pointerEvents: 'none', opacity: DRAGGING_LAYER_OPACITY }
+                        : { ...slot, pointerEvents: 'auto' }
                       : { ...parkedSize, left: 0, top: 0, pointerEvents: 'none' }
             }
             // An offscreen layer is still in the DOM: `inert` keeps its address

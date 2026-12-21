@@ -1193,9 +1193,9 @@ function WorkspaceLayoutBody({
   closeTabWithCleanupRef.current = (node: TabNode) => closeTabWithCleanup(node, true)
 
   // The tools' tabs follow the store: a tool closed elsewhere loses its tab
-  // here without being closed a second time.
+  // here without being closed a second time. The model's own doAction does
+  // not reach the layout's action handler, so nothing here runs a cleanup.
   const removeToolTabQuietly = useCallback((model: Model, nodeId: string) => {
-    hideTabWithoutCleanupRef.current.add(nodeId)
     model.doAction(Actions.deleteTab(nodeId))
   }, [])
   const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current, removeToolTabQuietly)

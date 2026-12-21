@@ -9,6 +9,7 @@ import { WorkspacePaneBody } from './WorkspacePaneBody'
 import { setPaneDiffCount } from './paneDiffCount'
 import { isPaneTabOnScreen } from './paneSlots'
 import { copy } from '../../../../../shared/copy'
+import { FOCUS_AREA_ATTRIBUTE } from '../focusAreas'
 
 // One workspace's pane: the bodies of its tool tabs (Files, Git, a browser, a
 // terminal, a diff), each drawn over its tab's slot in the chat's layout
@@ -65,8 +66,8 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
           ? copy.workspace.pane.workspacePane.pane(workspaceName)
           : copy.workspace.pane.workspacePane.workspacePane
       }
-      data-control-tab-scope
-      {...{ [WORKSPACE_PANE_DATA_ATTRIBUTE]: workspaceId }}
+      // F6 reaches the tools of the chat in front through this area.
+      {...{ [WORKSPACE_PANE_DATA_ATTRIBUTE]: workspaceId, ...(active ? { [FOCUS_AREA_ATTRIBUTE]: 'pane' } : {}) }}
       // The layers are placed in the window's own coordinates, over their
       // slots; the section itself takes no pointer.
       className="pointer-events-none absolute inset-0"
