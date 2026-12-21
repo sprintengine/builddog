@@ -626,6 +626,16 @@ test("a launch whose first read is refused keeps nothing, so the list says only 
   assert.equal(h.value().stale[0].since, null, "no kept chats, so no age to give");
 });
 
+test("a launch whose first read gets no answer lists nothing and names no desktop above the list", async () => {
+  const h = harness();
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.render({ sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(h.value().chats.length, 0);
+  assert.equal(h.value().stale.length, 0);
+  assert.equal(h.value().failures.length, 1, "the empty list can still say that nothing answered");
+});
+
 test("a refusal that is the answer is a current, empty list, as on the desktop", async () => {
   const h = harness();
   h.desk.fail.one = Object.assign(new Error("This pairing may not read chats."), { code: "scope_required" });

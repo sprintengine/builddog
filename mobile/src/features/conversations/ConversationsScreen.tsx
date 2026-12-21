@@ -531,9 +531,13 @@ export function ConversationsScreen({
                 ? appCopy.phone.conversations.conversationsScreen.loadingChats
                 : trimmed
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
-                  : failures.length
+                  : stale.length
                     ? null
-                    : canStart
+                    : failures.length
+                      ? // Nothing to list because no desktop answered: said
+                        // here, in the empty list, never above chats.
+                        appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
+                      : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
           </Text>
