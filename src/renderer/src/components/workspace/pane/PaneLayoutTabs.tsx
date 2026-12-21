@@ -9,7 +9,7 @@ import { extensionPanelRows } from '../../extensions/extensionPanelRows'
 import { useMachineSurfacePanelRows } from '../../extensions/surfaces/machinePanelRows'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
-import { composePaneKinds, type PaneLaunchKind } from './paneKinds'
+import { composePaneKinds, type PaneKindDefinition, type PaneLaunchKind } from './paneKinds'
 import { paneTabItem } from './paneTabItem'
 import { useAgentPresentTabIds } from './agentPresence'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
@@ -17,6 +17,7 @@ import { openDiffTab } from './popout/panePopOutHost'
 import { WorkspacePaneAddMenu } from './WorkspacePaneAddMenu'
 import { ChatPanel } from './panel/ChatPanel'
 import { registerPaneSlot } from './paneSlots'
+import { openPaneTabInStrip } from './usePaneTabDocking'
 import { usePaneDiffCount } from './paneDiffCount'
 import { PaneTabWindowMenuItems } from './PaneTabMenuItems'
 import { copy } from '../../../../../shared/copy'
@@ -62,6 +63,55 @@ export function usePaneKinds(workspaceId: string) {
 }
 
 /**
+ * Opens a tool of one kind. A kind that names a modal surface floats it over
+ * the page instead of opening a tab (Reviews). Everything else is a tab of the
+ * layout.
+ */
+function useOpenPaneKind(workspaceId: string, kinds: readonly PaneKindDefinition[]) {
+  const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
+  const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
+  return useCallback(
+    (kind: PaneLaunchKind) => {
+      const definition = kinds.find((candidate) => candidate.kind === kind)
+      if (definition?.extensionPanel) {
+        openPaneTab(workspaceId, { kind: 'extension', extension: definition.extensionPanel, title: definition.label })
+        return
+      }
+      if (definition?.modalSurfaceId) {
+        openModalSurface(definition.modalSurfaceId, { workspaceId })
+        return
+      }
+      if (kind === 'diff') openDiffTab(workspaceId)
+      else openPaneTab(workspaceId, { kind: kind as WorkspacePaneTabKind })
+    },
+    [kinds, openModalSurface, openPaneTab, workspaceId],
+  )
+}
+
+/**
+ * The "+" beside the tabs of a strip that holds tools, files or the agent's
+ * summary. It lists the same tools as the agent's summary does, and the one
+ * picked opens in this strip. A tool that is only ever open once (Files, Git)
+ * moves here from wherever it was.
+ */
+export function PaneStripAddMenu({ workspaceId, tabsetId }: { workspaceId: string; tabsetId: string }) {
+  const kinds = usePaneKinds(workspaceId)
+  const openKind = useOpenPaneKind(workspaceId, kinds)
+  return (
+    // The strip's own click handler would select whatever tab sits under the
+    // button. This is a control, not a tab.
+    <span className="contents" onClick={(event) => event.stopPropagation()}>
+      <WorkspacePaneAddMenu
+        kinds={kinds}
+        label={copy.workspace.pane.workspacePaneAddMenu.openHere}
+        triggerTone="quiet"
+        onPick={(kind) => openPaneTabInStrip(workspaceId, tabsetId, () => openKind(kind))}
+      />
+    </span>
+  )
+}
+
+/**
  * The agent's summary, as a tab of the layout: what the agent in view is and
  * where it runs, its subagents, the tools open beside it, this chat, its
  * session and the project. On the right by default; it docks anywhere a tool
@@ -71,8 +121,6 @@ export function usePaneKinds(workspaceId: string) {
 export function AgentCardTab({ workspaceId }: { workspaceId: string }) {
   const tabs = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.paneState?.tabs ?? NO_TABS)
   const activeTabId = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.paneState?.activeTabId ?? null)
-  const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
-  const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
   const setActivePaneTab = useWorkspaceStore((s) => s.setActivePaneTab)
   const kinds = usePaneKinds(workspaceId)
   const diffCount = usePaneDiffCount(workspaceId)
@@ -99,24 +147,7 @@ export function AgentCardTab({ workspaceId }: { workspaceId: string }) {
     [tabs, workspaceId],
   )
 
-  // A kind that names a modal surface floats it over the page instead of
-  // opening a tab (Reviews). Everything else is a tab of the layout.
-  const openKind = useCallback(
-    (kind: PaneLaunchKind) => {
-      const definition = kinds.find((candidate) => candidate.kind === kind)
-      if (definition?.extensionPanel) {
-        openPaneTab(workspaceId, { kind: 'extension', extension: definition.extensionPanel, title: definition.label })
-        return
-      }
-      if (definition?.modalSurfaceId) {
-        openModalSurface(definition.modalSurfaceId, { workspaceId })
-        return
-      }
-      if (kind === 'diff') openDiffTab(workspaceId)
-      else openPaneTab(workspaceId, { kind: kind as WorkspacePaneTabKind })
-    },
-    [kinds, openModalSurface, openPaneTab, workspaceId],
-  )
+  const openKind = useOpenPaneKind(workspaceId, kinds)
 
   const menuTab = tabMenu ? tabs.find((tab) => tab.id === tabMenu.tabId) : undefined
 

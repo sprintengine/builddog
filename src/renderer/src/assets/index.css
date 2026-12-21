@@ -3699,6 +3699,26 @@ body[data-selection-pane-focused]
   opacity: 1;
 }
 
+/* Its "+" stands beside its tabs at rest, as the tabs do, rather than folding
+   under a pill the way a chat strip's does. */
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
+  .flexlayout__tab_toolbar_sticky_buttons_container {
+  z-index: auto;
+  height: auto;
+  max-width: none;
+  margin-left: 0;
+  padding: 0;
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button--unselected,
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar,

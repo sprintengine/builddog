@@ -19308,6 +19308,7 @@ export const en = {
       // src/renderer/src/components/workspace/pane/WorkspacePaneAddMenu.tsx
       workspacePaneAddMenu: {
         openInThePane: 'Open in the pane',
+        openHere: 'Open a tab here',
       },
     },
     // src/renderer/src/components/workspace/promptCacheState.ts
