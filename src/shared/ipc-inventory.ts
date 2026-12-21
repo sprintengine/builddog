@@ -111,6 +111,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'workspace:paths-removed': WINDOW('push'),
   'app-menu:command': DESKTOP('push'),
   'app-menu:update-accelerators': DESKTOP('invoke'),
+  'app-menu:set-layout': DESKTOP('invoke'),
   'app:show-menubar-menu': DESKTOP('invoke'),
   'clipboard:read-text': DESKTOP('invoke'),
   'clipboard:write-image': DESKTOP('invoke'),

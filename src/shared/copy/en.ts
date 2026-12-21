@@ -5894,6 +5894,8 @@ export const en = {
       toggleCodeEditor: 'Toggle Code Editor',
       toggleGitPanel: 'Toggle Git Panel',
       toggleWorkspacePane: 'Toggle Workspace Pane',
+      layout: 'Layout',
+      saveLayoutAsTemplate: 'Save Layout as Template…',
       performanceDiagnostics: 'Performance Diagnostics',
       actualSize: 'Actual Size',
       zoomIn: 'Zoom In',
@@ -6532,6 +6534,10 @@ export const en = {
       until: (hint: unknown) => `Until ${hint}.`,
       resumeSchedule: (title: string) => `Resume schedule: ${title}`,
       pauseSchedule: (title: string) => `Pause schedule: ${title}`,
+    },
+    // src/renderer/src/components/palette/layoutTemplateCommands.ts
+    layoutTemplateCommands: {
+      applyLayout: (name: string) => `Apply layout: ${name}`,
     },
     // src/renderer/src/components/palette/conversationSnippet.ts
     conversationSnippet: {
@@ -19876,7 +19882,6 @@ export const en = {
       replayConversation: 'Replay conversation',
       continueInTerminal: 'Continue in terminal',
       moveToNewWindow: 'Move to new window',
-      saveLayoutAsTemplate: 'Save layout as template…',
       color: 'Color',
       runningInAGitWorktree: 'Running in a git worktree',
       worktreeRemovedNNewTerminalsOpen: (cwd: string) =>

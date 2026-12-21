@@ -254,7 +254,14 @@ import {
   focusedPaneTabId,
   maximisePaneTabStrip,
 } from './pane/paneDockActions'
-import { applyLayoutTemplate, rememberLaunchedLayout, saveLayoutAsTemplate } from './pane/layoutTemplateActions'
+import {
+  applyLayoutTemplate,
+  applyLayoutTemplateToChat,
+  rememberLaunchedLayout,
+  saveLayoutAsTemplate,
+} from './pane/layoutTemplateActions'
+import { layoutTemplateChoices } from './pane/layoutTemplates'
+import { APPLY_LAYOUT_TEMPLATE_MENU_COMMAND } from '../../../../shared/app-menu-bar'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -4630,11 +4637,28 @@ export default function WorkspaceManager() {
   // and not again when Studio already ran it in that call's place.
   useEffect(() => extensionsApi.onCommandRuns((run) => void runCommandForWorker(run)), [])
 
+  // The chat in front, which View ▸ Layout applies a template to and saves
+  // the layout of. Behind New chat or a door there is none.
+  const layoutChatInFront =
+    windowActiveWorkspaceId && !newChatPanelOpen && !activeGlobalSurface ? windowActiveWorkspaceId : null
+  const layoutChatInFrontRef = useRef(layoutChatInFront)
+  layoutChatInFrontRef.current = layoutChatInFront
+  const savedLayoutTemplates = useWorkspaceStore((s) => s.appSettings.layoutTemplates)
+  useEffect(() => {
+    const templates = layoutTemplateChoices(savedLayoutTemplates).map(({ id, name }) => ({ id, name }))
+    void window.api.setAppMenuLayout({ templates, chatInFront: layoutChatInFront !== null }).catch(() => {})
+  }, [layoutChatInFront, savedLayoutTemplates])
+
   useEffect(() => {
     return window.api.onAppMenuCommand((command) => {
       const definition = getCommandDefinition(command)
       if (definition) {
         runPersonCommand(definition.id)
+        return
+      }
+      if (command.startsWith(APPLY_LAYOUT_TEMPLATE_MENU_COMMAND)) {
+        const chat = layoutChatInFrontRef.current
+        if (chat) applyLayoutTemplateToChat(chat, command.slice(APPLY_LAYOUT_TEMPLATE_MENU_COMMAND.length))
         return
       }
       // Everything the app menu sends is a command id, resolved above. The

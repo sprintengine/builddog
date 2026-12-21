@@ -71,7 +71,13 @@ import type { StudioWindowTicket } from './studio-connection'
 // version-control settings sections read it straight off the api surface.
 
 import type { ThirdPartyModuleRevealResult } from './modules/manifest'
-import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult, ColorScheme, WindowMaterial } from './ipc/app'
+import type {
+  AppMenuAcceleratorUpdate,
+  AppMenuAcceleratorUpdateResult,
+  AppMenuLayoutState,
+  ColorScheme,
+  WindowMaterial,
+} from './ipc/app'
 import type { DiagnosticLogEntry, DiagnosticLogInput } from './ipc/diagnostics'
 import type { GitPatchSaveResult } from './ipc/git'
 import type { IpcStatsSnapshot, ProcessMetricsSnapshot } from './ipc/terminal'
@@ -542,6 +548,8 @@ export type ElectronApi = {
   diagnosticsOpenWindow: () => Promise<void>
   onAppMenuCommand: (cb: (command: string) => void) => () => void
   updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) => Promise<AppMenuAcceleratorUpdateResult>
+  /** The app menu's View ▸ Layout, as this window has it. */
+  setAppMenuLayout: (state: AppMenuLayoutState) => Promise<void>
   setColorScheme: (scheme: ColorScheme) => Promise<void>
   // `canvasColor` is the theme's opaque window ground (`#rrggbb`), sent with an
   // opaque material so main can paint new windows in it; omitted under glass.

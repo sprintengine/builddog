@@ -124,7 +124,6 @@ import { copy } from '../../../../shared/copy'
 import { AGENT_CARD_COMPONENT, PANE_TAB_COMPONENT, paneTabIdOfNode } from './pane/paneDock'
 import { AgentCardTab, PaneTabSlot } from './pane/PaneLayoutTabs'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
-import { saveLayoutAsTemplate } from './pane/layoutTemplateActions'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
@@ -781,7 +780,7 @@ function WorkspaceLayoutBody({
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
-  // Asks for the name of a layout saved as a template.
+  // Asks before a file that pops out is saved over a copy on disk that changed.
   const dialog = useOptionalConfirmDialog()
 
   // A layout seeded at this first mount, written back once (below).
@@ -2562,16 +2561,6 @@ function WorkspaceLayoutBody({
           >
             {copy.workspace.workspaceLayout.closeOtherTabs}
           </MenuItem>
-          {dialog ? (
-            <MenuItem
-              onClick={() => {
-                setTabMenu(null)
-                void saveLayoutAsTemplate(workspaceId, dialog)
-              }}
-            >
-              {copy.workspace.workspaceLayout.saveLayoutAsTemplate}
-            </MenuItem>
-          ) : null}
           {tabMenu.chatId || tabMenu.resumableChatId ? <MenuDivider /> : null}
           {tabMenu.chatId ? (
             <MenuItem

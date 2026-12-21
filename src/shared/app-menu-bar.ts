@@ -12,6 +12,12 @@ export function isAppMenuBarId(value: unknown): value is AppMenuBarId {
   return typeof value === 'string' && (APP_MENU_BAR_IDS as readonly string[]).includes(value)
 }
 
+/**
+ * The command that View ▸ Layout sends for a template: this, then the
+ * template's id. The window applies that template to the chat in front.
+ */
+export const APPLY_LAYOUT_TEMPLATE_MENU_COMMAND = 'layout.template.apply:'
+
 /** What a top-level menu is called, in the menu bar and in the window's menu button alike. */
 export function appMenuBarLabel(id: AppMenuBarId): string {
   return copy.main.appMenu[id]

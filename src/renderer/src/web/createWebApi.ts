@@ -110,6 +110,8 @@ const browserEmptyStates = {
   getWindowState: async () => null,
   getWindowPlacement: async () => null,
   updateAppMenuAccelerators: async () => ({ ok: true as const }),
+  // A tab has no app menu: the command palette applies and saves layouts there.
+  setAppMenuLayout: async () => undefined,
   editorRevealClaim: async () => null,
   // The desktop's browser pane; a tab shows previews instead, and has no pane to note.
   browserNoteActive: async () => undefined,

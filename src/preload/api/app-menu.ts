@@ -1,6 +1,6 @@
 import type { IpcRendererEvent } from 'electron'
 import { ipc as ipcRenderer } from '../ipc-router'
-import type { AppMenuAcceleratorUpdate, ElectronApi } from '../../shared/electron-api'
+import type { AppMenuAcceleratorUpdate, AppMenuLayoutState, ElectronApi } from '../../shared/electron-api'
 
 export const appMenuApi = {
   onAppMenuCommand: (cb: (command: string) => void): (() => void) => {
@@ -11,4 +11,5 @@ export const appMenuApi = {
   },
   updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) =>
     ipcRenderer.invoke('app-menu:update-accelerators', updates),
-} satisfies Pick<ElectronApi, 'onAppMenuCommand' | 'updateAppMenuAccelerators'>
+  setAppMenuLayout: (state: AppMenuLayoutState) => ipcRenderer.invoke('app-menu:set-layout', state),
+} satisfies Pick<ElectronApi, 'onAppMenuCommand' | 'updateAppMenuAccelerators' | 'setAppMenuLayout'>

@@ -3,6 +3,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
 import type {
+  ChatLayoutTemplate,
   EditorState,
   Workspace,
   WorkspaceId,
@@ -102,6 +103,8 @@ import {
   setScheduledAgentPaused,
 } from '../../utils/scheduledAgentsPause'
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
+import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands'
+import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
 import { ExtensionIcon } from './ExtensionIcon'
 import { SkillMark } from './SkillMark'
@@ -122,6 +125,8 @@ import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
+
+const NO_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = []
 
 // The four canonical source groups the global-search palette organizes results
 // into (T6), plus the two disk-backed groups: Files (name matches, plus the
@@ -312,6 +317,8 @@ export default function CommandPalette({
   // Scheduled agents, for their pause rows: gone with their module.
   const scheduledAgents = useScheduledAgents()
   const scheduledAgentsPause = useScheduledAgentsPause()
+  // A window seeded with settings from before templates has none.
+  const savedLayoutTemplates = useWorkspaceStore((state) => state.appSettings.layoutTemplates) ?? NO_LAYOUT_TEMPLATES
   const keybindingPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const shortcutFor = (commandId: string): string | undefined =>
     getEffectiveKeybindingLabel(commandId, keybindingSettings, keybindingPlatform) ?? undefined
@@ -687,12 +694,21 @@ export default function CommandPalette({
         })
       : []
 
+    // Apply a layout template to the chat in front, as View ▸ Layout does.
+    const layoutTemplateCommands: UngroupedCommand[] = activeWorkspace
+      ? layoutTemplatePaletteCommands(savedLayoutTemplates, (templateId) => {
+          onClose()
+          applyLayoutTemplateToChat(activeWorkspace.id, templateId)
+        })
+      : []
+
     const registryCommands: Command[] = [
       ...panelToggleCommands,
       ...gitCommands,
       ...usageCommands,
       ...moduleCommands,
       ...scheduledAgentCommands,
+      ...layoutTemplateCommands,
     ].map((command) => ({
       ...command,
       group: 'commands' as const,
@@ -860,6 +876,7 @@ export default function CommandPalette({
     chatPullRequests,
     scheduledAgents,
     scheduledAgentsPause,
+    savedLayoutTemplates,
   ])
 
   // ── Handing a result to an agent ────────────────────────────────────────

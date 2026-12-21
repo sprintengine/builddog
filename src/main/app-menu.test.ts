@@ -233,3 +233,47 @@ test('on macOS the close item stays the role, whose Cmd+W leaves the app running
   expect(item.role).toBe('close')
   expect(item.click).toBeUndefined()
 })
+
+test('View ▸ Layout lists the templates, then saving the layout, and none of them works with no chat in front', () => {
+  const layoutOf = (chatInFront: boolean) => {
+    const view = (
+      createAppMenu('darwin', {
+        templates: [
+          { id: 'conversation-only', name: 'Conversation only' },
+          { id: 'mine', name: 'Review' },
+        ],
+        chatInFront,
+      }) as unknown as Item[]
+    ).find((menu) => menu.label === 'View')!
+    return view.submenu!.find((item) => item.label === 'Layout')!.submenu! as (Item & {
+      enabled?: boolean
+      type?: string
+    })[]
+  }
+  const open = layoutOf(true)
+  expect(open.map((item) => item.type ?? item.label)).toEqual([
+    'Conversation only',
+    'Review',
+    'separator',
+    'Save Layout as Template…',
+  ])
+  expect(open.filter((item) => item.label).every((item) => item.enabled === true)).toBe(true)
+  expect(
+    layoutOf(false)
+      .filter((item) => item.label)
+      .every((item) => item.enabled === false),
+  ).toBe(true)
+
+  const sent: unknown[] = []
+  windows.set(9, { isDestroyed: () => false, webContents: { send: (...args: unknown[]) => sent.push(args) } })
+  try {
+    open[1]!.click!({}, { id: 9, isDestroyed: () => false } as unknown as Electron.BaseWindow, {})
+    open[3]!.click!({}, { id: 9, isDestroyed: () => false } as unknown as Electron.BaseWindow, {})
+  } finally {
+    windows.delete(9)
+  }
+  expect(sent).toEqual([
+    ['app-menu:command', 'layout.template.apply:mine'],
+    ['app-menu:command', 'layout.template.save'],
+  ])
+})
