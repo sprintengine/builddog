@@ -559,7 +559,7 @@ Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.
 `mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
 `src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
 
-**The person's settings on every machine a desktop owns** (auto compact, the branch prefix, the last CLI, dictation,
+**The person's settings on every machine a desktop owns** (auto compact, the branch prefix, the last CLI, the permission level that each CLI defaults to, dictation,
 the models added to and hidden from each CLI, model-written titles and the writing style, Settled chats and the
 usage-limit resume switch and which setup the agents read, carried to each WSL distribution, SSH machine and chat container; and a WSL distribution's
 own CLI commands and launch environment, to that distribution alone): the list of what travels and what stays, which

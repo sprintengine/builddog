@@ -143,6 +143,7 @@ the launch settings that travel are listed there too, member by member.
 | Setting                                                                        | Where it belongs                                        |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                                   |
+| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                                   |
 | `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                                   |
 | `cliRuntimes[cli].command`                                                     | The machine's: stays                                    |
 | `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone         |
@@ -150,7 +151,6 @@ the launch settings that travel are listed there too, member by member.
 | `machineMarks`                                                                 | Traded between the owner's desktops by `machineMarks.*` |
 | `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                                    |
 | `mcp`                                                                          | Not decided: stays for now                              |
-| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | Not decided: stays for now                              |
 | Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                   |
 | Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                   |
 | The usage-limit resume switch                                                  | The person's: travels                                   |
@@ -171,7 +171,9 @@ How it moves:
   (`server/core/person-settings-receiver.ts`). The desktop is the source, so a
   later push replaces an earlier one. The person's launch fields are replaced
   whole. Each CLI keeps the command that the server holds, and takes the
-  models that the desktop names for it. A desktop's own server refuses the
+  models that the desktop names for it. The permission level that each CLI
+  defaults to is the desktop's too, so a chat that an agent starts there
+  without naming a level gets the one that the person chose. A desktop's own server refuses the
   method (`unavailable`), and it is an owner's only.
 - A WSL distribution is also handed its own entry. Its server takes the
   commands as its own `cliRuntimes[cli].command` (an empty one is found on its

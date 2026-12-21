@@ -18,7 +18,15 @@ type Sent = { route: string; settings: PersonSettings }
 
 function settings(autoCompactChats: boolean | null, usageLimitAutoResume = false): PersonSettings {
   return {
-    launch: { lastSelectedCli: null, worktreeBranchPrefix: null, autoCompactChats, speech: null },
+    launch: {
+      lastSelectedCli: null,
+      lastAgentSpawnPermissionPreset: null,
+      cliPermissionPresets: {},
+      cliPermissionModes: {},
+      worktreeBranchPrefix: null,
+      autoCompactChats,
+      speech: null,
+    },
     cliModels: {},
     textGeneration: { enabled: true, engine: null, writingStyle: { mode: 'repository', instructions: '' } },
     usageLimitAutoResume,

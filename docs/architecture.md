@@ -98,17 +98,18 @@ of what it last saw, so that it can draw it while that machine is away.
 
 A window's Settings writes to the desktop's own server. Some of those settings
 are the person's, not the machine's, and the server where a chat runs reads
-them: whether a chat compacts by itself, the branch prefix, the models that
-the person added to a CLI, model-written titles and the writing style, the
-usage-limit resume switch, the Settled chats settings, dictation and which
-setup the agents read. So the desktop's server hands them to each server that
-it owns, which is each WSL distribution, each SSH machine and each chat
-container. It does so when one of them connects, and again whenever one of the
-settings changes. That server takes them as its own, in place of what it held.
-A WSL distribution is also handed its own entry from Settings ▸ Machines,
-which is the command that runs each CLI there and the environment that every
-launch there exports. Paired desktops are not sent them, because each is the
-person's other computer with its own Settings.
+them: whether a chat compacts by itself, the branch prefix, the permission
+level that each CLI defaults to, the models that the person added to a CLI,
+model-written titles and the writing style, the usage-limit resume switch, the
+Settled chats settings, dictation and which setup the agents read. So the
+desktop's server hands them to each server that it owns, which is each WSL
+distribution, each SSH machine and each chat container. It does so when one of
+them connects, and again whenever one of the settings changes. That server
+takes them as its own, in place of what it held. A WSL distribution is also
+handed its own entry from Settings ▸ Machines, which is the command that runs
+each CLI there and the environment that every launch there exports. Paired
+desktops are not sent them, because each is the person's other computer with
+its own Settings.
 
 `src/shared/person-settings.ts` is the one list of which settings travel and
 which stay on their machine, and the type check fails for a launch setting

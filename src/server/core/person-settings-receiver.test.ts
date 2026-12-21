@@ -18,7 +18,15 @@ import { createPersonSettingsReceiver, withAgentSetup } from './person-settings-
 
 function pushed(overrides: Partial<PersonSettings> = {}): PersonSettings {
   return {
-    launch: { lastSelectedCli: 'codex', worktreeBranchPrefix: 'feat', autoCompactChats: true, speech: null },
+    launch: {
+      lastSelectedCli: 'codex',
+      lastAgentSpawnPermissionPreset: null,
+      cliPermissionPresets: {},
+      cliPermissionModes: {},
+      worktreeBranchPrefix: 'feat',
+      autoCompactChats: true,
+      speech: null,
+    },
     cliModels: { 'claude-code': { models: ['opus'] } },
     textGeneration: { enabled: false, engine: null, writingStyle: { mode: 'conventional', instructions: '' } },
     settledChats: { settleOnPullRequestMerge: false, keepChatsWithOpenPullRequest: true, autoSettleAfterDays: 7 },

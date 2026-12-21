@@ -19,6 +19,7 @@ import {
 import { normalizeSettledChatsSettings } from './workspace-settlement'
 import { normalizeTextGenerationSettings } from './text-generation/contract'
 import { applyAgentLaunchSettingsPatch } from './launch-settings'
+import type { PersonSettings } from '../../packages/studio-protocol/src/public'
 
 // The list of which settings are the person's and which are a machine's, and
 // what the desktop hands a server it owns from it. The type check already
@@ -116,7 +117,15 @@ test('only the fields that the list marks as the person’s travel', () => {
     const travels = LAUNCH_SETTINGS_REACH[field] === 'person' || field === 'cliRuntimes'
     assert.equal(sent(changed) !== before, travels, `${field} ${travels ? 'travels' : 'stays'}`)
   }
-  assert.deepEqual(PERSON_LAUNCH_FIELDS, ['lastSelectedCli', 'worktreeBranchPrefix', 'autoCompactChats', 'speech'])
+  assert.deepEqual(PERSON_LAUNCH_FIELDS, [
+    'lastSelectedCli',
+    'lastAgentSpawnPermissionPreset',
+    'cliPermissionPresets',
+    'cliPermissionModes',
+    'worktreeBranchPrefix',
+    'autoCompactChats',
+    'speech',
+  ])
 })
 
 test('a CLI’s models travel and its command does not', () => {
@@ -201,4 +210,37 @@ test('a server takes the person’s fields and keeps its own command, unless it 
     personLaunchSettingsPatch(ssh, personSettingsFor(sources(quiet), 'ssh:build-box')),
   )
   assert.deepEqual(reset.speech, { provider: null, polish: null, language: null, dictionary: [] })
+})
+
+test('a server takes the desktop’s permission defaults in place of its own', () => {
+  const desktop = normalizeAgentLaunchSettings({
+    lastAgentSpawnPermissionPreset: 'manual',
+    cliPermissionPresets: { codex: 'bypass', 'claude-code': 'auto' },
+    cliPermissionModes: { 'claude-code': 'acceptEdits' },
+  })
+  const server = normalizeAgentLaunchSettings({
+    lastAgentSpawnPermissionPreset: 'bypass',
+    cliPermissionPresets: { gemini: 'bypass', 'claude-code': 'manual' },
+    cliPermissionModes: { gemini: 'yolo' },
+  })
+  const pushed = personSettingsFor(sources(desktop), 'wsl:Ubuntu')
+  const taken = applyAgentLaunchSettingsPatch(server, personLaunchSettingsPatch(server, pushed))
+  assert.equal(taken.lastAgentSpawnPermissionPreset, 'manual')
+  assert.deepEqual(taken.cliPermissionPresets, { codex: 'bypass', 'claude-code': 'auto' })
+  assert.deepEqual(taken.cliPermissionModes, { 'claude-code': 'acceptEdits' })
+
+  // A desktop older than these fields leaves the server's own as they are.
+  const {
+    lastAgentSpawnPermissionPreset: _a,
+    cliPermissionPresets: _b,
+    cliPermissionModes: _c,
+    ...older
+  } = pushed.launch
+  const kept = applyAgentLaunchSettingsPatch(
+    server,
+    personLaunchSettingsPatch(server, { ...pushed, launch: older as PersonSettings['launch'] }),
+  )
+  assert.equal(kept.lastAgentSpawnPermissionPreset, 'bypass')
+  assert.deepEqual(kept.cliPermissionPresets, server.cliPermissionPresets)
+  assert.deepEqual(kept.cliPermissionModes, server.cliPermissionModes)
 })

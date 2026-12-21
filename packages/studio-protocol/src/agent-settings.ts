@@ -614,7 +614,12 @@ export type AgentLaunchSettingsWriteAck = {
 /** The launch settings that are the person's own: what a launch defaults to, wherever it runs. */
 export type PersonLaunchSettings = Pick<
   AgentLaunchSettings,
-  'lastSelectedCli' | 'worktreeBranchPrefix' | 'autoCompactChats'
+  | 'lastSelectedCli'
+  | 'lastAgentSpawnPermissionPreset'
+  | 'cliPermissionPresets'
+  | 'cliPermissionModes'
+  | 'worktreeBranchPrefix'
+  | 'autoCompactChats'
 > & {
   /** Null when nothing was chosen, which reads as the defaults. */
   speech: SpeechSettings | null

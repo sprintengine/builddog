@@ -54,11 +54,12 @@ export const LAUNCH_SETTINGS_REACH = {
   // Keyed by a project's folder on this machine.
   projectKnowledgeRoots: 'machine',
   lastSelectedCli: 'person',
-  // The permission level that a spawn defaults to is trust, which the owner
-  // has not yet decided to widen to every machine at once.
-  lastAgentSpawnPermissionPreset: 'pending',
-  cliPermissionPresets: 'pending',
-  cliPermissionModes: 'pending',
+  // The permission level that a spawn defaults to, overall and for each CLI,
+  // is the person's choice in the same way as the CLI is: a chat that an
+  // agent starts in WSL without naming a level gets the one chosen here.
+  lastAgentSpawnPermissionPreset: 'person',
+  cliPermissionPresets: 'person',
+  cliPermissionModes: 'person',
   // Where chats were started, by folders on this machine.
   projectUsage: 'machine',
   worktreeBranchPrefix: 'person',
@@ -164,6 +165,9 @@ export function personSettingsFor(sources: PersonSettingsSources, route: string)
   return {
     launch: {
       lastSelectedCli: launch.lastSelectedCli,
+      lastAgentSpawnPermissionPreset: launch.lastAgentSpawnPermissionPreset,
+      cliPermissionPresets: { ...launch.cliPermissionPresets },
+      cliPermissionModes: { ...launch.cliPermissionModes },
       worktreeBranchPrefix: launch.worktreeBranchPrefix,
       autoCompactChats: launch.autoCompactChats,
       speech: launch.speech ?? null,
@@ -223,6 +227,17 @@ export function personLaunchSettingsPatch(own: AgentLaunchSettings, pushed: Pers
     // Nothing chosen on the desktop returns each member to its default here.
     speech: speech ?? { provider: null, polish: null, language: null, dictionary: [] },
   }
+  // The permission defaults are left alone by a desktop older than them,
+  // rather than cleared. Otherwise each CLI's entry is the desktop's, and an
+  // entry that the desktop does not have is removed here.
+  if ('lastAgentSpawnPermissionPreset' in launch) {
+    patch.lastAgentSpawnPermissionPreset = launch.lastAgentSpawnPermissionPreset ?? null
+  }
+  if ('cliPermissionPresets' in launch) {
+    // The modes go in the same write: a preset entry drops its CLI's mode unless the write names one.
+    patch.cliPermissionPresets = replacedEntries(own.cliPermissionPresets, launch.cliPermissionPresets)
+    patch.cliPermissionModes = replacedEntries(own.cliPermissionModes, launch.cliPermissionModes)
+  }
 
   const chosen = isRecord(pushed.cliModels) ? pushed.cliModels : {}
   const machine = isRecord(pushed.machine) ? pushed.machine : null
@@ -252,6 +267,13 @@ export function personLaunchSettingsPatch(own: AgentLaunchSettings, pushed: Pers
     else if (own.hosts[LOCAL_HOST_ID]) patch.hosts = { [LOCAL_HOST_ID]: null }
   }
   return patch
+}
+
+/** Each entry that was pushed, and a removal for each entry here that was not. */
+function replacedEntries<T>(own: Record<string, T>, pushed: unknown): Record<string, T | null> {
+  const next: Record<string, T | null> = isRecord(pushed) ? { ...(pushed as Record<string, T>) } : {}
+  for (const key of Object.keys(own)) if (!Object.hasOwn(next, key)) next[key] = null
+  return next
 }
 
 /** The environment that every launch on this machine exports, as a desktop handed it to a WSL distribution. */
