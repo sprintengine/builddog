@@ -415,8 +415,10 @@ test('a terminal has no window of its own to go to', async () => {
   await closeMenu()
 })
 
-test('an open file pops out into the editor window and leaves the strip', async () => {
+test('an open file pops out into the editor window, leaves the strip, and files open in the window from now on', async () => {
   const { act, settle, container, openMenu, auxWindows } = strip
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  useWorkspaceStore.getState().setOpenFilesInExternalWindow(false)
   const menu = await openMenu('file-1')
   assert.equal(menuRow(menu, 'Move to new window'), undefined)
   const row = menuRow(menu, 'Pop out')
@@ -427,6 +429,7 @@ test('an open file pops out into the editor window and leaves the strip', async 
   assert.equal(auxWindows[0]!.kind, 'file')
   assert.equal(auxWindows[0]!.params.filePath, '/Users/dev/acme-app/notes.md')
   assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-1"]'), null, 'its tab is gone')
+  assert.equal(useWorkspaceStore.getState().openFilesInExternalWindow, true)
 })
 
 test('a chat’s tab let go over another workspace window moves the chat there, and one let go inside stays', async () => {

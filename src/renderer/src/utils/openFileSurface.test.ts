@@ -5,14 +5,20 @@ const spies = vi.hoisted(() => ({
   tab: vi.fn(),
   focus: vi.fn(),
   landing: vi.fn(),
-  store: { openFilesInExternalWindow: true, openFile: vi.fn() },
+  store: {
+    openFilesInExternalWindow: true,
+    openFile: vi.fn(),
+    setOpenFilesInExternalWindow: vi.fn((enabled: boolean) => {
+      spies.store.openFilesInExternalWindow = enabled
+    }),
+  },
 }))
 vi.mock('../store/workspaceStore', () => ({ useWorkspaceStore: { getState: () => spies.store } }))
 vi.mock('./modelRegistry', () => ({ focusOrAddFileTab: spies.tab }))
 vi.mock('./editorFocus', () => ({ dispatchEditorFocusEvent: spies.focus }))
 vi.mock('./agentEditorReveal', () => ({ queueEditorLanding: spies.landing }))
 vi.mock('../components/auxWindows/openFileWindow', () => ({ openExternalFileWindow: spies.external }))
-import { openFileSurface } from './openFileSurface'
+import { openFileSurface, takeDockedFile } from './openFileSurface'
 import { recentFileVisit, workspaceFileVisits } from './recentFileVisits'
 
 const file = { workspaceId: 'workspace', path: '/workspace/src/example.ts', name: 'example.ts' }
@@ -57,4 +63,14 @@ test('ordinary editor opens record recency while background reveals do not', () 
   } finally {
     clock.mockRestore()
   }
+})
+
+test('a file brought back from the editor window opens as a tab, and files open in the app from now on', () => {
+  takeDockedFile(file)
+  expect(spies.tab).toHaveBeenCalledWith(file.workspaceId, file.path, file.name)
+  expect(spies.store.openFilesInExternalWindow).toBe(false)
+  vi.clearAllMocks()
+  openFileSurface(file)
+  expect(spies.external).not.toHaveBeenCalled()
+  expect(spies.tab).toHaveBeenCalled()
 })

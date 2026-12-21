@@ -116,6 +116,17 @@ function opensInExtensionEditor(workspaceId: string, path: string): boolean {
 }
 
 /**
+ * A file brought back from the editor window into the app. Every workspace
+ * window hears it: the one that holds the workspace opens the file as a tab,
+ * and every one of them opens files in the app from now on, where the person
+ * just put one (Settings ▸ Chats ▸ Open files in).
+ */
+export function takeDockedFile(input: { workspaceId: string; path: string; name: string }): void {
+  useWorkspaceStore.getState().setOpenFilesInExternalWindow(false)
+  focusOrAddFileTab(input.workspaceId, input.path, input.name)
+}
+
+/**
  * Studio deleted `path` (a file or a folder) from this window. The window closes
  * its own tabs itself; this tells the others, so the editor window does not keep
  * a tab open on a file the person just moved to the trash.

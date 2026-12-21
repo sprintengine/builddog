@@ -164,11 +164,13 @@ interface Props {
 /**
  * Pops a file-editor tab out of the app into the editor window, and closes the
  * tab here. Dragging the tab out of the window and the tab menu's Pop out both
- * run it. It moves this one file, and where files open next is Settings' call.
+ * run it. Files open in the editor window from now on, where the person just
+ * put one (Settings ▸ Chats ▸ Open files in).
  */
 function popOutFileTab(workspaceId: string, node: TabNode): void {
   const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
   if (!filePath) return
+  useWorkspaceStore.getState().setOpenFilesInExternalWindow(true)
   void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
   node.getModel().doAction(Actions.deleteTab(node.getId()))
 }

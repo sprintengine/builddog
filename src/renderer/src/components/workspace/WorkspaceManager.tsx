@@ -5,6 +5,7 @@ import { startingEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { startEnvironmentNewChat, type StartingInFront } from './manager/environmentNewChat'
 import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
+import { takeDockedFile } from '../../utils/openFileSurface'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isDogChat } from '../../../../shared/dog'
@@ -123,7 +124,6 @@ import {
   convertNewAgentTabToTerminal,
   focusAgentTab,
   focusOrAddAgentTab,
-  focusOrAddFileTab,
   focusOrAddTerminalTab,
   getModel,
   removeAgentTab,
@@ -578,16 +578,10 @@ export default function WorkspaceManager() {
     [deleteSettledChats],
   )
   const workspaceWindowId = useMemo(() => getWorkspaceWindowIdFromLocation(), [])
-  // Dock-back from the external editor window: the window owning that workspace's
-  // FlexLayout model reopens the file as a tab; windows that do not own the
-  // workspace no-op. It moves that one file and does NOT change where files
-  // open next — that is a Settings choice, and a preference that flipped on
-  // one dock is how profiles ended up on in-app without anyone choosing it.
+  // Dock-back from the external editor window (`takeDockedFile`).
   useEffect(() => {
     if (typeof window.api.onDockFileToWorkspace !== 'function') return
-    return window.api.onDockFileToWorkspace(({ workspaceId, path, name }) => {
-      focusOrAddFileTab(workspaceId, path, name)
-    })
+    return window.api.onDockFileToWorkspace(takeDockedFile)
   }, [])
   // The same hand-off for a diff: the diff window's
   // "Show in the app" closes itself and broadcasts this. The window that holds

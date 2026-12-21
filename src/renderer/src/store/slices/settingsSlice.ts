@@ -784,16 +784,16 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
   }
 }
 
-// Where files open: the editor window, beside its own file tree (owner ruling
-// 2026-09-25: the in-app editor tab is too much going on around the file). The
-// in-app editor stays a choice in Settings → Appearance, and Settings is the
-// only thing that moves this value — docking one file back, or dragging one
-// tab out, moves that file and leaves the preference alone.
+// Where files open: the editor window, beside its own file tree, on a fresh
+// profile. After that, files open where the person last put one: popping a
+// file out of the app sets this to the window, and bringing one back from the
+// window sets it to the app. Settings ▸ Chats ▸ Open files in shows it and
+// sets it too.
 export const DEFAULT_OPEN_FILES_IN_EXTERNAL_WINDOW = true
 // Where a Git diff opens. A separate OS window is
 // the default; the
-// pane's Diff tab is the in-app home the person can flip back to. Sticky, like
-// the file preference above: the band's two buttons are what write it.
+// pane's Diff tab is the in-app home the person can flip back to. The band's
+// two buttons are what write it.
 export const DEFAULT_DIFF_OPENS_IN_WINDOW = true
 /**
  * How a diff is drawn: two panes or one. The
