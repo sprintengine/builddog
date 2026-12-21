@@ -725,6 +725,17 @@ distribution's or an SSH machine's folders from their names before the rename is
 **The phone app**: its own package in `mobile/` (`mobile/README.md`), chats in
 `mobile/src/features/conversations/`, the protocol client in `mobile/src/api/`. Gate: `npm run ci` inside `mobile/`.
 
+**The phone's chats on a desktop's machines** (chats on a paired desktop's WSL distributions, SSH machines and
+containers made by hand, listed, opened and rung on the phone as the desktop's own are): the machines of each owner's
+pairing from the shared list of places (`chatMachinesOf` in `mobile/src/features/doors/machineDoors.ts`); the chat id
+that names the machine, the session that a chat opens with, and the machine's glyph and name on each row in
+`mobile/src/features/conversations/machineChats.ts` and `mobile/src/features/conversations/containerChats.ts`; each
+machine read from its own server beside its desktop, with every call holding the carried connection
+(`heldForEachCall` in `mobile/src/api/desktopStudio.ts`), in `mobile/src/features/conversations/ChatsContext.tsx`.
+Tests: `mobile/src/features/conversations/machineChats.regression.test.js`,
+`mobile/src/features/conversations/chatsContext.regression.test.js`, `mobile/src/api/containerStudio.regression.test.js`
+and `mobile/src/features/doors/machineDoors.regression.test.js`.
+
 **The phone's doors** (the paired desktops' extension doors, listed in Settings where Canvas used to be, each with
 its rail glyph, and opened full screen in a WebView): the list in `mobile/src/features/doors/useDesktopDoors.ts` and
 `mobile/src/features/settings/SettingsScreen.tsx`, the door in `mobile/src/features/doors/DoorScreen.tsx`, its

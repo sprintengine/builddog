@@ -22,6 +22,7 @@ const {
   CONTAINER_TICKET_TIMEOUT_MS,
   closeDesktopStudios,
   desktopStudio,
+  heldForEachCall,
   holdCarriedStudio,
   holdCarriedWhileInFront,
 } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
@@ -163,5 +164,35 @@ test("the desktop's container chats are read from its list, and not asked of a d
   const api = createDesktopConversationsApi(older.base, older.studio);
   assert.deepEqual(await api.containerChats(), []);
   assert.equal(older.desktop.requests.filter((request) => request.method === "containerChats.list").length, 0);
+  closeDesktopStudios();
+});
+
+test("a machine's chats are listed through the desktop, each read holding the machine's connection only while it runs", async () => {
+  const desktop = fakeDesktopStudio({
+    owner: true,
+    container: (environmentId) => (environmentId === "env-ubuntu" ? { status: 200 } : { status: 404, message: "No such server." }),
+    answer: (method, _params, carried) =>
+      method === "conversation.list"
+        ? { conversations: [{ workspaceId: "w", agentId: carried ?? "desktop", phase: "idle", title: "chat" }] }
+        : {},
+  });
+  const studio = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
+  const target = { baseUrl: `http://mac-mini-${++desktops}:4100`, deviceToken: "mctn_example", machine: "env-ubuntu" };
+  const api = heldForEachCall(target, createDesktopConversationsApi(target, studio), 0);
+  const listed = await api.list();
+  assert.deepEqual(listed.map((thread) => thread.agentId), ["env-ubuntu"], "the machine's own server answers");
+  assert.deepEqual(desktop.ticketBodies.at(-1), { environmentId: "env-ubuntu" });
+  assert.equal(new URL(desktop.socketUrls.at(-1)).pathname, "/tailnet/v1/environments/env-ubuntu/studio");
+  await until(() => desktop.openSockets().length === 0, "the machine's socket to close once the read is done");
+  // Asked again, the read opens a connection of its own.
+  await api.list();
+  assert.equal(desktop.socketUrls.length, 2);
+  await until(() => desktop.openSockets().length === 0, "the second read's socket to close");
+  // A machine that the desktop does not reach fails the read, and holds nothing after it.
+  const gone = { ...target, machine: "env-gone" };
+  await assert.rejects(heldForEachCall(gone, createDesktopConversationsApi(gone, studio), 0).list(), /No such server/u);
+  // The desktop's own Studio needs no hold, and is handed back as it is.
+  const own = createDesktopConversationsApi({ baseUrl: target.baseUrl, deviceToken: target.deviceToken }, studio);
+  assert.equal(heldForEachCall({ baseUrl: target.baseUrl, deviceToken: target.deviceToken }, own), own);
   closeDesktopStudios();
 });
