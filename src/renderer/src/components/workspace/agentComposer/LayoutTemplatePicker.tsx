@@ -196,7 +196,7 @@ export function layoutTemplatePage(
 ): SlidingMenuPage | null {
   if (id !== LAYOUT_TEMPLATE_PAGE) return null
   return {
-    title: words.layoutOfTheNewChat,
+    title: words.layoutThatNewChatsOpenWith,
     icon: <SideBySideGlyph className={ROW_GLYPH} />,
     content: <LayoutTemplateOptions close={close} openActions={openActions} />,
   }
@@ -219,7 +219,7 @@ export function LayoutTemplateChip(): React.JSX.Element | null {
       <Popover
         open={open}
         onOpenChange={setOpen}
-        ariaLabel={words.layoutOfTheNewChat}
+        ariaLabel={words.layoutThatNewChatsOpenWith}
         popupRole="menu"
         placement="top-start"
         surfaceClassName={`w-[240px] max-w-[calc(100vw-16px)] ${MENU_LIST_CLASS}`}
@@ -232,7 +232,7 @@ export function LayoutTemplateChip(): React.JSX.Element | null {
                 ref={ref}
                 variant="raised"
                 onClick={togglePopover}
-                aria-label={`${words.layoutOfTheNewChat}: ${shown.name}`}
+                aria-label={`${words.layoutThatNewChatsOpenWith}: ${shown.name}`}
                 data-layout-template-trigger={shown.id}
                 {...triggerProps}
               >

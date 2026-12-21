@@ -883,7 +883,7 @@ test('NewAgentPanel launch paths', async () => {
       assert.equal(dom.window.document.querySelector('[aria-label="Options"][role="menu"]'), null, 'the pick closes it')
       // The glyph alone now stands on the strip, named for the template.
       assert.equal(trigger()?.getAttribute('data-layout-template-trigger'), 'files-terminal')
-      assert.equal(trigger()?.getAttribute('aria-label'), 'Layout of the new chat: Files and terminal')
+      assert.equal(trigger()?.getAttribute('aria-label'), 'Layout that new chats open with: Files and terminal')
       assert.equal(trigger()?.textContent, '', 'the glyph carries no name')
       await act(async () => typeIntoComposer(composerField(view.container), 'hi'))
       await pressEnter(view)
