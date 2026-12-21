@@ -48,9 +48,12 @@ flowchart LR
 
 Every client reaches every server that belongs to its person, and draws them
 as one app. The solid arrows are connections that a client opens. The dotted
-arrows are the only way in which one server touches another: a desktop
-carries a paired device's socket to its own WSL distributions, SSH machines
-and chat containers. It does not read what it carries. (Record 0001.)
+arrows are the only way in which one server carries another's traffic: a
+desktop carries a paired device's socket to its own WSL distributions, SSH
+machines and chat containers. It does not read what it carries. (Record 0001.)
+Beside that, a desktop holds an owner connection of its own to each of those
+servers, on which it hands them the person's settings ("Settings that belong
+to the person", below).
 
 **A server** runs on every machine that BuildDog works on: inside the desktop
 app, inside each WSL distribution, on each SSH machine, in each chat
@@ -90,6 +93,27 @@ machine (`AGENTS.md`). A client sends every change back to the record's
 server, and that server's agents do the work. A client may keep a small cache
 of what it last saw, so that it can draw it while that machine is away.
 (Record 0001.)
+
+## Settings that belong to the person
+
+A window's Settings writes to the desktop's own server. Some of those settings
+are the person's, not the machine's, and the server where a chat runs reads
+them: whether a chat compacts by itself, the branch prefix, the models that
+the person added to a CLI, model-written titles and the writing style, the
+usage-limit resume switch, the Settled chats settings and dictation. So the
+desktop's server hands them to each server that it owns, which is each WSL
+distribution, each SSH machine and each chat container. It does so when one of
+them connects, and again whenever one of the settings changes. That server
+takes them as its own, in place of what it held. A WSL distribution is also
+handed its own entry from Settings ▸ Machines, which is the command that runs
+each CLI there and the environment that every launch there exports. Paired
+desktops are not sent them, because each is the person's other computer with
+its own Settings.
+
+`src/shared/person-settings.ts` is the one list of which settings travel and
+which stay on their machine, and the type check fails for a launch setting
+that it does not name. `docs/launch-settings-ownership.md` describes how the
+push works.
 
 ## Extensions
 
