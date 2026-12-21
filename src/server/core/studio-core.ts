@@ -102,6 +102,7 @@ import {
 } from '../../main/knowledge-repositories'
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
+import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -177,7 +178,8 @@ import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
-import { machineLaunchEnvOf } from '../../shared/person-settings'
+import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
+import { createPersonSettingsPush, type PersonSettingsPush } from './person-settings-push'
 import { createPersonSettingsReceiver, type PersonSettingsReceiver } from './person-settings-receiver'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
@@ -1753,7 +1755,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },
   })
-  // Read once: the person's settings wait on it (below).
+  // Read once: the person's settings wait on it, in either direction (below).
   const usageLimitResumesRead = usageLimitResumes.start()
   void usageLimitResumesRead
 
@@ -2119,8 +2121,49 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
-  // The person's settings (shared/person-settings.ts), which a desktop hands
-  // each server that it owns. Any server but a desktop's takes them as its own.
+  // The person's settings (shared/person-settings.ts). A desktop hands them to
+  // each server that it owns, when it connects and on every change: its WSL
+  // distributions here, its SSH machines and chat containers from the
+  // desktop's server process, which holds those connections
+  // (`personSettingsPush.follow`). Any other server takes them as its own.
+  const personSettingsPush: PersonSettingsPush | null =
+    options.role === 'desktop'
+      ? createPersonSettingsPush({
+          settingsFor: (route) =>
+            personSettingsFor(
+              {
+                launch: agentLaunchSettings.get(),
+                textGeneration: textGenerationSettings.get(),
+                settledChats: settledChatsSettings.known() ? settledChatsSettings.get() : null,
+                usageLimitAutoResume: usageLimitResumes.state().autoResume,
+              },
+              route,
+            ),
+          onChanged: (listener) => {
+            const stops = [
+              agentLaunchSettings.subscribe(() => listener()),
+              textGenerationSettings.subscribe(listener),
+              settledChatsSettings.subscribe(listener),
+              usageLimitResumes.onChanged(() => listener()),
+            ]
+            return () => {
+              for (const stop of stops) stop()
+            }
+          },
+          ready: usageLimitResumesRead,
+          autoResume: {
+            get: () => usageLimitResumes.state().autoResume,
+            turnOn: () => void usageLimitResumes.update({ kind: 'auto', enabled: true }),
+          },
+          log: (message) => {
+            void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Settings on other machines', message })
+          },
+        })
+      : null
+  if (personSettingsPush && wslServers)
+    wslServers.onConnected((connection) =>
+      personSettingsPush.follow(formatEnvironmentRoute({ kind: 'wsl', distro: connection.distro }), connection.owner),
+    )
   const personSettings: PersonSettingsReceiver | null =
     options.role === 'desktop'
       ? null
@@ -2180,6 +2223,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
+      () => personSettingsPush?.dispose(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),
@@ -2350,6 +2394,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentTerminals,
     /** The model-written chat titles setting, as the windows push it. */
     textGenerationSettings,
+    /**
+     * A desktop's push of the person's settings to the servers that it owns
+     * (person-settings-push.ts); null on any other server.
+     */
+    personSettingsPush,
     /** Where a desktop's push of the person's settings is taken; null on a desktop. */
     personSettings,
     /** The agent CLIs (detection, installs, the version check) and their setup (studio-agent-services.ts). */
