@@ -58,6 +58,8 @@ export type StudioChatBackendDeps = {
   onListChanged?: (listener: (change: StudioListChange) => void) => () => void
   /** A chat's export, read where it is kept; absent, exports are not served. */
   exportSource?: StudioChatBackend['exportSource']
+  /** Every chat's phase as it moves (`conversation.attention`, `studio-chat-attention.ts`). */
+  onAttention?: StudioChatBackend['onAttention']
 }
 
 const unavailable = (message: string): { ok: false; message: string } => ({
@@ -477,5 +479,6 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     },
     onLifecycleEvent: (listener) => handlers.onLifecycleEvent(listener),
     ...(deps.onListChanged ? { onListChanged: deps.onListChanged } : {}),
+    ...(deps.onAttention ? { onAttention: deps.onAttention } : {}),
   }
 }

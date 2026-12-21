@@ -737,6 +737,22 @@ distribution's or an SSH machine's folders from their names before the rename is
 `src/main/hosts/remote-install.ts`. Tests: `src/main/hosts/remote-renamed-folders.test.ts`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
 
+**Banners, the badge and keep-awake for the chats on this desktop's machines** (a chat in one of its WSL
+distributions, SSH machines or containers finishing, failing or waiting on the person raises the same banner, dock
+badge, taskbar flash and keep-awake as a chat on the desktop): each server works out its chats' phases from their
+whole events and serves them as `conversation.attention` (`src/server/rpc/studio-chat-attention.ts`, the topic in
+`packages/studio-protocol/src/chat.ts`); the desktop's server follows it on its owner connection to each server
+(`src/server/desktop/machine-chat-attention.ts`) and hands each move to the shell on the channel that its own chats
+take, marked with the environment that holds the chat (`machineChat`), which a banner's click opens it by
+(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). Paired desktops
+raise their own. Their "always allow" rules are listed and revoked in Settings ▸ Agents under each machine's name
+(`src/renderer/src/components/settings/ConversationApprovalSettings.tsx`, `approvalRuleServers` in
+`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/server/rpc/studio-chat-attention.test.ts`,
+`src/server/desktop/machine-chat-attention.test.ts`, `src/main/agent-notifications.test.ts`,
+`src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
+`src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
+`tests/cross-client/wsl.ts`.
+
 **Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,
 `src/server/environment/`. Tests: `tests/cross-client/`.
 

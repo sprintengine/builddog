@@ -13,6 +13,7 @@ import {
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
   type StudioChatSeen,
 } from '../../../../packages/studio-protocol/src/public'
+import { environmentRouteOf, type EnvironmentEntry } from '../../../shared/environments'
 import type { SettledChatWorktreePlan } from '../../../shared/ipc/settled-chats'
 import type {
   MeshApprovalRulesResult,
@@ -261,6 +262,23 @@ const rulesUnsupported = (machineName: string) => ({
   code: 'approval_rules_unsupported',
   message: copy.studio.pairedChats.doesnTShareItsChat(machineName),
 })
+
+/**
+ * The servers that this desktop holds, whose chats keep their own "always
+ * allow" rules: each WSL distribution, SSH machine and container that answers
+ * now, under the name that every machine list gives it. Settings lists their
+ * rules beside this computer's and each paired desktop's (which it reads by
+ * its pairing). One that is not answering is not asked, since asking would
+ * sign in to it or start it.
+ */
+export function approvalRuleServers(environments: readonly EnvironmentEntry[]): EnvironmentTarget[] {
+  return environments
+    .filter((entry) => {
+      const kind = entry.routes[0]?.kind
+      return (kind === 'wsl' || kind === 'ssh') && entry.connection.state === 'up'
+    })
+    .map((entry) => ({ route: environmentRouteOf(entry), name: entry.displayName }))
+}
 
 /** The "always allow" rules that machine's chats run with, for Settings. */
 export async function environmentApprovalRules(target: EnvironmentTarget): Promise<MeshApprovalRulesResult> {

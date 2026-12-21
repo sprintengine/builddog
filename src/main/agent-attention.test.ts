@@ -156,6 +156,22 @@ test("two chats' agents that share an id are two waiting agents, and each stops 
   assert.deepEqual(badges, [1, 2, 1])
 })
 
+test('a chat on a WSL distribution badges and flashes as a chat here does, and is told apart from one here', () => {
+  // The same chat and agent ids on another server of this desktop's are another agent.
+  const win = fakeWindow()
+  const { attention, badges } = harness('win32', [win])
+  attention.onAgentPhase(phase({}))
+  attention.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }))
+  assert.equal(attention.pendingCount(), 2)
+  assert.deepEqual(win.flashes, [true, true])
+  assert.deepEqual(win.raised, [])
+  attention.onAgentPhase(
+    phase({ phase: 'thinking', turnEnd: false, machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }),
+  )
+  assert.equal(attention.pendingCount(), 1, "the WSL chat going back to work leaves this desktop's waiting")
+  assert.deepEqual(badges, [], 'Windows has no badge')
+})
+
 test('a hook that reached the binary as a second launch is told apart from a person', () => {
   const exe = 'C:\\Program Files\\BuildDog\\BuildDog.exe'
   assert.equal(
