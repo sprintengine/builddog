@@ -198,5 +198,8 @@ How it moves:
   "off" turns its switch on, it turns its own on too. The next push then
   carries that to every server, and Settings shows it.
 
-A known limit: an SSH machine that two desktops reach takes the settings, and
-the list of chats on screen, of whichever desktop sent them last.
+A known limit: an SSH machine that two desktops reach takes the settings of
+whichever desktop pushed last. Its list of chats on screen is kept for each
+connection apart, so a chat in front on either desktop is never settled. A
+list stays after its connection closes, so a chat that was in front then
+settles only once the server restarts.

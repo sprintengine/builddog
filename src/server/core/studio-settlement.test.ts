@@ -201,14 +201,28 @@ test('a server that a desktop owns settles nothing until the desktop says what i
   h.settlement.start()
   await h.flush()
   assert.equal(h.row('other').settledAt ?? null, null, 'no window here, and the desktop has not said')
-  h.settlement.setShownElsewhere(['shown'])
+  h.settlement.setShownElsewhere('desktop', ['shown'])
   await h.flush()
   assert.equal(h.row('shown').settledAt ?? null, null, 'in front of one of the desktop’s windows')
   assert.equal(typeof h.row('other').settledAt, 'number', 'the first list is what it waited for')
   // The desktop's window moves on: the chat that it left is looked at again.
-  h.settlement.setShownElsewhere([])
+  h.settlement.setShownElsewhere('desktop', [])
   await h.flush()
   assert.equal(typeof h.row('shown').settledAt, 'number')
+})
+
+test('a chat in front on one of two desktops stays, whatever the other desktop says', async () => {
+  const h = harness([{ id: 'on-mac' }, { id: 'on-neither' }], { shownElsewhere: true })
+  h.settlement.start()
+  h.settlement.setShownElsewhere('mac', ['on-mac'])
+  h.settlement.setShownElsewhere('pc', [])
+  await h.flush()
+  assert.equal(h.row('on-mac').settledAt ?? null, null, 'the other desktop’s list does not replace this one')
+  assert.equal(typeof h.row('on-neither').settledAt, 'number')
+  // Once the first desktop's window moves on, the chat is looked at again.
+  h.settlement.setShownElsewhere('mac', [])
+  await h.flush()
+  assert.equal(typeof h.row('on-mac').settledAt, 'number')
 })
 
 test('a chat whose agent starts working wakes on the chat event, and on the terminal changing', async () => {

@@ -54,7 +54,7 @@ function registry(options: { inDatabase?: boolean } = {}) {
     settledChatsSettings: { set: (settings: unknown) => void told.settled.push(settings) },
     settlement: {
       setModuleRunStates: (states: unknown) => void told.runStates.push(states),
-      setShownElsewhere: (ids: unknown) => void told.shown.push(ids),
+      setShownElsewhere: (sender: string, ids: unknown) => void told.shown.push([sender, ids]),
     },
     platform: { paths: { dataDir: () => dataDir } },
   } as never)
@@ -238,7 +238,7 @@ test('a browser’s window-only state is not taken, and every owner’s client s
   assert.deepEqual(told.settled, [])
   // The chats on screen come from the desktop that owns this Studio, over its owner connection.
   assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-1', workspaceIds: ['a'] }, window)).ok, true)
-  assert.deepEqual(told.shown, [['a']])
+  assert.deepEqual(told.shown, [['w', ['a']]], 'kept by the connection that it came on')
   assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-2', workspaceIds: 'a' }, window)).ok, false)
 
   // "No project" is any owner's client's, a browser tab and a paired machine's included.

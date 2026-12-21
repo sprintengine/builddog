@@ -104,11 +104,14 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   // pushed. In memory: a run state is live news, and a restart's first window
   // pushes it again.
   const moduleRunStates = new Map<string, LifecycleState | null>()
-  // The chats here that the owning desktop's windows have in front, as it last
-  // said. Null until it first says, and kept while it is away: with no
-  // connection, no window of it can show anything newer.
-  let shownElsewhere: ReadonlySet<string> | null = null
-  const shownKnown = () => !deps.shownElsewhere || shownElsewhere !== null
+  // The chats here that the windows of each desktop that owns this Studio have
+  // in front, by the connection that each list came on, as each last said. An
+  // SSH machine may be reached by two of the person's desktops, and a chat in
+  // front on either is on screen. A list is kept after its connection closes,
+  // which is the safe direction: no window of that desktop can say anything
+  // newer, and a chat in it is never settled while it is kept.
+  const shownElsewhere = new Map<string, ReadonlySet<string>>()
+  const shownKnown = () => !deps.shownElsewhere || shownElsewhere.size > 0
 
   /** One reading of the chats and terminals, grouped by workspace, for a pass or a single question. */
   function live(): (record: WorkspaceRegistryRecord) => SettlementSignals {
@@ -140,7 +143,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
     record: (workspaceId) => deps.registry.getRecord(workspaceId) ?? null,
     onScreen: () => {
       const shown = shownWorkspaceIds(deps.registry.getState())
-      for (const id of shownElsewhere ?? []) shown.add(id)
+      for (const ids of shownElsewhere.values()) for (const id of ids) shown.add(id)
       return shown
     },
     live,
@@ -219,9 +222,9 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       if (moved.size > 0) sweep.request(moved)
     },
 
-    /** The chats here that the owning desktop's windows have in front: a full list that replaces the last. */
-    setShownElsewhere(workspaceIds: readonly string[]): void {
-      shownElsewhere = new Set(workspaceIds)
+    /** The chats here that one owning desktop's windows have in front: a full list that replaces the last from `sender`. */
+    setShownElsewhere(sender: string, workspaceIds: readonly string[]): void {
+      shownElsewhere.set(sender, new Set(workspaceIds))
       // A chat that left the screen may be due; the first list may be what the sweep waited for.
       sweep.noteRegistryChanged()
       noteReady()

@@ -90,9 +90,9 @@ test('what the person sets on the desktop reaches a server that it owns, and Alw
   // The server's rest sweep is told which of its chats the desktop's windows have in front.
   const shown: Array<readonly string[]> = []
   const setShownElsewhere = server.settlement.setShownElsewhere
-  server.settlement.setShownElsewhere = (ids) => {
+  server.settlement.setShownElsewhere = (sender, ids) => {
     shown.push(ids)
-    setShownElsewhere(ids)
+    setShownElsewhere(sender, ids)
   }
   assert.ok(desktop.followOwnedServer)
   desktop.followOwnedServer('wsl:Ubuntu', owner)
