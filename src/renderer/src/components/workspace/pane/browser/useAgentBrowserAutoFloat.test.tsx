@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 
 // The floating player coming up by itself, as the pane column wires it: an
-// agent taking a page in a closed pane, an agent's browser.open, and the
-// person closing the pane on a page an agent is still working in. The pane
-// itself is stubbed; what is under test is what the column does to the store.
+// agent taking a page that is not on screen in the layout, and an agent's
+// browser.open. The pane itself is stubbed; what is under test is what the
+// column does to the store.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
@@ -14,6 +14,8 @@ import type { BrowserTabState } from '../../../../../../shared/browser'
 import type { Workspace, WorkspacePaneState } from '../../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
+import { registerPaneSlot } from '../paneSlots'
+import { takePaneReveal } from '../paneReveal'
 
 vi.mock('../WorkspacePane', () => ({ default: () => null }))
 
@@ -24,6 +26,7 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 const listeners = new Map<string, (payload: unknown) => void>()
 let tabCounter = 0
+const shownSlots: string[] = []
 
 beforeAll(() => {
   dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost', pretendToBeVisual: true })
@@ -65,7 +68,18 @@ afterEach(() => {
   root = null
   host = null
   listeners.clear()
+  for (const tabId of shownSlots.splice(0)) registerPaneSlot(WS, tabId, null)
 })
+
+/** Puts a tab's slot on screen in the layout, as a drawn layout would. */
+function showOnScreen(tabId: string): void {
+  const slot = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+  } as unknown as HTMLElement
+  registerPaneSlot(WS, tabId, slot)
+  shownSlots.push(tabId)
+}
 
 async function store() {
   return (await import('../../../../store/workspaceStore')).useWorkspaceStore
@@ -83,7 +97,6 @@ async function renderColumn(paneState: WorkspacePaneState, options: { autoFloat?
     ...windowViewsOf([
       { id: WS, name: 'Chat', folderPath: '/Users/dev/app', agents: {}, paneState } as unknown as Workspace,
     ] as SeedRecord[]),
-    workspacePaneMaximised: false,
     appSettings: { ...state.appSettings, browserAutoFloatAgentPreview: options.autoFloat ?? true },
   }))
   const { WorkspacePaneColumn } = await import('../WorkspacePaneColumn')
@@ -113,9 +126,9 @@ async function pane(): Promise<WorkspacePaneState> {
   return state
 }
 
-function closedPaneWith(tabId: string, open = false): WorkspacePaneState {
+function paneWith(tabId: string): WorkspacePaneState {
   return {
-    open,
+    open: false,
     activeTabId: tabId,
     tabs: [
       { id: 'term', kind: 'terminal', terminalId: 'term-1' },
@@ -124,34 +137,33 @@ function closedPaneWith(tabId: string, open = false): WorkspacePaneState {
   }
 }
 
-test('an agent taking a page in a closed pane floats it, and the pane stays closed', async () => {
+test('an agent taking a page that is not on screen floats it', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId))
+  await renderColumn(paneWith(tabId))
   report(tabId, 'agent')
   const after = await pane()
   assert.equal(after.tabs.find((tab) => tab.id === tabId)?.floating, true)
-  assert.equal(after.open, false)
 })
 
-test('an open pane is left alone when an agent takes its page', async () => {
+test('a page on screen in the layout is left alone when an agent takes it', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId, true))
+  await renderColumn(paneWith(tabId))
+  showOnScreen(tabId)
   report(tabId, 'agent')
   const after = await pane()
   assert.equal(after.tabs.find((tab) => tab.id === tabId)?.floating, undefined)
-  assert.equal(after.open, true)
 })
 
 test('with the setting off, nothing floats', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId), { autoFloat: false })
+  await renderColumn(paneWith(tabId), { autoFloat: false })
   report(tabId, 'agent')
   assert.equal((await pane()).tabs.find((tab) => tab.id === tabId)?.floating, undefined)
 })
 
 test('a player the person closed stays down for the agent’s next step', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId))
+  await renderColumn(paneWith(tabId))
   report(tabId, 'agent')
   const { agentBrowserTracker } = await import('./agentBrowserFloat')
   // What the player's Close does.
@@ -163,28 +175,9 @@ test('a player the person closed stays down for the agent’s next step', async 
   assert.equal((await pane()).tabs.find((tab) => tab.id === tabId)?.floating, undefined)
 })
 
-test('closing the pane on a page an agent is driving hands it to the player', async () => {
+test('an agent opening a URL with no browser on screen floats the new page', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId, true))
-  report(tabId, 'agent')
-  const useWorkspaceStore = await store()
-  act(() => useWorkspaceStore.getState().setPaneOpen(WS, false))
-  const after = await pane()
-  assert.equal(after.tabs.find((tab) => tab.id === tabId)?.floating, true)
-  assert.equal(after.open, false)
-})
-
-test('closing the pane on a page no agent is driving just closes it', async () => {
-  const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId, true))
-  const useWorkspaceStore = await store()
-  act(() => useWorkspaceStore.getState().setPaneOpen(WS, false))
-  assert.equal((await pane()).tabs.find((tab) => tab.id === tabId)?.floating, undefined)
-})
-
-test('an agent opening a URL with the pane closed floats the new page instead of opening the pane', async () => {
-  const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId))
+  await renderColumn(paneWith(tabId))
   const listener = listeners.get('onBrowserOpenRequest')
   assert.ok(listener)
   act(() => listener({ workspaceId: WS, url: 'http://localhost:4000/', tabId: null }))
@@ -192,12 +185,13 @@ test('an agent opening a URL with the pane closed floats the new page instead of
   const opened = after.tabs.find((tab) => tab.url === 'http://localhost:4000/')
   assert.ok(opened, 'the page opens in a tab of its own')
   assert.equal(opened.floating, true)
-  assert.equal(after.open, false)
 })
 
-test('an agent opening a URL with the pane open brings it to the front of the pane, as before', async () => {
+test('an agent opening a URL with a browser on screen opens it in a tab that comes forward', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId, true))
+  await renderColumn(paneWith(tabId))
+  showOnScreen(tabId)
+  takePaneReveal(WS)
   const listener = listeners.get('onBrowserOpenRequest')
   assert.ok(listener)
   act(() => listener({ workspaceId: WS, url: 'http://localhost:4000/', tabId: null }))
@@ -205,24 +199,24 @@ test('an agent opening a URL with the pane open brings it to the front of the pa
   const opened = after.tabs.find((tab) => tab.url === 'http://localhost:4000/')
   assert.equal(opened?.floating, undefined)
   assert.equal(after.activeTabId, opened?.id)
-  assert.equal(after.open, true)
+  assert.equal(takePaneReveal(WS), opened?.id)
 })
 
-test('with the setting off, an agent opening a URL opens the pane, as before', async () => {
+test('with the setting off, an agent opening a URL opens it in a tab that comes forward', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId), { autoFloat: false })
+  await renderColumn(paneWith(tabId), { autoFloat: false })
   const listener = listeners.get('onBrowserOpenRequest')
   assert.ok(listener)
   act(() => listener({ workspaceId: WS, url: 'http://localhost:4000/', tabId: null }))
   const after = await pane()
-  assert.equal(after.open, true)
+  assert.equal(after.activeTabId, after.tabs.find((tab) => tab.url === 'http://localhost:4000/')?.id)
   assert.equal(
     after.tabs.some((tab) => tab.floating),
     false,
   )
 })
 
-test('a page the person floated stays up when the agent opens another: the new one waits in the strip', async () => {
+test('a page the person floated stays up when the agent opens another: the new one waits behind it', async () => {
   const mine = freshTabId()
   const theirs = freshTabId()
   await renderColumn({
@@ -249,7 +243,7 @@ test('a page the person floated stays up when the agent opens another: the new o
 
 test('a player the person closed stays closed when the agent opens without naming a tab', async () => {
   const tabId = freshTabId()
-  await renderColumn(closedPaneWith(tabId))
+  await renderColumn(paneWith(tabId))
   report(tabId, 'agent')
   const { agentBrowserTracker } = await import('./agentBrowserFloat')
   const useWorkspaceStore = await store()

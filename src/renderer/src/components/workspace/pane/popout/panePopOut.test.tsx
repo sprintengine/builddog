@@ -22,6 +22,7 @@ import type {
 import type { Workspace, WorkspacePaneState } from '../../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
+import { takePaneReveal } from '../paneReveal'
 
 const WS = 'ws-owner'
 const OTHER = 'ws-other'
@@ -398,7 +399,7 @@ test("the pop-out window's pane writes go to the owner, and other workspaces' do
   )
 })
 
-test('a popped-out tab asked for from elsewhere comes forward in its window, and the pane stays as it is', async () => {
+test('a popped-out tab asked for from elsewhere comes forward in its window, and the layout stays as it is', async () => {
   await seed({
     open: true,
     activeTabId: 'files',
@@ -415,6 +416,7 @@ test('a popped-out tab asked for from elsewhere comes forward in its window, and
   await mountHost(new Set([WS, OTHER]))
   const popOutId = await popOut(['web', 'library', 'plan'])
   act(() => useWorkspaceStore.getState().setPaneOpen(WS, false))
+  takePaneReveal(WS)
   const reveal = () => pushes.filter((push) => push.popOutId === popOutId).at(-1)?.state.reveal?.tabId
 
   // An agent's reveal: forward in the window, which is not raised.
@@ -432,13 +434,13 @@ test('a popped-out tab asked for from elsewhere comes forward in its window, and
   assert.deepEqual(focused, [popOutId, popOutId])
 
   const after = await pane()
-  assert.equal(after?.open, false, 'the pane is not opened on a placeholder')
+  assert.equal(takePaneReveal(WS), null, 'the layout is not asked to bring a placeholder forward')
   assert.equal(after?.activeTabId, 'files')
   assert.equal(after?.tabs.length, 4, 'nothing was opened a second time')
 
-  // A docked tab is shown the usual way.
+  // A docked tab comes forward in the layout, the usual way.
   act(() => showPaneTab(WS, 'files'))
-  assert.equal((await pane())?.open, true)
+  assert.equal(takePaneReveal(WS), 'files')
 })
 
 // A Diff tab is shown in a window of its own and nowhere else (diffShowsInWindow).

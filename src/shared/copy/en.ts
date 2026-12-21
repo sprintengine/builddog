@@ -19231,16 +19231,8 @@ export const en = {
       workspacePane: {
         pane: (workspaceName: unknown) => `${workspaceName} pane`,
         workspacePane: 'Workspace pane',
-        backToThePanel: 'Back to the panel',
-        paneTabs: 'Pane tabs',
-        popOutPane: 'Pop out pane',
-        restorePane: 'Restore pane',
-        maximisePane: 'Maximise pane',
-        closePanel: 'Close panel',
         paneTabActions: 'Pane tab actions',
         close: 'Close',
-        closeOthers: 'Close others',
-        closeToTheRight: 'Close to the right',
         showWindow: 'Show window',
         bringBack: 'Bring back',
         popOut: 'Pop out',
@@ -19257,9 +19249,9 @@ export const en = {
         loadingPane: 'Loading pane',
         theOtherMachine: 'the other machine',
       },
-      // src/renderer/src/components/workspace/pane/WorkspacePaneColumn.tsx
-      workspacePaneColumn: {
-        workspacePane: 'Workspace pane',
+      // src/renderer/src/components/workspace/pane/usePaneTabDocking.ts
+      paneDock: {
+        agent: 'Agent',
       },
       // src/renderer/src/components/workspace/pane/WorkspacePaneAddMenu.tsx
       workspacePaneAddMenu: {
@@ -19810,10 +19802,6 @@ export const en = {
       maximizeWindow: 'Maximize window',
       close: 'Close',
       closeWindow: 'Close window',
-    },
-    // src/renderer/src/components/workspace/workspaceAsideColumn.tsx
-    workspaceAsideColumn: {
-      resizePanel: (label: unknown) => `Resize ${label} panel`,
     },
     // src/renderer/src/components/workspace/WorkspaceBand.tsx
     workspaceBand: {

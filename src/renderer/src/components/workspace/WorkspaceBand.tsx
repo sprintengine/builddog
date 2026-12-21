@@ -61,11 +61,8 @@ type WorkspaceBandProps = {
   // starts at the window's edge, under the traffic lights.
   besideRail?: boolean
   // Width (px) the strip leaves empty at its right end for the win/linux caption
-  // buttons, which float over the window's top-right corner. Non-zero only when
-  // THIS strip owns that corner — the host passes 0 on macOS and whenever the
-  // workspace pane column is open and docked beside it and takes the corner
-  // instead. A maximised pane fills the row BELOW this strip, so the corner
-  // stays here (paneStripOwnsCaptionCorner).
+  // buttons, which float over the window's top-right corner. The host passes 0
+  // on macOS, where there are none.
   captionReserve: number
   onToggleSidebar: () => void
   menuItems: readonly AppMenuBarId[]

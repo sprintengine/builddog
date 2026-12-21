@@ -118,6 +118,15 @@ import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../p
 import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
+import { AGENT_CARD_COMPONENT, PANE_TAB_COMPONENT, paneTabIdOfNode } from './pane/paneDock'
+import { AgentCardTab, PaneTabSlot } from './pane/PaneLayoutTabs'
+import { usePaneTabDocking } from './pane/usePaneTabDocking'
+import { FileTreeFileIcon } from '../ui/FileTree'
+import { paneTabItem } from './pane/paneTabItem'
+import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
+import { usePaneDiffCount } from './pane/paneDiffCount'
+import { useAgentPresentTabIds } from './pane/agentPresence'
+import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
 
@@ -182,20 +191,27 @@ function tabBandMarks(node: TabNode): Record<string, string> | null {
 }
 
 /**
- * Marks a tab whose tabset stands at the layout's right edge. An open pane
- * joins the card there (WorkspacePane), so those tabs square their right
- * corners against its divider (assets/index.css); a tab further left keeps its
- * corners beside the splitter's gap.
+ * A strip of tools or files, with no chat or terminal in it. It keeps an
+ * ordinary row of tabs, each with its glyph and name, wherever it stands: the
+ * pill that a chat's strip folds into says which conversation is in front,
+ * and a row of files or tools is for seeing them all and picking one.
  */
-export function layoutEndMark(rect: BandRect, layout: BandRect): Record<string, string> {
-  return rect.x + rect.width >= layout.x + layout.width - 1 ? { 'data-layout-end': '' } : {}
-}
-
-function tabLayoutEndMark(node: TabNode): Record<string, string> {
-  const parent = node.getParent()
-  if (!(parent instanceof TabSetNode)) return {}
-  const rect = parent.getRect()
-  return layoutEndMark(rect, parent.getModel().getRootRow()?.getRect() ?? rect)
+function isToolStrip(tabset: unknown): boolean {
+  if (!(tabset instanceof TabSetNode)) return false
+  const children = tabset.getChildren()
+  return (
+    children.length > 0 &&
+    children.every((child) => {
+      if (!(child instanceof TabNode)) return false
+      const component = child.getComponent()
+      return (
+        component !== 'agent' &&
+        component !== 'terminal' &&
+        component !== NEW_AGENT_TAB_COMPONENT &&
+        component !== MESH_CONVERSATION_COMPONENT
+      )
+    })
+  )
 }
 
 function countOpenTabs(model: Model | null): number {
@@ -265,6 +281,8 @@ type TabMenuState = {
   chatExport: { empty: boolean } | null
   /** A paired machine's chat exports through its pane, which reads its transcript from there. */
   remoteExport?: ((action: ChatExportAction) => void) | null
+  /** The tool tab this tab shows, for its window entries. */
+  paneTabId?: string | null
 }
 
 /**
@@ -564,7 +582,9 @@ function WorkspaceLayoutBody({
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
             conversationSessions,
           )
-        : node.getComponent() !== 'file-editor',
+        : node.getComponent() !== 'file-editor' &&
+          node.getComponent() !== PANE_TAB_COMPONENT &&
+          node.getComponent() !== AGENT_CARD_COMPONENT,
     [conversationSessions, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
@@ -932,6 +952,14 @@ function WorkspaceLayoutBody({
               />,
             ),
           )
+        // A tool (Files, Git, a browser, a terminal, a diff): its slot, which
+        // the workspace's pane draws the tool over (paneSlots.ts).
+        case PANE_TAB_COMPONENT: {
+          const paneTabId = paneTabIdOfNode(node)
+          return paneTabId ? <PaneTabSlot workspaceId={workspaceId} paneTabId={paneTabId} /> : DISABLED_SURFACE
+        }
+        case AGENT_CARD_COMPONENT:
+          return <AgentCardTab workspaceId={workspaceId} />
         // The tab the "+" opened, holding the launch surface until a spawn
         // retypes this same node into an agent tab. Nothing is created while it
         // is open, so a host that cannot spawn (no handler) renders nothing.
@@ -1003,7 +1031,6 @@ function WorkspaceLayoutBody({
         <div
           className="band-clear"
           style={bandClearVars(marks) as React.CSSProperties}
-          {...tabLayoutEndMark(node)}
           {...(marks && 'data-band-start' in marks ? { 'data-band-start-corner': '' } : {})}
         >
           {renderTabBody(node)}
@@ -1019,6 +1046,19 @@ function WorkspaceLayoutBody({
         { agentId?: string; sessionId?: string; terminalId?: string; filePath?: string } | undefined
       if (node.getComponent() === 'file-editor') {
         if (config?.filePath) closeFile(workspaceId, config.filePath)
+        return
+      }
+
+      // A tool's tab closing closes the tool, and a terminal's shell with it.
+      if (node.getComponent() === PANE_TAB_COMPONENT) {
+        const paneTabId = paneTabIdOfNode(node)
+        const pane = selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
+        const tab = pane?.tabs.find((candidate) => candidate.id === paneTabId)
+        if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
+        return
+      }
+      if (node.getComponent() === AGENT_CARD_COMPONENT) {
+        useWorkspaceStore.getState().setPaneOpen(workspaceId, false)
         return
       }
 
@@ -1099,6 +1139,15 @@ function WorkspaceLayoutBody({
 
       if (action.type === Actions.SELECT_TAB) {
         const node = modelRef.current?.getNodeById(action.data.tabNode)
+        const paneTabId = node instanceof TabNode ? paneTabIdOfNode(node) : null
+        if (paneTabId) {
+          // The tool the person brought forward is the one the agent tools act
+          // on. A page up in the floating player comes back into its tab.
+          const store = useWorkspaceStore.getState()
+          store.setActivePaneTab(workspaceId, paneTabId, { reveal: false })
+          const tab = selectChatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === paneTabId)
+          if (tab?.floating) store.setPaneTabFloating(workspaceId, paneTabId, false)
+        }
         if (node instanceof TabNode && node.getComponent() === 'file-editor') {
           const config = node.getConfig() as { filePath?: string } | undefined
           if (config?.filePath) setActiveFile(workspaceId, config.filePath)
@@ -1142,6 +1191,17 @@ function WorkspaceLayoutBody({
   )
   const closeTabWithCleanupRef = useRef((node: TabNode) => closeTabWithCleanup(node, true))
   closeTabWithCleanupRef.current = (node: TabNode) => closeTabWithCleanup(node, true)
+
+  // The tools' tabs follow the store: a tool closed elsewhere loses its tab
+  // here without being closed a second time.
+  const removeToolTabQuietly = useCallback((model: Model, nodeId: string) => {
+    hideTabWithoutCleanupRef.current.add(nodeId)
+    model.doAction(Actions.deleteTab(nodeId))
+  }, [])
+  const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current, removeToolTabQuietly)
+  const paneTabs = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.paneState?.tabs)
+  const paneDiffCount = usePaneDiffCount(workspaceId)
+  const agentPresentPaneTabIds = useAgentPresentTabIds(workspaceId, paneTabs ?? [])
 
   const handleAuxMouseClick = useCallback<NodeMouseEvent>(
     (node, event) => {
@@ -1329,6 +1389,7 @@ function WorkspaceLayoutBody({
           tabAgentId && tabAgent?.runtimeKind === 'conversation' && chatExportSupported()
             ? { empty: chatHasMessages(workspaceId, tabAgentId, conversationSessionsRef.current) === false }
             : null,
+        paneTabId: paneTabIdOfNode(node),
       })
     },
     [workspaceId],
@@ -1449,7 +1510,9 @@ function WorkspaceLayoutBody({
       }
 
       const canRenameTab = renameable(node)
-      const canDragOut = node.isEnableClose()
+      // A tool belongs to its chat: it moves within the layout, not to another chat.
+      const toolTab = tabComponent === PANE_TAB_COMPONENT || tabComponent === AGENT_CARD_COMPONENT
+      const canDragOut = node.isEnableClose() && !toolTab
       const handleTabDragStart = canDragOut
         ? (event: React.DragEvent<HTMLSpanElement>) => {
             const rawConfig = node.getConfig()
@@ -1572,7 +1635,7 @@ function WorkspaceLayoutBody({
       // says they are there; hovering the pill fans them out. They are the same
       // tabs restyled, never a strip turned off: `enableTabStrip` persists through
       // the model and would refit every terminal as the tab count changed.
-      const inBand = tabBandMarks(node) !== null
+      const inBand = tabBandMarks(node) !== null && !isToolStrip(node.getParent())
       const pill = node.isSelected() && inBand
       // At rest the pill shows the folded tabs as a small deck of edges behind
       // it, one for each, up to three. Hovering deals them out from under the
@@ -1625,10 +1688,42 @@ function WorkspaceLayoutBody({
         tabNameSpan
       )
 
+      // A tool's tab: its kind's glyph (a page's icon, the pop-out mark when it
+      // is out in a window of its own) and its name, as the tool reads it.
+      if (toolTab) {
+        const paneTab = paneTabs?.find((tab) => tab.id === paneTabIdOfNode(node))
+        const item = paneTab
+          ? paneTabItem(paneTab, { diffCount: paneDiffCount, agentPresent: agentPresentPaneTabIds.has(paneTab.id) })
+          : null
+        renderValues.leading = (
+          <span className={`${TAB_CHIP_CLASS} text-[color:var(--text-muted)]`} aria-hidden="true">
+            {(item?.icon as React.ReactNode) ?? <ChatGlyph className={TAB_CHIP_GLYPH_CLASS} />}
+          </span>
+        )
+        renderValues.content = (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            {tabContent}
+            {item?.agent ? (
+              <>
+                <span className="sr-only">{copy.workspace.workspaceLayout.anAgentIsUsingThis}</span>
+                <AgentPill />
+              </>
+            ) : null}
+            {item?.count !== undefined ? (
+              <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-muted)]">{item.count}</span>
+            ) : null}
+          </span>
+        )
+        if (item?.ariaLabel) (renderValues as ITabRenderValues & { name?: string }).name = item.ariaLabel
+        return
+      }
+
       if (node.getComponent() === 'file-editor') {
         const config = node.getConfig() as { filePath?: string } | undefined
         const file = editorOpenFiles.find((openFile) => openFile.path === config?.filePath)
         const agentHere = config?.filePath ? agentFileTrail.marks.has(normalizePathKey(config.filePath)) : false
+        // The file's type, in the same mark that the file tree gives it.
+        renderValues.leading ??= <FileTreeFileIcon name={node.getName()} />
         renderValues.content = (
           <span className="inline-flex min-w-0 items-center gap-1">
             {tabContent}
@@ -2059,6 +2154,9 @@ function WorkspaceLayoutBody({
       remoteFacts,
       agentTabTitle,
       renameable,
+      paneTabs,
+      paneDiffCount,
+      agentPresentPaneTabIds,
     ],
   )
 
@@ -2084,7 +2182,9 @@ function WorkspaceLayoutBody({
       // rules read (assets/index.css).
       const rect = tabSetNode.getRect()
       const marks = bandStripMarks(rect, tabSetNode.getModel().getRootRow()?.getRect() ?? rect)
-      if (marks) values.leading = <span hidden {...marks} />
+      const toolStrip = isToolStrip(tabSetNode)
+      if (marks || toolStrip)
+        values.leading = <span hidden {...marks} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
       if (!onNewAgentTab) return
       if (tabSetNode.getChildren().length === 0) return
       const hostsAgents = tabSetNode.getChildren().some((child) => {
@@ -2238,9 +2338,10 @@ function WorkspaceLayoutBody({
           onContextMenu={handleContextMenu}
           onRenderTab={renderTab}
           onRenderTabSet={renderTabSet}
-          onModelChange={(model) => {
+          onModelChange={(model, action) => {
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
+            onPaneLayoutChange(model, action)
           }}
         />
       </div>
@@ -2336,6 +2437,14 @@ function WorkspaceLayoutBody({
               onDone={() => setTabMenu(null)}
             />
           ) : null}
+          {tabMenu.paneTabId
+            ? (() => {
+                const paneTab = paneTabs?.find((tab) => tab.id === tabMenu.paneTabId)
+                return paneTab ? (
+                  <PaneTabWindowMenuItems workspaceId={workspaceId} tab={paneTab} onDone={() => setTabMenu(null)} />
+                ) : null
+              })()
+            : null}
           {tabMenu.isTerminal ? (
             <>
               <MenuDivider />

@@ -40,15 +40,14 @@ test('popping out the tab on screen marks it and shows its right-hand neighbour'
   assert.equal(pane().open, true)
 })
 
-test('popping out every tab closes the pane and leaves the one in front selected', () => {
+test('popping out every tab leaves the one in front selected', () => {
   const { slice, pane } = carrierWith(structuredClone(THREE_TABS))
   slice.popOutPaneTabs(WS, ['a', 'b', 'c'], 'pop-1')
   assert.deepEqual(
     pane().tabs.map((tab) => tab.poppedOut),
     ['pop-1', 'pop-1', 'pop-1'],
   )
-  assert.equal(pane().open, false, 'the workspace gets its width back')
-  assert.equal(pane().activeTabId, 'b', 'reopened, the pane shows the placeholder for it')
+  assert.equal(pane().activeTabId, 'b', 'its tab shows the placeholder for it')
 })
 
 test('popping out a tab leaves the selection alone unless the tab on screen is among those going', () => {
@@ -85,7 +84,7 @@ test('a floating player popped out stops floating, and a popped-out tab cannot f
   assert.equal(pane().tabs[0].floating, undefined)
 })
 
-test('bringing one tab back docks only that tab and opens the pane on it; closing the window docks the rest', () => {
+test('bringing one tab back docks only that tab and brings it forward; closing the window docks the rest', () => {
   const { slice, pane } = carrierWith(structuredClone(THREE_TABS))
   slice.popOutPaneTabs(WS, ['a', 'b', 'c'], 'pop-1')
   slice.dockPaneTabs(WS, 'pop-1', { tabIds: ['c'], activeTabId: 'c' })
@@ -93,7 +92,6 @@ test('bringing one tab back docks only that tab and opens the pane on it; closin
     pane().tabs.map((tab) => tab.poppedOut ?? null),
     ['pop-1', 'pop-1', null],
   )
-  assert.equal(pane().open, true)
   assert.equal(pane().activeTabId, 'c')
 
   slice.dockPaneTabs(WS, 'pop-1', { activeTabId: 'a' })

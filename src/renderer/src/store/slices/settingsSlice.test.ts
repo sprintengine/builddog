@@ -23,6 +23,7 @@ import {
   moduleSettingsNamespace,
   normalizeRecentWorkspaceFolders,
   normalizeNewChatAgentChoice,
+  normalizePaneDocks,
   normalizeProjectColors,
   SETTINGS_SURFACE_ID,
   USAGE_SURFACE_ID,
@@ -347,8 +348,6 @@ test('settingsSlice', async () => {
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,
-    workspacePaneWidth: 420,
-    workspacePaneMaximised: false,
     openFilesInExternalWindow: true,
     diffOpensInWindow: true,
     diffView: 'side-by-side' as DiffViewMode,
@@ -505,22 +504,6 @@ test('settingsSlice', async () => {
   // mechanism, and it is what the convenience had been reduced to.
   assert.equal('openRoadmapSurface' in slice, false, 'the retired door takes its named opener with it')
   assert.equal('roadmapSurface' in carrier, false, 'the legacy overlay store flag is gone')
-
-  // The workspace pane column (browser-pane epic) took over the aside column
-  // the retired aside left vacant: the app-level width is floored at the column minimum (its
-  // ceiling is the row it sits in, which only the column can measure) and the maximised flag is
-  // a plain transient toggle.
-  assert.equal('workspaceAsideOpen' in carrier, false, 'open/closed is per workspace now, not app state')
-  slice.setWorkspacePaneMaximised(true)
-  assert.equal(carrier.workspacePaneMaximised, true)
-  slice.setWorkspacePaneMaximised(false)
-  assert.equal(carrier.workspacePaneMaximised, false)
-  slice.setWorkspacePaneWidth(10_000)
-  assert.equal(carrier.workspacePaneWidth, 10_000, 'a wide width is kept; the column caps it to its row')
-  slice.setWorkspacePaneWidth(10)
-  assert.equal(carrier.workspacePaneWidth, 240, 'width clamps to the column min')
-  slice.setWorkspacePaneWidth(Number.NaN)
-  assert.equal(carrier.workspacePaneWidth, 420, 'a non-finite width falls back to the default')
 
   // The Extensions browse deep-link opens the catalogue page, not a settings
   // overlay.
@@ -1431,6 +1414,29 @@ test('the follow-up setter stores the choice, and only a steer steers', () => {
   assert.equal(useWorkspaceStore.getState().appSettings.followUpBehavior, 'queue')
 })
 
+test('the remembered places of the tool tabs keep only known kinds and places', () => {
+  assert.deepEqual(normalizePaneDocks({ files: 'right', terminal: 'beside', agent: 'left', editor: 'center' }), {
+    files: 'right',
+    terminal: 'beside',
+    agent: 'left',
+    editor: 'center',
+  })
+  assert.deepEqual(normalizePaneDocks({ files: 'top', canvas: 'left', git: 3 }), {}, 'unknown places and kinds drop')
+  assert.deepEqual(normalizePaneDocks(undefined), {})
+  assert.deepEqual(normalizePaneDocks('left'), {})
+  assert.deepEqual(defaultAppSettings().paneDocks, {}, 'a new install docks every kind at its default place')
+  const stored = normalizeAppSettings({ paneDocks: { git: 'bottom' } } as unknown as Partial<AppSettings>, [])
+  assert.deepEqual(stored.paneDocks, { git: 'bottom' })
+})
+
+test('the dock setter remembers one kind and leaves the others', () => {
+  const store = useWorkspaceStore.getState()
+  store.setPaneDock('files', 'right')
+  store.setPaneDock('terminal', 'beside')
+  assert.equal(useWorkspaceStore.getState().appSettings.paneDocks.files, 'right')
+  assert.equal(useWorkspaceStore.getState().appSettings.paneDocks.terminal, 'beside')
+})
+
 test('chats with an open pull request are kept from the idle rule unless the person turned it off', () => {
   assert.equal(normalizeAppSettings(undefined, []).keepChatsWithOpenPullRequest, true, 'a new install keeps them')
   assert.equal(
@@ -1493,8 +1499,6 @@ function pageCarrier() {
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,
-    workspacePaneWidth: 420,
-    workspacePaneMaximised: false,
     openFilesInExternalWindow: true,
     diffOpensInWindow: true,
     diffView: 'side-by-side' as DiffViewMode,

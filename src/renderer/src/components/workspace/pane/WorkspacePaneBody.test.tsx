@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 
-// A closed pane with a floating player: the column is zero wide but stays
-// interactive (the player paints outside it and has to be dragged), so it is
-// not `inert`, and the docked layers under it need their own mark for the
-// idle-animation pause in assets/index.css. The floating layer is on screen
-// and must not carry it.
+// Each layer is drawn over its tab's slot in the layout. A layer whose slot is
+// not on screen (another tab is in front of it, or it was never drawn) needs
+// its own mark for the idle-animation pause in assets/index.css. The floating
+// player is on screen wherever its slot is, and must not carry it.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
@@ -65,41 +64,53 @@ const tabs: WorkspacePaneTab[] = [
   { id: 'player', kind: 'browser', floating: true } as WorkspacePaneTab,
 ]
 
-async function layers(collapsed: boolean): Promise<Map<string, Element>> {
+// The layout measures its slots with a ResizeObserver, which JSDOM lacks.
+class NoResizeObserver {
+  observe(): void {}
+  disconnect(): void {}
+}
+
+async function layers(): Promise<Map<string, Element>> {
+  ;(globalThis as unknown as Record<string, unknown>).ResizeObserver = NoResizeObserver
   const { WorkspacePaneBody } = await import('./WorkspacePaneBody')
   host = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(host)
   root = createRoot(host as unknown as Element)
   act(() => {
-    root?.render(
-      React.createElement(WorkspacePaneBody, {
-        workspaceId: 'ws',
-        tabs,
-        activeTabId: 'player',
-        selectedTabId: 'docked',
-        collapsed,
-      }),
-    )
+    root?.render(React.createElement(WorkspacePaneBody, { workspaceId: 'ws', tabs, visible: true }))
   })
   return new Map([...host.querySelectorAll('[role="tabpanel"]')].map((layer) => [layer.id, layer] as const))
 }
 
-test('a closed pane marks its docked layers still, and leaves the floating player running', async () => {
-  const closed = await layers(true)
-  assert.equal(closed.get('pane-ws-panel-docked')?.hasAttribute('data-pane-collapsed'), true)
-  assert.equal(closed.get('pane-ws-panel-player')?.hasAttribute('data-pane-collapsed'), false)
-  assert.equal(closed.get('pane-ws-panel-docked')?.hasAttribute('inert'), false)
+test('a layer whose slot is not on screen marks itself still, and the floating player keeps running', async () => {
+  const drawn = await layers()
+  assert.equal(drawn.get('pane-ws-panel-docked')?.hasAttribute('data-pane-collapsed'), true)
+  assert.equal(drawn.get('pane-ws-panel-player')?.hasAttribute('data-pane-collapsed'), false)
 })
 
-test('an open pane marks nothing', async () => {
-  const open = await layers(false)
-  for (const layer of open.values()) assert.equal(layer.hasAttribute('data-pane-collapsed'), false)
+test('a layer whose slot is on screen is drawn over the slot and marks nothing', async () => {
+  const { registerPaneSlot } = await import('./paneSlots')
+  const slot = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(slot)
+  slot.getBoundingClientRect = () => ({ left: 40, top: 30, width: 300, height: 200 }) as DOMRect
+  registerPaneSlot('ws', 'docked', slot)
+  try {
+    const docked = (await layers()).get('pane-ws-panel-docked') as HTMLElement | undefined
+    assert.equal(docked?.hasAttribute('data-pane-collapsed'), false)
+    assert.equal(docked?.style.left, '40px')
+    assert.equal(docked?.style.width, '300px')
+  } finally {
+    registerPaneSlot('ws', 'docked', null)
+    slot.remove()
+  }
 })
 
 // A tab popped out into a window of its own: its body lives in that window, so
 // the pane mounts none — not even the retained layer a terminal keeps when it
 // is merely behind another tab, which would take the pty back from the window.
 // Selected, the pane shows where the tab went and the way to bring it back.
+// These draw the layers as the pop-out window does (`fill`), with one tab in
+// front, so that no layout is needed.
 
 async function renderBody(paneTabs: WorkspacePaneTab[], selectedTabId: string): Promise<HTMLElement> {
   const { WorkspacePaneBody } = await import('./WorkspacePaneBody')
@@ -111,8 +122,8 @@ async function renderBody(paneTabs: WorkspacePaneTab[], selectedTabId: string): 
       React.createElement(WorkspacePaneBody, {
         workspaceId: 'ws-popped',
         tabs: paneTabs,
-        activeTabId: selectedTabId,
-        selectedTabId,
+        visible: true,
+        fill: { selectedTabId, activeTabId: selectedTabId },
       }),
     )
   })
@@ -228,8 +239,8 @@ test('reordering the tabs leaves every layer where it is in the tree', async () 
           React.createElement(WorkspacePaneBody, {
             workspaceId: 'ws-popped',
             tabs: order,
-            activeTabId: 'tab-b',
-            selectedTabId: 'tab-b',
+            visible: true,
+            fill: { selectedTabId: 'tab-b', activeTabId: 'tab-b' },
           }),
         )
       })

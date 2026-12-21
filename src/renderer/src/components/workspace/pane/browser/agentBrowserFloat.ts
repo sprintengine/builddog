@@ -111,23 +111,28 @@ export const agentBrowserTracker = createAgentBrowserTracker()
  * Whether the agent taking `tabId`, a page it drives, should bring it up as
  * the player.
  *
- * Only into a closed pane: an open pane already shows the page, or shows what
- * the person chose instead. Never over a player already up — the person is
+ * Only a page the person cannot see: one on screen in the layout already
+ * shows what the agent does. Never over a player already up — the person is
  * watching that one, and only one floats. Never a tab out in a window of its
  * own, which has no docked panel to restyle.
  */
-export function shouldFloatForAgent(pane: WorkspacePaneState | undefined, tabId: string): boolean {
-  if (!pane || pane.open) return false
+export function shouldFloatForAgent(
+  pane: WorkspacePaneState | undefined,
+  tabId: string,
+  onScreen: (tabId: string) => boolean,
+): boolean {
+  if (!pane) return false
   const tab = pane.tabs.find((candidate) => candidate.id === tabId)
-  if (!tab || !paneKindFloats(tab.kind) || tab.poppedOut) return false
+  if (!tab || !paneKindFloats(tab.kind) || tab.poppedOut || onScreen(tabId)) return false
   return !pane.tabs.some((candidate) => candidate.floating)
 }
 
 /**
- * Whether an agent's `browser.open` should float its page rather than open
- * the pane: the pane is closed and the person has the player on. An open pane
- * keeps the old answer — the tab comes to the front of it.
+ * Whether an agent's `browser.open` should float its page rather than bring a
+ * browser tab forward in the layout: no browser is on screen, so bringing one
+ * forward would change what the person is looking at, and the person has the
+ * player on. With a browser on screen, the page opens there.
  */
-export function shouldFloatAgentOpen(pane: WorkspacePaneState | undefined, enabled: boolean): boolean {
-  return enabled && !(pane?.open ?? false)
+export function shouldFloatAgentOpen(browserOnScreen: boolean, enabled: boolean): boolean {
+  return enabled && !browserOnScreen
 }

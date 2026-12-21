@@ -48,6 +48,8 @@ import type {
   NewChatAgentChoice,
   CliPermissionPreset,
   FollowUpBehavior,
+  PaneDock,
+  PaneDockKind,
   Workspace,
 } from '../../../../shared/workspace'
 import { parseContainerHost, type ContainerHost } from '../../../../shared/containers'
@@ -61,7 +63,6 @@ import {
   type ChatRowLayout,
 } from '../../components/workspace/sidebar/chatRowLayout'
 import { isSelectableAgentCli } from '../../components/workspace/newWorkspace/cliRuntimeOptions'
-import { WORKSPACE_ASIDE_DEFAULT_WIDTH, clampWorkspaceAsideWidth } from '../../components/workspace/workspaceAsideWidth'
 import {
   DEFAULT_CHAT_CONTRAST,
   DEFAULT_CHAT_WIDTH,
@@ -630,6 +631,31 @@ export function normalizeFollowUpBehavior(value: unknown): FollowUpBehavior {
   return value === 'steer' ? 'steer' : 'queue'
 }
 
+const PANE_DOCKS: ReadonlySet<string> = new Set<PaneDock>(['left', 'right', 'bottom', 'beside', 'center'])
+const PANE_DOCK_KINDS: ReadonlySet<string> = new Set<PaneDockKind>([
+  'browser',
+  'terminal',
+  'files',
+  'diff',
+  'git',
+  'document',
+  'library',
+  'extension',
+  'agent',
+  'editor',
+])
+
+/** The remembered places of the tool tabs, keeping only known kinds and places. */
+export function normalizePaneDocks(value: unknown): Partial<Record<PaneDockKind, PaneDock>> {
+  if (!value || typeof value !== 'object') return {}
+  const docks: Partial<Record<PaneDockKind, PaneDock>> = {}
+  for (const [kind, dock] of Object.entries(value as Record<string, unknown>)) {
+    if (PANE_DOCK_KINDS.has(kind) && typeof dock === 'string' && PANE_DOCKS.has(dock))
+      docks[kind as PaneDockKind] = dock as PaneDock
+  }
+  return docks
+}
+
 export const defaultAppSettings = (): AppSettings => ({
   cliRuntimes: {
     codex: { command: 'codex' },
@@ -680,6 +706,7 @@ export const defaultAppSettings = (): AppSettings => ({
   sidebarHoverReveal: true,
   autoSettleAfterDays: DEFAULT_AUTO_SETTLE_AFTER_DAYS,
   browserAutoFloatAgentPreview: true,
+  paneDocks: {},
   // A message sent mid-turn waits for the turn, as every one did before the
   // choice: a steer is something a person asks for.
   followUpBehavior: 'queue',
@@ -746,6 +773,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     // Only an explicit stored `false` turns the player off: it is the
     // feature's default, and an unreadable value should not hide an agent.
     browserAutoFloatAgentPreview: settings?.browserAutoFloatAgentPreview !== false,
+    paneDocks: normalizePaneDocks(settings?.paneDocks),
     // Only an explicit stored `steer` steers. A profile from before the choice
     // has none, and keeps queueing, which is what its Enter always did.
     followUpBehavior: normalizeFollowUpBehavior(settings?.followUpBehavior),
@@ -854,12 +882,6 @@ export interface SettingsSliceState {
   // the rail reopens at the width the user dragged it to. Only meaningful while
   // expanded; the collapsed rail is a fixed icon width.
   sidebarWidth: number
-  // The workspace pane column (browser-pane epic): app-level width, in px,
-  // persisted in the settings envelope like sidebarWidth. Whether the pane is
-  // open is per workspace (`workspace.paneState.open`); maximised is transient
-  // so a restart never comes back with the workspace card hidden.
-  workspacePaneWidth: number
-  workspacePaneMaximised: boolean
   // Sticky "where do files open" preference. When true, opening a file routes to
   // the external editor window (a tabbed pop-up) instead of a workspace tab.
   // Set by user action — popping a tab out turns it on, docking a file back
@@ -896,8 +918,6 @@ export interface SettingsSliceActions {
   setChatRowLayout: (layout: ChatRowLayout) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
-  setWorkspacePaneWidth: (width: number) => void
-  setWorkspacePaneMaximised: (maximised: boolean) => void
   setOpenFilesInExternalWindow: (enabled: boolean) => void
   setDiffOpensInWindow: (enabled: boolean) => void
   setDiffView: (view: DiffViewMode) => void
@@ -1091,6 +1111,7 @@ export interface SettingsSliceActions {
   setSidebarHoverReveal: (enabled: boolean) => void
   setAutoSettleAfterDays: (days: number) => void
   setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
+  setPaneDock: (kind: PaneDockKind, dock: PaneDock) => void
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
   setNewChatContainer: (place: ContainerHost | null) => void
@@ -1165,8 +1186,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
-    workspacePaneWidth: WORKSPACE_ASIDE_DEFAULT_WIDTH,
-    workspacePaneMaximised: false,
     openFilesInExternalWindow: DEFAULT_OPEN_FILES_IN_EXTERNAL_WINDOW,
     diffOpensInWindow: DEFAULT_DIFF_OPENS_IN_WINDOW,
     diffView: DEFAULT_DIFF_VIEW,
@@ -1196,16 +1215,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setSidebarWidth: (width) =>
       set((state) => {
         state.sidebarWidth = clampSidebarWidth(width)
-      }),
-
-    setWorkspacePaneWidth: (width) =>
-      set((state) => {
-        state.workspacePaneWidth = clampWorkspaceAsideWidth(width)
-      }),
-
-    setWorkspacePaneMaximised: (maximised) =>
-      set((state) => {
-        state.workspacePaneMaximised = maximised
       }),
 
     setOpenFilesInExternalWindow: (enabled) =>
@@ -1813,6 +1822,12 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setBrowserAutoFloatAgentPreview: (enabled) =>
       set((state) => {
         state.appSettings.browserAutoFloatAgentPreview = enabled === true
+      }),
+
+    setPaneDock: (kind, dock) =>
+      set((state) => {
+        if (state.appSettings.paneDocks[kind] === dock) return
+        state.appSettings.paneDocks = { ...state.appSettings.paneDocks, [kind]: dock }
       }),
 
     setTerminalKeepRecentAlive: (count) =>
