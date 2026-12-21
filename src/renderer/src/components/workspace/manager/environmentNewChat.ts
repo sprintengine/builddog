@@ -66,6 +66,12 @@ export type EnvironmentNewChatDeps = {
   /** Open the chat by its address (`openEnvironmentChatAt`), keeping the starting pane up while it lands when asked. */
   openChat: (spec: RemoteSessionOpenSpec, options: { replacesStarting: boolean }) => { landed: Promise<boolean> }
   toast: (toast: ShowToastInput) => void
+  /** Lay the chat out on a layout template as its view arrives here (`applyLayoutTemplateOnArrival`). */
+  layOutOnArrival?: (
+    chat: { route: string; chatId: string },
+    agent: { agentId: string; name: string },
+    templateId: string,
+  ) => void
   now?: () => number
   commandId?: () => string
 }
@@ -213,6 +219,13 @@ export async function startEnvironmentNewChat(
   // A person who has moved on from the starting pane is left where they
   // are: the chat is in its row for them.
   if (instant && !deps.startingInFront(commandId)) return
+  // Laid out on the template that New chat picked, before its layout is first drawn.
+  if (launch.layoutTemplateId)
+    deps.layOutOnArrival?.(
+      { route, chatId: created.workspaceId },
+      { agentId: created.agentId, name: created.title },
+      launch.layoutTemplateId,
+    )
   const { landed } = deps.openChat(
     {
       route,

@@ -853,9 +853,11 @@ kind through `openPaneTab` and writes the layout, is
 `normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one with
 `src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx` in its context strip, which starts on
 the last pick (`lastLayoutTemplateId`) and offers Rename and Delete on a saved one's right click. The template is
-applied as the chat is made, in `createSoloChatWorkspace` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`,
-before its layout is first drawn. A chat that another machine, a fresh container or a WSL distribution starts, and a
-scheduled agent, get no picker. Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
+applied before the chat's layout is first drawn: as a chat of this computer's is made, in `createSoloChatWorkspace` in
+`src/renderer/src/components/workspace/WorkspaceManager.tsx`, and for a chat that a paired desktop, another machine, a
+fresh container or a WSL distribution starts, as its view arrives here (`applyLayoutTemplateOnArrival`, called from
+`src/renderer/src/components/workspace/manager/environmentNewChat.ts`). A tool that the chat's machine cannot open
+here is left out: a paired desktop's chat gets no Files or Git. A scheduled agent gets no picker. Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/renderer/src/store/slices/settingsSlice.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`.
 
