@@ -28,6 +28,11 @@ import { copy } from '../../../../../shared/copy'
 // is picked, a glyph on the strip names it on hover and opens the same list.
 // A saved template's row offers Rename and Delete on a right click, from
 // either door; the ones that ship with the app offer neither.
+//
+// A schedule keeps a template of its own, which each run's chat opens with.
+// The editor of a schedule hands the picker that one through
+// `LayoutTemplateChoiceContext`, so that picking there changes the schedule
+// and leaves New chat's remembered pick alone.
 
 const words = copy.workspace.agentComposer.layoutTemplatePicker
 
@@ -36,15 +41,27 @@ export const LAYOUT_TEMPLATE_PAGE = 'layout-template'
 
 const ROW_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
 
-/** The template that New chat opens its chat with: the last one picked, or Conversation only. */
+/** The template that the picker stands on, by id, and what a pick does. */
+export type LayoutTemplateChoice = { pickedId: string; pick: (id: string) => void }
+
+/** A choice of its own for the picker, such as a schedule's. Without one, the picker sets New chat's remembered pick. */
+export const LayoutTemplateChoiceContext = React.createContext<LayoutTemplateChoice | null>(null)
+
+function useLayoutTemplateChoice(): LayoutTemplateChoice {
+  const own = React.useContext(LayoutTemplateChoiceContext)
+  const lastId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
+  const setLastLayoutTemplate = useWorkspaceStore((s) => s.setLastLayoutTemplate)
+  return own ?? { pickedId: lastId, pick: setLastLayoutTemplate }
+}
+
+/** The template that the chat opens with: the one picked, or Conversation only. */
 function usePickedLayoutTemplate(): ChatLayoutTemplate {
   const saved = useWorkspaceStore((s) => s.appSettings.layoutTemplates)
-  const lastId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
-  return layoutTemplateById(lastId, saved)
+  return layoutTemplateById(useLayoutTemplateChoice().pickedId, saved)
 }
 
 /** The template picked, when it is not Conversation only: the one the strip's glyph names. */
-export function useLayoutTemplateShown(): ChatLayoutTemplate | null {
+function useLayoutTemplateShown(): ChatLayoutTemplate | null {
   const picked = usePickedLayoutTemplate()
   return picked.id === CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID ? null : picked
 }
@@ -131,7 +148,7 @@ function LayoutTemplateOptions({
   openActions: LayoutTemplateActionsOpener
 }): React.JSX.Element {
   const saved = useWorkspaceStore((s) => s.appSettings.layoutTemplates)
-  const setLastLayoutTemplate = useWorkspaceStore((s) => s.setLastLayoutTemplate)
+  const { pick } = useLayoutTemplateChoice()
   const picked = usePickedLayoutTemplate()
   return (
     <>
@@ -144,7 +161,7 @@ function LayoutTemplateOptions({
           data-menu-item="true"
           data-layout-template-option={template.id}
           onClick={() => {
-            setLastLayoutTemplate(template.id)
+            pick(template.id)
             close()
           }}
           onContextMenu={openActions(template)}
