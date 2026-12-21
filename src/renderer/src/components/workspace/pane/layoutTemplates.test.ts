@@ -11,7 +11,7 @@ import type {
 } from '../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
-import { registerModel, unregisterModel } from '../../../utils/modelRegistry'
+import { registerLayoutSwap, registerModel, unregisterModel } from '../../../utils/modelRegistry'
 import { AGENT_CARD_NODE_ID, agentCardJson, dockOfTabset, paneTabJson, paneTabNodeId } from './paneDock'
 import {
   PREBUILT_LAYOUT_TEMPLATES,
@@ -22,6 +22,7 @@ import {
 } from './layoutTemplates'
 import {
   applyLayoutTemplate,
+  applyLayoutTemplateToChat,
   layOutNewChatViews,
   rememberLaunchedLayout,
   startLayingOutNewChatViews,
@@ -384,5 +385,110 @@ test("a scheduled run's chat on this computer is laid out once, before it is dra
   } finally {
     stop()
     unregisterModel('ws-drawn')
+  }
+})
+
+// ── A template applied to an open chat ─────────────────────────────────────
+
+const OPEN_CHAT: WorkspaceId = 'ws-open-chat'
+
+/** The arranged chat above, drawn, with its tools in the store. */
+async function seedOpenChat(): Promise<{ swapped: () => IJsonModel | null; stop: () => void }> {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const { model } = arrangedChat()
+  useWorkspaceStore.setState({
+    ...windowViewsOf([
+      {
+        id: OPEN_CHAT,
+        name: 'Chat 2',
+        folderPath: '/Users/dev/app',
+        agents: {},
+        layoutModel: model.toJson(),
+        paneState: {
+          open: true,
+          activeTabId: 'f',
+          tabs: [
+            { id: 'f', kind: 'files' },
+            { id: 'g', kind: 'git' },
+            { id: 'doc', kind: 'document', document: { path: '/Users/dev/app/plan.md' } },
+            { id: 't1', kind: 'terminal', terminalId: 'p1', title: 'npm run dev' },
+            { id: 't2', kind: 'terminal', terminalId: 'p2' },
+            { id: 'x', kind: 'diff' },
+          ],
+        } satisfies WorkspacePaneState,
+      } as unknown as Workspace,
+    ] as SeedRecord[]),
+  })
+  registerModel(OPEN_CHAT, model)
+  let swapped: IJsonModel | null = null
+  const unswap = registerLayoutSwap(OPEN_CHAT, (layout) => {
+    swapped = layout
+  })
+  return {
+    swapped: () => swapped,
+    stop: () => {
+      unswap()
+      unregisterModel(OPEN_CHAT)
+    },
+  }
+}
+
+test('a template applied to an open chat keeps the tools that it has, with their shells, and closes the rest', async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const seeded = await seedOpenChat()
+  try {
+    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'files-terminal'), true)
+    const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!
+    assert.deepEqual(
+      pane.tabs.map((tab) => tab.id),
+      ['f', 'doc', 't1'],
+      'Files and the first terminal are kept, a Document stays, and Git, the other terminal and the Diff close',
+    )
+    assert.equal(pane.tabs.find((tab) => tab.id === 't1')?.terminalId, 'p1', 'the same shell, with its process')
+    assert.equal(pane.open, false, 'the summary is not in this template')
+    const model = Model.fromJson(seeded.swapped()!)
+    assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('f'))), 'left')
+    assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('t1'))), 'bottom')
+    assert.equal(stripOf(model, 'chat').getSelectedNode()?.getId(), 'chat', 'the chat stays in front')
+    assert.ok(model.getNodeById('file'), 'the open file stays')
+    assert.equal(model.getNodeById(AGENT_CARD_NODE_ID), undefined)
+    assert.equal(model.getNodeById(paneTabNodeId('g')), undefined)
+  } finally {
+    seeded.stop()
+  }
+})
+
+test('Conversation only leaves the chat alone with its open files, and the summary follows a template that has it', async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const seeded = await seedOpenChat()
+  try {
+    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only'), true)
+    const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!
+    assert.deepEqual(
+      pane.tabs.map((tab) => tab.id),
+      ['doc'],
+    )
+    const model = Model.fromJson(seeded.swapped()!)
+    assert.ok(model.getNodeById('chat'))
+    assert.ok(model.getNodeById('file'))
+    assert.equal(model.getNodeById(paneTabNodeId('t1')), undefined)
+  } finally {
+    seeded.stop()
+  }
+  const again = await seedOpenChat()
+  try {
+    const withSummary: ChatLayoutRow = {
+      type: 'row',
+      children: [
+        { type: 'tabset', chats: true, tools: [] },
+        { type: 'tabset', dock: 'right', tools: ['agent'] },
+      ],
+    }
+    useWorkspaceStore.getState().addLayoutTemplate({ id: 'summary', name: 'Summary', layout: withSummary })
+    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'summary'), true)
+    assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!.open, true)
+    assert.ok(Model.fromJson(again.swapped()!).getNodeById(AGENT_CARD_NODE_ID))
+  } finally {
+    again.stop()
   }
 })

@@ -1,4 +1,6 @@
 import {
+  Actions,
+  Model as LayoutModel,
   RowNode,
   TabNode,
   TabSetNode,
@@ -19,7 +21,18 @@ import {
   type WorkspacePaneTabKind,
 } from '../../../../../shared/workspace'
 import { copy } from '../../../../../shared/copy'
-import { AGENT_CARD_COMPONENT, agentCardJson, chatTabset, dockOfTabset, paneTabIdOfNode, paneTabJson } from './paneDock'
+import { MESH_CONVERSATION_COMPONENT } from '../../../../../shared/tailnet-mesh'
+import { NEW_AGENT_TAB_COMPONENT } from '../../../utils/modelRegistry'
+import {
+  AGENT_CARD_COMPONENT,
+  PANE_TAB_COMPONENT,
+  agentCardJson,
+  chatTabset,
+  dockOfTabset,
+  dockTab,
+  paneTabIdOfNode,
+  paneTabJson,
+} from './paneDock'
 
 // Layout templates: a chat's layout kept so that a new chat can open with it.
 //
@@ -324,4 +337,64 @@ export function layoutOfTemplate(
   const layout = rowOf(template)
   if (!layout) return { model: current, agentCard: false }
   return { model: { ...current, layout }, agentCard }
+}
+
+// ── Applying to an open chat ───────────────────────────────────────────────
+
+/** The tools that a template opens as tabs of the pane, in its order, each as often as it names it. */
+export function templatePaneTools(template: ChatLayoutRow): LayoutTemplatePaneTool[] {
+  const tools: LayoutTemplatePaneTool[] = []
+  const walk = (node: ChatLayoutRow | ChatLayoutStrip) => {
+    if (node.type === 'row') node.children.forEach(walk)
+    else for (const tool of node.tools) if (tool !== 'agent') tools.push(tool)
+  }
+  walk(template)
+  return tools
+}
+
+// The tabs that stand in the chats' strip: a chat's own, a chat of another
+// machine, New chat's tab and an agent's terminal.
+const CHAT_COMPONENTS: ReadonlySet<string> = new Set([
+  'agent',
+  'terminal',
+  NEW_AGENT_TAB_COMPONENT,
+  MESH_CONVERSATION_COMPONENT,
+])
+
+/**
+ * An open chat's layout, `model`, rearranged as `template` says, for the
+ * whole layout to be swapped for it. The chat's tabs go in the template's
+ * chats strip, with the one in front still in front. Each of the template's
+ * tools is the tab that `tool` answers for it, which is a tool that the chat
+ * already has where it can be, so a terminal keeps its shell. Open files and
+ * any other tab that is not a tool stay, in the place where open files go
+ * (`editorDock`). A tool's tab that the template does not place is left out:
+ * the caller closes it, or the layout docks it again where its kind goes.
+ */
+export function openChatLayoutOfTemplate(
+  model: Model,
+  template: ChatLayoutRow,
+  tool: (kind: LayoutTemplatePaneTool) => OpenedLayoutTool | null,
+  agentName: string,
+  editorDock: PaneDock,
+): { model: IJsonModel; agentCard: boolean } {
+  const chatTabs: IJsonTabNode[] = []
+  const kept: IJsonTabNode[] = []
+  model.visitNodes((node) => {
+    if (!(node instanceof TabNode)) return
+    const component = node.getComponent() ?? ''
+    if (component === PANE_TAB_COMPONENT || component === AGENT_CARD_COMPONENT) return
+    ;(CHAT_COMPONENTS.has(component) ? chatTabs : kept).push(node.toJson() as IJsonTabNode)
+  })
+  const front = chatTabset(model)?.getSelectedNode()
+  const current = model.toJson()
+  const chatsOnly: IJsonModel = {
+    ...current,
+    layout: { type: 'row', children: [{ type: 'tabset', children: chatTabs }] },
+  }
+  const laidOut = layoutOfTemplate(chatsOnly, template, tool, agentName)
+  const next = LayoutModel.fromJson(laidOut.model)
+  if (front instanceof TabNode && next.getNodeById(front.getId())) next.doAction(Actions.selectTab(front.getId()))
+  for (const tab of kept) dockTab(next, tab, editorDock, false)
+  return { model: next.toJson(), agentCard: laidOut.agentCard }
 }

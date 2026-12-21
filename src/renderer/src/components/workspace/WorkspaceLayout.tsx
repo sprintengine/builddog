@@ -55,6 +55,7 @@ import {
   consumePendingAgentReveal,
   layoutHealedOwnChatTabs,
   layoutSeededFromAgents,
+  registerLayoutSwap,
   registerModel,
   seedAgentTabs,
   removeGitConflictTab,
@@ -854,6 +855,26 @@ function WorkspaceLayoutBody({
     }
     return () => unregisterModel(workspaceId)
   }, [followSelectedAgentTab, workspaceId])
+
+  // A whole new arrangement (a template applied to the chat): a model built
+  // from it takes this one's place. It is built from the old one, so each tab
+  // that both have keeps its body and is not drawn again: a terminal keeps its
+  // screen and an editor its state. The new layout is written to the store at
+  // once, as a change of the layout's own would be, and no move is reported,
+  // so nothing is learnt about where a kind of tool goes.
+  const [, setModelSwaps] = useState(0)
+  useEffect(
+    () =>
+      registerLayoutSwap(workspaceId, (layout) => {
+        const next = Model.fromJson(layout, modelRef.current ?? undefined)
+        next.doAction(Actions.updateModelAttributes({ tabEnableRename: false }))
+        modelRef.current = next
+        registerModel(workspaceId, next)
+        updateLayout(workspaceId, next.toJson())
+        setModelSwaps((count) => count + 1)
+      }),
+    [updateLayout, workspaceId],
+  )
 
   useEffect(() => {
     if (!renamingTabId) return

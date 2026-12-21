@@ -58,6 +58,28 @@ export function getModel(workspaceId: string): Model | undefined {
   return models.get(workspaceId)
 }
 
+// How each drawn layout takes a whole new arrangement. A layout is built from
+// the store once, when it is first drawn, so a layout that changes shape
+// altogether (a template applied to an open chat) is handed to the drawn
+// layout, which swaps its model for one built from it.
+const swaps = new Map<string, (layout: IJsonModel) => void>()
+
+/** Set by the drawn layout of `workspaceId`; returns the unsetter. */
+export function registerLayoutSwap(workspaceId: string, swap: (layout: IJsonModel) => void): () => void {
+  swaps.set(workspaceId, swap)
+  return () => {
+    if (swaps.get(workspaceId) === swap) swaps.delete(workspaceId)
+  }
+}
+
+/** Puts `layout` in place of the drawn layout of `workspaceId`. False when it is not drawn. */
+export function swapLayout(workspaceId: string, layout: IJsonModel): boolean {
+  const swap = swaps.get(workspaceId)
+  if (!swap) return false
+  swap(layout)
+  return true
+}
+
 export function focusAgentTab(workspaceId: string, agentId: string): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
