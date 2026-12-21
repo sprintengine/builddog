@@ -72,13 +72,17 @@ export function TabDropOutline({ window: self }: { window: DropWindow }) {
   }, [])
 
   if (!shown) return null
-  // The theme's own focus colour (`--border-focus`, which follows
-  // `--sem-color-border-focus` unless a theme sets it), above every layer.
+  // Drawn like the outline that shows where a tab will dock inside a window
+  // (FlexLayout's `flexlayout__outline_rect`): a 2px border in the accent over
+  // the accent's soft fill. Those colours reach FlexLayout as `--fl-color-drag1`
+  // and `--fl-color-drag1-background`, which are set on the layout only, so the
+  // outline reads the two colours that they stand for. It sits a little inside
+  // the window's edge, so that the rounded corners of the window do not cut it.
   return (
     <div
       aria-hidden="true"
       data-testid="tab-drop-outline"
-      className="pointer-events-none fixed inset-0 z-[var(--z-toast)] border-2 border-[color:var(--border-focus)]"
+      className="pointer-events-none fixed inset-[var(--sem-space-2xs)] z-[var(--z-toast)] rounded-[var(--sem-radius-control)] border-2 border-[color:var(--accent-primary)] bg-[color:var(--accent-primary-soft)]"
     />
   )
 }
