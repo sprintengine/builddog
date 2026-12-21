@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (a save that is checked where the file is)
+
+- `files.writeText` takes `ifTextHash`, the SHA-256 in hex of the file's text
+  as the client last read it, encoded as UTF-8. The Studio that holds the file
+  checks it just before writing. A file whose text is not that now, or that is
+  gone, is left as it is, and the write is answered `conflict`. A client that
+  sends no `ifTextHash` writes as before.
+
 ### Changed (the person settles what agent sync cannot)
 
 - `agentSync.settle` (`{ commandId, item, machineName, keep: 'mine' | 'theirs' }`

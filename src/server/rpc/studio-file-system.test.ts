@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   mkdirSync,
   mkdtempSync,
@@ -571,4 +572,53 @@ test('a save the person made meets the extensions’ save hooks where the file i
   assert.deepEqual(resultOf(await owner.request('files.writeText', { commandId: cid(), path: file, text: 'TODO' })), {})
   assert.equal(readFileSync(file, 'utf8'), 'TODO')
   assert.equal(asked.length, 2)
+})
+
+test('a write made on the file as it was last read is refused, and nothing written, once that file has changed', async () => {
+  const { started, workspace } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  const file = join(workspace, 'notes.md')
+  const hashOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
+  writeFileSync(file, 'as read\n')
+
+  // The file is as the editor read it: the write lands.
+  const landed = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'edited\n',
+    ifTextHash: hashOf('as read\n'),
+  })
+  assert.deepEqual(resultOf(landed), {})
+  assert.equal(readFileSync(file, 'utf8'), 'edited\n')
+
+  // An agent wrote it since: the newer version stays, and the editor is told.
+  writeFileSync(file, 'the agent wrote this\n')
+  const stale = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'my edit\n',
+    ifTextHash: hashOf('edited\n'),
+  })
+  assert.equal(codeOf(stale), 'conflict')
+  assert.equal(readFileSync(file, 'utf8'), 'the agent wrote this\n')
+
+  // A file removed since is not made again.
+  rmSync(file)
+  const gone = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'my edit\n',
+    ifTextHash: hashOf('edited\n'),
+  })
+  assert.equal(codeOf(gone), 'conflict')
+  assert.equal(existsSync(file), false)
+
+  // A precondition that is not a hash is refused as a bad ask.
+  const malformed = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'x',
+    ifTextHash: 'abc',
+  })
+  assert.equal(codeOf(malformed), 'invalid_params')
 })

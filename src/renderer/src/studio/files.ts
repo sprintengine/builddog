@@ -57,12 +57,14 @@ export type FilesApi = {
    * person made in an editor: the Studio that holds the file runs its
    * extensions' `editor.save.before` hooks, and the
    * answer's `text` is what was written when a hook changed it. A hook's
-   * refusal rejects with code `refused_by_extension`.
+   * refusal rejects with code `refused_by_extension`. `ifTextHash` writes only
+   * over the file as last read (`textHash` of that text): one changed since,
+   * or gone, is left as it is, and the write rejects with code `conflict`.
    */
   writefile(
     path: string,
     content: string,
-    options?: { roots?: readonly string[]; save?: StudioEditorSave },
+    options?: { roots?: readonly string[]; save?: StudioEditorSave; ifTextHash?: string },
   ): Promise<{ text?: string }>
   saveDroppedImage(input: { mediaType: string; dataBase64: string }): Promise<string>
   createFile(parentDir: string, name: string): Promise<string>
@@ -143,6 +145,7 @@ export const filesApi: FilesApi = {
       text,
       ...(options.roots === undefined ? {} : { roots: [...options.roots] }),
       ...(options.save ? { save: options.save } : {}),
+      ...(options.ifTextHash === undefined ? {} : { ifTextHash: options.ifTextHash }),
     })
     return written.text === undefined ? {} : { text: written.text }
   },

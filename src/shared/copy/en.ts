@@ -15534,6 +15534,7 @@ export const en = {
       studioFileSystem: {
         thisBuildDogDoesNotServe: 'This BuildDog does not serve files.watchPath.',
         thatPathIsOnAn: 'That path is on another machine: its own BuildDog answers for it.',
+        thatFileChangedSinceIt: 'That file changed since it was read, so it was not written over.',
         aWorkspacesOwnFolderIs: 'A workspace’s own folder is not renamed, moved or removed from here.',
         thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatPathIsNotIn: 'That path is not in a folder BuildDog knows.',

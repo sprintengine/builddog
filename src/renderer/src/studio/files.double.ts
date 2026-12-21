@@ -1,5 +1,6 @@
 import type * as Files from './files'
 import { copy } from '../../../shared/copy'
+import { textHash } from '../../../shared/text-hash'
 
 // A stand-in for the window's files (`files.ts`), for tests of what calls
 // them. Every suite gets it (`tests/setup.ts` mocks the module with this one);
@@ -78,9 +79,27 @@ function stubbed(name: keyof Api): ((...args: unknown[]) => unknown) | null {
   return typeof member === 'function' ? (member as (...args: unknown[]) => unknown) : null
 }
 
-export const filesApi: Api = Object.fromEntries(
+const dispatched: Api = Object.fromEntries(
   (Object.keys(blank()) as Array<keyof Api>).map((name) => [
     name,
     (...args: unknown[]) => (stubbed(name) ?? (filesDouble[name] as (...args: unknown[]) => unknown))(...args),
   ]),
 ) as Api
+
+/**
+ * The same, with a conditional write (`ifTextHash`) checked as the Studio
+ * checks it: against the file's text as the suite's disk reads it now, and
+ * refused with code `conflict` when that is not the text it names.
+ */
+export const filesApi: Api = {
+  ...dispatched,
+  writefile: async (path, content, options) => {
+    if (options?.ifTextHash !== undefined) {
+      const now = await dispatched.readfile(path).then(textHash, () => null)
+      if (now !== options.ifTextHash)
+        // not-copy: the stand-in's refusal, which only a suite reads.
+        throw Object.assign(new Error('That file changed since it was read.'), { code: 'conflict' })
+    }
+    return dispatched.writefile(path, content, options)
+  },
+}
