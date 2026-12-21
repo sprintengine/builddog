@@ -786,6 +786,34 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check("the door's layout picker sends the template picked, and remembers it for next time", async () => {
+      seedStore()
+      useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
+      const view = await render({ initialSelection: { kind: 'conversation' }, offersLayoutTemplates: true })
+      const trigger = view.container.querySelector('[data-layout-template-trigger]')
+      assert.equal(trigger?.getAttribute('data-layout-template-trigger'), 'conversation-only', 'it starts on none')
+      await click(trigger!)
+      const options = [...dom.window.document.querySelectorAll('[data-layout-template-option]')].map((option) =>
+        option.getAttribute('data-layout-template-option'),
+      )
+      assert.deepEqual(options, ['conversation-only', 'files-left', 'files-terminal', 'files-browser-terminal'])
+      await click(dom.window.document.querySelector('[data-layout-template-option="files-terminal"]')!)
+      assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'files-terminal')
+      await act(async () => typeIntoComposer(composerField(view.container), 'hi'))
+      await pressEnter(view)
+      assert.equal(view.launches[0]?.layoutTemplateId, 'files-terminal')
+      view.unmount()
+
+      // A surface that does not offer it (the tab strip's "+") sends none.
+      const tab = await render({ initialSelection: { kind: 'conversation' } })
+      assert.equal(tab.container.querySelector('[data-layout-template-trigger]'), null)
+      await act(async () => typeIntoComposer(composerField(tab.container), 'hi'))
+      await pressEnter(tab)
+      assert.equal(tab.launches[0]?.layoutTemplateId, undefined)
+      tab.unmount()
+      useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
+    })
+
     await check('⏎ on an empty box opens no chat, and New chat stays up', async () => {
       seedStore()
       const view = await render({ initialSelection: { kind: 'conversation' } })
