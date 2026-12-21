@@ -860,12 +860,16 @@ template (`src/renderer/src/components/palette/layoutTemplateCommands.ts`). Appl
 its whole layout: a tool of a kind that the template has is kept and moved to its place, so a terminal keeps its
 shell; a tool that the template lacks is opened; any other tool is closed, a terminal with its shell, as closing its
 tab does. A Document stays. A tool popped out into a window of its own stays out, unless the template has its kind,
-when it comes back into its place. The summary card follows the template. Open files stay, where open files go. The
+when it comes back into its place. The summary card follows the template. Open files move to the strip that the
+template marks as their place (`editor`). The templates that have Files put it beside the chat, and a template saved
+from a chat marks the strip where its open files were. A template with no such place, such as Conversation only,
+closes them, as closing their tabs does. Before that, each one with unsaved edits is saved, as popping a file out saves
+it, and when one is not saved the layout stays as it was. The
 new layout is built with `openChatLayoutOfTemplate` in `layoutTemplates.ts` and handed to the drawn layout through
 `swapLayout` in `src/renderer/src/utils/modelRegistry.ts`; the layout builds its new model from the old one
 (`Model.fromJson` with the previous model), so each tab that both have keeps its body. A template holds the strips, where they stand,
-their sizes and the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
-and which strip holds the chat. It holds no open file, terminal session, page address or chat. The form, the
+their sizes, the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
+which strip holds the chat, and which strip holds open files. It holds no open file, terminal session, page address or chat. The form, the
 templates that ship with the app (Conversation only, Files on the left, Files and terminal, and Files, browser and
 terminal) and the reading and writing of a layout are in
 `src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each

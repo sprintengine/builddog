@@ -12,11 +12,14 @@ import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { listedAgentsOfChat, listedOpenLayoutOfChat } from '../otherMachines/listedChatAgents'
 import { normalizeLayoutTemplateName } from '../../../store/slices/settingsSlice'
 import { showToast } from '../../../store/toastStore'
+import { saveOpenEditorFile, type EditorFileSave } from '../../../utils/editorFileSave'
+import { leaveExtensionEditor } from '../../../modules/extension-editors'
+import { overwriteOnDiskConfirmation } from '../../panels/editor/EditorDiskNotice'
 import { getModel, layoutSeededFromAgents, swapLayout } from '../../../utils/modelRegistry'
 import { paneChatOfView, paneReachOf } from '../../panels/agentChat/paneChat'
 import type { PromptDialogOptions } from '../../ui/ConfirmDialog'
 import type { ChatLayoutRow, WorkspaceId, WorkspacePaneTab } from '../../../../../shared/workspace'
-import type { IJsonModel } from 'flexlayout-react'
+import { TabNode, type IJsonModel } from 'flexlayout-react'
 import { copy } from '../../../../../shared/copy'
 import {
   defaultLayoutTemplateName,
@@ -27,9 +30,9 @@ import {
   openChatLayoutOfTemplate,
   openLayoutOfTemplate,
   templatePaneTools,
+  templatePlacesOpenFiles,
   type LayoutTemplatePaneTool,
 } from './layoutTemplates'
-import { DEFAULT_PANE_DOCKS } from './paneDock'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 import { bringBackPaneTab } from './popout/panePopOutHost'
 import { paneTabLabel } from './paneTabItem'
@@ -130,22 +133,74 @@ function swapPlanOf(
 }
 
 /**
+ * Readies the files that are open in tabs of the chat `workspaceId` to close.
+ * Each one with unsaved edits is saved first, as popping a file out saves it.
+ * A file open in an extension's editor asks that editor first, as closing its
+ * tab does. Answers false, for the layout to stay as it is, when a file was
+ * not saved: the person kept a copy on disk that changed, or the save was
+ * refused, which a toast says.
+ */
+async function saveOpenFilesBeforeClosing(
+  workspaceId: WorkspaceId,
+  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
+): Promise<boolean> {
+  const inTabs = new Set<string>()
+  getModel(workspaceId)?.visitNodes((node) => {
+    if (!(node instanceof TabNode) || node.getComponent() !== 'file-editor') return
+    const filePath = (node.getConfig() as { filePath?: unknown } | undefined)?.filePath
+    if (typeof filePath === 'string') inTabs.add(filePath)
+  })
+  const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
+  for (const file of view?.editorState.openFiles.filter((open) => inTabs.has(open.path)) ?? []) {
+    if (!(await leaveExtensionEditor(workspaceId, file.path, 'close'))) return false
+    if (!file.isDirty) continue
+    let saved: EditorFileSave
+    try {
+      saved = await saveOpenEditorFile(workspaceId, file, (name) =>
+        askToConfirm ? askToConfirm(overwriteOnDiskConfirmation(name)) : Promise.resolve(false),
+      )
+    } catch (error) {
+      saved = { kind: 'refused', message: error instanceof Error ? error.message : String(error) }
+    }
+    if (saved.kind === 'kept-disk') return false
+    if (saved.kind === 'refused') {
+      showToast({ tone: 'error', title: copy.store.workspaceStore.wasNotSaved(file.name), description: saved.message })
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Lays the open chat `workspaceId` out as the template `templateId` says,
  * in place of the layout that it has: the template's tools in their places,
  * the chat's own tools kept for them where it has them, and the rest closed.
- * Open files stay. Conversation only is the chat alone, with the same
- * exceptions. Answers whether the layout changed.
+ * Open files go where the template puts them. A template with no place for
+ * them closes them, after saving any unsaved edits; when one is not saved,
+ * the layout stays as it is. `askToConfirm` asks before a save goes over a copy
+ * on disk that changed. Answers whether the layout changed.
  */
-export function applyLayoutTemplateToChat(workspaceId: WorkspaceId, templateId: string): boolean {
+export async function applyLayoutTemplateToChat(
+  workspaceId: WorkspaceId,
+  templateId: string,
+  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
+): Promise<boolean> {
   const template = layoutTemplateById(templateId, useWorkspaceStore.getState().appSettings.layoutTemplates)
+  if (!getModel(workspaceId) || !chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)) return false
+  if (!templatePlacesOpenFiles(template.layout) && !(await saveOpenFilesBeforeClosing(workspaceId, askToConfirm)))
+    return false
+  // Read again after the saves: the chat may have closed, or changed, meanwhile.
   const model = getModel(workspaceId)
   const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
   if (!model || !view) return false
   const { keptFor, closing } = swapPlanOf(view, template.layout)
   for (const tab of closing) closePaneTabAndItsTerminal(workspaceId, tab)
   const open = toolOpener(workspaceId, view)
-  const docks = useWorkspaceStore.getState().appSettings.paneDocks
-  const { model: layout, agentCard } = openChatLayoutOfTemplate(
+  const {
+    model: layout,
+    agentCard,
+    closed,
+  } = openChatLayoutOfTemplate(
     model,
     template.layout,
     (kind) => {
@@ -155,10 +210,16 @@ export function applyLayoutTemplateToChat(workspaceId: WorkspaceId, templateId: 
       return { id: tab.id, name: paneTabLabel(tab) }
     },
     copy.workspace.pane.paneDock.agent,
-    docks.editor ?? DEFAULT_PANE_DOCKS.editor,
   )
-  useWorkspaceStore.getState().setPaneOpen(workspaceId, agentCard)
-  return swapLayout(workspaceId, layout)
+  const store = useWorkspaceStore.getState()
+  store.setPaneOpen(workspaceId, agentCard)
+  const swapped = swapLayout(workspaceId, layout)
+  // As closing a file's tab does: the file leaves the chat's editor.
+  for (const tab of closed) {
+    const filePath = (tab.config as { filePath?: unknown } | undefined)?.filePath
+    if (tab.component === 'file-editor' && typeof filePath === 'string') store.closeFile(workspaceId, filePath)
+  }
+  return swapped
 }
 
 // The chats that this window asked another machine for with a layout, until

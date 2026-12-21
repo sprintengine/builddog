@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
+import { useOptionalConfirmDialog } from './ConfirmDialog'
 import type {
   ChatLayoutTemplate,
   EditorState,
@@ -319,6 +320,8 @@ export default function CommandPalette({
   const scheduledAgentsPause = useScheduledAgentsPause()
   // A window seeded with settings from before templates has none.
   const savedLayoutTemplates = useWorkspaceStore((state) => state.appSettings.layoutTemplates) ?? NO_LAYOUT_TEMPLATES
+  // Asks before a file that a template closes is saved over a copy on disk that changed.
+  const dialog = useOptionalConfirmDialog()
   const keybindingPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const shortcutFor = (commandId: string): string | undefined =>
     getEffectiveKeybindingLabel(commandId, keybindingSettings, keybindingPlatform) ?? undefined
@@ -698,7 +701,7 @@ export default function CommandPalette({
     const layoutTemplateCommands: UngroupedCommand[] = activeWorkspace
       ? layoutTemplatePaletteCommands(savedLayoutTemplates, (templateId) => {
           onClose()
-          applyLayoutTemplateToChat(activeWorkspace.id, templateId)
+          void applyLayoutTemplateToChat(activeWorkspace.id, templateId, dialog?.confirm ?? null)
         })
       : []
 
@@ -877,6 +880,7 @@ export default function CommandPalette({
     scheduledAgents,
     scheduledAgentsPause,
     savedLayoutTemplates,
+    dialog,
   ])
 
   // ── Handing a result to an agent ────────────────────────────────────────

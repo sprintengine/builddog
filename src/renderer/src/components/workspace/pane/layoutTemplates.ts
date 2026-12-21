@@ -29,7 +29,6 @@ import {
   agentCardJson,
   chatTabset,
   dockOfTabset,
-  dockTab,
   paneTabIdOfNode,
   paneTabJson,
 } from './paneDock'
@@ -62,11 +61,14 @@ function isPaneTool(kind: WorkspacePaneTabKind | undefined): kind is LayoutTempl
 }
 
 const CHATS: ChatLayoutStrip = { type: 'tabset', chats: true, tools: [] }
+/** Beside the chats, where a chat's open files go; a strip only while it holds some. */
+const OPEN_FILES: ChatLayoutStrip = { type: 'tabset', weight: 36, dock: 'beside', editor: true, tools: [] }
 
 /**
  * The templates that ship with the app, which cannot be renamed or deleted.
  * Their sizes are the ones that `dockTab` gives a tool that is opened on its
- * own, so a template's Files is as wide as Files opened by hand.
+ * own, so a template's Files is as wide as Files opened by hand. Each that
+ * has Files puts a chat's open files beside the chats.
  */
 export const PREBUILT_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = [
   {
@@ -79,10 +81,7 @@ export const PREBUILT_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = [
     name: words.filesOnTheLeft,
     layout: {
       type: 'row',
-      children: [
-        { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] },
-        { ...CHATS, weight: 80 },
-      ],
+      children: [{ type: 'tabset', weight: 20, dock: 'left', tools: ['files'] }, { ...CHATS, weight: 80 }, OPEN_FILES],
     },
   },
   {
@@ -103,6 +102,7 @@ export const PREBUILT_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = [
               children: [
                 { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] },
                 { ...CHATS, weight: 80 },
+                OPEN_FILES,
               ],
             },
             { type: 'tabset', weight: 30, dock: 'bottom', tools: ['terminal'] },
@@ -127,7 +127,7 @@ export const PREBUILT_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = [
               children: [
                 { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] },
                 { ...CHATS, weight: 44 },
-                { type: 'tabset', weight: 36, dock: 'beside', tools: ['browser'] },
+                { type: 'tabset', weight: 36, dock: 'beside', editor: true, tools: ['browser'] },
               ],
             },
             { type: 'tabset', weight: 30, dock: 'bottom', tools: ['terminal'] },
@@ -182,9 +182,17 @@ function weightOf(node: RowNode | TabSetNode): { weight?: number } {
   return Number.isFinite(weight) && weight > 0 ? { weight } : {}
 }
 
+/** Whether a tab is an open file's, which a layout puts where its open files go. */
+function isOpenFileTab(node: TabNode): boolean {
+  return node.getComponent() === OPEN_FILE_COMPONENT
+}
+
+const OPEN_FILE_COMPONENT = 'file-editor'
+
 /**
  * A chat's layout as a template: its rows and strips with their sizes, each
- * strip's tools by kind, and the strip that holds the chats. What a template
+ * strip's tools by kind, the strip that holds the chats, and the strip where
+ * its open files are (`editor`), the first one that has any. What a template
  * cannot open fresh is left out: open files, an agent's own terminal, a
  * Document, an extension's panel and a Diff. A strip left with nothing goes,
  * and so does a row left with nothing.
@@ -196,10 +204,16 @@ export function layoutTemplateOfModel(
   kindOf: (paneTabId: string) => WorkspacePaneTabKind | undefined,
 ): ChatLayoutRow {
   const chats = chatTabset(model)
+  let editor: TabSetNode | null = null
+  model.visitNodes((node) => {
+    if (!editor && node instanceof TabNode && isOpenFileTab(node) && node.getParent() instanceof TabSetNode)
+      editor = node.getParent() as TabSetNode
+  })
   const single = new Set<ChatLayoutTool>()
   let sawChats = false
   const stripOf = (tabset: TabSetNode): ChatLayoutStrip | null => {
     const isChats = tabset === chats
+    const isEditor = tabset === editor
     const tools: ChatLayoutTool[] = []
     let selected: number | undefined
     tabset.getChildren().forEach((child, index) => {
@@ -213,7 +227,7 @@ export function layoutTemplateOfModel(
       if (index === tabset.getSelected()) selected = tools.length
       tools.push(tool)
     })
-    if (!isChats && tools.length === 0) return null
+    if (!isChats && !isEditor && tools.length === 0) return null
     if (isChats) sawChats = true
     const dock: PaneDock | null = isChats ? null : dockOfTabset(model, tabset)
     return {
@@ -221,6 +235,7 @@ export function layoutTemplateOfModel(
       ...weightOf(tabset),
       ...(dock && dock !== 'center' ? { dock } : {}),
       ...(isChats ? { chats: true as const } : {}),
+      ...(isEditor ? { editor: true as const } : {}),
       tools,
       ...(selected !== undefined && selected > 0 ? { selected } : {}),
     }
@@ -283,22 +298,30 @@ function tabsOf(node: IJsonRowNode | IJsonTabSetNode): IJsonTabNode[] {
 /**
  * `current`, a new chat's layout, rearranged as `template` says. The chat's
  * own tabs go in the template's chats strip, in front, and each tool is
- * opened by `open` and its tab put in its strip. A tool that `open` does not
- * open (a browser that a managed policy turns off) is left out, and a strip
- * or row left empty goes. Answers the layout, and whether the agent's summary
- * is in it, which the caller shows (`paneState.open`).
+ * opened by `open` and its tab put in its strip. `openFiles`, the tabs of the
+ * chat's open files, go in front in the strip where the template puts open
+ * files, when it has one. A tool that `open` does not open (a browser that a
+ * managed policy turns off) is left out, and a strip or row left empty goes.
+ * Answers the layout, whether the agent's summary is in it, which the caller
+ * shows (`paneState.open`), and whether the open files have a place in it.
  */
 export function layoutOfTemplate(
   current: IJsonModel,
   template: ChatLayoutRow,
   open: (tool: LayoutTemplatePaneTool) => OpenedLayoutTool | null,
   agentName: string,
-): { model: IJsonModel; agentCard: boolean } {
+  openFiles: readonly IJsonTabNode[] = [],
+): { model: IJsonModel; agentCard: boolean; openFilesPlaced: boolean } {
   const chatTabs = tabsOf(current.layout)
   const opened = new Set<string>()
   let agentCard = false
+  let openFilesPlaced = false
   const stripOf = (strip: ChatLayoutStrip): IJsonTabSetNode | null => {
     const children: IJsonTabNode[] = strip.chats ? [...chatTabs] : []
+    if (strip.editor && !openFilesPlaced) {
+      openFilesPlaced = true
+      children.push(...openFiles)
+    }
     const toolsFrom = children.length
     for (const tool of strip.tools) {
       if (tool === 'agent') {
@@ -314,7 +337,8 @@ export function layoutOfTemplate(
       children.push(paneTabJson({ id: tab.id }, tab.name))
     }
     if (children.length === 0) return null
-    const selected = strip.chats && toolsFrom > 0 ? 0 : Math.min(toolsFrom + (strip.selected ?? 0), children.length - 1)
+    // A chat, or else an open file, stays in front of the tools that share its strip.
+    const selected = toolsFrom > 0 ? 0 : Math.min(strip.selected ?? 0, children.length - 1)
     return {
       type: 'tabset',
       ...(strip.weight !== undefined ? { weight: strip.weight } : {}),
@@ -335,8 +359,8 @@ export function layoutOfTemplate(
       : null
   }
   const layout = rowOf(template)
-  if (!layout) return { model: current, agentCard: false }
-  return { model: { ...current, layout }, agentCard }
+  if (!layout) return { model: current, agentCard: false, openFilesPlaced: false }
+  return { model: { ...current, layout }, agentCard, openFilesPlaced: openFilesPlaced && openFiles.length > 0 }
 }
 
 // ── Applying to an open chat ───────────────────────────────────────────────
@@ -350,6 +374,13 @@ export function templatePaneTools(template: ChatLayoutRow): LayoutTemplatePaneTo
   }
   walk(template)
   return tools
+}
+
+/** Whether a template has a place for a chat's open files; with none, putting it on a chat closes them. */
+export function templatePlacesOpenFiles(template: ChatLayoutRow): boolean {
+  const places = (node: ChatLayoutRow | ChatLayoutStrip): boolean =>
+    node.type === 'row' ? node.children.some(places) : node.editor === true
+  return places(template)
 }
 
 // The tabs that stand in the chats' strip: a chat's own, a chat of another
@@ -366,35 +397,34 @@ const CHAT_COMPONENTS: ReadonlySet<string> = new Set([
  * whole layout to be swapped for it. The chat's tabs go in the template's
  * chats strip, with the one in front still in front. Each of the template's
  * tools is the tab that `tool` answers for it, which is a tool that the chat
- * already has where it can be, so a terminal keeps its shell. Open files and
- * any other tab that is not a tool stay, in the place where open files go
- * (`editorDock`). A tool's tab that the template does not place is left out:
- * the caller closes it, or the layout docks it again where its kind goes.
+ * already has where it can be, so a terminal keeps its shell. The chat's open
+ * files, and any other tab that is not a tool, go where the template puts
+ * open files. A template with no place for them leaves them out, and answers
+ * them (`closed`) for the caller to close. A tool's tab that the template does
+ * not place is left out too: the caller closes it, or the layout docks it
+ * again where its kind goes.
  */
 export function openChatLayoutOfTemplate(
   model: Model,
   template: ChatLayoutRow,
   tool: (kind: LayoutTemplatePaneTool) => OpenedLayoutTool | null,
   agentName: string,
-  editorDock: PaneDock,
-): { model: IJsonModel; agentCard: boolean } {
+): { model: IJsonModel; agentCard: boolean; closed: IJsonTabNode[] } {
   const chatTabs: IJsonTabNode[] = []
-  const kept: IJsonTabNode[] = []
+  const files: IJsonTabNode[] = []
   model.visitNodes((node) => {
     if (!(node instanceof TabNode)) return
     const component = node.getComponent() ?? ''
     if (component === PANE_TAB_COMPONENT || component === AGENT_CARD_COMPONENT) return
-    ;(CHAT_COMPONENTS.has(component) ? chatTabs : kept).push(node.toJson() as IJsonTabNode)
+    ;(CHAT_COMPONENTS.has(component) ? chatTabs : files).push(node.toJson() as IJsonTabNode)
   })
   const front = chatTabset(model)?.getSelectedNode()
-  const current = model.toJson()
   const chatsOnly: IJsonModel = {
-    ...current,
+    ...model.toJson(),
     layout: { type: 'row', children: [{ type: 'tabset', children: chatTabs }] },
   }
-  const laidOut = layoutOfTemplate(chatsOnly, template, tool, agentName)
+  const laidOut = layoutOfTemplate(chatsOnly, template, tool, agentName, files)
   const next = LayoutModel.fromJson(laidOut.model)
   if (front instanceof TabNode && next.getNodeById(front.getId())) next.doAction(Actions.selectTab(front.getId()))
-  for (const tab of kept) dockTab(next, tab, editorDock, false)
-  return { model: next.toJson(), agentCard: laidOut.agentCard }
+  return { model: next.toJson(), agentCard: laidOut.agentCard, closed: laidOut.openFilesPlaced ? [] : files }
 }

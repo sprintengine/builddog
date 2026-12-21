@@ -4658,7 +4658,8 @@ export default function WorkspaceManager() {
       }
       if (command.startsWith(APPLY_LAYOUT_TEMPLATE_MENU_COMMAND)) {
         const chat = layoutChatInFrontRef.current
-        if (chat) applyLayoutTemplateToChat(chat, command.slice(APPLY_LAYOUT_TEMPLATE_MENU_COMMAND.length))
+        if (chat)
+          void applyLayoutTemplateToChat(chat, command.slice(APPLY_LAYOUT_TEMPLATE_MENU_COMMAND.length), dialog.confirm)
         return
       }
       // Everything the app menu sends is a command id, resolved above. The
@@ -4666,7 +4667,7 @@ export default function WorkspaceManager() {
       // a command, so it has no id to send.
       if (command === 'show-about') openSettings(false)
     })
-  }, [openSettings, runPersonCommand])
+  }, [dialog, openSettings, runPersonCommand])
 
   useEffect(() => {
     const updates = MENU_ACCELERATOR_COMMAND_IDS.map((commandId) => ({

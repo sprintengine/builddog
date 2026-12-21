@@ -30,6 +30,19 @@ test('an unknown tool, a second copy of a single tool and an empty strip are dro
   })
 })
 
+test('the place for open files stands with no tools of its own, and only one strip has it', () => {
+  const editor = { type: 'tabset', weight: 36, dock: 'beside', editor: true, tools: [] }
+  assert.deepEqual(parseStudioChatLayout({ type: 'row', children: [files, chats, editor] }), {
+    type: 'row',
+    children: [files, chats, editor],
+  })
+  assert.deepEqual(
+    parseStudioChatLayout({ type: 'row', children: [{ ...files, editor: true }, chats, editor] }),
+    { type: 'row', children: [{ ...files, editor: true }, chats] },
+    'a second place for open files is an empty strip, and goes',
+  )
+})
+
 test('a layout with no strip of chats, or two, is not one', () => {
   assert.equal(parseStudioChatLayout({ type: 'row', children: [files] }), null)
   assert.equal(parseStudioChatLayout({ type: 'row', children: [chats, chats] }), null)

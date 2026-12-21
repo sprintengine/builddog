@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { beforeEach, test, vi } from 'vitest'
 import { Model, RowNode, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
 
 import type {
@@ -28,6 +28,7 @@ import {
   startLayingOutNewChatViews,
 } from './layoutTemplateActions'
 import { pairedRoute } from '../../../studio/environmentStudio'
+import { useToastStore } from '../../../store/toastStore'
 import { EMPTY_CHAT_VIEW_LAYOUT, type ChatViewKey } from '../../../../../shared/chat-views'
 
 // A chat's layout saved as a template, and a new chat opened on one. These
@@ -148,11 +149,58 @@ function stripOf(model: Model, nodeId: string): TabSetNode {
 test('a layout saved as a template keeps its strips, their sizes and places, and its tools by kind', () => {
   const { model, kinds } = arrangedChat()
   // The open file, the Document and the Diff cannot open fresh, so they are
-  // not in it; the strip that only had the Document keeps the summary.
+  // not in it; the strip that only had the Document keeps the summary. The
+  // chats' strip, which had the open file, is where open files go.
+  const expected = structuredClone(ARRANGED_TEMPLATE)
+  const middle = (expected.children[0] as ChatLayoutRow).children[0] as ChatLayoutRow
+  middle.children[1] = { ...middle.children[1], editor: true } as ChatLayoutRow['children'][number]
   assert.deepEqual(
     layoutTemplateOfModel(model, (id) => kinds[id]),
-    ARRANGED_TEMPLATE,
+    expected,
   )
+})
+
+test("a template keeps where a chat's open files are, in a strip of their own, and puts a chat's open files there", () => {
+  const model = Model.fromJson({
+    global: {},
+    borders: [],
+    layout: {
+      type: 'row',
+      children: [
+        { type: 'tabset', weight: 60, children: [{ type: 'tab', id: 'chat', component: 'agent' }] },
+        {
+          type: 'tabset',
+          weight: 40,
+          config: { dock: 'beside' },
+          children: [
+            { type: 'tab', id: 'file', component: 'file-editor', config: { filePath: '/Users/dev/app/a.ts' } },
+          ],
+        },
+      ],
+    },
+  })
+  const template = layoutTemplateOfModel(model, () => undefined)
+  assert.deepEqual(template, {
+    type: 'row',
+    weight: 100,
+    children: [
+      { type: 'tabset', weight: 60, chats: true, tools: [] },
+      { type: 'tabset', weight: 40, dock: 'beside', editor: true, tools: [] },
+    ],
+  })
+  const file = { type: 'tab' as const, id: 'other', component: 'file-editor' }
+  const placed = layoutOfTemplate(NEW_CHAT, template, opener().open, 'Agent', [file])
+  assert.equal(placed.openFilesPlaced, true)
+  const laidOut = Model.fromJson(placed.model)
+  assert.notEqual(stripOf(laidOut, 'other'), stripOf(laidOut, 'chat'))
+  assert.equal(dockOfTabset(laidOut, stripOf(laidOut, 'other')), 'beside')
+  // With no open files, the strip that holds them is not made.
+  const bare = Model.fromJson(layoutOfTemplate(NEW_CHAT, template, opener().open, 'Agent').model)
+  let strips = 0
+  bare.visitNodes((node) => {
+    if (node instanceof TabSetNode) strips += 1
+  })
+  assert.equal(strips, 1)
 })
 
 test('a template opens a fresh tool of each kind in its place, beside the new chat', () => {
@@ -391,9 +439,18 @@ test("a scheduled run's chat on this computer is laid out once, before it is dra
 // ── A template applied to an open chat ─────────────────────────────────────
 
 const OPEN_CHAT: WorkspaceId = 'ws-open-chat'
+const OPEN_FILE = '/Users/dev/app/a.ts'
 
-/** The arranged chat above, drawn, with its tools in the store. */
-async function seedOpenChat(): Promise<{ swapped: () => IJsonModel | null; stop: () => void }> {
+// Saving a file writes it through the chat's machine, which these tests have none of.
+const saveOpenEditorFile = vi.hoisted(() => vi.fn())
+vi.mock('../../../utils/editorFileSave', () => ({ saveOpenEditorFile }))
+beforeEach(() => {
+  saveOpenEditorFile.mockReset()
+  saveOpenEditorFile.mockResolvedValue({ kind: 'saved', content: 'edited' })
+})
+
+/** The arranged chat above, drawn, with its tools in the store and its file open, edited when `dirty`. */
+async function seedOpenChat(dirty = false): Promise<{ swapped: () => IJsonModel | null; stop: () => void }> {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const { model } = arrangedChat()
   useWorkspaceStore.setState({
@@ -404,6 +461,10 @@ async function seedOpenChat(): Promise<{ swapped: () => IJsonModel | null; stop:
         folderPath: '/Users/dev/app',
         agents: {},
         layoutModel: model.toJson(),
+        editorState: {
+          openFiles: [{ path: OPEN_FILE, name: 'a.ts', content: 'edited', isDirty: dirty }],
+          activeFilePath: OPEN_FILE,
+        },
         paneState: {
           open: true,
           activeTabId: 'f',
@@ -437,7 +498,7 @@ test('a template applied to an open chat keeps the tools that it has, with their
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const seeded = await seedOpenChat()
   try {
-    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'files-terminal'), true)
+    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'files-terminal', null), true)
     const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!
     assert.deepEqual(
       pane.tabs.map((tab) => tab.id),
@@ -450,7 +511,9 @@ test('a template applied to an open chat keeps the tools that it has, with their
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('f'))), 'left')
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('t1'))), 'bottom')
     assert.equal(stripOf(model, 'chat').getSelectedNode()?.getId(), 'chat', 'the chat stays in front')
-    assert.ok(model.getNodeById('file'), 'the open file stays')
+    assert.notEqual(stripOf(model, 'file'), stripOf(model, 'chat'), 'the open file moves to its place beside the chat')
+    assert.equal(dockOfTabset(model, stripOf(model, 'file')), 'beside')
+    assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.editorState.openFiles.length, 1)
     assert.equal(model.getNodeById(AGENT_CARD_NODE_ID), undefined)
     assert.equal(model.getNodeById(paneTabNodeId('g')), undefined)
   } finally {
@@ -458,19 +521,21 @@ test('a template applied to an open chat keeps the tools that it has, with their
   }
 })
 
-test('Conversation only leaves the chat alone with its open files, and the summary follows a template that has it', async () => {
+test('Conversation only leaves the chat alone and closes its open files, and the summary follows a template that has it', async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const seeded = await seedOpenChat()
   try {
-    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only'), true)
-    const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!
+    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only', null), true)
+    const view = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!
     assert.deepEqual(
-      pane.tabs.map((tab) => tab.id),
+      view.paneState!.tabs.map((tab) => tab.id),
       ['doc'],
     )
     const model = Model.fromJson(seeded.swapped()!)
     assert.ok(model.getNodeById('chat'))
-    assert.ok(model.getNodeById('file'))
+    assert.equal(model.getNodeById('file'), undefined, 'the template has no place for open files')
+    assert.deepEqual(view.editorState.openFiles, [], 'the file is closed, as closing its tab does')
+    assert.equal(saveOpenEditorFile.mock.calls.length, 0, 'a file with no unsaved edits is not written')
     assert.equal(model.getNodeById(paneTabNodeId('t1')), undefined)
   } finally {
     seeded.stop()
@@ -485,10 +550,47 @@ test('Conversation only leaves the chat alone with its open files, and the summa
       ],
     }
     useWorkspaceStore.getState().addLayoutTemplate({ id: 'summary', name: 'Summary', layout: withSummary })
-    assert.equal(applyLayoutTemplateToChat(OPEN_CHAT, 'summary'), true)
+    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'summary', null), true)
     assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!.open, true)
     assert.ok(Model.fromJson(again.swapped()!).getNodeById(AGENT_CARD_NODE_ID))
   } finally {
     again.stop()
+  }
+})
+
+test('a file with unsaved edits is saved before a template closes it', async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const seeded = await seedOpenChat(true)
+  try {
+    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only', null), true)
+    assert.deepEqual(
+      saveOpenEditorFile.mock.calls.map(([workspaceId, file]) => [workspaceId, (file as { path: string }).path]),
+      [[OPEN_CHAT, OPEN_FILE]],
+    )
+    assert.deepEqual(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.editorState.openFiles, [])
+    assert.equal(Model.fromJson(seeded.swapped()!).getNodeById('file'), undefined)
+  } finally {
+    seeded.stop()
+  }
+})
+
+test('a file that is not saved leaves the layout as it was, and says so', async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  saveOpenEditorFile.mockResolvedValue({ kind: 'refused', message: 'The formatter failed.' })
+  useToastStore.setState({ toasts: [] })
+  const seeded = await seedOpenChat(true)
+  try {
+    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only', null), false)
+    assert.equal(seeded.swapped(), null, 'the layout is not swapped')
+    const view = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!
+    assert.equal(view.paneState!.tabs.length, 6, 'no tool is closed')
+    assert.equal(view.paneState!.open, true)
+    assert.equal(view.editorState.openFiles[0]?.isDirty, true, 'the file stays open with its edits')
+    assert.deepEqual(
+      useToastStore.getState().toasts.map((toast) => toast.description),
+      ['The formatter failed.'],
+    )
+  } finally {
+    seeded.stop()
   }
 })

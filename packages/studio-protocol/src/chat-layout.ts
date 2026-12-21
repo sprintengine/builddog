@@ -26,7 +26,10 @@ export type StudioChatLayoutDock = 'left' | 'right' | 'bottom' | 'beside' | 'cen
 /**
  * A strip of a chat layout: the tools in it, in order, and which of them is
  * in front. The one strip that holds the chats has `chats`; the chat's own tab
- * goes there, ahead of any tools that share the strip.
+ * goes there, ahead of any tools that share the strip. At most one strip has
+ * `editor`: the place where the chat's open files go when the layout is put
+ * on a chat that has some. A strip with no tools stands only while it holds
+ * them, and a reader that does not know the mark passes it over.
  */
 export type StudioChatLayoutStrip = {
   type: 'tabset'
@@ -34,6 +37,7 @@ export type StudioChatLayoutStrip = {
   /** Where the strip stands, as a strip that a tool was docked into remembers it. */
   dock?: StudioChatLayoutDock
   chats?: true
+  editor?: true
   tools: StudioChatLayoutTool[]
   /** The tool in front, by its place in `tools`. */
   selected?: number
@@ -74,7 +78,7 @@ const MAX_DEPTH = 8
  */
 export const STUDIO_CHAT_LAYOUT_MAX_BYTES = 4096
 
-type Walk = { chatStrips: number; tools: number; single: Set<StudioChatLayoutTool> }
+type Walk = { chatStrips: number; editor: boolean; tools: number; single: Set<StudioChatLayoutTool> }
 
 function weightOf(value: unknown): { weight?: number } {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? { weight: value } : {}
@@ -95,15 +99,18 @@ function stripOf(raw: Record<string, unknown>, walk: Walk): StudioChatLayoutStri
     walk.tools += 1
   }
   const chats = raw.chats === true
-  // A strip with nothing to open would be an empty strip in every chat.
-  if (!chats && tools.length === 0) return null
+  const editor = raw.editor === true && !walk.editor
+  // A strip with nothing to open, and no place for open files, would be an empty strip in every chat.
+  if (!chats && !editor && tools.length === 0) return null
   if (chats) walk.chatStrips += 1
+  if (editor) walk.editor = true
   const selected = raw.selected
   return {
     type: 'tabset',
     ...weightOf(raw.weight),
     ...(typeof raw.dock === 'string' && DOCKS.has(raw.dock) ? { dock: raw.dock as StudioChatLayoutDock } : {}),
     ...(chats ? { chats: true as const } : {}),
+    ...(editor ? { editor: true as const } : {}),
     tools,
     ...(typeof selected === 'number' && Number.isInteger(selected) && selected > 0 && selected < tools.length
       ? { selected }
@@ -136,7 +143,7 @@ function rowOf(value: unknown, depth: number, walk: Walk): StudioChatLayoutRow |
  * left with nothing in it are dropped.
  */
 export function parseStudioChatLayout(value: unknown): StudioChatLayoutRow | null {
-  const walk: Walk = { chatStrips: 0, tools: 0, single: new Set() }
+  const walk: Walk = { chatStrips: 0, editor: false, tools: 0, single: new Set() }
   const layout = rowOf(value, 0, walk)
   if (!layout || walk.chatStrips !== 1) return null
   return JSON.stringify(layout).length <= STUDIO_CHAT_LAYOUT_MAX_BYTES ? layout : null
