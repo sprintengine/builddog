@@ -46,7 +46,7 @@
     "eslint": "^9.0.0",
     "eslint-config-expo": "~55.0.1",
     "katex": "0.19.1",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "typescript": "~5.9.0"
   },
   "overrides": {
