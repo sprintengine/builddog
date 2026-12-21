@@ -252,6 +252,7 @@ import {
   focusedPaneTabId,
   maximisePaneTabStrip,
 } from './pane/paneDockActions'
+import { saveLayoutAsTemplate } from './pane/layoutTemplateActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -4300,6 +4301,12 @@ export default function WorkspaceManager() {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         return maximisePaneTabStrip(windowActiveWorkspaceId)
       }
+      if (commandId === 'layout.template.save') {
+        // The layout in front; behind New chat or a door there is none to save.
+        if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
+        void saveLayoutAsTemplate(windowActiveWorkspaceId, dialog)
+        return true
+      }
       if (commandId === 'pane.browser.toggle') {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         const store = useWorkspaceStore.getState()
@@ -4459,6 +4466,7 @@ export default function WorkspaceManager() {
       dispatchPanelCommand,
       activityByWorkspaceId,
       conversationSessions,
+      dialog,
     ],
   )
 
