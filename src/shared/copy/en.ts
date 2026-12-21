@@ -18177,8 +18177,8 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx
       layoutTemplatePicker: {
+        layout: 'Layout',
         layoutOfTheNewChat: 'Layout of the new chat',
-        theLayoutTheChatOpens: 'The layout the chat opens with',
         templateActions: (name: string) => `Template actions: ${name}`,
         rename: 'Rename…',
         delete: 'Delete',

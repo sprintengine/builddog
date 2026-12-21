@@ -130,7 +130,7 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
-import { LayoutTemplatePicker } from './LayoutTemplatePicker'
+import { LayoutTemplateChip, useLayoutTemplateShown } from './LayoutTemplatePicker'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
 import { samePlace, useContainerMenu } from './ContainerMenu'
@@ -823,6 +823,8 @@ export default function NewAgentPanel({
   const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
   // The layout template that the picker stands on, which the launch sends.
   const lastLayoutTemplateId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
+  // The template picked, when it is not Conversation only: then its glyph is on the strip.
+  const layoutTemplateShown = useLayoutTemplateShown()
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
   const freshPicked = React.useRef(false)
   // While the machine is asked which CLIs it has, it offers the ones that it
@@ -3528,7 +3530,7 @@ export default function NewAgentPanel({
   // as its view arrives. Not for a scheduled agent, which has no chat yet.
   const layoutTemplateOffered = offersLayoutTemplates && !scheduled
   const stripShown =
-    layoutTemplateOffered ||
+    (layoutTemplateOffered && layoutTemplateShown !== null) ||
     machinePickerShown ||
     editingRemote !== null ||
     projectControl !== null ||
@@ -3857,6 +3859,7 @@ export default function NewAgentPanel({
               // starts on another machine is not offered it.
               {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
               container={containerMenu}
+              layoutTemplates={layoutTemplateOffered}
             />
 
             {/* The tags: each choice the "+" made that is not the default. */}
@@ -4200,7 +4203,7 @@ export default function NewAgentPanel({
                 spacing alone, with no rule between. */}
             {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
             {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
-            {layoutTemplateOffered ? <LayoutTemplatePicker /> : null}
+            {layoutTemplateOffered ? <LayoutTemplateChip /> : null}
             {stripBranch ? (
               // The one item on the strip that may shrink: it gives its front
               // away first, so the end of the name — the part that says what

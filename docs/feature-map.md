@@ -860,15 +860,20 @@ terminal) and the reading and writing of a layout are in
 `src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each
 kind through `openPaneTab` and writes the layout, is
 `src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`, and the setting's normaliser is
-`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one with
-`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx` in its context strip, which starts on
-the last pick (`lastLayoutTemplateId`) and offers Rename and Delete on a saved one's right click. The template is
+`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one from its
+"+" menu (`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`), where "+" ▸ Layout slides to a
+page of the templates (`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx`). New chat
+starts on the last pick (`lastLayoutTemplateId`). While that is Conversation only, the context strip shows nothing.
+Once another template is picked, a glyph on the strip names it on hover and opens the same list. A saved template's
+row offers Rename and Delete on a right click, from either door. The template is
 applied before the chat's layout is first drawn: as a chat of this computer's is made, in `createSoloChatWorkspace` in
 `src/renderer/src/components/workspace/WorkspaceManager.tsx`, and for a chat that a paired desktop, another machine, a
 fresh container or a WSL distribution starts, as its view arrives here (`applyLayoutTemplateOnArrival`, called from
 `src/renderer/src/components/workspace/manager/environmentNewChat.ts`). A tool that the chat's machine cannot open
-here is left out: a paired desktop's chat gets no Files or Git. A scheduled agent gets no picker. Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
+here is left out: a paired desktop's chat gets no Files or Git. A scheduled agent gets no Layout row and no glyph.
+Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/renderer/src/store/slices/settingsSlice.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
