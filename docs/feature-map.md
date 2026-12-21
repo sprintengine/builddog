@@ -850,9 +850,20 @@ in `src/renderer/src/components/workspace/pane/popout/panePopOutHost.ts`, and a 
 in `WorkspaceManager.tsx`. Tests: `src/renderer/src/components/workspace/tabDropTarget.test.ts`,
 `src/main/ipc/window-at-point.test.ts` and `src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
 
-**Layout templates** (a chat's layout saved so that a new chat can open with it): "Save layout as template…" on any
-tab's menu in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`, and the `layout.template.save` command,
-ask for a name and save the layout in the `layoutTemplates` setting. A template holds the strips, where they stand,
+**Layout templates** (a chat's layout saved so that a new chat, or an open one, can take it): View ▸ Layout ▸ Save
+Layout as Template… in the app menu (`src/main/app-menu.ts`), and the `layout.template.save` command, ask for a name
+and save the layout in the `layoutTemplates` setting. View ▸ Layout also lists the templates, and picking one applies
+it to the chat in front (`applyLayoutTemplateToChat` in `layoutTemplateActions.ts`). The window in front tells the
+menu its templates and whether a chat is in front (`app-menu:set-layout`, from `WorkspaceManager.tsx`), so the menu is
+built again when they change and its items are off with no chat in front. The command palette has a row for each
+template (`src/renderer/src/components/palette/layoutTemplateCommands.ts`). Applying a template to an open chat swaps
+its whole layout: a tool of a kind that the template has is kept and moved to its place, so a terminal keeps its
+shell; a tool that the template lacks is opened; any other tool is closed, a terminal with its shell, as closing its
+tab does. A Document stays. A tool popped out into a window of its own stays out, unless the template has its kind,
+when it comes back into its place. The summary card follows the template. Open files stay, where open files go. The
+new layout is built with `openChatLayoutOfTemplate` in `layoutTemplates.ts` and handed to the drawn layout through
+`swapLayout` in `src/renderer/src/utils/modelRegistry.ts`; the layout builds its new model from the old one
+(`Model.fromJson` with the previous model), so each tab that both have keeps its body. A template holds the strips, where they stand,
 their sizes and the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
 and which strip holds the chat. It holds no open file, terminal session, page address or chat. The form, the
 templates that ship with the app (Conversation only, Files on the left, Files and terminal, and Files, browser and
@@ -886,8 +897,10 @@ Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `packages/studio-protocol/test/chat-layout.test.ts`,
-`src/main/automation/tailnet/tailnet-studio-schedules.test.ts` and
-`src/main/scheduled-agents/scheduled-agent-runs.test.ts`.
+`src/main/automation/tailnet/tailnet-studio-schedules.test.ts`,
+`src/main/scheduled-agents/scheduled-agent-runs.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`, `src/main/app-menu.test.ts` and
+`src/renderer/src/components/palette/layoutTemplateCommands.test.ts`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
