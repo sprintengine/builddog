@@ -1,5 +1,6 @@
 import { policyBlocksInstalled } from './extension-policy'
 import { catalogueNotification } from './catalogue/extension-catalogue'
+import { fetchCatalogueBytes, fetchCatalogueJson, type PublicFileReader } from './catalogue/catalogue-fetch'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { readModuleOverridesSync } from '../../main/module-host/enablement-store'
 import { loadMainModules, type LoadMainModulesResult } from '../../main/module-host/load-modules'
@@ -127,6 +128,13 @@ export function createServerModules(deps: {
    * `supports('hiddenPages')` is false.
    */
   hiddenPageShell?: HiddenPageShell
+  /**
+   * How the extension catalogues are downloaded: through the desktop shell on
+   * the desktop's server, so that they follow the system's proxy settings.
+   * Absent: with Node's `fetch`, which a server on WSL or an SSH machine runs
+   * with the proxy flags (node-network-flags.ts).
+   */
+  readCatalogueFile?: PublicFileReader
 }): ServerModules {
   const { platform, core, moduleRoot } = deps
   const dataDir = platform.paths.dataDir()
@@ -332,7 +340,10 @@ export function createServerModules(deps: {
     warn: (message) => deps.log(`[extensions] ${message}`),
     // Kill-list and update notices ring the bell of every client, and are
     // kept for one that follows the bell later.
-    catalogue: { notify: (notice) => hub.deliverKeptNotification(catalogueNotification(notice)) },
+    catalogue: {
+      notify: (notice) => hub.deliverKeptNotification(catalogueNotification(notice)),
+      ...(deps.readCatalogueFile ? catalogueReads(deps.readCatalogueFile) : {}),
+    },
     view: () => {
       const current = load
       if (!current) return null
@@ -608,5 +619,13 @@ export function createServerModules(deps: {
       // The workers' last lines, such as each one's stop, are still on their way to disk.
       await flushWorkerLogs()
     },
+  }
+}
+
+/** The catalogue's two reads, both through one reader. */
+function catalogueReads(read: PublicFileReader) {
+  return {
+    fetchJson: (url: string) => fetchCatalogueJson(url, undefined, read),
+    fetchBytes: (url: string, maxBytes: number) => fetchCatalogueBytes(url, maxBytes, read),
   }
 }

@@ -115,6 +115,15 @@ export const SHELL_METHODS = {
   /** `{ workspaceRoot }` → `StudioPluginStatus`: Studio's own plugin in a workspace, which the shell installs. */
   studioPluginStatus: 'shell.studio-plugin.status',
   /**
+   * `{ url, maxBytes, tooLarge }` → the file's bytes: one HTTPS file of an
+   * extension catalogue, downloaded with Electron's network stack. That stack
+   * follows the system's proxy settings and trusts the system's certificates,
+   * so a catalogue can be read on a company network that only lets traffic
+   * out through its proxy. `tooLarge` is the error that the shell raises when
+   * the file is larger than `maxBytes`.
+   */
+  readPublicFile: 'shell.public-file.read',
+  /**
    * → every live launch token the shell issued (its WSL terminal agents'), by digest
    * (`LaunchTokenChange[]`, decision R87). Asked before the gateway listens,
    * so a bridge that reconnects the moment the socket is back is proven.
