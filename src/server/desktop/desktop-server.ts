@@ -51,7 +51,8 @@ import { meshListChanged, type MeshConnection, type MeshMachineReachability } fr
 import { SERVER_EXIT } from '../bootstrap/envelope'
 import type { RunningServer, ServerStart } from '../bootstrap/serve'
 import { runShutdownLegs } from '../bootstrap/serve'
-import { ControlRpcError } from '../bootstrap/control-rpc'
+import { ControlRpcError, type ControlRpc } from '../bootstrap/control-rpc'
+import { readPublicFile, type PublicFileReader } from '../extensions/catalogue/catalogue-fetch'
 import { createStudioCore, StudioDataDirBusyError, StudioDataDirUnusableError } from '../core/studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import { createStudioGateway, type StudioGateway } from '../core/studio-gateway'
@@ -457,6 +458,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
     // The extensions' hidden pages run in the shell, in windows that nobody sees (hidden-page-bridge.ts).
     hiddenPageShell: shellHiddenPagesOverControl(rpc),
+    // The catalogues are downloaded by the shell, through the system's proxy.
+    readCatalogueFile: catalogueFilesThroughShell(rpc),
   })
   gateway = createStudioGateway(core, {
     chatContainers: {
@@ -1248,5 +1251,34 @@ function shellPortFrames(port: MessagePortLike) {
       port.close()
       end()
     },
+  }
+}
+
+/**
+ * The shell's download takes up to 30 seconds (`readPublicFile`), so the
+ * request waits a little longer than that for its answer.
+ */
+const PUBLIC_FILE_TIMEOUT_MS = 45_000
+
+/**
+ * The catalogue's HTTPS files, downloaded by the shell with Electron's network
+ * stack (`SHELL_METHODS.readPublicFile`). This process is an Electron utility
+ * process, but the server's code may not load Electron, and Node's `fetch`
+ * ignores the system's proxy settings. A `file://` folder or a server on this
+ * machine, which only a development build or a test points the catalogue at,
+ * is read here as before.
+ */
+export function catalogueFilesThroughShell(rpc: Pick<ControlRpc, 'call'>): PublicFileReader {
+  return async (url, maxBytes, tooLarge) => {
+    if (new URL(url).protocol !== 'https:') return readPublicFile(url, maxBytes, tooLarge)
+    const bytes = await rpc.call<unknown>(
+      SHELL_METHODS.readPublicFile,
+      { url, maxBytes, tooLarge },
+      { timeoutMs: PUBLIC_FILE_TIMEOUT_MS },
+    )
+    // not-copy: Only a desktop that breaks its own control protocol answers anything else.
+    if (!(bytes instanceof Uint8Array))
+      throw new Error(`${SHELL_METHODS.readPublicFile} answered something other than bytes.`)
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   }
 }

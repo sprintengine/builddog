@@ -8,6 +8,7 @@ import {
   type GitOptions,
 } from '../../../../packages/extension-sdk/src/git-source'
 import { readStudioEnv } from '../../../shared/studio-env'
+import { isRecord } from '../../../shared/records'
 import { copy } from '../../../shared/copy'
 import { policyAllowsFeedOverrides } from '../../../shared/policy/policy-limits'
 import { managedFeedUrl } from '../../policy/feed-policy'
@@ -78,10 +79,22 @@ export function defaultGitOptions(): GitOptions {
   return readStudioEnv('BUILDDOG_EXTENSION_GIT_FILE_URLS') === '1' ? { allowFileUrls: true } : {}
 }
 
-const MAX_JSON_BYTES = 16 * 1024 * 1024
+/** The most that one catalogue file may hold. */
+export const MAX_JSON_BYTES = 16 * 1024 * 1024
 const FETCH_TIMEOUT_MS = 30_000
 
 const isLoopback = (host: string) => host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+
+/** The slice of `fetch` that a download uses: Node's own, or Electron's `net.fetch`. */
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
+
+/**
+ * How a catalogue file is read: `readPublicFile` here, or, on the desktop's
+ * server, a request to the desktop shell, which downloads it with Electron's
+ * network stack. That stack follows the system's proxy settings and trusts
+ * the system's certificates, and Node's `fetch` does neither.
+ */
+export type PublicFileReader = (url: string, maxBytes: number, tooLarge: string) => Promise<Buffer>
 
 /**
  * GET one public file with a timeout, no cookies and no identifiers, read to
@@ -90,7 +103,12 @@ const isLoopback = (host: string) => host === 'localhost' || host === '127.0.0.1
  * is cancelled the moment it passes the limit. HTTPS; plain HTTP only to this
  * machine, and `file://` only for a moved base.
  */
-async function readBounded(url: string, maxBytes: number, tooLarge: string): Promise<Buffer> {
+export async function readPublicFile(
+  url: string,
+  maxBytes: number,
+  tooLarge: string,
+  fetchFile: FetchLike = fetch,
+): Promise<Buffer> {
   const parsed = new URL(url)
   if (parsed.protocol === 'file:') {
     const path = fileURLToPath(parsed)
@@ -105,7 +123,7 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
     FETCH_TIMEOUT_MS,
   )
   try {
-    const response = await fetch(url, {
+    const response = await fetchFile(url, {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
@@ -159,23 +177,52 @@ export function unreachable(host: string, error: unknown): Error {
   if (!(error instanceof Error)) return new Error(String(error))
   type Reason = { code?: unknown; message?: unknown; errors?: unknown }
   const cause = error.cause as Reason | undefined
+  const fetchCopy = copy.server.extensions.catalogue.catalogueFetch
+  // Electron's `net.fetch` carries no cause: its message is the network
+  // error's own name, such as `net::ERR_PROXY_CONNECTION_FAILED`.
+  if ((!cause || typeof cause !== 'object') && error.message.startsWith('net::'))
+    return new Error(fetchCopy.couldNotReach(host, error.message), { cause: error })
   if (!cause || typeof cause !== 'object') return error
   // A host with several addresses fails with one reason for each address.
   const reason = Array.isArray(cause.errors) && cause.errors.length > 0 ? (cause.errors[0] as Reason) : cause
   const code = typeof reason.code === 'string' ? reason.code : ''
   const said = typeof reason.message === 'string' && reason.message ? reason.message : code
   if (!said) return error
-  const fetchCopy = copy.server.extensions.catalogue.catalogueFetch
   return new Error(
     CERTIFICATE_CODES.has(code) ? fetchCopy.untrustedCertificate(host, said) : fetchCopy.couldNotReach(host, said),
     { cause: error },
   )
 }
 
-/** GET one public JSON file, capped (`readBounded`). */
-export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
+/**
+ * The shell's answer to the server's `SHELL_METHODS.readPublicFile`: one HTTPS
+ * file, downloaded with the shell's `fetchFile` (Electron's `net.fetch`) and
+ * held to the same cap. The request is checked for shape, because the server
+ * is a peer whose frames are read, not trusted to be well formed.
+ */
+export async function answerPublicFileRead(params: unknown, fetchFile: FetchLike): Promise<Uint8Array> {
+  const request = isRecord(params) ? params : {}
+  const { url, maxBytes, tooLarge } = request
+  if (typeof url !== 'string' || typeof tooLarge !== 'string' || typeof maxBytes !== 'number')
+    // not-copy: Only a server that breaks its own control protocol sends this.
+    throw new Error('A file to read names its address, its size limit and what to say when it is larger.')
+  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_JSON_BYTES)
+    // not-copy: Only a server that breaks its own control protocol sends this.
+    throw new Error(`A file to read is held to at most ${MAX_JSON_BYTES} bytes.`)
+  // HTTPS only: what the server reads on this machine, it reads itself.
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:')
+    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isNotAnHttpsAddress(url))
+  return new Uint8Array(await readPublicFile(url, maxBytes, tooLarge, fetchFile))
+}
+
+/** GET one public JSON file, capped (`readPublicFile`). */
+export async function fetchCatalogueJson(
+  url: string,
+  maxBytes = MAX_JSON_BYTES,
+  read: PublicFileReader = readPublicFile,
+): Promise<unknown> {
   const text = (
-    await readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads2(url))
+    await read(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads2(url))
   ).toString('utf8')
   try {
     return JSON.parse(text) as unknown
@@ -189,9 +236,13 @@ export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES)
   }
 }
 
-/** The bytes of one file at a URL (a catalogue image), capped (`readBounded`). */
-export function fetchCatalogueBytes(url: string, maxBytes: number): Promise<Buffer> {
-  return readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.theImageIsLargerThan)
+/** The bytes of one file at a URL (a catalogue image), capped (`readPublicFile`). */
+export function fetchCatalogueBytes(
+  url: string,
+  maxBytes: number,
+  read: PublicFileReader = readPublicFile,
+): Promise<Buffer> {
+  return read(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.theImageIsLargerThan)
 }
 
 /** One file of a fetched repository at its commit, capped. */

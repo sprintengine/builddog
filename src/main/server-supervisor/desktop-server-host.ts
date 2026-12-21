@@ -5,6 +5,7 @@ import {
   app,
   BrowserWindow,
   MessageChannelMain,
+  net,
   powerMonitor,
   safeStorage,
   utilityProcess,
@@ -21,6 +22,7 @@ import {
   type ShellConnectResult,
 } from '../../server/desktop/server-methods'
 import { serveShellBridge } from '../../server/shell-bridge/serve-shell-bridge'
+import { answerPublicFileRead } from '../../server/extensions/catalogue/catalogue-fetch'
 import { serveExtensionOpen } from '../../server/extensions/extension-open-bridge'
 import { serveHiddenPages, type ShellHiddenPages } from '../../server/extensions/hidden-pages/hidden-page-bridge'
 import type { ExtensionOpener } from '../../shared/extension-open'
@@ -225,6 +227,11 @@ export function createDesktopServerHost(options: {
         const root = (params as { workspaceRoot?: unknown } | null)?.workspaceRoot
         return caches.studioPluginStatus(typeof root === 'string' && root.length > 0 ? root : null)
       })
+      // The extension catalogues, downloaded with Electron's network stack so
+      // that they follow the system's proxy settings and its certificates.
+      supervisor.rpc.handle(SHELL_METHODS.readPublicFile, (params) =>
+        answerPublicFileRead(params, (url, init) => net.fetch(url, init)),
+      )
       supervisor.rpc.handle(SHELL_METHODS.trash, async (params) => {
         const path = (params as { path?: unknown } | null)?.path
         if (typeof path !== 'string' || path.length === 0)

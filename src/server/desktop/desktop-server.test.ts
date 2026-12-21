@@ -24,7 +24,7 @@ import { applyGatewayLaunchTokenChange, resolveGatewayLaunchToken } from '../cor
 import { resetStudioPlatform } from '../platform/platform'
 import { serveShellBridge } from '../shell-bridge/serve-shell-bridge'
 import type { ShellBridge } from '../shell-bridge/shell-bridge'
-import { startDesktopServer } from './desktop-server'
+import { catalogueFilesThroughShell, startDesktopServer } from './desktop-server'
 import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS, type ServerMirrorState } from './server-methods'
 
 // The desktop's server out of process, composed for real over a temp data
@@ -376,3 +376,35 @@ async function waitFor<T>(probe: () => T | undefined): Promise<T> {
   }
   throw new Error('condition not met')
 }
+
+test("the desktop's server asks the shell for a catalogue's HTTPS files, so they go through the system's proxy", async () => {
+  const calls: Array<{ method: string; params: unknown }> = []
+  const read = catalogueFilesThroughShell({
+    call: async <T>(method: string, params?: unknown) => {
+      calls.push({ method, params })
+      return new TextEncoder().encode('{"extensions":[]}') as T
+    },
+  })
+  const bytes = await read('https://example.com/official.json', 64, 'Too large.')
+  assert.equal(bytes.toString('utf8'), '{"extensions":[]}')
+  assert.deepEqual(calls, [
+    {
+      method: SHELL_METHODS.readPublicFile,
+      params: { url: 'https://example.com/official.json', maxBytes: 64, tooLarge: 'Too large.' },
+    },
+  ])
+})
+
+test("the desktop's server reads a catalogue on this machine itself, without asking the shell", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalogue-'))
+  try {
+    writeFileSync(join(dir, 'official.json'), '{}')
+    const read = catalogueFilesThroughShell({
+      call: async () => assert.fail('a file:// catalogue is not the shell’s to read'),
+    })
+    const bytes = await read(`file://${join(dir, 'official.json')}`, 64, 'Too large.')
+    assert.equal(bytes.toString('utf8'), '{}')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
