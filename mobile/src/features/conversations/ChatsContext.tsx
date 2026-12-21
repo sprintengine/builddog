@@ -662,8 +662,9 @@ export function ChatsProvider({
   }, [poll]);
   // The screenshot harness's fake desktop says nothing, so it is not listened
   // to. Nor is a desktop's machine: its connection is held only for a read, so
-  // its chats are read again on the polls, and whenever a desktop says that
-  // its own changed.
+  // its chats are read again on the polls, and whenever its desktop says that
+  // its list changed, which the desktop also says when a chat on one of its
+  // machines starts, waits, stops or ends a turn (machine-chat-attention.ts).
   const followChanges = useCallback(
     (onChanged: () => void) => {
       if (conversationsApiOverride) return () => undefined;

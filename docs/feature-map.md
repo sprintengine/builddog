@@ -766,7 +766,10 @@ that names the machine, the session that a chat opens with, and the machine's gl
 `mobile/src/features/conversations/machineChats.ts` and `mobile/src/features/conversations/containerChats.ts`; each
 machine read from its own server beside its desktop, with every call holding the carried connection
 (`heldForEachCall` in `mobile/src/api/desktopStudio.ts`), in `mobile/src/features/conversations/ChatsContext.tsx`.
+The desktop tells its paired devices that its list changed when one of those chats moves in a way that a row shows
+(`machineChatMovesList` in `src/server/desktop/machine-chat-attention.ts`), so the phone reads them again at once.
 Tests: `mobile/src/features/conversations/machineChats.regression.test.js`,
+`src/server/desktop/machine-chat-attention.test.ts`,
 `mobile/src/features/conversations/chatsContext.regression.test.js`, `mobile/src/api/containerStudio.regression.test.js`
 and `mobile/src/features/doors/machineDoors.regression.test.js`.
 
