@@ -231,6 +231,7 @@ export function SkillsComposerButton({ skills }: { skills: ChatSkillsPill }): JS
         label={words.skills}
         count={skills.count ?? undefined}
         onClick={skills.onToggle}
+        glyphWhenTight
       />
     </Tooltip>
   )

@@ -206,6 +206,7 @@ export function McpComposerButton({ pill }: { pill: ChatMcpPill }): JSX.Element 
         label={words.mcp}
         count={known && facts.connected.length > 0 ? facts.connected.length : undefined}
         onClick={pill.onToggle}
+        glyphWhenTight
       />
     </Tooltip>
   )

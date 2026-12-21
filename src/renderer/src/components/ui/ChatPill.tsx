@@ -144,8 +144,18 @@ export const ChatToolButton = React.forwardRef<
     open?: boolean
     /** Something here needs the person. */
     warn?: boolean
+    /**
+     * Shows only the glyph when the row it sits in is narrow (a `group/tools`
+     * that is marked `data-tight`). The tooltip and the button's name still
+     * say what it is.
+     */
+    glyphWhenTight?: boolean
   }
->(function ChatToolButton({ glyph, label, count, open = false, warn = false, className, style, type, ...rest }, ref) {
+>(function ChatToolButton(
+  { glyph, label, count, open = false, warn = false, glyphWhenTight = false, className, style, type, ...rest },
+  ref,
+) {
+  const words = glyphWhenTight ? 'group-data-[tight]/tools:hidden' : undefined
   return (
     <button
       ref={ref}
@@ -174,8 +184,10 @@ export const ChatToolButton = React.forwardRef<
       <span aria-hidden="true" className="flex shrink-0 items-center">
         {glyph}
       </span>
-      <span>{label}</span>
-      {count !== undefined && count !== null ? <span className="tabular-nums">{count}</span> : null}
+      <span className={words}>{label}</span>
+      {count !== undefined && count !== null ? (
+        <span className={words ? `tabular-nums ${words}` : 'tabular-nums'}>{count}</span>
+      ) : null}
     </button>
   )
 })
