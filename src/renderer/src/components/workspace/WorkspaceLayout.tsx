@@ -122,7 +122,7 @@ import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 import { AGENT_CARD_COMPONENT, PANE_TAB_COMPONENT, paneTabIdOfNode } from './pane/paneDock'
-import { AgentCardTab, PaneTabSlot } from './pane/PaneLayoutTabs'
+import { AgentCardTab, PaneStripAddMenu, PaneTabSlot } from './pane/PaneLayoutTabs'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
@@ -2360,9 +2360,11 @@ function WorkspaceLayoutBody({
     [openTabContextMenu],
   )
 
-  // The tab strip's "+". It rides the tabsets that host agents and
-  // terminals — never an editor-only column, where a new agent has nothing to do with the files
-  // beside it. Sticky, so it stays put when the tabs overflow and scroll.
+  // The tab strip's "+". On a strip that hosts agents and terminals it opens a
+  // new agent. On a strip of tools, files or the agent's summary it lists the
+  // tools, and the one picked opens in that strip: a new agent has nothing to
+  // do with the files beside it. Sticky, so it stays put when the tabs
+  // overflow and scroll.
   const renderTabSet = useCallback<(tabSetNode: TabSetNode | BorderNode, values: ITabSetRenderValues) => void>(
     (tabSetNode, values) => {
       if (!(tabSetNode instanceof TabSetNode)) return
@@ -2382,7 +2384,13 @@ function WorkspaceLayoutBody({
         const component = child.getComponent()
         return component === 'agent' || component === 'terminal' || component === NEW_AGENT_TAB_COMPONENT
       })
-      if (!hostsAgents) return
+      if (!hostsAgents) {
+        if (toolStrip)
+          values.stickyButtons.push(
+            <PaneStripAddMenu key="open-here" workspaceId={workspaceId} tabsetId={tabSetNode.getId()} />,
+          )
+        return
+      }
       values.stickyButtons.push(
         <Tooltip key="new-agent" content={copy.workspace.workspaceLayout.newAgent} placement="bottom">
           {/* Under a split, `GHOST_TONE.quiet` is this control's rest ink
@@ -2409,7 +2417,7 @@ function WorkspaceLayoutBody({
         </Tooltip>,
       )
     },
-    [onNewAgentTab],
+    [onNewAgentTab, workspaceId],
   )
 
   const isEmpty = countOpenTabs(modelRef.current) === 0

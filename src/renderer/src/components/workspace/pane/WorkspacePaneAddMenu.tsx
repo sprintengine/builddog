@@ -26,6 +26,8 @@ type WorkspacePaneAddMenuProps = {
   onOpenChange?: (open: boolean) => void
   /** The trigger's name: where the picked tab opens. A pop-out window's says it opens there. */
   label?: string
+  /** The trigger's ink: quiet for a "+" that sits in a tab strip beside its tabs. */
+  triggerTone?: React.ComponentProps<typeof IconButton>['tone']
 }
 
 const MENU_ITEM_SELECTOR = '[role=menuitem]:not([disabled])'
@@ -36,6 +38,7 @@ export function WorkspacePaneAddMenu({
   open: heldOpen,
   onOpenChange,
   label = copy.workspace.pane.workspacePaneAddMenu.openInThePane,
+  triggerTone,
 }: WorkspacePaneAddMenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const open = heldOpen ?? ownOpen
@@ -103,6 +106,7 @@ export function WorkspacePaneAddMenu({
             aria-label={label}
             pressed={open}
             className="app-no-drag"
+            {...(triggerTone ? { tone: triggerTone } : {})}
             {...triggerProps}
           >
             <PlusGlyph className="icon-sm" />

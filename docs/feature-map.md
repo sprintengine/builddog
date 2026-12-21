@@ -88,7 +88,9 @@ this computer for that key source only, so a key that turns up from somewhere el
 **The Skills button** (beside the composer's "+"; every skill a chat can use, used lately first, then grouped by
 where each comes from, searchable; a click puts it in the box; the "+" menu's "Skills, plugins & MCPs" row opens the
 same card in an open chat): `src/renderer/src/components/panels/agentChat/chatSkills.tsx` on the pills' card and
-`ChatToolButton` (`src/renderer/src/components/ui/ChatPill.tsx`), wired in `AgentChatView.tsx`
+`ChatToolButton` (`src/renderer/src/components/ui/ChatPill.tsx`), wired in `AgentChatView.tsx`. When the composer's
+row of controls is narrower than 560px (`COMPOSER_TOOL_SIZES`), the Skills and MCP buttons show only their glyphs, and
+the tooltip still names them. The data comes
 from the chat's `/` list (`useConversationCommands`) and the app's skill inventory. The ordering, grouping, search,
 record of use and insertion are `packages/conversation-timeline/src/chatSkills.ts`, which the phone reads too
 (`mobile/src/features/conversations/ChatSkillsSheet.tsx` and `ChatToolButtons.tsx`, through
@@ -895,7 +897,13 @@ window. The agent's summary is the `agent-card` tab (`AgentCardTab` in `PaneLayo
 `paneState.open` is true. `src/renderer/src/components/workspace/pane/usePaneTabDocking.ts` keeps the layout in step with
 the store, and it learns where the person docks each kind of tool (the `paneDocks` setting).
 `src/renderer/src/components/workspace/pane/paneDock.ts` decides where a new tab goes (`dockTab`, `DEFAULT_PANE_DOCKS`), and
-`src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. Open files are placed
+`src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. A strip of
+tools, files or the agent's summary has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, drawn by
+`renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the same tools as the agent's
+summary does, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
+only ever open once, such as Files, moves into that strip. A strip of chats keeps its own "+", which opens a new agent.
+Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
+than the window's ground. Open files are placed
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
 `src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.

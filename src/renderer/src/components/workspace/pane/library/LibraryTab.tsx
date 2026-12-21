@@ -50,7 +50,7 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
 
   if (!agentId || !binding || !root) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-app)]">
+      <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
         <PanelHeader title={copy.workspace.pane.library.libraryTab.library} />
         <EmptyState
           title={copy.workspace.pane.library.libraryTab.noChatInFocus}
@@ -100,7 +100,7 @@ function ChatLibrary({
   const shown = images.filter((image) => filter === 'all' || (filter === 'you') === (image.from === 'you'))
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[color:var(--bg-app)]">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
       <PanelHeader
         title={copy.workspace.pane.library.libraryTab.library}
         subtitle={chatName}

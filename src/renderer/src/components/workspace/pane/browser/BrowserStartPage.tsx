@@ -89,7 +89,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
 
   if (!hasServers && !hasRecent) {
     return (
-      <div className="h-full bg-[color:var(--bg-app)]">
+      <div className="h-full bg-[color:var(--bg-surface)]">
         <EmptyState
           title={appCopy.workspace.pane.browser.browserStartPage.nothingToOpenYet}
           body={appCopy.workspace.pane.browser.browserStartPage.enterAURLAboveOr}
@@ -99,7 +99,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[color:var(--bg-app)] px-2 py-3">
+    <div className="h-full overflow-y-auto bg-[color:var(--bg-surface)] px-2 py-3">
       {hasServers ? (
         <section aria-label={appCopy.workspace.pane.browser.browserStartPage.localServers} className="mb-2">
           {showHeadings ? (

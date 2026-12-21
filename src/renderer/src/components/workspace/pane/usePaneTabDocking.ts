@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect } from 'react'
-import { Actions, TabNode, TabSetNode, type Action, type Model } from 'flexlayout-react'
+import { Actions, DockLocation, TabNode, TabSetNode, type Action, type Model } from 'flexlayout-react'
 
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
@@ -35,6 +35,27 @@ import { notifyPaneSlotsMoved } from './paneSlots'
  */
 type RemoveQuietly = (model: Model, nodeId: string) => void
 
+// The strip that a tab opened now should land in: the one whose "+" the person
+// pressed. It holds only while `open` runs. The store reveals what it opened
+// before `open` returns, so the layout docks it, or moves it, in that time.
+const stripForNextTab = new Map<WorkspaceId, string>()
+
+export function openPaneTabInStrip(workspaceId: WorkspaceId, tabsetId: string, open: () => void): void {
+  stripForNextTab.set(workspaceId, tabsetId)
+  try {
+    open()
+  } finally {
+    stripForNextTab.delete(workspaceId)
+  }
+}
+
+/** The strip a "+" asked for, while it is still in this layout. */
+function askedStrip(model: Model, workspaceId: WorkspaceId): TabSetNode | null {
+  const id = stripForNextTab.get(workspaceId)
+  const node = id ? model.getNodeById(id) : undefined
+  return node instanceof TabSetNode ? node : null
+}
+
 function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: RemoveQuietly): void {
   const store = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
@@ -54,7 +75,9 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: Rem
       if (node.getName() !== label) model.doAction(Actions.renameTab(node.getId(), label))
       continue
     }
-    dockTab(model, paneTabJson(tab, label), docks[tab.kind] ?? DEFAULT_PANE_DOCKS[tab.kind], false)
+    const strip = askedStrip(model, workspaceId)
+    if (strip) model.doAction(Actions.addTab(paneTabJson(tab, label), strip.getId(), DockLocation.CENTER, -1, false))
+    else dockTab(model, paneTabJson(tab, label), docks[tab.kind] ?? DEFAULT_PANE_DOCKS[tab.kind], false)
   }
   const open = new Set(tabs.map((tab) => tab.id))
   for (const [id, node] of nodes) if (!open.has(id)) removeQuietly(model, node.getId())
@@ -104,7 +127,14 @@ export function usePaneTabDocking(
     const target = takePaneReveal(workspaceId)
     if (!target) return
     syncPaneTabs(model, workspaceId, removeQuietly)
-    revealNode(model, target === AGENT_CARD_REVEAL ? AGENT_CARD_NODE_ID : paneTabNodeId(target))
+    const nodeId = target === AGENT_CARD_REVEAL ? AGENT_CARD_NODE_ID : paneTabNodeId(target)
+    // A tool that is only ever open once was already somewhere else. The "+"
+    // that asked for it brings it into its own strip.
+    const strip = askedStrip(model, workspaceId)
+    const node = model.getNodeById(nodeId)
+    if (strip && node instanceof TabNode && node.getParent() !== strip)
+      model.doAction(Actions.moveNode(nodeId, strip.getId(), DockLocation.CENTER, -1, true))
+    revealNode(model, nodeId)
   }, [model, removeQuietly, workspaceId])
 
   // Every change to the tools, made before the next paint so a tool never

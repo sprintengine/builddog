@@ -356,6 +356,7 @@ import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { useLasting } from '../../hooks/useLasting'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
 import { DictationButton } from './agentChat/dictation/DictationButton'
+import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 import { dictationUnsupportedReason } from './agentChat/dictation/dictationReach'
 import {
   chatDictationHome,
@@ -444,6 +445,11 @@ type Props = {
 // box should not take the transcript's room for an empty prompt — growing with
 // its content to a ceiling, then scrolling.
 const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full'
+
+// Below this width the composer's row of controls would wrap the send button
+// onto a line of its own, so MCP and Skills drop their words and keep their
+// glyphs.
+const COMPOSER_TOOL_SIZES: SizeAttributes = { 'data-tight': ({ width }) => width < 560 }
 
 // An error on the composer's line. Most are a sentence and nothing to redo — a
 // refused image, a clipboard write, a search that lost its row. A send that did
@@ -5286,6 +5292,7 @@ function ConversationChatBodyAt({
   const [skillsCardOpen, setSkillsCardOpen] = useState(false)
   const [mcpCardOpen, setMcpCardOpen] = useState(false)
   const plusMenuRef = useRef<ComposerPlusMenuHandle>(null)
+  const composerToolsRef = useSizeAttributes<HTMLDivElement>(COMPOSER_TOOL_SIZES)
   const chatActionsModel = useMemo<ChatActionsModel | null>(
     () =>
       chatActionIdsKey
@@ -6329,9 +6336,13 @@ function ConversationChatBodyAt({
                 {/* The controls, on the box's own ground with no rule above
                   them: the "+", a tag for each skill attached, the engine and
                   the send — the New chat composer's row, so the two boxes are
-                  one object. It is short enough not to fold; a pane too narrow
-                  even for it wraps it rather than hiding a control. */}
-                <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1.5">
+                  one object. When the box is narrow, MCP and Skills keep only
+                  their glyphs (`COMPOSER_TOOL_SIZES`). A pane too narrow even
+                  for that wraps the row rather than hiding a control. */}
+                <div
+                  ref={composerToolsRef}
+                  className="group/tools flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1.5"
+                >
                   {/* Outside the menu: the picker it serves opens from a row of
                     the "+" menu, and the file arrives after that menu has gone.
                     Any file where files attach by path, images alone where

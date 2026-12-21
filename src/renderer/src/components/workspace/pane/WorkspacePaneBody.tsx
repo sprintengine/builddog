@@ -118,7 +118,7 @@ function PaneUnavailable() {
     <div
       role="note"
       aria-label={appCopy.workspace.pane.workspacePaneBody.panelUnavailable}
-      className="flex h-full flex-col items-center justify-center gap-1 bg-[color:var(--bg-app)] px-6 text-center"
+      className="flex h-full flex-col items-center justify-center gap-1 bg-[color:var(--bg-surface)] px-6 text-center"
     >
       <p className="text-meta font-medium text-[color:var(--text-strong)]">
         {appCopy.workspace.pane.workspacePaneBody.panelUnavailable}
