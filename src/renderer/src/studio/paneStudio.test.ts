@@ -5,7 +5,12 @@ import { beforeEach, expect, test, vi } from 'vitest'
 // distribution one of whose listed chats runs there.
 
 const followed = vi.hoisted(() => ({ sources: [] as unknown[], targets: [] as Array<{ route: string; name: string }> }))
-const asked = vi.hoisted(() => ({ client: null as unknown, targets: [] as Array<{ route: string; name: string }> }))
+const asked = vi.hoisted(() => ({
+  client: null as unknown,
+  targets: [] as Array<{ route: string; name: string }>,
+  states: [] as Array<(state: string) => void>,
+  released: 0,
+}))
 vi.mock('./environmentChats', () => ({
   followedEnvironmentChats: () => followed.sources,
   followedEnvironmentTargets: () => followed.targets,
@@ -16,11 +21,23 @@ vi.mock('./environmentStudio', () => ({
     asked.targets.push(target)
     return work(asked.client)
   }),
+  holdEnvironmentStudio: (target: { route: string; name: string }) => {
+    asked.targets.push(target)
+    const hold = {
+      client: Promise.resolve(asked.client),
+      onState: (listener: (state: string) => void) => {
+        asked.states.push(listener)
+        return () => asked.states.splice(asked.states.indexOf(listener), 1)
+      },
+      release: () => void (asked.released += 1),
+    }
+    return hold
+  },
   pairedConnectionOf: (route: string | null) => (route?.startsWith('tailnet:') ? route.slice('tailnet:'.length) : null),
   environmentStudioOutdated: (name: string) => `Update BuildDog on ${name}.`,
 }))
 
-import { askStudioOfPaths, distributionOfDrivePath, machineOfAsk } from './paneStudio'
+import { askStudioOfPaths, distributionOfDrivePath, followMachinePush, machineOfAsk } from './paneStudio'
 
 function distribution(route: string, folders: Array<string | null>, driveMountRoot?: string) {
   return {
@@ -37,6 +54,8 @@ beforeEach(() => {
   followed.targets = []
   asked.client = null
   asked.targets = []
+  asked.states = []
+  asked.released = 0
 })
 
 function pairedClient(owner: boolean, answer: unknown) {
@@ -108,4 +127,50 @@ test("a distribution's own drive mount root spells its drive folders", () => {
   followed.sources = [distribution('wsl:Debian', ['/drives/d/work'], '/drives/')]
   expect(distributionOfDrivePath('D:\\work\\notes.md')).toBe('wsl:Debian')
   expect(distributionOfDrivePath('C:\\work')).toBeNull()
+})
+
+test("a paired desktop's folder is followed on its own server, and read again after a drop", async () => {
+  followed.targets = [{ route: 'tailnet:tnc_abc', name: 'mac-mini' }]
+  const subscribe = vi.fn((_topic: string, _params: unknown, listener: { onPayload: (payload: unknown) => void }) => {
+    listener.onPayload({ eventType: 'change', path: 'a.ts', paths: ['a.ts'] })
+    return () => void (unsubscribed += 1)
+  })
+  let unsubscribed = 0
+  asked.client = { ...pairedClient(true, {}), subscribe }
+  const heard: unknown[] = []
+  let reread = 0
+  const stop = followMachinePush({
+    path: 'paired://tnc_abc/C:/code/app',
+    topic: 'files.watchPath',
+    params: { path: 'paired://tnc_abc/C:/code/app' },
+    capability: 'file-system',
+    onPayload: (event) => heard.push(event),
+    onReopen: () => void (reread += 1),
+  })
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalled())
+  expect(asked.targets).toEqual([{ route: 'tailnet:tnc_abc', name: 'mac-mini' }])
+  expect(subscribe.mock.calls[0]!.slice(0, 2)).toEqual(['files.watchPath', { path: 'C:\\code\\app' }])
+  expect(heard).toEqual([{ eventType: 'change', path: 'a.ts', paths: ['a.ts'] }])
+  // Open at first says nothing; a drop and its return is a read of everything.
+  for (const state of ['open', 'reconnecting', 'open']) for (const listener of asked.states) listener(state)
+  expect(reread).toBe(1)
+  stop()
+  expect([unsubscribed, asked.released, asked.states.length]).toEqual([1, 1, 0])
+})
+
+test('a pairing that does not reach a folder follows nothing there, and says nothing', async () => {
+  const subscribe = vi.fn(() => () => undefined)
+  asked.client = { ...pairedClient(false, {}), subscribe }
+  const stop = followMachinePush({
+    path: 'paired://tnc_abc/Users/dev/app',
+    topic: 'files.watchPath',
+    params: { path: 'paired://tnc_abc/Users/dev/app' },
+    capability: 'file-system',
+    onPayload: () => undefined,
+    onReopen: () => undefined,
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(subscribe).not.toHaveBeenCalled()
+  stop()
+  expect(asked.released).toBe(1)
 })

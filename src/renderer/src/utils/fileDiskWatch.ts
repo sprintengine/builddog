@@ -15,10 +15,11 @@ import { filesApi } from '../studio/files'
  * `src/` cost one `watchPath`, which main in turn shares with anything else
  * watching that folder. The watch closes with the last tab that needed it.
  *
- * Where nothing can be watched — a folder on an SSH machine, whose files main
- * reads but does not watch, or a client with no `watchPath` at all — the
- * subscription is simply silent: the editor keeps working as it did before
- * there was a watch.
+ * A folder on another machine (an SSH machine's, a paired desktop's) is
+ * watched by that machine's own Studio (`studio/files.ts`). Where nothing can
+ * be watched — a folder that is gone, or a client with no `watchPath` at all —
+ * the subscription is simply silent: the editor keeps working as it did
+ * before there was a watch.
  */
 
 export type FileDiskWatchApi = {
@@ -98,7 +99,7 @@ export function createFileDiskWatcher(
         folder.stop = stop
       })
       .catch(() => {
-        // No watch for this folder (a remote machine's, or one that is gone):
+        // No watch for this folder (one that is gone):
         // the tabs in it go on without one.
       })
     return folder

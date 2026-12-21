@@ -38,8 +38,8 @@ export async function saveOpenEditorFile(
   if (!file.isDirty) return { kind: 'nothing' }
   if (!hasEditorBuffer(workspaceId, file.path) && typeof file.content !== 'string') return { kind: 'nothing' }
   // A file that changed on disk since this tab last read or wrote it, which
-  // the watch has not said yet, or cannot say (an SSH machine's folder), is
-  // not written over without asking.
+  // the watch has not said yet, or cannot say, is not written over without
+  // asking.
   const unseen = unseenDiskContent(
     await readFileOnDisk(editorFilesApi(workspaceId), file.path),
     getEditorDiskBaseline(workspaceId, file.path),

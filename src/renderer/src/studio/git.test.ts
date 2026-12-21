@@ -42,6 +42,15 @@ vi.mock('./windowStudioClient', () => {
   }
 })
 
+const machinePush = vi.hoisted(() => ({ follows: [] as Array<Record<string, unknown>>, stopped: 0 }))
+vi.mock('./paneStudio', async (original) => ({
+  ...(await original<typeof import('./paneStudio')>()),
+  followMachinePush: (input: Record<string, unknown>) => {
+    machinePush.follows.push(input)
+    return () => void (machinePush.stopped += 1)
+  },
+}))
+
 const { gitApi } = await vi.importActual<typeof import('./git')>('./git')
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -115,4 +124,26 @@ test('back from a dropped connection, a followed checkout is read again: nothing
   connection('open')
   assert.equal(heard.length, 1, 'not after the last view stops')
   assert.equal(fake.watchers.size, 0)
+})
+
+test('a checkout on another machine is followed there, and its changes come by the key it is followed by', () => {
+  machinePush.follows = []
+  machinePush.stopped = 0
+  const heard: unknown[] = []
+  const stop = gitApi.watchGitCheckout('paired://tnc_abc/Users/dev/app/', (change) => heard.push(change))
+  // Nothing is followed on this computer's Studio for it.
+  assert.equal(fake.subscriptions.length, 0)
+  assert.deepEqual(
+    machinePush.follows.map((follow) => [follow.path, follow.topic, follow.params]),
+    [['paired://tnc_abc/Users/dev/app/', 'git.checkoutChanged', { checkoutPath: 'paired://tnc_abc/Users/dev/app/' }]],
+  )
+  const follow = machinePush.follows[0] as { onPayload: (change: unknown) => void; onReopen: () => void }
+  follow.onPayload({ checkoutKey: '/Users/dev/app', kinds: ['index'], reason: 'watch' })
+  follow.onReopen()
+  assert.deepEqual(heard, [
+    { checkoutKey: 'paired://tnc_abc/Users/dev/app', kinds: ['index'], reason: 'watch' },
+    { checkoutKey: 'paired://tnc_abc/Users/dev/app', kinds: ['worktree', 'refs'], reason: 'fallback' },
+  ])
+  stop()
+  assert.equal(machinePush.stopped, 1)
 })

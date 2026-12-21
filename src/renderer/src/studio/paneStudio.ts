@@ -4,14 +4,18 @@ import type {
   StudioMethod,
   StudioMethodParams,
   StudioMethodResult,
+  StudioPushTopic,
+  StudioTopicParams,
+  StudioTopicPayload,
 } from '../../../../packages/studio-protocol/src/public'
 import { comparablePath } from '../../../shared/host-paths'
 import { machinePanePathsIn, machinePanePathsOut } from '../../../shared/machine-path-edge'
-import { studioGrantAllows } from '../../../../packages/studio-protocol/src/methods'
+import { studioGrantAllows, studioGrantAllowsTopic } from '../../../../packages/studio-protocol/src/methods'
 import { machineRouteOfPath, machineSpellingOf, paneSpellingOf } from '../../../shared/machine-spelling'
 import { followedEnvironmentChats, followedEnvironmentTargets } from './environmentChats'
 import {
   environmentStudioOutdated,
+  holdEnvironmentStudio,
   pairedConnectionOf,
   withEnvironmentStudio,
   type EnvironmentTarget,
@@ -208,4 +212,56 @@ async function askStudioWhere<M extends StudioMethod>(
     },
     { timeoutMs: MACHINE_ASK_MS },
   )
+}
+
+/**
+ * Follow a push topic about a folder on another machine (an SSH machine's
+ * `ssh://<id>/…`, a paired desktop's `paired://<pairing>/…`) on that
+ * machine's own Studio, over the connection that its chats use, kept open
+ * while the follow lasts. `params` name the folder as this computer spells
+ * it, and go there as that machine spells it. A stream replays nothing, so
+ * `onReopen` is called each time the connection opens again after a drop:
+ * whatever changed meanwhile was never pushed. A machine that does not serve
+ * the topic, or whose pairing does not reach it, is followed silently: its
+ * views read again when they are asked to, as they did before.
+ */
+export function followMachinePush<T extends StudioPushTopic>(input: {
+  path: string
+  topic: T
+  params: StudioTopicParams<T>
+  capability: StudioCapability
+  onPayload: (payload: StudioTopicPayload<T>) => void
+  onReopen: () => void
+}): () => void {
+  const route = machineRouteOfPath(input.path)
+  if (!route) return () => undefined
+  const hold = holdEnvironmentStudio(machineTargetOf(route))
+  let ended = false
+  let stop: (() => void) | null = null
+  hold.client.then(
+    (client) => {
+      if (ended || !client.supports(input.capability) || !studioGrantAllowsTopic(client.grant, input.topic)) return
+      const spelling = paneSpellingOf(route, () => client.welcome.environment.driveMountRoot)
+      if (!spelling) return
+      stop = client.subscribe(input.topic, machinePanePathsIn(spelling, input.params), {
+        onPayload: input.onPayload,
+      })
+    },
+    () => undefined,
+  )
+  let down = false
+  const unwatch = hold.onState((state) => {
+    if (state !== 'open') down = true
+    else if (down) {
+      down = false
+      input.onReopen()
+    }
+  })
+  return () => {
+    if (ended) return
+    ended = true
+    stop?.()
+    unwatch()
+    hold.release()
+  }
 }
