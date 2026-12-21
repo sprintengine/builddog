@@ -531,24 +531,29 @@ export function ConversationsScreen({
                 ? appCopy.phone.conversations.conversationsScreen.loadingChats
                 : trimmed
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
-                  : failures.length
+                  : stale.length
                     ? null
-                    : canStart
+                    : failures.length >= streamingDesktops
+                      ? // Nothing to list because no desktop answered: said
+                        // here, in the empty list, never above chats.
+                        appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
+                      : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
           </Text>
         }
         ListHeaderComponent={
+          // Only a desktop that no longer accepts this phone is named, beside
+          // the way back in: its chats stay below as they were last listed.
+          // One that is only offline is left out of the list without a word.
           stale.length ? (
-            // Each desktop whose chats are last-known, why, and how old they
-            // are: its chats stay in the list below as they were last listed.
             <View style={styles.staleBlock}>
               {stale.map((entry) => (
                 <Text accessibilityRole="alert" key={entry.deviceId} style={styles.stale}>
                   {chatListStaleWords(entry, now)}
                 </Text>
               ))}
-              {onPairAgain && stale.some((entry) => entry.kind === "signed-out") ? (
+              {onPairAgain ? (
                 <PrimaryButton
                   label={appCopy.phone.conversations.chatListStale.pairAgain}
                   onPress={onPairAgain}
@@ -556,10 +561,6 @@ export function ConversationsScreen({
                 />
               ) : null}
             </View>
-          ) : failures.length ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {appCopy.phone.conversations.conversationsScreen.unavailableCheckTheTailnetThen(failures)}
-            </Text>
           ) : null
         }
         refreshControl={refreshControl}
@@ -1510,12 +1511,6 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.lg,
       paddingTop: space.xl,
       paddingBottom: space.xs,
-    },
-    failure: {
-      ...typography.meta,
-      color: colors.toneError,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.sm,
     },
     staleBlock: {
       gap: space.sm,

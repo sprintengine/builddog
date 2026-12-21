@@ -52,6 +52,8 @@ export type HomeStackParamList = {
     deviceId: string;
     workspaceId: string;
     folder?: string;
+    /** A project's own folder, where its workspace is a worktree chat's (`NewChatStart`). */
+    projectFolder?: string;
     /** The folder is a git repository, so Worktree may be offered there. */
     repository?: boolean;
     noProject?: boolean;

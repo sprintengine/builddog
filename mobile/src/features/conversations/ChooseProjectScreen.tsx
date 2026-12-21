@@ -10,7 +10,7 @@ import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import { loadProjectPicks, rememberProjectPick } from "../../storage/projectPicks";
 import { useChats } from "./ChatsContext";
-import { pickableProjects, type ProjectPicks } from "./conversationListLogic";
+import { pickableProjects, projectNewChatStart, type ProjectPicks } from "./conversationListLogic";
 import type { NewChatStart } from "./folderPickLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -150,7 +150,7 @@ export function ChooseProjectScreen({
                         deviceId: group.desktop.deviceId,
                         desktopName: group.desktop.name,
                         projectName: project.projectName,
-                        start: { kind: "project", workspaceId: project.workspaceId },
+                        start: projectNewChatStart(project, group.desktop.startsIn.folder),
                       });
                     }}
                     title={project.projectName}

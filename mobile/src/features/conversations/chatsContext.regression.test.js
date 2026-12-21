@@ -533,7 +533,7 @@ test("a desktop that keeps no rest offers no Snooze", async () => {
   assert.equal(await h.value().snoozeChat(row, Date.now() + MIN), false);
 });
 
-test("a desktop whose list cannot be read keeps its chats, says why, and claims no live work", async () => {
+test("a desktop that does not answer drops out of the list without a word; one that refused this phone keeps its chats", async () => {
   const h = harness({
     threads: [{ workspaceId: "w", agentId: "busy", phase: "running", title: "busy" }],
   });
@@ -547,26 +547,26 @@ test("a desktop whose list cannot be read keeps its chats, says why, and claims 
   h.desk.fail.two = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
   await h.value().refresh();
   await settle(h);
-  assert.equal(h.value().chats.length, 2, "the chats each desktop last listed stay in the list");
-  assert.ok(
-    h.value().chats.every((row) => row.thread.phase === "idle"),
-    "a turn that was running then is not drawn as working now",
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(h.value().chats.map((row) => row.deviceId))),
+    ["one"],
+    "the offline desktop's chats leave the list, and the refusing one's stay beside Pair again",
   );
+  assert.equal(h.value().chats[0].thread.phase, "idle", "a turn that was running then is not drawn as working now");
   const stale = h.value().stale;
   assert.deepEqual(
     JSON.parse(JSON.stringify(stale.map((entry) => [entry.deviceId, entry.kind]))),
-    [
-      ["one", "signed-out"],
-      ["two", "not-answering"],
-    ],
+    [["one", "signed-out"]],
+    "only the desktop that refused this phone is named",
   );
-  assert.ok(stale.every((entry) => typeof entry.since === "number"), "each says when its chats were last listed");
+  assert.ok(stale.every((entry) => typeof entry.since === "number"), "it says when its chats were last listed");
 
   // Paired again, and answering: the list is current.
   h.desk.fail = {};
   await h.value().refresh();
   await settle(h);
   assert.equal(h.value().stale.length, 0);
+  assert.equal(h.value().chats.length, 2);
   assert.equal(h.value().chats[0].thread.phase, "running");
 });
 
@@ -602,11 +602,11 @@ test("a desktop's container chats are listed from its own list, and kept when on
   ]);
   assert.equal(h.value().stale.length, 0);
 
-  // The whole desktop fails: every chat it listed, its container's too, is kept as last listed.
+  // The whole desktop stops answering: every chat it listed, its container's too, leaves the list.
   h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
   await h.value().refresh();
   await settle(h);
-  assert.equal(h.value().chats.length, 2);
+  assert.equal(h.value().chats.length, 0);
 
   // A desktop that lists no container chats any more lists none.
   h.desk.fail = {};
@@ -616,14 +616,24 @@ test("a desktop's container chats are listed from its own list, and kept when on
   assert.deepEqual(JSON.parse(JSON.stringify(ids())), [["one", "own"]]);
 });
 
-test("a launch whose first read fails keeps nothing, so the list says only why", async () => {
+test("a launch whose first read is refused keeps nothing, so the list says only why", async () => {
   const h = harness();
-  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.desk.fail.one = Object.assign(new Error("This phone is no longer paired with the desktop."), { code: "unauthorized" });
   h.render({ sessions: [desktop("one")], activeDeviceId: "one" });
   await settle(h);
   assert.equal(h.value().chats.length, 0);
   assert.equal(h.value().stale.length, 1);
   assert.equal(h.value().stale[0].since, null, "no kept chats, so no age to give");
+});
+
+test("a launch whose first read gets no answer lists nothing and names no desktop above the list", async () => {
+  const h = harness();
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.render({ sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(h.value().chats.length, 0);
+  assert.equal(h.value().stale.length, 0);
+  assert.equal(h.value().failures.length, 1, "the empty list can still say that nothing answered");
 });
 
 test("a refusal that is the answer is a current, empty list, as on the desktop", async () => {
@@ -646,8 +656,8 @@ test("a poll backs off a failing desktop on its own, and keeps asking the one th
   await h.value().poll();
   await settle(h);
   assert.equal(h.reads.list, before + 1, "a poll asks the desktop that answers, and not the failing one yet");
-  assert.equal(h.value().stale.length, 1, "the failing desktop still says why");
-  assert.equal(h.value().chats.length, 6, "and keeps its chats");
+  assert.equal(h.value().stale.length, 0, "an offline desktop is not named");
+  assert.equal(h.value().chats.length, 3, "and its chats are not listed");
   // A person pulling to refresh asks every desktop.
   await h.value().refresh();
   await settle(h);

@@ -114,8 +114,10 @@ export interface ChatsValue {
   /** The desktops whose list did not answer on the last read. */
   failures: string[];
   /**
-   * The same desktops, each with why and since when: their chats stay in
-   * `chats` as they were last listed, and the list says they are last-known.
+   * The desktops that no longer accept this phone, each since when: their
+   * chats stay in `chats` as they were last listed, beside the way to pair
+   * again. A desktop that only did not answer is not here, and its chats are
+   * not in `chats` until it answers again.
    */
   stale: ChatListStale[];
   /**
@@ -470,9 +472,11 @@ export function ChatsProvider({
         if (rewind) noteRewind(key, rewind);
       }
     }
-    // A desktop that could not be read keeps the chats it last listed, drawn
-    // as a last-known list that claims no live work (`lastKnownChatRow`): they
-    // used to vanish, which read as the chats being gone.
+    // A desktop that did not answer lists nothing until it answers again: the
+    // list is the chats of the machines that are up, with no line about the
+    // others (owner ruling 2026-12-21). One that refused this phone keeps the
+    // chats it last listed, drawn as claiming no live work
+    // (`lastKnownChatRow`), beside the way to pair again.
     const readAt = Date.now();
     for (const answer of answers) {
       if (!answer.failed) listedAt.current.set(answer.session.deviceId, readAt);
@@ -498,7 +502,7 @@ export function ChatsProvider({
             if (!askedIds.has(session.deviceId))
               return previous.filter((row) => desktopIdOf(row.deviceId) === session.deviceId);
             const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-            if (answer.failed) return keptRows(previous, session.deviceId);
+            if (answer.failed) return answer.failure === "signed-out" ? keptRows(previous, session.deviceId) : [];
             // The container chats last listed, where only their read failed.
             return answer.containersFailed
               ? [
@@ -522,7 +526,7 @@ export function ChatsProvider({
       ...chatClients.flatMap(({ session }): ChatListStale[] => {
         if (!askedIds.has(session.deviceId)) return previous.filter((entry) => entry.deviceId === session.deviceId);
         const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-        return answer.failure
+        return answer.failure === "signed-out"
           ? [{ deviceId: session.deviceId, desktopName: session.desktopName, kind: answer.failure, since: sinceOf(session.deviceId) }]
           : [];
       }),
