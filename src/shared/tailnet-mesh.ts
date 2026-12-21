@@ -11,7 +11,7 @@ import type {
 } from '../../packages/conversation-protocol/src/public'
 import { readableConversationPhase } from '../../packages/conversation-protocol/src/public'
 import type { StudioChatSeen } from '../../packages/studio-protocol/src/public'
-import type { ChatLayoutRow } from './workspace'
+import type { StudioChatLayoutRow } from '../../packages/studio-protocol/src/chat-layout'
 import { conversationPhaseWorking, phaseWithBackgroundWork } from './conversation/phase'
 import type { RepositoryIdentity } from './repository-identity'
 import type { CliPermissionPreset } from './cli-permission-preset'
@@ -91,7 +91,7 @@ export type MeshWorkspaceRow = {
   visitRewoundAt?: number
   scheduledAgentId?: string
   /** The layout it was started to open with, which a window lays it out on when it first makes its view. */
-  openLayout?: ChatLayoutRow
+  openLayout?: StudioChatLayoutRow
   snoozedUntil?: number
   highlight?: ConversationWireHighlight
   autoSettle?: true

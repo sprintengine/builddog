@@ -7,8 +7,7 @@
 // Pure and shared: no fs, no electron.
 
 import type { SavedSshEnvironment } from './ssh-environments'
-import type { ChatLayoutRow } from './workspace'
-import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-layout'
+import { parseStudioChatLayout, type StudioChatLayoutRow } from '../../packages/studio-protocol/src/chat-layout'
 import { copy } from './copy'
 
 /** The machine a container runs on: this computer, or one of its saved SSH machines by id. */
@@ -367,7 +366,7 @@ export type ChatContainerChat = {
   effort?: string
   mode?: 'plan' | 'ask'
   /** The layout the chat opens with (`Workspace.openLayout`), which the container's chat keeps and lists. */
-  openLayout?: ChatLayoutRow
+  openLayout?: StudioChatLayoutRow
 }
 
 /**
