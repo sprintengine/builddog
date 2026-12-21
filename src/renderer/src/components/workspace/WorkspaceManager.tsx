@@ -254,6 +254,7 @@ import {
   focusedPaneTabId,
   maximisePaneTabStrip,
 } from './pane/paneDockActions'
+import { applyLayoutTemplate, saveLayoutAsTemplate } from './pane/layoutTemplateActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -540,6 +541,9 @@ const NO_CONVERSATION_SESSIONS: readonly ConversationSessionEntry[] = []
 const NO_STARTING_CHATS: readonly string[] = []
 const NEW_CHAT_STARTED_TOAST_ID = 'new-chat-started-in-background'
 const SOLO_CHAT_TEMPLATE = LAYOUT_TEMPLATES.find((template) => template.id === 'solo') ?? null
+
+/** What New chat's door confirms: the launch, the machine it picked, and the layout template it picked. */
+type NewChatDoorConfirm = AgentComposerConfirm & { hostId?: ExecutionHostId | null; layoutTemplateId?: string }
 const MENU_ACCELERATOR_COMMAND_IDS = [
   'app.settings.open',
   'pane.toggle',
@@ -1678,6 +1682,10 @@ export default function WorkspaceManager() {
   // its launches is being made (set and cleared by confirmNewChatNow), null
   // at every other moment.
   const newChatHostRef = useRef<ExecutionHostId | null>(null)
+  // The layout template that the New chat door's launch opens its chat on,
+  // held as `newChatHostRef` is, and null at every other moment: a chat made
+  // anywhere else opens on its conversation alone.
+  const newChatLayoutTemplateRef = useRef<string | null>(null)
   // ⌘⏎ from New chat (`chat.new.launchInBackground`): the chats it creates
   // out of sight, held mounted until their agent is under way and watched
   // for a failure the person, still on New chat, would not see (newChatStay.ts).
@@ -1734,6 +1742,9 @@ export default function WorkspaceManager() {
         ...(hostId ? { hostId } : {}),
         ...(opts.background ? { activate: false as const } : {}),
       })
+      // The template is laid out now, before the chat's layout is first drawn.
+      if (createdId && newChatLayoutTemplateRef.current)
+        applyLayoutTemplate(createdId, newChatLayoutTemplateRef.current)
       if (createdId && opts.background) {
         newChatStay.started(createdId)
         setStartingInBackgroundIds(newChatStay.starting())
@@ -3720,7 +3731,7 @@ export default function WorkspaceManager() {
   // already running, a worktree or an extension project that could not be
   // made (each says why).
   const confirmNewChat = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     folderPathOverride?: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -3748,7 +3759,7 @@ export default function WorkspaceManager() {
     }
   }
   const confirmNewChatNow = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     folderPathOverride?: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -3757,9 +3768,11 @@ export default function WorkspaceManager() {
     background?: boolean,
   ): Promise<WorkspaceId | null> => {
     const scopedFolder = folderPathOverride !== undefined ? folderPathOverride : (newChatPanelState?.folderPath ?? null)
-    // The machine the door's dropdown stands on rides every creation below
-    // (they all end in createSoloChatWorkspace), then lets go.
+    // The machine the door's dropdown stands on, and the layout template it
+    // picked, ride every creation below (they all end in
+    // createSoloChatWorkspace), then let go.
     newChatHostRef.current = confirm.hostId ?? null
+    newChatLayoutTemplateRef.current = confirm.layoutTemplateId ?? null
     try {
       return await confirmNewChatOnHost(
         confirm,
@@ -3772,10 +3785,11 @@ export default function WorkspaceManager() {
       )
     } finally {
       newChatHostRef.current = null
+      newChatLayoutTemplateRef.current = null
     }
   }
   const confirmNewChatOnHost = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     scopedFolder: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -4308,6 +4322,12 @@ export default function WorkspaceManager() {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         return maximisePaneTabStrip(windowActiveWorkspaceId)
       }
+      if (commandId === 'layout.template.save') {
+        // The layout in front; behind New chat or a door there is none to save.
+        if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
+        void saveLayoutAsTemplate(windowActiveWorkspaceId, dialog)
+        return true
+      }
       if (commandId === 'pane.browser.toggle') {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         const store = useWorkspaceStore.getState()
@@ -4467,6 +4487,7 @@ export default function WorkspaceManager() {
       dispatchPanelCommand,
       activityByWorkspaceId,
       conversationSessions,
+      dialog,
     ],
   )
 
@@ -5392,6 +5413,7 @@ export default function WorkspaceManager() {
                               forceSelection={newChatPanelState.forcedSelection}
                               permissionPreset={agentSpawnPermissionPreset}
                               launchesInBackground
+                              offersLayoutTemplates
                               onLaunch={({ prompt, images, files, extension, stay, ...confirm }) => {
                                 // Each closes the panel (and forgets the draft)
                                 // itself, unless ⌘⏎ started it out of sight.

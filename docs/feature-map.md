@@ -849,6 +849,25 @@ in `src/renderer/src/components/workspace/pane/popout/panePopOutHost.ts`, and a 
 in `WorkspaceManager.tsx`. Tests: `src/renderer/src/components/workspace/tabDropTarget.test.ts`,
 `src/main/ipc/window-at-point.test.ts` and `src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
 
+**Layout templates** (a chat's layout saved so that a new chat can open with it): "Save layout as template…" on any
+tab's menu in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`, and the `layout.template.save` command,
+ask for a name and save the layout in the `layoutTemplates` setting. A template holds the strips, where they stand,
+their sizes and the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
+and which strip holds the chat. It holds no open file, terminal session, page address or chat. The form, the
+templates that ship with the app (Conversation only, Files on the left, Files and terminal, and Files, browser and
+terminal) and the reading and writing of a layout are in
+`src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each
+kind through `openPaneTab` and writes the layout, is
+`src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`, and the setting's normaliser is
+`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one with
+`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx` in its context strip, which starts on
+the last pick (`lastLayoutTemplateId`) and offers Rename and Delete on a saved one's right click. The template is
+applied as the chat is made, in `createSoloChatWorkspace` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`,
+before its layout is first drawn. A chat that another machine, a fresh container or a WSL distribution starts, and a
+scheduled agent, get no picker. Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
+`src/renderer/src/store/slices/settingsSlice.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`.
+
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
 Quoting a page into the chat beside it (selected words, or an element picked with the element picker): the guest's

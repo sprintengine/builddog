@@ -879,6 +879,18 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     handlerPath: { kind: 'workspace-manager', handler: 'maximisePaneTabStrip(windowActiveWorkspaceId)' },
   }),
+  // Keep the chat's layout as a template that New chat offers, under a name
+  // the person is asked for (pane/layoutTemplateActions.ts). The tab menu
+  // offers the same. No chord: it is done once in a while, not in a flow.
+  command({
+    id: 'layout.template.save',
+    title: appCopy.commands.commandRegistry.saveLayoutAsTemplate,
+    category: 'panel',
+    scopes: ['workspace'],
+    availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    handlerPath: { kind: 'workspace-manager', handler: 'saveLayoutAsTemplate(windowActiveWorkspaceId, dialog)' },
+  }),
   // The pane's browser. When it is on screen, ⌘⇧J leaves it there. When it is
   // behind another tab, it comes forward. When there is none, a new one opens.
   command({

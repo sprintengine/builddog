@@ -442,6 +442,17 @@ export type AppSettings = {
    */
   paneDocks: Partial<Record<PaneDockKind, PaneDock>>
   /**
+   * The chat layouts that the person saved as templates, from a tab's menu or
+   * the command palette, in the order they were saved. New chat offers them
+   * after the ones that ship with the app.
+   */
+  layoutTemplates: ChatLayoutTemplate[]
+  /**
+   * The layout template that New chat last started a chat with, which it
+   * starts on next time: a template that ships with the app, or a saved one.
+   */
+  lastLayoutTemplateId: string
+  /**
    * What Enter does in a chat whose agent is working (Settings ▸ Agents).
    * `queue`, the default and every message's rule before the choice existed,
    * holds the message and sends it when the turn ends; `steer` hands it to the
@@ -600,6 +611,42 @@ export type WorkspaceGitPanelState = {
  * `center` is in among them, as one more tab of their strip.
  */
 export type PaneDock = 'left' | 'right' | 'bottom' | 'beside' | 'center'
+
+/**
+ * The tools that a chat layout template can open. Each opens fresh: Files,
+ * Git and the Library as they always open, a terminal with a new shell, a
+ * browser on a blank page, and the agent's summary (`agent`).
+ */
+export type ChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser' | 'agent'
+
+/**
+ * A strip of a chat layout template: the tools in it, in order, and which of
+ * them is in front. The one strip that holds the chats has `chats`; the new
+ * chat's own tab goes there, ahead of any tools that share the strip.
+ */
+export type ChatLayoutStrip = {
+  type: 'tabset'
+  weight?: number
+  /** Where the strip stands, as a strip that a tool was docked into remembers it. */
+  dock?: PaneDock
+  chats?: true
+  tools: ChatLayoutTool[]
+  /** The tool in front, by its place in `tools`. */
+  selected?: number
+}
+
+/** A row of a chat layout template. Rows nest as the layout's rows do, so they turn the same way. */
+export type ChatLayoutRow = { type: 'row'; weight?: number; children: (ChatLayoutRow | ChatLayoutStrip)[] }
+
+/**
+ * A chat's layout, saved so that a new chat can open with it: which strips
+ * there are, where they stand, their sizes, and which kinds of tool sit in
+ * each. It holds no open file, terminal session, page address or chat.
+ */
+export type ChatLayoutTemplate = { id: string; name: string; layout: ChatLayoutRow }
+
+/** The layout template that opens no tools: the conversation alone, and New chat's first pick. */
+export const CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID = 'conversation-only'
 
 /** The tool tab kinds, and the agent's summary and open files, which dock like them. */
 export type PaneDockKind = WorkspacePaneTabKind | 'agent' | 'editor'

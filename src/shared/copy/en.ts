@@ -383,6 +383,7 @@ export const en = {
       openWorkspaceFolderInEditor: 'Open workspace folder in editor',
       togglePanel: 'Toggle panel',
       maximiseOrRestorePanel: 'Maximise or restore panel',
+      saveLayoutAsTemplate: 'Save layout as template',
       showOrHideTheBrowser: 'Show or hide the browser',
       openInThePane: 'Open in the pane…',
       toggleFileExplorer: 'Toggle file explorer',
@@ -18175,6 +18176,18 @@ export const en = {
         checkTheDocsAgainstThe: 'Check the docs against the code',
         auditDependencies: 'Audit dependencies',
       },
+      // src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx
+      layoutTemplatePicker: {
+        layoutOfTheNewChat: 'Layout of the new chat',
+        theLayoutTheChatOpens: 'The layout the chat opens with',
+        templateActions: (name: string) => `Template actions: ${name}`,
+        rename: 'Rename…',
+        delete: 'Delete',
+        renameTemplate: 'Rename template',
+        name: 'Name',
+        renameConfirm: 'Rename',
+        deleteTemplate: (name: string) => `Delete ${name}?`,
+      },
       // src/renderer/src/components/workspace/agentComposer/WorktreeChip.tsx
       worktreeChip: {
         runsInAWorktreeOf: 'Runs in a worktree of its own',
@@ -19252,6 +19265,35 @@ export const en = {
       paneDock: {
         agent: 'Agent',
       },
+      // src/renderer/src/components/workspace/pane/layoutTemplates.ts
+      layoutTemplates: {
+        conversationOnly: 'Conversation only',
+        filesOnTheLeft: 'Files on the left',
+        filesAndTerminal: 'Files and terminal',
+        filesBrowserAndTerminal: 'Files, browser and terminal',
+        // The words that a saved layout's first name is made of, as in "Files, Git and terminal".
+        tools: {
+          files: 'files',
+          git: 'Git',
+          library: 'Library',
+          terminal: 'terminal',
+          browser: 'browser',
+          agent: 'agent summary',
+        },
+        list: (words: readonly string[]) => {
+          const joined = words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+          return joined.charAt(0).toUpperCase() + joined.slice(1)
+        },
+        numbered: (name: string, count: number) => `${name} ${count}`,
+      },
+      // src/renderer/src/components/workspace/pane/layoutTemplateActions.ts
+      layoutTemplateActions: {
+        saveLayoutAsTemplate: 'Save layout as template',
+        name: 'Name',
+        save: 'Save',
+        savedAsATemplate: 'Saved as a template',
+        pickItInNewChat: (name: string) => `Pick ${name} in New chat.`,
+      },
       // src/renderer/src/components/workspace/pane/WorkspacePaneAddMenu.tsx
       workspacePaneAddMenu: {
         openInThePane: 'Open in the pane',
@@ -19834,6 +19876,7 @@ export const en = {
       replayConversation: 'Replay conversation',
       continueInTerminal: 'Continue in terminal',
       moveToNewWindow: 'Move to new window',
+      saveLayoutAsTemplate: 'Save layout as template…',
       color: 'Color',
       runningInAGitWorktree: 'Running in a git worktree',
       worktreeRemovedNNewTerminalsOpen: (cwd: string) =>

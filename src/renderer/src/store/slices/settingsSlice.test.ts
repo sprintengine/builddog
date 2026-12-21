@@ -24,6 +24,7 @@ import {
   normalizeRecentWorkspaceFolders,
   normalizeNewChatAgentChoice,
   normalizePaneDocks,
+  normalizeLayoutTemplates,
   normalizeProjectColors,
   SETTINGS_SURFACE_ID,
   USAGE_SURFACE_ID,
@@ -1435,6 +1436,94 @@ test('the dock setter remembers one kind and leaves the others', () => {
   store.setPaneDock('terminal', 'beside')
   assert.equal(useWorkspaceStore.getState().appSettings.paneDocks.files, 'right')
   assert.equal(useWorkspaceStore.getState().appSettings.paneDocks.terminal, 'beside')
+})
+
+test('saved layout templates keep only the well-formed ones, and what is wrong inside one drops', () => {
+  const chats = { type: 'tabset', chats: true, tools: [] }
+  const files = { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] }
+  const kept = { id: 'abc123', name: '  Mine  ', layout: { type: 'row', children: [files, chats] } }
+  assert.deepEqual(normalizeLayoutTemplates([kept]), [
+    { id: 'abc123', name: 'Mine', layout: { type: 'row', children: [files, chats] } },
+  ])
+  assert.deepEqual(
+    normalizeLayoutTemplates([
+      { ...kept, id: 'files-left:x' },
+      { ...kept, id: '' },
+      { ...kept, id: 'blank', name: '   ' },
+      { ...kept, id: 'no-chats', layout: { type: 'row', children: [files] } },
+      { ...kept, id: 'two-chats', layout: { type: 'row', children: [chats, chats] } },
+      { ...kept, id: 'not-a-row', layout: chats },
+      'nonsense',
+      null,
+    ]),
+    [],
+    'a bad id, no name, no strip for the chats or two of them, and a root that is no row each drop the template',
+  )
+  assert.deepEqual(
+    normalizeLayoutTemplates([
+      kept,
+      { ...kept, name: 'Again' },
+      {
+        id: 'inside',
+        name: 'Inside',
+        layout: {
+          type: 'row',
+          weight: -4,
+          children: [
+            { type: 'tabset', dock: 'top', selected: 7, tools: ['files', 'canvas', 'files', 'terminal', 'terminal'] },
+            { type: 'tabset', tools: ['document'] },
+            { type: 'row', children: [] },
+            { ...chats, tools: ['agent', 'agent'] },
+          ],
+        },
+      },
+    ]),
+    [
+      { id: 'abc123', name: 'Mine', layout: { type: 'row', children: [files, chats] } },
+      {
+        id: 'inside',
+        name: 'Inside',
+        layout: {
+          type: 'row',
+          children: [
+            { type: 'tabset', tools: ['files', 'terminal', 'terminal'] },
+            { type: 'tabset', chats: true, tools: ['agent'] },
+          ],
+        },
+      },
+    ],
+    'an id seen already drops; inside, an unknown tool, a second Files or summary, an empty strip or row, a bad weight, place or front tab drop',
+  )
+  assert.deepEqual(normalizeLayoutTemplates(undefined), [])
+  assert.deepEqual(defaultAppSettings().layoutTemplates, [])
+  assert.equal(defaultAppSettings().lastLayoutTemplateId, 'conversation-only', 'New chat starts on the conversation')
+  const stored = normalizeAppSettings(
+    { layoutTemplates: [kept], lastLayoutTemplateId: 42 } as unknown as Partial<AppSettings>,
+    [],
+  )
+  assert.equal(stored.layoutTemplates.length, 1)
+  assert.equal(stored.lastLayoutTemplateId, 'conversation-only')
+})
+
+test('a saved layout template can be renamed and deleted, and deleting the one New chat starts on picks none', () => {
+  const store = useWorkspaceStore.getState()
+  const layout = { type: 'row' as const, children: [{ type: 'tabset' as const, chats: true as const, tools: [] }] }
+  store.addLayoutTemplate({ id: 'tpl-1', name: 'Mine', layout })
+  store.setLastLayoutTemplate('tpl-1')
+  store.renameLayoutTemplate('tpl-1', '  Ours ')
+  assert.equal(useWorkspaceStore.getState().appSettings.layoutTemplates.find((t) => t.id === 'tpl-1')?.name, 'Ours')
+  store.renameLayoutTemplate('tpl-1', '   ')
+  assert.equal(
+    useWorkspaceStore.getState().appSettings.layoutTemplates.find((t) => t.id === 'tpl-1')?.name,
+    'Ours',
+    'a blank name is not taken',
+  )
+  store.deleteLayoutTemplate('tpl-1')
+  assert.equal(
+    useWorkspaceStore.getState().appSettings.layoutTemplates.some((t) => t.id === 'tpl-1'),
+    false,
+  )
+  assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'conversation-only')
 })
 
 test('chats with an open pull request are kept from the idle rule unless the person turned it off', () => {
