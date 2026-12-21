@@ -37,6 +37,8 @@ import type {
   WorktreeEntry,
   WorkspaceHighlight,
   McpServerConfig,
+  PaneDock,
+  PaneDockKind,
 } from '../../../shared/workspace'
 import type {
   AppTheme,
@@ -65,7 +67,6 @@ import {
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { normalizeChatRowLayout, type ChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
-import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
 import {
@@ -174,13 +175,6 @@ export interface WorkspaceStore
   setSidebarWidth: (width: number) => void
   // Bumped after a skill/plugin install or uninstall so pickers re-read the
   // workspace registry without a restart.
-  // The workspace pane column's width (browser-pane epic), persisted in the
-  // settings envelope beside sidebarWidth. Open/closed is per workspace
-  // (`workspace.paneState.open`); maximised is session-only.
-  workspacePaneWidth: number
-  setWorkspacePaneWidth: (width: number) => void
-  workspacePaneMaximised: boolean
-  setWorkspacePaneMaximised: (maximised: boolean) => void
   openFilesInExternalWindow: boolean
   setOpenFilesInExternalWindow: (enabled: boolean) => void
   diffOpensInWindow: boolean
@@ -345,6 +339,7 @@ export interface WorkspaceStore
   setSidebarHoverReveal: (enabled: boolean) => void
   setAutoSettleAfterDays: (days: number) => void
   setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
+  setPaneDock: (kind: PaneDockKind, dock: PaneDock) => void
   /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
@@ -540,7 +535,6 @@ type SettingsEnvelopeState = {
   chatListView: unknown
   chatRowLayout: unknown
   sidebarWidth: unknown
-  workspacePaneWidth: unknown
   openFilesInExternalWindow: unknown
   diffOpensInWindow: unknown
   diffView: unknown
@@ -630,7 +624,6 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'chatListView',
   'chatRowLayout',
   'sidebarWidth',
-  'workspacePaneWidth',
   'openFilesInExternalWindow',
   'diffOpensInWindow',
   'diffView',
@@ -666,7 +659,6 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSli
     chatListView: s.chatListView,
     chatRowLayout: s.chatRowLayout,
     sidebarWidth: s.sidebarWidth,
-    workspacePaneWidth: s.workspacePaneWidth,
     openFilesInExternalWindow: s.openFilesInExternalWindow,
     diffOpensInWindow: s.diffOpensInWindow,
     diffView: s.diffView,
@@ -1007,7 +999,10 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
               chatListView?: string
               chatRowLayout?: unknown
               sidebarWidth?: number
-              workspacePaneWidth?: number
+              // The width of the pane column that every tool now docks in
+              // place of. A settings file from before still has it, and it is
+              // dropped here.
+              workspacePaneWidth?: unknown
             }>
           | undefined
         // Only the settings are this window's: the registry comes from main.
@@ -1017,6 +1012,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           workspaceWindows: _windows,
           primaryWorkspaceWindowId: _primary,
           workspaceRegistryEmptyState: _empty,
+          workspacePaneWidth: _paneWidth,
           ...persistedRest
         } = state ?? {}
         const workspaces = current.workspaces
@@ -1034,10 +1030,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           chatRowLayout: normalizeChatRowLayout(state?.chatRowLayout) ?? current.chatRowLayout,
           sidebarWidth:
             typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
-          workspacePaneWidth:
-            typeof state?.workspacePaneWidth === 'number'
-              ? clampWorkspaceAsideWidth(state.workspacePaneWidth)
-              : current.workspacePaneWidth,
           appSettings: mergePersistedAppSettings(state?.appSettings, current.appSettings, workspaces),
         }
       },

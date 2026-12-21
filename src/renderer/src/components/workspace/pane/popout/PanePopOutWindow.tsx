@@ -315,8 +315,8 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
               <WorkspacePaneBody
                 workspaceId={workspaceId}
                 tabs={tabs}
-                activeTabId={activeTabId}
-                selectedTabId={activeTabId}
+                visible
+                fill={{ selectedTabId: activeTabId, activeTabId }}
                 onDiffCountChange={setDiffCount}
               />
             </DiffWindowChromeContext.Provider>
@@ -391,8 +391,8 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
             <WorkspacePaneBody
               workspaceId={workspaceId}
               tabs={tabs}
-              activeTabId={activeTabId}
-              selectedTabId={activeTabId}
+              visible
+              fill={{ selectedTabId: activeTabId, activeTabId }}
               onDiffCountChange={setDiffCount}
             />
           </PaneHostContext.Provider>

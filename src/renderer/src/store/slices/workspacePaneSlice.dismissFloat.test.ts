@@ -4,9 +4,10 @@ import { test } from 'vitest'
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { paneCarrier } from './workspacePaneSlice.test-helper'
 import { createWorkspacePaneSlice } from './workspacePaneSlice'
+import { takePaneReveal } from '../../components/workspace/pane/paneReveal'
 
-// Closing the floating player: it goes away without docking, the pane stays
-// closed, and the tab is the one the pane shows when it next opens.
+// Closing the floating player: it goes away without coming forward in the
+// layout, and the tab is the active one, the one the person was last watching.
 
 const WS = 'ws-dismiss-float'
 
@@ -25,7 +26,7 @@ const FLOATING: WorkspacePaneState = {
   ],
 }
 
-test('closing the player stops it floating and leaves the pane closed', () => {
+test('closing the player stops it floating and leaves the agent summary as it was', () => {
   const { slice, pane } = carrierWith(structuredClone(FLOATING))
   slice.dismissPaneTabFloat(WS, 'page')
   assert.equal(pane().tabs.find((tab) => tab.id === 'page')?.floating, undefined)
@@ -33,7 +34,7 @@ test('closing the player stops it floating and leaves the pane closed', () => {
   assert.equal(pane().tabs.length, 2, 'the tab stays in the strip')
 })
 
-test('the closed player is the tab the pane opens on next', () => {
+test('the closed player becomes the active tab', () => {
   const { slice, pane } = carrierWith(structuredClone(FLOATING))
   slice.dismissPaneTabFloat(WS, 'page')
   assert.equal(pane().activeTabId, 'page')
@@ -57,7 +58,8 @@ test('floating for an agent and docking again round-trip through the same action
   slice.setPaneTabFloating(WS, 'page', true)
   assert.equal(pane().tabs[0]?.floating, true)
   assert.equal(pane().open, false)
+  takePaneReveal(WS)
   slice.setPaneTabFloating(WS, 'page', false)
   assert.equal(pane().tabs[0]?.floating, undefined)
-  assert.equal(pane().open, true)
+  assert.equal(takePaneReveal(WS), 'page', 'docked again, the tab comes forward in the layout')
 })

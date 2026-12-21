@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 
-// The header's pane switch and the pane's own Close-pane control draw the same
-// glyph and do the same thing, so only one of them is on screen at a time.
-// Docked open, the pane's strip has the control and the switch steps aside;
-// closed, the switch is the way back in; maximised, the strip drops its close
-// and the switch takes it back (WorkspacePane.test.tsx covers the strip's half).
+// The header's panel switch shows the agent's summary as a tab of the chat's
+// layout, and takes it away again. It stays in the band either way.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
@@ -60,11 +57,10 @@ afterEach(() => {
   host = null
 })
 
-async function renderSwitches(paneState: WorkspacePaneState, maximised: boolean): Promise<HTMLElement> {
+async function renderSwitches(paneState: WorkspacePaneState): Promise<HTMLElement> {
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   useWorkspaceStore.setState({
     ...windowViewsOf([{ id: WS, name: 'Switch', folderPath: '/Users/dev/switch', agents: {}, paneState }]),
-    workspacePaneMaximised: maximised,
   })
   const { BandPanelToggle } = await import('./BandPanelToggle')
   host = dom.window.document.createElement('div')
@@ -82,28 +78,21 @@ function paneSwitch(container: HTMLElement): HTMLButtonElement | null {
 
 const FILES_TAB: WorkspacePaneState = { open: true, activeTabId: 't1', tabs: [{ id: 't1', kind: 'files' }] }
 
-test('a closed pane keeps the header switch, which opens it', async () => {
-  const container = await renderSwitches({ ...FILES_TAB, open: false }, false)
+test('the switch shows the agent summary, and then takes it away', async () => {
+  const container = await renderSwitches({ ...FILES_TAB, open: false })
   const toggle = paneSwitch(container)
-  assert.ok(toggle, 'closed, the switch is the way back in')
+  assert.ok(toggle)
   assert.equal(toggle.getAttribute('aria-label'), 'Open panel')
   act(() => toggle.click())
 
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
-  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
-  assert.equal(pane?.open, true, 'the click opened the pane')
-  assert.equal(pane?.menu, true, 'on its menu, whatever tab it last showed')
-  assert.equal(paneSwitch(container), null, 'once docked open, the switch steps aside for the strip’s own close')
-})
-
-test('a docked open pane leaves its close to the strip', async () => {
-  const container = await renderSwitches(FILES_TAB, false)
-  assert.equal(paneSwitch(container), null, 'one close-pane control on screen, and it is the strip’s')
-})
-
-test('a maximised pane gets the header switch back as its one close', async () => {
-  const container = await renderSwitches(FILES_TAB, true)
-  const toggle = paneSwitch(container)
-  assert.ok(toggle, 'maximised, the strip has no close of its own')
-  assert.equal(toggle.getAttribute('aria-label'), 'Close panel')
+  const paneOf = () => chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
+  assert.equal(paneOf()?.open, true, 'the click showed the summary')
+  const shown = paneSwitch(container)
+  assert.ok(shown, 'the switch stays in the band while the summary is shown')
+  assert.equal(shown.getAttribute('aria-label'), 'Close panel')
+  assert.equal(shown.getAttribute('aria-pressed'), 'true')
+  act(() => shown.click())
+  assert.equal(paneOf()?.open, false)
+  assert.equal(paneOf()?.activeTabId, 't1', 'the tool that was active stays the active one')
 })

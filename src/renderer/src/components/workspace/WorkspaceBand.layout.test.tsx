@@ -53,7 +53,6 @@ beforeEach(() => {
     workspaces: [
       { id: WS, name: 'Band', agents: {}, paneState: { open: false, activeTabId: null, tabs: [] } },
     ] as never,
-    workspacePaneMaximised: false,
   })
   host = document.createElement('div')
   document.body.append(host)

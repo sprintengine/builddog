@@ -14,6 +14,8 @@ import type {
   WorkspaceWindowState,
 } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
+import { AGENT_CARD_REVEAL, requestPaneReveal } from '../../components/workspace/pane/paneReveal'
+import { isPaneTabOnScreen } from '../../components/workspace/pane/paneSlots'
 
 // The workspace pane's state (browser-pane epic): one record per workspace,
 // persisted with it. Everything that decides what a tab record may contain
@@ -322,18 +324,7 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
     activeTabId,
     tabs,
     ...(recentUrls.length > 0 ? { recentUrls } : {}),
-    ...(raw.menu === true ? { menu: true } : {}),
   }
-}
-
-/**
- * Whether the column shows its menu rather than a tab: it was asked to, or
- * there is no tab to show. `activeTabId` cannot say this, because the
- * normalizer falls back to the first tab, and it has to stand through the menu
- * so Back returns to it and a retained terminal keeps its place.
- */
-export function paneShowsMenu(pane: Pick<WorkspacePaneState, 'menu' | 'tabs'> | undefined): boolean {
-  return !pane || pane.menu === true || pane.tabs.length === 0
 }
 
 /**
@@ -374,11 +365,8 @@ function normalizeRecentUrls(input: unknown): string[] {
  * and whether a tab floats or sits in a pop-out window is this session's alone.
  */
 export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState | undefined {
-  const normalized = normalizeWorkspacePaneState(input)
-  if (!normalized) return undefined
-  // Which face the column shows is this sitting's: a restart opens on what was
-  // showing rather than on a menu nobody asked for.
-  const { menu: _menu, ...record } = normalized
+  const record = normalizeWorkspacePaneState(input)
+  if (!record) return undefined
   return {
     ...record,
     tabs: record.tabs.map((tab) => {
@@ -411,8 +399,8 @@ export type WorkspacePaneOpenInput = {
   document?: WorkspacePaneTab['document']
   /** Extension only: the extension and panel to draw. An extension tab is not opened without one. */
   extension?: WorkspacePaneTab['extension']
-  // Whether the new (or found) tab becomes the active one and the pane opens.
-  // Default true; an agent opening a background tab passes false.
+  // Whether the new (or found) tab becomes the active one and comes forward in
+  // the layout. Default true; an agent opening a background tab passes false.
   activate?: boolean
 }
 
@@ -431,24 +419,26 @@ export interface WorkspacePaneSliceActions {
    * and the pane neither opens nor closes.
    */
   movePaneTab: (id: WorkspaceId, tabId: string, toIndex: number) => void
-  setActivePaneTab: (id: WorkspaceId, tabId: string) => void
+  /**
+   * Bring a tab forward. `reveal: false` only records it: the layout reports a
+   * tab the person selected there, which is already in front.
+   */
+  setActivePaneTab: (id: WorkspaceId, tabId: string, options?: { reveal?: boolean }) => void
   updatePaneTab: (id: WorkspaceId, tabId: string, patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>>) => void
   setPaneOpen: (id: WorkspaceId, open: boolean) => void
   /**
-   * What the window's panel toggle does: closed, the column opens on its menu,
-   * docking a floating tab onto its own tab instead when one is up (docked and
-   * floating are one state seen from two sides, as `setPaneOpen` says); open,
-   * it closes. `setPaneOpen` is the plain switch every other path uses, so an
-   * agent's open or a reveal lands on its tab rather than on the menu.
+   * What the window's panel toggle does: it shows the agent's summary as a tab
+   * of the layout and brings it forward, or takes that tab away when it is
+   * shown. `setPaneOpen` is the plain switch.
    */
   togglePaneMenu: (id: WorkspaceId) => void
-  /** Show the column's menu, opening it if it was closed: Back, and "See subagents". */
+  /** Show the agent's summary and bring its tab forward: "See subagents", and the chat's pill. */
   showPaneMenu: (id: WorkspaceId) => void
   /**
-   * The shortcut semantics of the old rail switches, for the singleton kinds:
-   * the kind showing → close its tab (and the pane, when that empties it);
-   * the kind present but behind another tab → bring it forward; absent →
-   * open it. Returns whether the kind is showing afterwards.
+   * The shortcut semantics of the old rail switches, for the singleton kinds.
+   * When the kind's tab is on screen in the layout, its tab closes. When the
+   * kind's tab is behind another tab, it comes forward. When the kind has no
+   * tab, one opens. Returns whether the kind is showing afterwards.
    */
   togglePaneKind: (id: WorkspaceId, kind: WorkspacePaneTabKind) => boolean
   /** A browser tab finished loading `url`: remember it, newest first, deduped, capped. */
@@ -456,10 +446,8 @@ export interface WorkspacePaneSliceActions {
   /**
    * Float a browser tab over the workspace, or dock it back.
    *
-   * One action rather than two calls because it is one gesture: floating
-   * collapses the pane and docking re-opens it on that tab. Splitting it left a
-   * frame where the pane was open AND the player was floating, which reads as
-   * two copies of the same page.
+   * Floating takes the tab out of the layout until it docks again. Docking
+   * puts its tab back and brings it forward.
    *
    * The guest is never re-parented — the panel keeps its place in the tree and
    * is restyled — so neither direction reloads the page.
@@ -467,26 +455,24 @@ export interface WorkspacePaneSliceActions {
   setPaneTabFloating: (id: WorkspaceId, tabId: string, floating: boolean) => void
   /**
    * Put a floating player away without docking it: the tab stops floating and
-   * the pane stays closed. The page keeps running in its docked layer, so an
-   * agent driving it carries on out of sight; the pane strip still holds it.
+   * goes back into the layout without coming forward. The page keeps running
+   * in its layer, so an agent driving it carries on out of sight.
    */
   dismissPaneTabFloat: (id: WorkspaceId, tabId: string) => void
   /**
    * Mark tabs as shown in the pop-out window `popOutId`. The tabs stay in the
    * strip; the window mounts their bodies and this pane draws a placeholder.
    *
-   * The pane stops SHOWING them, because the reason to pop a tab out is the
-   * room it takes: if the tab on screen left, the nearest tab still docked
-   * takes its place, and when none is left the pane closes and gives the
-   * workspace its width back. A popped-out tab can still be selected — that
-   * is where the placeholder and its "Bring back" are.
+   * If the tab in front left, the nearest tab still docked becomes the active
+   * one. A popped-out tab can still be selected, and that is where the
+   * placeholder and its "Bring back" are.
    */
   popOutPaneTabs: (id: WorkspaceId, tabIds: readonly string[], popOutId: string) => void
   /**
    * Bring tabs back from a pop-out window: every tab it holds, or only
-   * `tabIds`. With `activeTabId` (one of the tabs coming back) the pane opens
-   * on it — the window was the person's view of those tabs, so they land
-   * where they can see them again.
+   * `tabIds`. With `activeTabId` (one of the tabs coming back) that tab comes
+   * forward in the layout. The window was the person's view of those tabs, so
+   * they land where they can see them again.
    */
   dockPaneTabs: (
     id: WorkspaceId,
@@ -520,7 +506,8 @@ function nextActiveAfterClose(tabs: WorkspacePaneTab[], closedIndex: number): st
 
 export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceActions {
   return {
-    setPaneTabFloating: (id, tabId, floating) =>
+    setPaneTabFloating: (id, tabId, floating) => {
+      let revealed: string | null = null
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
@@ -537,15 +524,16 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           // Only one tab floats at a time: a second player would be a second
           // window with no way to tell them apart in the pane strip.
           for (const other of pane.tabs) if (other.id !== tabId) delete other.floating
-          pane.open = false
         } else {
           delete tab.floating
-          pane.open = true
           pane.activeTabId = tabId
-          delete pane.menu
+          revealed = tabId
         }
         ws.paneState = normalizeWorkspacePaneState(pane)
-      }),
+      })
+      // Docked again, the tab comes forward in its place in the layout.
+      if (revealed) requestPaneReveal(id, revealed)
+    },
 
     dismissPaneTabFloat: (id, tabId) =>
       set((state) => {
@@ -557,7 +545,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         // Docked again, it is the tab the pane shows when it next opens: the
         // one the person was last watching.
         pane.activeTabId = tabId
-        pane.open = false
         ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 
@@ -591,12 +578,12 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
             pane.tabs.slice(activeIndex + 1).find((tab) => !tab.poppedOut) ??
             [...pane.tabs.slice(0, activeIndex)].reverse().find((tab) => !tab.poppedOut)
           if (docked) pane.activeTabId = docked.id
-          else pane.open = false
         }
         ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 
-    dockPaneTabs: (id, popOutId, options) =>
+    dockPaneTabs: (id, popOutId, options) => {
+      let revealed: string | null = null
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws?.paneState) return
@@ -612,11 +599,12 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         const landing = options?.activeTabId
         if (landing && docked.includes(landing)) {
           pane.activeTabId = landing
-          pane.open = true
-          delete pane.menu
+          revealed = landing
         }
         ws.paneState = normalizeWorkspacePaneState(pane)
-      }),
+      })
+      if (revealed) requestPaneReveal(id, revealed)
+    },
 
     openPaneTab: (id, input) => {
       // A managed policy that turns the browser pane off opens no browser tab, from anywhere.
@@ -627,8 +615,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         const activate = input.activate !== false
-        // What the open column showed before: a tab opened behind leaves it showing that.
-        const showedMenu = pane.open && paneShowsMenu(pane)
         const existing = SINGLETON_PANE_TAB_KINDS.has(input.kind)
           ? pane.tabs.find((tab) => tab.kind === input.kind)
           : input.kind === 'document'
@@ -664,18 +650,13 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           pane.tabs.push(tab)
           opened = tab.id
         }
-        if (activate) {
-          pane.activeTabId = opened
-          pane.open = true
-          delete pane.menu
-        } else {
-          if (pane.activeTabId === null) pane.activeTabId = opened
-          // The menu it showed (asked for, or there being no tab) stays: a tab behind it removes
-          // nothing, and a control that may hold the keyboard stays where it was.
-          if (showedMenu) pane.menu = true
-        }
+        if (activate) pane.activeTabId = opened
+        else if (pane.activeTabId === null) pane.activeTabId = opened
         ws.paneState = normalizeWorkspacePaneState(pane)
       })
+      // Opened in front, it comes forward wherever its kind is docked. One
+      // opened behind joins the layout without moving what the person sees.
+      if (opened && input.activate !== false) requestPaneReveal(id, opened)
       return opened
     },
 
@@ -691,10 +672,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         rememberClosedPaneTab(id, closed)
         pane.tabs.splice(index, 1)
         if (pane.activeTabId === tabId) pane.activeTabId = nextActiveAfterClose(pane.tabs, index)
-        // The last docked tab closing lands on the menu rather than shutting
-        // the column: the person was working in it, and the menu is the way on
-        // from here. A tab closed in its own window leaves the pane as it was.
-        if (!closed.poppedOut && !pane.tabs.some((tab) => !tab.poppedOut)) pane.menu = true
         ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 
@@ -712,16 +689,18 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 
-    setActivePaneTab: (id, tabId) =>
+    setActivePaneTab: (id, tabId, options) => {
+      let found = false
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         if (!pane.tabs.some((tab) => tab.id === tabId)) return
-        pane.activeTabId = tabId
-        pane.open = true
-        delete pane.menu
-      }),
+        found = true
+        if (pane.activeTabId !== tabId) pane.activeTabId = tabId
+      })
+      if (found && options?.reveal !== false) requestPaneReveal(id, tabId)
+    },
 
     updatePaneTab: (id, tabId, patch) =>
       set((state) => {
@@ -740,51 +719,29 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         if (pane.open !== open) pane.open = open
-        // The menu is one opening's: the next plain open is a tab's.
-        if (!open && pane.menu) delete pane.menu
-        // Docked and floating are the same state seen from two sides, so
-        // re-opening the pane docks whatever was floating. Without this the
-        // floating panel is still `position: fixed` and the pane it belongs to
-        // renders blank behind its own player.
-        if (open) {
-          for (const tab of pane.tabs) {
-            if (tab.floating) {
-              delete tab.floating
-              pane.activeTabId = tab.id
-            }
-          }
-        }
       }),
 
-    togglePaneMenu: (id) =>
+    togglePaneMenu: (id) => {
+      let opened = false
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
-        if (pane.open) {
-          pane.open = false
-          if (pane.menu) delete pane.menu
-          return
-        }
-        pane.open = true
-        const floating = pane.tabs.find((tab) => tab.floating)
-        if (floating) {
-          delete floating.floating
-          pane.activeTabId = floating.id
-          return
-        }
-        pane.menu = true
-      }),
+        pane.open = !pane.open
+        opened = pane.open
+      })
+      if (opened) requestPaneReveal(id, AGENT_CARD_REVEAL)
+    },
 
-    showPaneMenu: (id) =>
+    showPaneMenu: (id) => {
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         pane.open = true
-        pane.menu = true
-        for (const tab of pane.tabs) if (tab.floating) delete tab.floating
-      }),
+      })
+      requestPaneReveal(id, AGENT_CARD_REVEAL)
+    },
 
     notePaneRecentUrl: (id, url) =>
       set((state) => {
@@ -799,16 +756,18 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     togglePaneKind: (id, kind) => {
       let showing = false
+      let shown: string | null = null
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const index = pane.tabs.findIndex((tab) => tab.kind === kind)
-        const isShowing = pane.open && index !== -1 && pane.activeTabId === pane.tabs[index].id
-        if (isShowing && !pane.menu) {
+        // Showing is on screen in the layout: a tab behind another comes forward instead.
+        const isShowing = index !== -1 && isPaneTabOnScreen(id, pane.tabs[index].id)
+        if (isShowing) {
+          rememberClosedPaneTab(id, pane.tabs[index])
           pane.tabs.splice(index, 1)
           pane.activeTabId = nextActiveAfterClose(pane.tabs, index)
-          if (pane.tabs.length === 0) pane.open = false
           ws.paneState = normalizeWorkspacePaneState(pane)
           return
         }
@@ -822,11 +781,11 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           pane.tabs.push(tab)
           pane.activeTabId = tab.id
         }
-        pane.open = true
-        delete pane.menu
         showing = true
+        shown = pane.activeTabId
         ws.paneState = normalizeWorkspacePaneState(pane)
       })
+      if (shown) requestPaneReveal(id, shown)
       return showing
     },
   }

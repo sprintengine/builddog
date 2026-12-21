@@ -5,10 +5,11 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../../shared/workspace'
 import { agentBrowserTracker, shouldFloatForAgent } from './agentBrowserFloat'
+import { isPaneTabOnScreen } from '../paneSlots'
 
 // The window's ear on every browser tab main drives: the floating player comes
-// up when an agent takes a page in a closed pane, and goes back up when the person closes the pane on one an
-// agent is still working in. Mounted once per window, in the pane column.
+// up when an agent takes a page that is not on screen. Mounted once per
+// window, in the pane column.
 
 // The last state main reported per tab. The player's bar shows the Agent badge
 // and the recording clock from it, and it mounts AFTER the report that brought
@@ -27,7 +28,7 @@ export function floatForAgent(workspaceId: WorkspaceId, tabId: string, now: numb
   if (!store.appSettings.browserAutoFloatAgentPreview) return false
   if (agentBrowserTracker.isSuppressed(tabId, now)) return false
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
-  if (!shouldFloatForAgent(pane, tabId)) return false
+  if (!shouldFloatForAgent(pane, tabId, (id) => isPaneTabOnScreen(workspaceId, id))) return false
   store.setPaneTabFloating(workspaceId, tabId, true)
   return true
 }
@@ -55,29 +56,4 @@ export function useAgentBrowserAutoFloat(activeWorkspaceId: WorkspaceId | null, 
       }),
     [],
   )
-
-  // The person closing the pane on a page an agent is driving hands the page
-  // to the player rather than hiding it: what they closed was the width, not
-  // their view of the agent. Whatever closes the pane — the strip's button,
-  // the shortcut — closes it through the store, so the store is where to look.
-  useEffect(() => {
-    const paneOf = () => {
-      const { activeWorkspaceId: workspaceId } = target.current
-      return workspaceId ? chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState : undefined
-    }
-    let watching = target.current.activeWorkspaceId
-    let wasOpen = paneOf()?.open ?? false
-    return useWorkspaceStore.subscribe(() => {
-      const { activeWorkspaceId: workspaceId, suppressed: doorUp } = target.current
-      const pane = paneOf()
-      const open = pane?.open ?? false
-      // A workspace switch is not the pane closing.
-      const closed = workspaceId === watching && wasOpen && !open
-      watching = workspaceId
-      wasOpen = open
-      if (!closed || doorUp || !workspaceId || !pane?.activeTabId) return
-      const now = Date.now()
-      if (agentBrowserTracker.isDriving(pane.activeTabId, now)) floatForAgent(workspaceId, pane.activeTabId, now)
-    })
-  }, [])
 }

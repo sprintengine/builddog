@@ -822,7 +822,23 @@ in the chat (`src/renderer/src/components/auxWindows/editDiffSource.ts`). Tests:
 `src/renderer/src/components/auxWindows/SourceDiffWindows.test.tsx`,
 `src/renderer/src/components/auxWindows/RibbonDiffEditor.test.tsx`.
 
-**Workspace pane** (tabs, browser, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
+**Workspace pane** (Files, Git, a browser, a terminal, a diff, a document, the Library, an extension's panel, and
+the agent's summary): every tool is a tab of the chat's layout, so it can be dragged and docked anywhere in it. The
+store keeps one record for each tool, and that record holds what the tool shows (`paneState.tabs` in
+`src/renderer/src/store/slices/workspacePaneSlice.ts`). In the layout, a tool's tab is an empty slot (`PaneTabSlot` in
+`src/renderer/src/components/workspace/pane/PaneLayoutTabs.tsx`, with the slots registered in `src/renderer/src/components/workspace/pane/paneSlots.ts`).
+The tool itself is drawn as a layer over its slot by `src/renderer/src/components/workspace/pane/WorkspacePane.tsx` and
+`src/renderer/src/components/workspace/pane/WorkspacePaneBody.tsx`, so that moving a tab, or hiding it behind another, never
+reloads a page or refits a terminal. A layer whose slot is hidden is parked offscreen.
+`src/renderer/src/components/workspace/pane/WorkspacePaneColumn.tsx` holds the panes of every retained workspace over the
+window. The agent's summary is the `agent-card` tab (`AgentCardTab` in `PaneLayoutTabs.tsx`), shown while
+`paneState.open` is true. `src/renderer/src/components/workspace/pane/usePaneTabDocking.ts` keeps the layout in step with
+the store, and it learns where the person docks each kind of tool (the `paneDocks` setting).
+`src/renderer/src/components/workspace/pane/paneDock.ts` decides where a new tab goes (`dockTab`, `DEFAULT_PANE_DOCKS`), and
+`src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. Open files are placed
+the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
+`src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
+`src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.

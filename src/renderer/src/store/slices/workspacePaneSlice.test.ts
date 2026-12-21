@@ -5,9 +5,10 @@ import { paneCarrier } from './workspacePaneSlice.test-helper'
 import {
   createWorkspacePaneSlice,
   normalizeWorkspacePaneState,
-  paneShowsMenu,
   partializeWorkspacePaneState,
 } from './workspacePaneSlice'
+import { AGENT_CARD_REVEAL, takePaneReveal } from '../../components/workspace/pane/paneReveal'
+import { registerPaneSlot } from '../../components/workspace/pane/paneSlots'
 import { test } from 'vitest'
 
 test('workspacePaneSlice', async () => {
@@ -73,12 +74,20 @@ test('workspacePaneSlice', async () => {
 
   // --- the actions ------------------------------------------------------------
 
-  run('openPaneTab opens the pane, activates the tab, and reuses a singleton', () => {
+  // A slot that measures as on screen, for the tabs that the layout shows.
+  const onScreenSlot = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 200 }),
+  } as unknown as HTMLElement
+
+  run('openPaneTab activates the tab, asks the layout to bring it forward, and reuses a singleton', () => {
     const { slice, pane } = carrierWith()
+    takePaneReveal(WS)
     const files = slice.openPaneTab(WS, { kind: 'files' })
     assert.ok(files)
-    assert.equal(pane().open, true)
+    assert.equal(pane().open, false, 'the agent summary is not shown by opening a tool')
     assert.equal(pane().activeTabId, files)
+    assert.equal(takePaneReveal(WS), files)
     const again = slice.openPaneTab(WS, { kind: 'files' })
     assert.equal(again, files, 'Files opens once')
     assert.equal(pane().tabs.length, 1)
@@ -94,10 +103,12 @@ test('workspacePaneSlice', async () => {
     assert.equal(slice.openPaneTab('missing', { kind: 'files' }), null)
   })
 
-  run('a background open neither activates nor opens the pane', () => {
+  run('a background open neither activates nor comes forward', () => {
     const { slice, pane } = carrierWith({ open: false, activeTabId: null, tabs: [] })
+    takePaneReveal(WS)
     const id = slice.openPaneTab(WS, { kind: 'browser', url: 'http://localhost:3000', activate: false })
     assert.equal(pane().open, false)
+    assert.equal(takePaneReveal(WS), null)
     assert.equal(pane().activeTabId, id, 'the first tab still becomes the remembered active one')
     const second = slice.openPaneTab(WS, { kind: 'browser', activate: false })
     assert.notEqual(pane().activeTabId, second)
@@ -111,49 +122,40 @@ test('workspacePaneSlice', async () => {
     slice.setActivePaneTab(WS, b)
     slice.closePaneTab(WS, b)
     assert.equal(pane().activeTabId, c, 'the right neighbour takes over')
-    assert.equal(pane().open, true, 'a pane with tabs left stays open')
     slice.closePaneTab(WS, c)
     assert.equal(pane().activeTabId, a, 'then the left one')
     slice.closePaneTab(WS, a)
     assert.equal(pane().activeTabId, null)
-    assert.equal(pane().open, true, 'closing the last tab leaves the column open')
-    assert.equal(paneShowsMenu(pane()), true, 'and lands on its menu')
   })
 
-  run('closing the last docked tab lands on the menu; a tab closed in its own window does not', () => {
-    const { slice, pane } = carrierWith({
-      open: true,
-      activeTabId: 'a',
-      tabs: [
-        { id: 'a', kind: 'files' },
-        { id: 'b', kind: 'git', poppedOut: 'popout-1' },
-        { id: 'c', kind: 'library', poppedOut: 'popout-1' },
-      ],
-    })
-    slice.closePaneTab(WS, 'b')
-    assert.equal(pane().open, true, 'a popped-out tab closing leaves the pane open')
-    slice.closePaneTab(WS, 'a')
-    assert.equal(pane().open, true, 'only a popped-out tab is left: the column stays')
-    assert.equal(paneShowsMenu(pane()), true, 'and shows its menu')
-    assert.equal(pane().tabs.length, 1)
+  run('setActivePaneTab asks the layout to bring the tab forward, unless the layout reported it', () => {
+    const { slice, pane } = carrierWith()
+    const a = slice.openPaneTab(WS, { kind: 'files' })!
+    const b = slice.openPaneTab(WS, { kind: 'git' })!
+    takePaneReveal(WS)
+    slice.setActivePaneTab(WS, a)
+    assert.equal(takePaneReveal(WS), a)
+    slice.setActivePaneTab(WS, b, { reveal: false })
+    assert.equal(pane().activeTabId, b)
+    assert.equal(takePaneReveal(WS), null)
   })
 
-  run('togglePaneKind: absent opens, behind brings forward, showing closes (and the pane when empty)', () => {
+  run('togglePaneKind: absent opens, off screen brings forward, on screen closes', () => {
     const { slice, pane } = carrierWith()
     assert.equal(slice.togglePaneKind(WS, 'git'), true)
     const git = pane().activeTabId!
     assert.equal(slice.togglePaneKind(WS, 'files'), true)
     assert.notEqual(pane().activeTabId, git)
-    assert.equal(slice.togglePaneKind(WS, 'git'), true, 'Git was behind Files: brought forward')
+    assert.equal(slice.togglePaneKind(WS, 'git'), true, 'Git was not on screen: brought forward')
     assert.equal(pane().activeTabId, git)
     assert.equal(pane().tabs.length, 2)
-    assert.equal(slice.togglePaneKind(WS, 'git'), false, 'Git was showing: closed')
+    registerPaneSlot(WS, git, onScreenSlot)
+    try {
+      assert.equal(slice.togglePaneKind(WS, 'git'), false, 'Git was on screen: closed')
+    } finally {
+      registerPaneSlot(WS, git, null)
+    }
     assert.equal(pane().tabs.length, 1)
-    assert.equal(pane().open, true)
-    assert.equal(slice.togglePaneKind(WS, 'files'), false)
-    assert.equal(pane().open, false, 'closing the last tab through a toggle closes the pane too')
-    slice.setPaneOpen(WS, true)
-    assert.equal(pane().open, true)
   })
 
   run('updatePaneTab patches a tab and re-normalizes it', () => {
@@ -262,95 +264,19 @@ test('workspacePaneSlice', async () => {
     }
   })
 
-  // --- the menu ---------------------------------------------------------------
+  // --- the agent's summary ---------------------------------------------------
 
-  run('the toggle opens on the menu and keeps the tab that was in front', () => {
+  run('the toggle shows the agent summary and brings it forward, then takes it away', () => {
     const { slice, pane } = carrierWith()
     const files = slice.openPaneTab(WS, { kind: 'files' })!
-    slice.togglePaneMenu(WS)
-    assert.equal(pane().open, false)
-    assert.equal(paneShowsMenu(pane()), false, 'closing it leaves no menu behind')
+    takePaneReveal(WS)
     slice.togglePaneMenu(WS)
     assert.equal(pane().open, true)
-    assert.equal(paneShowsMenu(pane()), true)
-    assert.equal(pane().activeTabId, files, 'the tab in front stands through the menu, for Back to return to')
-  })
-
-  run('a plain open and everything that shows a tab leave the menu', () => {
-    const { slice, pane } = carrierWith()
-    const files = slice.openPaneTab(WS, { kind: 'files' })!
-    const git = slice.openPaneTab(WS, { kind: 'git' })!
-    const shown: Array<() => void> = [
-      () => slice.openPaneTab(WS, { kind: 'browser' }),
-      () => slice.setActivePaneTab(WS, files),
-      () => slice.togglePaneKind(WS, 'git'),
-    ]
-    for (const show of shown) {
-      slice.showPaneMenu(WS)
-      assert.equal(paneShowsMenu(pane()), true)
-      show()
-      assert.equal(paneShowsMenu(pane()), false)
-    }
-    slice.showPaneMenu(WS)
-    slice.setPaneOpen(WS, false)
-    slice.setPaneOpen(WS, true)
-    assert.equal(paneShowsMenu(pane()), false, 'an agent opening the column lands on its tab')
-    assert.equal(
-      pane().tabs.some((tab) => tab.id === git),
-      true,
-    )
-  })
-
-  run('a background open leaves the menu where it is', () => {
-    const { slice, pane } = carrierWith()
-    slice.openPaneTab(WS, { kind: 'files' })
-    slice.showPaneMenu(WS)
-    slice.openPaneTab(WS, { kind: 'browser', activate: false })
-    assert.equal(paneShowsMenu(pane()), true)
-  })
-
-  run('with the menu up, a kind in front is brought forward rather than closed', () => {
-    const { slice, pane } = carrierWith()
-    const git = slice.openPaneTab(WS, { kind: 'git' })!
-    slice.showPaneMenu(WS)
-    assert.equal(slice.togglePaneKind(WS, 'git'), true)
-    assert.deepEqual(
-      pane().tabs.map((tab) => tab.id),
-      [git],
-    )
-    assert.equal(paneShowsMenu(pane()), false)
-  })
-
-  run('the toggle docks a floating tab onto its own tab rather than the menu', () => {
-    const { slice, pane } = carrierWith()
-    const page = slice.openPaneTab(WS, { kind: 'browser' })!
-    slice.openPaneTab(WS, { kind: 'files' })
-    slice.setPaneTabFloating(WS, page, true)
-    assert.equal(pane().open, false)
+    assert.equal(takePaneReveal(WS), AGENT_CARD_REVEAL)
     slice.togglePaneMenu(WS)
-    assert.equal(pane().open, true)
-    assert.equal(pane().activeTabId, page)
-    assert.equal(paneShowsMenu(pane()), false)
-    assert.equal(
-      pane().tabs.some((tab) => tab.floating),
-      false,
-    )
-  })
-
-  run('the menu is the sitting, not the record', () => {
-    const record = partializeWorkspacePaneState({
-      open: true,
-      activeTabId: 'a',
-      menu: true,
-      tabs: [{ id: 'a', kind: 'files' }],
-    })
-    assert.equal(record?.menu, undefined)
-    assert.equal(
-      normalizeWorkspacePaneState({ open: true, activeTabId: 'a', menu: true, tabs: [{ id: 'a', kind: 'files' }] })
-        ?.menu,
-      true,
-      'every write normalizes, so the normalizer carries it',
-    )
+    assert.equal(pane().open, false)
+    assert.equal(takePaneReveal(WS), null, 'taking it away brings nothing forward')
+    assert.equal(pane().activeTabId, files, 'the tool in front stays the active one')
   })
 
   console.log('workspacePaneSlice tests passed')
