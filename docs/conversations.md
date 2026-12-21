@@ -1504,6 +1504,23 @@ dropdown in New chat offers a paired machine only for a Chat agent. Scheduled
 agents stay on the machine too: the phone neither lists nor runs them. A tab left open on a remote terminal by an earlier build reopens as
 an unavailable panel.
 
+### A paired desktop's files and git
+
+The panes beside a paired desktop's chat (Files, Git, the editor, diffs) work
+there as they do beside an SSH machine's chat (2026-12-21). The window spells
+that desktop's paths `paired://<pairing>/…`, so none of them is read as a path
+on this computer, and asks the desktop's own server for them over the
+connection that the chat already uses. A Windows desktop's
+`C:\code\app` is `paired://<pairing>/C:/code/app` in the window. The same grant
+that reaches the desktop's terminals reaches its files and git: a device that
+holds `machine:operate` is the owner's own, and one without it is refused in
+words. Changes there are pushed (`files.watchPath`, `git.checkoutChanged`), and
+every view reads again when the connection comes back from a drop. A save is
+checked on the desktop against the text the editor last read, so a newer
+version there is never written over without the "changed on disk" question.
+A machine that a paired desktop carries this window to (a `relay:` route) has
+no Files, Git or terminal here.
+
 ## Subagents as full chats
 
 Clicking a subagent opens it as a full chat in the main pane, in the chat's

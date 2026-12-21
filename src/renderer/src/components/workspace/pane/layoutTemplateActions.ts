@@ -44,8 +44,9 @@ import { paneTabLabel } from './paneTabItem'
  * Lays the chat `workspaceId` out on `layout`: a fresh tool of each kind that
  * it names, through the store's own open, with its tab where the layout puts
  * it, and the agent's summary shown when the layout has it. A tool that the
- * chat's machine cannot open beside it is left out (`paneReachOf`): a paired
- * desktop's chat has no Files or Git here. `base` is the layout that the
+ * chat's machine cannot open beside it is left out (`paneReachOf`): a chat on
+ * a machine that a paired desktop carries this window to has no Files, Git or
+ * terminal here. `base` is the layout that the
  * chat's tabs are in, when it is not the view's own (a view that arrived
  * empty, seeded with the chat's agents).
  *

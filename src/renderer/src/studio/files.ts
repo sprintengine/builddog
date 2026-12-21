@@ -13,16 +13,17 @@ import {
   type StudioPathStat,
   type WorkspaceFolderCheckResult,
 } from '../../../../packages/studio-protocol/src/public'
-import { isMachinePath } from '../../../shared/machine-paths'
+import { isMachinePath, plainPathOf } from '../../../shared/machine-paths'
 import { followWindowStudioPush } from './windowStudioPush'
-import { askStudioOfPaths } from './paneStudio'
+import { askStudioOfPaths, followMachinePush } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
 // The window's way to the files on its Studio's machine: the Studio protocol's
 // `files.*` methods by path and the `files.watchPath` stream, over the
 // window's own connection, as every other client reaches them. A path on an
-// SSH machine is asked of that machine's own Studio (`paneStudio.ts`). The Files
+// SSH machine or a paired desktop is asked of that machine's own Studio
+// (`paneStudio.ts`), and its changes are heard from there. The Files
 // pane, the editor, the diff view, the previews, the palette, the aux windows
 // and a new project's checks call these. The members keep the names the
 // window has always called them by, so a caller changes only where it
@@ -56,12 +57,14 @@ export type FilesApi = {
    * person made in an editor: the Studio that holds the file runs its
    * extensions' `editor.save.before` hooks, and the
    * answer's `text` is what was written when a hook changed it. A hook's
-   * refusal rejects with code `refused_by_extension`.
+   * refusal rejects with code `refused_by_extension`. `ifTextHash` writes only
+   * over the file as last read (`textHash` of that text): one changed since,
+   * or gone, is left as it is, and the write rejects with code `conflict`.
    */
   writefile(
     path: string,
     content: string,
-    options?: { roots?: readonly string[]; save?: StudioEditorSave },
+    options?: { roots?: readonly string[]; save?: StudioEditorSave; ifTextHash?: string },
   ): Promise<{ text?: string }>
   saveDroppedImage(input: { mediaType: string; dataBase64: string }): Promise<string>
   createFile(parentDir: string, name: string): Promise<string>
@@ -142,6 +145,7 @@ export const filesApi: FilesApi = {
       text,
       ...(options.roots === undefined ? {} : { roots: [...options.roots] }),
       ...(options.save ? { save: options.save } : {}),
+      ...(options.ifTextHash === undefined ? {} : { ifTextHash: options.ifTextHash }),
     })
     return written.text === undefined ? {} : { text: written.text }
   },
@@ -176,13 +180,40 @@ export const filesApi: FilesApi = {
     await call('files.trash', { commandId: randomId(), path })
   },
   watchPath: async (path, cb, options = {}) => {
-    // A folder on an SSH machine is not watched: its views refresh by asking again.
-    if (isMachinePath(path) || !(await call('files.exists', { path })).exists)
+    const params = { path, ...(options.includeIgnored === true ? { includeIgnored: true } : {}) }
+    // A folder on another machine is watched there, by its own Studio. A
+    // folder that is not there is refused by that Studio, and its views go on
+    // without a watch, as they do here.
+    if (isMachinePath(path)) {
+      // A Windows desktop names what changed with its own separator: the
+      // window's paths for it use forward slashes.
+      const windows = plainPathOf(path).includes('\\')
+      const stop = followMachinePush({
+        path,
+        topic: 'files.watchPath',
+        params,
+        capability: STUDIO_FILE_SYSTEM_CAPABILITY,
+        onPayload: (event) =>
+          cb(
+            windows
+              ? {
+                  ...event,
+                  path: event.path?.replace(/\\/gu, '/') ?? null,
+                  ...(event.paths ? { paths: event.paths.map((changed) => changed.replace(/\\/gu, '/')) } : {}),
+                }
+              : event,
+          ),
+        // Back up, the watcher is told to read everything again, as below.
+        onReopen: () => cb({ eventType: 'rename', path: null, paths: [], overflow: true }),
+      })
+      return async () => stop()
+    }
+    if (!(await call('files.exists', { path })).exists)
       // not-copy: every caller of watchPath catches this and carries on without a watch, showing nothing.
       throw new Error(`Cannot watch missing path: ${path}`)
     const stop = followWindowStudioPush({
       topic: 'files.watchPath',
-      params: { path, ...(options.includeIgnored === true ? { includeIgnored: true } : {}) },
+      params,
       capability: STUDIO_FILE_SYSTEM_CAPABILITY,
       onPayload: cb,
     })

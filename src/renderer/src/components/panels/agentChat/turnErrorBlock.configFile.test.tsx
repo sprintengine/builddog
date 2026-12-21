@@ -84,8 +84,14 @@ test('an SSH machine’s config failure opens that machine’s file, by its addr
   expect(opened.map((input) => input.path)).toEqual(['ssh://build-box/home/dev/.codex/config.toml'])
 })
 
-test('a paired desktop’s config failure offers nothing to open, so no local path is opened', () => {
-  expect(draw('tailnet:c1')).toBeUndefined()
+test('a paired desktop’s config failure opens that desktop’s file, by its address there', () => {
+  const button = draw('tailnet:c1')
+  act(() => button!.click())
+  expect(opened.map((input) => input.path)).toEqual(['paired://c1/home/dev/.codex/config.toml'])
+})
+
+test('a chat on a machine that a paired desktop carries this window to offers nothing to open', () => {
+  expect(draw('relay:c1.env-desk-b-00000000000001')).toBeUndefined()
   expect(host.textContent).toContain('/home/dev/.codex/config.toml')
   expect(opened).toEqual([])
 })

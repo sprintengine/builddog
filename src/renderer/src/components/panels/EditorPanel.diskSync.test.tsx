@@ -57,6 +57,7 @@ const watchers: Array<{ path: string; cb: (event: FileWatchEvent) => void; stopp
 )
 
 const { default: EditorPanel } = await import('./EditorPanel')
+const { textHash } = await import('../../../../shared/text-hash')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
 const { chatViewOfWorkspace } = await import('../../store/windowChatViews')
@@ -259,8 +260,8 @@ test('closing the tab closes the folder watch', async () => {
 test('a save over a version on disk the tab never showed asks first', async () => {
   const { workspaceId, editor } = await mountEditor('v1\n')
   await act(async () => editor.type('v1 mine\n'))
-  // Changed on disk with no watch event to say so — as in an SSH machine's
-  // folder, which main does not watch.
+  // Changed on disk with no watch event to say so yet. The write is refused
+  // where the file is, and only then is the file read to ask.
   disk.set(FILE, 'v2 agent\n')
   const save = editor.commands.find((command) => command.keybinding === (fake.CTRL_CMD | fake.KEY_S))
   assert.ok(save)
@@ -284,5 +285,26 @@ test('a save over a version on disk the tab never showed asks first', async () =
   await act(async () => button('Overwrite').click())
   await settle()
   assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }], 'confirmed: written on purpose')
+  assert.equal(isDirty(workspaceId), false)
+})
+
+test('a save is one write, conditional on the file as the tab last read it', async () => {
+  const { workspaceId, editor } = await mountEditor('v1\n')
+  await act(async () => editor.type('v1 mine\n'))
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  const writefile = api.writefile as (...args: unknown[]) => Promise<unknown>
+  const conditions: unknown[] = []
+  api.writefile = async (...args: unknown[]) => {
+    conditions.push((args[2] as { ifTextHash?: string } | undefined)?.ifTextHash)
+    return writefile(...args)
+  }
+  try {
+    await pressSave(editor)
+  } finally {
+    api.writefile = writefile
+  }
+  // The Studio that holds the file checks it there: nothing is read here first to compare.
+  assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
+  assert.deepEqual(conditions, [textHash('v1\n')])
   assert.equal(isDirty(workspaceId), false)
 })

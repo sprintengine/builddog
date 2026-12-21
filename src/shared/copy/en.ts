@@ -4628,6 +4628,7 @@ export const en = {
         isOpenedThroughItsCommand: (app: unknown) =>
           `${app} is opened through its command-line shim here, which cannot be given a folder path containing & | < > ^ % ! or ". Open the folder from ${app} instead.`,
         thatSSHMachineIsNot: 'That SSH machine is not saved on this computer.',
+        thatFolderIsOnAnother: 'That folder is on another computer. Open it from BuildDog there.',
         cannotOpenAFolderOn: (app: unknown) => `${app} cannot open a folder on an SSH machine.`,
         exitedWithCode: (command: unknown, code: unknown) => `${command} exited with code ${code}.`,
         theFileManager: 'the file manager',
@@ -14282,6 +14283,9 @@ export const en = {
       thatNamesFilesOnTwo:
         'That names files on two machines, or a machine path BuildDog cannot read: BuildDog asks one machine at a time.',
       theSSHMachine: 'The SSH machine',
+      thePairedComputer: 'The paired computer',
+      thisPairingDoesNotReach: (name: unknown) =>
+        `This computer's pairing with ${name} does not reach its files. On ${name}, give this computer “Operate this machine” to open them here.`,
     },
     // src/renderer/src/studio/tailnet.ts
     tailnet: {
@@ -15536,7 +15540,8 @@ export const en = {
       // src/server/rpc/studio-file-system.ts
       studioFileSystem: {
         thisBuildDogDoesNotServe: 'This BuildDog does not serve files.watchPath.',
-        thatPathIsOnAn: 'That path is on an SSH machine: its own BuildDog answers for it.',
+        thatPathIsOnAn: 'That path is on another machine: its own BuildDog answers for it.',
+        thatFileChangedSinceIt: 'That file changed since it was read, so it was not written over.',
         aWorkspacesOwnFolderIs: 'A workspace’s own folder is not renamed, moved or removed from here.',
         thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatPathIsNotIn: 'That path is not in a folder BuildDog knows.',
@@ -19920,6 +19925,7 @@ export const en = {
         `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
+      thatFolderIsOnAPairedComputer: 'That folder is on a paired computer. Pick that computer in New chat.',
       thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,

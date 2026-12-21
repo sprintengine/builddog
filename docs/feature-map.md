@@ -493,7 +493,9 @@ Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-w
 **Paired machines and devices over the tailnet**: `src/main/automation/tailnet/` (gateway server, devices,
 mesh), the window's side in `src/renderer/src/components/remote/` and
 `src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx`; a paired desktop's chats through
-`src/renderer/src/components/panels/agentChat/pairedChat.ts`. What the window keeps of other machines while they are
+`src/renderer/src/components/panels/agentChat/pairedChat.ts`. What opens beside such a chat (its Files, Git, editor and
+terminals, each asked of that desktop's own server) is `paneReachOf` in
+`src/renderer/src/components/panels/agentChat/paneChat.ts`. What the window keeps of other machines while they are
 away: each machine's last-known chat list in `src/renderer/src/studio/environmentChatsCache.ts`, and each chat's
 last-known conversation, drawn read only while its machine is not connected, in
 `src/renderer/src/studio/environmentChatSnapshots.ts` (tests beside each). Doc: `docs/conversations.md` ("Remote
@@ -749,10 +751,18 @@ Doc: `docs/design/studio-server.md`, `docs/compatibility.md`. Tests: `src/seams/
 
 **Files by path** (Files pane, editor, palette): `src/server/files/studio-file-system.ts`,
 `src/server/rpc/studio-file-system.ts`, the window's client `src/renderer/src/studio/files.ts`.
-Wire: `files.*` (`packages/studio-protocol/src/file-system.ts`).
+Wire: `files.*` (`packages/studio-protocol/src/file-system.ts`). A folder on another machine is spelled by that
+machine here (`ssh://<id>/…`, a WSL share, a paired desktop's `paired://<pairing>/…`, in
+`src/shared/machine-paths.ts` and `src/shared/machine-spelling.ts`), and its files, git and change streams are asked
+of that machine's own server over the connection its chats use (`src/renderer/src/studio/paneStudio.ts`,
+`followMachinePush`). A save is conditional on the text the editor last read (`ifTextHash`, the hash in
+`src/shared/text-hash.ts`), checked by the server that holds the file. Tests:
+`src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
+`src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
-`src/renderer/src/components/panels/GitPanel.tsx`. Doc: `docs/design/agent-changes.md`.
+`src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
+another machine is followed on its own server). Doc: `docs/design/agent-changes.md`.
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
@@ -897,7 +907,7 @@ chat's machine lists that layout beside the chat on `workspaces.list` until the 
 before the view is drawn (`startLayingOutNewChatViews` in `layoutTemplateActions.ts`, started from
 `src/renderer/src/main.tsx`). The mark is the view's `layoutEditedAt` of 0, which the first layout clears, so it
 applies once. A chat without `openLayout` is left as it is. A tool that the chat's machine cannot open here is left
-out: a paired desktop's chat gets no Files or Git. A schedule keeps the template's id and layout as its
+out: a chat on a machine that a paired desktop carries this window to gets no Files, Git or terminal. A schedule keeps the template's id and layout as its
 `layoutTemplate` (`packages/studio-protocol/src/schedules.ts`), and `src/main/scheduled-agents/runner.ts` passes the
 layout to each run's chat. New chat offers the picker while it schedules too. In a schedule's editor the picker shows
 and sets that schedule's own template, through `LayoutTemplateChoiceContext`, and leaves New chat's pick alone. The

@@ -136,10 +136,10 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
 
   // What opens beside the chat is read off its address (`paneReachOf`). An SSH
-  // machine's or a WSL distribution's chat has its Files and Git asked of that
-  // machine; a WSL chat's terminals are this computer's `wsl.exe`. A paired
-  // desktop's files are its own, and its terminals open on it, through its own
-  // server. Another machine's chat's
+  // machine's, a WSL distribution's or a paired desktop's chat has its Files
+  // and Git asked of that machine; a WSL chat's terminals are this computer's
+  // `wsl.exe`, and a paired desktop's open on it, through its own server.
+  // Another machine's chat's
   // changes come from that machine, where it reads them for this window
   // (`conversation-changes`), over the chat's route; an older one keeps the
   // row as its count.

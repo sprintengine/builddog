@@ -341,7 +341,7 @@ test('Conversation only, and a chat whose layout is drawn already, are left as t
   assert.deepEqual(view.layoutModel, NEW_CHAT)
 })
 
-test("a paired desktop's new chat is laid out as its view arrives, without the Files it has no reach to here", async () => {
+test("a paired desktop's new chat is laid out as its view arrives, its Files asked of that desktop", async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({ ...windowViewsOf([] as SeedRecord[]) })
   const stop = startLayingOutNewChatViews()
@@ -375,10 +375,10 @@ test("a paired desktop's new chat is laid out as its view arrives, without the F
       })),
     }))
     const view = useWorkspaceStore.getState().chatViews.find((each) => each.key === key)!
-    // A paired desktop's Files are its own, so the template's Files is left out; its browser and its shell open.
+    // A paired desktop's Files, browser and shell all open: its Files and its shell are asked of that desktop.
     assert.deepEqual(
       view.paneState?.tabs.map((tab) => tab.kind),
-      ['browser', 'terminal'],
+      ['files', 'browser', 'terminal'],
     )
     assert.notEqual(view.layoutEditedAt, 0, 'the layout it wrote says it is laid out')
     const model = Model.fromJson(view.layoutModel)
@@ -388,9 +388,14 @@ test("a paired desktop's new chat is laid out as its view arrives, without the F
     })
     assert.ok(chat, "the chat's own tab is in the layout")
     const chats = (chat as TabNode).getParent() as TabSetNode
-    const browser = stripOf(model, paneTabNodeId(view.paneState!.tabs[0]!.id))
-    assert.deepEqual((chats.getParent() as RowNode).getChildren(), [chats, browser], 'the browser beside the chat')
-    assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(view.paneState!.tabs[1]!.id))), 'bottom')
+    const files = stripOf(model, paneTabNodeId(view.paneState!.tabs[0]!.id))
+    const browser = stripOf(model, paneTabNodeId(view.paneState!.tabs[1]!.id))
+    assert.deepEqual(
+      (chats.getParent() as RowNode).getChildren(),
+      [files, chats, browser],
+      'Files, the chat, the browser',
+    )
+    assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(view.paneState!.tabs[2]!.id))), 'bottom')
     // A second arrival of the same view changes nothing: it is laid out once.
     const laidOut = view.layoutModel
     useWorkspaceStore.setState((state) => ({ chatViews: [...state.chatViews] }))

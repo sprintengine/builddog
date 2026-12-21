@@ -11,7 +11,7 @@
 // AgentChatView.test.ts so the streaming/approval/interrupt/failure states have
 // node-level coverage without rendering.
 
-import { parseMachinePath } from '../../../../shared/machine-paths'
+import { paneSpellingOf } from '../../../../shared/machine-spelling'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
@@ -4647,12 +4647,13 @@ function ConversationChatBodyAt({
     const selectionEnd = field?.selectionEnd ?? selectionStart
     const before = draft.slice(0, selectionStart)
     const lead = before.length > 0 && !/\s$/.test(before) ? ' ' : ''
-    // A file from this chat's own SSH machine is typed as that machine spells
-    // it: the agent runs there and cannot read this computer's `ssh://` form.
-    const spelled = paths.map((path) => {
-      const onMachine = machineId ? parseMachinePath(path) : null
-      return onMachine && onMachine.id === machineId ? onMachine.path : path
-    })
+    // A file from this chat's own SSH machine or paired desktop is typed as
+    // that machine spells it: the agent runs there and cannot read this
+    // computer's `ssh://` or `paired://` form.
+    const chatSpelling = environment.route ? paneSpellingOf(environment.route) : null
+    const spelled = paths.map((path) =>
+      chatSpelling && !chatSpelling.guesses ? (chatSpelling.toMachine(path) ?? path) : path,
+    )
     replaceComposerSelection({ selectionStart, selectionEnd }, `${lead}${spelled.map(quotePromptPath).join(' ')} `)
   }
 

@@ -359,11 +359,13 @@ function createFileTreeModel(rootPath: string, api: FileTreeModelApi): Holder {
     const done = (async () => {
       if (!isPathOrChild(filePath, rootPath) || filePath === rootPath) return null
       const ancestors = parentDirectoriesForPath(rootPath, filePath)
-      await ensureLoaded(rootPath)
-      for (const directory of ancestors) {
-        if (cancelled || disposed) return null
-        await ensureLoaded(directory)
-      }
+      // Every folder on the way is listed at once rather than one level at a
+      // time: on another machine each listing is a round trip, so a file five
+      // folders down costs one wait, not five. A reveal cancelled as it starts
+      // (the next tab flicked to) reads nothing.
+      await Promise.resolve()
+      if (cancelled || disposed) return null
+      await Promise.all([rootPath, ...ancestors].map((directory) => ensureLoaded(directory)))
       if (cancelled || disposed) return null
       // A folder on the way that was dropped while the reveal ran (deleted,
       // renamed) is not listed: say so, rather than expand to nothing.

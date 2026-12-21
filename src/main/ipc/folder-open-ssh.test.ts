@@ -61,3 +61,12 @@ test('the Remote - SSH link carries an alias or user@host, and refuses a port', 
   assert.equal(sshRemoteFolderUrl('vscode', 'build-box', 'srv/app').ok, false)
   assert.equal(sshRemoteFolderUrl('cursor', 'build-box', '/srv/app').ok, false)
 })
+
+test("a paired desktop's folder is refused in words, and nothing here is opened or read", async () => {
+  const h = harness({ m1: 'build-box' })
+  const result = await h.open('vscode', 'paired://tnc_abc/Users/dev/app')
+  assert.equal(result.ok, false)
+  assert.equal(result.ok === false && result.reason, 'path_unavailable')
+  assert.deepEqual(h.opened, [])
+  assert.deepEqual(h.touched, [])
+})
