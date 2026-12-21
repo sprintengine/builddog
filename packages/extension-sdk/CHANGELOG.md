@@ -2,6 +2,17 @@
 
 ## 0.15.0
 
+### The layout that a scheduled agent's runs open with
+
+- `ScheduledAgent` and `ScheduledAgentDraft` have an optional
+  `layoutTemplate`: the layout template that each run's chat opens with,
+  which the person picks in the app. It is `{ id, layout }`, where `layout` is
+  a `ChatLayoutRow` of strips and their tools. Absent or null, the chat opens
+  on its conversation alone. An `update` whose draft leaves it out keeps the
+  one that the scheduled agent has. The new types are `ChatLayoutRow`,
+  `ChatLayoutStrip`, `ChatLayoutTool`, `ChatLayoutDock` and
+  `ScheduledAgentLayoutTemplate`.
+
 ### One frame door across machines
 
 - A frame door (`"ui": "html"`) with `"sidebar": true` may say
