@@ -859,22 +859,35 @@ templates that ship with the app (Conversation only, Files on the left, Files an
 terminal) and the reading and writing of a layout are in
 `src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each
 kind through `openPaneTab` and writes the layout, is
-`src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`, and the setting's normaliser is
-`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one from its
-"+" menu (`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`), where "+" ▸ Layout slides to a
-page of the templates (`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx`). New chat
-starts on the last pick (`lastLayoutTemplateId`). While that is Conversation only, the context strip shows nothing.
-Once another template is picked, a glyph on the strip names it on hover and opens the same list. A saved template's
-row offers Rename and Delete on a right click, from either door. The template is
-applied before the chat's layout is first drawn: as a chat of this computer's is made, in `createSoloChatWorkspace` in
-`src/renderer/src/components/workspace/WorkspaceManager.tsx`, and for a chat that a paired desktop, another machine, a
-fresh container or a WSL distribution starts, as its view arrives here (`applyLayoutTemplateOnArrival`, called from
-`src/renderer/src/components/workspace/manager/environmentNewChat.ts`). A tool that the chat's machine cannot open
-here is left out: a paired desktop's chat gets no Files or Git. A scheduled agent gets no Layout row and no glyph.
+`src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`. The layout's form as it travels between
+machines, and its reader, are `parseStudioChatLayout` in `packages/studio-protocol/src/chat-layout.ts`, which the
+setting's normaliser (`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`) also uses. New
+chat's door picks one from its "+" menu (`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`),
+where "+" ▸ Layout slides to a page of the templates
+(`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx`). New chat starts on the last pick
+(`lastLayoutTemplateId`). While that is Conversation only, the context strip shows nothing. Once another template is
+picked, a glyph on the strip names it on hover and opens the same list. A saved template's row offers Rename and
+Delete on a right click, from either door. A chat of this computer's is laid out as it is made, in
+`createSoloChatWorkspace` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`. Any other chat that is
+started on a template keeps the template's layout itself, as its record's `openLayout`: a chat that another machine,
+a fresh container or a WSL distribution starts (`conversation.create`'s `openLayout`), and each run of a schedule. The
+chat's machine lists that layout beside the chat on `workspaces.list` until the chat is settled
+(`src/server/workspaces/studio-workspace-list.ts`). A window lays a chat out on it when it first makes the chat's view,
+before the view is drawn (`startLayingOutNewChatViews` in `layoutTemplateActions.ts`, started from
+`src/renderer/src/main.tsx`). The mark is the view's `layoutEditedAt` of 0, which the first layout clears, so it
+applies once. A chat without `openLayout` is left as it is. A tool that the chat's machine cannot open here is left
+out: a paired desktop's chat gets no Files or Git. A schedule keeps the template's id and layout as its
+`layoutTemplate` (`packages/studio-protocol/src/schedules.ts`), and `src/main/scheduled-agents/runner.ts` passes the
+layout to each run's chat. New chat offers the picker while it schedules too. In a schedule's editor the picker shows
+and sets that schedule's own template, through `LayoutTemplateChoiceContext`, and leaves New chat's pick alone. The
+phone draws no layouts.
 Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/renderer/src/store/slices/settingsSlice.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
-`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`.
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
+`packages/studio-protocol/test/chat-layout.test.ts`,
+`src/main/automation/tailnet/tailnet-studio-schedules.test.ts` and
+`src/main/scheduled-agents/scheduled-agent-runs.test.ts`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
