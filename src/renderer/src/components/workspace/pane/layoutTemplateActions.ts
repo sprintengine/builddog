@@ -10,7 +10,7 @@ import {
 import { getCurrentWorkspaceWindowIdForSlice } from '../../../store/slices/workspacesSlice'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { listedAgentsOfChat, listedOpenLayoutOfChat } from '../otherMachines/listedChatAgents'
-import { normalizeLayoutTemplateName } from '../../../store/slices/settingsSlice'
+import { normalizeLayoutTemplateName } from '../../../../../shared/layout-templates'
 import { showToast } from '../../../store/toastStore'
 import { saveOpenEditorFile, type EditorFileSave } from '../../../utils/editorFileSave'
 import { leaveExtensionEditor } from '../../../modules/extension-editors'

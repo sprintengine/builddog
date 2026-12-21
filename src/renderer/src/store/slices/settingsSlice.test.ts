@@ -1479,7 +1479,6 @@ test('saved layout templates keep only the well-formed ones, and what is wrong i
       },
     ]),
     [
-      { id: 'abc123', name: 'Mine', layout: { type: 'row', children: [files, chats] } },
       {
         id: 'inside',
         name: 'Inside',
@@ -1491,8 +1490,9 @@ test('saved layout templates keep only the well-formed ones, and what is wrong i
           ],
         },
       },
+      { id: 'abc123', name: 'Mine', layout: { type: 'row', children: [files, chats] } },
     ],
-    'an id seen already drops; inside, an unknown tool, a second Files or summary, an empty strip or row, a bad weight, place or front tab drop',
+    'they are in order of their names; an id seen already drops; inside, an unknown tool, a second Files or summary, an empty strip or row, a bad weight, place or front tab drop',
   )
   assert.deepEqual(normalizeLayoutTemplates(undefined), [])
   assert.deepEqual(defaultAppSettings().layoutTemplates, [])
