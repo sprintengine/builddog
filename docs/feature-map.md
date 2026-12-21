@@ -727,9 +727,12 @@ whole events and serves them as `conversation.attention` (`src/server/rpc/studio
 (`src/server/desktop/machine-chat-attention.ts`) and hands each move to the shell on the channel that its own chats
 take, marked with the environment that holds the chat (`machineChat`), which a banner's click opens it by
 (`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). Paired desktops
-raise their own. Tests: `src/server/rpc/studio-chat-attention.test.ts`,
+raise their own. Their "always allow" rules are listed and revoked in Settings ▸ Agents under each machine's name
+(`src/renderer/src/components/settings/ConversationApprovalSettings.tsx`, `approvalRuleServers` in
+`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/server/rpc/studio-chat-attention.test.ts`,
 `src/server/desktop/machine-chat-attention.test.ts`, `src/main/agent-notifications.test.ts`,
-`src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`, and the wsl row's approval in
+`src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
+`src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
 `tests/cross-client/wsl.ts`.
 
 **Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,
