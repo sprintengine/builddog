@@ -66,6 +66,7 @@ import type {
   StudioEnvironmentAccess,
 } from './studio-rpc-types'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
+import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 
@@ -431,6 +432,7 @@ export async function startTestServer(
     chatLifecycle?: StudioChatLifecycleDomain
     agentSync?: AgentSyncService
     machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
+    layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
     sharedPlaces?: SharedPlacesService
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
@@ -499,6 +501,7 @@ export async function startTestServer(
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
     ...(input.agentSync ? { agentSync: input.agentSync } : {}),
     ...(input.machineMarkSync ? { machineMarkSync: input.machineMarkSync } : {}),
+    ...(input.layoutTemplateSync ? { layoutTemplateSync: input.layoutTemplateSync } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),

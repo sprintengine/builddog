@@ -6,6 +6,7 @@ import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
 import type { MachineMarkSync } from '../../server/machine/machine-mark-sync'
+import type { LayoutTemplateSync } from '../../server/settings-sync/layout-template-sync'
 import type { AgentSetupImportService } from '../../server/agent-setup-import/agent-setup-import-service'
 import type { AgentSetupModeService } from '../../server/machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../../server/places/shared-places-service'
@@ -297,6 +298,8 @@ export type StudioRpcServiceOptions = {
   sharedPlaces?: SharedPlacesService
   /** The machine marks kept the same on the owner's desktops (`machine-marks-sync`): a desktop's. */
   machineMarkSync?: MachineMarkSync
+  /** The saved layout templates kept the same on the owner's desktops (`layout-templates-sync`): a desktop's. */
+  layoutTemplateSync?: LayoutTemplateSync
   /** How this Studio is updated (`update.*`); by hand when not given. */
   updates?: StudioUpdates
   /** What the modules beside this Studio say to clients: `extension.events` and `extension.notifications`. */
@@ -614,6 +617,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
       ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
+      ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
       ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
@@ -654,6 +658,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       options.agentSync?.stop()
       options.sharedPlaces?.stop()
       options.machineMarkSync?.stop()
+      options.layoutTemplateSync?.stop()
       await server?.stop()
       await windows?.stop()
     },
