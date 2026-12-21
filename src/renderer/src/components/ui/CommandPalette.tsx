@@ -698,10 +698,11 @@ export default function CommandPalette({
       : []
 
     // Apply a layout template to the chat in front, as View ▸ Layout does.
-    const layoutTemplateCommands: UngroupedCommand[] = activeWorkspace
+    // Any chat in front has a layout, a paired machine's too, which has no record here.
+    const layoutTemplateCommands: UngroupedCommand[] = activeWorkspaceId
       ? layoutTemplatePaletteCommands(savedLayoutTemplates, (templateId) => {
           onClose()
-          void applyLayoutTemplateToChat(activeWorkspace.id, templateId, dialog?.confirm ?? null)
+          void applyLayoutTemplateToChat(activeWorkspaceId, templateId, dialog?.confirm ?? null)
         })
       : []
 
