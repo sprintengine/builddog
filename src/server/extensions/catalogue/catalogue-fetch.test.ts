@@ -2,7 +2,7 @@ import { createServer } from 'node:net'
 
 import { describe, expect, test } from 'vitest'
 
-import { fetchCatalogueJson, unreachable } from './catalogue-fetch'
+import { answerPublicFileRead, fetchCatalogueJson, unreachable, type FetchLike } from './catalogue-fetch'
 
 /** A port on this machine that nothing listens on. */
 async function closedPort(): Promise<number> {
@@ -40,6 +40,11 @@ describe('a catalogue that cannot be reached', () => {
     expect(error.message).toBe('BuildDog could not reach localhost:9: connect ECONNREFUSED ::1:9.')
   })
 
+  test("names the host when Electron's network stack gives only its error name", () => {
+    const error = unreachable('raw.githubusercontent.com', new Error('net::ERR_PROXY_CONNECTION_FAILED'))
+    expect(error.message).toBe('BuildDog could not reach raw.githubusercontent.com: net::ERR_PROXY_CONNECTION_FAILED.')
+  })
+
   test('keeps an error that carries no reason as it is', () => {
     const error = new Error('something else')
     expect(unreachable('example.com', error)).toBe(error)
@@ -52,5 +57,39 @@ describe('the network flags that a started server passes on', () => {
     expect(
       inheritedNetworkFlags(['--inspect', '--use-env-proxy', '--use-system-ca', '--max-old-space-size=99']),
     ).toEqual(['--use-env-proxy', '--use-system-ca'])
+  })
+})
+
+describe("the shell's download of a catalogue file for the server", () => {
+  const request = { url: 'https://example.com/official.json', maxBytes: 64, tooLarge: 'Too large.' }
+
+  test('downloads it with the fetch that it is given, without cookies', async () => {
+    const asked: Array<{ url: string; init: RequestInit }> = []
+    const fetchFile: FetchLike = async (url, init) => {
+      asked.push({ url, init })
+      return new Response('{"extensions":[]}')
+    }
+    const bytes = await answerPublicFileRead(request, fetchFile)
+    expect(new TextDecoder().decode(bytes)).toBe('{"extensions":[]}')
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.url).toBe(request.url)
+    expect(asked[0]!.init.credentials).toBe('omit')
+  })
+
+  test('raises the error that the server named when the file is larger than the limit', async () => {
+    const fetchFile: FetchLike = async () => new Response('x'.repeat(65))
+    await expect(answerPublicFileRead(request, fetchFile)).rejects.toThrow('Too large.')
+  })
+
+  test('refuses anything but HTTPS, so the server cannot read files of this machine through it', async () => {
+    const fetchFile: FetchLike = async () => new Response('{}')
+    for (const url of ['file:///etc/passwd', 'http://127.0.0.1:9/official.json', 'not a url'])
+      await expect(answerPublicFileRead({ ...request, url }, fetchFile)).rejects.toThrow(/https:\/\//)
+  })
+
+  test('refuses a request that is missing a part or asks for more than a catalogue may hold', async () => {
+    const fetchFile: FetchLike = async () => new Response('{}')
+    await expect(answerPublicFileRead({ url: request.url }, fetchFile)).rejects.toThrow()
+    await expect(answerPublicFileRead({ ...request, maxBytes: 1024 * 1024 * 1024 }, fetchFile)).rejects.toThrow()
   })
 })
