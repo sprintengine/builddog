@@ -826,6 +826,12 @@ export function usePhoneConversation(
             .map((item) => handingSend(item.commandId, item.command)),
         );
       }
+      // A cursor is worth only the events that it was read with. One held
+      // with none resumes past the whole chat: the desktop sends nothing
+      // before it, and a long chat drew as empty, with "Send a message to
+      // continue this conversation". With nothing held, the chat is read
+      // from its start.
+      if (eventsRef.current.length === 0) cursorRef.current = { lastSeq: 0 };
       current = api.open(
         cacheKey,
         cursorRef.current.lastSeq,

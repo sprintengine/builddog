@@ -507,6 +507,17 @@ test("the fence's generation and cursor are cached and a reopened conversation r
   assert.ok(view.rows.length > 0, "cached events render before the desktop answers");
   h.unmount();
 });
+test("a cursor cached with no events is not resumed from, so a long chat is read whole and not drawn empty", async () => {
+  const h = fixture();
+  // The disk holds the place the chat had reached and none of its events.
+  await h.store.update("a", () => ({ lastSeq: 3188, generation: "gen-1", events: [], pending: [] }));
+  h.render();
+  await settle();
+  const opened = h.connections.at(-1);
+  assert.equal(opened.seq, 0, "the chat is asked for from its start");
+  assert.equal(opened.options.generation, undefined, "with no generation to resume in");
+  h.unmount();
+});
 test("a reset from a new log generation drops the cached transcript and cursor", async () => {
   const h = fixture();
   h.render();
