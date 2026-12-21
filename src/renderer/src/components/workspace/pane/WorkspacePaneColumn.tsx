@@ -1,10 +1,8 @@
 import React, { useEffect } from 'react'
 
-import { useNarrowViewport } from '../../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
-import { WorkspaceAsideColumn } from '../workspaceAsideColumn'
 import WorkspacePane from './WorkspacePane'
 import { openUrlInPane, rewriteUnroutableHost } from './browser/openInPane'
 import { agentBrowserTracker, shouldFloatAgentOpen } from './browser/agentBrowserFloat'
@@ -12,15 +10,15 @@ import { useAgentBrowserAutoFloat } from './browser/useAgentBrowserAutoFloat'
 import { hiddenBrowserLayerStyle } from './WorkspacePaneBody'
 import { useRecordingWorkspaceIds } from './browser/recordingTabs'
 import { revealPoppedOutTab, usePanePopOutHost } from './popout/panePopOutHost'
-import { copy } from '../../../../../shared/copy'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
+import { isPaneTabOnScreen } from './paneSlots'
 
-// The pane column (browser-pane epic): the full-height column on the shell
-// row's right edge, beside the band, that hosts every retained
-// workspace's pane. One is visible — the active workspace's — and the others
-// stay mounted invisibly, the same retention the workspace layers use, so a
-// pane terminal (later a browser page) survives a workspace switch. Width is
-// app-level; open/closed is the active workspace's own flag.
+// The host of every retained workspace's pane: the bodies of its tool tabs,
+// each drawn over its tab's slot in the chat's layout (paneSlots.ts). It is a
+// see-through layer over the whole window that takes no pointer itself. One
+// workspace's pane is on screen, the active one's, and the others stay mounted
+// and parked, the same retention the workspace layers use, so a terminal or a
+// browser page survives a workspace switch.
 
 type WorkspacePaneColumnProps = {
   activeWorkspaceId: WorkspaceId | null
@@ -33,9 +31,8 @@ type WorkspacePaneColumnProps = {
   // known.
   windowWorkspaceIds: ReadonlySet<WorkspaceId> | null
   // The New chat door, or a page such as Settings, is over the chats: neither
-  // shows the active chat, so the column shows no pane and collapses as if
-  // the active one were closed. Every pane stays mounted, so closing the door
-  // or the page shows the active one as it was.
+  // shows the active chat, so no pane is on screen. Every pane stays mounted,
+  // so closing the door or the page shows the active one as it was.
   suppressed?: boolean
 }
 
@@ -97,22 +94,9 @@ export function WorkspacePaneColumn({
   // The owner side of every pane, or tab, this window pops out: one per window,
   // so it rides the column rather than each workspace's pane.
   usePanePopOutHost(windowWorkspaceIds)
-  // An agent taking a page in a closed pane brings the page up as the floating
-  // player; so does closing the pane on one it is still driving.
+  // An agent taking a page that is not on screen brings the page up as the
+  // floating player.
   useAgentBrowserAutoFloat(activeWorkspaceId, suppressed)
-  const width = useWorkspaceStore((s) => s.workspacePaneWidth)
-  const setWidth = useWorkspaceStore((s) => s.setWorkspacePaneWidth)
-  const maximised = useWorkspaceStore((s) => s.workspacePaneMaximised)
-  // Too narrow for two columns, the panel floats over the chat.
-  const narrow = useNarrowViewport()
-  const activeOpen =
-    useWorkspaceStore((s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.open ?? false) && !suppressed
-  // A floating player paints outside the column, so a collapsed column must
-  // stay interactive for it (WorkspaceAsideColumn.keepInteractive); the pane
-  // marks its own clipped chrome inert instead.
-  const activeFloating = useWorkspaceStore(
-    (s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.tabs.some((tab) => tab.floating) ?? false,
-  )
   // Ids with something to keep alive: a workspace with no tabs has nothing to
   // retain and mounts only while it is the active one.
   const mountedIds = useWorkspaceStore((s) =>
@@ -129,9 +113,9 @@ export function WorkspacePaneColumn({
   // out of it, so no orphan tabs appear in a second window; with no window
   // showing it, the tool reports that honestly.
   //
-  // With the pane closed the page comes up as the floating player instead
-  // (Settings → Agents, on by default): the person sees the agent work without
-  // the pane taking the chat's width. An open pane keeps the old answer.
+  // With no browser on screen the page comes up as the floating player instead
+  // (Settings → Agents, on by default), so the layout does not change under the
+  // person. With a browser on screen, the page opens in a tab there.
   useEffect(
     () =>
       window.api.onBrowserOpenRequest(({ workspaceId, url, tabId }) => {
@@ -146,7 +130,10 @@ export function WorkspacePaneColumn({
         // Out in a window of its own: that window brings it forward, and the
         // pane stays as it is rather than opening on a placeholder.
         if (tabId && revealPoppedOutTab(workspaceId, tabId)) return
-        if (shouldFloatAgentOpen(pane, store.appSettings.browserAutoFloatAgentPreview)) {
+        const browserOnScreen = pane?.tabs.some(
+          (tab) => tab.kind === 'browser' && isPaneTabOnScreen(workspaceId, tab.id),
+        )
+        if (shouldFloatAgentOpen(browserOnScreen ?? false, store.appSettings.browserAutoFloatAgentPreview)) {
           floatAgentOpen(workspaceId, { url, tabId, floatingTabId })
           return
         }
@@ -162,7 +149,6 @@ export function WorkspacePaneColumn({
           if (browser) store.setActivePaneTab(workspaceId, browser.id)
           else store.openPaneTab(workspaceId, { kind: 'browser' })
         }
-        store.setPaneOpen(workspaceId, true)
       }),
     [activeWorkspaceId],
   )
@@ -180,7 +166,7 @@ export function WorkspacePaneColumn({
   )
 
   // tour.create from an agent: dock the Diff tab with the tour offered on it,
-  // WITHOUT selecting it or opening the pane — an agent finishing its tour must
+  // WITHOUT bringing it forward — an agent finishing its tour must
   // not move the owner's view. The tab's "tour ready" mark and the one
   // attention event main raises are the whole announcement; the answer tells
   // the tool the tab is there (`revealed: true`). Only the window SHOWING the
@@ -204,23 +190,15 @@ export function WorkspacePaneColumn({
   )
 
   return (
-    <WorkspaceAsideColumn
-      label={copy.workspace.pane.workspacePaneColumn.workspacePane}
-      width={width}
-      onWidthChange={setWidth}
-      collapsed={!activeOpen}
-      // Behind the door a floating player is parked offscreen with the rest of
-      // its pane (below), so nothing outside the column is left to reach.
-      keepInteractive={activeFloating && !suppressed}
-      fill={activeOpen && maximised}
-      overlay={activeOpen && !maximised && narrow}
+    <div
+      aria-hidden={ids.length === 0 || undefined}
+      // Over the whole window, under menus and dialogs, and through to what is
+      // beneath it everywhere but the layers themselves.
+      className="pointer-events-none fixed inset-0 z-[var(--z-sticky)]"
     >
       {ids.map((workspaceId) => {
         // The door hides the active pane the way a workspace switch hides any
-        // other: parked offscreen, its panels told they are out of sight. A
-        // closed column alone clips the docked tabs, but a floating player
-        // paints outside the column and would stay over the door, and the
-        // tab bodies would go on believing they are on screen.
+        // other: parked offscreen, its panels told they are out of sight.
         const active = workspaceId === activeWorkspaceId && !suppressed
         return (
           <div
@@ -230,10 +208,8 @@ export function WorkspacePaneColumn({
             // (WorkspacePaneBody.OFFSCREEN_LAYER_STYLE). One with a tab being
             // recorded waits behind the front pane instead, so the tab keeps
             // painting (WorkspacePaneBody.hiddenBrowserLayerStyle).
-            // No stacking tier: every layer but the active one is offscreen
-            // or under it, so nothing can paint over the front pane.
             className="absolute inset-0"
-            style={active ? { pointerEvents: 'auto' } : hiddenBrowserLayerStyle(recordingWorkspaceIds.has(workspaceId))}
+            style={active ? undefined : hiddenBrowserLayerStyle(recordingWorkspaceIds.has(workspaceId))}
             aria-hidden={!active}
             // Agents still drive this pane's browser tabs: their input goes to
             // each guest over CDP, which `inert` does not touch (verified; see
@@ -244,6 +220,6 @@ export function WorkspacePaneColumn({
           </div>
         )
       })}
-    </WorkspaceAsideColumn>
+    </div>
   )
 }

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 
-// The pane column while the New chat door is up.
+// The host of the panes while the New chat door is up.
 //
-// The door belongs to no workspace yet — the chat it starts lands in a
-// workspace of its own — so the pane of whichever workspace was showing when
-// it opened must not stand beside it. The column collapses as if that pane
-// were closed, and keeps the pane mounted so cancelling the door shows it as
-// it was. The pane itself is stubbed: what is under test is the column.
+// The door belongs to no workspace yet, because the chat it starts lands in a
+// workspace of its own. So the tools of whichever workspace was showing when it
+// opened must not stay drawn over it. Their pane is parked like any hidden one,
+// and stays mounted so that cancelling the door shows it as it was. The pane
+// itself is stubbed: what is under test is the host.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
@@ -82,7 +82,6 @@ async function renderColumn(suppressed: boolean, options: { floating?: boolean }
         },
       } as unknown as Workspace,
     ] as SeedRecord[]),
-    workspacePaneMaximised: false,
   })
   const { WorkspacePaneColumn } = await import('./WorkspacePaneColumn')
   host = dom.window.document.createElement('div')
@@ -101,31 +100,31 @@ async function renderColumn(suppressed: boolean, options: { floating?: boolean }
   return host
 }
 
-function column(container: HTMLElement): HTMLElement {
-  const element = container.querySelector<HTMLElement>('[aria-label="Workspace pane"]')
-  assert.ok(element, 'the column renders')
-  return element
+function paneLayer(container: HTMLElement): HTMLElement {
+  const stub = container.querySelector<HTMLElement>(`[data-pane-stub="${WS}"]`)
+  assert.ok(stub, 'the pane is mounted')
+  return stub
 }
 
-test('an open pane shows beside its workspace', async () => {
-  const container = await renderColumn(false)
-  assert.equal(column(container).getAttribute('aria-hidden'), null, 'the column is shown')
+test("with the door closed, the active workspace's pane is the layer on screen", async () => {
+  const stub = paneLayer(await renderColumn(false))
+  assert.equal(stub.getAttribute('data-active'), 'true')
+  assert.equal(stub.parentElement?.getAttribute('aria-hidden'), 'false')
+  assert.equal(stub.parentElement?.hasAttribute('inert'), false)
 })
 
-test('the New chat door collapses the pane of the workspace behind it, and keeps it mounted', async () => {
-  const container = await renderColumn(true)
-  assert.equal(column(container).getAttribute('aria-hidden'), 'true', 'the column collapses behind the door')
-  assert.equal(column(container).hasAttribute('inert'), true, 'and leaves the tab order')
-  assert.ok(container.querySelector(`[data-pane-stub="${WS}"]`), 'the pane stays mounted for when the door closes')
+test('the New chat door parks the pane of the workspace behind it, and keeps it mounted', async () => {
+  const stub = paneLayer(await renderColumn(true))
+  assert.equal(stub.getAttribute('data-active'), 'false', 'its tools are told they are out of sight')
+  assert.equal(stub.parentElement?.getAttribute('aria-hidden'), 'true')
+  assert.equal(stub.parentElement?.hasAttribute('inert'), true, 'and leave the tab order')
 })
 
 test('behind the door the pane is parked like any hidden one, floating player and all', async () => {
   const container = await renderColumn(true, { floating: true })
-  // A floating player paints outside the column; left as the active layer it
-  // would stay over the door. Parked offscreen with its pane, it does not.
-  assert.equal(column(container).getAttribute('aria-hidden'), 'true', 'the column does not stay interactive for it')
-  const stub = container.querySelector<HTMLElement>(`[data-pane-stub="${WS}"]`)
-  assert.ok(stub, 'the pane stays mounted')
+  // A floating player left as the active layer would stay over the door.
+  // Parked offscreen with its pane, it does not.
+  const stub = paneLayer(container)
   assert.equal(stub.getAttribute('data-active'), 'false', 'its panels are told they are out of sight')
   assert.match(stub.parentElement?.style.transform ?? '', /translateX/, 'and parked offscreen')
   assert.equal(stub.parentElement?.hasAttribute('inert'), true, 'out of the tab order')

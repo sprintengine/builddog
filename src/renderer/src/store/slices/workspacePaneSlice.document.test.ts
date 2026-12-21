@@ -21,11 +21,10 @@ function carrierWith(paneState?: WorkspacePaneState) {
   return { slice, pane: () => carrier.chatViews[0].paneState! }
 }
 
-test('opening a document shows it in the pane, and opening it again focuses the same tab', () => {
+test('opening a document makes it the active tab, and opening it again focuses the same tab', () => {
   const { slice, pane } = carrierWith()
   const first = slice.openPaneTab('ws-doc', { kind: 'document', title: 'Ship the pane', document: { path: PLAN } })
   assert.ok(first)
-  assert.equal(pane().open, true)
   assert.equal(pane().activeTabId, first)
   assert.deepEqual(pane().tabs[0], { id: first, kind: 'document', title: 'Ship the pane', document: { path: PLAN } })
 

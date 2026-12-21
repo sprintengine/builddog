@@ -245,7 +245,13 @@ import { chatsWaitingOnYou, nextWaitingChatId } from './nextWaitingChat'
 import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './newChatStay'
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
-import { paneShowsMenu } from '../../store/slices/workspacePaneSlice'
+import { isPaneTabOnScreen } from './pane/paneSlots'
+import {
+  activateFocusedPaneTabset,
+  closeActiveToolTab,
+  focusedPaneTabId,
+  maximisePaneTabStrip,
+} from './pane/paneDockActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -266,8 +272,8 @@ import {
   setExtensionsSurfaceHost,
   type ExtensionsSurfaceHostPorts,
 } from './globalSurface/extensions/extensionsSurfaceHost'
-import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
-import { FOCUS_AREA_ATTRIBUTE, FOCUS_AREA_COVERED_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
+import { keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
+import { FOCUS_AREA_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
 import { undoNewest, useUndoAvailable } from './sidebar/chatUndo'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
@@ -276,7 +282,7 @@ import { nextThemeInCycle } from '../../../../shared/app-theme'
 import { reopenLastClosedTab } from './manager/reopenClosedTab'
 import { terminateWorkspaceTerminals } from './workspaceTerminalTermination'
 import { clientSupports } from '../../clientCapabilities'
-import { WindowControls, paneStripOwnsCaptionCorner, windowCaptionReserve } from './WindowControls'
+import { WindowControls, windowCaptionReserve } from './WindowControls'
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
 import { useAccountSurfaces } from './AccountSurfaces'
@@ -731,7 +737,6 @@ export default function WorkspaceManager() {
   )
   const isPrimaryWorkspaceWindow = workspaceWindowId === (primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID)
   const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
-  const setPaneOpen = useWorkspaceStore((s) => s.setPaneOpen)
   const togglePaneMenu = useWorkspaceStore((s) => s.togglePaneMenu)
   const showPaneMenu = useWorkspaceStore((s) => s.showPaneMenu)
   const togglePaneKind = useWorkspaceStore((s) => s.togglePaneKind)
@@ -812,22 +817,6 @@ export default function WorkspaceManager() {
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
-  // Whether the workspace pane column stands at the window's right edge. On
-  // win/linux the floating caption buttons sit over whichever top strip owns
-  // that corner, and that strip leaves them room (WindowCaptionReserve): the
-  // pane's own strip while it is open, the band otherwise.
-  // `paneOwnsRightEdge` itself is derived below, once the New chat door's state
-  // is known: the door hides the active workspace's pane.
-  const activeWorkspacePaneOpen = useWorkspaceStore(
-    (s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.paneState?.open ?? false,
-  )
-  const paneMaximised = useWorkspaceStore((s) => s.workspacePaneMaximised)
-  // (Was `activePaneOpen`, derived from `activeWorkspace`. Removed: the card's
-  // right-edge gap is its only consumer and it now reads `paneOwnsRightEdge`
-  // above, which selects `paneState.open` straight off the live store — one
-  // boolean, no projection in between. The projection `activeWorkspace` comes
-  // from compares `paneState` too now, but a selector on the one field is
-  // still the cheaper subscription for a flag.)
   // The pre-creation New Chat panel's scope. Present while the panel is open;
   // folderPath is the project the chat lands in (null → inherit active),
   // folderLabel names it in the panel's scoping chip, and connector is the
@@ -882,12 +871,6 @@ export default function WorkspaceManager() {
   // It took the page's width: Settings ▸ General was squeezed to a word a
   // line between the sections and the pane.
   const chatCovered = newChatPanelOpen || startingInFront !== null || Boolean(activeGlobalSurface)
-  const paneOwnsRightEdge = activeWorkspacePaneOpen && !chatCovered && !narrowViewport
-  // The caption corner is narrower than the right edge: a MAXIMISED pane fills
-  // the row below the band, so the band keeps the corner and its own
-  // reserve (paneStripOwnsCaptionCorner). The card's right-edge gap below still
-  // reads `paneOwnsRightEdge`, so maximising reflows nothing under the pane.
-  const paneOwnsCaptionCorner = paneStripOwnsCaptionCorner({ open: paneOwnsRightEdge, maximised: paneMaximised })
   // At a phone's width (owner decision 5, phase 9 spec 7.2) the sidebar, with
   // the rail, and the content take turns at the full width: the sidebar
   // toggle switches between them, and choosing a chat, New chat, another
@@ -1065,15 +1048,14 @@ export default function WorkspaceManager() {
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
     if (undoAvailable) context.undoAvailable = true
-    // The Git panel mounts only while its pane tab is the one showing (the
-    // pane unmounts a hidden Git tab) and the git module is on — a disabled
-    // module renders the unavailable surface, whose handlers cannot act.
+    // The Git panel mounts only while its tab is on screen (the pane unmounts
+    // a hidden Git tab) and the git module is on — a disabled module renders
+    // the unavailable surface, whose handlers cannot act.
     const pane = commandView?.paneState
     if (
-      pane?.open &&
+      windowActiveWorkspaceId &&
       selectModuleEnabled(moduleEnablement, 'git') &&
-      !paneShowsMenu(pane) &&
-      pane.tabs.some((tab) => tab.id === pane.activeTabId && tab.kind === 'git')
+      pane?.tabs.some((tab) => tab.kind === 'git' && isPaneTabOnScreen(windowActiveWorkspaceId, tab.id))
     ) {
       context.gitPanelActive = true
     }
@@ -4282,6 +4264,7 @@ export default function WorkspaceManager() {
         const step = commandId === 'layout.tab.previous' || commandId === 'terminal.tab.previous' ? -1 : 1
         if (cycleFocusedControlTabScope(document.activeElement, step)) return true
         if (!windowActiveWorkspaceId) return false
+        activateFocusedPaneTabset(windowActiveWorkspaceId)
         return cycleActiveLayoutTab(windowActiveWorkspaceId, step)
       }
       if (commandId === 'layout.tab.close') {
@@ -4291,20 +4274,15 @@ export default function WorkspaceManager() {
         // from the render closure: this callback is retained across renders and
         // a stale `paneState` would close (and kill) the wrong tab.
         const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)?.paneState
-        // With the menu up the tab in front is not on screen, and a close is not
-        // for something nobody can see: it closes the panel.
-        if (pane?.open && paneShowsMenu(pane) && isWorkspacePaneFocused()) {
-          keepFocusOutOfClosedPane(
-            () => setPaneOpen(windowActiveWorkspaceId, false),
-            paneOpenOf(windowActiveWorkspaceId),
-          )
-          return true
-        }
-        if (pane?.open && pane.activeTabId && isWorkspacePaneFocused()) {
-          const tab = pane.tabs.find((candidate) => candidate.id === pane.activeTabId)
+        // The keyboard in a tool's layer closes that tool's tab: the layer is
+        // drawn over its tab's slot, outside the layout's own tree.
+        const focusedTabId = focusedPaneTabId()
+        if (focusedTabId) {
+          const tab = pane?.tabs.find((candidate) => candidate.id === focusedTabId)
           if (tab) closePaneTabAndItsTerminal(windowActiveWorkspaceId, tab)
           return true
         }
+        if (closeActiveToolTab(windowActiveWorkspaceId)) return true
         return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions)
       }
       if (commandId === 'layout.tab.reopen') {
@@ -4317,16 +4295,10 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'pane.maximise') {
-        // The pane on screen; behind New chat or a door there is none.
+        // The strip of the tool in front, or of the agent's summary, takes the
+        // whole layout, and back. Behind New chat or a door there is none.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
-        const store = useWorkspaceStore.getState()
-        if (!paneOpenOf(windowActiveWorkspaceId)()) {
-          store.setPaneOpen(windowActiveWorkspaceId, true)
-          store.setWorkspacePaneMaximised(true)
-          return true
-        }
-        store.setWorkspacePaneMaximised(!store.workspacePaneMaximised)
-        return true
+        return maximisePaneTabStrip(windowActiveWorkspaceId)
       }
       if (commandId === 'pane.browser.toggle') {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
@@ -4334,16 +4306,8 @@ export default function WorkspaceManager() {
         const pane = chatViewOfWorkspace(store, windowActiveWorkspaceId)?.paneState
         const browserTabs = pane?.tabs.filter((tab) => tab.kind === 'browser') ?? []
         const browser = browserTabs.find((tab) => tab.id === pane?.activeTabId) ?? browserTabs[0]
-        const showing =
-          pane?.open && !paneShowsMenu(pane) && browser && pane.activeTabId === browser.id && !browser.poppedOut
-        // Showing: away from it, closing the pane and keeping the page.
-        if (showing) {
-          keepFocusOutOfClosedPane(
-            () => store.setPaneOpen(windowActiveWorkspaceId, false),
-            paneOpenOf(windowActiveWorkspaceId),
-          )
-          return true
-        }
+        // On screen already, it stays: the page is where the person can see it.
+        if (browser && !browser.poppedOut && isPaneTabOnScreen(windowActiveWorkspaceId, browser.id)) return true
         if (browser) {
           showPaneTab(windowActiveWorkspaceId, browser.id, { focus: true })
           return true
@@ -4355,8 +4319,13 @@ export default function WorkspaceManager() {
       if (commandId === 'pane.add') {
         // The pane on screen; behind New chat or a door there is none.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
-        setPaneOpen(windowActiveWorkspaceId, true)
-        dispatchPanelCommand(commandId, windowActiveWorkspaceId)
+        // The list of tools is on the agent's summary: it comes forward, and
+        // opens its list once it is drawn.
+        showPaneMenu(windowActiveWorkspaceId)
+        const workspaceId = windowActiveWorkspaceId
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() => dispatchPanelCommand(commandId, workspaceId)),
+        )
         return true
       }
       if (commandId === 'panel.files.toggle' && windowActiveWorkspaceId) {
@@ -5263,38 +5232,17 @@ export default function WorkspaceManager() {
           as every other gap in the shell, deliberately NOT an oversized
           band, which is mostly that app's status bar.
 
-          What `paneOwnsRightEdge` decides is the right edge. With the pane
-          closed this card owns the window's right edge: it takes the gap and
-          rounds its corners there. With the pane open the right edge is the
-          seam with the pane, so it takes no gap and its corners square
-          (`data-pane-joined`, which the tabs standing at the layout's right
-          edge read in assets/index.css); the pane rounds the far corners.
-
-          It reads `paneOwnsRightEdge`, the one-field selector off the live
-          store, which is what the caption-reserve logic already uses. (The
-          workspace projection used to skip `paneState` in its equality check,
-          so a flag derived from it never flipped after first render; the
-          check compares it now, but a subscription to one boolean is still
-          the right size for one boolean.) */}
+          The card owns the window's right edge: it takes the gap and rounds
+          its corners there. Every tool, the agent's summary among them, is a
+          tab of the chat's layout inside it, so nothing stands beside it. */}
               <div
-                {...(paneOwnsRightEdge ? { 'data-pane-joined': '' } : {})}
                 {...(sidebarCollapsed && !narrowViewport ? { 'data-rail-joined': '' } : {})}
-                className={`flex min-w-0 flex-1 flex-col overflow-hidden mb-[var(--shell-card-gap)] ${
-                  paneOwnsRightEdge
-                    ? 'rounded-bl-[var(--shell-card-radius)]'
-                    : 'mr-[var(--shell-card-gap)] rounded-b-[var(--shell-card-radius)]'
-                }`}
+                className="mb-[var(--shell-card-gap)] mr-[var(--shell-card-gap)] flex min-w-0 flex-1 flex-col overflow-hidden rounded-b-[var(--shell-card-radius)]"
               >
                 {/* The chat, New chat and a door: the middle of the areas that F6
                     moves between (focusAreas.ts), left out while a maximised
                     pane covers it. */}
-                <div
-                  className="relative min-h-0 flex-1"
-                  {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}
-                  {...(activeWorkspacePaneOpen && paneMaximised && !chatCovered
-                    ? { [FOCUS_AREA_COVERED_ATTRIBUTE]: '' }
-                    : {})}
-                >
+                <div className="relative min-h-0 flex-1" {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}>
                   <div
                     className="absolute inset-0"
                     // A door or New chat has the card: the strips in the band go
@@ -5632,7 +5580,7 @@ export default function WorkspaceManager() {
             <WorkspaceBand
               activeWorkspaceId={windowActiveWorkspaceId}
               isMac={nativeMacChrome}
-              captionReserve={paneOwnsCaptionCorner || !captionButtons ? 0 : windowCaptionReserve(nativeMacChrome)}
+              captionReserve={!captionButtons ? 0 : windowCaptionReserve(nativeMacChrome)}
               isFullScreen={windowState.isFullScreen}
               sidebarCollapsed={narrowViewport || sidebarCollapsed}
               besideRail={!narrowViewport}

@@ -23,7 +23,10 @@ import {
   type KnowledgeBaseState,
 } from '../../../studio/knowledgeBases'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { listEnvironmentFolders, type EnvironmentFolders } from '../../../studio/environmentDiscovery'
+import { pickServerFolder } from '../../../web/FolderBrowserDialog'
 import type {
+  FolderBrowserListing,
   KnowledgeBaseChoice,
   KnowledgeBaseRepository,
   KnowledgeBaseView,
@@ -82,7 +85,11 @@ export type KnowledgeBaseModel = {
   loadRepositories: () => void
   /** Set it, or remove it with null; a refusal is a toast. */
   set: (choice: KnowledgeBaseChoice | null) => Promise<void>
-  /** This window's own folder dialog, where the machine is this one. */
+  /**
+   * A folder dialog for the machine the chat runs on: this window's own where
+   * the machine is this one, and otherwise a dialog that walks that machine's
+   * folders as it lists them (WSL, a paired machine).
+   */
   chooseFolder?: () => Promise<string | null>
   /**
    * Where the knowledge base was the last time the machine answered, as a
@@ -217,13 +224,21 @@ export function useKnowledgeBase(
     [route, name, folder, load, self, remember],
   )
 
-  const chooseFolder = React.useMemo(
-    () =>
-      route === WINDOW_STUDIO_ROUTE && typeof window !== 'undefined' && typeof window.api?.openDir === 'function'
-        ? () => window.api.openDir()
-        : undefined,
-    [route],
-  )
+  const chooseFolder = React.useMemo(() => {
+    if (route === null || folder === null) return undefined
+    if (route === WINDOW_STUDIO_ROUTE)
+      return typeof window !== 'undefined' && typeof window.api?.openDir === 'function'
+        ? () => window.api.openDir({ defaultPath: folder })
+        : undefined
+    // Another machine's folders are listed by that machine, and the dialog
+    // starts in the project's folder there.
+    const target = { route, name }
+    return () =>
+      pickServerFolder(
+        async (input) => folderListingOf(await listEnvironmentFolders(target, input.path ?? folder), input, name),
+        folder,
+      )
+  }, [route, name, folder])
 
   return React.useMemo(
     () =>
@@ -247,6 +262,47 @@ export function useKnowledgeBase(
 export function knowledgeBaseShown(model: KnowledgeBaseModel | null): string | null {
   if (model?.loaded.state !== 'ready' || !model.loaded.value.knowledgeBase) return null
   return knowledgeBaseLocation(model.loaded.value.knowledgeBase, model.loaded.value.home)
+}
+
+/** The folder above `path`, or null at a root (`/`, `C:\\`). */
+function parentFolder(path: string): string | null {
+  const trimmed = path.replace(/(.)[\\/]+$/u, '$1')
+  if (/^[\\/]$/u.test(trimmed) || /^[A-Za-z]:[\\/]?$/u.test(trimmed)) return null
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (cut < 0) return null
+  const parent = trimmed.slice(0, cut)
+  if (parent === '') return trimmed.slice(0, 1)
+  return /^[A-Za-z]:$/u.test(parent) ? `${parent}${trimmed[cut]}` : parent
+}
+
+/**
+ * Another machine's answer for one folder (`files.listFolders`), as the
+ * folder dialog reads it: the folders in it with their full paths, the one
+ * above it, and hidden folders only when asked for.
+ */
+export function folderListingOf(
+  answer: EnvironmentFolders | null,
+  input: { showHidden?: boolean },
+  machine: string,
+): FolderBrowserListing {
+  if (answer === null) return { ok: false, message: words.couldNotListFolder(machine) }
+  const separator = answer.path.startsWith('/') ? '/' : '\\'
+  const base = answer.path.replace(/[\\/]+$/u, '')
+  return {
+    ok: true,
+    path: answer.path,
+    parent: parentFolder(answer.path),
+    home: '',
+    entries: answer.folders
+      .filter((entry) => input.showHidden === true || !entry.name.startsWith('.'))
+      .map((entry) => ({
+        name: entry.name,
+        path: `${base}${separator}${entry.name}`,
+        project: entry.repository,
+        hint: null,
+      })),
+    truncated: answer.truncated,
+  }
 }
 
 function KindGlyph({ kind, className }: { kind: KnowledgeBaseKind; className: string }): React.JSX.Element {
@@ -367,7 +423,6 @@ function ChoiceRow({
 }
 
 function FolderPage({ model, close }: { model: KnowledgeBaseModel; close: () => void }): React.JSX.Element {
-  const [typed, setTyped] = React.useState('')
   const ready = model.loaded.state === 'ready' ? model.loaded.value : null
   const current = ready?.knowledgeBase?.kind === 'folder' ? ready.knowledgeBase.path : null
   const folders = ready?.choices.folders ?? []
@@ -403,27 +458,7 @@ function FolderPage({ model, close }: { model: KnowledgeBaseModel; close: () => 
         >
           {words.chooseFolder}
         </MenuItem>
-      ) : (
-        // Another machine's folders have no dialog here: its path is typed,
-        // as New chat takes a folder on another machine.
-        <div className="px-1.5 pb-1">
-          <Input
-            type="text"
-            size="sm"
-            data-sliding-menu-autofocus={folders.length === 0 ? 'true' : undefined}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || !typed.trim()) return
-              event.preventDefault()
-              pick(typed.trim())
-            }}
-            placeholder={words.folderOn(model.where.target.name)}
-            aria-label={words.folderOn(model.where.target.name)}
-            className="font-mono"
-          />
-        </div>
-      )}
+      ) : null}
     </>
   )
 }

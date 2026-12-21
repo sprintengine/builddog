@@ -435,6 +435,13 @@ export type AppSettings = {
    */
   browserAutoFloatAgentPreview: boolean
   /**
+   * Where each kind of tool tab was last docked in a chat's layout (Files on
+   * the left, the terminal along the bottom, and so on), learnt from where the
+   * person drags them. A tool opened in any chat goes to the same place. A
+   * kind with no entry goes to its default place (`DEFAULT_PANE_DOCKS`).
+   */
+  paneDocks: Partial<Record<PaneDockKind, PaneDock>>
+  /**
    * What Enter does in a chat whose agent is working (Settings ▸ Agents).
    * `queue`, the default and every message's rule before the choice existed,
    * holds the message and sends it when the turn ends; `steer` hands it to the
@@ -587,6 +594,16 @@ export type WorkspaceGitPanelState = {
 // right that hosts a browser, terminals, Files, Git and Diff. Tabs are a plain per-workspace record rather than a FlexLayout
 // tabset because the pane mixes kinds FlexLayout used to scatter across two
 // exclusive rails.
+/**
+ * Where a tool tab sits in a chat's layout. `left`, `right` and `bottom` are
+ * columns at the layout's edges; `beside` is a column next to the chats, and
+ * `center` is in among them, as one more tab of their strip.
+ */
+export type PaneDock = 'left' | 'right' | 'bottom' | 'beside' | 'center'
+
+/** The tool tab kinds, and the agent's summary and open files, which dock like them. */
+export type PaneDockKind = WorkspacePaneTabKind | 'agent' | 'editor'
+
 export type WorkspacePaneTabKind =
   'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension'
 
@@ -694,10 +711,6 @@ export type WorkspacePaneState = {
   // The URLs this workspace's browser tabs visited last, newest first, for the
   // new-tab surface. Optional: records written before the browser child exist.
   recentUrls?: string[]
-  // The column is showing its menu (the chat's panel) rather than `activeTabId`,
-  // which stays what it was, so Back and a retained tab lose nothing. Session
-  // only: partialize strips it, because a restart opens on what was showing.
-  menu?: boolean
 }
 
 /**

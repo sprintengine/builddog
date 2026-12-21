@@ -13,14 +13,13 @@ import {
 // When the floating player comes up by itself for an agent, and when a Close
 // keeps it down.
 
-const closedPane = (overrides: Partial<WorkspacePaneState> = {}): WorkspacePaneState => ({
+const paneWithPage = (): WorkspacePaneState => ({
   open: false,
   activeTabId: 'page',
   tabs: [
     { id: 'page', kind: 'browser', url: 'http://localhost:5173/' },
     { id: 'term', kind: 'terminal', terminalId: 'term-1' },
   ],
-  ...overrides,
 })
 
 test('the agent taking a page is reported once, not on every report while it holds it', () => {
@@ -84,32 +83,36 @@ test('a page counts as driven while the agent holds it and for a moment after', 
   assert.equal(tracker.isDriving('page', 60_000 + AGENT_DRIVING_GRACE_MS + 1), false)
 })
 
-test('an agent taking a page in a closed pane floats it', () => {
-  assert.equal(shouldFloatForAgent(closedPane(), 'page'), true)
+const offScreen = () => false
+
+test('an agent taking a page that is not on screen floats it', () => {
+  assert.equal(shouldFloatForAgent(paneWithPage(), 'page', offScreen), true)
 })
 
-test('an open pane is left as it is', () => {
-  assert.equal(shouldFloatForAgent(closedPane({ open: true }), 'page'), false)
+test('a page on screen in the layout is left as it is', () => {
+  assert.equal(
+    shouldFloatForAgent(paneWithPage(), 'page', (id) => id === 'page'),
+    false,
+  )
 })
 
 test('nothing floats over a player already up', () => {
-  const pane = closedPane()
+  const pane = paneWithPage()
   pane.tabs.push({ id: 'other', kind: 'browser', floating: true })
-  assert.equal(shouldFloatForAgent(pane, 'page'), false)
+  assert.equal(shouldFloatForAgent(pane, 'page', offScreen), false)
 })
 
 test('a tab out in a window of its own, or not a browser, never floats', () => {
-  const popped = closedPane()
+  const popped = paneWithPage()
   popped.tabs[0] = { ...popped.tabs[0]!, poppedOut: 'pop-1' }
-  assert.equal(shouldFloatForAgent(popped, 'page'), false)
-  assert.equal(shouldFloatForAgent(closedPane(), 'term'), false)
-  assert.equal(shouldFloatForAgent(closedPane(), 'missing'), false)
-  assert.equal(shouldFloatForAgent(undefined, 'page'), false)
+  assert.equal(shouldFloatForAgent(popped, 'page', offScreen), false)
+  assert.equal(shouldFloatForAgent(paneWithPage(), 'term', offScreen), false)
+  assert.equal(shouldFloatForAgent(paneWithPage(), 'missing', offScreen), false)
+  assert.equal(shouldFloatForAgent(undefined, 'page', offScreen), false)
 })
 
-test('an agent opening a page floats it only into a closed pane, and only with the setting on', () => {
-  assert.equal(shouldFloatAgentOpen(closedPane(), true), true)
-  assert.equal(shouldFloatAgentOpen(undefined, true), true, 'a workspace that never had a pane has it closed')
-  assert.equal(shouldFloatAgentOpen(closedPane({ open: true }), true), false)
-  assert.equal(shouldFloatAgentOpen(closedPane(), false), false)
+test('an agent opening a page floats it only when no browser is on screen, and only with the setting on', () => {
+  assert.equal(shouldFloatAgentOpen(false, true), true)
+  assert.equal(shouldFloatAgentOpen(true, true), false)
+  assert.equal(shouldFloatAgentOpen(false, false), false)
 })

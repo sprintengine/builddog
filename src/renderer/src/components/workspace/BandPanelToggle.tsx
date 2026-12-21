@@ -1,14 +1,8 @@
-// The band's panel toggle, at the window's far right. The right-hand panel is
-// the pane column, and the toggle opens it on its menu (`togglePaneMenu`).
-//
-// It steps aside while the column is docked open: the column's own strip ends
-// in a close control with the same glyph, on the same line, in the same place at
-// the window's edge. Closed, it is the way back in; maximised, or floating over
-// a narrow window, the column sits below the band and drops its own close, and
-// this one is the only one.
+// The band's panel toggle, at the window's far right. It shows the agent's
+// summary as a tab of the chat's layout and brings it forward, or takes that
+// tab away (`togglePaneMenu`). It is pressed while the summary is shown.
 
 import { IconButton, Tooltip } from '../ui'
-import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../shared/workspace'
@@ -16,14 +10,12 @@ import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from 
 import { copy } from '../../../../shared/copy'
 
 export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: WorkspaceId | null }) {
-  // Subscribed, so the control follows any path that opens or closes the column:
-  // a click, the chord, a reveal from another surface.
+  // Subscribed, so the control follows any path that shows or hides the
+  // summary: a click, the chord, its tab's own close, a reveal from elsewhere.
   const paneOpen = useWorkspaceStore((state) => chatViewOfWorkspace(state, activeWorkspaceId)?.paneState?.open ?? false)
-  const paneMaximised = useWorkspaceStore((state) => state.workspacePaneMaximised)
-  const narrow = useNarrowViewport()
   const togglePaneMenu = useWorkspaceStore((state) => state.togglePaneMenu)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
-  if (!activeWorkspaceId || (paneOpen && !paneMaximised && !narrow)) return null
+  if (!activeWorkspaceId) return null
   const label = paneOpen ? copy.workspace.bandPanelToggle.closePanel : copy.workspace.bandPanelToggle.openPanel
   const shortcut = getEffectiveKeybindingLabel(
     'pane.toggle',
@@ -35,8 +27,7 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
       {/* The kit's icon toggle. `pressed` is the neutral selection fill, and it
           supplies `aria-pressed` as `false` while off, which is what a toggle
           owes a screen reader. `app-no-drag` is the drag-region opt-out this
-          control needs in the band. The column's own close control hands focus
-          back here. */}
+          control needs in the band. */}
       <IconButton
         pressed={paneOpen}
         onClick={() => togglePaneMenu(activeWorkspaceId)}

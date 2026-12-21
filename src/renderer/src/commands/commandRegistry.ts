@@ -867,9 +867,8 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'workspace-manager', handler: 'togglePaneMenu(windowActiveWorkspaceId)' },
   }),
-  // Give the pane the whole window, or put it back beside the chat: the pane's
-  // own maximise control, from the keyboard. ⌘⌥E, one Option away like the
-  // pane's other keys. A closed pane opens maximised.
+  // Give the strip of the tool in front, or of the agent's summary, the whole
+  // layout, or put it back. ⌘⌥E, one Option away like the pane's other keys.
   command({
     id: 'pane.maximise',
     title: appCopy.commands.commandRegistry.maximiseOrRestorePanel,
@@ -878,10 +877,10 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Alt+E'],
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
-    handlerPath: { kind: 'workspace-manager', handler: 'setWorkspacePaneMaximised(!workspacePaneMaximised)' },
+    handlerPath: { kind: 'workspace-manager', handler: 'maximisePaneTabStrip(windowActiveWorkspaceId)' },
   }),
-  // The pane's browser: shown, ⌘⇧J goes away from it and closes the pane;
-  // there but behind another tab, it comes forward; absent, a new one opens.
+  // The pane's browser. When it is on screen, ⌘⇧J leaves it there. When it is
+  // behind another tab, it comes forward. When there is none, a new one opens.
   command({
     id: 'pane.browser.toggle',
     title: appCopy.commands.commandRegistry.showOrHideTheBrowser,

@@ -33,6 +33,7 @@ let createRoot: typeof import('react-dom/client').createRoot
 let ComposerPlusMenu: typeof import('./ComposerPlusMenu').ComposerPlusMenu
 let KnowledgeBaseChip: typeof import('./KnowledgeBaseChip').KnowledgeBaseChip
 let useKnowledgeBase: typeof import('./KnowledgeBaseMenu').useKnowledgeBase
+let folderListingOf: typeof import('./KnowledgeBaseMenu').folderListingOf
 
 beforeAll(async () => {
   Object.assign(globalThis, {
@@ -55,7 +56,7 @@ beforeAll(async () => {
   ;({ createRoot } = await import('react-dom/client'))
   ;({ ComposerPlusMenu } = await import('./ComposerPlusMenu'))
   ;({ KnowledgeBaseChip } = await import('./KnowledgeBaseChip'))
-  ;({ useKnowledgeBase } = await import('./KnowledgeBaseMenu'))
+  ;({ useKnowledgeBase, folderListingOf } = await import('./KnowledgeBaseMenu'))
 })
 
 const unmounts: Array<() => void> = []
@@ -182,20 +183,37 @@ test('"Choose a folder…" opens this computer’s dialog and sets what was pick
   expect(knowledge.set).toHaveBeenCalledWith({ kind: 'folder', path: '/Users/dev/picked' })
 })
 
-test('another machine’s folder is typed, as it has no dialog here', () => {
-  const knowledge = model({
-    where: { target: { route: 'tailnet:mac-mini', name: 'mac-mini' }, folder: '/Users/dev/studio' },
-    chooseFolder: undefined,
+test('another machine’s folders are listed by that machine, for its folder dialog', () => {
+  const listed = {
+    path: '/mnt/c',
+    folders: [
+      { name: 'notes', repository: true },
+      { name: '.cache', repository: false },
+    ],
+    truncated: false,
+  }
+  const shown = folderListingOf(listed, {}, 'WSL: Ubuntu')
+  assert.deepEqual(shown, {
+    ok: true,
+    path: '/mnt/c',
+    parent: '/mnt',
+    home: '',
+    entries: [{ name: 'notes', path: '/mnt/c/notes', project: true, hint: null }],
+    truncated: false,
   })
-  openPlus(knowledge)
-  React.act(() => row('Knowledge base').click())
-  React.act(() => row('Folder').click())
-  const field = document.querySelector<HTMLInputElement>('input[aria-label="A folder on mac-mini"]')
-  assert.ok(field, 'a field for a folder there')
-  type(field, '/Users/dev/notes')
-  field.focus()
-  key('Enter')
-  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'folder', path: '/Users/dev/notes' })
+  const hidden = folderListingOf(listed, { showHidden: true }, 'WSL: Ubuntu')
+  assert.equal(hidden.ok && hidden.entries.length, 2)
+  const root = folderListingOf({ path: '/', folders: [{ name: 'mnt', repository: false }], truncated: false }, {}, 'm')
+  assert.equal(root.ok && root.parent, null)
+  assert.equal(root.ok && root.entries[0]!.path, '/mnt')
+  const drive = folderListingOf(
+    { path: 'C:\\Users', folders: [{ name: 'dev', repository: false }], truncated: false },
+    {},
+    'm',
+  )
+  assert.equal(drive.ok && drive.parent, 'C:\\')
+  assert.equal(drive.ok && drive.entries[0]!.path, 'C:\\Users\\dev')
+  assert.equal(folderListingOf(null, {}, 'mac-mini').ok, false)
 })
 
 test('a repository is picked from the list, or typed as a link and taken with Enter', () => {
@@ -286,7 +304,9 @@ test('New chat’s chip shows only once one is set, and opens at the kinds with 
   const host = render(<KnowledgeBaseChip model={knowledge} />)
   const chip = host.querySelector<HTMLButtonElement>('[data-knowledge-chip="true"]')
   assert.ok(chip)
-  assert.equal(chip.textContent, '~/notes/studio-knowledge')
+  // The glyph alone: where it is is its name, and shows on hover.
+  assert.equal(chip.textContent, '')
+  assert.equal(chip.getAttribute('aria-label'), 'Knowledge base: ~/notes/studio-knowledge')
   React.act(() => chip.click())
   assert.equal(activePage()?.getAttribute('data-sliding-menu-page'), 'root')
   assert.ok(row('Folder'))
@@ -353,7 +373,7 @@ test('the model asks the machine the chat runs on, about its folder, and keeps w
   })
   expect(studio.read).toHaveBeenCalledWith({ route: 'tailnet:mac-mini', name: 'mac-mini' }, '/Users/dev/studio')
   assert.equal(seen!.loaded.state, 'ready')
-  assert.equal(seen!.chooseFolder, undefined, 'another machine has no folder dialog here')
+  assert.equal(typeof seen!.chooseFolder, 'function', 'another machine’s folders are walked in a dialog')
   await React.act(async () => seen!.set({ kind: 'mcp', serverId: 'docs-search' }))
   expect(studio.set).toHaveBeenCalledWith({ route: 'tailnet:mac-mini', name: 'mac-mini' }, '/Users/dev/studio', {
     kind: 'mcp',

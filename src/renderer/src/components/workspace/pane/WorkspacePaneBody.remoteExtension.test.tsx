@@ -69,9 +69,8 @@ async function draw(): Promise<HTMLElement> {
       React.createElement(WorkspacePaneBody, {
         workspaceId: 'ws',
         tabs: [tab],
-        activeTabId: 'board',
-        selectedTabId: 'board',
-        collapsed: false,
+        visible: true,
+        fill: { selectedTabId: 'board', activeTabId: 'board' },
       }),
     )
   })

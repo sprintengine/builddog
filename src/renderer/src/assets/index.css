@@ -2541,11 +2541,11 @@ samp,
  *   - a warm workspace layer (`visibility: hidden`) and a cold one
  *     (`content-visibility: hidden`), told apart by WorkspaceManager's
  *     `data-layer-state`;
- *   - anything `inert`: an inactive workspace's pane parked offscreen, a
- *     collapsed pane column, the workspace region under a door;
- *   - a collapsed pane's docked tab layers (`data-pane-collapsed`, set by
- *     pane/WorkspacePaneBody.tsx), which a floating player keeps from being
- *     `inert`: the column stays interactive so the player can be dragged.
+ *   - anything `inert`: an inactive workspace's pane parked offscreen, the
+ *     workspace region under a door;
+ *   - a tool's layer whose tab is not on screen in the layout
+ *     (`data-pane-collapsed`, set by pane/WorkspacePaneBody.tsx). Such a layer
+ *     is not always `inert`, so it needs its own mark.
  * `aria-hidden` is not a condition: glyphs and the working mark's strip carry it
  * themselves while on screen.
  *
@@ -3252,16 +3252,6 @@ body[data-selection-pane-focused]
   overflow: hidden;
 }
 
-/* With the pane open beside it, the card's right edge is not a corner: the pane
-   joins the card there, on the same ground, behind one hairline (WorkspacePane,
-   owner ruling 2026-12-05). So a tab standing at the layout's right edge
-   (`data-layout-end`, WorkspaceLayout) squares its right corners; one further
-   left keeps them beside the splitter's gap. */
-[data-pane-joined] .flexlayout__layout .flexlayout__tab:has(.band-clear[data-layout-end]) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 /* With the chat list hidden, the rail, the title strip and the chat are one
    ground (owner ruling 2026-12-09), so the card's top-left corner is not a
    corner either: the tab at the top row's left end squares it, and no notch of
@@ -3647,6 +3637,52 @@ body[data-selection-pane-focused]
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* A strip of tools or files on the top row (`data-tool-strip`, WorkspaceLayout)
+   is an ordinary row of tabs in the band: every tab shows, from the strip's
+   start, each with its glyph and name. It folds into nothing, because a row of
+   files or tools is for seeing them all and picking one. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip]) {
+  pointer-events: auto;
+  padding-left: calc(var(--band-inset-left, 0px) + var(--sem-space-xs));
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tool-strip]) .flexlayout__tabset_tabbar_inner {
+  justify-content: flex-start;
+}
+
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
+  .flexlayout__tab_button {
+  height: var(--control-xs);
+}
+
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
+  .flexlayout__tab_button--unselected {
+  max-width: 220px;
+  margin: 0 0 0 2px;
+  padding: 0 10px 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  translate: 0 0;
+}
+
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
+  .flexlayout__tab_button--selected {
+  padding: 0 10px 0 8px;
+}
+
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
+  .flexlayout__tab_toolbar {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

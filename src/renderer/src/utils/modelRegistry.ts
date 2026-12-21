@@ -1,4 +1,4 @@
-import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
+import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel, type IJsonTabNode } from 'flexlayout-react'
 import { basename, isPathOrChild, pathSeparatorFor } from './paths'
 import { requestAgentReveal, setAgentRevealApplier, takeAgentReveal } from './pendingAgentReveals'
 import {
@@ -534,12 +534,24 @@ function firstEditorSurfaceTabset(model: Model): TabSetNode | null {
   return targetTabset
 }
 
-function addEditorSurfaceNode(model: Model, tabJson: Record<string, unknown>, select = true): boolean {
+type EditorGroupPlacer = (model: Model, tabJson: IJsonTabNode, select: boolean) => boolean
+let placeEditorGroup: EditorGroupPlacer | null = null
+
+/**
+ * Sets where the first open file of a chat goes: where the person last docked
+ * open files (the workspace pane's docking, which knows their settings).
+ */
+export function setEditorGroupPlacer(place: EditorGroupPlacer): void {
+  placeEditorGroup = place
+}
+
+function addEditorSurfaceNode(model: Model, tabJson: IJsonTabNode, select = true): boolean {
   const editorTabset = firstEditorSurfaceTabset(model)
   if (editorTabset) {
     model.doAction(Actions.addNode(tabJson, editorTabset.getId(), DockLocation.CENTER, -1, select))
     return true
   }
+  if (placeEditorGroup?.(model, tabJson, select)) return true
 
   const terminalHost = firstTerminalLikeTabset(model)
   if (terminalHost) {
