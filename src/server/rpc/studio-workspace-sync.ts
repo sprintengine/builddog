@@ -67,9 +67,9 @@ export function createStudioWorkspaceSyncHandlers<A extends Asking>(
         if (!asking.context.browser) sync!.setModuleRunStates(states)
         return ok({})
       }),
-    'workspaceSync.setShownChats': ({ commandId, workspaceIds }, asking) =>
+    'workspaceSync.setShownChats': ({ commandId, desktop, workspaceIds }, asking) =>
       write('workspaceSync.setShownChats', asking, commandId, async () => {
-        sync!.setShownChats(asking.context.connectionId, workspaceIds)
+        sync!.setShownChats(desktop, workspaceIds)
         return ok({})
       }),
     'workspaceBackup.read': async () => (sync ? ok(await sync.backupRead()) : unserved('workspaceBackup.read')),

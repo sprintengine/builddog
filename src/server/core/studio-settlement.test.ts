@@ -225,6 +225,18 @@ test('a chat in front on one of two desktops stays, whatever the other desktop s
   assert.equal(typeof h.row('on-mac').settledAt, 'number')
 })
 
+test('a desktop that connects again replaces its own list, and a chat that it left is looked at again', async () => {
+  const h = harness([{ id: 'was-open' }], { shownElsewhere: true })
+  h.settlement.start()
+  h.settlement.setShownElsewhere('mac', ['was-open'])
+  await h.flush()
+  assert.equal(h.row('was-open').settledAt ?? null, null)
+  // The same desktop, after a reconnect, has nothing of this server's in front.
+  h.settlement.setShownElsewhere('mac', [])
+  await h.flush()
+  assert.equal(typeof h.row('was-open').settledAt, 'number', 'no list is left behind from before the reconnect')
+})
+
 test('a chat whose agent starts working wakes on the chat event, and on the terminal changing', async () => {
   const h = harness([{ id: 'chat' }, { id: 'term' }])
   h.settlement.start()

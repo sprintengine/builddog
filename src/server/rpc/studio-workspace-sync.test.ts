@@ -237,9 +237,17 @@ test('a browser’s window-only state is not taken, and every owner’s client s
   await ask('workspaceSync.setSettledChatsSettings', { commandId: 's-1', settings: { autoSettle: true } }, tab)
   assert.deepEqual(told.settled, [])
   // The chats on screen come from the desktop that owns this Studio, over its owner connection.
-  assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-1', workspaceIds: ['a'] }, window)).ok, true)
-  assert.deepEqual(told.shown, [['w', ['a']]], 'kept by the connection that it came on')
-  assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-2', workspaceIds: 'a' }, window)).ok, false)
+  // Kept by the desktop that sent it, whichever connection it came on, so a reconnect replaces its own list.
+  const shownFrom = (commandId: string, desktop: unknown, workspaceIds: unknown, context: object) =>
+    ask('workspaceSync.setShownChats', { commandId, desktop, workspaceIds }, context)
+  assert.equal((await shownFrom('v-1', 'env-mac', ['a'], window)).ok, true)
+  assert.equal((await shownFrom('v-2', 'env-mac', [], paired)).ok, true)
+  assert.deepEqual(told.shown, [
+    ['env-mac', ['a']],
+    ['env-mac', []],
+  ])
+  assert.equal((await shownFrom('v-3', 'env-mac', 'a', window)).ok, false)
+  assert.equal((await shownFrom('v-4', '', ['a'], window)).ok, false)
 
   // "No project" is any owner's client's, a browser tab and a paired machine's included.
   for (const context of [tab, window, paired]) assert.equal((await ask('projectlessChats.root', {}, context)).ok, true)

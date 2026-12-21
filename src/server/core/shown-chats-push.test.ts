@@ -20,8 +20,9 @@ function fakeOwner(route: string, sent: Sent[], options: { fail?: () => boolean 
     state: 'open' as StudioClient['state'],
     closed,
     supports: (capability: string) => capability === STUDIO_WORKSPACE_SYNC_CAPABILITY,
-    request: async (method: string, params: { workspaceIds: string[] }) => {
+    request: async (method: string, params: { desktop: string; workspaceIds: string[] }) => {
       assert.equal(method, 'workspaceSync.setShownChats')
+      assert.equal(params.desktop, 'env-desktop')
       if (options.fail?.()) throw new Error('the server went away')
       sent.push({ route, workspaceIds: params.workspaceIds })
       return {}
@@ -42,6 +43,7 @@ function desktop() {
   let shown = new Map<string, string[]>()
   const listeners = new Set<() => void>()
   const push = createShownChatsPush({
+    desktop: 'env-desktop',
     shownFor: (route) => shown.get(route) ?? [],
     onChanged: (listener) => {
       listeners.add(listener)

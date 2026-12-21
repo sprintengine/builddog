@@ -13,6 +13,8 @@ import { STUDIO_WORKSPACE_SYNC_CAPABILITY } from '../../../packages/studio-proto
 // windows that does not touch a server's chats sends it nothing.
 
 export type ShownChatsPushDeps = {
+  /** This desktop's Studio id, which each server keeps its list under. */
+  desktop: string
   /** The chats of the server at a route that this desktop's windows have in front now. */
   shownFor(route: string): readonly string[]
   /** Hear each change to the windows. Returns the unsubscriber. */
@@ -45,7 +47,11 @@ export function createShownChatsPush(deps: ShownChatsPushDeps): ShownChatsPush {
     if (text === entry.sent) return
     entry.sent = text
     try {
-      await entry.owner.request('workspaceSync.setShownChats', { commandId: randomUUID(), workspaceIds })
+      await entry.owner.request('workspaceSync.setShownChats', {
+        commandId: randomUUID(),
+        desktop: deps.desktop,
+        workspaceIds,
+      })
     } catch (error) {
       // Sent again with the next change, unless a newer list has gone since.
       if (entry.sent === text) entry.sent = null

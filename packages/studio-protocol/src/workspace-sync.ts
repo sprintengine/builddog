@@ -90,10 +90,12 @@ export type StudioWorkspaceSyncMethodMap = {
   /**
    * The chats here that the windows of the desktop that owns this Studio have
    * in front, which the rest sweep never settles. Sent by that desktop's
-   * server, not by a window: a full list that replaces the last.
+   * server, not by a window: a full list that replaces the last one that
+   * the same desktop sent. `desktop` is that desktop's Studio id, which stays
+   * the same across its reconnects, so that two desktops keep a list each.
    */
   'workspaceSync.setShownChats': {
-    params: Commanded<{ workspaceIds: string[] }>
+    params: Commanded<{ desktop: string; workspaceIds: string[] }>
     result: Record<string, never>
   }
   'workspaceBackup.read': { params: Record<string, never>; result: StudioWorkspaceBackupReadResult }
@@ -169,11 +171,14 @@ export const STUDIO_WORKSPACE_SYNC_METHODS: StudioMethodTable<StudioWorkspaceSyn
   },
   'workspaceSync.setShownChats': {
     ...writing,
-    params: commanded((value) =>
-      Array.isArray(value.workspaceIds) && value.workspaceIds.length <= MAX_SHOWN_CHATS && value.workspaceIds.every(id)
-        ? studioParams({ workspaceIds: [...(value.workspaceIds as string[])] })
-        : refuse(`"workspaceIds" lists up to ${MAX_SHOWN_CHATS} chats by id.`),
-    ),
+    params: commanded((value) => {
+      if (!id(value.desktop)) return refuse('"desktop" is the Studio id of the desktop that sends the list.')
+      return Array.isArray(value.workspaceIds) &&
+        value.workspaceIds.length <= MAX_SHOWN_CHATS &&
+        value.workspaceIds.every(id)
+        ? studioParams({ desktop: value.desktop, workspaceIds: [...(value.workspaceIds as string[])] })
+        : refuse(`"workspaceIds" lists up to ${MAX_SHOWN_CHATS} chats by id.`)
+    }),
   },
   'workspaceBackup.read': { ...reading, params: studioNoParams },
   'workspaceBackup.write': {

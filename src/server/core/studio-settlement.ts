@@ -105,11 +105,11 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   // pushes it again.
   const moduleRunStates = new Map<string, LifecycleState | null>()
   // The chats here that the windows of each desktop that owns this Studio have
-  // in front, by the connection that each list came on, as each last said. An
-  // SSH machine may be reached by two of the person's desktops, and a chat in
-  // front on either is on screen. A list is kept after its connection closes,
-  // which is the safe direction: no window of that desktop can say anything
-  // newer, and a chat in it is never settled while it is kept.
+  // in front, by that desktop's Studio id, as each last said. An SSH machine
+  // may be reached by two of the person's desktops, and a chat in front on
+  // either is on screen. A list is kept while its desktop is away, which is
+  // the safe direction, and the desktop's next list replaces it when it
+  // connects again.
   const shownElsewhere = new Map<string, ReadonlySet<string>>()
   const shownKnown = () => !deps.shownElsewhere || shownElsewhere.size > 0
 
@@ -222,7 +222,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       if (moved.size > 0) sweep.request(moved)
     },
 
-    /** The chats here that one owning desktop's windows have in front: a full list that replaces the last from `sender`. */
+    /** The chats here that one owning desktop's windows have in front: a full list that replaces the last from the desktop `sender`. */
     setShownElsewhere(sender: string, workspaceIds: readonly string[]): void {
       shownElsewhere.set(sender, new Set(workspaceIds))
       // A chat that left the screen may be due; the first list may be what the sweep waited for.

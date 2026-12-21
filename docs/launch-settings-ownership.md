@@ -200,6 +200,6 @@ How it moves:
 
 A known limit: an SSH machine that two desktops reach takes the settings of
 whichever desktop pushed last. Its list of chats on screen is kept for each
-connection apart, so a chat in front on either desktop is never settled. A
-list stays after its connection closes, so a chat that was in front then
-settles only once the server restarts.
+desktop apart, by the desktop's Studio id, so a chat in front on either
+desktop is never settled. A desktop's list stays while it is away, and its
+next list replaces it when it connects again.

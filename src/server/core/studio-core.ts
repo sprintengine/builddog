@@ -2157,6 +2157,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const shownChatsPush: ShownChatsPush | null =
     options.role === 'desktop'
       ? createShownChatsPush({
+          desktop: ownEnvironmentId,
           shownFor: (route) => [
             ...(shownChatIdsByRoute(workspaceRegistry.getState()).get(canonicalRoute(route)) ?? []),
           ],

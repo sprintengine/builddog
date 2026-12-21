@@ -4,9 +4,11 @@
 
 ### Added (the rest sweep on the servers a desktop owns)
 
-- `workspaceSync.setShownChats` (`{ commandId, workspaceIds }`, the owner's,
-  under `workspace-sync`) tells a server that a desktop owns which of its
-  chats the desktop's windows have in front. The list replaces the last. The
+- `workspaceSync.setShownChats` (`{ commandId, desktop, workspaceIds }`, the
+  owner's, under `workspace-sync`) tells a server that a desktop owns which of
+  its chats the desktop's windows have in front. `desktop` is the sending
+  desktop's Studio id. The list replaces the last one from the same desktop,
+  and each desktop keeps a list of its own. The
   rest sweep runs on such a server once it has heard this list and the
   person's settings, and it never settles a chat in the list.
 
