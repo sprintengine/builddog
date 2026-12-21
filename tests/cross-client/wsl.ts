@@ -13,11 +13,13 @@ import { WSL_NODE_VERSION } from '../../src/main/hosts/wsl-node-runtime'
 import type { WslRunner } from '../../src/main/hosts/wsl-runner'
 import type { RunOutcome } from '../../src/main/process-run'
 import { createStudioConversationParts } from '../../src/renderer/src/components/panels/agentChat/studioChat'
+import { createMachineChatAttention } from '../../src/server/desktop/machine-chat-attention'
 import { readTreeBuild } from '../../src/server/wsl/desktop-wsl-servers'
 import { createWslEnvironmentAccess } from '../../src/server/wsl/wsl-environment-access'
 import { createWslEnvironmentManager, type WslServerConnection } from '../../src/server/wsl/wsl-environment-manager'
 import { createWslLaunchTokens } from '../../src/server/wsl/wsl-launch-tokens'
 import { createWslMachineAccess } from '../../src/server/wsl/wsl-machine-client'
+import type { AgentPhaseEvent } from '../../src/shared/agent-runtime'
 import { machineSpellingOf } from '../../src/shared/machine-spelling'
 import { routeStudioClient } from '../../src/shared/machine-studio-client'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER, type GateClient } from './client'
@@ -255,6 +257,11 @@ export async function runWslLeg(input: {
     current: (distro) => manager.current(distro),
   })
   connected.push((connection) => tokens.connected(connection.distro, connection))
+  // The desktop's banners, badge and keep-awake hear the distribution's chats
+  // on its owner connection, as the desktop's server follows them.
+  const heard: AgentPhaseEvent[] = []
+  const attention = createMachineChatAttention({ emit: (event) => heard.push(event) })
+  connected.push((connection) => attention.follow(ROUTE, connection.owner))
   const machine = createWslMachineAccess(
     () => manager,
     (distro) => new Error(`BuildDog cannot start a server in ${distro} on this computer.`),
@@ -399,7 +406,17 @@ export async function runWslLeg(input: {
         30_000,
       )
     })
-    await matrix.run('wsl', 'approval', () => answer(first))
+    await matrix.run('wsl', 'approval', async () => {
+      await answer(first)
+      // The desktop heard the chat ask and then end its turn, under the distribution's own address.
+      const there = manager.current(DISTRO)?.environmentId
+      const mine = (event: AgentPhaseEvent) =>
+        event.workspaceId === key.workspaceId && event.machineChat?.environmentId === there
+      if (!heard.some((event) => mine(event) && event.phase === 'awaiting_input'))
+        throw new Error("wsl: the desktop's banners never heard the chat ask")
+      if (!(await until(() => heard.some((event) => mine(event) && event.turnEnd), 30_000)))
+        throw new Error("wsl: the desktop's banners never heard the chat's turn end")
+    })
 
     // A message scheduled from the window goes from the distribution's own Studio at its time.
     await matrix.run('wsl', 'schedule', async () => {
@@ -674,6 +691,7 @@ export async function runWslLeg(input: {
       if (wrong.length) throw new Error(`wsl: the distribution was not carried as it should be: ${wrong.join('; ')}`)
     })
   } finally {
+    attention.close()
     stopFollowing()
     closeWatch()
     const lastWindow = windowClient as Promise<StudioClient> | null

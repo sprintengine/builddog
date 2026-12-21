@@ -25,6 +25,7 @@ import type { AgentFailure } from './conversation.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
 import type { SpeechSettings } from './speech.js'
+import type { AgentSetupMode } from './agent-sync.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -36,7 +37,8 @@ import type { SpeechSettings } from './speech.js'
 // - `agent-settings`: the launch settings (`launchSettings.*`), the models
 //   each CLI reports about itself (`cliModels.*`), and the short texts a CLI
 //   writes for Studio: a chat's title (`textGeneration.*`) and a commit
-//   message (`commitMessage.*`).
+//   message (`commitMessage.*`), and the person's settings that a desktop
+//   hands each server that it owns (`personSettings.apply`).
 //
 // Grants. Reading what can run is `providers:read`; installing or updating a
 // CLI keeps the machine, `environment:maintain`; a CLI's own `command` is an
@@ -607,6 +609,61 @@ export type AgentLaunchSettingsWriteAck = {
   persisted: boolean
 }
 
+// ── The person's settings ───────────────────────────────────────────────────
+
+/** The launch settings that are the person's own: what a launch defaults to, wherever it runs. */
+export type PersonLaunchSettings = Pick<
+  AgentLaunchSettings,
+  | 'lastSelectedCli'
+  | 'lastAgentSpawnPermissionPreset'
+  | 'cliPermissionPresets'
+  | 'cliPermissionModes'
+  | 'worktreeBranchPrefix'
+  | 'autoCompactChats'
+> & {
+  /** Null when nothing was chosen, which reads as the defaults. */
+  speech: SpeechSettings | null
+}
+
+/** The models that the person added to a CLI's picker and the ones that they hid from it. */
+export type PersonCliModels = { models?: string[]; removedModels?: string[] }
+
+/** Settings ▸ Settled chats. */
+export type PersonSettledChatsSettings = {
+  settleOnPullRequestMerge: boolean
+  keepChatsWithOpenPullRequest: boolean
+  autoSettleAfterDays: number
+}
+
+/**
+ * A WSL distribution's own entry in its desktop's settings: the command that
+ * runs each CLI there, and the environment that every launch there exports.
+ */
+export type PersonMachineSettings = { cliCommands: Record<string, string>; env: Record<string, string> }
+
+/**
+ * The settings that belong to the person rather than to a machine, as a
+ * desktop hands them to each server that it owns: each WSL distribution, each
+ * SSH machine and each chat container (`personSettings.apply`). The desktop
+ * is the source: the server takes each push whole, and a later one replaces
+ * it. `src/shared/person-settings.ts` lists which settings travel and which
+ * stay on their machine.
+ */
+export type PersonSettings = {
+  launch: PersonLaunchSettings
+  /** Per CLI. The CLI's command is the machine's own, so it is not here. */
+  cliModels: Record<string, PersonCliModels>
+  textGeneration: TextGenerationSettings
+  /** Absent while the desktop has not yet heard the person's choice. */
+  settledChats?: PersonSettledChatsSettings
+  /** Whether a chat that a usage limit stopped is sent on by itself once the limit resets. */
+  usageLimitAutoResume: boolean
+  /** Which setup the agents read (`agentSync.setSetup`). Absent from a desktop older than the field. */
+  agentSetup?: AgentSetupMode
+  /** Sent to a WSL distribution only: its own entry, which it takes as its own CLI commands and launch environment. */
+  machine?: PersonMachineSettings
+}
+
 // ── Methods ─────────────────────────────────────────────────────────────────
 
 type Commanded<T> = { commandId: string } & T
@@ -649,6 +706,15 @@ export type StudioAgentSettingsMethodMap = {
   'machineMarks.offer': {
     params: Commanded<{ entries: MachineMarkSyncEntry[] }>
     result: { taken: number }
+  }
+  /**
+   * The person's settings, from the desktop that owns this server, taken in
+   * place of what this server held. A desktop's own server refuses it
+   * (`unavailable`): its settings are the person's own choices.
+   */
+  'personSettings.apply': {
+    params: Commanded<{ settings: PersonSettings }>
+    result: Record<string, never>
   }
   /** The model-written titles setting, which the Studio titles its chats by. */
   'textGeneration.setSettings': {
@@ -892,6 +958,11 @@ function markEntries(value: unknown): MachineMarkSyncEntry[] | null {
 const settings = (scope: 'providers:read' | 'settings:write' | 'workspaces:read', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_AGENT_SETTINGS_CAPABILITY }) as const
 
+// The desktop that owns a server is the owner's own connection to it, and
+// what it hands over names the commands that the server runs.
+const PERSON_SETTINGS_OWNER =
+  "Only the desktop that owns this machine hands it the person's settings, which name the commands that run here."
+
 const TEXT_GENERATION_OWNER =
   "Only an owner's connection runs an agent CLI on this machine outside a chat, to title a chat or draft a commit message from a checkout here."
 
@@ -971,6 +1042,19 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
       const entries = markEntries(value.entries)
       return entries ? studioParams({ entries }) : refuse(MARK_ENTRIES)
     }),
+  },
+  // Each part is read by the server's own normalizers, as a launch settings
+  // patch is: what is not in shape is dropped rather than refusing the rest.
+  'personSettings.apply': {
+    ...settings('settings:write', true),
+    owner: PERSON_SETTINGS_OWNER,
+    params: commanded((value) =>
+      record(value.settings) && record(value.settings.launch)
+        ? studioParams({ settings: value.settings as PersonSettings })
+        : refuse(
+            '"settings" is { launch, cliModels, textGeneration, usageLimitAutoResume, settledChats?, agentSetup?, machine? }.',
+          ),
+    ),
   },
   'textGeneration.setSettings': {
     ...settings('settings:write', true),

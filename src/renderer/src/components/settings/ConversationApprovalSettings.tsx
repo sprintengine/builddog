@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ConversationApprovalRule } from '../../../../shared/conversation/approvalRules'
 import type { MeshApprovalRulesResult } from '../../../../shared/tailnet-mesh'
 import { GhostButton, InlineNotice, SettingCard, SettingRow, Spinner } from '../ui'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import { SettingsSectionTitle } from './SettingsAtoms'
-import { environmentApprovalRules, revokeEnvironmentApprovalRule } from '../../studio/environmentChatRecords'
-import { environmentStudioAvailable, pairedTarget } from '../../studio/environmentStudio'
+import {
+  approvalRuleServers,
+  environmentApprovalRules,
+  revokeEnvironmentApprovalRule,
+} from '../../studio/environmentChatRecords'
+import { environmentStudioAvailable, pairedTarget, type EnvironmentTarget } from '../../studio/environmentStudio'
+import { useEnvironments } from '../../hooks/useEnvironments'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy } from '../../../../shared/copy'
 
@@ -78,73 +83,94 @@ export function ConversationApprovalSettings() {
           {copy.settings.conversationApprovalSettings.noRememberedPermissions}
         </p>
       )}
-      <PairedMachineApprovalRules />
+      <MachineApprovalRules />
     </section>
   )
 }
 
 type MachineRules = {
-  connectionId: string
-  machineName: string
+  target: EnvironmentTarget
+  /** A server that this desktop holds, which is listed only when it has rules or could not say. */
+  held: boolean
   /** Its rules, or why they could not be read. */
   answer: MeshApprovalRulesResult
 }
 
 /**
- * The "always allow" rules each paired machine's chats run with, beside this
- * computer's: a chat followed from there asks that machine's rules, not
- * these, so they are listed under it and revoked there (`approval-rules`). A
- * machine that does not share them is said so, and one that cannot be reached
- * says why. A pairing that may only follow its chats sees the Revoke refused
- * in that machine's words.
+ * The "always allow" rules that the chats on every other machine run with,
+ * beside this computer's: a chat there asks its own machine's rules, not
+ * these, so they are listed under that machine and revoked there
+ * (`approval-rules`). Those are each paired desktop, and each WSL
+ * distribution, SSH machine and container that this desktop holds and that
+ * answers now. A paired desktop that does not share them is said so, and one
+ * that cannot be reached says why. A server that this desktop holds is
+ * listed only when it has a rule, or when it could not say: a container is
+ * made for each chat that asks for one, and a heading over nothing for each
+ * would bury the rules. A pairing that may only follow its chats sees the
+ * Revoke refused in that machine's words.
  */
-function PairedMachineApprovalRules() {
+function MachineApprovalRules() {
+  const environments = useEnvironments()
+  // Read again when the servers that answer change, not each time a machine's words do.
+  const serversKey = JSON.stringify(environmentStudioAvailable() ? approvalRuleServers(environments) : [])
+  const servers = useMemo(() => JSON.parse(serversKey) as EnvironmentTarget[], [serversKey])
   const [machines, setMachines] = useState<MachineRules[]>([])
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
-  const read = useCallback(async (connection: { id: string; machineName: string }): Promise<MachineRules> => {
-    const answer = await environmentApprovalRules(
-      pairedTarget({ id: connection.id, machineName: connection.machineName }),
-    )
-    return { connectionId: connection.id, machineName: connection.machineName, answer }
-  }, [])
+  const asked = useRef(0)
+  const read = useCallback(
+    async (target: EnvironmentTarget, held: boolean): Promise<MachineRules> => ({
+      target,
+      held,
+      answer: await environmentApprovalRules(target),
+    }),
+    [],
+  )
   const load = useCallback(async () => {
     if (!environmentStudioAvailable()) return
+    const ticket = ++asked.current
     const connections = await tailnetApi.meshListConnections().catch(() => [])
-    setMachines(Array.isArray(connections) ? await Promise.all(connections.map(read)) : [])
-  }, [read])
+    const paired = Array.isArray(connections)
+      ? connections.map((connection) => pairedTarget({ id: connection.id, machineName: connection.machineName }))
+      : []
+    const answers = await Promise.all([
+      ...paired.map((target) => read(target, false)),
+      ...servers.map((target) => read(target, true)),
+    ])
+    // A read that lands after a newer one is dropped.
+    if (ticket === asked.current) setMachines(answers)
+  }, [read, servers])
   useEffect(() => {
     void load()
   }, [load])
   async function revoke(machine: MachineRules, ruleId: string) {
-    setBusy(`${machine.connectionId}:${ruleId}`)
+    setBusy(`${machine.target.route}:${ruleId}`)
     try {
       setError(undefined)
-      const result = await revokeEnvironmentApprovalRule(
-        pairedTarget({ id: machine.connectionId, machineName: machine.machineName }),
-        ruleId,
-      )
+      const result = await revokeEnvironmentApprovalRule(machine.target, ruleId)
       if (!result.ok) throw new Error(result.message)
-      const next = await read({ id: machine.connectionId, machineName: machine.machineName })
-      setMachines((current) => current.map((entry) => (entry.connectionId === machine.connectionId ? next : entry)))
+      const next = await read(machine.target, machine.held)
+      setMachines((current) => current.map((entry) => (entry.target.route === machine.target.route ? next : entry)))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setBusy(undefined)
     }
   }
-  if (machines.length === 0) return null
+  const shown = machines.filter((machine) => !machine.held || !machine.answer.ok || machine.answer.rules.length > 0)
+  if (shown.length === 0) return null
   return (
     <div className="space-y-3 pt-2">
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
-      {machines.map((machine) => {
+      {shown.map((machine) => {
         const answer = machine.answer
         const rules = answer.ok ? answer.rules : null
+        const name = machine.target.name
         return (
-          <div key={machine.connectionId} className="space-y-2">
+          <div key={machine.target.route} className="space-y-2">
             <SettingsSectionTitle count={rules?.length}>
               {copy.settings.conversationApprovalSettings.on}
-              {machine.machineName}
+              {name}
             </SettingsSectionTitle>
             {!answer.ok ? (
               <p className="text-body text-[color:var(--sem-color-text-muted)]">{answer.message}</p>
@@ -154,11 +180,11 @@ function PairedMachineApprovalRules() {
                   <SettingRow key={rule.id} label={rule.label} help={rule.project}>
                     <GhostButton
                       size="sm"
-                      aria-label={copy.settings.conversationApprovalSettings.revokeOn(rule.label, machine.machineName)}
+                      aria-label={copy.settings.conversationApprovalSettings.revokeOn(rule.label, name)}
                       disabled={Boolean(busy)}
                       onClick={() => void revoke(machine, rule.id)}
                     >
-                      {busy === `${machine.connectionId}:${rule.id}`
+                      {busy === `${machine.target.route}:${rule.id}`
                         ? copy.settings.conversationApprovalSettings.removing
                         : copy.settings.conversationApprovalSettings.revoke2}
                     </GhostButton>

@@ -92,6 +92,7 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { createContainerChatRows } from './container-chat-rows'
 import {
@@ -248,6 +249,30 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
     },
+  })
+  // The chats on this desktop's own WSL distributions, SSH machines and
+  // containers count as its own: followed on its owner connection to each
+  // server while it lasts (machine-chat-attention.ts). Heard from as early as
+  // the containers' rows are, so a machine that connects during the start is
+  // not missed; the distributions are heard once the core runs them, below.
+  const machineChatAttention = createMachineChatAttention({
+    emit: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat attention', message })
+    },
+  })
+  shellEnvironments.onConnected((route) => {
+    shellEnvironments.owner(route, { running: true }).then(
+      ({ client }) => machineChatAttention.follow(route, client),
+      (error: unknown) => {
+        void writeDiagnosticLog({
+          level: 'info',
+          source: 'workspace',
+          title: 'Chat attention',
+          message: `The chats on ${route} were not followed: ${error instanceof Error ? error.message : String(error)}`,
+        })
+      },
+    )
   })
   // Main's chat containers as it last said, for the agents' tools to tell one
   // that rests; and its containers made by hand, which only the relay reads.
@@ -415,6 +440,25 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // The core holds the directory now: say which policy this server runs
   // under, for `policy show`.
   void recordLoadedPolicy(envelope.dataDir)
+  // The person's settings, and which of its chats this desktop's windows have
+  // in front, go to each SSH machine and chat container that main says has
+  // connected, on this process's own owner connection to it, as the core sends
+  // them to its WSL distributions (person-settings-push.ts, shown-chats-push.ts).
+  const followOwnedServer = core.followOwnedServer
+  if (followOwnedServer)
+    shellEnvironments.onConnected((route) => {
+      shellEnvironments.owner(route, { running: true }).then(
+        ({ client }) => followOwnedServer(route, client),
+        (error: unknown) => {
+          void writeDiagnosticLog({
+            level: 'info',
+            source: 'agents',
+            title: 'Settings on other machines',
+            message: `${route}: ${error instanceof Error ? error.message : String(error)}`,
+          })
+        },
+      )
+    })
   // The mesh store (the gateway's) opens its tokens as it is built; they are
   // opened ahead, from the database the core has just opened.
   await cipher.prime(meshSealedTokens(core.database))
@@ -752,6 +796,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     }),
   )
   terminals?.runtime.registerAgentPhaseListener((event) => rpc.emit(SERVER_EVENTS.attentionPhase, event))
+  // A WSL distribution's chats, on the core's owner connection to its server.
+  core.wslServers?.onConnected((connection) =>
+    machineChatAttention.follow(`wsl:${connection.distro}`, connection.owner),
+  )
   // The shell's own readers of the terminals (tours, keep-awake, the tray, a
   // quit's count) read this list, sent whole on every change.
   const sendTerminalSessions = () =>
@@ -875,6 +923,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // A sign-in still waiting on a person ends with the server.
       signInTable?.stopAll()
       containerChatRows.close()
+      machineChatAttention.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that

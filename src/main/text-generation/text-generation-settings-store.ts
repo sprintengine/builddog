@@ -39,6 +39,7 @@ export type TextGenerationSettingsStore = ReturnType<typeof createTextGeneration
 
 export function createTextGenerationSettingsStore(deps: TextGenerationSettingsStoreDeps) {
   let cached: TextGenerationSettings | null = null
+  const listeners = new Set<() => void>()
 
   function filePath(): string {
     return join(deps.resolveUserDataDir(), FILE_NAME)
@@ -91,6 +92,13 @@ export function createTextGenerationSettingsStore(deps: TextGenerationSettingsSt
           details: error instanceof Error ? error.message : String(error),
         })
       }
+      for (const listener of [...listeners]) listener()
+    },
+
+    /** Hear each change that a push makes. Returns the unsubscribe. */
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
     },
   }
 }

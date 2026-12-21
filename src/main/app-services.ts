@@ -77,6 +77,7 @@ import {
 } from './browser/browser-tab-auto-close'
 import type { StudioBrowserTabs } from '../server/processes/browser-tabs'
 import { createAgentNotifier } from './agent-notifications'
+import { listedChatTitle } from '../server/rpc/studio-chat-attention'
 import type { ChatLink } from '../shared/deep-link'
 import { createKeepAwakeStore } from './keep-awake-store'
 import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
@@ -729,8 +730,9 @@ export function createAppServices(
     },
   })
   const agentNotifier = createAgentNotifier({
-    // A banner opens its chat by address: this desktop's environment, whose
-    // Studio holds every chat this runtime's phases are about.
+    // A banner opens its chat by address: this desktop's environment for its
+    // own chats and terminals. A chat on one of its WSL distributions, SSH
+    // machines or containers comes with that server's environment id.
     environmentId: readStudioEnvironmentId(app.getPath('userData'), {
       log: (message) => void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' }),
     }),
@@ -740,14 +742,11 @@ export function createAppServices(
         (window) => !window.isDestroyed() && !isHiddenPageWindow(window) && window.isFocused(),
       ),
     chatLabel: (workspaceId) => {
-      const workspace = workspaceSyncService
-        .getSnapshot()
-        .state.workspaces.find((candidate) => candidate.id === workspaceId)
       // Only a chat the sidebar lists: a module's background host is found
       // through its own door, and a banner would open somewhere the rail
       // cannot take the person back from.
-      if (!workspace || (workspace.mode && workspace.mode !== 'standard')) return null
-      return { title: workspace.name || copy.main.appServices.chat }
+      const title = listedChatTitle(workspaceSyncService.getSnapshot().state.workspaces, workspaceId)
+      return title === null ? null : { title: title || copy.main.appServices.chat }
     },
     show: (notice) => shellBridge.notify(notice),
   })
@@ -957,8 +956,11 @@ export function createAppServices(
     isAppFocused: () => anyWindowFocused(),
   })
   const tourService = tours.service
-  // The author's phases, from the server's attention relay, which carries every agent's.
-  server.rpc.on(SERVER_EVENTS.attentionPhase, (event) => tourService.onAgentPhase(event as AgentPhaseEvent))
+  // The author's phases, from the server's attention relay, which carries every agent's. A tour's
+  // author is a chat of this desktop's, so a chat on one of its other servers is never one.
+  server.rpc.on(SERVER_EVENTS.attentionPhase, (event) => {
+    if (!(event as AgentPhaseEvent).machineChat) tourService.onAgentPhase(event as AgentPhaseEvent)
+  })
 
   // The browser tools, as main runs them. The shell offers them to the
   // server's gateway as a client toolset, the way any app offers its tools.

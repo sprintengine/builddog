@@ -23,6 +23,8 @@ export type StudioWorkspaceSync = {
   dispatch(command: Record<string, unknown>, windowId: string): Promise<StudioWorkspaceSyncCommandResult>
   setSettledChatsSettings(settings: Record<string, unknown>): void
   setModuleRunStates(states: Record<string, unknown>): void
+  /** `sender` is the Studio id of the desktop that sent the list: each desktop's list is kept apart. */
+  setShownChats(sender: string, workspaceIds: readonly string[]): void
   backupRead(): Promise<StudioWorkspaceBackupReadResult>
   backupWrite(payload: StudioWorkspaceBackupPayload): Promise<StudioWorkspaceBackupWriteResult>
   projectlessRoot(): Promise<string>
@@ -63,6 +65,7 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
     },
     setSettledChatsSettings: (settings) => core.settledChatsSettings.set(settings),
     setModuleRunStates: (states) => core.settlement.setModuleRunStates(states),
+    setShownChats: (sender, workspaceIds) => core.settlement.setShownElsewhere(sender, workspaceIds),
     backupRead: () => backup.read(),
     backupWrite: (payload) => backup.write(payload),
     projectlessRoot: () => ensureProjectlessChatsRoot(),

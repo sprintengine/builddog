@@ -15,10 +15,14 @@ import { copy } from '../shared/copy'
 // replaces the earlier one, so a chat that finished three turns while the
 // person was away shows one banner, the latest.
 //
-// A click opens the chat by its address: the environment whose runtime raised
-// the phase, and the chat's id there. Every phase here is this desktop's
-// runtime's, whose chats (here, in WSL, on SSH machines) this desktop's Studio
-// holds, so they are addressed under its environment id.
+// A click opens the chat by its address: the environment that holds the chat,
+// and the chat's id there. A phase of this desktop's own chats and terminals
+// (a WSL terminal agent's included, since its terminal is this desktop's) is
+// addressed under this desktop's environment id, and named by the sidebar's
+// title for it. A chat on one of this desktop's WSL distributions, SSH
+// machines or containers runs on that machine's own server, which says the
+// phase with its own environment id and the chat's title there
+// (`machineChat`, server/desktop/machine-chat-attention.ts).
 //
 // Pure: the events in, the notice out. The shell's bridge shows it: every
 // phase reaches the shell from the server.
@@ -33,11 +37,11 @@ export type ChatLabel = {
 }
 
 export type AgentNotifierDeps = {
-  /** The environment whose chats these phases are: this desktop's. */
+  /** This desktop's environment, whose own chats and terminals the unmarked phases are. */
   environmentId: string
   mode: () => AgentNotificationMode
   isAnyWindowFocused: () => boolean
-  /** The chat an event belongs to; null for one the sidebar does not list, which is never announced. */
+  /** This desktop's chat an event belongs to; null for one the sidebar does not list, which is never announced. */
   chatLabel: (workspaceId: string, agentId: string) => ChatLabel | null
   show: (notice: ShellNotice) => void
 }
@@ -61,7 +65,7 @@ export function agentNotice(
         ? copy.main.agentNotifications.stoppedWithAnError
         : copy.main.agentNotifications.finished
   return {
-    key: `chat:${event.workspaceId}\0${event.agentId}`,
+    key: `chat:${environmentId}\0${event.workspaceId}\0${event.agentId}`,
     title: label.title,
     body,
     silent: mode !== 'banner-sound',
@@ -75,9 +79,14 @@ export function createAgentNotifier(deps: AgentNotifierDeps): AgentNotifier {
       const mode = deps.mode()
       if (mode === 'off' || !event.workspaceId) return
       if (deps.isAnyWindowFocused()) return
-      const label = deps.chatLabel(event.workspaceId, event.agentId)
+      const elsewhere = event.machineChat
+      const label = elsewhere
+        ? elsewhere.title === null
+          ? null
+          : { title: elsewhere.title || copy.main.appServices.chat }
+        : deps.chatLabel(event.workspaceId, event.agentId)
       if (!label) return
-      const notice = agentNotice(event, label, mode, deps.environmentId)
+      const notice = agentNotice(event, label, mode, elsewhere?.environmentId ?? deps.environmentId)
       if (notice) deps.show(notice)
     },
   }

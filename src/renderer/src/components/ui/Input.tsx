@@ -35,8 +35,10 @@ export type InputSize = 'none' | 'xs' | 'sm' | 'content' | 'md'
  *
  * `well` is the recessed step for a control inside a settings row, where the
  * body is already `--bg-surface` and a raised field would have nothing to lift
- * away from. This is the recipe that used to live twice, under one name, in two
- * settings modules with two different grounds.
+ * away from. Its ground is `--bg-field-well`, which is `--bg-app` except in a
+ * theme whose ground is another colour from its cards (assets/index.css). This
+ * is the recipe that used to live twice, under one name, in two settings
+ * modules with two different grounds.
  */
 /**
  * `quiet` — transparent ground, a `border.subtle` hairline, and NO hover lift.
@@ -167,7 +169,7 @@ export const INLINE_TITLE_EDIT_CLASS =
 /** The five grounds-and-edges, one entry per variant. See `InputVariant`. */
 const VARIANT: Record<InputVariant, string> = {
   default: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field)]`,
-  well: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-app)]`,
+  well: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field-well)]`,
   // No hover lift: a second edge moving inside an already-bordered surface reads
   // as the surface itself changing.
   quiet: `${BOXED} border-[color:var(--border-subtle)] hover:border-[color:var(--border-subtle)] bg-transparent`,
