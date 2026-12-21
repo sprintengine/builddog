@@ -41,10 +41,7 @@ import type {
   AgentCliModelSelection,
   AgentConfigAdoptionResult,
   AppSettings,
-  ChatLayoutRow,
-  ChatLayoutStrip,
   ChatLayoutTemplate,
-  ChatLayoutTool,
   CliRuntimeSettings,
   KeybindingSettings,
   McpServerConfig,
@@ -57,6 +54,7 @@ import type {
   Workspace,
 } from '../../../../shared/workspace'
 import { CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID } from '../../../../shared/workspace'
+import { parseStudioChatLayout } from '../../../../../packages/studio-protocol/src/chat-layout'
 import { parseContainerHost, type ContainerHost } from '../../../../shared/containers'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../../../shared/cli-model-catalog'
 import {} from '../onboardingState'
@@ -661,92 +659,11 @@ export function normalizePaneDocks(value: unknown): Partial<Record<PaneDockKind,
   return docks
 }
 
-const LAYOUT_TEMPLATE_TOOLS: ReadonlySet<string> = new Set<ChatLayoutTool>([
-  'files',
-  'git',
-  'library',
-  'terminal',
-  'browser',
-  'agent',
-])
-// The tools that a chat opens at most once. A second one in a template would
-// be the same tab, so it cannot stand in a second place.
-const SINGLE_LAYOUT_TOOLS: ReadonlySet<ChatLayoutTool> = new Set<ChatLayoutTool>(['files', 'git', 'library', 'agent'])
 // A saved template's id, as `nanoid` makes them. The templates that ship with
 // the app use words, so an id from settings can never take the place of one.
 const SAVED_LAYOUT_TEMPLATE_ID = /^[A-Za-z0-9_-]{1,64}$/u
 const MAX_LAYOUT_TEMPLATES = 50
 const MAX_LAYOUT_TEMPLATE_NAME_LENGTH = 80
-// As many tools as a chat can have open (workspacePaneSlice's MAX_PANE_TABS).
-const MAX_LAYOUT_TEMPLATE_TOOLS = 24
-const MAX_LAYOUT_TEMPLATE_DEPTH = 8
-
-type LayoutTemplateWalk = { strips: number; chatStrips: number; tools: number; single: Set<ChatLayoutTool> }
-
-function layoutWeight(value: unknown): { weight?: number } {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? { weight: value } : {}
-}
-
-function normalizeLayoutStrip(raw: Record<string, unknown>, walk: LayoutTemplateWalk): ChatLayoutStrip | null {
-  if (!Array.isArray(raw.tools)) return null
-  const tools: ChatLayoutTool[] = []
-  for (const tool of raw.tools) {
-    if (typeof tool !== 'string' || !LAYOUT_TEMPLATE_TOOLS.has(tool)) continue
-    if (walk.tools >= MAX_LAYOUT_TEMPLATE_TOOLS) break
-    const kind = tool as ChatLayoutTool
-    if (SINGLE_LAYOUT_TOOLS.has(kind)) {
-      if (walk.single.has(kind)) continue
-      walk.single.add(kind)
-    }
-    tools.push(kind)
-    walk.tools += 1
-  }
-  const chats = raw.chats === true
-  // A strip with nothing to open would be an empty strip in every new chat.
-  if (!chats && tools.length === 0) return null
-  if (chats) walk.chatStrips += 1
-  walk.strips += 1
-  const selected = raw.selected
-  return {
-    type: 'tabset',
-    ...layoutWeight(raw.weight),
-    ...(typeof raw.dock === 'string' && PANE_DOCKS.has(raw.dock) ? { dock: raw.dock as PaneDock } : {}),
-    ...(chats ? { chats: true as const } : {}),
-    tools,
-    ...(typeof selected === 'number' && Number.isInteger(selected) && selected > 0 && selected < tools.length
-      ? { selected }
-      : {}),
-  }
-}
-
-function normalizeLayoutRow(value: unknown, depth: number, walk: LayoutTemplateWalk): ChatLayoutRow | null {
-  if (!value || typeof value !== 'object' || depth > MAX_LAYOUT_TEMPLATE_DEPTH) return null
-  const raw = value as Record<string, unknown>
-  if (raw.type !== 'row' || !Array.isArray(raw.children)) return null
-  const children: ChatLayoutRow['children'] = []
-  for (const child of raw.children) {
-    if (!child || typeof child !== 'object') continue
-    const node =
-      (child as { type?: unknown }).type === 'tabset'
-        ? normalizeLayoutStrip(child as Record<string, unknown>, walk)
-        : normalizeLayoutRow(child, depth + 1, walk)
-    if (node) children.push(node)
-  }
-  if (children.length === 0) return null
-  return { type: 'row', ...layoutWeight(raw.weight), children }
-}
-
-/**
- * A saved chat layout's arrangement, or null when it is not one: its root is
- * a row, and exactly one strip holds the chats. A tool of a kind this build
- * does not know, a second copy of a tool that a chat opens once, and a strip
- * or row left with nothing in it are dropped.
- */
-export function normalizeChatLayout(value: unknown): ChatLayoutRow | null {
-  const walk: LayoutTemplateWalk = { strips: 0, chatStrips: 0, tools: 0, single: new Set() }
-  const layout = normalizeLayoutRow(value, 0, walk)
-  return layout && walk.chatStrips === 1 ? layout : null
-}
 
 /** A template's name as it is kept: trimmed and not too long, or null for none. */
 export function normalizeLayoutTemplateName(value: unknown): string | null {
@@ -766,7 +683,7 @@ export function normalizeLayoutTemplates(value: unknown): ChatLayoutTemplate[] {
     const raw = candidate as Partial<Record<keyof ChatLayoutTemplate, unknown>>
     if (typeof raw.id !== 'string' || !SAVED_LAYOUT_TEMPLATE_ID.test(raw.id) || ids.has(raw.id)) continue
     const name = normalizeLayoutTemplateName(raw.name)
-    const layout = normalizeChatLayout(raw.layout)
+    const layout = parseStudioChatLayout(raw.layout)
     if (!name || !layout) continue
     ids.add(raw.id)
     templates.push({ id: raw.id, name, layout })
