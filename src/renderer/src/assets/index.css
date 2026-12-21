@@ -315,6 +315,11 @@
      columns, and only there. Normal windows are
      untouched — this token resolves to exactly what the field painted before. */
   --bg-field: var(--bg-surface-raised);
+  /* Fill for a field recessed into a settings row (the kit's `well` input): the
+     app's own ground, a step under the card the row is on. A theme whose ground
+     is another colour from its cards names a step of the card's own colour
+     instead, below. */
+  --bg-field-well: var(--bg-app);
   /* The neutral fills a ROW in the chrome wears — the pointer's hover, the
      press, the selection and its resting rung, and the raised tone the
      sidebar's chat rows hover to — each captured under a second name. Same
@@ -1069,6 +1074,14 @@ samp,
  * a theme's file of colours has no name for the conversation's ground. */
 :root[data-theme="slate"] {
   --agent-surface: #1c1c1c;
+}
+
+/* Herbarium's ground is sage and its cards are cream, so a well in the app's
+ * ground read as a green slab in a cream row (owner, 2026-12-21). Its well is
+ * the cream ramp's next step down instead, as every other light theme's well
+ * already is. */
+:root[data-theme="herbarium"] {
+  --bg-field-well: var(--bg-hover);
 }
 
 /* Dark keeps the conversation on its black: --bg-app, the window frame's own
