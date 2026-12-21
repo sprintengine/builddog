@@ -3346,7 +3346,7 @@ test('a turn over there that needs its CLI updated says so, with no button into 
   }
 })
 
-test('a config file a CLI over there could not read is named, never opened as a path on this computer', async () => {
+test('a config file a CLI over there could not read is named, and opened on that machine, never on this computer', async () => {
   const chat = await mountRemote({ access: 'operate' })
   try {
     await chat.act(async () => {
@@ -3362,7 +3362,8 @@ test('a config file a CLI over there could not read is named, never opened as a 
       })
     })
     expect(chat.host.textContent).toContain('/Users/dev/app/.codex/config.toml')
-    expect(chat.button('Open the file')).toBeFalsy()
+    // Offered as that desktop's file, which its own server answers for.
+    expect(chat.button('Open the file')).toBeTruthy()
   } finally {
     await chat.unmount()
   }

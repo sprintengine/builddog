@@ -97,7 +97,7 @@ export async function confirmNewChatWith(
   request: NewChatConfirmRequest,
 ): Promise<WorkspaceId | null> {
   const { confirm, scopedFolder, startupPrompt, extension, startupImages, startupFiles, background } = request
-  // A folder on an SSH machine is that machine's: a chat there is created
+  // A folder on an SSH machine or a paired desktop is that machine's: a chat there is created
   // there, by its address, from New chat with that machine picked. This
   // computer never keeps a record of one, which nothing would run (no row,
   // sends refused, a terminal in a folder not on this disk). The door stays

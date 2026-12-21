@@ -8,6 +8,7 @@ import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
 import { takeDockedFile } from '../../utils/openFileSurface'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { isPairedPath } from '../../../../shared/machine-paths'
 import { isDogChat } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
@@ -3865,11 +3866,13 @@ export default function WorkspaceManager() {
           void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
         recordProjectUse,
         closePanel: closeNewChatPanel,
-        refuseElsewhere: () =>
+        refuseElsewhere: (folder) =>
           showToast({
             tone: 'error',
             title: appCopy.workspace.workspaceManager.chatNotStarted,
-            description: appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+            description: isPairedPath(folder)
+              ? appCopy.workspace.workspaceManager.thatFolderIsOnAPairedComputer
+              : appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
           }),
         refuseDogFolder: () =>
           showToast({

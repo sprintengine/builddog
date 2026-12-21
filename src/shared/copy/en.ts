@@ -19918,6 +19918,7 @@ export const en = {
         `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
+      thatFolderIsOnAPairedComputer: 'That folder is on a paired computer. Pick that computer in New chat.',
       thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,

@@ -1,6 +1,6 @@
 import { useMachineNamer } from '../../../hooks/useMachineIdentity'
 import { windowPolicyAllows } from '../../../studio/policyFeatures'
-import { machineRouteOfPath, machineSpellingOf } from '../../../../../shared/machine-spelling'
+import { machineRouteOfPath, paneSpellingOf } from '../../../../../shared/machine-spelling'
 import {
   browseEnvironment,
   environmentAgentAvailability,
@@ -596,13 +596,14 @@ const WORKTREE_TOGGLE_COMMAND = 'chat.new.worktree.toggle'
 
 /**
  * A folder this computer names that is another machine's, not one it hosts
- * (an SSH machine's `ssh://<id>/…`): that machine's route, and the folder as
+ * (an SSH machine's `ssh://<id>/…`, a paired desktop's `paired://<pairing>/…`,
+ * as its Files pane names it): that machine's route, and the folder as
  * it spells it. Null for a folder here or in a WSL distribution's share.
  */
 function farFolderOf(folder: string | null): { route: string; folder: string } | null {
   const route = folder ? machineRouteOfPath(folder) : null
   if (!folder || !route || isWslHostId(route)) return null
-  const spelled = machineSpellingOf(route)?.toMachine(folder) ?? null
+  const spelled = paneSpellingOf(route)?.toMachine(folder) ?? null
   return spelled ? { route, folder: spelled } : null
 }
 
@@ -1576,7 +1577,7 @@ export default function NewAgentPanel({
   const insertPromptPath = (dropped: string) => {
     // A file from the machine this chat starts on is typed as that machine
     // spells it: the agent runs there, not on this computer.
-    const path = (remoteRoute ? machineSpellingOf(remoteRoute)?.toMachine(dropped) : null) ?? dropped
+    const path = (remoteRoute ? paneSpellingOf(remoteRoute)?.toMachine(dropped) : null) ?? dropped
     setPrompt((current) =>
       current.length === 0 || /\s$/.test(current) ? `${current}${quotePath(path)} ` : `${current} ${quotePath(path)} `,
     )
