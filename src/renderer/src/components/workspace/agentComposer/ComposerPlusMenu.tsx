@@ -15,6 +15,7 @@ import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps, type SkillsAndMcpsP
 import { schedulePage } from './schedule/ScheduleMenu'
 import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { ContainerMenuRow, containerPage, type ContainerMenuModel } from './ContainerMenu'
+import { LayoutTemplateRow, layoutTemplatePage, useLayoutTemplateActions } from './LayoutTemplatePicker'
 import { copy } from '../../../../../shared/copy'
 
 // The composer's "+" (owner ruling 2026-10-04): the round button at the start
@@ -102,6 +103,12 @@ export type ComposerPlusMenuProps = {
    * make a fresh one. New chat only, since a chat cannot change machine once it has started.
    */
   container?: ContainerMenuModel | null
+  /**
+   * The layout that a new chat opens with: a row that slides to the layout
+   * templates. New chat only, and not for a scheduled agent, which has no
+   * chat yet to lay out.
+   */
+  layoutTemplates?: boolean
 }
 
 function ComposerPlusMenuView(
@@ -117,6 +124,7 @@ function ComposerPlusMenuView(
     knowledge,
     onAddServer,
     container,
+    layoutTemplates = false,
   }: ComposerPlusMenuProps,
   handle: React.ForwardedRef<ComposerPlusMenuHandle>,
 ) {
@@ -153,108 +161,117 @@ function ComposerPlusMenuView(
     setOpenPath(undefined)
     triggerRef.current?.focus()
   }
+  // Rename and Delete on a saved template's right click. Their menu is drawn
+  // beside the "+" menu, not inside it, so it outlives the "+" menu, which
+  // closes on the press that picks one of them.
+  const templateActions = useLayoutTemplateActions()
   const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
   return (
-    <Popover
-      open={optionsOpen}
-      onOpenChange={(next) => {
-        if (next) {
-          setSkillsOpen(false)
-          // Read where the knowledge base is as the menu opens, so its row
-          // says it and its pages offer what that machine has.
-          knowledge?.load()
-        }
-        // Opened by the "+" itself: at the first page.
-        else setOpenPath(undefined)
-        setOptionsOpen(next)
-      }}
-      ariaLabel={copy.workspace.agentComposer.composerPlusMenu.options}
-      popupRole="menu"
-      placement={placement}
-      surfaceClassName={`w-[304px] ${MENU_LIST_CLASS}`}
-      // Module-level and so stable: the popover runs it whenever it changes
-      // while open, and an inline one pulled focus back to the checked row
-      // from wherever the arrows had moved it.
-      onOpenAutoFocus={focusSlidingMenu}
-      renderTrigger={({ ref: optionsRef, triggerProps, togglePopover }) => {
-        const plus = (anchor: (node: HTMLButtonElement | null) => void) => (
-          <IconButton
-            ref={anchor}
-            size="md"
-            aria-label={copy.workspace.agentComposer.composerPlusMenu.options}
-            onClick={togglePopover}
-            data-composer-options="true"
-            className="shrink-0"
-            {...triggerProps}
-          >
-            <ComposerPlusGlyph className="icon-sm" />
-          </IconButton>
-        )
-        return skills ? (
-          <SkillsAndMcpsPicker
-            {...skills}
-            placement={placement}
-            initialTab={pickerTab}
-            open={skillsOpen}
-            onOpenChange={setSkillsOpen}
-            renderTrigger={({ ref: skillsRef }) =>
-              plus((node) => {
-                optionsRef.current = node
-                skillsRef.current = node
-                triggerRef.current = node
-              })
-            }
-          />
-        ) : (
-          plus((node) => {
-            optionsRef.current = node
-            triggerRef.current = node
-          })
-        )
-      }}
-    >
-      <SlidingMenu
-        initialPath={openPath}
-        root={
-          <ComposerOptions
-            startAs={startAs?.kind ?? 'conversation'}
-            offered={startAs?.offered ?? CONVERSATION_ONLY}
-            onStartAs={startAs?.onStartAs ?? (() => undefined)}
-            onAttach={onAttach}
-            onSkills={
-              onOpenSkillsCard
-                ? onOpenSkillsCard
-                : skills
-                  ? () => {
-                      setPickerTab('skills')
-                      setSkillsOpen(true)
-                    }
-                  : undefined
-            }
-            skillsCount={skillsCount}
-            schedule={schedule}
-            sideQuestion={sideQuestion}
-            knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
-            container={container ? <ContainerMenuRow model={container} /> : undefined}
-            thisChat={thisChat ? thisChat.rows(close) : undefined}
-            close={close}
-          />
-        }
-        // The Schedule row's pages, This chat's, the knowledge base's, then
-        // the container's: their ids do not overlap.
-        page={(id) =>
-          (schedule ? schedulePage(id, schedule, close) : null) ??
-          (thisChat ? thisChat.page(id, close) : null) ??
-          (knowledge
-            ? knowledgeBasePage(id, knowledge, {
-                close,
-                ...(onAddServer ? { onAddServer } : {}),
-              })
-            : null) ??
-          (container ? containerPage(id, container, close) : null)
-        }
-      />
-    </Popover>
+    <>
+      <Popover
+        open={optionsOpen}
+        onOpenChange={(next) => {
+          if (next) {
+            setSkillsOpen(false)
+            // Read where the knowledge base is as the menu opens, so its row
+            // says it and its pages offer what that machine has.
+            knowledge?.load()
+          }
+          // Opened by the "+" itself: at the first page.
+          else setOpenPath(undefined)
+          setOptionsOpen(next)
+        }}
+        ariaLabel={copy.workspace.agentComposer.composerPlusMenu.options}
+        popupRole="menu"
+        placement={placement}
+        surfaceClassName={`w-[304px] ${MENU_LIST_CLASS}`}
+        // Module-level and so stable: the popover runs it whenever it changes
+        // while open, and an inline one pulled focus back to the checked row
+        // from wherever the arrows had moved it.
+        onOpenAutoFocus={focusSlidingMenu}
+        renderTrigger={({ ref: optionsRef, triggerProps, togglePopover }) => {
+          const plus = (anchor: (node: HTMLButtonElement | null) => void) => (
+            <IconButton
+              ref={anchor}
+              size="md"
+              aria-label={copy.workspace.agentComposer.composerPlusMenu.options}
+              onClick={togglePopover}
+              data-composer-options="true"
+              className="shrink-0"
+              {...triggerProps}
+            >
+              <ComposerPlusGlyph className="icon-sm" />
+            </IconButton>
+          )
+          return skills ? (
+            <SkillsAndMcpsPicker
+              {...skills}
+              placement={placement}
+              initialTab={pickerTab}
+              open={skillsOpen}
+              onOpenChange={setSkillsOpen}
+              renderTrigger={({ ref: skillsRef }) =>
+                plus((node) => {
+                  optionsRef.current = node
+                  skillsRef.current = node
+                  triggerRef.current = node
+                })
+              }
+            />
+          ) : (
+            plus((node) => {
+              optionsRef.current = node
+              triggerRef.current = node
+            })
+          )
+        }}
+      >
+        <SlidingMenu
+          initialPath={openPath}
+          root={
+            <ComposerOptions
+              startAs={startAs?.kind ?? 'conversation'}
+              offered={startAs?.offered ?? CONVERSATION_ONLY}
+              onStartAs={startAs?.onStartAs ?? (() => undefined)}
+              onAttach={onAttach}
+              onSkills={
+                onOpenSkillsCard
+                  ? onOpenSkillsCard
+                  : skills
+                    ? () => {
+                        setPickerTab('skills')
+                        setSkillsOpen(true)
+                      }
+                    : undefined
+              }
+              skillsCount={skillsCount}
+              schedule={schedule}
+              sideQuestion={sideQuestion}
+              knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
+              container={container ? <ContainerMenuRow model={container} /> : undefined}
+              layoutTemplate={layoutTemplates ? <LayoutTemplateRow /> : undefined}
+              thisChat={thisChat ? thisChat.rows(close) : undefined}
+              close={close}
+            />
+          }
+          // The Schedule row's pages, This chat's, the knowledge base's, the
+          // container's, then the layout's: their ids do not overlap.
+          page={(id) =>
+            (schedule ? schedulePage(id, schedule, close) : null) ??
+            (thisChat ? thisChat.page(id, close) : null) ??
+            (knowledge
+              ? knowledgeBasePage(id, knowledge, {
+                  close,
+                  ...(onAddServer ? { onAddServer } : {}),
+                })
+              : null) ??
+            (container ? containerPage(id, container, close) : null) ??
+            (layoutTemplates ? layoutTemplatePage(id, close, templateActions.open) : null)
+          }
+        />
+      </Popover>
+      {templateActions.menu}
+    </>
   )
 }
 

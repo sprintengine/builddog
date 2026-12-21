@@ -6,11 +6,14 @@ import { SshPromptDialogHost } from './components/environments/SshPromptDialog'
 import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHost'
 import AuxWindowApp from './components/auxWindows/AuxWindowApp'
 import WorkspaceManager from './components/workspace/WorkspaceManager'
+import { TabDropOutline } from './components/workspace/TabDropOutline'
+import { getCurrentWorkspaceWindowIdForSlice } from './store/slices/workspacesSlice'
 import { RootErrorBoundary } from './components/workspace/RootErrorBoundary'
 import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
 import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
 import { loadThirdPartyRendererModules, startMachineDoorsInWindow } from './modules'
 import { launchSettingsReady } from './store/workspaceStore'
+import { startLayingOutNewChatViews } from './components/workspace/pane/layoutTemplateActions'
 import { reportBuildStamp } from './utils/buildStamp'
 import { isBenignRendererError } from './utils/rendererErrors'
 import { bindAltClickLinks } from './utils/altClickLinks'
@@ -215,11 +218,16 @@ if (isDiagnosticsWindow) {
     markStartup('renderer.third-party-modules-settled')
     // The doors of the WSL and SSH servers join the rail once they answer, after the window's own.
     startMachineDoorsInWindow()
+    // A chat that opens on a layout is laid out before its view is first drawn.
+    startLayingOutNewChatViews()
     loadMonacoAfterFirstPaint()
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <RootErrorBoundary>
         <ConfirmDialogProvider>
           <WorkspaceManager />
+          <TabDropOutline
+            window={{ at: { kind: 'workspace', windowId: getCurrentWorkspaceWindowIdForSlice() }, workspaceId: null }}
+          />
           <FirstRunSetupHost />
           <SshPromptDialogHost />
           <DevFolderApprovalHost />

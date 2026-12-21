@@ -7,7 +7,7 @@ import {
   windowStudioWelcome,
 } from '../../../studio/windowStudioClient'
 import { useConversationTransport } from './conversationTransport'
-import { machineRouteOfPath, machineSpellingOf } from '../../../../../shared/machine-spelling'
+import { machineRouteOfPath, paneSpellingOf } from '../../../../../shared/machine-spelling'
 
 // What this window and its shell reach of a chat's disk: the one place the
 // chat view asks where a chat runs. A chat names its environment
@@ -65,11 +65,11 @@ export function useShellReach(): ShellReach {
 /**
  * A file a chat's machine named, as this window opens it on that machine, or
  * null where it cannot. A chat of the window's own Studio names its files as
- * they are. An SSH machine's or a WSL distribution's names them as that machine
- * spells them (`/home/dev/…`); this window opens them by the spelling its file
- * pane asks that machine's own Studio by (`ssh://<id>/…`, the distribution's
- * share), never as a path of this disk. A paired desktop's files have no
- * spelling here, so they are not opened.
+ * they are. An SSH machine's, a WSL distribution's or a paired desktop's names
+ * them as that machine spells them (`/home/dev/…`, `C:\code\…`); this window
+ * opens them by the spelling its file pane asks that machine's own Studio by
+ * (`ssh://<id>/…`, the distribution's share, `paired://<pairing>/…`), never as
+ * a path of this disk.
  */
 export function chatFileToOpen(
   path: string,
@@ -77,8 +77,8 @@ export function chatFileToOpen(
   route: string | null,
 ): string | null {
   if (reach.openDocument) return path
-  const spelling = route ? machineSpellingOf(route) : null
+  const spelling = route ? paneSpellingOf(route) : null
   if (!spelling) return null
   if (machineRouteOfPath(path) === spelling.route) return path
-  return path.startsWith('/') ? spelling.fromMachine(path) : null
+  return spelling.absolute(path) ? spelling.fromMachine(path) : null
 }

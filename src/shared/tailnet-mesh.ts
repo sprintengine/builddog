@@ -11,10 +11,11 @@ import type {
 } from '../../packages/conversation-protocol/src/public'
 import { readableConversationPhase } from '../../packages/conversation-protocol/src/public'
 import type { StudioChatSeen } from '../../packages/studio-protocol/src/public'
+import type { StudioChatLayoutRow } from '../../packages/studio-protocol/src/chat-layout'
 import { conversationPhaseWorking, phaseWithBackgroundWork } from './conversation/phase'
 import type { RepositoryIdentity } from './repository-identity'
 import type { CliPermissionPreset } from './cli-permission-preset'
-import type { ScheduledAgentView, ScheduledAgentsPause } from './scheduled-agents'
+import type { ScheduledAgentLayoutTemplate, ScheduledAgentView, ScheduledAgentsPause } from './scheduled-agents'
 import type { SettledChatWorktreePlan } from './ipc/settled-chats'
 import type { TailnetScope } from './tailnet'
 import {
@@ -89,6 +90,8 @@ export type MeshWorkspaceRow = {
   lastVisitedAt?: number
   visitRewoundAt?: number
   scheduledAgentId?: string
+  /** The layout it was started to open with, which a window lays it out on when it first makes its view. */
+  openLayout?: StudioChatLayoutRow
   snoozedUntil?: number
   highlight?: ConversationWireHighlight
   autoSettle?: true
@@ -333,6 +336,8 @@ export type MeshCreateScheduledAgentInput = {
   worktreeName?: string | null
   skills?: string[]
   mcpServers?: string[]
+  /** The layout each run's chat opens with; null opens it on its conversation alone. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
 }
 
 export type MeshCreateScheduledAgentResult =
@@ -357,6 +362,8 @@ export type MeshUpdateScheduledAgentInput = {
   worktreeName?: string | null
   skills?: string[]
   mcpServers?: string[]
+  /** The layout each run's chat opens with; null opens it on its conversation alone. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
 }
 
 export type MeshUpdateScheduledAgentResult = MeshCreateScheduledAgentResult

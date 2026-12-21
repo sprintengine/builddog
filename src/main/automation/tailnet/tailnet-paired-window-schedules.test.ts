@@ -22,6 +22,14 @@ import type { StudioChatBackend } from '../../../server/rpc/studio-rpc-types'
 // what this door would have scheduled here, and saved from this editor whole.
 // A machine whose Studio does not serve them is told to update.
 
+const filesLeft = {
+  type: 'row' as const,
+  children: [
+    { type: 'tabset' as const, tools: ['files' as const] },
+    { type: 'tabset' as const, chats: true as const, tools: [] },
+  ],
+}
+
 const listed: StudioSchedule = {
   id: 'sa-1',
   name: 'Morning triage',
@@ -35,6 +43,7 @@ const listed: StudioSchedule = {
   skills: [{ id: 'gh-triage', name: 'GitHub triage' }],
   mcpServers: [],
   worktree: { name: '' },
+  layoutTemplate: { id: 'files-left', layout: filesLeft },
   ownerModuleId: null,
   createdAt: 1_000,
   updatedAt: 2_000,
@@ -109,6 +118,7 @@ test('A paired machine’s schedules read back as this machine’s own list does
     assert.equal(agent!.waiting, 'Codex is not signed in on build-box', 'why it waits, in that machine’s words')
     assert.equal(agent!.hostId, null, 'a machine there names nothing here')
     assert.deepEqual(agent!.lastRun, { at: 3_000, ok: false, message: 'The CLI is not installed.' })
+    assert.deepEqual(agent!.layoutTemplate, { id: 'files-left', layout: filesLeft })
   } finally {
     await machine.close()
   }
@@ -149,6 +159,7 @@ test('A schedule is made there with what this door would have scheduled here', a
       worktreeName: '',
       skills: ['gh-triage'],
       mcpServers: [],
+      layoutTemplate: { id: 'files-left', layout: filesLeft },
     })
     assert.ok(answer.ok, answer.ok ? '' : answer.message)
     assert.equal(answer.agent.id, 'sa-1')
@@ -165,6 +176,7 @@ test('A schedule is made there with what this door would have scheduled here', a
           permissionPreset: 'auto',
           worktree: true,
           skills: ['gh-triage'],
+          layoutTemplate: { id: 'files-left', layout: filesLeft },
         },
       },
     ])

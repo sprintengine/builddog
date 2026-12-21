@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   mkdirSync,
   mkdtempSync,
@@ -416,24 +417,25 @@ test('an owner hears what changes in a folder it watches', async () => {
   assert.equal(failed.t === 'subFailed', true)
 })
 
-test('an owner’s path on an SSH machine is refused in words, never read on this disk', async () => {
+test('an owner’s path on an SSH machine or a paired desktop is refused in words, never read on this disk', async () => {
   const { started, workspace } = await serve()
   const owner = await client(started.path, OWNER_TOKEN)
   // That machine's own Studio answers for it: the window asks it there. The
   // same plain path here (this workspace) is never what answers.
+  for (const app of [`ssh://build-box${workspace}`, `paired://tnc_abc${workspace}`])
+    for (const [method, params] of [
+      ['files.listDirectory', { path: app }],
+      ['files.readText', { path: `${app}/a.txt` }],
+      ['files.stat', { path: app }],
+      ['files.search', { rootPath: app, query: 'a' }],
+      ['files.repoRoot', { folderPath: app }],
+      ['files.createFile', { commandId: cid(), parentPath: app, name: 'x' }],
+    ] as const) {
+      const frame = await owner.request(method, params)
+      assert.deepEqual([method, codeOf(frame)], [method, 'unavailable'])
+      assert.match(frame.t === 'res' && !frame.ok ? (frame.error?.message ?? '') : '', /another machine/)
+    }
   const app = `ssh://build-box${workspace}`
-  for (const [method, params] of [
-    ['files.listDirectory', { path: app }],
-    ['files.readText', { path: `${app}/a.txt` }],
-    ['files.stat', { path: app }],
-    ['files.search', { rootPath: app, query: 'a' }],
-    ['files.repoRoot', { folderPath: app }],
-    ['files.createFile', { commandId: cid(), parentPath: app, name: 'x' }],
-  ] as const) {
-    const frame = await owner.request(method, params)
-    assert.deepEqual([method, codeOf(frame)], [method, 'unavailable'])
-    assert.match(frame.t === 'res' && !frame.ok ? (frame.error?.message ?? '') : '', /SSH machine/)
-  }
   assert.deepEqual(resultOf(await owner.request('files.exists', { path: app })), { exists: false })
   const watched = await owner.subscribe('files.watchPath', { path: app })
   const failed = await owner.line.next((frame) => frame.t === 'subFailed' && frame.sub === watched)
@@ -570,4 +572,53 @@ test('a save the person made meets the extensions’ save hooks where the file i
   assert.deepEqual(resultOf(await owner.request('files.writeText', { commandId: cid(), path: file, text: 'TODO' })), {})
   assert.equal(readFileSync(file, 'utf8'), 'TODO')
   assert.equal(asked.length, 2)
+})
+
+test('a write made on the file as it was last read is refused, and nothing written, once that file has changed', async () => {
+  const { started, workspace } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  const file = join(workspace, 'notes.md')
+  const hashOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
+  writeFileSync(file, 'as read\n')
+
+  // The file is as the editor read it: the write lands.
+  const landed = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'edited\n',
+    ifTextHash: hashOf('as read\n'),
+  })
+  assert.deepEqual(resultOf(landed), {})
+  assert.equal(readFileSync(file, 'utf8'), 'edited\n')
+
+  // An agent wrote it since: the newer version stays, and the editor is told.
+  writeFileSync(file, 'the agent wrote this\n')
+  const stale = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'my edit\n',
+    ifTextHash: hashOf('edited\n'),
+  })
+  assert.equal(codeOf(stale), 'conflict')
+  assert.equal(readFileSync(file, 'utf8'), 'the agent wrote this\n')
+
+  // A file removed since is not made again.
+  rmSync(file)
+  const gone = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'my edit\n',
+    ifTextHash: hashOf('edited\n'),
+  })
+  assert.equal(codeOf(gone), 'conflict')
+  assert.equal(existsSync(file), false)
+
+  // A precondition that is not a hash is refused as a bad ask.
+  const malformed = await owner.request('files.writeText', {
+    commandId: cid(),
+    path: file,
+    text: 'x',
+    ifTextHash: 'abc',
+  })
+  assert.equal(codeOf(malformed), 'invalid_params')
 })

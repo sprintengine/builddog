@@ -122,8 +122,21 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
     focusOrder.set(win, focusTick)
   })
 
+  // The window that shows that a dragged tab would land in it. It stays
+  // through the drop, which the window sees before the source asks where the
+  // tab went, and it is forgotten once the source has asked.
+  let reportedDropTarget: BrowserWindow | null = null
+  ipcMain.on('window:tab-drop-target', (event, active: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return
+    if (active === true) reportedDropTarget = win
+    else if (reportedDropTarget === win) reportedDropTarget = null
+  })
+
   // Where a tab that was dragged out of its window was let go.
   ipcMain.handle('window:at-point', (_event, input: unknown) => {
+    const reported = reportedDropTarget
+    reportedDropTarget = null
     const point = readScreenPoint(input)
     if (!point) return null
     const candidates = BrowserWindow.getAllWindows()
@@ -132,6 +145,7 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
         bounds: win.getBounds(),
         shown: win.isVisible() && !win.isMinimized(),
         focusedAt: focusOrder.get(win) ?? 0,
+        reportedTarget: win === reported,
         kind: options.describeWindow(win),
       }))
     return windowAtPoint(point, candidates)

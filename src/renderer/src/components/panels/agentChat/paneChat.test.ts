@@ -67,11 +67,11 @@ test('what opens beside a chat is read off its address, for all four kinds', () 
     files: true,
     terminal: { hostId: 'wsl:Ubuntu' },
   })
-  // A paired desktop's terminals are opened on it, through its own server, under the chat's id there.
+  // A paired desktop's Files, Git and terminals are asked of its own server, its terminals under the chat's id there.
   const paired = { route: 'tailnet:connection', name: 'mac-mini' }
   expect(paneReachOf({ environment: paired, chatId: 'chat-1' })).toEqual({
     machine: 'mac-mini',
-    files: false,
+    files: true,
     terminal: { server: { target: paired, chatId: 'chat-1' } },
   })
 })

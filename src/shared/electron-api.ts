@@ -71,7 +71,13 @@ import type { StudioWindowTicket } from './studio-connection'
 // version-control settings sections read it straight off the api surface.
 
 import type { ThirdPartyModuleRevealResult } from './modules/manifest'
-import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult, ColorScheme, WindowMaterial } from './ipc/app'
+import type {
+  AppMenuAcceleratorUpdate,
+  AppMenuAcceleratorUpdateResult,
+  AppMenuLayoutState,
+  ColorScheme,
+  WindowMaterial,
+} from './ipc/app'
 import type { DiagnosticLogEntry, DiagnosticLogInput } from './ipc/diagnostics'
 import type { GitPatchSaveResult } from './ipc/git'
 import type { IpcStatsSnapshot, ProcessMetricsSnapshot } from './ipc/terminal'
@@ -183,6 +189,12 @@ export type ElectronApi = {
   onAuxWindowRetarget: (cb: (payload: AuxWindowRetargetPayload) => void) => () => void
   /** The app's window at a point on the screen, frontmost first; null when none of them is there. */
   windowAtPoint: (point: ScreenPoint) => Promise<WindowAtPoint | null>
+  /**
+   * This window shows that a tab dragged out of another window would land here
+   * (`true`), or no longer shows it (`false`). Main then prefers this window
+   * in `windowAtPoint` while it still contains the point.
+   */
+  reportTabDropTarget: (active: boolean) => void
   dockFileToWorkspace: (input: DockFileToWorkspaceInput) => Promise<void>
   onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void) => () => void
   /** Studio itself deleted these paths (a file or a folder): every other window closes what it has open under them. */
@@ -542,6 +554,8 @@ export type ElectronApi = {
   diagnosticsOpenWindow: () => Promise<void>
   onAppMenuCommand: (cb: (command: string) => void) => () => void
   updateAppMenuAccelerators: (updates: AppMenuAcceleratorUpdate[]) => Promise<AppMenuAcceleratorUpdateResult>
+  /** The app menu's View ▸ Layout, as this window has it. */
+  setAppMenuLayout: (state: AppMenuLayoutState) => Promise<void>
   setColorScheme: (scheme: ColorScheme) => Promise<void>
   // `canvasColor` is the theme's opaque window ground (`#rrggbb`), sent with an
   // opaque material so main can paint new windows in it; omitted under glass.

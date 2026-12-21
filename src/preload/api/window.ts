@@ -55,6 +55,9 @@ export const windowApi = {
     return () => ipcRenderer.removeListener(ch, handler)
   },
   windowAtPoint: (point: ScreenPoint): Promise<WindowAtPoint | null> => ipcRenderer.invoke('window:at-point', point),
+  reportTabDropTarget: (active: boolean): void => {
+    ipcRenderer.send('window:tab-drop-target', active === true)
+  },
   dockFileToWorkspace: (input: DockFileToWorkspaceInput): Promise<void> =>
     ipcRenderer.invoke('window:dock-file', input),
   onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void): (() => void) => {
@@ -175,6 +178,7 @@ export const windowApi = {
   | 'openAuxWindow'
   | 'onAuxWindowRetarget'
   | 'windowAtPoint'
+  | 'reportTabDropTarget'
   | 'dockFileToWorkspace'
   | 'onDockFileToWorkspace'
   | 'announcePathsRemoved'

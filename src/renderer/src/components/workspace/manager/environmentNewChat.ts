@@ -11,6 +11,7 @@ import type { ShowToastInput } from '../../../store/toastStore'
 import { containerRoute } from '../agentComposer/ContainerMenu'
 import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
 import type { RemoteSeed } from '../agentComposer/newChatMachines'
+import type { ChatLayoutRow } from '../../../../../shared/workspace'
 import {
   keepNewChatDraft,
   newChatDraftHasContent,
@@ -66,11 +67,15 @@ export type EnvironmentNewChatDeps = {
   /** Open the chat by its address (`openEnvironmentChatAt`), keeping the starting pane up while it lands when asked. */
   openChat: (spec: RemoteSessionOpenSpec, options: { replacesStarting: boolean }) => { landed: Promise<boolean> }
   toast: (toast: ShowToastInput) => void
-  /** Lay the chat out on a layout template as its view arrives here (`applyLayoutTemplateOnArrival`). */
-  layOutOnArrival?: (
+  /**
+   * Note the layout that the chat opens with, so that its view is laid out on
+   * it when it arrives here (`rememberLaunchedLayout`), before that machine's
+   * list names the chat.
+   */
+  rememberLayout?: (
     chat: { route: string; chatId: string },
     agent: { agentId: string; name: string },
-    templateId: string,
+    layout: ChatLayoutRow,
   ) => void
   now?: () => number
   commandId?: () => string
@@ -143,6 +148,9 @@ export async function startEnvironmentNewChat(
       ...(launch.skills?.length ? { skills: launch.skills } : {}),
       // A fresh container of its own, made by that machine at the place picked.
       ...(launch.container ? { container: launch.container } : {}),
+      // The layout New chat picked, which that machine keeps and lists with
+      // the chat, so that it opens on it here and on any desktop that opens it.
+      ...(launch.openLayout ? { openLayout: launch.openLayout } : {}),
       // Its making, step by step, which New chat shows where the greeting was.
       ...(launch.onContainerSetup
         ? { onContainerSetup: (steps: string[]) => launch.onContainerSetup?.({ steps }) }
@@ -218,13 +226,13 @@ export async function startEnvironmentNewChat(
   else recordNewEnvironmentChat(made)
   // A person who has moved on from the starting pane is left where they
   // are: the chat is in its row for them.
-  // Laid out on the template that New chat picked, before its layout is first
+  // Laid out on the layout that New chat picked, before its layout is first
   // drawn: when it opens below, or when the person opens it later from its row.
-  if (launch.layoutTemplateId)
-    deps.layOutOnArrival?.(
+  if (launch.openLayout)
+    deps.rememberLayout?.(
       { route, chatId: created.workspaceId },
       { agentId: created.agentId, name: created.title },
-      launch.layoutTemplateId,
+      launch.openLayout,
     )
   if (instant && !deps.startingInFront(commandId)) return
   const { landed } = deps.openChat(

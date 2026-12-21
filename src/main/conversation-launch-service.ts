@@ -68,7 +68,7 @@ import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../shared/la
 import { deriveWorkspaceTitle, nextNewChatName } from '../shared/workspace-title'
 import { agentWorktreePaths, newChatWorktreeName, workspaceProjectRootOf } from '../shared/worktree-paths'
 import { firstMessageCommandId, firstMessageSettled, type PendingFirstMessages } from './conversation-first-messages'
-import type { WorkspaceWorktree } from '../shared/workspace'
+import type { ChatLayoutRow, WorkspaceWorktree } from '../shared/workspace'
 import type { WorkspaceCreateRequest } from './workspace-registry-service'
 import { isMachinePath } from '../shared/machine-paths'
 import { isDogFolder } from '../shared/dog'
@@ -253,6 +253,12 @@ export type ConversationLaunchRequest = {
    * can tell its runs apart. Read only beside `scheduledAgentId`.
    */
   scheduledAgentTag?: string
+  /**
+   * The layout a new chat opens with (`Workspace.openLayout`): a scheduled
+   * run's, or the one that another desktop's New chat picked. Ignored when
+   * joining a workspace that already exists.
+   */
+  openLayout?: ChatLayoutRow
   /**
    * Open the new chat without bringing it to the front of the window: it
    * joins the list and waits there. For a chat nobody is watching start, like
@@ -949,6 +955,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         ...(workspace.hostId ? { hostId: workspace.hostId } : {}),
         ...(chatWorktree ? { worktree: chatWorktree } : {}),
         ...(request.scheduledAgentId?.trim() ? { scheduledAgentId: request.scheduledAgentId.trim() } : {}),
+        ...(request.openLayout ? { openLayout: request.openLayout } : {}),
         ...(request.background ? { background: true } : {}),
         templateAgentIds: { [SOLO_CHAT_TEMPLATE_AGENT_ID]: agentId },
         agents: { [agentId]: agent },

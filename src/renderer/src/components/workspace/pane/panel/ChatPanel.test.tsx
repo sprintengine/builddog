@@ -140,7 +140,7 @@ test("an SSH machine's chat names its project there as a paired one does, and th
 // A paired chat, held by its address on that machine.
 const PAIRED = ['tailnet:connection-1', 'far-workspace'] as const
 
-test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
+test('a paired machine’s chat opens its Files, Changes, Branch and Terminal there, as an SSH machine’s does', () => {
   const layer = seedFar(...PAIRED)
   render(layer)
   act(() =>
@@ -155,14 +155,15 @@ test('on a paired machine what this computer cannot open says so, and nothing of
       }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Branch'])
-    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('fact')
-  // No environment list in this test: the machine is named by its route.
-  expect(row('Files')?.textContent).toContain('On tailnet:connection-1')
+  // Its Files and Git are asked of that machine's own server, and so is a terminal.
+  for (const name of ['Changes', 'Files', 'Branch', 'Terminal', 'Library'])
+    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+  expect(row('Files')?.textContent).not.toContain('On ')
   expect(row('Branch')?.textContent).toContain('agent/calendar')
-  // A terminal opens on that machine, through its own server.
-  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
-  expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')
+  act(() => row('Files')!.click())
+  act(() => row('Branch')!.click())
+  const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
+  expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'git'])
 })
 
 // A chat on a paired machine as its pane publishes it here, with whether that
@@ -194,7 +195,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
     )
     // Shown with no count to say, as a chat here shows it: the tab says what there is.
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
-    expect(row('Files')?.getAttribute('data-panel-row'), 'Files stays on the machine').toBe('fact')
+    expect(row('Files')?.getAttribute('data-panel-row'), 'Files opens, asked of that machine').toBe('action')
     act(() => row('Changes')!.click())
     const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([
@@ -205,7 +206,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
   }
 })
 
-test('on a paired machine that does not read them, Changes stays its count and opens nothing', () => {
+test('on a paired machine that does not read them, Changes opens its checkout’s diff, asked of that machine', () => {
   const layer = seedFar(...PAIRED)
   const take = publishPaired(layer, false)
   try {
@@ -221,8 +222,11 @@ test('on a paired machine that does not read them, Changes stays its count and o
         }),
       ),
     )
-    expect(row('Changes')?.getAttribute('data-panel-row')).toBe('fact')
+    expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
     expect(row('Changes')?.textContent).toContain('+3')
+    act(() => row('Changes')!.click())
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
+    expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([['diff', undefined]])
   } finally {
     act(() => take())
   }

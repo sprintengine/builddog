@@ -50,10 +50,10 @@ async function checkAfterRestore(
 }
 
 export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderStatus {
-  // The folder is looked at where the chat lives: an SSH machine's or a WSL
-  // distribution's is asked of that machine's Studio, by its path
-  // (`studio/paneStudio.ts`). A paired desktop's is not this window's to look
-  // at. A folder on another machine is never marked missing here: not
+  // The folder is looked at where the chat lives: an SSH machine's, a WSL
+  // distribution's or a paired desktop's is asked of that machine's Studio,
+  // by its path (`studio/paneStudio.ts`). A folder on another machine is
+  // never marked missing here: not
   // reaching it says only that the machine is away, and its own record is
   // that machine's.
   const reach = usePaneReach(workspaceId)

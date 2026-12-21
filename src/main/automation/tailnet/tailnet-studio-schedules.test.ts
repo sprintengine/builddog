@@ -145,6 +145,38 @@ test('a paired desktop or phone that may operate makes, runs, pauses, resumes an
   )
 })
 
+test('a schedule keeps the layout that each run opens with until an edit takes it off', async () => {
+  const r = await rig()
+  const client = await r.client(r.pair(['workspace:operate']).token)
+  const layout = {
+    type: 'row' as const,
+    children: [
+      { type: 'tabset' as const, tools: ['files' as const] },
+      { type: 'tabset' as const, chats: true as const, tools: [] },
+    ],
+  }
+  const { schedule } = await client.rpc['schedules.create']({
+    ...DRAFT,
+    layoutTemplate: { id: 'files-left', layout },
+    commandId: 'l-1',
+  })
+  assert.deepEqual(schedule.layoutTemplate, { id: 'files-left', layout })
+  const edited = await client.rpc['schedules.update']({ id: schedule.id, prompt: 'Triage', commandId: 'l-2' })
+  assert.deepEqual(edited.schedule.layoutTemplate, { id: 'files-left', layout }, 'an edit that leaves it out keeps it')
+  const cleared = await client.rpc['schedules.update']({ id: schedule.id, layoutTemplate: null, commandId: 'l-3' })
+  assert.equal(cleared.schedule.layoutTemplate, null)
+  assert.equal(
+    await refusalOf(
+      client.rpc['schedules.create']({
+        ...DRAFT,
+        layoutTemplate: { id: 'x', layout: { type: 'row', children: [] } },
+        commandId: 'l-4',
+      }),
+    ),
+    'invalid_params',
+  )
+})
+
 test('a read-only pairing lists the schedules and hears them change, and changes none', async () => {
   const r = await rig()
   const owner = await r.client(r.pair(['workspace:operate'], 'build-box').token)

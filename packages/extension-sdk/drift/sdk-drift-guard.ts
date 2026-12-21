@@ -32,6 +32,7 @@ import type {
   ScheduledAgentAttachment as AppScheduledAgentAttachment,
   ScheduledAgentDraft as AppScheduledAgentDraft,
   ScheduledAgentLastRun as AppScheduledAgentLastRun,
+  ScheduledAgentLayoutTemplate as AppScheduledAgentLayoutTemplate,
   ScheduledAgentRun as AppScheduledAgentRun,
   ScheduledAgentSchedule as AppScheduledAgentSchedule,
   ScheduledAgentView as AppScheduledAgentView,
@@ -121,6 +122,7 @@ import type {
   ScheduledAgentAttachment as SdkScheduledAgentAttachment,
   ScheduledAgentDraft as SdkScheduledAgentDraft,
   ScheduledAgentLastRun as SdkScheduledAgentLastRun,
+  ScheduledAgentLayoutTemplate as SdkScheduledAgentLayoutTemplate,
   ScheduledAgentRun as SdkScheduledAgentRun,
   ModuleScheduledAgentsService as SdkModuleScheduledAgentsService,
   ScheduledAgentSchedule as SdkScheduledAgentSchedule,
@@ -258,6 +260,7 @@ expectType<Extends<AppModuleStorageRegistry, SdkExpectedStorageRegistry>>()
 expectType<IsExact<AppScheduledAgentSchedule, SdkScheduledAgentSchedule>>()
 expectType<IsExact<AppScheduledAgentAttachment, SdkScheduledAgentAttachment>>()
 expectType<IsExact<AppScheduledAgentLastRun, SdkScheduledAgentLastRun>>()
+expectType<IsExact<AppScheduledAgentLayoutTemplate, SdkScheduledAgentLayoutTemplate>>()
 expectType<IsExact<AppScheduledAgent, SdkScheduledAgent>>()
 expectType<IsExact<AppScheduledAgentDraft, SdkScheduledAgentDraft>>()
 expectType<IsExact<AppScheduledAgentView, SdkScheduledAgentView>>()

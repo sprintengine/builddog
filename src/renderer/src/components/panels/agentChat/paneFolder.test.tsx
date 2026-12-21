@@ -79,6 +79,36 @@ test("a WSL distribution's folder is spelled as this computer reaches it, and an
   expect(JSON.parse(listedChatFolderOf(wsl, 'wsl:Ubuntu', 'other'))).toEqual([false, null, null])
 })
 
+test("a WSL distribution's list, already spelled for this computer by its client, keeps its folders as they are", () => {
+  // Its client respells at its edge: `/home/dev/repo` arrives as the share,
+  // `/mnt/c/code/repo` as the drive it mounts.
+  const listed = {
+    rows: {
+      browse: {
+        workspaces: [
+          {
+            id: 'home',
+            folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+            row: { worktree: { branch: 'b', projectFolder: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' } },
+          },
+          { id: 'drive', folderPath: 'C:\\code\\repo' },
+        ],
+      },
+    },
+  } as never
+  expect(JSON.parse(listedChatFolderOf(listed, 'wsl:Ubuntu', 'home'))).toEqual([
+    true,
+    '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+    { branch: 'b', repoRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' },
+  ])
+  expect(JSON.parse(listedChatFolderOf(listed, 'wsl:Ubuntu', 'drive'))).toEqual([true, 'C:\\code\\repo', null])
+  // A paired desktop's and an SSH machine's lists are their own spelling, and are spelled here.
+  const plain = { rows: { browse: { workspaces: [{ id: 'p', folderPath: 'C:\\code\\repo' }] } } } as never
+  expect(JSON.parse(listedChatFolderOf(plain, 'tailnet:pair-1', 'p'))[1]).toBe('paired://pair-1/C:/code/repo')
+  const ssh = { rows: { browse: { workspaces: [{ id: 'p', folderPath: '/home/dev/repo' }] } } } as never
+  expect(JSON.parse(listedChatFolderOf(ssh, 'ssh:box1', 'p'))[1]).toBe('ssh://box1/home/dev/repo')
+})
+
 test('Files and a pane terminal of a record-less SSH chat work in its folder there', async () => {
   const { useWorkspaceFolderStatus } = await import('../../../hooks/useWorkspaceFolderStatus')
   const key = `${BOX}:ssh-chat`
@@ -118,7 +148,7 @@ test("a Diff tab reading another machine's changes keeps that machine's route ac
   expect(pane?.tabs[0]?.diff?.paired?.route).toBe('ssh:box1')
 })
 
-test("a paired desktop's chat has no folder here, though one of the same name exists on this computer", async () => {
+test("a paired desktop's chat folder is spelled as that desktop's, never as one of this computer's of the same name", async () => {
   const paired = {
     rows: {
       browse: {
@@ -132,8 +162,12 @@ test("a paired desktop's chat has no folder here, though one of the same name ex
       },
     },
   } as never
-  expect(JSON.parse(listedChatFolderOf(paired, 'tailnet:pair-1', 'far'))).toEqual([true, null, { branch: 'b' }])
-  // Every panel that works by path reads the one hook: Files, a pane terminal, Git and the editor get nothing to open.
+  expect(JSON.parse(listedChatFolderOf(paired, 'tailnet:pair-1', 'far'))).toEqual([
+    true,
+    'paired://pair-1/Users/dev/proj',
+    { branch: 'b', repoRoot: 'paired://pair-1/Users/dev/proj' },
+  ])
+  // Every panel that works by path reads the one hook: Files, Git and the editor ask that desktop for it.
   const key = 'env-desk-b-00000000000001:far-chat'
   rows.browse.workspaces.push({
     id: 'far-chat',
@@ -155,8 +189,8 @@ test("a paired desktop's chat has no folder here, though one of the same name ex
     workspaceWindows: [{ id: 'primary', kind: 'primary', chats: [key], activeChat: key }] as never,
   })
   const folder = await paneFolderOf(key)
-  expect(folder.folderPath).toBeNull()
-  expect(folder.worktree?.repoRoot).toBeUndefined()
+  expect(folder.folderPath).toBe('paired://pair-1/Users/dev/proj')
+  expect(folder.worktree?.repoRoot).toBe('paired://pair-1/Users/dev/proj')
 })
 
 test("a paired desktop's chat folder is that desktop's own spelling, and a list it may not read says so", async () => {

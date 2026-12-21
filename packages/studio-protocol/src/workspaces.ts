@@ -7,6 +7,7 @@ import {
 } from './contract.js'
 import { STUDIO_WORKSPACES_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
+import type { StudioChatLayoutRow } from './chat-layout.js'
 
 // What a client reads before it starts a chat on a Studio: the projects it has
 // open, the CLIs a chat may run and their models, where a project's folder
@@ -70,6 +71,11 @@ export type StudioWorkspace = {
   visitRewoundAt?: number
   /** The schedule whose run started it. */
   scheduledAgentId?: string
+  /**
+   * The layout it was started to open with (`chat-layout.ts`), while it is in
+   * the list: a desktop that first opens it lays it out on this.
+   */
+  openLayout?: StudioChatLayoutRow
   /** When it wakes, while it is snoozed. */
   snoozedUntil?: number
   /** The row menu's star and highlight colour (`ConversationWireHighlight`): a colour the client does not offer is passed over. */

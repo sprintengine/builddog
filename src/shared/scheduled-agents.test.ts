@@ -43,6 +43,28 @@ test('a draft is trimmed and its attachments deduplicated', () => {
   })
 })
 
+test('a draft keeps the layout that each run opens with, and null is none', () => {
+  const layout = {
+    type: 'row',
+    children: [
+      { type: 'tabset', tools: ['files'] },
+      { type: 'tabset', chats: true, tools: [] },
+    ],
+  }
+  const kept = validateScheduledAgentDraft({ ...valid, layoutTemplate: { id: 'files-left', layout } }, NOW)
+  assert.deepEqual(kept.ok && kept.draft.layoutTemplate, { id: 'files-left', layout })
+  const none = validateScheduledAgentDraft({ ...valid, layoutTemplate: null }, NOW)
+  assert.equal(none.ok && none.draft.layoutTemplate, null)
+  // A draft that does not name one leaves it out, so an edit keeps the one there.
+  const absent = validateScheduledAgentDraft(valid, NOW)
+  assert.equal(absent.ok && 'layoutTemplate' in absent.draft, false)
+  const notALayout = validateScheduledAgentDraft(
+    { ...valid, layoutTemplate: { id: 'x', layout: { type: 'row', children: [] } } },
+    NOW,
+  )
+  assert.equal(notALayout.ok, false)
+})
+
 test('a draft that cannot run is refused with the reason', () => {
   const refused = (overrides: Record<string, unknown>) => {
     const result = validateScheduledAgentDraft({ ...valid, ...overrides }, NOW)

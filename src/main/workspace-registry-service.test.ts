@@ -141,6 +141,32 @@ test('a workspace records This PC only for a folder inside a distribution', asyn
   }
 })
 
+test('a chat made to open on a layout keeps it, and its view waits to be laid out by a window', async () => {
+  const h = harness()
+  try {
+    const openLayout = {
+      type: 'row' as const,
+      children: [
+        { type: 'tabset' as const, weight: 20, dock: 'left' as const, tools: ['files' as const] },
+        { type: 'tabset' as const, weight: 80, chats: true as const, tools: [] },
+      ],
+    }
+    const laidOut = create(h, { folderPath: '/repo', openLayout })
+    assert.deepEqual(laidOut.workspace.openLayout, openLayout)
+    assert.equal(laidOut.view.layoutEditedAt, 0, 'no window has laid it out yet')
+    await h.registry.flush()
+    const saved = h.readFile()?.file
+    assert.deepEqual(saved?.workspaces.find((entry) => entry.id === laidOut.workspace.id)?.openLayout, openLayout)
+    assert.equal(saved?.chatViews.find((view) => view.key === laidOut.view.key)?.layoutEditedAt, 0)
+    // Every other chat opens on its conversation, laid out as it is made.
+    const plain = create(h, { folderPath: '/repo' })
+    assert.equal('openLayout' in plain.workspace, false)
+    assert.notEqual(plain.view.layoutEditedAt, 0)
+  } finally {
+    await h.cleanup()
+  }
+})
+
 test('two mutations in one tick land in revision order and persist', async () => {
   const h = harness()
   try {

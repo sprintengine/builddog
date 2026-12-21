@@ -16,6 +16,12 @@ import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ProjectUsageMap } from './project-frecency'
 import type { ProjectKnowledgeValue } from './knowledge-base'
 import type { ContainerHost } from './containers'
+import type {
+  StudioChatLayoutDock,
+  StudioChatLayoutRow,
+  StudioChatLayoutStrip,
+  StudioChatLayoutTool,
+} from '../../packages/studio-protocol/src/chat-layout'
 // The `AgentState` record is shared with the main process, which composes agent
 // launches with no window open. Canonical definitions — including all field
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
@@ -610,33 +616,14 @@ export type WorkspaceGitPanelState = {
  * columns at the layout's edges; `beside` is a column next to the chats, and
  * `center` is in among them, as one more tab of their strip.
  */
-export type PaneDock = 'left' | 'right' | 'bottom' | 'beside' | 'center'
+export type PaneDock = StudioChatLayoutDock
 
-/**
- * The tools that a chat layout template can open. Each opens fresh: Files,
- * Git and the Library as they always open, a terminal with a new shell, a
- * browser on a blank page, and the agent's summary (`agent`).
- */
-export type ChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser' | 'agent'
-
-/**
- * A strip of a chat layout template: the tools in it, in order, and which of
- * them is in front. The one strip that holds the chats has `chats`; the new
- * chat's own tab goes there, ahead of any tools that share the strip.
- */
-export type ChatLayoutStrip = {
-  type: 'tabset'
-  weight?: number
-  /** Where the strip stands, as a strip that a tool was docked into remembers it. */
-  dock?: PaneDock
-  chats?: true
-  tools: ChatLayoutTool[]
-  /** The tool in front, by its place in `tools`. */
-  selected?: number
-}
-
-/** A row of a chat layout template. Rows nest as the layout's rows do, so they turn the same way. */
-export type ChatLayoutRow = { type: 'row'; weight?: number; children: (ChatLayoutRow | ChatLayoutStrip)[] }
+// The layout a template keeps, and a chat started on one carries, is the
+// Studio protocol's (`packages/studio-protocol/src/chat-layout.ts`), so that
+// every machine and every desktop reads it alike.
+export type ChatLayoutTool = StudioChatLayoutTool
+export type ChatLayoutStrip = StudioChatLayoutStrip
+export type ChatLayoutRow = StudioChatLayoutRow
 
 /**
  * A chat's layout, saved so that a new chat can open with it: which strips
@@ -820,6 +807,14 @@ export type Workspace = {
   // the one before it is still working. Absent on every chat a person or an
   // agent started, which is the unmarked default.
   scheduledAgentId?: string | null
+  // The layout that the chat was started to open with (a layout template's
+  // layout, shared/workspace's `ChatLayoutRow`): a scheduled run's, or a new
+  // chat's that another desktop asked this machine for. A window that makes a
+  // view of the chat that has not been laid out yet lays it out on this
+  // before the view is first drawn, on this desktop and on any desktop that
+  // opens the chat from this machine's list. Set once, when the chat is made.
+  // Absent on every other chat, which opens on its conversation alone.
+  openLayout?: ChatLayoutRow | null
   templateId: string
   // How a window arranges the chat (its layout, pane tabs, open files, module
   // state) is not the record's: it is a view of the chat at its address

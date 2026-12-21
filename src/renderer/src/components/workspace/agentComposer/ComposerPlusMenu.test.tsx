@@ -18,6 +18,8 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>', {
 let React: typeof import('react')
 let createRoot: typeof import('react-dom/client').createRoot
 let ComposerPlusMenu: typeof import('./ComposerPlusMenu').ComposerPlusMenu
+let ConfirmDialogProvider: typeof import('../../ui/ConfirmDialog').ConfirmDialogProvider
+let useWorkspaceStore: typeof import('../../../store/workspaceStore').useWorkspaceStore
 
 beforeAll(async () => {
   Object.assign(globalThis, {
@@ -39,6 +41,8 @@ beforeAll(async () => {
   React = await import('react')
   ;({ createRoot } = await import('react-dom/client'))
   ;({ ComposerPlusMenu } = await import('./ComposerPlusMenu'))
+  ;({ ConfirmDialogProvider } = await import('../../ui/ConfirmDialog'))
+  ;({ useWorkspaceStore } = await import('../../../store/workspaceStore'))
 })
 
 const unmounts: Array<() => void> = []
@@ -46,7 +50,7 @@ afterEach(() => {
   while (unmounts.length) unmounts.pop()?.()
 })
 
-function mount() {
+function mount({ layoutTemplates = false }: { layoutTemplates?: boolean } = {}) {
   const onAttach = vi.fn()
   const onAsk = vi.fn()
   const onStartAs = vi.fn()
@@ -55,19 +59,22 @@ function mount() {
   const root = createRoot(host)
   React.act(() => {
     root.render(
-      <ComposerPlusMenu
-        placement="top-start"
-        startAs={{ kind: 'conversation', offered: new Set(['conversation', 'general', 'terminal']), onStartAs }}
-        onAttach={onAttach}
-        sideQuestion={{ onAsk }}
-        schedule={{
-          target: 'message',
-          disabled: null,
-          current: null,
-          timezone: 'UTC',
-          onPick: () => undefined,
-        }}
-      />,
+      <ConfirmDialogProvider>
+        <ComposerPlusMenu
+          placement="top-start"
+          startAs={{ kind: 'conversation', offered: new Set(['conversation', 'general', 'terminal']), onStartAs }}
+          onAttach={onAttach}
+          sideQuestion={{ onAsk }}
+          schedule={{
+            target: 'message',
+            disabled: null,
+            current: null,
+            timezone: 'UTC',
+            onPick: () => undefined,
+          }}
+          layoutTemplates={layoutTemplates}
+        />
+      </ConfirmDialogProvider>,
     )
   })
   unmounts.push(() => {
@@ -137,4 +144,84 @@ test('Escape on the first page closes the menu and hands focus to the "+"', () =
   m.key('Escape')
   assert.equal(m.menu(), null)
   assert.equal(document.activeElement, m.plus)
+})
+
+test('a host that offers no layout draws no Layout row', () => {
+  const m = mount()
+  m.open()
+  assert.equal(m.menu()!.querySelector('[data-composer-layout-template="true"]'), null)
+})
+
+test('Layout slides to the templates, marks the one in force, and a pick is remembered and closes the menu', () => {
+  useWorkspaceStore.getState().setLastLayoutTemplate('files-left')
+  const m = mount({ layoutTemplates: true })
+  m.open()
+  const row = m.menu()!.querySelector<HTMLElement>('[data-composer-layout-template="true"]')
+  assert.ok(row, 'the first page has the Layout row')
+  assert.equal(row.textContent?.includes('Files on the left'), true, 'the row names the template in force')
+  React.act(() => row.click())
+  const page = m.menu()!.querySelector<HTMLElement>('[data-sliding-menu-page="layout-template"][data-active="true"]')
+  assert.ok(page, 'the row slides to the templates')
+  const options = Array.from(page.querySelectorAll<HTMLElement>('[data-layout-template-option]'))
+  assert.deepEqual(
+    options.map((option) => [option.dataset.layoutTemplateOption, option.getAttribute('aria-checked')]),
+    [
+      ['conversation-only', 'false'],
+      ['files-left', 'true'],
+      ['files-terminal', 'false'],
+      ['files-browser-terminal', 'false'],
+    ],
+  )
+  React.act(() => options[2]!.click())
+  assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'files-terminal')
+  assert.equal(m.menu(), null)
+  assert.equal(document.activeElement, m.plus)
+  useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
+})
+
+test("a saved template's right click on the Layout page offers Delete, which outlives the menu it came from", async () => {
+  const store = useWorkspaceStore.getState()
+  store.addLayoutTemplate({
+    id: 'tpl-plus',
+    name: 'Mine',
+    layout: { type: 'row', children: [{ type: 'tabset', chats: true, tools: [] }] },
+  })
+  const m = mount({ layoutTemplates: true })
+  m.open()
+  React.act(() => m.menu()!.querySelector<HTMLElement>('[data-composer-layout-template="true"]')!.click())
+  // The templates that ship with the app have no actions.
+  const prebuilt = document.querySelector<HTMLElement>('[data-layout-template-option="files-left"]')!
+  React.act(() => {
+    prebuilt.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  })
+  assert.equal(document.querySelector('[aria-label="Template actions: Files on the left"]'), null)
+  const mine = document.querySelector<HTMLElement>('[data-layout-template-option="tpl-plus"]')!
+  React.act(() => {
+    mine.dispatchEvent(
+      new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }),
+    )
+  })
+  const actions = document.querySelector<HTMLElement>('[aria-label="Template actions: Mine"]')
+  assert.ok(actions, 'the right click opens the actions')
+  const remove = Array.from(actions.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    (item) => item.textContent?.trim() === 'Delete',
+  )
+  assert.ok(remove)
+  // The press lands outside the "+" menu, which closes on it, as a real one does.
+  React.act(() => {
+    remove.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  })
+  assert.equal(m.menu(), null)
+  React.act(() => remove.click())
+  await React.act(async () => undefined)
+  const confirm = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button, [role="alertdialog"] button'),
+  ).find((button) => button.textContent?.trim() === 'Delete')
+  assert.ok(confirm, 'Delete asks first')
+  React.act(() => confirm.click())
+  await React.act(async () => undefined)
+  assert.equal(
+    useWorkspaceStore.getState().appSettings.layoutTemplates.some((template) => template.id === 'tpl-plus'),
+    false,
+  )
 })

@@ -102,6 +102,9 @@ function chatRowOf(workspace: Workspace, at: number): Partial<StudioWorkspace> {
     ...(epoch(workspace.lastVisitedAt) ? { lastVisitedAt: Math.trunc(workspace.lastVisitedAt) } : {}),
     ...(epoch(workspace.visitRewoundAt) ? { visitRewoundAt: Math.trunc(workspace.visitRewoundAt) } : {}),
     ...(scheduledAgentId ? { scheduledAgentId } : {}),
+    // The layout it opens with, while it is in the list: a settled chat is
+    // opened again on its conversation, and the list stays small.
+    ...(workspace.openLayout && !isSettledWorkspace(workspace) ? { openLayout: workspace.openLayout } : {}),
     // Only a snooze still ahead: one that has run out is a row awake.
     ...(epoch(workspace.snoozedUntil) && workspace.snoozedUntil > at && !isSettledWorkspace(workspace)
       ? { snoozedUntil: Math.trunc(workspace.snoozedUntil) }

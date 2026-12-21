@@ -1,10 +1,11 @@
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
-import { STUDIO_SCHEDULES_CAPABILITY } from '../../../../packages/studio-protocol/src/public'
+import { STUDIO_SCHEDULES_CAPABILITY, parseStudioChatLayout } from '../../../../packages/studio-protocol/src/public'
 import type { StudioScheduleDraft, StudioSchedules } from '../../../../packages/studio-protocol/src/schedules'
 import { parseCliPermissionPreset } from '../../../shared/cli-permission-preset'
 import type {
   ScheduledAgentFile,
   ScheduledAgentLastRun,
+  ScheduledAgentLayoutTemplate,
   ScheduledAgentView,
   ScheduledAgentsPause,
 } from '../../../shared/scheduled-agents'
@@ -336,7 +337,16 @@ function scheduleDraftOf(
       : {}),
     ...(scheduleIds(input.skills).length > 0 ? { skills: scheduleIds(input.skills) } : {}),
     ...(scheduleIds(input.mcpServers).length > 0 ? { mcpServers: scheduleIds(input.mcpServers) } : {}),
+    ...(input.layoutTemplate !== undefined ? { layoutTemplate: input.layoutTemplate } : {}),
   }
+}
+
+/** The layout template that a schedule there keeps, as it lists it; null for none or one that does not read. */
+function layoutTemplateOf(value: unknown): ScheduledAgentLayoutTemplate | null {
+  if (!value || typeof value !== 'object') return null
+  const template = value as Record<string, unknown>
+  const layout = parseStudioChatLayout(template.layout)
+  return typeof template.id === 'string' && template.id && layout ? { id: template.id, layout } : null
 }
 
 /**
@@ -400,6 +410,7 @@ export function scheduledAgentViewOf(value: unknown): ScheduledAgentView | null 
       agent.worktree && typeof agent.worktree === 'object'
         ? { name: text((agent.worktree as Record<string, unknown>).name) ?? '' }
         : null,
+    ...(layoutTemplateOf(agent.layoutTemplate) ? { layoutTemplate: layoutTemplateOf(agent.layoutTemplate) } : {}),
     ownerModuleId: text(agent.ownerModuleId) ?? null,
     createdAt: instantOf(agent.createdAt) ?? 0,
     updatedAt: instantOf(agent.updatedAt) ?? 0,

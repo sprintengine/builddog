@@ -1,8 +1,12 @@
-import { BrowserWindow, Menu, type IpcMain } from 'electron'
-import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult } from '../shared/electron-api'
+import { BrowserWindow, Menu, app, type IpcMain } from 'electron'
+import type {
+  AppMenuAcceleratorUpdate,
+  AppMenuAcceleratorUpdateResult,
+  AppMenuLayoutState,
+} from '../shared/electron-api'
 import { readStudioEnv } from '../shared/studio-env'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
-import { appMenuBarLabel, type AppMenuBarId } from '../shared/app-menu-bar'
+import { APPLY_LAYOUT_TEMPLATE_MENU_COMMAND, appMenuBarLabel, type AppMenuBarId } from '../shared/app-menu-bar'
 import { copy } from '../shared/copy'
 
 const MENU_ACCELERATOR_COMMAND_IDS = new Set([
@@ -119,7 +123,71 @@ function sanitizeAcceleratorUpdate(input: unknown): AppMenuAcceleratorUpdate | n
   }
 }
 
+// What each window last said for View ▸ Layout, by its id. The menu shows the
+// one of the window in front, and is built again when that window says
+// something new or another window comes to the front.
+const layoutStates = new Map<number, AppMenuLayoutState>()
+
+const NO_LAYOUT: AppMenuLayoutState = { templates: [], chatInFront: false }
+
+function sanitizeLayoutState(input: unknown): AppMenuLayoutState | null {
+  if (!input || typeof input !== 'object') return null
+  const record = input as Record<string, unknown>
+  if (!Array.isArray(record.templates)) return null
+  const templates = record.templates.slice(0, 200).flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return []
+    const { id, name } = entry as Record<string, unknown>
+    if (typeof id !== 'string' || typeof name !== 'string' || !id || id.length > 200) return []
+    return [{ id, name: name.slice(0, 200) }]
+  })
+  return { templates, chatInFront: record.chatInFront === true }
+}
+
+function focusedLayoutState(): AppMenuLayoutState {
+  const focused = BrowserWindow.getFocusedWindow()
+  return (focused && layoutStates.get(focused.id)) ?? NO_LAYOUT
+}
+
+/** View ▸ Layout: the templates, built in then saved, then saving the layout. None works with no chat in front. */
+function layoutMenu(state: AppMenuLayoutState): Electron.MenuItemConstructorOptions {
+  return {
+    label: copy.main.appMenu.layout,
+    submenu: [
+      ...state.templates.map((template): Electron.MenuItemConstructorOptions => ({
+        label: template.name,
+        enabled: state.chatInFront,
+        click: (_, win) =>
+          sendMenuCommand(
+            win ?? BrowserWindow.getFocusedWindow(),
+            `${APPLY_LAYOUT_TEMPLATE_MENU_COMMAND}${template.id}`,
+          ),
+      })),
+      { type: 'separator' },
+      {
+        label: copy.main.appMenu.saveLayoutAsTemplate,
+        enabled: state.chatInFront,
+        click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'layout.template.save'),
+      },
+    ],
+  }
+}
+
 export function registerAppMenuIpc(ipcMain: IpcMain): void {
+  ipcMain.handle('app-menu:set-layout', (event, input: unknown): void => {
+    const state = sanitizeLayoutState(input)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!state || !win) return
+    if (!layoutStates.has(win.id)) {
+      const id = win.id
+      win.once('closed', () => layoutStates.delete(id))
+    }
+    layoutStates.set(win.id, state)
+    if (BrowserWindow.getFocusedWindow()?.id === win.id) Menu.setApplicationMenu(createAppMenu())
+  })
+  app.on('browser-window-focus', (_event, win) => {
+    if (layoutStates.has(win.id)) Menu.setApplicationMenu(createAppMenu())
+  })
+
   ipcMain.handle('app-menu:update-accelerators', (_event, input: unknown): AppMenuAcceleratorUpdateResult => {
     if (!Array.isArray(input)) return { ok: true }
     for (const item of input) {
@@ -132,7 +200,10 @@ export function registerAppMenuIpc(ipcMain: IpcMain): void {
   })
 }
 
-export function createAppMenu(platform: NodeJS.Platform = process.platform): Menu {
+export function createAppMenu(
+  platform: NodeJS.Platform = process.platform,
+  layout: AppMenuLayoutState = focusedLayoutState(),
+): Menu {
   return Menu.buildFromTemplate([
     {
       id: 'file' satisfies AppMenuBarId,
@@ -202,6 +273,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
           accelerator: menuAccelerator('pane.toggle', 'CmdOrCtrl+Alt+B'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'pane.toggle'),
         },
+        layoutMenu(layout),
         { type: 'separator' },
         // Performance diagnostics is an engineering tool; only surface it when
         // diagnostics are on (dev build or BUILDDOG_DIAGNOSTICS=1), matching

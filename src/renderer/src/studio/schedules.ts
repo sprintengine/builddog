@@ -125,6 +125,8 @@ function draftOf(draft: ScheduledAgentDraft): StudioScheduleDraftMembers & { wor
     ...(draft.worktree?.name ? { worktreeName: draft.worktree.name } : {}),
     skills: draft.skills.map(({ id, name }) => ({ id, name })),
     mcpServers: draft.mcpServers.map(({ id, name }) => ({ id, name })),
+    // Left out, an edit keeps the one there; null takes it off.
+    ...(draft.layoutTemplate !== undefined ? { layoutTemplate: draft.layoutTemplate } : {}),
   }
 }
 

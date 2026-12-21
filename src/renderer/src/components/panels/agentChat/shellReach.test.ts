@@ -80,8 +80,13 @@ test('a file a chat names opens on its own machine: as it is here, by the machin
   expect(chatFileToOpen(config, { openDocument: false }, 'ssh:build-box')).toBe(
     'ssh://build-box/home/dev/.codex/config.toml',
   )
-  // A paired desktop's chat, or one this window cannot place: not opened here.
-  expect(chatFileToOpen(config, { openDocument: false }, 'tailnet:c1')).toBeNull()
+  // A paired desktop's chat: that desktop's path as this computer names it there, a Windows desktop's too.
+  expect(chatFileToOpen(config, { openDocument: false }, 'tailnet:c1')).toBe('paired://c1/home/dev/.codex/config.toml')
+  expect(chatFileToOpen('C:\\code\\app\\a.ts', { openDocument: false }, 'tailnet:c1')).toBe(
+    'paired://c1/C:/code/app/a.ts',
+  )
+  // A machine that a paired desktop carries this window to, or one this window cannot place: not opened here.
+  expect(chatFileToOpen(config, { openDocument: false }, 'relay:c1.env-desk-b-00000000000001')).toBeNull()
   expect(chatFileToOpen(config, { openDocument: false }, null)).toBeNull()
   // A path the machine did not spell whole is not guessed at.
   expect(chatFileToOpen('.codex/config.toml', { openDocument: false }, 'wsl:Ubuntu')).toBeNull()

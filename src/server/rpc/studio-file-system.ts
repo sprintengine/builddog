@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 
 import type {
@@ -80,6 +81,7 @@ export type StudioFileSystemHandlerOptions = {
 }
 
 export const UNKNOWN_PATH = copy.server.rpc.studioFileSystem.thatPathIsNotIn
+const CHANGED_SINCE_READ = copy.server.rpc.studioFileSystem.thatFileChangedSinceIt
 export const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
 const ROOT_ITSELF = copy.server.rpc.studioFileSystem.aWorkspacesOwnFolderIs
 
@@ -92,6 +94,17 @@ export type Placed = { ok: true; path: string } | { ok: false; elsewhere?: true 
 /** The refusal for a path that could not be placed. */
 export function unplaced(at: { ok: false; elsewhere?: true }): Refused<'not_found' | 'unavailable'> {
   return at.elsewhere ? refuse('unavailable', ON_ANOTHER_MACHINE) : refuse('not_found', UNKNOWN_PATH)
+}
+
+/** The SHA-256 of a file's text as `files.readText` reads it, encoded as UTF-8; null for one that cannot be read. */
+async function textHashOf(fs: StudioFileSystem, path: string): Promise<string | null> {
+  try {
+    return createHash('sha256')
+      .update(await fs.readText(path), 'utf8')
+      .digest('hex')
+  } catch {
+    return null
+  }
 }
 
 /** Whether the asker names any path as written: an owner's grant does, wherever it connects from. */
@@ -241,7 +254,7 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
       return ok({ path: at.ok ? at.path : null })
     },
     'files.writeText': (params, asking) =>
-      writing<'files.writeText', 'refused_by_extension'>(
+      writing<'files.writeText', 'refused_by_extension' | 'conflict'>(
         'files.writeText',
         params,
         asking,
@@ -251,6 +264,11 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
           // roots are those, whatever it named.
           const owner = namesAnyPath(asking)
           const roots = owner ? (params.roots ?? []) : await fs.writableRoots()
+          // A write conditional on the file as the client last read it is
+          // checked here, beside the file, just before it is written: a file
+          // someone else changed since, or removed, is left as it is.
+          if (params.ifTextHash !== undefined && (await textHashOf(fs, path!)) !== params.ifTextHash)
+            return { refused: refuse('conflict' as const, CHANGED_SINCE_READ) }
           // A save the person made meets the extensions' hooks here, on the
           // Studio that holds the file, after its path is placed and before a
           // byte is written.

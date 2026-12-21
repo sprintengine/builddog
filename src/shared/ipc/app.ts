@@ -21,3 +21,9 @@ export type AppMenuAcceleratorUpdate = {
   accelerator: string | null
 }
 export type AppMenuAcceleratorUpdateResult = { ok: true }
+/**
+ * What a window tells the app menu for its View ▸ Layout: the layout
+ * templates to list, by id and name, and whether a chat is in front to apply
+ * one to and save the layout of.
+ */
+export type AppMenuLayoutState = { templates: { id: string; name: string }[]; chatInFront: boolean }

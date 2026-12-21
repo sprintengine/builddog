@@ -77,6 +77,7 @@ import {
   type StudioModulesTopicMap,
 } from './modules.js'
 import { STUDIO_WORKSPACES_METHODS, type StudioWorkspacesMethodMap } from './workspaces.js'
+import { parseStudioChatLayout, type StudioChatLayoutRow } from './chat-layout.js'
 import {
   STUDIO_TERMINALS_METHODS,
   STUDIO_TERMINALS_TOPICS,
@@ -691,6 +692,12 @@ export type StudioNewChatOptions = {
   mode?: ConversationSendMode
   /** A fresh container of its own, made in this place, that the project is cloned into (`chat-containers`). */
   container?: { place: StudioContainerPlace }
+  /**
+   * The layout the chat opens with (`chat-layout.ts`): the chat keeps it, and
+   * `workspaces.list` lists it beside the chat, so that the desktop that asked
+   * lays the chat out on it when it first opens the chat.
+   */
+  openLayout?: StudioChatLayoutRow
 }
 
 /**
@@ -739,6 +746,7 @@ export function parseStudioConversationCreate(
     effort,
     mode,
     container,
+    openLayout,
     ...request
   } = value
   if (noProject !== undefined && noProject !== true) return { ok: false, message: '"noProject", when given, is true.' }
@@ -770,6 +778,9 @@ export function parseStudioConversationCreate(
     container === undefined ? null : parseStudioContainerPlace((container as { place?: unknown } | null)?.place)
   if (container !== undefined && !place)
     return { ok: false, message: '"container" is { place }: { kind: "local" }, or { kind: "ssh", machine }.' }
+  const layout = openLayout === undefined ? null : parseStudioChatLayout(openLayout)
+  if (openLayout !== undefined && !layout)
+    return { ok: false, message: '"openLayout" is a chat layout: a row of strips, one of which holds the chats.' }
   // A fresh container is a checkout of its own: it takes no worktree of the project's.
   if (place && (worktree || worktreeName !== undefined || inWorktree !== undefined))
     return { ok: false, message: 'A chat in a fresh container takes no worktree.' }
@@ -802,6 +813,7 @@ export function parseStudioConversationCreate(
     // `default` is the same as naming none, and is read as none.
     ...(mode === 'plan' || mode === 'ask' ? { mode } : {}),
     ...(place ? { container: { place } } : {}),
+    ...(layout ? { openLayout: layout } : {}),
   }
   if (noProject) {
     const { workspaceId: _standIn, ...rest } = parsed.request

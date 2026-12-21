@@ -4,7 +4,7 @@ import { chatSourcesAvailable } from '../../../studio/environmentStudio'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { environmentChatSourceViews } from './environmentChatsNow'
 import type { ChatView } from '../../../../../shared/chat-views'
-import type { Workspace } from '../../../../../shared/workspace'
+import type { ChatLayoutRow, Workspace } from '../../../../../shared/workspace'
 import { meshConversationPresence } from '../../../../../shared/tailnet-mesh'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -28,6 +28,16 @@ export function listedAgentsOfChat(route: string, chatId: string): ListedChatAge
     agents.push({ agentId: conversation.agentId, name: conversation.title || conversation.agentId })
   }
   return agents
+}
+
+/**
+ * The layout that `route`'s environment lists chat `chatId` as opening with
+ * (`workspaces.list`'s `openLayout`); null when it lists none, or has not
+ * listed the chat yet.
+ */
+export function listedOpenLayoutOfChat(route: string, chatId: string): ChatLayoutRow | null {
+  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  return source?.entry.browse?.workspaces.find((workspace) => workspace.id === chatId)?.row?.openLayout ?? null
 }
 
 const noSubscription = () => () => undefined

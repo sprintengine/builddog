@@ -47,14 +47,15 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
 import { isMachinePath } from '../../../shared/machine-paths'
-import { askStudioOfPaths } from './paneStudio'
+import { askStudioOfPaths, followMachinePush } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
 // The window's way to git on its Studio's machine: the Studio protocol's
 // `git.*`, `github.*` and `versionControl.*` and their streams, over the
 // window's own connection, as every other client reaches them. A repository
-// on an SSH machine is asked of that machine's own Studio (`paneStudio.ts`).
+// on an SSH machine or a paired desktop is asked of that machine's own Studio
+// (`paneStudio.ts`), and its checkout's changes are heard from there.
 // The Git pane, the diff view, the editor's gutter, the commit window, the
 // sidebar, the clone and new-project dialogs and Settings › Version control
 // call these.
@@ -174,47 +175,54 @@ const checkoutFollows = new Map<string, { listeners: Set<CheckoutChangeListener>
 
 export const gitApi: GitApi = {
   watchGitCheckout(checkoutPath, cb) {
-    // A checkout on an SSH machine is not followed: its views refresh by asking again.
-    if (isMachinePath(checkoutPath)) return () => undefined
     const key = gitCheckoutKey(checkoutPath)
     let follow = checkoutFollows.get(key)
     if (!follow) {
       const listeners = new Set<CheckoutChangeListener>()
-      const stop = followWindowStudioPush({
-        topic: 'git.checkoutChanged',
-        params: { checkoutPath: key },
-        capability: STUDIO_GIT_CAPABILITY,
-        onPayload: (change) => {
-          for (const listener of [...listeners]) {
-            try {
-              listener(change)
-            } catch (error) {
-              console.warn('[git] checkout change listener threw', error)
-            }
+      const tell = (change: GitCheckoutChange) => {
+        for (const listener of [...listeners]) {
+          try {
+            listener(change)
+          } catch (error) {
+            console.warn('[git] checkout change listener threw', error)
           }
-        },
-      })
+        }
+      }
       // The stream replays nothing: what changed in the checkout while the
-      // window's connection was down is never heard. Back up, its views are
-      // told to read everything again, as the slow sweep tells them.
-      const api = typeof window === 'undefined' ? undefined : window.api
-      let down = false
-      const unwatch = api
-        ? watchWindowStudio(api, () => {
+      // connection was down is never heard. Back up, its views are told to
+      // read everything again, as the slow sweep tells them.
+      const reread = () => tell({ checkoutKey: key, kinds: ['worktree', 'refs'], reason: 'fallback' })
+      let stop: () => void
+      let unwatch: () => void = () => undefined
+      if (isMachinePath(checkoutPath)) {
+        // A checkout on another machine is followed there, by its own Studio,
+        // and its changes are told by the key this window follows it by.
+        stop = followMachinePush({
+          path: checkoutPath,
+          topic: 'git.checkoutChanged',
+          params: { checkoutPath },
+          capability: STUDIO_GIT_CAPABILITY,
+          onPayload: (change) => tell({ ...change, checkoutKey: key }),
+          onReopen: reread,
+        })
+      } else {
+        stop = followWindowStudioPush({
+          topic: 'git.checkoutChanged',
+          params: { checkoutPath: key },
+          capability: STUDIO_GIT_CAPABILITY,
+          onPayload: tell,
+        })
+        const api = typeof window === 'undefined' ? undefined : window.api
+        let down = false
+        if (api)
+          unwatch = watchWindowStudio(api, () => {
             if (windowStudioState(api) !== 'open') down = true
             else if (down) {
               down = false
-              const change: GitCheckoutChange = { checkoutKey: key, kinds: ['worktree', 'refs'], reason: 'fallback' }
-              for (const listener of [...listeners]) {
-                try {
-                  listener(change)
-                } catch (error) {
-                  console.warn('[git] checkout change listener threw', error)
-                }
-              }
+              reread()
             }
           })
-        : () => undefined
+      }
       follow = {
         listeners,
         stop: () => {

@@ -1,6 +1,6 @@
 import { useMachineNamer } from '../../../hooks/useMachineIdentity'
 import { windowPolicyAllows } from '../../../studio/policyFeatures'
-import { machineRouteOfPath, machineSpellingOf } from '../../../../../shared/machine-spelling'
+import { machineRouteOfPath, paneSpellingOf } from '../../../../../shared/machine-spelling'
 import {
   browseEnvironment,
   environmentAgentAvailability,
@@ -27,6 +27,7 @@ import {
 import React from 'react'
 import type { AgentCli, CliPermissionPreset, WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { MeshNewChatWorktree } from '../../../../../shared/tailnet-mesh'
+import { CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID, type ChatLayoutRow } from '../../../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { sameRepository, type RepositoryIdentity } from '../../../../../shared/repository-identity'
 import { folderIdentityKey, useFolderRepositoryIdentities } from '../useFolderRepositoryIdentities'
@@ -130,7 +131,8 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
-import { LayoutTemplatePicker } from './LayoutTemplatePicker'
+import { LayoutTemplateChip, LayoutTemplateChoiceContext, type LayoutTemplateChoice } from './LayoutTemplatePicker'
+import { layoutTemplateById, openLayoutOfTemplate } from '../pane/layoutTemplates'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
 import { samePlace, useContainerMenu } from './ContainerMenu'
@@ -203,6 +205,7 @@ import {
   DEFAULT_SCHEDULED_AGENT_CRON,
   type ScheduledAgentDraft,
   type ScheduledAgentFile,
+  type ScheduledAgentLayoutTemplate,
   type ScheduledAgentView,
   type ScheduledAgentsPause,
 } from '../../../../../shared/scheduled-agents'
@@ -486,8 +489,12 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
 export type RemoteNewChatLaunch = {
   /** The environment's route (`environmentRouteOf`). */
   route: string
-  /** The layout template that the chat opens with here, as `NewAgentLaunch.layoutTemplateId`. */
-  layoutTemplateId?: string
+  /**
+   * The layout that the chat opens with: the layout of the template that New
+   * chat picked, which that machine keeps with the chat. Absent for
+   * Conversation only.
+   */
+  openLayout?: ChatLayoutRow
   /**
    * Make the chat a fresh container of its own at this place, and start it
    * there, with the project cloned from its remote (`chat-containers`).
@@ -596,13 +603,14 @@ const WORKTREE_TOGGLE_COMMAND = 'chat.new.worktree.toggle'
 
 /**
  * A folder this computer names that is another machine's, not one it hosts
- * (an SSH machine's `ssh://<id>/…`): that machine's route, and the folder as
+ * (an SSH machine's `ssh://<id>/…`, a paired desktop's `paired://<pairing>/…`,
+ * as its Files pane names it): that machine's route, and the folder as
  * it spells it. Null for a folder here or in a WSL distribution's share.
  */
 function farFolderOf(folder: string | null): { route: string; folder: string } | null {
   const route = folder ? machineRouteOfPath(folder) : null
   if (!folder || !route || isWslHostId(route)) return null
-  const spelled = machineSpellingOf(route)?.toMachine(folder) ?? null
+  const spelled = paneSpellingOf(route)?.toMachine(folder) ?? null
   return spelled ? { route, folder: spelled } : null
 }
 
@@ -822,7 +830,22 @@ export default function NewAgentPanel({
   // first pick, until the person picks anything else here.
   const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
   // The layout template that the picker stands on, which the launch sends.
+  // New chat remembers its pick for the chats after it. The editor of a
+  // schedule shows and sets that schedule's own, and leaves the remembered
+  // one alone.
   const lastLayoutTemplateId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
+  const setLastLayoutTemplate = useWorkspaceStore((s) => s.setLastLayoutTemplate)
+  const savedLayoutTemplates = useWorkspaceStore((s) => s.appSettings.layoutTemplates)
+  const editedLayoutTemplateId = editing?.layoutTemplate?.id ?? CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID
+  const [scheduleLayoutTemplateId, setScheduleLayoutTemplateId] = React.useState(editedLayoutTemplateId)
+  const layoutTemplateChoice = React.useMemo<LayoutTemplateChoice>(
+    () =>
+      editing
+        ? { pickedId: scheduleLayoutTemplateId, pick: setScheduleLayoutTemplateId }
+        : { pickedId: lastLayoutTemplateId, pick: setLastLayoutTemplate },
+    [editing, scheduleLayoutTemplateId, lastLayoutTemplateId, setLastLayoutTemplate],
+  )
+  const pickedLayoutTemplateId = layoutTemplateChoice.pickedId
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
   const freshPicked = React.useRef(false)
   // While the machine is asked which CLIs it has, it offers the ones that it
@@ -1576,7 +1599,7 @@ export default function NewAgentPanel({
   const insertPromptPath = (dropped: string) => {
     // A file from the machine this chat starts on is typed as that machine
     // spells it: the agent runs there, not on this computer.
-    const path = (remoteRoute ? machineSpellingOf(remoteRoute)?.toMachine(dropped) : null) ?? dropped
+    const path = (remoteRoute ? paneSpellingOf(remoteRoute)?.toMachine(dropped) : null) ?? dropped
     setPrompt((current) =>
       current.length === 0 || /\s$/.test(current) ? `${current}${quotePath(path)} ` : `${current} ${quotePath(path)} `,
     )
@@ -2165,6 +2188,7 @@ export default function NewAgentPanel({
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
         skills: (confirm.skills ?? []).map((skill) => skill.id),
         mcpServers: composer.mcpServers.map((server) => server.id),
+        ...scheduleLayoutTemplateMember,
       }
       // Its pictures and files are sent up to that machine, which keeps them.
       const result = await createPairedScheduledAgent(
@@ -2236,6 +2260,7 @@ export default function NewAgentPanel({
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
         skills: (confirm.skills ?? []).map((skill) => skill.id),
         mcpServers: composer.mcpServers.map((server) => server.id),
+        ...scheduleLayoutTemplateMember,
       }
       const result = await updatePairedScheduledAgent(
         on.connectionId ? { id: on.connectionId, machineName } : { route: on.route, name: machineName },
@@ -2308,6 +2333,7 @@ export default function NewAgentPanel({
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
         skills: (confirm.skills ?? []).map((skill) => skill.id),
         mcpServers: composer.mcpServers.map((server) => server.id),
+        ...scheduleLayoutTemplateMember,
       }
       const result = await createPairedScheduledAgent(
         target,
@@ -2398,6 +2424,7 @@ export default function NewAgentPanel({
       skills: (confirm.skills ?? []).map((skill) => ({ id: skill.id, name: skill.name })),
       mcpServers: composer.mcpServers.map((server) => ({ id: server.id, name: server.name })),
       worktree: confirm.worktree ? { name: confirm.worktree.name } : null,
+      ...scheduleLayoutTemplateMember,
     }
     setScheduleBusy(true)
     try {
@@ -2572,7 +2599,7 @@ export default function NewAgentPanel({
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: WINDOW_STUDIO_ROUTE,
         machineName: words.aFreshContainerOn(fresh.where),
         container: { place: fresh.place },
@@ -2628,7 +2655,7 @@ export default function NewAgentPanel({
       const launchedOn = remoteTarget.target
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
@@ -2685,7 +2712,7 @@ export default function NewAgentPanel({
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: hostId,
         machineName,
         ...(folder !== null ? { folder } : { noProject: true as const }),
@@ -2749,7 +2776,7 @@ export default function NewAgentPanel({
       ...(extensionMode
         ? { extension: { id: extensionName, ...(extensionFolder ? { folder: extensionFolder } : {}) } }
         : {}),
-      ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+      ...(layoutTemplateOffered ? { layoutTemplateId: pickedLayoutTemplateId } : {}),
       ...(stay ? { stay: true as const } : {}),
     })
     if (stay) keepOnNewChat(started, text, images)
@@ -3525,10 +3552,29 @@ export default function NewAgentPanel({
   ) : null
   // The layout the chat opens with, wherever it runs: a chat that another
   // machine, a fresh container or a WSL distribution starts is laid out here
-  // as its view arrives. Not for a scheduled agent, which has no chat yet.
-  const layoutTemplateOffered = offersLayoutTemplates && !scheduled
+  // as its view arrives. A scheduled agent keeps it for each run's chat.
+  const layoutTemplateOffered = offersLayoutTemplates
+  // A chat that another machine starts keeps the template's layout itself,
+  // so that it opens on it on any desktop. So does a schedule.
+  const launchOpenLayout = layoutTemplateOffered
+    ? openLayoutOfTemplate(pickedLayoutTemplateId, savedLayoutTemplates)
+    : null
+  // The template that a schedule keeps. An edit that leaves the pick where it
+  // stood leaves the schedule's own as it is (undefined), even one that this
+  // desktop does not know. Conversation only is none.
+  const scheduleLayoutTemplate: ScheduledAgentLayoutTemplate | null | undefined =
+    !layoutTemplateOffered || (editing && pickedLayoutTemplateId === editedLayoutTemplateId)
+      ? undefined
+      : launchOpenLayout
+        ? { id: pickedLayoutTemplateId, layout: launchOpenLayout }
+        : null
+  const scheduleLayoutTemplateMember =
+    scheduleLayoutTemplate !== undefined ? { layoutTemplate: scheduleLayoutTemplate } : {}
+  // The template picked, when it is not Conversation only: then its glyph is on the strip.
+  const layoutTemplateShown =
+    layoutTemplateById(pickedLayoutTemplateId, savedLayoutTemplates).id !== CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID
   const stripShown =
-    layoutTemplateOffered ||
+    (layoutTemplateOffered && layoutTemplateShown) ||
     machinePickerShown ||
     editingRemote !== null ||
     projectControl !== null ||
@@ -3845,19 +3891,22 @@ export default function NewAgentPanel({
               surface, and a standing edge on each drew a box in a box. */}
           <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1.5">
             <HiddenFileInput ref={fileInputRef} onFiles={(files) => takeFiles(sortFiles(files, fileSorting))} />
-            <ComposerPlusMenu
-              placement="bottom-start"
-              startAs={plusStartAs}
-              onAttach={isTerminalLaunch ? undefined : attachFiles}
-              schedule={scheduleOption}
-              skills={plusSkills}
-              knowledge={knowledge}
-              // "Add a server" goes to the Extensions page on its MCP servers
-              // filter, where servers on this computer are added; a chat that
-              // starts on another machine is not offered it.
-              {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
-              container={containerMenu}
-            />
+            <LayoutTemplateChoiceContext.Provider value={layoutTemplateChoice}>
+              <ComposerPlusMenu
+                placement="bottom-start"
+                startAs={plusStartAs}
+                onAttach={isTerminalLaunch ? undefined : attachFiles}
+                schedule={scheduleOption}
+                skills={plusSkills}
+                knowledge={knowledge}
+                // "Add a server" goes to the Extensions page on its MCP servers
+                // filter, where servers on this computer are added; a chat that
+                // starts on another machine is not offered it.
+                {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
+                container={containerMenu}
+                layoutTemplates={layoutTemplateOffered}
+              />
+            </LayoutTemplateChoiceContext.Provider>
 
             {/* The tags: each choice the "+" made that is not the default. */}
             {scheduled ? (
@@ -4200,7 +4249,11 @@ export default function NewAgentPanel({
                 spacing alone, with no rule between. */}
             {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
             {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
-            {layoutTemplateOffered ? <LayoutTemplatePicker /> : null}
+            {layoutTemplateOffered ? (
+              <LayoutTemplateChoiceContext.Provider value={layoutTemplateChoice}>
+                <LayoutTemplateChip />
+              </LayoutTemplateChoiceContext.Provider>
+            ) : null}
             {stripBranch ? (
               // The one item on the strip that may shrink: it gives its front
               // away first, so the end of the name — the part that says what

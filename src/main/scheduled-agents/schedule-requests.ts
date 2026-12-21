@@ -143,6 +143,7 @@ export function scheduleDraftOf(
       skills: attachmentsOf(request.skills),
       mcpServers: attachmentsOf(request.mcpServers),
       worktree: request.worktree === true || worktreeName ? { name: worktreeName } : null,
+      ...(request.layoutTemplate ? { layoutTemplate: request.layoutTemplate } : {}),
     },
   }
 }
@@ -206,6 +207,7 @@ export function scheduleChangeOf(
       skills: attachments(request.skills, existing.skills),
       mcpServers: attachments(request.mcpServers, existing.mcpServers),
       worktree,
+      layoutTemplate: request.layoutTemplate !== undefined ? request.layoutTemplate : (existing.layoutTemplate ?? null),
     },
   }
 }

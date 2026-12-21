@@ -128,6 +128,26 @@ test('each row carries what its chat’s row draws, and leaves out what it has n
   }
 })
 
+test('a chat started on a layout lists it while it is in the list, and not once it is settled', async () => {
+  const openLayout = {
+    type: 'row' as const,
+    children: [
+      { type: 'tabset' as const, weight: 20, dock: 'left' as const, tools: ['files' as const] },
+      { type: 'tabset' as const, weight: 80, chats: true as const, tools: [] },
+    ],
+  }
+  const laidOut = workspace('ws-laid-out', { openLayout })
+  const settled = workspace('ws-laid-out-settled', { openLayout, settledAt: NOW - 1_000 })
+  WORKSPACES.push(laidOut, settled)
+  try {
+    const byId = new Map((await list()).map((row) => [row.id, row]))
+    assert.deepEqual(byId.get('ws-laid-out')?.openLayout, openLayout)
+    assert.equal('openLayout' in (byId.get('ws-laid-out-settled') ?? {}), false)
+  } finally {
+    WORKSPACES.splice(WORKSPACES.indexOf(laidOut), 2)
+  }
+})
+
 test('asked for its own chats only, it leaves out what another environment holds', async () => {
   // A record still in an SSH machine's folder.
   const copy = workspace('ws-copy', { folderPath: 'ssh://build-box/home/dev/app' })

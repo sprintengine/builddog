@@ -78,6 +78,7 @@ export function chatOfCreate(request: StudioConversationCreate): ChatContainerCh
     ...(request.permissionPreset && request.permissionMode ? { permissionMode: request.permissionMode } : {}),
     ...(request.effort ? { effort: request.effort } : {}),
     ...(request.mode ? { mode: request.mode } : {}),
+    ...(request.openLayout ? { openLayout: request.openLayout } : {}),
   }
 }
 

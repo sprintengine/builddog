@@ -1673,23 +1673,26 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         }
     const startedAt = performance.now()
     const loadInitialTree = async () => {
-      const entries = await listDirectory(rootPath)
-      if (cancelled) return
-
       const expandedDirectories = Object.keys(restoredExpandedPaths).filter((dirPath) => dirPath !== rootPath)
       const existingExpandedPaths = { ...restoredExpandedPaths }
       let loadedDirectoryCount = 1
 
-      await Promise.all(
-        expandedDirectories.map(async (dirPath) => {
-          try {
-            await listDirectory(dirPath)
-            loadedDirectoryCount += 1
-          } catch {
-            delete existingExpandedPaths[dirPath]
-          }
-        }),
-      )
+      // The root and the folders that were open are listed together: on
+      // another machine each listing is a round trip, so the tree comes back
+      // in one wait rather than two.
+      const [entries] = await Promise.all([
+        listDirectory(rootPath),
+        Promise.all(
+          expandedDirectories.map(async (dirPath) => {
+            try {
+              await listDirectory(dirPath)
+              loadedDirectoryCount += 1
+            } catch {
+              delete existingExpandedPaths[dirPath]
+            }
+          }),
+        ),
+      ])
       if (cancelled) return
 
       if (Object.keys(existingExpandedPaths).length !== Object.keys(restoredExpandedPaths).length) {

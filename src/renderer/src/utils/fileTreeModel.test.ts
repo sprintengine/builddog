@@ -87,7 +87,26 @@ test('reveal reads only the folders between the root and the file, and only once
   release()
 })
 
-test('a cancelled reveal stops at the next folder', async () => {
+test('every folder on the way to a revealed file is asked for at once, not one level at a time', async () => {
+  const fake = fakeApi()
+  // A slow machine: no listing answers until three are waiting.
+  const waiting: Array<() => void> = []
+  const readdir = fake.api.readdir
+  const api: FileTreeModelApi = {
+    ...fake.api,
+    readdir: (path) =>
+      new Promise((resolve, reject) => {
+        waiting.push(() => void readdir(path).then(resolve, reject))
+        if (waiting.length === 3) for (const answer of waiting.splice(0)) answer()
+      }),
+  }
+  const { model, release } = acquireFileTreeModel(ROOT, api)
+  const ancestors = await model.reveal(`${ROOT}/src/main/index.ts`).done
+  assert.deepEqual(ancestors, [`${ROOT}/src`, `${ROOT}/src/main`])
+  release()
+})
+
+test('a reveal cancelled as it starts reads nothing below the root', async () => {
   const fake = fakeApi()
   const { model, release } = acquireFileTreeModel(ROOT, fake.api)
   const handle = model.reveal(`${ROOT}/src/main/index.ts`)

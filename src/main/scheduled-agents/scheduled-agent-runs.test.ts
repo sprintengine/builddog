@@ -137,10 +137,18 @@ test('a run recorded before the chat agent was kept reads back without one', asy
 
 test('a run carries the schedule’s owner and tag onto its chat, and names the chat it started', async () => {
   const requests: ConversationLaunchRequest[] = []
+  const layout = {
+    type: 'row' as const,
+    children: [
+      { type: 'tabset' as const, tools: ['files' as const] },
+      { type: 'tabset' as const, chats: true as const, tools: [] },
+    ],
+  }
   const run = await runScheduledAgent(
     {
       ...draft(),
       tag: 'item-240',
+      layoutTemplate: { id: 'files-left', layout },
       id: 'sa-1',
       ownerModuleId: 'task-board',
       createdAt: NOW,
@@ -172,6 +180,8 @@ test('a run carries the schedule’s owner and tag onto its chat, and names the 
   assert.equal(requests[0]?.ownerModuleId, 'task-board')
   assert.equal(requests[0]?.scheduledAgentId, 'sa-1')
   assert.equal(requests[0]?.scheduledAgentTag, 'item-240')
+  // The run's chat keeps the layout, so the window that first makes its view lays it out on it.
+  assert.deepEqual(requests[0]?.openLayout, layout)
 })
 
 test('onRun hears each run that started a chat, and an extension hears only its own', async () => {

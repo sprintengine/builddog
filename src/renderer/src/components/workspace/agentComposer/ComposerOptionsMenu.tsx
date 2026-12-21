@@ -83,6 +83,8 @@ export type ComposerOptionsProps = {
   knowledge?: React.ReactNode
   /** New chat's Container row, which slides to where the chat runs; absent everywhere else. */
   container?: React.ReactNode
+  /** New chat's Layout row, which slides to the layout templates; absent where the chat's layout is not offered. */
+  layoutTemplate?: React.ReactNode
   /**
    * The open chat's own group, "This chat" (compact, hand off, fork, rewind,
    * all actions), after a divider at the foot; absent in New chat, which has
@@ -107,6 +109,7 @@ export function ComposerOptions({
   sideQuestion,
   knowledge,
   container,
+  layoutTemplate,
   thisChat,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
@@ -163,6 +166,7 @@ export function ComposerOptions({
       ) : null}
       {knowledge ?? null}
       {container ?? null}
+      {layoutTemplate ?? null}
       {onSkills ? (
         <MenuItem
           icon={<PluginsGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}

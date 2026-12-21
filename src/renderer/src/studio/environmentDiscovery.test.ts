@@ -261,6 +261,30 @@ test('a browse reads which chat is Dog’s from its mark alone', async () => {
   })
 })
 
+test('a browse reads the layout a chat opens with, and passes over one that is not a layout', async () => {
+  const openLayout = {
+    type: 'row',
+    children: [
+      { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] },
+      { type: 'tabset', weight: 80, chats: true, tools: [] },
+    ],
+  }
+  const listed = [
+    { id: 'w-run', name: 'Nightly check', folderPath: '/Users/dev/app', openLayout },
+    { id: 'w-odd', name: 'Odd', folderPath: '/Users/dev/app', openLayout: { type: 'row', children: [] } },
+  ]
+  const browse = await browseEnvironmentThrough(MACHINE, (work) =>
+    work({
+      supports: () => true,
+      grant: { scopes: ['workspaces:read'], owner: true },
+      rpc: { 'workspaces.list': async () => ({ workspaces: listed }) },
+    } as never),
+  )
+  const rows = new Map(browse.workspaces.map((workspace) => [workspace.id, workspace.row]))
+  assert.deepEqual(rows.get('w-run')?.openLayout, openLayout)
+  assert.equal(rows.get('w-odd')?.openLayout, undefined)
+})
+
 // A chat started in a WSL distribution's own Studio, in a folder this
 // computer names: the window's client of it hands the distribution the folder
 // as Linux spells it, and one it cannot reach is refused here, before

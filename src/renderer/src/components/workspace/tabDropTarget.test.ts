@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { tabDropAction, type DraggedTab, type TabDropContext } from './tabDropTarget'
+import { tabDropAction, windowTakesTab, type DraggedTab, type TabDropContext } from './tabDropTarget'
 
 // A tab let go outside its window, by the kind of tab and the window under the pointer.
 
@@ -48,5 +48,24 @@ test('a chat moves into another workspace window, or a new one over the desktop,
   assert.deepEqual(tabDropAction(chat, desktop, context), { type: 'move-chat', windowId: null })
   for (const target of [thisWindow, ownPopOut, editor, other]) {
     assert.deepEqual(tabDropAction(chat, target, context), { type: 'none' })
+  }
+})
+
+test('a window takes a tab only when letting the tab go there puts it in that window', () => {
+  // An open file goes into the editor window, and into no other.
+  assert.equal(windowTakesTab(file, editor, context), true)
+  for (const target of [thisWindow, otherWindow, ownPopOut, other]) {
+    assert.equal(windowTakesTab(file, target, context), false)
+  }
+  // A tool goes into a pop-out of its own chat, and into no other window.
+  assert.equal(windowTakesTab(tool, ownPopOut, context), true)
+  for (const target of [otherPopOut, thisWindow, otherWindow, editor, other]) {
+    assert.equal(windowTakesTab(tool, target, context), false)
+  }
+  assert.equal(windowTakesTab({ ...tool, poppedOut: true }, ownPopOut, context), false)
+  // A chat goes into another workspace window, and not into its own.
+  assert.equal(windowTakesTab(chat, otherWindow, context), true)
+  for (const target of [thisWindow, ownPopOut, editor, other]) {
+    assert.equal(windowTakesTab(chat, target, context), false)
   }
 })

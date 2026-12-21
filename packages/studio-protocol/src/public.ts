@@ -23,6 +23,8 @@ export * from './processes.js'
 // The machines a desktop's computer offers: itself and its WSL distributions.
 export * from './hosts.js'
 export * from './workspaces.js'
+// The layout a chat opens with, as a template keeps it.
+export * from './chat-layout.js'
 // The terminals on a Studio's machine, and the agent vocabulary their sessions are described in.
 export * from './agents.js'
 export * from './terminals.js'

@@ -6,6 +6,15 @@ import { installStudioLoopback } from '../../../../tests/studio-chat-loopback'
 // over the window's own connection to a Studio: each member is the protocol
 // method it names, with what it carries, through the real router.
 
+const machinePush = vi.hoisted(() => ({ follows: [] as Array<Record<string, unknown>>, stopped: 0 }))
+vi.mock('./paneStudio', async (original) => ({
+  ...(await original<typeof import('./paneStudio')>()),
+  followMachinePush: (input: Record<string, unknown>) => {
+    machinePush.follows.push(input)
+    return () => void (machinePush.stopped += 1)
+  },
+}))
+
 const { filesApi } = await vi.importActual<typeof import('./files')>('./files')
 
 const host = globalThis as { window?: { api?: Record<string, unknown> } }
@@ -78,12 +87,9 @@ test('a failed change is told in the words the Studio said it in, to the app’s
   await expect(filesApi.renamePath('/Users/dev/app/a.md', 'b.md')).rejects.toThrow(/already exists/)
 })
 
-test('a folder that is not there, or is on an SSH machine, is not watched', async () => {
+test('a folder that is not there is not watched', async () => {
   const api = windowWith({ pathExists: vi.fn(async () => false) })
   await expect(filesApi.watchPath('/Users/dev/gone', () => undefined)).rejects.toThrow(/Cannot watch missing path/)
-  await expect(filesApi.watchPath('ssh://build-box/home/dev/app', () => undefined)).rejects.toThrow(
-    /Cannot watch missing path/,
-  )
   expect(api.pathExists).toHaveBeenCalledTimes(1)
   api.pathExists = vi.fn(async () => true)
   const stop = await filesApi.watchPath('/Users/dev/app', () => undefined)
@@ -104,4 +110,31 @@ test('back from a dropped connection, a watcher is told to read everything again
   loopback.drop()
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(heard).toHaveLength(1)
+})
+
+test("a folder on an SSH machine or a paired desktop is watched by that machine's own Studio", async () => {
+  machinePush.follows = []
+  machinePush.stopped = 0
+  const api = windowWith({ pathExists: vi.fn(async () => true) })
+  const heard: Array<{ path: string | null; paths?: string[]; overflow?: boolean }> = []
+  const stopSsh = await filesApi.watchPath('ssh://build-box/home/dev/app', () => undefined)
+  const stopPaired = await filesApi.watchPath('paired://tnc_abc/C:/code/app', (event) => heard.push(event))
+  // Nothing is asked of this computer's Studio for either: no check, no watch here.
+  expect(api.pathExists).not.toHaveBeenCalled()
+  expect(machinePush.follows.map((follow) => [follow.path, follow.topic, follow.params])).toEqual([
+    ['ssh://build-box/home/dev/app', 'files.watchPath', { path: 'ssh://build-box/home/dev/app' }],
+    ['paired://tnc_abc/C:/code/app', 'files.watchPath', { path: 'paired://tnc_abc/C:/code/app' }],
+  ])
+  // A Windows desktop's changes are named with forward slashes, as the window's paths for it are.
+  const paired = machinePush.follows[1] as { onPayload: (event: unknown) => void; onReopen: () => void }
+  paired.onPayload({ eventType: 'change', path: 'src\\a.ts', paths: ['src\\a.ts', 'b.ts'] })
+  // Back from a drop, everything is read again.
+  paired.onReopen()
+  expect(heard).toEqual([
+    { eventType: 'change', path: 'src/a.ts', paths: ['src/a.ts', 'b.ts'] },
+    { eventType: 'rename', path: null, paths: [], overflow: true },
+  ])
+  await stopSsh()
+  await stopPaired()
+  expect(machinePush.stopped).toBe(2)
 })

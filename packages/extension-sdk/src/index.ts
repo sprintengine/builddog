@@ -810,6 +810,49 @@ export type ScheduledAgentFile = {
 }
 
 /**
+ * A tool that a chat layout opens fresh in a run's chat: Files, Git, the
+ * Library, a terminal with a new shell, a browser on a blank page, or the
+ * agent's summary (`agent`).
+ */
+export type ChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser' | 'agent'
+
+/**
+ * Where a strip of a chat layout stands: a column at the layout's left or
+ * right edge, a row along its bottom, a column next to the chats (`beside`),
+ * or in among them (`center`).
+ */
+export type ChatLayoutDock = 'left' | 'right' | 'bottom' | 'beside' | 'center'
+
+/**
+ * A strip of a chat layout: its tools in order, and which one is in front.
+ * The one strip that holds the chats has `chats`, and at most one strip has
+ * `editor`, the place where the chat's open files go.
+ */
+export type ChatLayoutStrip = {
+  type: 'tabset'
+  weight?: number
+  dock?: ChatLayoutDock
+  chats?: true
+  editor?: true
+  tools: ChatLayoutTool[]
+  /** The tool in front, by its place in `tools`. */
+  selected?: number
+}
+
+/** A row of a chat layout. Rows nest, and each one turns the other way from the row that holds it. */
+export type ChatLayoutRow = {
+  type: 'row'
+  weight?: number
+  children: (ChatLayoutRow | ChatLayoutStrip)[]
+}
+
+/**
+ * The layout template that each run's chat opens with, which the person picks
+ * in the app: the template's id on the desktop that picked it, and its layout.
+ */
+export type ScheduledAgentLayoutTemplate = { id: string; layout: ChatLayoutRow }
+
+/**
  * Whether the last run started its chat. `workspaceId` and `agentId` name that
  * chat (a conversation ref your conversation service reaches); `agentId` is
  * absent on a run recorded by a host from before it was kept.
@@ -884,6 +927,12 @@ export type ScheduledAgent = {
   attachments?: ScheduledAgentFile[]
   /** A fresh worktree per run, named from this; null runs in the project's checkout. */
   worktree: { name: string } | null
+  /**
+   * The layout that each run's chat opens with. Absent or null, the chat
+   * opens on its conversation alone. On `update`, a draft without it keeps
+   * the one that the scheduled agent has.
+   */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
   /** The module that created it; the SDK service stamps it and only that module reaches it. */
   ownerModuleId: string | null
   createdAt: number
@@ -917,6 +966,7 @@ export type ScheduledAgentDraft = Pick<
   | 'skills'
   | 'mcpServers'
   | 'worktree'
+  | 'layoutTemplate'
 >
 
 /** A scheduled agent as listed: the record plus when it runs next (epoch ms). */

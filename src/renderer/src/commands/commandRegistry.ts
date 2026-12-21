@@ -880,7 +880,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: { kind: 'workspace-manager', handler: 'maximisePaneTabStrip(windowActiveWorkspaceId)' },
   }),
   // Keep the chat's layout as a template that New chat offers, under a name
-  // the person is asked for (pane/layoutTemplateActions.ts). The tab menu
+  // the person is asked for (pane/layoutTemplateActions.ts). View ▸ Layout
   // offers the same. No chord: it is done once in a while, not in a flow.
   command({
     id: 'layout.template.save',

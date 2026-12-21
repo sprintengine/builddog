@@ -108,6 +108,9 @@ export type FileWatchEvent = {
 /** What a copy does when its destination's name is taken. */
 export type StudioCopyConflict = 'rename' | 'fail' | 'overwrite'
 
+/** What `files.writeText`'s `ifTextHash` is: a SHA-256 in lowercase hex. */
+const TEXT_HASH = /^[0-9a-f]{64}$/u
+
 /** The most text one `files.writeText` carries. */
 export const STUDIO_MAX_TEXT_WRITE_CHARS = 64 * 1024 * 1024
 /** The most base64 one dropped picture carries (32 MB of bytes). */
@@ -161,11 +164,24 @@ export type StudioFileSystemMethodMap = {
    * the workspace it was opened in and its language as the editor names it:
    * the Studio runs its extensions' `editor.save.before` hooks first, and answers `text` when one changed what
    * was written; a hook's refusal is `refused_by_extension`.
+   *
+   * `ifTextHash` makes the write conditional on the file as the client last
+   * read it: the SHA-256, in hex, of that text encoded as UTF-8. A file whose
+   * text is not that now (changed by someone else, or gone) is left as it is,
+   * and the write is answered `conflict`. The check is made on the Studio
+   * that holds the file, so nothing can change it between the check and the
+   * write the way it can while a client reads it again over a network.
    */
   'files.writeText': {
-    params: Commanded<{ path: string; text: string; roots?: string[]; save?: StudioEditorSave }>
+    params: Commanded<{
+      path: string
+      text: string
+      roots?: string[]
+      save?: StudioEditorSave
+      ifTextHash?: string
+    }>
     result: { text?: string }
-    errors: Unknown | 'refused_by_extension'
+    errors: Unknown | 'refused_by_extension' | 'conflict'
   }
   /** Keep a dropped or pasted picture in Studio's own picture folder; answers where. */
   'files.saveDroppedImage': {
@@ -319,10 +335,13 @@ export const STUDIO_FILE_SYSTEM_METHODS: StudioMethodTable<StudioFileSystemMetho
           (save.languageId !== undefined && !shortText(save.languageId, 128)))
       )
         return refuse('"save" is a save the person made: its workspaceId and languageId, each optional.')
+      if (value.ifTextHash !== undefined && (typeof value.ifTextHash !== 'string' || !TEXT_HASH.test(value.ifTextHash)))
+        return refuse('"ifTextHash" is the SHA-256, in hex, of the file’s text as last read.')
       return studioParams({
         path: at.params.path,
         text: value.text,
         ...(value.roots === undefined ? {} : { roots: [...(value.roots as string[])] }),
+        ...(value.ifTextHash === undefined ? {} : { ifTextHash: value.ifTextHash as string }),
         ...(save === undefined
           ? {}
           : {

@@ -114,7 +114,7 @@ export function machinePathsOut<T>(spelling: MachineSpelling, value: T, extra: R
   const out: Record<string, unknown> = {}
   for (const [member, entry] of Object.entries(value)) {
     out[member] =
-      typeof entry === 'string' && entry.startsWith('/') && (MACHINE_PATH_MEMBERS.has(member) || extra.has(member))
+      typeof entry === 'string' && spelling.absolute(entry) && (MACHINE_PATH_MEMBERS.has(member) || extra.has(member))
         ? spelling.fromMachine(entry)
         : machinePathsOut(spelling, entry, extra)
   }
@@ -169,9 +169,9 @@ export function machinePanePathsOut<T>(spelling: MachineSpelling, value: T): T {
   if (!isPlainObject(value)) return value
   const out: Record<string, unknown> = {}
   for (const [member, entry] of Object.entries(value)) {
-    const key = member.startsWith('/') ? spelling.fromMachine(member) : member
+    const key = spelling.absolute(member) ? spelling.fromMachine(member) : member
     out[key] =
-      typeof entry === 'string' && entry.startsWith('/') && MACHINE_PANE_PATH_MEMBERS.has(member)
+      typeof entry === 'string' && spelling.absolute(entry) && MACHINE_PANE_PATH_MEMBERS.has(member)
         ? spelling.fromMachine(entry)
         : machinePanePathsOut(spelling, entry)
   }

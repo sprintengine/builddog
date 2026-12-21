@@ -537,6 +537,78 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check('a schedule keeps the layout that New chat stands on, for each run to open with', async () => {
+      seedStore()
+      useWorkspaceStore.getState().setLastLayoutTemplate('files-left')
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const drafts: Array<Record<string, unknown>> = []
+      api.createScheduledAgent = async (draft: Record<string, unknown>) => {
+        drafts.push(draft)
+        return { ok: true, agent: { ...draft, id: 'sa-1', nextRunAt: null } }
+      }
+      const view = await render(scheduleProps({ offersLayoutTemplates: true }))
+      const menu = await openOptions(view)
+      await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+      await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+      await click(menu!.querySelector('[data-schedule-commit="true"]')!)
+      assert.equal(
+        view.container.querySelector('[data-layout-template-trigger]')?.getAttribute('data-layout-template-trigger'),
+        'files-left',
+        'a schedule shows the layout on the strip, as a chat does',
+      )
+      await typePrompt(view, 'Triage the new issues.')
+      await click(sendOf(view)!)
+      await settle()
+      assert.equal(drafts.length, 1)
+      const kept = drafts[0]?.layoutTemplate as { id: string; layout: { type: string } }
+      assert.equal(kept.id, 'files-left')
+      assert.equal(kept.layout.type, 'row', 'with the layout itself, so any desktop can lay a run out on it')
+      view.unmount()
+      useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
+    })
+
+    await check("a schedule's editor shows and sets that schedule's own layout, not New chat's", async () => {
+      seedStore()
+      useWorkspaceStore.getState().setLastLayoutTemplate('files-terminal')
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const updates: Array<Record<string, unknown>> = []
+      api.updateScheduledAgent = async (id: string, draft: Record<string, unknown>) => {
+        updates.push(draft)
+        return { ok: true, agent: { ...EDITING, ...draft, id, nextRunAt: null } }
+      }
+      api.markScheduledAgentFailureSeen = async () => ({ ok: true })
+      const layout = {
+        type: 'row',
+        children: [
+          { type: 'tabset', tools: ['files'] },
+          { type: 'tabset', chats: true, tools: [] },
+        ],
+      }
+      const editing = { ...EDITING, layoutTemplate: { id: 'files-left', layout } }
+      const view = await render(scheduleProps({ editingScheduledAgent: editing, offersLayoutTemplates: true }))
+      const glyph = () => view.container.querySelector<HTMLElement>('[data-layout-template-trigger]')
+      assert.equal(glyph()?.getAttribute('data-layout-template-trigger'), 'files-left', "the schedule's own")
+      await click(sendOf(view)!)
+      await settle()
+      assert.equal('layoutTemplate' in updates[0]!, false, 'a save that leaves it alone keeps the one there')
+      view.unmount()
+
+      const again = await render(scheduleProps({ editingScheduledAgent: editing, offersLayoutTemplates: true }))
+      await click(again.container.querySelector<HTMLElement>('[data-layout-template-trigger]')!)
+      await click(dom.window.document.querySelector('[data-layout-template-option="conversation-only"]')!)
+      assert.equal(again.container.querySelector('[data-layout-template-trigger]'), null)
+      assert.equal(
+        useWorkspaceStore.getState().appSettings.lastLayoutTemplateId,
+        'files-terminal',
+        "New chat's pick stays as it was",
+      )
+      await click(sendOf(again)!)
+      await settle()
+      assert.equal(updates[1]?.layoutTemplate, null, 'Conversation only takes it off')
+      again.unmount()
+      useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
+    })
+
     await check('the tab strip\'s "+" (a fixed project) starts in that project', async () => {
       seedStore()
       const view = await render({ initialSelection: { kind: 'conversation' }, folderPath: '/proj' })
@@ -786,27 +858,62 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
-    await check("the door's layout picker sends the template picked, and remembers it for next time", async () => {
+    await check('the door\'s layout is picked from the "+" menu, remembered for next time, and sent', async () => {
       seedStore()
       useWorkspaceStore.getState().setLastLayoutTemplate('conversation-only')
       const view = await render({ initialSelection: { kind: 'conversation' }, offersLayoutTemplates: true })
-      const trigger = view.container.querySelector('[data-layout-template-trigger]')
-      assert.equal(trigger?.getAttribute('data-layout-template-trigger'), 'conversation-only', 'it starts on none')
-      await click(trigger!)
-      const options = [...dom.window.document.querySelectorAll('[data-layout-template-option]')].map((option) =>
+      const trigger = () => view.container.querySelector<HTMLElement>('[data-layout-template-trigger]')
+      assert.equal(trigger(), null, 'Conversation only puts nothing on the strip')
+      const menu = await openOptions(view)
+      const row = menu?.querySelector<HTMLElement>('[data-composer-layout-template="true"]')
+      assert.ok(row, 'the "+" offers the layout')
+      await click(row!)
+      const options = [...dom.window.document.querySelectorAll('[data-layout-template-option]')].map((option) => [
         option.getAttribute('data-layout-template-option'),
-      )
-      assert.deepEqual(options, ['conversation-only', 'files-left', 'files-terminal', 'files-browser-terminal'])
+        option.getAttribute('aria-checked'),
+      ])
+      assert.deepEqual(options, [
+        ['conversation-only', 'true'],
+        ['files-left', 'false'],
+        ['files-terminal', 'false'],
+        ['files-browser-terminal', 'false'],
+      ])
       await click(dom.window.document.querySelector('[data-layout-template-option="files-terminal"]')!)
       assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'files-terminal')
+      assert.equal(dom.window.document.querySelector('[aria-label="Options"][role="menu"]'), null, 'the pick closes it')
+      // The glyph alone now stands on the strip, named for the template.
+      assert.equal(trigger()?.getAttribute('data-layout-template-trigger'), 'files-terminal')
+      assert.equal(trigger()?.getAttribute('aria-label'), 'Layout that new chats open with: Files and terminal')
+      assert.equal(trigger()?.textContent, '', 'the glyph carries no name')
       await act(async () => typeIntoComposer(composerField(view.container), 'hi'))
       await pressEnter(view)
       assert.equal(view.launches[0]?.layoutTemplateId, 'files-terminal')
       view.unmount()
 
-      // A surface that does not offer it (the tab strip's "+") sends none.
+      // The next New chat starts on it, and its glyph opens the same list,
+      // where Conversation only takes the glyph off the strip again.
+      const next = await render({ initialSelection: { kind: 'conversation' }, offersLayoutTemplates: true })
+      const glyph = () => next.container.querySelector<HTMLElement>('[data-layout-template-trigger]')
+      assert.equal(glyph()?.getAttribute('data-layout-template-trigger'), 'files-terminal')
+      await click(glyph()!)
+      assert.equal(
+        dom.window.document
+          .querySelector('[data-layout-template-option="files-terminal"]')
+          ?.getAttribute('aria-checked'),
+        'true',
+      )
+      await click(dom.window.document.querySelector('[data-layout-template-option="conversation-only"]')!)
+      assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'conversation-only')
+      assert.equal(glyph(), null)
+      next.unmount()
+
+      // A surface that does not offer it (the tab strip's "+") has no row and sends none.
+      useWorkspaceStore.getState().setLastLayoutTemplate('files-left')
       const tab = await render({ initialSelection: { kind: 'conversation' } })
       assert.equal(tab.container.querySelector('[data-layout-template-trigger]'), null)
+      const tabMenu = await openOptions(tab)
+      assert.ok(tabMenu, 'the "+" menu is open')
+      assert.equal(tabMenu!.querySelector('[data-composer-layout-template="true"]'), null)
       await act(async () => typeIntoComposer(composerField(tab.container), 'hi'))
       await pressEnter(tab)
       assert.equal(tab.launches[0]?.layoutTemplateId, undefined)
