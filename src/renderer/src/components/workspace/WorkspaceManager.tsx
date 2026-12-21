@@ -254,7 +254,7 @@ import {
   focusedPaneTabId,
   maximisePaneTabStrip,
 } from './pane/paneDockActions'
-import { applyLayoutTemplate, saveLayoutAsTemplate } from './pane/layoutTemplateActions'
+import { applyLayoutTemplate, applyLayoutTemplateOnArrival, saveLayoutAsTemplate } from './pane/layoutTemplateActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -4074,6 +4074,7 @@ export default function WorkspaceManager() {
         openChat: (spec, { replacesStarting }) =>
           openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting }),
         toast: showToast,
+        layOutOnArrival: applyLayoutTemplateOnArrival,
       }),
     [closeNewChatPanel, openEnvironmentChatAt, showNewChatPanel, workspaceWindowId],
   )
