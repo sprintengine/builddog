@@ -218,14 +218,15 @@ export async function startEnvironmentNewChat(
   else recordNewEnvironmentChat(made)
   // A person who has moved on from the starting pane is left where they
   // are: the chat is in its row for them.
-  if (instant && !deps.startingInFront(commandId)) return
-  // Laid out on the template that New chat picked, before its layout is first drawn.
+  // Laid out on the template that New chat picked, before its layout is first
+  // drawn: when it opens below, or when the person opens it later from its row.
   if (launch.layoutTemplateId)
     deps.layOutOnArrival?.(
       { route, chatId: created.workspaceId },
       { agentId: created.agentId, name: created.title },
       launch.layoutTemplateId,
     )
+  if (instant && !deps.startingInFront(commandId)) return
   const { landed } = deps.openChat(
     {
       route,
