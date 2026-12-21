@@ -63,6 +63,22 @@ test('Studio’s /model stays in a Claude or Codex chat, and over a person’s o
   expect([...agentOwnedCommandNames(agents, true)]).toEqual(['model'])
 })
 
+test('a Claude chat owns /model, /effort and /clear whatever its list says of them', () => {
+  const all = ['clear', 'effort', 'model', 'new', 'reset']
+  // Before Claude Code has listed anything.
+  expect([...agentOwnedCommandNames([], true, 'claude-code')].sort()).toEqual(all)
+  // A list learned from a session's init: names alone, all of them `custom`.
+  const fromInit = [
+    { name: 'model', source: 'custom' as const },
+    { name: 'effort', source: 'custom' as const },
+  ]
+  expect([...agentOwnedCommandNames(fromInit, true, 'claude-code')].sort()).toEqual(all)
+  const app = studioAppCommands({ model: true, effort: true })
+  expect(mergeConversationCommands(app, fromInit, { agentCommands: true, cli: 'claude-code' })).toEqual(fromInit)
+  // An ACP agent that has listed none keeps Studio's.
+  expect([...agentOwnedCommandNames([], true, 'cursor')]).toEqual([])
+})
+
 test('an agent owns the names its own commands answer to, aliases included', () => {
   const reported = [
     { name: 'clear', description: 'Start over', source: 'cli' as const, aliases: ['reset', 'new'] },

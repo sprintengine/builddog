@@ -3940,7 +3940,7 @@ function ConversationChatBodyAt({
       .finally(() => setModelChanging(false))
   }
   runAppCommandRef.current = (text, attachmentCount) => {
-    const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands)
+    const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands, chatCli)
     const efforts = capabilities?.reasoningEfforts ?? []
     const action = composerAppCommand(text, {
       cli: chatCli,
