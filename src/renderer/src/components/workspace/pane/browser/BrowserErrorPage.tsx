@@ -25,7 +25,7 @@ export function BrowserErrorPage({ error, onReload }: { error: BrowserLoadError;
   return (
     <div
       role="alert"
-      className="flex h-full flex-col items-center justify-center gap-2 bg-[color:var(--bg-app)] px-6 text-center"
+      className="flex h-full flex-col items-center justify-center gap-2 bg-[color:var(--bg-surface)] px-6 text-center"
     >
       <WarningGlyph />
       <p className="text-heading font-semibold text-[color:var(--text-strong)]">{copy.heading}</p>

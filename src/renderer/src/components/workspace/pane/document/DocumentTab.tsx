@@ -50,7 +50,7 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
   const content = current && 'content' in current ? current.content : null
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-app)]">
+    <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
       <PanelHeader
         title={title}
         subtitle={path}

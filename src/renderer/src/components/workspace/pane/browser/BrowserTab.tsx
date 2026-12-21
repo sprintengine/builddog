@@ -751,7 +751,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
 
   return (
     <div
-      className="flex h-full w-full flex-col bg-[color:var(--bg-app)]"
+      className="flex h-full w-full flex-col bg-[color:var(--bg-surface)]"
       onKeyDown={(event) => {
         // From the tab's own controls, the keys that the page answers when it
         // has focus: Primary+R reloads this page (with Shift, past the cache)
