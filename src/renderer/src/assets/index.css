@@ -311,7 +311,8 @@
      above the panel behind it. Under glass it is not: the chrome around it goes
      transparent for the OS frost, so an opaque field is the one thing in the bar
      that is not made of the same material, and it reads as a slab. The glass
-     block below re-points this at a translucent tint. Normal windows are
+     block below re-points this at a translucent tint inside the see-through
+     columns, and only there. Normal windows are
      untouched — this token resolves to exactly what the field painted before. */
   --bg-field: var(--bg-surface-raised);
   /* The neutral fills a ROW in the chrome wears — the pointer's hover, the
@@ -4443,16 +4444,21 @@ body[data-selection-pane-focused]
   /* The left side is chrome made of the material here, as it was before the
      solid window gave it the pane's surface. */
   --bg-side-canvas: var(--bg-canvas);
-  /* A field in the chrome tints the frost instead of replacing it, so it stays
-     the same material as the bar it sits in and reads as a field by its border
-     and its depth rather than by being a different colour. Mixed from --bg-app,
-     so it darkens on the dark themes and lightens on the light ones — a field
-     always steps toward the app's own base ink, whichever direction that is.
-     This is a small control, not one of the canvas layers the block above makes
-     transparent: one alpha step over the body tint is the depth, and it is the
+  /* A field in the chrome tints the ground instead of replacing it, so it
+     stays the same material as the column it sits in. It is mixed from the
+     raised tone that a field wears on an opaque window, so it lifts off the
+     ground the way it does there, on light and dark themes alike. It was mixed
+     from --bg-app, which under the tinted material is the ground itself, so
+     the field had no step at all; and since it was set for the whole window,
+     a field on an opaque card mixed the app's colour into the card's and read
+     as a muddy slab (the Settings search under a light theme). So this is
+     handed to the see-through columns only, by the two scopes below, and a
+     field on a card keeps the opaque --bg-field, as on an opaque window. It is
+     a small control, not one of the canvas layers the block above makes
+     transparent: one alpha step over the ground is the depth, and it is the
      only layer allowed to stack there. */
-  --bg-field: color-mix(in srgb, var(--bg-app) 45%, transparent);
-  /* A row's fills, by exactly the same argument as the field above: the column
+  --bg-chrome-field: color-mix(in srgb, var(--bg-surface-raised) 70%, transparent);
+  /* A row's fills, by the same argument as the field above: the column
      the row sits in went transparent for the frost, so an OPAQUE hover or
      selection is not a state drawn ON the chrome, it is a slab laid over it —
      which is what a hovered chat row in the sidebar read as.
@@ -4474,9 +4480,10 @@ body[data-selection-pane-focused]
  * translucent fill on an opaque ground reads a rung weak, which is why this is
  * a scope and not a second block of :root overrides. Nothing stacks: a row
  * wears one of these at a time, so it is one alpha step over the body tint,
- * the same budget --bg-field spends. */
+ * the same budget the field spends. */
 :root[data-window-material="glass"] .window-chrome,
 :root[data-window-material="tinted"] .window-chrome {
+  --bg-field: var(--bg-chrome-field);
   --bg-surface-raised: var(--bg-chrome-raised);
   --bg-hover: var(--bg-chrome-hover);
   --bg-active: var(--bg-chrome-active);
@@ -4490,11 +4497,19 @@ body[data-selection-pane-focused]
  * ruling 2026-11-09). The sidebar's body joins the rail on it, with the frost's
  * row fills, and everything from the conversation rightward stands on the app's
  * opaque ground at the full height of the window, so the gaps between the cards
- * and the corners of the cards show no desktop through them. */
-:root[data-window-material="glass"] .sidebar-card {
+ * and the corners of the cards show no desktop through them.
+ *
+ * Under the tinted material the docked sidebar stands on the rail's ground in
+ * the same way, the wash rather than a light card laid over it (owner ruling
+ * 2026-12-21). The pop-out that Home or a door's glyph brings out while the
+ * chat list is hidden keeps its card (.sidebar-reveal paints it), so the rule
+ * stops at the pop-out. */
+:root[data-window-material="glass"] .sidebar-card,
+:root[data-window-material="tinted"] .sidebar-card:not(.sidebar-reveal *) {
   background-color: transparent;
   /* The column under it already draws the side's lines, which show through. */
   background-image: none;
+  --bg-field: var(--bg-chrome-field);
   --bg-surface-raised: var(--bg-chrome-raised);
   --bg-hover: var(--bg-chrome-hover);
   --bg-active: var(--bg-chrome-active);
@@ -4503,6 +4518,17 @@ body[data-selection-pane-focused]
 }
 :root[data-window-material="glass"] .window-content-ground {
   background-color: var(--bg-app);
+}
+/* With the chat list hidden, the rail stands on the chat's ground (AppRail,
+ * owner ruling 2026-12-09), and so does everything else outside the chat's
+ * card: the band over it and the gaps beside and under it. Otherwise the gap
+ * under the card showed as a strip of the window's ground running from the
+ * rail, which on a theme whose ground is far from its chat colour read as a
+ * lip (owner ruling 2026-12-21). Under every material, glass included. */
+.window-content-ground[data-rail-joined],
+:root[data-window-material="glass"] .window-content-ground[data-rail-joined] {
+  --bg-chrome-bar: var(--agent-surface);
+  background-color: var(--agent-surface);
 }
 /* The window's top 36px band, as one piece. Four strips sit on that line — the
  * app rail's traffic-light reserve, the sidebar chrome row, the workspace

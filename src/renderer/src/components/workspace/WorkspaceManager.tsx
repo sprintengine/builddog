@@ -5259,8 +5259,11 @@ export default function WorkspaceManager() {
         {/* The content column and the workspace pane column share this row so
           the pane can (a) stand beside the band at full height and
           (b) float over the content column when maximised without reflowing
-          the terminals underneath. */}
+          the terminals underneath. With the chat list hidden, this ground
+          takes the chat's colour (assets/index.css), so the gaps around the
+          card match the rail beside it. */}
         <div
+          {...(sidebarCollapsed && !narrowViewport ? { 'data-rail-joined': '' } : {})}
           className={`window-content-ground relative min-w-0 flex-1 flex-row ${narrowViewport && narrowSidebarShown ? 'hidden' : 'flex'}`}
         >
           {/* Content column: the workspace's card reaches its top, with the band
