@@ -26,7 +26,8 @@ import type { TerminalSessionSnapshot } from '../shared/ipc/terminal'
 // minute each counted agent is checked against what the runtime now says of
 // it (`liveWorking`) — the terminal runtime turns a turn gone quiet into
 // `stalled`, which is not working. An agent the live state does not know of
-// (a chat on an out-of-process server) is dropped once it has reported
+// (a chat on an out-of-process server, or on one of this desktop's WSL
+// distributions, SSH machines or containers) is dropped once it has reported
 // nothing for `STALE_AGENT_MS`. Everything is let go when the app quits. The
 // setting is read on every change, so turning it off releases the blocker at
 // once and turning it on with agents working takes it.
@@ -97,12 +98,13 @@ export function terminalAgentWorking(
 }
 
 // The same key agent attention counts by: an agent id is only unique within its
-// workspace, so two chats' `agent-1`s are two agents.
-function agentKey(workspaceId: string | null | undefined, agentId: string): string {
-  return `${workspaceId ?? ''}\0${agentId}`
+// workspace, so two chats' `agent-1`s are two agents, and a chat on another
+// server of this desktop's is known by that server too.
+function agentKey(workspaceId: string | null | undefined, agentId: string, environmentId?: string): string {
+  return `${environmentId ?? ''}\0${workspaceId ?? ''}\0${agentId}`
 }
 
-type Tracked = { workspaceId: string | null; agentId: string; seenAt: number }
+type Tracked = { workspaceId: string | null; agentId: string; seenAt: number; elsewhere: boolean }
 
 export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
   const now = deps.now ?? Date.now
@@ -142,7 +144,8 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
       const live = deps.liveWorking?.()
       const cutoff = now() - STALE_AGENT_MS
       for (const [key, agent] of working) {
-        const verdict = live?.(agent.workspaceId, agent.agentId)
+        // The live state is of this desktop's own terminals: a chat on another server is never one.
+        const verdict = agent.elsewhere ? undefined : live?.(agent.workspaceId, agent.agentId)
         if (verdict === false || (verdict === undefined && agent.seenAt < cutoff)) working.delete(key)
       }
     }
@@ -150,9 +153,14 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
   }
 
   function onAgentPhase(event: AgentPhaseEvent): void {
-    const key = agentKey(event.workspaceId, event.agentId)
+    const key = agentKey(event.workspaceId, event.agentId, event.machineChat?.environmentId)
     if (WORKING_PHASES.has(event.phase) && event.event !== 'session_closed') {
-      working.set(key, { workspaceId: event.workspaceId ?? null, agentId: event.agentId, seenAt: now() })
+      working.set(key, {
+        workspaceId: event.workspaceId ?? null,
+        agentId: event.agentId,
+        seenAt: now(),
+        elsewhere: event.machineChat !== undefined,
+      })
     } else working.delete(key)
     sync()
   }

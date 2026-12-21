@@ -42,7 +42,7 @@ test('a finished turn raises a silent banner that opens its chat', () => {
   notifier.onAgentPhase(phase({}))
   assert.deepEqual(shown, [
     {
-      key: 'chat:ws-1\0agent-1',
+      key: 'chat:env-here\0ws-1\0agent-1',
       title: 'Pricing page polish',
       body: 'Finished.',
       silent: true,
@@ -100,4 +100,31 @@ test('the steps inside a turn, and a question already asked, raise nothing', () 
   notifier.onAgentPhase(phase({ phase: 'awaiting_input', previousPhase: 'awaiting_input', turnEnd: false }))
   notifier.onAgentPhase(phase({ workspaceId: null }))
   assert.equal(shown.length, 0)
+})
+
+test('a chat on a WSL distribution, an SSH machine or a container opens by its own address, under its own title', () => {
+  // The sidebar here does not list it: its record is on its own server.
+  const { notifier, shown } = harness({ label: null })
+  notifier.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }))
+  assert.deepEqual(shown, [
+    {
+      key: 'chat:env-wsl\0ws-1\0agent-1',
+      title: 'Fix the parser',
+      body: 'Finished.',
+      silent: true,
+      activate: { kind: 'chat', environmentId: 'env-wsl', chatId: 'ws-1', agentId: 'agent-1' },
+    },
+  ])
+})
+
+test('a chat elsewhere follows the same rules: untitled, unlisted and while a window has focus', () => {
+  const untitled = harness()
+  untitled.notifier.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: '' } }))
+  assert.equal(untitled.shown[0]?.title, 'Chat')
+  const unlisted = harness()
+  unlisted.notifier.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: null } }))
+  assert.equal(unlisted.shown.length, 0)
+  const looking = harness({ focused: true })
+  looking.notifier.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }))
+  assert.equal(looking.shown.length, 0)
 })

@@ -182,6 +182,32 @@ test('an agent the live state does not know stops counting once it has been sile
   assert.equal(h.sweepRunning(), false, 'the sweep stops with nothing left to sweep')
 })
 
+test('a chat on another server of this desktop holds it awake, is never asked of the terminals, and lapses like any chat', () => {
+  const asked: string[] = []
+  // The live state here knows a terminal agent with the same ids, and says it is idle.
+  const h = harness({
+    live: (workspaceId, agentId) => {
+      asked.push(`${workspaceId}/${agentId}`)
+      return false
+    },
+  })
+  const elsewhere = { machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }
+  h.keepAwake.onAgentPhase(phase('agent-1', 'thinking', elsewhere))
+  assert.equal(h.keepAwake.isHolding(), true)
+  h.runSweep()
+  assert.deepEqual(asked, [], 'the terminals here are never asked about a chat elsewhere')
+  assert.equal(h.keepAwake.workingCount(), 1)
+  // An idle phase of the same ids here is another agent's.
+  h.keepAwake.onAgentPhase(phase('agent-1', 'idle'))
+  assert.equal(h.keepAwake.workingCount(), 1)
+  h.advance(STALE_AGENT_MS + 1)
+  h.runSweep()
+  assert.equal(h.keepAwake.isHolding(), false, 'a server that went quiet is let go at the cap')
+  h.keepAwake.onAgentPhase(phase('agent-1', 'tool_use', elsewhere))
+  h.keepAwake.onAgentPhase(phase('agent-1', 'idle', elsewhere))
+  assert.equal(h.keepAwake.isHolding(), false, "the chat's own turn end lets it go")
+})
+
 test('quitting lets everything go', () => {
   const h = harness()
   h.keepAwake.onAgentPhase(phase('agent-1', 'thinking'))
