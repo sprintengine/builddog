@@ -6,6 +6,8 @@ import { SshPromptDialogHost } from './components/environments/SshPromptDialog'
 import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHost'
 import AuxWindowApp from './components/auxWindows/AuxWindowApp'
 import WorkspaceManager from './components/workspace/WorkspaceManager'
+import { TabDropOutline } from './components/workspace/TabDropOutline'
+import { getCurrentWorkspaceWindowIdForSlice } from './store/slices/workspacesSlice'
 import { RootErrorBoundary } from './components/workspace/RootErrorBoundary'
 import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
 import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
@@ -223,6 +225,9 @@ if (isDiagnosticsWindow) {
       <RootErrorBoundary>
         <ConfirmDialogProvider>
           <WorkspaceManager />
+          <TabDropOutline
+            window={{ at: { kind: 'workspace', windowId: getCurrentWorkspaceWindowIdForSlice() }, workspaceId: null }}
+          />
           <FirstRunSetupHost />
           <SshPromptDialogHost />
           <DevFolderApprovalHost />

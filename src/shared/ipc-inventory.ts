@@ -104,6 +104,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'window:paths-removed': WINDOW('invoke'),
   'window:placement-changed': WINDOW('push'),
   'window:state-changed': WINDOW('push'),
+  'window:tab-drop-target': WINDOW('send'),
   'window:toggle-maximize': WINDOW('invoke'),
   'workspace:diff-to-chat': WINDOW('push'),
   'workspace:dock-diff': WINDOW('push'),

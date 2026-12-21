@@ -12,7 +12,7 @@ const window = (
   bounds: WindowAtPointCandidate['bounds'],
   focusedAt: number,
   shown = true,
-): WindowAtPointCandidate => ({ kind, bounds, focusedAt, shown })
+): WindowAtPointCandidate => ({ kind, bounds, focusedAt, shown, reportedTarget: false })
 
 const main = window({ kind: 'workspace', windowId: 'primary' }, { x: 0, y: 0, width: 800, height: 600 }, 3)
 const editor = window({ kind: 'file' }, { x: 600, y: 400, width: 500, height: 400 }, 5)
@@ -30,6 +30,24 @@ test('where two windows overlap, the one that took focus last is in front', () =
   assert.deepEqual(windowAtPoint({ x: 700, y: 500 }, [main, editor]), { kind: 'file' })
   const mainInFront = { ...main, focusedAt: 9 }
   assert.deepEqual(windowAtPoint({ x: 700, y: 500 }, [mainInFront, editor]), { kind: 'workspace', windowId: 'primary' })
+})
+
+test('the window that said the tab would land in it wins where it overlaps a window that took focus later', () => {
+  const reportedMain = { ...main, reportedTarget: true }
+  assert.deepEqual(windowAtPoint({ x: 700, y: 500 }, [reportedMain, editor]), {
+    kind: 'workspace',
+    windowId: 'primary',
+  })
+})
+
+test('a window that said the tab would land in it but does not contain the point is passed over', () => {
+  const reportedMain = { ...main, reportedTarget: true }
+  // The editor alone is there.
+  assert.deepEqual(windowAtPoint({ x: 1000, y: 700 }, [reportedMain, editor]), { kind: 'file' })
+  // Nothing is there.
+  assert.equal(windowAtPoint({ x: 2000, y: 2000 }, [reportedMain, editor]), null)
+  // A hidden window is not there either, so the hit-test decides.
+  assert.deepEqual(windowAtPoint({ x: 700, y: 500 }, [{ ...reportedMain, shown: false }, editor]), { kind: 'file' })
 })
 
 test('a hidden or minimized window is not there, and empty desktop is null', () => {

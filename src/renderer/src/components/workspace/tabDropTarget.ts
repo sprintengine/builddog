@@ -49,3 +49,26 @@ export function tabDropAction(tab: DraggedTab, target: WindowAtPoint | null, con
       return NONE
   }
 }
+
+/**
+ * Whether letting the tab go over this window puts it in this window. It is
+ * read from `tabDropAction`, so that a window lights up for a drop exactly
+ * when the drop would land in it. An open file opens in the editor window
+ * wherever it is let go, so only the editor window takes it. The tab's own
+ * window never takes it: a file or a tool never goes into a workspace window,
+ * and a chat does not move into the window that it is in.
+ */
+export function windowTakesTab(tab: DraggedTab, target: WindowAtPoint, context: TabDropContext): boolean {
+  const action = tabDropAction(tab, target, context)
+  switch (action.type) {
+    case 'pop-out-file':
+      return target.kind === 'file'
+    case 'join-pop-out':
+      return true
+    case 'move-chat':
+      return action.windowId !== null
+    case 'pop-out-tool':
+    case 'none':
+      return false
+  }
+}

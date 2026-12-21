@@ -8,6 +8,7 @@ import { writeAuxWindowBounds } from './auxWindowPlacement'
 import { InlineNotice, Spinner } from '../ui'
 import { ToastRegion } from '../ui/ToastRegion'
 import { copy as appCopy } from '../../../../shared/copy'
+import { TabDropOutline } from '../workspace/TabDropOutline'
 
 // Each window body is only ever needed by the one kind of aux window that shows
 // it, and the workspace window shares this bundle without showing any of them,
@@ -51,6 +52,9 @@ function AuxFailure({ message }: { message: string }) {
 // bounds per kind so the next open reuses the size/position.
 
 export type AuxWindowParams = Record<string, string>
+
+/** The editor window takes an open file dragged out of a workspace window. */
+const FILE_DROP_WINDOW = { at: { kind: 'file' }, workspaceId: null } as const
 
 function parseRevealPaths(raw: string | undefined): string[] | null {
   if (!raw) return null
@@ -129,6 +133,7 @@ export default function AuxWindowApp() {
     return (
       <Suspense fallback={<AuxLoading />}>
         <PanePopOutWindow popOutId={params.popOutId} workspaceId={params.workspaceId} />
+        <TabDropOutline window={{ at: { kind: 'pane', popOutId: params.popOutId }, workspaceId: params.workspaceId }} />
       </Suspense>
     )
   }
@@ -201,6 +206,7 @@ export default function AuxWindowApp() {
   return (
     <Suspense fallback={<AuxLoading />}>
       <ExternalEditorWindow incoming={incoming} nonce={retargetNonce} />
+      <TabDropOutline window={FILE_DROP_WINDOW} />
       {/* The diff and editor windows carry the workspace's Files tree, whose
           menu reports a failed rename or delete as a toast — so they hold the
           one region a toast lands in, as a popped-out pane does. */}
