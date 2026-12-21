@@ -10,7 +10,13 @@ import type { DesktopFolder } from "../../api/tailnetWorkspaces";
  * of its own that the desktop makes for it.
  */
 export type NewChatStart =
-  | { kind: "project"; workspaceId: string }
+  /**
+   * A project, asked about through one of its workspaces. `folder` is the
+   * project's own folder where that workspace is a worktree chat's: a chat
+   * or a schedule then starts in the folder, never in that chat's worktree,
+   * and a fresh container still clones the project through the workspace.
+   */
+  | { kind: "project"; workspaceId: string; folder?: string }
   | { kind: "folder"; folder: string; repository: boolean }
   | { kind: "none" };
 

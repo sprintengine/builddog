@@ -9782,8 +9782,6 @@ export const en = {
         noticesOpen: (noticeCount: unknown) => `Notices, ${noticeCount} open`,
         notices: 'Notices',
         settings: 'Settings',
-        unavailableCheckTheTailnetThen: (desktops: string[]) =>
-          `${desktops.length === 1 ? `${desktops[0]} is` : `${desktops.join(', ')} are`} unavailable. Check the tailnet, then refresh.`,
         new: 'New',
         chat: 'Chat',
         markUnread: 'Mark unread',
@@ -9814,6 +9812,7 @@ export const en = {
         updateBuildDogOnTheDesktop:
           'Update BuildDog on the desktop and pair over your tailnet with conversation access to read chats here.',
         loadingChats: 'Loading chats…',
+        noMachineIsAnswering: 'None of your machines is answering. Pull down to try again.',
         noChatsMatch: (query: string) => `No chats match “${query}”.`,
         noChatsYetStartOne: 'No chats yet. Start one with New.',
         noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',

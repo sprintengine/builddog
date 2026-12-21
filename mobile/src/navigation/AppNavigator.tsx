@@ -109,7 +109,12 @@ function backToChat(
 /** New's route for a place chosen on the project screen, a folder screen or the new project form. */
 function newChatParams(choice: ProjectChoice): HomeStackParamList["NewChat"] {
   const place = { deviceId: choice.deviceId, desktopName: choice.desktopName, projectName: choice.projectName };
-  if (choice.start.kind === "project") return { ...place, workspaceId: choice.start.workspaceId };
+  if (choice.start.kind === "project")
+    return {
+      ...place,
+      workspaceId: choice.start.workspaceId,
+      ...(choice.start.folder ? { projectFolder: choice.start.folder } : {}),
+    };
   if (choice.start.kind === "folder")
     return { ...place, workspaceId: "", folder: choice.start.folder, repository: choice.start.repository };
   return { ...place, workspaceId: "", noProject: true };
@@ -551,7 +556,11 @@ export function AppNavigator() {
                 ? { kind: "none" }
                 : route.params.folder
                   ? { kind: "folder", folder: route.params.folder, repository: route.params.repository === true }
-                  : { kind: "project", workspaceId: route.params.workspaceId }
+                  : {
+                      kind: "project",
+                      workspaceId: route.params.workspaceId,
+                      ...(route.params.projectFolder ? { folder: route.params.projectFolder } : {}),
+                    }
             }
           />
         )}
