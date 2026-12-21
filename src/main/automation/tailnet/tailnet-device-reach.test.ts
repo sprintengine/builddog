@@ -454,6 +454,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'launchSettings.get',
           'launchSettings.update',
           'launchSettings.changed',
+          'personSettings.apply',
           'textGeneration.setSettings',
           'usageLimitResumes.setAuto',
           'mcp.sync',
