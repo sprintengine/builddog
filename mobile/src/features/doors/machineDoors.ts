@@ -45,18 +45,43 @@ export type DoorOrigin = {
 };
 
 /**
+ * A server of a paired desktop that the phone reads chats from: a WSL
+ * distribution, an SSH machine, or a container made by hand, which the
+ * desktop carries an owner's own pairing to as it does a machine's.
+ */
+export type ChatMachine = DoorMachine & { kind: "wsl" | "ssh" | "container" };
+
+/**
+ * The machines of one paired desktop that the shared list names, in the
+ * list's order (by name): its WSL distributions, its SSH machines, and the
+ * containers made by hand on it or on one of its SSH machines. A chat's own
+ * container is never in the list, since the desktop lists its chats itself.
+ * None for a pairing that is not the owner's own, or whose desktop has not
+ * said its environment id.
+ */
+export function chatMachinesOf(shared: SharedPlaces | null, session: MobileSession): ChatMachine[] {
+  const desktop = session.environmentId;
+  if (!shared || !desktop || session.container || session.machine || session.status === "revoked") return [];
+  if (!tailnetDeviceIsOwners(session.tailnetScopes)) return [];
+  const places = sharedPlacesOf(shared);
+  const ssh = new Set(places.filter((place) => place.kind === "ssh" && place.addedBy === desktop).map((place) => place.id));
+  return places.flatMap((place): ChatMachine[] =>
+    (place.kind === "wsl" && place.via === desktop) ||
+    (place.kind === "ssh" && place.addedBy === desktop) ||
+    (place.kind === "container" && (place.via === desktop || ssh.has(place.via)))
+      ? [{ environmentId: place.id, name: place.name, kind: place.kind }]
+      : [],
+  );
+}
+
+/**
  * The WSL distributions and SSH machines of one paired desktop that the shared
  * list names, in the list's order (by name). None for a pairing that is not
  * the owner's own, or whose desktop has not said its environment id.
  */
 export function doorMachinesOf(shared: SharedPlaces | null, session: MobileSession): DoorMachine[] {
-  const desktop = session.environmentId;
-  if (!shared || !desktop || session.container || session.status === "revoked") return [];
-  if (!tailnetDeviceIsOwners(session.tailnetScopes)) return [];
-  return sharedPlacesOf(shared).flatMap((place) =>
-    (place.kind === "wsl" && place.via === desktop) || (place.kind === "ssh" && place.addedBy === desktop)
-      ? [{ environmentId: place.id, name: place.name }]
-      : [],
+  return chatMachinesOf(shared, session).flatMap((machine) =>
+    machine.kind === "container" ? [] : [{ environmentId: machine.environmentId, name: machine.name }],
   );
 }
 

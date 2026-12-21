@@ -12,6 +12,7 @@ const { test } = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
 const {
+  chatMachinesOf,
   doorEntriesOf,
   doorEntryTitle,
   doorMachinesOf,
@@ -60,6 +61,34 @@ test("a desktop's machines are its WSL distributions by `via` and its SSH machin
     { environmentId: "env-other-wsl", name: "Debian" },
     { environmentId: "env-other-box", name: "gpu-box" },
   ]);
+});
+
+test("a desktop's chats are read from its WSL distributions, its SSH machines and the containers made by hand there", () => {
+  // A container made by hand on one of the desktop's SSH machines, and one on another desktop's.
+  const onBox = { id: "env-on-box", kind: "container", name: "Box container", addedAt: 1, via: "env-box" };
+  const elsewhere = { id: "env-elsewhere", kind: "container", name: "Other container", addedAt: 1, via: "env-other-box" };
+  const withContainers = {
+    lists: [
+      { addedBy: "env-desk", at: 1, places: [ubuntu, box, linux, container, onBox] },
+      { addedBy: "env-other", at: 1, places: [otherWsl, otherBox, elsewhere] },
+    ],
+    records: [],
+  };
+  assert.deepEqual(chatMachinesOf(withContainers, desk), [
+    { environmentId: "env-on-box", name: "Box container", kind: "container" },
+    { environmentId: "env-container", name: "Container", kind: "container" },
+    { environmentId: "env-ubuntu", name: "Ubuntu", kind: "wsl" },
+    { environmentId: "env-box", name: "build-box", kind: "ssh" },
+  ]);
+  // The doors leave the containers out, as the desktop's window does.
+  assert.deepEqual(
+    doorMachinesOf(withContainers, desk).map((machine) => machine.environmentId),
+    ["env-ubuntu", "env-box"],
+  );
+  // A guest's pairing, and a session already pointed at a machine or a container, reach none.
+  assert.deepEqual(chatMachinesOf(withContainers, { ...desk, tailnetScopes: ["conversation:read"] }), []);
+  assert.deepEqual(chatMachinesOf(withContainers, { ...desk, machine: "env-ubuntu" }), []);
+  assert.deepEqual(chatMachinesOf(withContainers, { ...desk, container: "env-chat" }), []);
 });
 
 test("the machines are read from the list that a places pass reads through an owner's pairing", async () => {

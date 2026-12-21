@@ -95,6 +95,7 @@
     "src/features/conversations/newChatPlaceLogic.ts",
     "src/features/conversations/chatMarks.ts",
     "src/features/conversations/containerChats.ts",
+    "src/features/conversations/machineChats.ts",
     "src/features/conversations/chatLifecycleLogic.ts",
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
