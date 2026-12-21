@@ -61,6 +61,7 @@ function sources(launch: AgentLaunchSettings): PersonSettingsSources {
     textGeneration: normalizeTextGenerationSettings(undefined),
     settledChats: normalizeSettledChatsSettings(undefined),
     usageLimitAutoResume: true,
+    agentSetup: 'global',
   }
 }
 
@@ -84,7 +85,7 @@ test('every field of the launch settings, as the store reads them, is in the lis
 test('every other store that the push carries is in the list, as the person’s', () => {
   const sent = personSettingsFor(sources(everyFieldSet()), 'ssh:build-box')
   const stores = Object.keys(sent).filter((key) => key !== 'launch' && key !== 'cliModels')
-  assert.deepEqual(stores.sort(), ['settledChats', 'textGeneration', 'usageLimitAutoResume'])
+  assert.deepEqual(stores.sort(), ['agentSetup', 'settledChats', 'textGeneration', 'usageLimitAutoResume'])
   for (const store of stores)
     assert.equal(OTHER_SETTINGS_REACH[store as keyof typeof OTHER_SETTINGS_REACH], 'person', store)
 })

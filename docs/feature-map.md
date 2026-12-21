@@ -561,7 +561,7 @@ Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.
 
 **The person's settings on every machine a desktop owns** (auto compact, the branch prefix, the last CLI, dictation,
 the models added to and hidden from each CLI, model-written titles and the writing style, Settled chats and the
-usage-limit resume switch, carried to each WSL distribution, SSH machine and chat container; and a WSL distribution's
+usage-limit resume switch and which setup the agents read, carried to each WSL distribution, SSH machine and chat container; and a WSL distribution's
 own CLI commands and launch environment, to that distribution alone): the list of what travels and what stays, which
 the type check holds every launch setting to, in `src/shared/person-settings.ts`; the desktop's push, on connect and
 on each change, and the usage-limit switch read back from a chat's "Always resume at reset", in

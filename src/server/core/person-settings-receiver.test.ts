@@ -9,7 +9,7 @@ import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { createTextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
 import { machineLaunchEnvOf } from '../../shared/person-settings'
-import { createPersonSettingsReceiver } from './person-settings-receiver'
+import { createPersonSettingsReceiver, withAgentSetup } from './person-settings-receiver'
 
 // A server that a desktop owns takes the person's settings into its own
 // stores, as system writes, and a later push replaces an earlier one. The
@@ -101,4 +101,16 @@ test('the settled chats are left alone while the desktop has not heard the perso
   const { settledChats: _none, ...rest } = pushed()
   here.receiver.apply(rest)
   assert.equal(here.settledChats.known(), false)
+})
+
+test('the agents’ setup is chosen through the server’s own setup service', async () => {
+  const here = await server()
+  const chosen: string[] = []
+  const receiver = withAgentSetup(here.receiver, { set: (setup) => (chosen.push(setup), setup) })
+  receiver.apply(pushed({ agentSetup: 'global' }))
+  assert.deepEqual(chosen, ['global'])
+  assert.equal(here.launchSettings.get().autoCompactChats, true)
+  // A desktop older than the field leaves the server's own choice alone.
+  receiver.apply(pushed())
+  assert.deepEqual(chosen, ['global'])
 })

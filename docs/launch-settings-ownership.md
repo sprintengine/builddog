@@ -154,6 +154,7 @@ the launch settings that travel are listed there too, member by member.
 | Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                   |
 | Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                   |
 | The usage-limit resume switch                                                  | The person's: travels                                   |
+| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                                   |
 
 How it moves:
 
@@ -177,6 +178,9 @@ How it moves:
   own PATH), and the environment as its own `hosts.local.env`, which every
   launch there exports (`getTerminalEnv`). Before this, only the terminals
   that the desktop opens there with `wsl.exe` used them.
+- The agents' setup is chosen on the server through its own setup service,
+  so its windows and its shell hear the change as if the person had chosen
+  it there.
 - The settled chats travel once the desktop has heard the person's choice.
   The rest sweep itself still runs only on a desktop.
 - The usage-limit switch has one owner, the desktop. A chat's "Always resume

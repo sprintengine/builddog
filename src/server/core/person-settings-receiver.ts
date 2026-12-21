@@ -1,4 +1,5 @@
-import type { PersonSettings } from '../../../packages/studio-protocol/src/public'
+import { isAgentSetupMode, type PersonSettings } from '../../../packages/studio-protocol/src/public'
+import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { AgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import type { TextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
 import { personLaunchSettingsPatch } from '../../shared/person-settings'
@@ -41,6 +42,23 @@ export function createPersonSettingsReceiver(deps: PersonSettingsReceiverDeps): 
             if (autoResume !== null) deps.usageLimitResumes.setAuto(autoResume)
           })
       }
+    },
+  }
+}
+
+/**
+ * The receiver, with the agents' setup taken as well. The setup is chosen
+ * through the server's own service (`agentSync.setSetup` answers from it), so
+ * that the windows that follow it and the shell hear the change.
+ */
+export function withAgentSetup(
+  receiver: PersonSettingsReceiver,
+  agentSetup: Pick<AgentSetupModeService, 'set'>,
+): PersonSettingsReceiver {
+  return {
+    apply(settings) {
+      receiver.apply(settings)
+      if (isAgentSetupMode(settings.agentSetup)) agentSetup.set(settings.agentSetup)
     },
   }
 }

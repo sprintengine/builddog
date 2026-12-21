@@ -27,6 +27,7 @@ import type {
   AgentLaunchCliRuntimeSettings,
   AgentLaunchSettings,
   AgentLaunchSettingsPatch,
+  AgentSetupMode,
   PersonLaunchSettings,
   PersonMachineSettings,
   PersonSettings,
@@ -103,15 +104,14 @@ export const TEXT_GENERATION_REACH = {
 
 /**
  * The person's settings that are kept in stores of their own, beside the
- * launch settings. The first three travel in the same push. The rest are
+ * launch settings. The first four travel in the same push. The rest are
  * named so that the list says what is still to be decided.
  */
 export const OTHER_SETTINGS_REACH = {
   textGeneration: 'person',
   settledChats: 'person',
   usageLimitAutoResume: 'person',
-  // Which setup a machine's agents read. A desktop tells each WSL distribution
-  // its own with `agentSync.setSetup`, on a path of its own.
+  // Which setup the agents read: BuildDog's own folders or the person's global ones.
   agentSetup: 'person',
   notifications: 'pending',
   approvalRules: 'pending',
@@ -142,6 +142,7 @@ export type PersonSettingsSources = {
   /** Null while the desktop has not heard the person's choice. */
   settledChats: SettledChatsSettings | null
   usageLimitAutoResume: boolean
+  agentSetup: AgentSetupMode
 }
 
 /**
@@ -171,6 +172,7 @@ export function personSettingsFor(sources: PersonSettingsSources, route: string)
     textGeneration: sources.textGeneration,
     ...(sources.settledChats ? { settledChats: settledChatsOf(sources.settledChats) } : {}),
     usageLimitAutoResume: sources.usageLimitAutoResume,
+    agentSetup: sources.agentSetup,
     ...(machine ? { machine } : {}),
   }
 }

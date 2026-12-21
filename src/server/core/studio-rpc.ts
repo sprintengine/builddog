@@ -56,6 +56,7 @@ import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
+import { withAgentSetup } from './person-settings-receiver'
 import { createMachineMarkSync } from '../machine/machine-mark-sync'
 import { readSelfDnsName } from '../../main/automation/tailnet/tailscale-serve'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
@@ -135,9 +136,10 @@ export function createStudioRpc(
   // Beside it, which setup the agents here read: BuildDog's own, which can
   // sync, or the person's global one, which does not. A machine in global
   // mode asks no paired machine, and offers and takes nothing: the sync
-  // service's `available()` says so. An SSH machine keeps its own choice. A WSL
-  // distribution keeps one too, which its desktop sets to the desktop's own
-  // (studio-core.ts). Neither of them syncs.
+  // service's `available()` says so. A server that a desktop owns (a WSL
+  // distribution's, an SSH machine's or a chat container's) keeps one too,
+  // which its desktop sets to the desktop's own with the person's other
+  // settings (`personSettings.apply`). None of them syncs.
   const agentSetupMode = createAgentSetupModeService({
     dataDir: () => core.platform.paths.dataDir(),
     onChosen: (setup, previous) => {
@@ -451,7 +453,7 @@ export function createStudioRpc(
     agentSettings: createStudioAgentSettings({
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
-      personSettings: core.personSettings,
+      personSettings: core.personSettings && withAgentSetup(core.personSettings, agentSetupMode),
     }),
     // What a client reads before it starts a chat: this Studio's own list of
     // its chats, the CLIs it runs and its projects' checkouts and extensions,

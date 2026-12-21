@@ -201,8 +201,7 @@ import { createAgentSetupImportService, type RecentChatSession } from '../agent-
 import { sessionsMoveFor } from '../agent-setup-import/session-copy'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
-import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import { STUDIO_AGENT_SYNC_SETUP_CAPABILITY, type AgentSetupMode } from '../../../packages/studio-protocol/src/public'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/public'
 
 // The client id that Dog's own model switches are sent under.
 const DOG_CLIENT_ID = 'studio-dog'
@@ -511,21 +510,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     wslServers.onConnected((connection) =>
       followCliPathsChanged(connection, (distro) => invalidateCliAvailabilityOnHost(wslHostId(distro))),
     )
-    // A distribution's agents are this desktop's to start, so they follow this
-    // desktop's choice of setup: each new connection is told it, and each
-    // connected distribution is told again when it changes.
-    const owners = new Map<string, StudioClient>()
-    const tellSetup = (owner: StudioClient, setup: AgentSetupMode) => {
-      if (!owner.supports(STUDIO_AGENT_SYNC_SETUP_CAPABILITY)) return
-      void owner.request('agentSync.setSetup', { commandId: randomUUID(), setup }).catch(() => undefined)
-    }
-    wslServers.onConnected((connection) => {
-      owners.set(connection.distro, connection.owner)
-      tellSetup(connection.owner, machineAgentSetup())
-    })
-    onMachineAgentSetupNoted((setup) => {
-      for (const owner of owners.values()) tellSetup(owner, setup)
-    })
   }
   const environmentClients = combineEnvironmentClients(
     wslServers
@@ -2136,6 +2120,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
                 textGeneration: textGenerationSettings.get(),
                 settledChats: settledChatsSettings.known() ? settledChatsSettings.get() : null,
                 usageLimitAutoResume: usageLimitResumes.state().autoResume,
+                agentSetup: machineAgentSetup(),
               },
               route,
             ),
@@ -2145,6 +2130,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
               textGenerationSettings.subscribe(listener),
               settledChatsSettings.subscribe(listener),
               usageLimitResumes.onChanged(() => listener()),
+              onMachineAgentSetupNoted(() => listener()),
             ]
             return () => {
               for (const stop of stops) stop()

@@ -25,6 +25,7 @@ import type { AgentFailure } from './conversation.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
 import type { SpeechSettings } from './speech.js'
+import type { AgentSetupMode } from './agent-sync.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -652,6 +653,8 @@ export type PersonSettings = {
   settledChats?: PersonSettledChatsSettings
   /** Whether a chat that a usage limit stopped is sent on by itself once the limit resets. */
   usageLimitAutoResume: boolean
+  /** Which setup the agents read (`agentSync.setSetup`). Absent from a desktop older than the field. */
+  agentSetup?: AgentSetupMode
   /** Sent to a WSL distribution only: its own entry, which it takes as its own CLI commands and launch environment. */
   machine?: PersonMachineSettings
 }
@@ -1043,7 +1046,9 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
     params: commanded((value) =>
       record(value.settings) && record(value.settings.launch)
         ? studioParams({ settings: value.settings as PersonSettings })
-        : refuse('"settings" is { launch, cliModels, textGeneration, usageLimitAutoResume, settledChats?, machine? }.'),
+        : refuse(
+            '"settings" is { launch, cliModels, textGeneration, usageLimitAutoResume, settledChats?, agentSetup?, machine? }.',
+          ),
     ),
   },
   'textGeneration.setSettings': {
