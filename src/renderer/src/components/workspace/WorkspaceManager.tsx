@@ -35,6 +35,7 @@ import {
   layerIdOfChatView,
   memoizedWorkspaceIdsOfWindow,
   windowAddressing,
+  windowLeftEmpty,
   workspaceIdsOfWindow,
   windowOfWorkspace,
 } from '../../store/windowChatViews'
@@ -5041,25 +5042,37 @@ export default function WorkspaceManager() {
       void moveWorkspaceToNewWindow(id, placement),
   )
   const sidebarMoveToMainWindow = useStableCallback(moveWorkspaceToPrimaryWindow)
-  // A chat tab's Move to new window, by the layer it is in: the same move its
-  // sidebar row makes, for a chat of this computer's and for one held by its
-  // address on another machine.
-  const layerMoveToNewWindow = useStableCallback((layerId: string) => {
+  // A chat tab's Move to new window, and a chat tab dragged out of this window,
+  // by the layer that the chat is in. Into a new window (`windowId` null) it
+  // is the same move that its sidebar row makes, for a chat of this
+  // computer's and for one held by its address on another machine. Into a
+  // window that is open already, it is the move that every chat makes between
+  // windows, and a detached window that it leaves empty closes, as it does
+  // when its last chat moves to the main window.
+  const layerMoveToWindow = useStableCallback((layerId: string, windowId: string | null) => {
+    if (windowId === workspaceWindowId) return
+    const state = useWorkspaceStore.getState()
+    if (windowId !== null) {
+      moveWorkspaceToWindow(layerId, windowId, workspaceWindowId)
+      if (windowLeftEmpty(useWorkspaceStore.getState(), workspaceWindowId)) void window.api.windowClose()
+      return
+    }
+    // A detached window that shows this chat alone is its window already.
+    const own = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)
+    if (!isPrimaryWorkspaceWindow && own && own.chats.length <= 1) return
     if (visibleWorkspaceIdSet.has(layerId)) {
       void moveWorkspaceToNewWindow(layerId)
       return
     }
-    const state = useWorkspaceStore.getState()
     const view = chatViewOfWorkspace(state, layerId)
     if (!view) return
-    const sourceActive = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)?.activeChat
-    void moveChatViewToNewWindow(view, sourceActive)
+    void moveChatViewToNewWindow(view, own?.activeChat)
   })
-  // The sidebar offers Move to New Window in the main window alone, and only
-  // on a chat that has a row: a rail chat, or another machine's chat held here.
+  // A chat that has a row in the sidebar: a rail chat, or another machine's
+  // chat held here. The sidebar offers Move to New Window in the main window alone.
   const railWorkspaceIdSet = useMemo(() => new Set(railWorkspaces.map((workspace) => workspace.id)), [railWorkspaces])
-  const layerMovesToNewWindow = (layerId: string): boolean =>
-    isPrimaryWorkspaceWindow && (railWorkspaceIdSet.has(layerId) || viewOnlyLayerIds.includes(layerId))
+  const layerHasRow = (layerId: string): boolean =>
+    railWorkspaceIdSet.has(layerId) || viewOnlyLayerIds.includes(layerId)
   const sidebarForgetFolder = useStableCallback(handleForgetFolder)
   // The window's own chrome: traffic lights on a Mac window, caption buttons
   // and a menubar elsewhere. A browser tab has none of it (phase 9 spec, 3.4):
@@ -5341,7 +5354,8 @@ export default function WorkspaceManager() {
                               // Another machine's chat with nothing listed to open on: New chat in its project there.
                               onNewChat={active ? openNewChatFromLayer : undefined}
                               renderNewAgentPanel={active ? renderNewAgentPanel : undefined}
-                              onMoveToNewWindow={layerMovesToNewWindow(workspaceId) ? layerMoveToNewWindow : undefined}
+                              onMoveToWindow={layerHasRow(workspaceId) ? layerMoveToWindow : undefined}
+                              offerMoveToNewWindow={isPrimaryWorkspaceWindow}
                             />
                           </div>
                         )

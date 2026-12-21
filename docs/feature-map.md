@@ -840,6 +840,15 @@ the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelReg
 `src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.
 
+**A tab dragged out of its window** (an open file, a tool or a chat, let go over another window of the app or over the
+desktop): the layout hears the drag's end (`handleTabDragEndCapture` in
+`src/renderer/src/components/workspace/WorkspaceLayout.tsx`) and asks main which window is under the pointer
+(`window:at-point`, decided in `src/main/ipc/window-at-point.ts`). What the tab does there is decided in
+`src/renderer/src/components/workspace/tabDropTarget.ts`. A tool joins a pop-out of its chat through `joinPanePopOut`
+in `src/renderer/src/components/workspace/pane/popout/panePopOutHost.ts`, and a chat moves through `layerMoveToWindow`
+in `WorkspaceManager.tsx`. Tests: `src/renderer/src/components/workspace/tabDropTarget.test.ts`,
+`src/main/ipc/window-at-point.test.ts` and `src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
+
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
 Quoting a page into the chat beside it (selected words, or an element picked with the element picker): the guest's

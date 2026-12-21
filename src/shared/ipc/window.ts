@@ -73,6 +73,16 @@ export type AuxWindowRetargetPayload = {
   params: Record<string, string>
 }
 
+// Which of this app's windows is at a point on the screen, frontmost first:
+// where a tab dragged out of a window was let go. A workspace window by its
+// id in the registry, a pane's pop-out by its id, and the file editor window.
+// Any other window of the app is `other`. Null means that no window of this
+// app is there, so the tab was let go over the desktop or another app.
+export type WindowAtPoint =
+  { kind: 'workspace'; windowId: string } | { kind: 'pane'; popOutId: string } | { kind: 'file' } | { kind: 'other' }
+
+export type ScreenPoint = { x: number; y: number }
+
 // Dock-back: the external editor window asks the owning workspace window to
 // reopen a file as a normal editor tab. Broadcast to all windows; the one whose
 // model owns the workspace handles it (others no-op).

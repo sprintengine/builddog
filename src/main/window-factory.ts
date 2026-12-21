@@ -4,7 +4,7 @@ import { machinePolicy } from '../server/policy/machine-policy'
 import { join } from 'path'
 import { guestPreloadPath } from './browser/browser-manager'
 import { applyGuestWebPreferences, isAllowedMachinePartition, type GuestWebPreferences } from './browser/guest-policy'
-import type { WindowMaterial } from '../shared/electron-api'
+import type { WindowAtPoint, WindowMaterial } from '../shared/electron-api'
 import { sendWindowHidden, sendWindowPlacement, sendWindowState } from './ipc/window-ipc'
 import { getWindowCanvasColor, getWindowMaterial } from './window-material-store'
 import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navigation'
@@ -509,6 +509,20 @@ type CreateAuxWindowOptions = {
    * minimized), and a new one is shown inactive.
    */
   focus?: boolean
+}
+
+/**
+ * What kind of window of the app this is: a workspace window by its id in the
+ * registry, a pane's pop-out by its id, the file editor, or another window.
+ */
+export function appWindowKindOf(win: BrowserWindow): WindowAtPoint {
+  if (workspaceWindows.has(win)) return { kind: 'workspace', windowId: workspaceWindowIdOf(win) }
+  for (const [registryKey, candidate] of auxWindows) {
+    if (candidate !== win) continue
+    if (registryKey.startsWith('pane:')) return { kind: 'pane', popOutId: registryKey.slice('pane:'.length) }
+    if (registryKey.startsWith('file:')) return { kind: 'file' }
+  }
+  return { kind: 'other' }
 }
 
 /** Is this window one this process opened as an aux window? The registry is

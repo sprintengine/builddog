@@ -18,6 +18,8 @@ import type {
   DockDiffToWorkspacePayload,
   DockDiffToWorkspaceResult,
   DockFileToWorkspaceInput,
+  ScreenPoint,
+  WindowAtPoint,
   ElectronApi,
   OpenAuxWindowInput,
   OpenAuxWindowResult,
@@ -52,6 +54,7 @@ export const windowApi = {
     ipcRenderer.on(ch, handler)
     return () => ipcRenderer.removeListener(ch, handler)
   },
+  windowAtPoint: (point: ScreenPoint): Promise<WindowAtPoint | null> => ipcRenderer.invoke('window:at-point', point),
   dockFileToWorkspace: (input: DockFileToWorkspaceInput): Promise<void> =>
     ipcRenderer.invoke('window:dock-file', input),
   onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void): (() => void) => {
@@ -171,6 +174,7 @@ export const windowApi = {
   | 'createWorkspaceWindow'
   | 'openAuxWindow'
   | 'onAuxWindowRetarget'
+  | 'windowAtPoint'
   | 'dockFileToWorkspace'
   | 'onDockFileToWorkspace'
   | 'announcePathsRemoved'

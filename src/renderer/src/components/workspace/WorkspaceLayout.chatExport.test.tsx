@@ -82,6 +82,7 @@ async function setup() {
   // Everything else the strip asks stays pending.
   const exports: ChatExportInput[] = []
   const auxWindows: Array<{ kind: string; params: Record<string, string> }> = []
+  const windowUnderDrop: { current: unknown } = { current: null }
   domWindow.api = new Proxy(
     {
       platform: 'darwin',
@@ -92,6 +93,8 @@ async function setup() {
       openAuxWindow: async (input: { kind: string; params: Record<string, string> }) => {
         auxWindows.push(input)
       },
+      // The window of the app under a dropped tab, as main would answer.
+      windowAtPoint: async () => windowUnderDrop.current,
     },
     {
       get: (target, name) =>
@@ -232,13 +235,18 @@ async function setup() {
       (row.textContent ?? '').startsWith('Export chat'),
     )
 
-  // The sidebar's Move to New Window, as the window hands it to the strip.
-  const movedToNewWindow: string[] = []
-  const onMoveToNewWindow = (layerId: string) => movedToNewWindow.push(layerId)
+  // The sidebar's Move to New Window, as the main window hands it to the strip.
+  const movedToNewWindow: Array<[string, string | null]> = []
+  const onMoveToWindow = (layerId: string, windowId: string | null) => movedToNewWindow.push([layerId, windowId])
 
   act(() => {
     root.render(
-      React.createElement(WorkspaceLayout, { workspaceId: 'w1', conversationSessions: sessions, onMoveToNewWindow }),
+      React.createElement(WorkspaceLayout, {
+        workspaceId: 'w1',
+        conversationSessions: sessions,
+        onMoveToWindow,
+        offerMoveToNewWindow: true,
+      }),
     )
   })
   await settle()
@@ -255,6 +263,7 @@ async function setup() {
     exports,
     auxWindows,
     movedToNewWindow,
+    windowUnderDrop,
     useToastStore,
   }
 }
@@ -388,7 +397,14 @@ test('a chat’s tab, local or followed from a paired machine, moves its chat to
     await settle()
     await closeMenu()
   }
-  assert.deepEqual(movedToNewWindow, ['w1', 'w1'], 'the layer the chat is in moves, as its sidebar row would')
+  assert.deepEqual(
+    movedToNewWindow,
+    [
+      ['w1', null],
+      ['w1', null],
+    ],
+    'the layer the chat is in moves to a new window, as its sidebar row would',
+  )
 })
 
 test('a terminal has no window of its own to go to', async () => {
@@ -411,4 +427,24 @@ test('an open file pops out into the editor window and leaves the strip', async 
   assert.equal(auxWindows[0]!.kind, 'file')
   assert.equal(auxWindows[0]!.params.filePath, '/Users/dev/acme-app/notes.md')
   assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-1"]'), null, 'its tab is gone')
+})
+
+test('a chat’s tab let go over another workspace window moves the chat there, and one let go inside stays', async () => {
+  const { dom, act, settle, container, movedToNewWindow, windowUnderDrop } = strip
+  const before = movedToNewWindow.length
+  windowUnderDrop.current = { kind: 'workspace', windowId: 'workspace-b' }
+  const dragEnd = (screenX: number) => {
+    const button = container.querySelector('[id="flexlayout-tabbutton-chat-2"]')!
+    act(() => {
+      button.dispatchEvent(new dom.window.MouseEvent('dragend', { bubbles: true, screenX, screenY: 10 }))
+    })
+  }
+  // Inside the window, FlexLayout has it.
+  dragEnd(10)
+  await settle()
+  assert.equal(movedToNewWindow.length, before)
+  dragEnd(dom.window.outerWidth + 500)
+  await settle()
+  assert.deepEqual(movedToNewWindow.slice(before), [['w1', 'workspace-b']])
+  windowUnderDrop.current = null
 })

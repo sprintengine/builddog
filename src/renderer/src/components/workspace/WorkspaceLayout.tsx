@@ -28,7 +28,7 @@ import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
 import { askChatChange } from '../../studio/pendingChatChanges'
-import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
+import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
@@ -124,7 +124,10 @@ import { usePaneTabDocking } from './pane/usePaneTabDocking'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
 import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
-import { canPopOutPane } from './pane/popout/panePopOutHost'
+import { canPopOutPane, isPopOutOfChat, joinPanePopOut, popOutPaneTabs } from './pane/popout/panePopOutHost'
+import { tabDropAction, type DraggedTab } from './tabDropTarget'
+import type { WindowAtPoint } from '../../../../shared/ipc/window'
+import { getCurrentWorkspaceWindowIdForSlice } from '../../store/slices/workspacesSlice'
 import { usePaneDiffCount } from './pane/paneDiffCount'
 import { useAgentPresentTabIds } from './pane/agentPresence'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
@@ -149,11 +152,13 @@ interface Props {
   // retypes in place, so the terminal appears where the surface was.
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
   /**
-   * Moves this chat into a new window, as the sidebar's Move to New Window
-   * does, by the layer's id. Absent where the sidebar would not offer it:
-   * in a window that is not the main one, and for a layer that has no row.
+   * Moves this chat, by the layer's id, into another workspace window, or into
+   * a new window when `windowId` is null, as the sidebar's Move to New Window
+   * does. Absent for a layer that has no row in the sidebar.
    */
-  onMoveToNewWindow?: (layerId: string) => void
+  onMoveToWindow?: (layerId: string, windowId: string | null) => void
+  /** The tab menu offers Move to new window, as the sidebar does in the main window alone. */
+  offerMoveToNewWindow?: boolean
 }
 
 /**
@@ -166,6 +171,29 @@ function popOutFileTab(workspaceId: string, node: TabNode): void {
   if (!filePath) return
   void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
   node.getModel().doAction(Actions.deleteTab(node.getId()))
+}
+
+/** Whether a drag ended outside this window, by the pointer's place on the screen. */
+function droppedOutsideWindow(event: { screenX: number; screenY: number }): boolean {
+  const left = window.screenX
+  const top = window.screenY
+  return (
+    event.screenX < left ||
+    event.screenX > left + window.outerWidth ||
+    event.screenY < top ||
+    event.screenY > top + window.outerHeight
+  )
+}
+
+/** The tab of the layout whose button a drag started from. */
+function tabNodeOfButton(model: Model, button: Element): TabNode | null {
+  let found: TabNode | null = null
+  model.visitNodes((candidate) => {
+    // FlexLayout names a tab's button after its id, with any space made an underscore.
+    if (candidate instanceof TabNode && button.id === `flexlayout-tabbutton-${candidate.getId().replace(/\s/g, '_')}`)
+      found = candidate
+  })
+  return found
 }
 
 // Count the live tabs in a model. A workspace whose last tab was closed leaves
@@ -527,7 +555,8 @@ function WorkspaceLayoutBody({
   onNewAgentTab,
   onNewChat,
   renderNewAgentPanel,
-  onMoveToNewWindow,
+  onMoveToWindow,
+  offerMoveToNewWindow = false,
   conversationSessions: conversationSessionsProp = NO_CONVERSATION_SESSIONS,
 }: Props) {
   const conversationSessions = useConversationTabSessions(conversationSessionsProp)
@@ -1393,7 +1422,7 @@ function WorkspaceLayoutBody({
           chatId: remoteChatId,
           chatExport: view?.exportChat ? { empty: view.hasMessages?.() === false } : null,
           remoteExport: view?.exportChat ?? null,
-          canMoveToNewWindow: onMoveToNewWindow !== undefined,
+          canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined,
         })
         return
       }
@@ -1420,10 +1449,82 @@ function WorkspaceLayoutBody({
           node.isEnableClose() &&
           Boolean((node.getConfig() as { filePath?: string } | undefined)?.filePath) &&
           canPopOutPane(),
-        canMoveToNewWindow: onMoveToNewWindow !== undefined && node.getComponent() === 'agent',
+        canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined && node.getComponent() === 'agent',
       })
     },
-    [workspaceId, onMoveToNewWindow],
+    [workspaceId, onMoveToWindow, offerMoveToNewWindow],
+  )
+
+  // A tab that was dragged out of this window and let go over another window
+  // of the app, or over the desktop (`tabDropTarget.ts`). FlexLayout drags
+  // every tab by its button, and an open file or a chat also by its name, so
+  // the drag's end is heard here, on its way down to either. A drop inside
+  // this window is left to FlexLayout.
+  const handleTabDragEndCapture = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const model = modelRef.current
+      const button =
+        event.target instanceof Element
+          ? event.target.closest('.flexlayout__tab_button, .flexlayout__border_button')
+          : null
+      if (!model || !button || !droppedOutsideWindow(event)) return
+      const node = tabNodeOfButton(model, button)
+      if (!node) return
+      const component = node.getComponent()
+      const paneTabId = paneTabIdOfNode(node)
+      const paneTab = paneTabId
+        ? chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs?.find(
+            (tab) => tab.id === paneTabId,
+          )
+        : undefined
+      const tab: DraggedTab | null =
+        component === 'file-editor'
+          ? node.isEnableClose()
+            ? { kind: 'file' }
+            : null
+          : paneTab
+            ? canPopOutPane()
+              ? { kind: 'tool', paneTabId: paneTab.id, poppedOut: Boolean(paneTab.poppedOut) }
+              : null
+            : (component === 'agent' || component === MESH_CONVERSATION_COMPONENT) && onMoveToWindow && canPopOutPane()
+              ? { kind: 'chat' }
+              : null
+      if (!tab) return
+      const point = { x: event.screenX, y: event.screenY }
+      void (async () => {
+        // An open file goes to the editor window wherever it lands, so only
+        // the other tabs ask which window is there.
+        let target: WindowAtPoint | null = null
+        if (tab.kind !== 'file') {
+          try {
+            target = (await window.api.windowAtPoint?.(point)) ?? null
+          } catch {
+            target = null
+          }
+        }
+        const action = tabDropAction(tab, target, {
+          ownWindowId: getCurrentWorkspaceWindowIdForSlice(),
+          isPopOutOfChat: (popOutId) => isPopOutOfChat(popOutId, workspaceId),
+        })
+        switch (action.type) {
+          case 'pop-out-file':
+            popOutFileTab(workspaceId, node)
+            return
+          case 'pop-out-tool':
+            void popOutPaneTabs(workspaceId, [action.paneTabId])
+            return
+          case 'join-pop-out':
+            joinPanePopOut(workspaceId, action.paneTabId, action.popOutId)
+            return
+          case 'move-chat':
+            onMoveToWindow?.(workspaceId, action.windowId)
+            return
+          case 'none':
+            return
+        }
+      })()
+    },
+    [workspaceId, onMoveToWindow],
   )
 
   const setTabHighlightColor = useCallback((node: TabNode, nextColor: HighlightColor | undefined) => {
@@ -1560,23 +1661,6 @@ function WorkspaceLayoutBody({
             event.dataTransfer.setData('text/plain', node.getName())
           }
         : undefined
-      // Dragging a file-editor tab out of the app window pops the file into the
-      // external editor window. Drops inside the window fall through to
-      // FlexLayout's own tab handling.
-      const handleTabDragEnd =
-        canDragOut && node.getComponent() === 'file-editor'
-          ? (event: React.DragEvent<HTMLSpanElement>) => {
-              const left = window.screenX
-              const top = window.screenY
-              const outside =
-                event.screenX < left ||
-                event.screenX > left + window.outerWidth ||
-                event.screenY < top ||
-                event.screenY > top + window.outerHeight
-              if (!outside) return
-              popOutFileTab(workspaceId, node)
-            }
-          : undefined
       // A live PTY bolds the tab name, mirroring the sidebar's resident-workspace
       // bolding (font-semibold) so suspended/exited terminals read as the quieter
       // state. Covers plain terminals and agent terminals; editors and panels have
@@ -1684,7 +1768,6 @@ function WorkspaceLayoutBody({
             : {})}
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
-          onDragEnd={handleTabDragEnd}
           onContextMenu={(event) => openTabContextMenu(event, node)}
           // Pressed, the pill toggles the panel, so a second press is not a
           // rename: that is on the tab's menu.
@@ -2332,6 +2415,7 @@ function WorkspaceLayoutBody({
   return (
     <div
       className="relative flex h-full flex-col"
+      onDragEndCapture={handleTabDragEndCapture}
       onMouseDownCapture={handleMouseDownCapture}
       onMouseUpCapture={handleMouseUpCapture}
       onClickCapture={handleClickCapture}
@@ -2485,13 +2569,13 @@ function WorkspaceLayoutBody({
               </MenuItem>
             </>
           ) : null}
-          {tabMenu.canMoveToNewWindow && onMoveToNewWindow ? (
+          {tabMenu.canMoveToNewWindow && onMoveToWindow ? (
             <>
               <MenuDivider />
               <MenuItem
                 onClick={() => {
                   setTabMenu(null)
-                  onMoveToNewWindow(workspaceId)
+                  onMoveToWindow(workspaceId, null)
                 }}
               >
                 {copy.workspace.workspaceLayout.moveToNewWindow}
