@@ -19,6 +19,7 @@ import {
   type StudioFramePort,
 } from './studio-frame-port'
 import { createStudioRpcRouter } from './studio-rpc-router'
+import { createChatAttentionFeed } from './studio-chat-attention'
 import { createStudioUploads } from './studio-uploads'
 import { createStudioFileSystem } from '../files/studio-file-system'
 import {
@@ -1090,6 +1091,52 @@ test('every chat’s lifecycle is pushed to an owner as it happens, and its stre
   for (let tries = 0; chat!.calls.lifecycleListeners.size > 0 && tries < 50; tries++)
     await new Promise((resolve) => setTimeout(resolve, 10))
   assert.equal(chat!.calls.lifecycleListeners.size, 0)
+})
+
+test('every chat’s phase is pushed as the server works it out, and the adapter stops with the last follower', async () => {
+  // The chat surface's attention, over the chats' whole events, as every server wires it.
+  const events = new Set<(event: ConversationEvent) => void>()
+  const chat = fakeChat()
+  chat.onAttention = createChatAttentionFeed({
+    onEvent: (listener) => {
+      events.add(listener)
+      return () => events.delete(listener)
+    },
+    titleOf: () => 'Fix the parser',
+  })
+  const { server } = await served({ chat })
+  const window = await windowClient(server)
+  window.send({ t: 'sub', id: 'attention', topic: 'conversation.attention' })
+  for (let tries = 0; events.size === 0 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 10))
+  const event = {
+    id: 'e1',
+    seq: 4,
+    sessionId: 's1',
+    workspaceId: 'ws-1',
+    agentId: 'agent-1',
+    providerId: 'claude',
+    modelId: 'model',
+    type: 'turn_completed',
+    createdAt: 5,
+  } as ConversationEvent
+  for (const listener of events) listener(event)
+  const push = await window.next(isT('push'))
+  assert.deepEqual(push.t === 'push' && push.payload, {
+    workspaceId: 'ws-1',
+    agentId: 'agent-1',
+    executionId: 's1',
+    phase: 'idle',
+    previousPhase: 'idle',
+    event: 'turn_completed',
+    turnEnd: true,
+    turnFailure: false,
+    ts: 5,
+    title: 'Fix the parser',
+  })
+  window.close()
+  await window.closed
+  for (let tries = 0; events.size > 0 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(events.size, 0)
 })
 
 test('terminal handoff is advertised only where the chat surface opens terminals', async () => {

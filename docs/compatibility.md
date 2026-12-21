@@ -1056,7 +1056,10 @@ to `session.send`, a message's files attached by path. `session-controls`,
 `session.stopSubagent`, `session.messageSubagent`, `session.askSideQuestion`,
 `session.cancelSideQuestion`, `session.contextBreakdown` and the
 `conversation.events` stream (every chat's lifecycle, each event without its
-payload); `session.terminalHandoff`,
+payload), and beside it the `conversation.attention` stream (every chat's phase
+as the BuildDog works it out from the chat's whole events, with the chat's
+title, which the desktop that holds a WSL distribution, an SSH machine or a
+container follows for its banners, badge and keep-awake); `session.terminalHandoff`,
 advertised only by a BuildDog that opens terminals; `conversation.threads`,
 `conversation.search` (every hit at once, no partial batches) and
 `conversation.cancelSearch`; `conversation.approvalRules` and

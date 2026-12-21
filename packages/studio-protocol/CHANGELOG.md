@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added (every chat's phase, for the desktop that holds the server)
+
+- `conversation.attention` (push, no params, under `conversation:read` and
+  `session-controls`, as `conversation.events` is): every chat's phase as it
+  moves (`StudioChatAttention`), worked out by the BuildDog from the chat's
+  whole events, with the chat's title as its list shows it (null for a
+  workspace that no list shows). The desktop that holds a WSL distribution,
+  an SSH machine or a container follows it on its owner connection, so that
+  a chat there raises the desktop's banners, its badge and its keep-awake.
+  Nothing is replayed on subscribing.
+
 ### Changed (the person settles what agent sync cannot)
 
 - `agentSync.settle` (`{ commandId, item, machineName, keep: 'mine' | 'theirs' }`
