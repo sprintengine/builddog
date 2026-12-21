@@ -94,7 +94,7 @@ function isChatTab(node: unknown): boolean {
 }
 
 /** The strip the chats are in: the one with the chat in front, else any with a chat, else any that is not a tool's. */
-function chatTabset(model: Model): TabSetNode | null {
+export function chatTabset(model: Model): TabSetNode | null {
   const all = tabsets(model)
   const withChat = all.filter((tabset) => tabset.getChildren().some(isChatTab))
   return (
