@@ -6,6 +6,7 @@ import type { StudioRpcService } from '../../main/studio-rpc/studio-rpc-service'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import { knownFolders, workspaceFolders } from '../files/known-folders'
+import { createChatAttentionFeed, listedChatTitle } from '../rpc/studio-chat-attention'
 
 // The chat surface the Studio server serves every client, set up in one place
 // for each way the server runs: the desktop's, in a process of its own
@@ -20,6 +21,7 @@ export type ServerChatDeps = {
     | 'platform'
     | 'textGenerationSettings'
     | 'conversationCommands'
+    | 'workspaceSyncService'
   > & { agentLaunchSettings: AgentLaunchSettingsStore }
   gateway: StudioGateway
   studioRpc: StudioRpcService
@@ -51,6 +53,12 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
       commands: (input) => conversationCommands.list(input),
       onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
       onListChanged: (listener) => deps.gateway.onListChanged(listener),
+      // Every chat's phase as it moves, as every server serves it (`studio-chat-attention.ts`).
+      onAttention: createChatAttentionFeed({
+        onEvent: (listener) => core.conversations.onEvent(listener),
+        titleOf: (workspaceId) =>
+          listedChatTitle(core.workspaceSyncService.getSnapshot().state.workspaces, workspaceId),
+      }),
       // Export chat: the chat as its record says, its transcript and its
       // pictures, read here where they are kept, for any client to write out.
       exportSource: async (chat) => {

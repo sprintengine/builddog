@@ -18,6 +18,7 @@ import { createStudioGateway, type StudioGateway } from './core/studio-gateway'
 import { createStudioRpc } from './core/studio-rpc'
 import { serverPlaceOf, type ServerPlace } from './core/server-place'
 import { createStudioChatBackend } from '../main/studio-rpc/studio-chat-backend'
+import { createChatAttentionFeed, listedChatTitle } from './rpc/studio-chat-attention'
 import { createConversationService } from '../main/conversation-service'
 import { knownFolders, workspaceFolders } from './files/known-folders'
 import type { StudioRpcService } from '../main/studio-rpc/studio-rpc-service'
@@ -397,6 +398,12 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
         commands: (input) => conversationCommands.list(input),
         onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
         onListChanged: (listener) => gatewayStarted.onListChanged(listener),
+        // The desktop that holds this server raises its banners and badge for these chats from it.
+        onAttention: createChatAttentionFeed({
+          onEvent: (listener) => core.conversations.onEvent(listener),
+          titleOf: (workspaceId) =>
+            listedChatTitle(core.workspaceSyncService.getSnapshot().state.workspaces, workspaceId),
+        }),
       }),
     )
     // Every installed extension's server half, its tools among the gateway's

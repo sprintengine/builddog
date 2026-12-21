@@ -245,8 +245,12 @@ keeps its own last pick in settings that a phone cannot read, so the phone keeps
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`
-and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
-(`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
+and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`, wired to the core in
+`src/server/core/studio-settlement.ts`. The sweep runs on every server, and a server that a desktop owns hears which of
+its chats the desktop's windows have in front from `src/server/core/shown-chats-push.ts`
+(`workspaceSync.setShownChats`). Wire: `chat-lifecycle` (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests:
+`src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
+`src/server/core/shown-chats-push.test.ts`.
 
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
@@ -561,6 +565,20 @@ Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.
 `mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
 `src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
 
+**The person's settings on every machine a desktop owns** (auto compact, the branch prefix, the last CLI, the permission level that each CLI defaults to, dictation,
+the models added to and hidden from each CLI, model-written titles and the writing style, Settled chats and the
+usage-limit resume switch and which setup the agents read, carried to each WSL distribution, SSH machine and chat container; and a WSL distribution's
+own CLI commands and launch environment, to that distribution alone): the list of what travels and what stays, which
+the type check holds every launch setting to, in `src/shared/person-settings.ts`; the desktop's push, on connect and
+on each change, and the usage-limit switch read back from a chat's "Always resume at reset", in
+`src/server/core/person-settings-push.ts`, wired for WSL in `src/server/core/studio-core.ts` and for SSH machines and
+containers in `src/server/desktop/desktop-server.ts`; the server's side in
+`src/server/core/person-settings-receiver.ts`; `personSettings.apply` in
+`packages/studio-protocol/src/agent-settings.ts`; a distribution's environment exported by `getTerminalEnv` in
+`src/main/terminal-launch.ts`. Doc: `docs/launch-settings-ownership.md`. Tests: `src/shared/person-settings.test.ts`,
+`src/server/core/person-settings-push.test.ts`, `src/server/core/person-settings-receiver.test.ts`, and with a
+desktop's core and a server's core over real RPC, `src/server/core/person-settings-e2e.test.ts`.
+
 **The one-time import of the person's existing agent setup** (each runtime's global folder copied into its
 folder in BuildDog's own setup, without logins, history, sessions or caches, and an older chat's session copied the
 first time that it resumes): `src/server/agent-setup-import/` (`setup-import.ts` for what is copied and the paths
@@ -720,6 +738,22 @@ call has to reach its chat, and `workspace.list` lists container chats (`src/ser
 distribution's or an SSH machine's folders from their names before the rename is `renamedFolderMoveLines` in
 `src/main/hosts/remote-install.ts`. Tests: `src/main/hosts/remote-renamed-folders.test.ts`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
+
+**Banners, the badge and keep-awake for the chats on this desktop's machines** (a chat in one of its WSL
+distributions, SSH machines or containers finishing, failing or waiting on the person raises the same banner, dock
+badge, taskbar flash and keep-awake as a chat on the desktop): each server works out its chats' phases from their
+whole events and serves them as `conversation.attention` (`src/server/rpc/studio-chat-attention.ts`, the topic in
+`packages/studio-protocol/src/chat.ts`); the desktop's server follows it on its owner connection to each server
+(`src/server/desktop/machine-chat-attention.ts`) and hands each move to the shell on the channel that its own chats
+take, marked with the environment that holds the chat (`machineChat`), which a banner's click opens it by
+(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). Paired desktops
+raise their own. Their "always allow" rules are listed and revoked in Settings ▸ Agents under each machine's name
+(`src/renderer/src/components/settings/ConversationApprovalSettings.tsx`, `approvalRuleServers` in
+`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/server/rpc/studio-chat-attention.test.ts`,
+`src/server/desktop/machine-chat-attention.test.ts`, `src/main/agent-notifications.test.ts`,
+`src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
+`src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
+`tests/cross-client/wsl.ts`.
 
 **Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,
 `src/server/environment/`. Tests: `tests/cross-client/`.

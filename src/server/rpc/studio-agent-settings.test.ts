@@ -104,6 +104,7 @@ function stubs() {
     },
     onModelsChanged: listen(models),
     setTextGenerationSettings: (chosen) => void asked.push(['textGeneration', chosen]),
+    applyPersonSettings: (chosen) => void asked.push(['personSettings', chosen]),
     chatTitle: async () => ({ ok: true, value: 'A title', ms: 1 }),
     draftCommitMessage: async (request, key) => {
       asked.push(['draft', { repoRoot: request.repoRoot, key }])
@@ -178,6 +179,15 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
   'machineMarks.list': {},
   'machineMarks.offer': { commandId: 'c-marks', entries: [] },
+  'personSettings.apply': {
+    commandId: 'c-person',
+    settings: {
+      launch: { lastSelectedCli: null, worktreeBranchPrefix: null, autoCompactChats: true, speech: null },
+      cliModels: {},
+      textGeneration: { enabled: true, engine: null, writingStyle: { mode: 'repository', instructions: '' } },
+      usageLimitAutoResume: true,
+    },
+  },
   'textGeneration.setSettings': {
     commandId: 'c-text',
     settings: { enabled: true, engine: null, writingStyle: { mode: 'repository', instructions: '' } },

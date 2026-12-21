@@ -11,7 +11,7 @@ import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types
 import { copy } from '../../shared/copy'
 
 // The router's answers to `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
-// `launchSettings.*`, `textGeneration.*` and `commitMessage.*`: each method's
+// `launchSettings.*`, `personSettings.apply`, `textGeneration.*` and `commitMessage.*`: each method's
 // domain call, once the router has held the grant to the method's scope and a
 // CLI's `command` to an owner. What is left here is the one rule of their
 // own: a commit message is drafted from a checkout a client that is not an
@@ -78,6 +78,11 @@ export function createStudioAgentSettingsHandlers(
     // Taking an offer twice takes nothing the second time, so a retried command needs no record of its first answer.
     'machineMarks.offer': async ({ entries }) =>
       machineMarks ? ok({ taken: await machineMarks.take(entries) }) : unserved('machineMarks.offer'),
+    'personSettings.apply': ({ settings: chosen }) => {
+      if (!settings?.applyPersonSettings) return unserved('personSettings.apply')
+      settings.applyPersonSettings(chosen)
+      return ok({})
+    },
     'textGeneration.setSettings': ({ settings: chosen }) => {
       if (!settings) return unserved('textGeneration.setSettings')
       settings.setTextGenerationSettings(chosen)

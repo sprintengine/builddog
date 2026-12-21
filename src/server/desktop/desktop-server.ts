@@ -51,7 +51,8 @@ import { meshListChanged, type MeshConnection, type MeshMachineReachability } fr
 import { SERVER_EXIT } from '../bootstrap/envelope'
 import type { RunningServer, ServerStart } from '../bootstrap/serve'
 import { runShutdownLegs } from '../bootstrap/serve'
-import { ControlRpcError } from '../bootstrap/control-rpc'
+import { ControlRpcError, type ControlRpc } from '../bootstrap/control-rpc'
+import { readPublicFile, type PublicFileReader } from '../extensions/catalogue/catalogue-fetch'
 import { createStudioCore, StudioDataDirBusyError, StudioDataDirUnusableError } from '../core/studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import { createStudioGateway, type StudioGateway } from '../core/studio-gateway'
@@ -91,6 +92,7 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { createContainerChatRows } from './container-chat-rows'
 import {
@@ -247,6 +249,30 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
     },
+  })
+  // The chats on this desktop's own WSL distributions, SSH machines and
+  // containers count as its own: followed on its owner connection to each
+  // server while it lasts (machine-chat-attention.ts). Heard from as early as
+  // the containers' rows are, so a machine that connects during the start is
+  // not missed; the distributions are heard once the core runs them, below.
+  const machineChatAttention = createMachineChatAttention({
+    emit: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat attention', message })
+    },
+  })
+  shellEnvironments.onConnected((route) => {
+    shellEnvironments.owner(route, { running: true }).then(
+      ({ client }) => machineChatAttention.follow(route, client),
+      (error: unknown) => {
+        void writeDiagnosticLog({
+          level: 'info',
+          source: 'workspace',
+          title: 'Chat attention',
+          message: `The chats on ${route} were not followed: ${error instanceof Error ? error.message : String(error)}`,
+        })
+      },
+    )
   })
   // Main's chat containers as it last said, for the agents' tools to tell one
   // that rests; and its containers made by hand, which only the relay reads.
@@ -414,6 +440,25 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // The core holds the directory now: say which policy this server runs
   // under, for `policy show`.
   void recordLoadedPolicy(envelope.dataDir)
+  // The person's settings, and which of its chats this desktop's windows have
+  // in front, go to each SSH machine and chat container that main says has
+  // connected, on this process's own owner connection to it, as the core sends
+  // them to its WSL distributions (person-settings-push.ts, shown-chats-push.ts).
+  const followOwnedServer = core.followOwnedServer
+  if (followOwnedServer)
+    shellEnvironments.onConnected((route) => {
+      shellEnvironments.owner(route, { running: true }).then(
+        ({ client }) => followOwnedServer(route, client),
+        (error: unknown) => {
+          void writeDiagnosticLog({
+            level: 'info',
+            source: 'agents',
+            title: 'Settings on other machines',
+            message: `${route}: ${error instanceof Error ? error.message : String(error)}`,
+          })
+        },
+      )
+    })
   // The mesh store (the gateway's) opens its tokens as it is built; they are
   // opened ahead, from the database the core has just opened.
   await cipher.prime(meshSealedTokens(core.database))
@@ -457,6 +502,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
     // The extensions' hidden pages run in the shell, in windows that nobody sees (hidden-page-bridge.ts).
     hiddenPageShell: shellHiddenPagesOverControl(rpc),
+    // The catalogues are downloaded by the shell, through the system's proxy.
+    readCatalogueFile: catalogueFilesThroughShell(rpc),
   })
   gateway = createStudioGateway(core, {
     chatContainers: {
@@ -749,6 +796,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     }),
   )
   terminals?.runtime.registerAgentPhaseListener((event) => rpc.emit(SERVER_EVENTS.attentionPhase, event))
+  // A WSL distribution's chats, on the core's owner connection to its server.
+  core.wslServers?.onConnected((connection) =>
+    machineChatAttention.follow(`wsl:${connection.distro}`, connection.owner),
+  )
   // The shell's own readers of the terminals (tours, keep-awake, the tray, a
   // quit's count) read this list, sent whole on every change.
   const sendTerminalSessions = () =>
@@ -872,6 +923,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // A sign-in still waiting on a person ends with the server.
       signInTable?.stopAll()
       containerChatRows.close()
+      machineChatAttention.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that
@@ -1248,5 +1300,34 @@ function shellPortFrames(port: MessagePortLike) {
       port.close()
       end()
     },
+  }
+}
+
+/**
+ * The shell's download takes up to 30 seconds (`readPublicFile`), so the
+ * request waits a little longer than that for its answer.
+ */
+const PUBLIC_FILE_TIMEOUT_MS = 45_000
+
+/**
+ * The catalogue's HTTPS files, downloaded by the shell with Electron's network
+ * stack (`SHELL_METHODS.readPublicFile`). This process is an Electron utility
+ * process, but the server's code may not load Electron, and Node's `fetch`
+ * ignores the system's proxy settings. A `file://` folder or a server on this
+ * machine, which only a development build or a test points the catalogue at,
+ * is read here as before.
+ */
+export function catalogueFilesThroughShell(rpc: Pick<ControlRpc, 'call'>): PublicFileReader {
+  return async (url, maxBytes, tooLarge) => {
+    if (new URL(url).protocol !== 'https:') return readPublicFile(url, maxBytes, tooLarge)
+    const bytes = await rpc.call<unknown>(
+      SHELL_METHODS.readPublicFile,
+      { url, maxBytes, tooLarge },
+      { timeoutMs: PUBLIC_FILE_TIMEOUT_MS },
+    )
+    // not-copy: Only a desktop that breaks its own control protocol answers anything else.
+    if (!(bytes instanceof Uint8Array))
+      throw new Error(`${SHELL_METHODS.readPublicFile} answered something other than bytes.`)
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   }
 }

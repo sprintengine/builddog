@@ -18,7 +18,9 @@ import { STUDIO_WORKSPACE_SYNC_CAPABILITY } from './handshake.js'
 // Wake from a window are decided on the reading of the chat the window made
 // them on (`workspaceSync.lifecycle`). The window also says what only it
 // knows and main's rest sweep reads: its Settled chats settings and each
-// module chat's run state.
+// module chat's run state. A server that a desktop owns holds no windows, so
+// that desktop's server tells it which of its chats the desktop's windows have
+// in front (`workspaceSync.setShownChats`).
 //
 // Beside the registry: the one-time hydration from a window's own stored copy
 // (`workspaceRegistry.*`), the window's backup of its own settings
@@ -85,6 +87,17 @@ export type StudioWorkspaceSyncMethodMap = {
     params: Commanded<{ states: Record<string, unknown> }>
     result: Record<string, never>
   }
+  /**
+   * The chats here that the windows of the desktop that owns this Studio have
+   * in front, which the rest sweep never settles. Sent by that desktop's
+   * server, not by a window: a full list that replaces the last one that
+   * the same desktop sent. `desktop` is that desktop's Studio id, which stays
+   * the same across its reconnects, so that two desktops keep a list each.
+   */
+  'workspaceSync.setShownChats': {
+    params: Commanded<{ desktop: string; workspaceIds: string[] }>
+    result: Record<string, never>
+  }
   'workspaceBackup.read': { params: Record<string, never>; result: StudioWorkspaceBackupReadResult }
   'workspaceBackup.write': {
     params: Commanded<{ payload: StudioWorkspaceBackupPayload }>
@@ -123,6 +136,9 @@ function record<K extends string>(name: K, words: string) {
     isRecord(value[name]) ? studioParams({ [name]: value[name] } as { [P in K]: Fields }) : refuse(words)
 }
 
+/** How many chats one list of the chats on screen may name: far more than a desktop has windows. */
+const MAX_SHOWN_CHATS = 500
+
 const owned = { owner: STUDIO_WORKSPACE_SYNC_OWNER, capability: STUDIO_WORKSPACE_SYNC_CAPABILITY } as const
 const reading = { ...owned, scope: 'workspaces:read', mutation: false } as const
 const writing = { ...owned, scope: 'workspaces:operate', mutation: true } as const
@@ -152,6 +168,17 @@ export const STUDIO_WORKSPACE_SYNC_METHODS: StudioMethodTable<StudioWorkspaceSyn
   'workspaceSync.setModuleRunStates': {
     ...writing,
     params: commanded(record('states', '"states" maps each module chat to its run state, or null.')),
+  },
+  'workspaceSync.setShownChats': {
+    ...writing,
+    params: commanded((value) => {
+      if (!id(value.desktop)) return refuse('"desktop" is the Studio id of the desktop that sends the list.')
+      return Array.isArray(value.workspaceIds) &&
+        value.workspaceIds.length <= MAX_SHOWN_CHATS &&
+        value.workspaceIds.every(id)
+        ? studioParams({ desktop: value.desktop, workspaceIds: [...(value.workspaceIds as string[])] })
+        : refuse(`"workspaceIds" lists up to ${MAX_SHOWN_CHATS} chats by id.`)
+    }),
   },
   'workspaceBackup.read': { ...reading, params: studioNoParams },
   'workspaceBackup.write': {

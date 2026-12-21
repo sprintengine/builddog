@@ -1559,6 +1559,10 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       const chat = options.chat?.() ?? null
       subscribeFeed(id, 'conversations.changed', chat?.onListChanged ? (deliver) => chat.onListChanged!(deliver) : null)
     },
+    'conversation.attention': (id) => {
+      const chat = options.chat?.() ?? null
+      subscribeFeed(id, 'conversation.attention', chat?.onAttention ? (deliver) => chat.onAttention!(deliver) : null)
+    },
     'conversation.containerSetup': (id, params) => {
       const watch = options.backend.watchContainerSetup
       const grant = liveGrant()

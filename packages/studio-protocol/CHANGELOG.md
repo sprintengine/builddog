@@ -10,6 +10,41 @@
   gone, is left as it is, and the write is answered `conflict`. A client that
   sends no `ifTextHash` writes as before.
 
+### Added (the rest sweep on the servers a desktop owns)
+
+- `workspaceSync.setShownChats` (`{ commandId, desktop, workspaceIds }`, the
+  owner's, under `workspace-sync`) tells a server that a desktop owns which of
+  its chats the desktop's windows have in front. `desktop` is the sending
+  desktop's Studio id. The list replaces the last one from the same desktop,
+  and each desktop keeps a list of its own. The
+  rest sweep runs on such a server once it has heard this list and the
+  person's settings, and it never settles a chat in the list.
+
+### Added (the person's settings on the servers a desktop owns)
+
+- `personSettings.apply` (`{ commandId, settings: PersonSettings }`, the
+  owner's, under `agent-settings` with `settings:write`) is how a desktop's
+  server hands the person's settings to each server that it owns: each WSL
+  distribution, each SSH machine and each chat container. The server takes
+  them as its own. `PersonSettings` carries the launch settings that are the
+  person's (the last CLI, the permission level that a spawn defaults to,
+  overall and for each CLI, the branch prefix, auto compact and dictation),
+  the models added to and hidden from each CLI, model-written titles and the
+  writing style, the Settled chats settings, the usage-limit resume switch,
+  which setup the agents read, and for a WSL distribution its own CLI commands
+  and launch environment. A desktop's own server answers it `unavailable`.
+
+### Added (every chat's phase, for the desktop that holds the server)
+
+- `conversation.attention` (push, no params, under `conversation:read` and
+  `session-controls`, as `conversation.events` is): every chat's phase as it
+  moves (`StudioChatAttention`), worked out by the BuildDog from the chat's
+  whole events, with the chat's title as its list shows it (null for a
+  workspace that no list shows). The desktop that holds a WSL distribution,
+  an SSH machine or a container follows it on its owner connection, so that
+  a chat there raises the desktop's banners, its badge and its keep-awake.
+  Nothing is replayed on subscribing.
+
 ### Changed (the person settles what agent sync cannot)
 
 - `agentSync.settle` (`{ commandId, item, machineName, keep: 'mine' | 'theirs' }`

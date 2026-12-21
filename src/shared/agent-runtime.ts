@@ -65,6 +65,12 @@ export type AgentPhaseEvent = {
   pendingWakeupAt: number | null
   // Present only on a Claude turn end that carried one. Untrusted reporter input.
   transcriptPath?: string
+  // Set on a chat that another server of this desktop's holds (one of its WSL
+  // distributions, SSH machines or containers), which no record here names:
+  // the environment that holds it, which a banner's click opens it by, and its
+  // title there (null for a workspace that no list shows, which is never
+  // announced). Absent on this desktop's own chats and terminals.
+  machineChat?: { environmentId: string; title: string | null }
 }
 
 export type AgentPhaseListener = (event: AgentPhaseEvent) => void | Promise<void>

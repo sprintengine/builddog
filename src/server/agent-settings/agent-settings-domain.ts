@@ -3,6 +3,7 @@ import type {
   AgentLaunchSettingsSnapshot,
   AgentLaunchSettingsWriteAck,
   CommitMessageDraftRequest,
+  PersonSettings,
 } from '../../../packages/studio-protocol/src/public'
 import type { DiagnosticLogInput } from '../../shared/electron-api'
 import type { CliModelDiscoveryInput, CliModelDiscoveryResult } from '../../shared/ipc/cli-model-discovery'
@@ -20,6 +21,7 @@ import type { AgentLaunchSettingsStore, AgentLaunchSettingsWriteResult } from '.
 import { discoverAndBroadcastCliModels, onCliModelsChanged } from '../../main/model-discovery/discovery-pass'
 import { generateChatTitle, generateCommitMessage } from '../../main/text-generation/text-generation-service'
 import type { TextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
+import type { PersonSettingsReceiver } from '../core/person-settings-receiver'
 import { copy } from '../../shared/copy'
 
 // What every launch on this Studio reads, and what its CLIs write for it, as
@@ -44,6 +46,8 @@ import { copy } from '../../shared/copy'
 //   feature that never ran.
 // - The titles setting. The window owns it in its settings and pushes it here,
 //   where the chats are titled.
+// - The person's settings. A server that a desktop owns takes them from that
+//   desktop (`personSettings.apply`); a desktop's own server has none to take.
 
 export type StudioAgentSettings = {
   launchSettings(): Promise<AgentLaunchSettingsSnapshot>
@@ -52,6 +56,8 @@ export type StudioAgentSettings = {
   discoverModels(input: CliModelDiscoveryInput): Promise<CliModelDiscoveryResult>
   onModelsChanged(listener: (result: CliModelDiscoveryResult) => void): () => void
   setTextGenerationSettings(settings: unknown): void
+  /** Take the person's settings from the desktop that owns this server; null where none is taken. */
+  applyPersonSettings: ((settings: PersonSettings) => void) | null
   chatTitle(request: ChatTitleRequest): Promise<TextGenerationResult>
   /**
    * Draft a commit message for a checkout's staged changes. `draftKey` names
@@ -65,6 +71,8 @@ export type StudioAgentSettings = {
 export type StudioAgentSettingsDeps = {
   launchSettings: Pick<AgentLaunchSettingsStore, 'getSnapshot' | 'update' | 'subscribe'>
   textGenerationSettings: Pick<TextGenerationSettingsStore, 'set'>
+  /** Where the person's settings from a desktop are taken; absent on a desktop. */
+  personSettings?: PersonSettingsReceiver | null
   discover?: (input: CliModelDiscoveryInput) => Promise<CliModelDiscoveryResult>
   onModelsChanged?: (listener: (result: CliModelDiscoveryResult) => void) => () => void
   generateTitle?: (request: ChatTitleRequest) => Promise<TextGenerationResult>
@@ -92,6 +100,7 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
     discoverModels: (input) => (deps.discover ?? discoverAndBroadcastCliModels)(input),
     onModelsChanged: (listener) => (deps.onModelsChanged ?? onCliModelsChanged)(listener),
     setTextGenerationSettings: (settings) => deps.textGenerationSettings.set(settings),
+    applyPersonSettings: deps.personSettings ? (settings) => deps.personSettings!.apply(settings) : null,
 
     async chatTitle(request) {
       const result = await generateTitle(request)

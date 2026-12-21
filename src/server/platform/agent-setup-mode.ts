@@ -15,8 +15,9 @@ import { writeFileAtomicSync } from './atomic-file'
 // skills into the agents' folders. Each says once where the data folder is
 // (`setAgentSetupFolder`), and the server tells main when the person chooses
 // again. A process that never says uses BuildDog's own setup, which is the
-// default. A WSL distribution's server keeps the setting too, and its desktop
-// tells it the desktop's choice (studio-core.ts).
+// default. A server that a desktop owns keeps the setting too, and its desktop
+// tells it the desktop's choice with the person's other settings
+// (shared/person-settings.ts).
 //
 // Each chat keeps the setup that it started in, on its agent record
 // (`AgentState.agentSetup`), and resumes in it. `chatAgentSetup` answers for
