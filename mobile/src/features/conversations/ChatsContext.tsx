@@ -356,9 +356,14 @@ export function ChatsProvider({
   );
 
   const desktops = useMemo(() => workspaceClients.map((client) => client.desktop), [workspaceClients]);
+  // A chat on one of a desktop's machines reads its project, and its knowledge
+  // base, from the machine, under the chat's id.
   const apiFor = useCallback(
-    (deviceId: string) => workspaceClients.find((client) => client.desktop.deviceId === deviceId)?.api ?? null,
-    [workspaceClients],
+    (deviceId: string) =>
+      workspaceClients.find((client) => client.desktop.deviceId === deviceId)?.api ??
+      chatClients.find((client) => client.machine && client.session.deviceId === deviceId)?.workspaces ??
+      null,
+    [chatClients, workspaceClients],
   );
   // Each desktop's workspace list, shared: a chat opened from the list names
   // its project from the read the list made on its way into view.

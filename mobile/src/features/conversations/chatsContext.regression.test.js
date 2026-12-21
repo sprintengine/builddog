@@ -832,3 +832,21 @@ test("a desktop's machines' chats are listed from each machine under its own id,
   await settle(h);
   assert.deepEqual(ids(), [["one", "own"]]);
 });
+
+test("a machine chat's project and knowledge base are read from its machine, under the chat's id", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  h.sessionData.sharedPlaces = {
+    lists: [{ addedBy: "env-one", at: 1, places: [{ id: "env-ubuntu", kind: "wsl", name: "Ubuntu", addedAt: 1, via: "env-one" }] }],
+    records: [],
+  };
+  const owner = { ...desktop("one"), environmentId: "env-one", tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"] };
+  h.render({ sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  const api = h.value().apiFor("one#m:env-ubuntu");
+  assert.ok(api, "the chat screen gets the machine's workspaces client");
+  assert.notEqual(api, h.value().apiFor("one"), "not the desktop's own");
+  const before = h.reads.workspaces;
+  assert.equal((await api.listWorkspaces()).ok, true);
+  assert.equal(h.reads.workspaces, before + 1);
+  assert.equal(h.value().apiFor("one#m:env-gone"), null, "a machine that the list does not name has none");
+});
