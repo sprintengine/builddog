@@ -1374,10 +1374,10 @@ export default function SettingsPanel({
               enabled={usageLimits}
               onChange={setAppearanceUsageLimits}
             />
-            {/* Where a file opens (owner ruling 2026-09-25). The editor
-                window is the default: the file on its own, with a tree
-                beside it that says where it lives. The in-app tab stays a
-                choice, and this row is the only thing that changes it. */}
+            {/* Where a file opens. The editor window is the default: the
+                file on its own, with a tree beside it that says where it
+                lives. Popping a file out, or bringing one back into the
+                app, sets this too, so the row shows where files open now. */}
             <SettingsRow label={appCopy.settings.settingsPanel.openFilesIn}>
               <SegmentedControl<'window' | 'app'>
                 ariaLabel={appCopy.settings.settingsPanel.openFilesIn}

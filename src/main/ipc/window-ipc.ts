@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path'
-import { BrowserWindow, screen, shell, type IpcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, screen, shell, type IpcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import {
   offerDockDiff,
   offerToFirstTaker,
@@ -8,11 +8,13 @@ import {
   type DockDiffRequest,
 } from './dock-diff'
 import { isHiddenPageWindow } from '../hidden-pages/hidden-page-window'
+import { readScreenPoint, windowAtPoint } from './window-at-point'
 import { safeWindowExternalUrl } from './external-url'
 import { powerActivity } from '../power-activity'
 import { fitWindowToFirstRunSetup } from '../first-run-setup-window'
 import type {
   AuxWindowKind,
+  WindowAtPoint,
   DiffToChatResult,
   DockDiffToWorkspaceResult,
   OpenAuxWindowResult,
@@ -106,9 +108,35 @@ type RegisterWindowIpcOptions = {
   /** Membership of the aux-window registry. Only an aux window hands a diff
    *  back to the app, and the registry already knows which windows those are. */
   isAuxWindow(win: BrowserWindow): boolean
+  /** What kind of window of the app this is, for `window:at-point`. */
+  describeWindow(win: BrowserWindow): WindowAtPoint
 }
 
 export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOptions): void {
+  // The order in which the windows last took focus, which stands in for the
+  // order in which they are stacked (window-at-point.ts).
+  const focusOrder = new WeakMap<BrowserWindow, number>()
+  let focusTick = 0
+  app.on('browser-window-focus', (_event, win: BrowserWindow) => {
+    focusTick += 1
+    focusOrder.set(win, focusTick)
+  })
+
+  // Where a tab that was dragged out of its window was let go.
+  ipcMain.handle('window:at-point', (_event, input: unknown) => {
+    const point = readScreenPoint(input)
+    if (!point) return null
+    const candidates = BrowserWindow.getAllWindows()
+      .filter((win) => !win.isDestroyed())
+      .map((win) => ({
+        bounds: win.getBounds(),
+        shown: win.isVisible() && !win.isMinimized(),
+        focusedAt: focusOrder.get(win) ?? 0,
+        kind: options.describeWindow(win),
+      }))
+    return windowAtPoint(point, candidates)
+  })
+
   ipcMain.handle('window:minimize', (event) => {
     getRequestWindow(event)?.minimize()
   })

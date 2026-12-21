@@ -27,8 +27,10 @@ import 'flexlayout-react/style/combined.css'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
+import { saveOpenEditorFile, type EditorFileSave } from '../../utils/editorFileSave'
+import { overwriteOnDiskConfirmation } from '../panels/editor/EditorDiskNotice'
 import { askChatChange } from '../../studio/pendingChatChanges'
-import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
+import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
@@ -121,9 +123,15 @@ import { copy } from '../../../../shared/copy'
 import { AGENT_CARD_COMPONENT, PANE_TAB_COMPONENT, paneTabIdOfNode } from './pane/paneDock'
 import { AgentCardTab, PaneTabSlot } from './pane/PaneLayoutTabs'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
+import { saveLayoutAsTemplate } from './pane/layoutTemplateActions'
+import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
 import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
+import { canPopOutPane, isPopOutOfChat, joinPanePopOut, popOutPaneTabs } from './pane/popout/panePopOutHost'
+import { tabDropAction, type DraggedTab } from './tabDropTarget'
+import type { WindowAtPoint } from '../../../../shared/ipc/window'
+import { getCurrentWorkspaceWindowIdForSlice } from '../../store/slices/workspacesSlice'
 import { usePaneDiffCount } from './pane/paneDiffCount'
 import { useAgentPresentTabIds } from './pane/agentPresence'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
@@ -147,6 +155,79 @@ interface Props {
   // Renders the launch surface inside that tab. `tabId` is the node the spawn
   // retypes in place, so the terminal appears where the surface was.
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
+  /**
+   * Moves this chat, by the layer's id, into another workspace window, or into
+   * a new window when `windowId` is null, as the sidebar's Move to New Window
+   * does. Absent for a layer that has no row in the sidebar.
+   */
+  onMoveToWindow?: (layerId: string, windowId: string | null) => void
+  /** The tab menu offers Move to new window, as the sidebar does in the main window alone. */
+  offerMoveToNewWindow?: boolean
+}
+
+/**
+ * Pops a file-editor tab out of the app into the editor window, and closes the
+ * tab here. Dragging the tab out of the window and the tab menu's Pop out both
+ * run it. Files open in the editor window from now on, where the person just
+ * put one (Settings ▸ Chats ▸ Open files in).
+ *
+ * The editor window reads the file from disk, so unsaved edits are saved
+ * first, as ⌘S saves them. A save that fails, or that the person turns down
+ * because the file changed on disk, leaves the tab where it is.
+ */
+async function popOutFileTab(
+  workspaceId: string,
+  node: TabNode,
+  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
+): Promise<void> {
+  const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
+  if (!filePath) return
+  const file = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
+    (candidate) => candidate.path === filePath,
+  )
+  if (file?.isDirty) {
+    let saved: EditorFileSave
+    try {
+      saved = await saveOpenEditorFile(workspaceId, file, (name) =>
+        askToConfirm ? askToConfirm(overwriteOnDiskConfirmation(name)) : Promise.resolve(false),
+      )
+    } catch (error) {
+      saved = { kind: 'refused', message: error instanceof Error ? error.message : String(error) }
+    }
+    if (saved.kind === 'kept-disk') return
+    if (saved.kind === 'refused') {
+      showToast({ tone: 'error', title: copy.store.workspaceStore.wasNotSaved(file.name), description: saved.message })
+      return
+    }
+    // Closed while it saved: there is no tab left to pop out.
+    if (!node.getModel().getNodeById(node.getId())) return
+  }
+  useWorkspaceStore.getState().setOpenFilesInExternalWindow(true)
+  void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
+  node.getModel().doAction(Actions.deleteTab(node.getId()))
+}
+
+/** Whether a drag ended outside this window, by the pointer's place on the screen. */
+function droppedOutsideWindow(event: { screenX: number; screenY: number }): boolean {
+  const left = window.screenX
+  const top = window.screenY
+  return (
+    event.screenX < left ||
+    event.screenX > left + window.outerWidth ||
+    event.screenY < top ||
+    event.screenY > top + window.outerHeight
+  )
+}
+
+/** The tab of the layout whose button a drag started from. */
+function tabNodeOfButton(model: Model, button: Element): TabNode | null {
+  let found: TabNode | null = null
+  model.visitNodes((candidate) => {
+    // FlexLayout names a tab's button after its id, with any space made an underscore.
+    if (candidate instanceof TabNode && button.id === `flexlayout-tabbutton-${candidate.getId().replace(/\s/g, '_')}`)
+      found = candidate
+  })
+  return found
 }
 
 // Count the live tabs in a model. A workspace whose last tab was closed leaves
@@ -283,6 +364,10 @@ type TabMenuState = {
   remoteExport?: ((action: ChatExportAction) => void) | null
   /** The tool tab this tab shows, for its window entries. */
   paneTabId?: string | null
+  /** An open file, which Pop out moves into the editor window. */
+  canPopOutFile?: boolean
+  /** A chat's tab, which Move to new window takes into a window of its own. */
+  canMoveToNewWindow?: boolean
 }
 
 /**
@@ -504,6 +589,8 @@ function WorkspaceLayoutBody({
   onNewAgentTab,
   onNewChat,
   renderNewAgentPanel,
+  onMoveToWindow,
+  offerMoveToNewWindow = false,
   conversationSessions: conversationSessionsProp = NO_CONVERSATION_SESSIONS,
 }: Props) {
   const conversationSessions = useConversationTabSessions(conversationSessionsProp)
@@ -693,6 +780,8 @@ function WorkspaceLayoutBody({
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
+  // Asks for the name of a layout saved as a template.
+  const dialog = useOptionalConfirmDialog()
 
   // A layout seeded at this first mount, written back once (below).
   const seededLayoutRef = useRef<IJsonModel | null>(null)
@@ -1369,6 +1458,7 @@ function WorkspaceLayoutBody({
           chatId: remoteChatId,
           chatExport: view?.exportChat ? { empty: view.hasMessages?.() === false } : null,
           remoteExport: view?.exportChat ?? null,
+          canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined,
         })
         return
       }
@@ -1390,9 +1480,87 @@ function WorkspaceLayoutBody({
             ? { empty: chatHasMessages(workspaceId, tabAgentId, conversationSessionsRef.current) === false }
             : null,
         paneTabId: paneTabIdOfNode(node),
+        canPopOutFile:
+          node.getComponent() === 'file-editor' &&
+          node.isEnableClose() &&
+          Boolean((node.getConfig() as { filePath?: string } | undefined)?.filePath) &&
+          canPopOutPane(),
+        canMoveToNewWindow: offerMoveToNewWindow && onMoveToWindow !== undefined && node.getComponent() === 'agent',
       })
     },
-    [workspaceId],
+    [workspaceId, onMoveToWindow, offerMoveToNewWindow],
+  )
+
+  // A tab that was dragged out of this window and let go over another window
+  // of the app, or over the desktop (`tabDropTarget.ts`). FlexLayout drags
+  // every tab by its button, and an open file or a chat also by its name, so
+  // the drag's end is heard here, on its way down to either. A drop inside
+  // this window is left to FlexLayout.
+  const handleTabDragEndCapture = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const model = modelRef.current
+      const button =
+        event.target instanceof Element
+          ? event.target.closest('.flexlayout__tab_button, .flexlayout__border_button')
+          : null
+      if (!model || !button || !droppedOutsideWindow(event)) return
+      const node = tabNodeOfButton(model, button)
+      if (!node) return
+      const component = node.getComponent()
+      const paneTabId = paneTabIdOfNode(node)
+      const paneTab = paneTabId
+        ? chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs?.find(
+            (tab) => tab.id === paneTabId,
+          )
+        : undefined
+      const tab: DraggedTab | null =
+        component === 'file-editor'
+          ? node.isEnableClose()
+            ? { kind: 'file' }
+            : null
+          : paneTab
+            ? canPopOutPane()
+              ? { kind: 'tool', paneTabId: paneTab.id, poppedOut: Boolean(paneTab.poppedOut) }
+              : null
+            : (component === 'agent' || component === MESH_CONVERSATION_COMPONENT) && onMoveToWindow && canPopOutPane()
+              ? { kind: 'chat' }
+              : null
+      if (!tab) return
+      const point = { x: event.screenX, y: event.screenY }
+      void (async () => {
+        // An open file goes to the editor window wherever it lands, so only
+        // the other tabs ask which window is there.
+        let target: WindowAtPoint | null = null
+        if (tab.kind !== 'file') {
+          try {
+            target = (await window.api.windowAtPoint?.(point)) ?? null
+          } catch {
+            target = null
+          }
+        }
+        const action = tabDropAction(tab, target, {
+          ownWindowId: getCurrentWorkspaceWindowIdForSlice(),
+          isPopOutOfChat: (popOutId) => isPopOutOfChat(popOutId, workspaceId),
+        })
+        switch (action.type) {
+          case 'pop-out-file':
+            void popOutFileTab(workspaceId, node, dialog?.confirm ?? null)
+            return
+          case 'pop-out-tool':
+            void popOutPaneTabs(workspaceId, [action.paneTabId])
+            return
+          case 'join-pop-out':
+            joinPanePopOut(workspaceId, action.paneTabId, action.popOutId)
+            return
+          case 'move-chat':
+            onMoveToWindow?.(workspaceId, action.windowId)
+            return
+          case 'none':
+            return
+        }
+      })()
+    },
+    [workspaceId, onMoveToWindow, dialog],
   )
 
   const setTabHighlightColor = useCallback((node: TabNode, nextColor: HighlightColor | undefined) => {
@@ -1529,28 +1697,6 @@ function WorkspaceLayoutBody({
             event.dataTransfer.setData('text/plain', node.getName())
           }
         : undefined
-      // Dragging a file-editor tab out of the app window pops the file into the
-      // external editor window. Drops inside the window fall through to
-      // FlexLayout's own tab handling.
-      const handleTabDragEnd =
-        canDragOut && node.getComponent() === 'file-editor'
-          ? (event: React.DragEvent<HTMLSpanElement>) => {
-              const left = window.screenX
-              const top = window.screenY
-              const outside =
-                event.screenX < left ||
-                event.screenX > left + window.outerWidth ||
-                event.screenY < top ||
-                event.screenY > top + window.outerHeight
-              if (!outside) return
-              const config = node.getConfig() as { filePath?: string } | undefined
-              const filePath = config?.filePath
-              if (!filePath) return
-              // Moves this file; where files open next is Settings' call.
-              void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
-              node.getModel().doAction(Actions.deleteTab(node.getId()))
-            }
-          : undefined
       // A live PTY bolds the tab name, mirroring the sidebar's resident-workspace
       // bolding (font-semibold) so suspended/exited terminals read as the quieter
       // state. Covers plain terminals and agent terminals; editors and panels have
@@ -1658,7 +1804,6 @@ function WorkspaceLayoutBody({
             : {})}
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
-          onDragEnd={handleTabDragEnd}
           onContextMenu={(event) => openTabContextMenu(event, node)}
           // Pressed, the pill toggles the panel, so a second press is not a
           // rename: that is on the tab's menu.
@@ -2306,6 +2451,7 @@ function WorkspaceLayoutBody({
   return (
     <div
       className="relative flex h-full flex-col"
+      onDragEndCapture={handleTabDragEndCapture}
       onMouseDownCapture={handleMouseDownCapture}
       onMouseUpCapture={handleMouseUpCapture}
       onClickCapture={handleClickCapture}
@@ -2395,6 +2541,16 @@ function WorkspaceLayoutBody({
           >
             {copy.workspace.workspaceLayout.closeOtherTabs}
           </MenuItem>
+          {dialog ? (
+            <MenuItem
+              onClick={() => {
+                setTabMenu(null)
+                void saveLayoutAsTemplate(workspaceId, dialog)
+              }}
+            >
+              {copy.workspace.workspaceLayout.saveLayoutAsTemplate}
+            </MenuItem>
+          ) : null}
           {tabMenu.chatId || tabMenu.resumableChatId ? <MenuDivider /> : null}
           {tabMenu.chatId ? (
             <MenuItem
@@ -2445,6 +2601,33 @@ function WorkspaceLayoutBody({
                 ) : null
               })()
             : null}
+          {tabMenu.canPopOutFile ? (
+            <>
+              <MenuDivider />
+              <MenuItem
+                onClick={() => {
+                  const { node } = tabMenu
+                  setTabMenu(null)
+                  void popOutFileTab(workspaceId, node, dialog?.confirm ?? null)
+                }}
+              >
+                {copy.workspace.pane.workspacePane.popOut}
+              </MenuItem>
+            </>
+          ) : null}
+          {tabMenu.canMoveToNewWindow && onMoveToWindow ? (
+            <>
+              <MenuDivider />
+              <MenuItem
+                onClick={() => {
+                  setTabMenu(null)
+                  onMoveToWindow(workspaceId, null)
+                }}
+              >
+                {copy.workspace.workspaceLayout.moveToNewWindow}
+              </MenuItem>
+            </>
+          ) : null}
           {tabMenu.isTerminal ? (
             <>
               <MenuDivider />

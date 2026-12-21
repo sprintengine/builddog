@@ -130,6 +130,7 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
+import { LayoutTemplatePicker } from './LayoutTemplatePicker'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
 import { samePlace, useContainerMenu } from './ContainerMenu'
@@ -270,6 +271,11 @@ export type NewAgentLaunch = AgentComposerConfirm & {
    */
   extension?: { id: string; folder?: string }
   /**
+   * The layout template that the chat opens with (`LayoutTemplatePicker`).
+   * Only sent where the surface offers the picker: New chat's door.
+   */
+  layoutTemplateId?: string
+  /**
    * Start it and stay on New chat (⌘⏎, `chat.new.launchInBackground`): the
    * host starts the chat ⏎ would start, out of sight, and leaves the door up;
    * the panel empties for the next one. Only sent where `launchesInBackground`.
@@ -363,6 +369,12 @@ export type NewAgentPanelProps = {
    * has nowhere to stay: its tab becomes the agent's.
    */
   launchesInBackground?: boolean
+  /**
+   * Offer the layout template picker: New chat's door, whose chat is made
+   * with a layout of its own. The tab strip's "+" opens a tab in a layout
+   * that is already there, so it does not.
+   */
+  offersLayoutTemplates?: boolean
   /** MCP servers picked before the panel opened (a connector's own "New chat"); still removable. */
   initialMcpServers?: AgentComposerConnector[] | null
   /** Cancel. Nothing was created, so there is nothing else to undo. */
@@ -474,6 +486,8 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
 export type RemoteNewChatLaunch = {
   /** The environment's route (`environmentRouteOf`). */
   route: string
+  /** The layout template that the chat opens with here, as `NewAgentLaunch.layoutTemplateId`. */
+  layoutTemplateId?: string
   /**
    * Make the chat a fresh container of its own at this place, and start it
    * there, with the project cloned from its remote (`chat-containers`).
@@ -623,6 +637,7 @@ export default function NewAgentPanel({
   permissionPreset,
   onLaunch,
   launchesInBackground = false,
+  offersLayoutTemplates = false,
   initialMcpServers,
   onClose,
   showCloseButton = false,
@@ -806,6 +821,8 @@ export default function NewAgentPanel({
   // (docs/design/container-chats.md). Settings ▸ Machines can make one the
   // first pick, until the person picks anything else here.
   const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
+  // The layout template that the picker stands on, which the launch sends.
+  const lastLayoutTemplateId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
   const freshPicked = React.useRef(false)
   // While the machine is asked which CLIs it has, it offers the ones that it
@@ -2555,6 +2572,7 @@ export default function NewAgentPanel({
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       onLaunchRemote({
+        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
         route: WINDOW_STUDIO_ROUTE,
         machineName: words.aFreshContainerOn(fresh.where),
         container: { place: fresh.place },
@@ -2610,6 +2628,7 @@ export default function NewAgentPanel({
       const launchedOn = remoteTarget.target
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
+        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
@@ -2666,6 +2685,7 @@ export default function NewAgentPanel({
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
       onLaunchRemote({
+        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
         route: hostId,
         machineName,
         ...(folder !== null ? { folder } : { noProject: true as const }),
@@ -2729,6 +2749,7 @@ export default function NewAgentPanel({
       ...(extensionMode
         ? { extension: { id: extensionName, ...(extensionFolder ? { folder: extensionFolder } : {}) } }
         : {}),
+      ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
       ...(stay ? { stay: true as const } : {}),
     })
     if (stay) keepOnNewChat(started, text, images)
@@ -3502,7 +3523,12 @@ export default function NewAgentPanel({
       <span className="min-w-0 truncate">{projectLabel}</span>
     </span>
   ) : null
+  // The layout the chat opens with, wherever it runs: a chat that another
+  // machine, a fresh container or a WSL distribution starts is laid out here
+  // as its view arrives. Not for a scheduled agent, which has no chat yet.
+  const layoutTemplateOffered = offersLayoutTemplates && !scheduled
   const stripShown =
+    layoutTemplateOffered ||
     machinePickerShown ||
     editingRemote !== null ||
     projectControl !== null ||
@@ -4174,6 +4200,7 @@ export default function NewAgentPanel({
                 spacing alone, with no rule between. */}
             {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
             {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
+            {layoutTemplateOffered ? <LayoutTemplatePicker /> : null}
             {stripBranch ? (
               // The one item on the strip that may shrink: it gives its front
               // away first, so the end of the name — the part that says what

@@ -11,7 +11,6 @@ import { getGitLineChanges, type GitLineChange } from '../../utils/gitDiff'
 import { renderMarkdown } from '../../utils/markdown'
 import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
 import { isImageFile } from '../../utils/files'
-import { workspaceWorkingRoot } from '../../utils/workspaceWorktree'
 import { basename, isPathOrChild, trimPath } from '../../utils/paths'
 import {
   getEditorBuffer,
@@ -26,7 +25,6 @@ import {
   classifyDiskChange,
   oneAtATime,
   readFileOnDisk,
-  unseenDiskContent,
   type DiskRead,
 } from '../../utils/editorDiskSync'
 import { watchFileOnDisk } from '../../utils/fileDiskWatch'
@@ -57,6 +55,7 @@ import {
 import { EditorDiskNotice, overwriteOnDiskConfirmation, type EditorDiskNoticeState } from './editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
 import { editorFilesApi, isServerDocument } from '../../utils/serverDocuments'
+import { saveOpenEditorFile } from '../../utils/editorFileSave'
 import {
   TEXT_EDITOR_VIEW,
   chooseEditorView,
@@ -397,65 +396,30 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     remeasureMonacoFontsOnLoad(editor, monaco)
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
       const state = useWorkspaceStore.getState()
-      const ws = state.workspaces.find((w) => w.id === workspaceId)
       const view = chatViewOfWorkspace(state, workspaceId)
       const pathToSave = filePath ?? view?.editorState.activeFilePath
       const file = view?.editorState.openFiles.find((f) => f.path === pathToSave)
       if (!file) return
-      if (isImageFile(file.path || file.name)) return
-      // A clean buffer is what was read off disk, and by now perhaps older than
-      // what is there: an agent may have rewritten the file since. Writing it
-      // back would put the old version over theirs, so ⌘S on it does nothing.
-      if (!file.isDirty) return
-      if (!hasEditorBuffer(workspaceId, file.path) && typeof file.content !== 'string') return
-      // A file that changed on disk since this tab last read or wrote it — and
-      // the watch has not said so yet, or cannot (an SSH machine's folder) —
-      // is not written over without asking.
-      const unseen = unseenDiskContent(
-        await readFileOnDisk(editorFilesApi(workspaceId), file.path),
-        getEditorDiskBaseline(workspaceId, file.path),
-        getEditorBuffer(workspaceId, file.path, file.content ?? ''),
+      const saved = await saveOpenEditorFile(workspaceId, file, (name) =>
+        confirmRef.current(overwriteOnDiskConfirmation(name)),
       )
-      if (unseen !== null) {
-        const overwrite = await confirmRef.current(overwriteOnDiskConfirmation(file.name))
-        if (!overwrite) {
-          setDiskNotice({ path: file.path, kind: 'changed', content: unseen })
-          return
-        }
+      if (saved.kind === 'nothing') return
+      if (saved.kind === 'kept-disk') {
+        setDiskNotice({ path: file.path, kind: 'changed', content: saved.content })
+        return
       }
-      const content = getEditorBuffer(workspaceId, file.path, file.content ?? '')
-      // The baseline moves before the write, so the watch event the write
-      // itself causes reads as this tab's own save and not as someone's edit.
-      const previousBaseline = getEditorDiskBaseline(workspaceId, file.path)
-      setEditorDiskBaseline(workspaceId, file.path, content)
-      let written: { text?: string }
-      try {
-        // The project's folders, so the save does not follow a link out of them.
-        const roots = ws ? [ws.folderPath, workspaceWorkingRoot(ws)].filter((root): root is string => !!root) : []
-        // A save the person made: the Studio that holds the file runs its
-        // extensions' save hooks, which may change what is written or refuse it.
-        written = await editorFilesApi(workspaceId).writefile(file.path, content, {
-          roots,
-          save: { workspaceId, ...(file.language ? { languageId: file.language } : {}) },
-        })
-      } catch (error) {
-        if (previousBaseline !== undefined) setEditorDiskBaseline(workspaceId, file.path, previousBaseline)
-        // Refused by an extension's save hook, or, for a file read from the
-        // chat's server, because it changed there since it was read.
-        const code = (error as { code?: unknown } | null)?.code
-        if (code === 'refused_by_extension' || code === 'conflict') {
-          setDiskNotice({ path: file.path, kind: 'refused', message: (error as Error).message })
-          return
-        }
-        throw error
+      if (saved.kind === 'refused') {
+        setDiskNotice({ path: file.path, kind: 'refused', message: saved.message })
+        return
       }
+      const { content, text } = saved
       setDiskNotice(null)
-      if (written.text !== undefined) {
+      if (text !== undefined) {
         // A hook changed what was written (formatted it, say): the tab shows
         // that, unless it was typed into meanwhile, when the edits stay unsaved
         // over the new baseline.
-        if (getEditorBuffer(workspaceId, file.path, content) === content) takeDiskContent(file.path, written.text)
-        else setEditorDiskBaseline(workspaceId, file.path, written.text)
+        if (getEditorBuffer(workspaceId, file.path, content) === content) takeDiskContent(file.path, text)
+        else setEditorDiskBaseline(workspaceId, file.path, text)
         void refreshGitStatus()
         return
       }

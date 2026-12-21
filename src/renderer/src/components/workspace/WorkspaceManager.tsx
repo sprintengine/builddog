@@ -4,6 +4,8 @@ import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { startingEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { startEnvironmentNewChat, type StartingInFront } from './manager/environmentNewChat'
+import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
+import { takeDockedFile } from '../../utils/openFileSurface'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isDogChat } from '../../../../shared/dog'
@@ -34,6 +36,7 @@ import {
   layerIdOfChatView,
   memoizedWorkspaceIdsOfWindow,
   windowAddressing,
+  windowLeftEmpty,
   workspaceIdsOfWindow,
   windowOfWorkspace,
 } from '../../store/windowChatViews'
@@ -121,7 +124,6 @@ import {
   convertNewAgentTabToTerminal,
   focusAgentTab,
   focusOrAddAgentTab,
-  focusOrAddFileTab,
   focusOrAddTerminalTab,
   getModel,
   removeAgentTab,
@@ -252,6 +254,7 @@ import {
   focusedPaneTabId,
   maximisePaneTabStrip,
 } from './pane/paneDockActions'
+import { applyLayoutTemplate, applyLayoutTemplateOnArrival, saveLayoutAsTemplate } from './pane/layoutTemplateActions'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
 import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
@@ -538,6 +541,9 @@ const NO_CONVERSATION_SESSIONS: readonly ConversationSessionEntry[] = []
 const NO_STARTING_CHATS: readonly string[] = []
 const NEW_CHAT_STARTED_TOAST_ID = 'new-chat-started-in-background'
 const SOLO_CHAT_TEMPLATE = LAYOUT_TEMPLATES.find((template) => template.id === 'solo') ?? null
+
+/** What New chat's door confirms: the launch, the machine it picked, and the layout template it picked. */
+type NewChatDoorConfirm = AgentComposerConfirm & { hostId?: ExecutionHostId | null; layoutTemplateId?: string }
 const MENU_ACCELERATOR_COMMAND_IDS = [
   'app.settings.open',
   'pane.toggle',
@@ -576,16 +582,10 @@ export default function WorkspaceManager() {
     [deleteSettledChats],
   )
   const workspaceWindowId = useMemo(() => getWorkspaceWindowIdFromLocation(), [])
-  // Dock-back from the external editor window: the window owning that workspace's
-  // FlexLayout model reopens the file as a tab; windows that do not own the
-  // workspace no-op. It moves that one file and does NOT change where files
-  // open next — that is a Settings choice, and a preference that flipped on
-  // one dock is how profiles ended up on in-app without anyone choosing it.
+  // Dock-back from the external editor window (`takeDockedFile`).
   useEffect(() => {
     if (typeof window.api.onDockFileToWorkspace !== 'function') return
-    return window.api.onDockFileToWorkspace(({ workspaceId, path, name }) => {
-      focusOrAddFileTab(workspaceId, path, name)
-    })
+    return window.api.onDockFileToWorkspace(takeDockedFile)
   }, [])
   // The same hand-off for a diff: the diff window's
   // "Show in the app" closes itself and broadcasts this. The window that holds
@@ -1682,6 +1682,10 @@ export default function WorkspaceManager() {
   // its launches is being made (set and cleared by confirmNewChatNow), null
   // at every other moment.
   const newChatHostRef = useRef<ExecutionHostId | null>(null)
+  // The layout template that the New chat door's launch opens its chat on,
+  // held as `newChatHostRef` is, and null at every other moment: a chat made
+  // anywhere else opens on its conversation alone.
+  const newChatLayoutTemplateRef = useRef<string | null>(null)
   // ⌘⏎ from New chat (`chat.new.launchInBackground`): the chats it creates
   // out of sight, held mounted until their agent is under way and watched
   // for a failure the person, still on New chat, would not see (newChatStay.ts).
@@ -1738,6 +1742,9 @@ export default function WorkspaceManager() {
         ...(hostId ? { hostId } : {}),
         ...(opts.background ? { activate: false as const } : {}),
       })
+      // The template is laid out now, before the chat's layout is first drawn.
+      if (createdId && newChatLayoutTemplateRef.current)
+        applyLayoutTemplate(createdId, newChatLayoutTemplateRef.current)
       if (createdId && opts.background) {
         newChatStay.started(createdId)
         setStartingInBackgroundIds(newChatStay.starting())
@@ -3724,7 +3731,7 @@ export default function WorkspaceManager() {
   // already running, a worktree or an extension project that could not be
   // made (each says why).
   const confirmNewChat = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     folderPathOverride?: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -3752,7 +3759,7 @@ export default function WorkspaceManager() {
     }
   }
   const confirmNewChatNow = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     folderPathOverride?: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -3761,9 +3768,11 @@ export default function WorkspaceManager() {
     background?: boolean,
   ): Promise<WorkspaceId | null> => {
     const scopedFolder = folderPathOverride !== undefined ? folderPathOverride : (newChatPanelState?.folderPath ?? null)
-    // The machine the door's dropdown stands on rides every creation below
-    // (they all end in createSoloChatWorkspace), then lets go.
+    // The machine the door's dropdown stands on, and the layout template it
+    // picked, ride every creation below (they all end in
+    // createSoloChatWorkspace), then let go.
     newChatHostRef.current = confirm.hostId ?? null
+    newChatLayoutTemplateRef.current = confirm.layoutTemplateId ?? null
     try {
       return await confirmNewChatOnHost(
         confirm,
@@ -3776,10 +3785,11 @@ export default function WorkspaceManager() {
       )
     } finally {
       newChatHostRef.current = null
+      newChatLayoutTemplateRef.current = null
     }
   }
   const confirmNewChatOnHost = async (
-    confirm: AgentComposerConfirm & { hostId?: ExecutionHostId | null },
+    confirm: NewChatDoorConfirm,
     scopedFolder: string | null,
     startupPrompt?: string,
     extension?: NewChatExtension,
@@ -3908,6 +3918,42 @@ export default function WorkspaceManager() {
     return true
   }
 
+  // Move to New Window for a chat held by its address: the registry opens it
+  // in a window made for it, and when that window cannot be made, the chat
+  // goes back to this one, behind `sourceActive`, which comes forward again.
+  // The row menu and the chat's tab menu both move a chat this way.
+  const moveChatViewToNewWindow = useCallback(
+    (
+      chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+      sourceActive: ChatViewKey | null | undefined,
+      asked?: { agentId: string; name: string },
+    ): Promise<string | null> =>
+      openChatInNewWindow(chat, {
+        sourceWindowId: workspaceWindowId,
+        primaryWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
+        windowKnown: (id) => useWorkspaceStore.getState().workspaceWindows.some((windowState) => windowState.id === id),
+        holdSourceOpen: holdWindowOpenWhile,
+        newWindowId: `workspace-${nanoid(10)}`,
+        ...(asked ? { revealAgent: asked } : {}),
+        registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
+        openChatInWindow: (id, target, opened) => useWorkspaceStore.getState().openChatInWindow(id, target, opened),
+        createWindow: (id) => window.api.createWorkspaceWindow({ windowId: id }),
+        restoreSourceActive: () => {
+          const restored = layerIdOfChat(useWorkspaceStore.getState(), sourceActive)
+          if (restored) setActiveWorkspaceForWindow(workspaceWindowId, restored)
+        },
+        reportFailure: (message) => {
+          publishDiagnosticSync({
+            level: 'error',
+            source: 'workspace',
+            title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
+            message,
+          })
+        },
+      }),
+    [primaryWorkspaceWindowId, registerWorkspaceWindow, setActiveWorkspaceForWindow, workspaceWindowId],
+  )
+
   // A chat on another environment, opened from its row by its address
   // (`chat_view.open`): the registry opens its view in this window, or in the
   // window `place` names (the row menu's Move to New Window or Move to Main
@@ -3961,31 +4007,7 @@ export default function WorkspaceManager() {
         )?.activeChat
         const opening =
           place === 'new-window'
-            ? openChatInNewWindow(chat, {
-                sourceWindowId: workspaceWindowId,
-                primaryWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
-                windowKnown: (id) =>
-                  useWorkspaceStore.getState().workspaceWindows.some((windowState) => windowState.id === id),
-                holdSourceOpen: holdWindowOpenWhile,
-                newWindowId: `workspace-${nanoid(10)}`,
-                ...(asked ? { revealAgent: asked } : {}),
-                registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
-                openChatInWindow: (id, target, opened) =>
-                  useWorkspaceStore.getState().openChatInWindow(id, target, opened),
-                createWindow: (id) => window.api.createWorkspaceWindow({ windowId: id }),
-                restoreSourceActive: () => {
-                  const restored = layerIdOfChat(useWorkspaceStore.getState(), sourceActive)
-                  if (restored) setActiveWorkspaceForWindow(workspaceWindowId, restored)
-                },
-                reportFailure: (message) => {
-                  publishDiagnosticSync({
-                    level: 'error',
-                    source: 'workspace',
-                    title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
-                    message,
-                  })
-                },
-              })
+            ? moveChatViewToNewWindow(chat, sourceActive, asked)
             : useWorkspaceStore.getState().openChatInWindow(windowId, chat, asked ? { revealAgent: asked } : {})
         const landed = await opening
         return landed !== null
@@ -3993,8 +4015,8 @@ export default function WorkspaceManager() {
       return { layerId, landed: open() }
     },
     [
+      moveChatViewToNewWindow,
       primaryWorkspaceWindowId,
-      registerWorkspaceWindow,
       setActiveWorkspaceForWindow,
       setNewChatPanelState,
       workspaceWindowId,
@@ -4052,6 +4074,7 @@ export default function WorkspaceManager() {
         openChat: (spec, { replacesStarting }) =>
           openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting }),
         toast: showToast,
+        layOutOnArrival: applyLayoutTemplateOnArrival,
       }),
     [closeNewChatPanel, openEnvironmentChatAt, showNewChatPanel, workspaceWindowId],
   )
@@ -4300,6 +4323,12 @@ export default function WorkspaceManager() {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         return maximisePaneTabStrip(windowActiveWorkspaceId)
       }
+      if (commandId === 'layout.template.save') {
+        // The layout in front; behind New chat or a door there is none to save.
+        if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
+        void saveLayoutAsTemplate(windowActiveWorkspaceId, dialog)
+        return true
+      }
       if (commandId === 'pane.browser.toggle') {
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         const store = useWorkspaceStore.getState()
@@ -4459,6 +4488,7 @@ export default function WorkspaceManager() {
       dispatchPanelCommand,
       activityByWorkspaceId,
       conversationSessions,
+      dialog,
     ],
   )
 
@@ -5028,6 +5058,37 @@ export default function WorkspaceManager() {
       void moveWorkspaceToNewWindow(id, placement),
   )
   const sidebarMoveToMainWindow = useStableCallback(moveWorkspaceToPrimaryWindow)
+  // A chat tab's Move to new window, and a chat tab dragged out of this window,
+  // by the layer that the chat is in. Into a new window (`windowId` null) it
+  // is the same move that its sidebar row makes, for a chat of this
+  // computer's and for one held by its address on another machine. Into a
+  // window that is open already, it is the move that every chat makes between
+  // windows, and a detached window that it leaves empty closes, as it does
+  // when its last chat moves to the main window.
+  const layerMoveToWindow = useStableCallback((layerId: string, windowId: string | null) => {
+    if (windowId === workspaceWindowId) return
+    const state = useWorkspaceStore.getState()
+    if (windowId !== null) {
+      moveWorkspaceToWindow(layerId, windowId, workspaceWindowId)
+      if (windowLeftEmpty(useWorkspaceStore.getState(), workspaceWindowId)) void window.api.windowClose()
+      return
+    }
+    // A detached window that shows this chat alone is its window already.
+    const own = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)
+    if (!isPrimaryWorkspaceWindow && own && own.chats.length <= 1) return
+    if (visibleWorkspaceIdSet.has(layerId)) {
+      void moveWorkspaceToNewWindow(layerId)
+      return
+    }
+    const view = chatViewOfWorkspace(state, layerId)
+    if (!view) return
+    void moveChatViewToNewWindow(view, own?.activeChat)
+  })
+  // A chat that has a row in the sidebar: a rail chat, or another machine's
+  // chat held here. The sidebar offers Move to New Window in the main window alone.
+  const railWorkspaceIdSet = useMemo(() => new Set(railWorkspaces.map((workspace) => workspace.id)), [railWorkspaces])
+  const layerHasRow = (layerId: string): boolean =>
+    railWorkspaceIdSet.has(layerId) || viewOnlyLayerIds.includes(layerId)
   const sidebarForgetFolder = useStableCallback(handleForgetFolder)
   // The window's own chrome: traffic lights on a Mac window, caption buttons
   // and a menubar elsewhere. A browser tab has none of it (phase 9 spec, 3.4):
@@ -5309,6 +5370,8 @@ export default function WorkspaceManager() {
                               // Another machine's chat with nothing listed to open on: New chat in its project there.
                               onNewChat={active ? openNewChatFromLayer : undefined}
                               renderNewAgentPanel={active ? renderNewAgentPanel : undefined}
+                              onMoveToWindow={layerHasRow(workspaceId) ? layerMoveToWindow : undefined}
+                              offerMoveToNewWindow={isPrimaryWorkspaceWindow}
                             />
                           </div>
                         )
@@ -5351,6 +5414,7 @@ export default function WorkspaceManager() {
                               forceSelection={newChatPanelState.forcedSelection}
                               permissionPreset={agentSpawnPermissionPreset}
                               launchesInBackground
+                              offersLayoutTemplates
                               onLaunch={({ prompt, images, files, extension, stay, ...confirm }) => {
                                 // Each closes the panel (and forgets the draft)
                                 // itself, unless ⌘⏎ started it out of sight.

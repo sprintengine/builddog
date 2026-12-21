@@ -38,6 +38,7 @@ import {
   isWorkspaceWindowWebContents,
   openAuxWindow,
   openPanePopOutWindow,
+  appWindowKindOf,
 } from './window-factory'
 import type { AppServices } from './app-services'
 import { createFilesystemReadHandlers } from './filesystem-read'
@@ -64,6 +65,7 @@ export function registerCoreIpc(
     confirmWindowClose: confirmWorkspaceWindowClose,
     openAuxWindow,
     isAuxWindow,
+    describeWindow: appWindowKindOf,
   })
   const panePopOuts = registerPanePopOutIpc(ipcMain, {
     openWindow: openPanePopOutWindow,

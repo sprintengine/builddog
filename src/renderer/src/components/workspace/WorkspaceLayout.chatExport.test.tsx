@@ -9,6 +9,12 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 
 // The window's Studio, as far as an export reads it: one page, the chat asked for.
 const studioAsked = vi.hoisted(() => [] as Array<{ key: unknown; offset: number }>)
+// The file of a tab with unsaved edits, as the editor reads and saves it.
+const studioFiles = vi.hoisted(() => ({
+  disk: 'as on disk',
+  refuse: false,
+  written: [] as Array<{ path: string; text: string }>,
+}))
 vi.mock('../../studio/windowStudioClient', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   windowStudioClient: async () => ({
@@ -32,6 +38,20 @@ vi.mock('../../studio/windowStudioClient', async (importOriginal) => ({
         attachments: {},
         nextOffset: null,
       }
+    },
+  }),
+}))
+
+vi.mock('../../utils/serverDocuments', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  editorFilesApi: () => ({
+    readfile: async () => studioFiles.disk,
+    pathExists: async () => true,
+    writefile: async (path: string, text: string) => {
+      if (studioFiles.refuse) throw Object.assign(new Error('A save hook refused it'), { code: 'refused_by_extension' })
+      studioFiles.written.push({ path, text })
+      studioFiles.disk = text
+      return {}
     },
   }),
 }))
@@ -81,6 +101,8 @@ async function setup() {
   // What the menu asks of this shell: the export's writing, answered as a copy that landed.
   // Everything else the strip asks stays pending.
   const exports: ChatExportInput[] = []
+  const auxWindows: Array<{ kind: string; params: Record<string, string> }> = []
+  const windowUnderDrop: { current: unknown } = { current: null }
   domWindow.api = new Proxy(
     {
       platform: 'darwin',
@@ -88,6 +110,11 @@ async function setup() {
         exports.push(input)
         return { ok: true, kind: 'copied' }
       },
+      openAuxWindow: async (input: { kind: string; params: Record<string, string> }) => {
+        auxWindows.push(input)
+      },
+      // The window of the app under a dropped tab, as main would answer.
+      windowAtPoint: async () => windowUnderDrop.current,
     },
     {
       get: (target, name) =>
@@ -156,6 +183,20 @@ async function setup() {
                     component: 'mesh-conversation',
                     config: { connectionId: 'c1', remoteWorkspaceId: 'rw1', remoteAgentId: 'agent-there' },
                   },
+                  {
+                    type: 'tab',
+                    id: 'file-1',
+                    name: 'notes.md',
+                    component: 'file-editor',
+                    config: { filePath: '/Users/dev/acme-app/notes.md' },
+                  },
+                  {
+                    type: 'tab',
+                    id: 'file-2',
+                    name: 'draft.md',
+                    component: 'file-editor',
+                    config: { filePath: '/Users/dev/acme-app/draft.md' },
+                  },
                 ],
               },
             ],
@@ -221,11 +262,37 @@ async function setup() {
       (row.textContent ?? '').startsWith('Export chat'),
     )
 
+  // The sidebar's Move to New Window, as the main window hands it to the strip.
+  const movedToNewWindow: Array<[string, string | null]> = []
+  const onMoveToWindow = (layerId: string, windowId: string | null) => movedToNewWindow.push([layerId, windowId])
+
   act(() => {
-    root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1', conversationSessions: sessions }))
+    root.render(
+      React.createElement(WorkspaceLayout, {
+        workspaceId: 'w1',
+        conversationSessions: sessions,
+        onMoveToWindow,
+        offerMoveToNewWindow: true,
+      }),
+    )
   })
   await settle()
-  return { dom, act, root, settle, openMenu, closeMenu, rows, exportRow, exports, useToastStore }
+  return {
+    dom,
+    act,
+    root,
+    container,
+    settle,
+    openMenu,
+    closeMenu,
+    rows,
+    exportRow,
+    exports,
+    auxWindows,
+    movedToNewWindow,
+    windowUnderDrop,
+    useToastStore,
+  }
 }
 
 let strip: Awaited<ReturnType<typeof setup>>
@@ -335,4 +402,106 @@ test('a paired machine’s chat replays and exports from its tab, through its pa
     unregister()
     await closeMenu()
   }
+})
+
+// A tab that can live in a window of its own says so on its menu: a chat
+// moves to a new window as its sidebar row does, and an open file pops out
+// into the editor window, as dragging it out of the window does.
+
+const menuRow = (menu: Element, label: string): HTMLButtonElement | undefined =>
+  [...menu.querySelectorAll<HTMLButtonElement>('[data-menu-item="true"]')].find(
+    (candidate) => candidate.textContent === label,
+  )
+
+test('a chat’s tab, local or followed from a paired machine, moves its chat to a new window', async () => {
+  const { act, settle, openMenu, closeMenu, movedToNewWindow } = strip
+  for (const tabId of ['chat-1', 'mesh-conversation:c1:rw1:agent-there']) {
+    const menu = await openMenu(tabId)
+    const row = menuRow(menu, 'Move to new window')
+    assert.ok(row, `${tabId} offers it`)
+    assert.equal(menuRow(menu, 'Pop out'), undefined)
+    act(() => row.click())
+    await settle()
+    await closeMenu()
+  }
+  assert.deepEqual(
+    movedToNewWindow,
+    [
+      ['w1', null],
+      ['w1', null],
+    ],
+    'the layer the chat is in moves to a new window, as its sidebar row would',
+  )
+})
+
+test('a terminal has no window of its own to go to', async () => {
+  const { openMenu, closeMenu } = strip
+  const menu = await openMenu('term-1')
+  assert.equal(menuRow(menu, 'Move to new window'), undefined)
+  assert.equal(menuRow(menu, 'Pop out'), undefined)
+  await closeMenu()
+})
+
+test('an open file pops out into the editor window, leaves the strip, and files open in the window from now on', async () => {
+  const { act, settle, container, openMenu, auxWindows } = strip
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  useWorkspaceStore.getState().setOpenFilesInExternalWindow(false)
+  const menu = await openMenu('file-1')
+  assert.equal(menuRow(menu, 'Move to new window'), undefined)
+  const row = menuRow(menu, 'Pop out')
+  assert.ok(row, 'an open file offers Pop out')
+  act(() => row.click())
+  await settle()
+  assert.equal(auxWindows.length, 1)
+  assert.equal(auxWindows[0]!.kind, 'file')
+  assert.equal(auxWindows[0]!.params.filePath, '/Users/dev/acme-app/notes.md')
+  assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-1"]'), null, 'its tab is gone')
+  assert.equal(useWorkspaceStore.getState().openFilesInExternalWindow, true)
+})
+
+test('a chat’s tab let go over another workspace window moves the chat there, and one let go inside stays', async () => {
+  const { dom, act, settle, container, movedToNewWindow, windowUnderDrop } = strip
+  const before = movedToNewWindow.length
+  windowUnderDrop.current = { kind: 'workspace', windowId: 'workspace-b' }
+  const dragEnd = (screenX: number) => {
+    const button = container.querySelector('[id="flexlayout-tabbutton-chat-2"]')!
+    act(() => {
+      button.dispatchEvent(new dom.window.MouseEvent('dragend', { bubbles: true, screenX, screenY: 10 }))
+    })
+  }
+  // Inside the window, FlexLayout has it.
+  dragEnd(10)
+  await settle()
+  assert.equal(movedToNewWindow.length, before)
+  dragEnd(dom.window.outerWidth + 500)
+  await settle()
+  assert.deepEqual(movedToNewWindow.slice(before), [['w1', 'workspace-b']])
+  windowUnderDrop.current = null
+})
+
+test('an open file with unsaved edits is saved before it pops out, and stays when the save fails', async () => {
+  const { act, settle, container, openMenu, auxWindows, useToastStore } = strip
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const path = '/Users/dev/acme-app/draft.md'
+  useWorkspaceStore.getState().openFile('w1', path, 'draft.md', 'as on disk')
+  useWorkspaceStore.getState().updateFileContent('w1', path, 'typed here')
+  const popOut = async () => {
+    const menu = await openMenu('file-2')
+    act(() => menuRow(menu, 'Pop out')!.click())
+    await settle()
+  }
+  const opened = auxWindows.length
+
+  // A save hook refuses the write: the edits are not thrown away.
+  studioFiles.refuse = true
+  await popOut()
+  assert.ok(container.querySelector('[id="flexlayout-tabbutton-file-2"]'), 'the tab stays')
+  assert.equal(auxWindows.length, opened, 'no window opened on the version on disk')
+  assert.ok(useToastStore.getState().toasts.some((toast) => toast.title === '“draft.md” was not saved'))
+
+  studioFiles.refuse = false
+  await popOut()
+  assert.deepEqual(studioFiles.written, [{ path, text: 'typed here' }], 'the edits were written first')
+  assert.equal(auxWindows.at(-1)?.params.filePath, path)
+  assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-2"]'), null, 'and then the tab left')
 })

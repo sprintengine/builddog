@@ -83,6 +83,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
   let land!: (landed: boolean) => void
   let clock = SENT_AT
   const reopened: Array<{ draftId: string | null; remoteProject: unknown }> = []
+  const laidOut: Array<{ chat: { route: string; chatId: string }; agentId: string; templateId: string }> = []
   const run = startEnvironmentNewChat(sent, {
     draftKey: WINDOW,
     create: (_target, sent) => {
@@ -115,6 +116,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
       return { landed: new Promise<boolean>((resolve) => (land = resolve)) }
     },
     toast: (toast) => void toasts.push(toast),
+    layOutOnArrival: (chat, agent, templateId) => void laidOut.push({ chat, agentId: agent.agentId, templateId }),
     now: () => clock,
     commandId: () => COMMAND,
   })
@@ -125,6 +127,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
     toasts,
     opened,
     reopened,
+    laidOut,
     answer: (created: EnvironmentChatCreated) => answer(created),
     land: (landed: boolean) => land(landed),
     inFront: () => inFront,
@@ -211,6 +214,19 @@ test('a person who moved on is left where they are when the chat starts', async 
   assert.deepEqual(
     rowsNow(SENT_AT + 100).map((row) => row.workspaceId),
     ['ws-new-chat'],
+  )
+})
+
+test('a person who moved on still gets the layout they picked when they open the chat later', async () => {
+  const chat = harness({ ...launch, layoutTemplateId: 'files-terminal' })
+  chat.moveOn()
+  chat.answer(startedChat)
+  await chat.run
+  assert.deepEqual(chat.opened, [], 'it is not opened in front of them now')
+  assert.deepEqual(
+    chat.laidOut,
+    [{ chat: { route: ROUTE, chatId: 'ws-new-chat' }, agentId: 'agent-1', templateId: 'files-terminal' }],
+    'the template waits for its view, which arrives when they open its row',
   )
 })
 

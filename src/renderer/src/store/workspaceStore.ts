@@ -29,6 +29,7 @@ import type {
   AgentCliModelSelection,
   AgentConfigAdoptionResult,
   AppSettings,
+  ChatLayoutTemplate,
   CliRuntimeSettings,
   FollowUpBehavior,
   NewChatAgentChoice,
@@ -340,6 +341,10 @@ export interface WorkspaceStore
   setAutoSettleAfterDays: (days: number) => void
   setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
   setPaneDock: (kind: PaneDockKind, dock: PaneDock) => void
+  addLayoutTemplate: (template: ChatLayoutTemplate) => void
+  renameLayoutTemplate: (id: string, name: string) => void
+  deleteLayoutTemplate: (id: string) => void
+  setLastLayoutTemplate: (id: string) => void
   /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */

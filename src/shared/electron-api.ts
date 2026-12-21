@@ -90,6 +90,8 @@ import type {
   DockDiffToWorkspacePayload,
   DockDiffToWorkspaceResult,
   DockFileToWorkspaceInput,
+  ScreenPoint,
+  WindowAtPoint,
   OpenAuxWindowInput,
   OpenAuxWindowResult,
   OpenExternalResult,
@@ -179,6 +181,8 @@ export type ElectronApi = {
   createWorkspaceWindow: (input: CreateWorkspaceWindowInput) => Promise<CreateWorkspaceWindowResult>
   openAuxWindow: (input: OpenAuxWindowInput) => Promise<OpenAuxWindowResult>
   onAuxWindowRetarget: (cb: (payload: AuxWindowRetargetPayload) => void) => () => void
+  /** The app's window at a point on the screen, frontmost first; null when none of them is there. */
+  windowAtPoint: (point: ScreenPoint) => Promise<WindowAtPoint | null>
   dockFileToWorkspace: (input: DockFileToWorkspaceInput) => Promise<void>
   onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void) => () => void
   /** Studio itself deleted these paths (a file or a folder): every other window closes what it has open under them. */

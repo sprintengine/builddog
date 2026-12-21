@@ -796,7 +796,8 @@ own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
-`src/main/automation/editor-tools.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
+`src/main/automation/editor-tools.ts`. Saving an open file, for ⌘S and before a file with unsaved edits pops out:
+`src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.
 
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,
@@ -839,6 +840,36 @@ the store, and it learns where the person docks each kind of tool (the `paneDock
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
 `src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.
+
+**A tab dragged out of its window** (an open file, a tool or a chat, let go over another window of the app or over the
+desktop): the layout hears the drag's end (`handleTabDragEndCapture` in
+`src/renderer/src/components/workspace/WorkspaceLayout.tsx`) and asks main which window is under the pointer
+(`window:at-point`, decided in `src/main/ipc/window-at-point.ts`). What the tab does there is decided in
+`src/renderer/src/components/workspace/tabDropTarget.ts`. A tool joins a pop-out of its chat through `joinPanePopOut`
+in `src/renderer/src/components/workspace/pane/popout/panePopOutHost.ts`, and a chat moves through `layerMoveToWindow`
+in `WorkspaceManager.tsx`. Tests: `src/renderer/src/components/workspace/tabDropTarget.test.ts`,
+`src/main/ipc/window-at-point.test.ts` and `src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
+
+**Layout templates** (a chat's layout saved so that a new chat can open with it): "Save layout as template…" on any
+tab's menu in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`, and the `layout.template.save` command,
+ask for a name and save the layout in the `layoutTemplates` setting. A template holds the strips, where they stand,
+their sizes and the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
+and which strip holds the chat. It holds no open file, terminal session, page address or chat. The form, the
+templates that ship with the app (Conversation only, Files on the left, Files and terminal, and Files, browser and
+terminal) and the reading and writing of a layout are in
+`src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each
+kind through `openPaneTab` and writes the layout, is
+`src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`, and the setting's normaliser is
+`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`. New chat's door picks one with
+`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx` in its context strip, which starts on
+the last pick (`lastLayoutTemplateId`) and offers Rename and Delete on a saved one's right click. The template is
+applied before the chat's layout is first drawn: as a chat of this computer's is made, in `createSoloChatWorkspace` in
+`src/renderer/src/components/workspace/WorkspaceManager.tsx`, and for a chat that a paired desktop, another machine, a
+fresh container or a WSL distribution starts, as its view arrives here (`applyLayoutTemplateOnArrival`, called from
+`src/renderer/src/components/workspace/manager/environmentNewChat.ts`). A tool that the chat's machine cannot open
+here is left out: a paired desktop's chat gets no Files or Git. A scheduled agent gets no picker. Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
+`src/renderer/src/store/slices/settingsSlice.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.

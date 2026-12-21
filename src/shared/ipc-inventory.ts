@@ -84,6 +84,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'pane-popout:state': WINDOW('push'),
   // A notification about a pairing was clicked: main brought this window forward, which opens Remote.
   'remote:open-requested': WINDOW('push'),
+  'window:at-point': WINDOW('invoke'),
   'window:close': WINDOW('invoke'),
   'window:close-requested': WINDOW('push'),
   'window:confirm-close': WINDOW('invoke'),

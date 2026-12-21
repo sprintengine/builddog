@@ -174,6 +174,27 @@ export function openDiffTab(
   return opened
 }
 
+/** Whether a pop-out window is one that this window opened for this chat's tabs. */
+export function isPopOutOfChat(popOutId: string, workspaceId: WorkspaceId): boolean {
+  return popOuts.get(popOutId)?.workspaceId === workspaceId
+}
+
+/**
+ * A tab that sits in the pane joins a pop-out window of its chat, in front, as
+ * a tab that the window's "+" opens does. A tab that is out already stays where
+ * it is: one tab, one window. False when nothing moved.
+ */
+export function joinPanePopOut(workspaceId: WorkspaceId, tabId: string, popOutId: string): boolean {
+  if (!isPopOutOfChat(popOutId, workspaceId)) return false
+  const tab = paneTabs(workspaceId).find((candidate) => candidate.id === tabId)
+  if (!tab || tab.poppedOut) return false
+  useWorkspaceStore.getState().popOutPaneTabs(workspaceId, [tabId], popOutId)
+  bumpReveal(popOutId, tabId)
+  requestSync?.()
+  showPanePopOut(popOutId)
+  return true
+}
+
 /** "Bring back": the tab leaves its window and shows in the pane again, on screen. */
 export function bringBackPaneTab(workspaceId: WorkspaceId, tab: WorkspacePaneTab): void {
   if (!tab.poppedOut) return
