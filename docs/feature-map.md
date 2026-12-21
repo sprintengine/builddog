@@ -847,8 +847,14 @@ desktop): the layout hears the drag's end (`handleTabDragEndCapture` in
 (`window:at-point`, decided in `src/main/ipc/window-at-point.ts`). What the tab does there is decided in
 `src/renderer/src/components/workspace/tabDropTarget.ts`. A tool joins a pop-out of its chat through `joinPanePopOut`
 in `src/renderer/src/components/workspace/pane/popout/panePopOutHost.ts`, and a chat moves through `layerMoveToWindow`
-in `WorkspaceManager.tsx`. Tests: `src/renderer/src/components/workspace/tabDropTarget.test.ts`,
-`src/main/ipc/window-at-point.test.ts` and `src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
+in `WorkspaceManager.tsx`. While the tab is over a window that would take it, that window draws an outline around
+its edge (`src/renderer/src/components/workspace/TabDropOutline.tsx`, mounted at the root of a workspace window, the
+editor window and a pane's pop-out). The tab names itself in a type of the drag, which the other window reads
+(`src/renderer/src/components/workspace/tabDragSignal.ts`), and the window that lights up tells main
+(`window:tab-drop-target`), so that `window:at-point` prefers it where windows overlap. Tests:
+`src/renderer/src/components/workspace/tabDropTarget.test.ts`, `src/renderer/src/components/workspace/tabDragSignal.test.ts`,
+`src/renderer/src/components/workspace/TabDropOutline.test.tsx`, `src/main/ipc/window-at-point.test.ts` and
+`src/renderer/src/components/workspace/WorkspaceLayout.chatExport.test.tsx`.
 
 **Layout templates** (a chat's layout saved so that a new chat can open with it): "Save layout as template…" on any
 tab's menu in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`, and the `layout.template.save` command,

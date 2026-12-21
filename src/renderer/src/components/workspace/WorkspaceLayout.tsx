@@ -130,6 +130,7 @@ import { paneTabItem } from './pane/paneTabItem'
 import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
 import { canPopOutPane, isPopOutOfChat, joinPanePopOut, popOutPaneTabs } from './pane/popout/panePopOutHost'
 import { tabDropAction, type DraggedTab } from './tabDropTarget'
+import { tabDragSignalType } from './tabDragSignal'
 import type { WindowAtPoint } from '../../../../shared/ipc/window'
 import { getCurrentWorkspaceWindowIdForSlice } from '../../store/slices/workspacesSlice'
 import { usePaneDiffCount } from './pane/paneDiffCount'
@@ -1494,18 +1495,16 @@ function WorkspaceLayoutBody({
   // A tab that was dragged out of this window and let go over another window
   // of the app, or over the desktop (`tabDropTarget.ts`). FlexLayout drags
   // every tab by its button, and an open file or a chat also by its name, so
-  // the drag's end is heard here, on its way down to either. A drop inside
-  // this window is left to FlexLayout.
-  const handleTabDragEndCapture = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
+  // the drag's start and end are heard here, on their way down to either. A
+  // drop inside this window is left to FlexLayout.
+  const draggedTabOf = useCallback(
+    (target: EventTarget | null): { node: TabNode; tab: DraggedTab } | null => {
       const model = modelRef.current
       const button =
-        event.target instanceof Element
-          ? event.target.closest('.flexlayout__tab_button, .flexlayout__border_button')
-          : null
-      if (!model || !button || !droppedOutsideWindow(event)) return
+        target instanceof Element ? target.closest('.flexlayout__tab_button, .flexlayout__border_button') : null
+      if (!model || !button) return null
       const node = tabNodeOfButton(model, button)
-      if (!node) return
+      if (!node) return null
       const component = node.getComponent()
       const paneTabId = paneTabIdOfNode(node)
       const paneTab = paneTabId
@@ -1525,7 +1524,33 @@ function WorkspaceLayoutBody({
             : (component === 'agent' || component === MESH_CONVERSATION_COMPONENT) && onMoveToWindow && canPopOutPane()
               ? { kind: 'chat' }
               : null
-      if (!tab) return
+      return tab ? { node, tab } : null
+    },
+    [workspaceId, onMoveToWindow],
+  )
+
+  // The tab names itself in the drag's types, so that the window where it
+  // would land can light up while it is over it (`TabDropOutline.tsx`).
+  const handleTabDragStartCapture = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const dragged = draggedTabOf(event.target)
+      if (!dragged) return
+      const type = tabDragSignalType({
+        tab: dragged.tab,
+        workspaceId,
+        windowId: getCurrentWorkspaceWindowIdForSlice(),
+      })
+      event.dataTransfer.setData(type, '')
+    },
+    [draggedTabOf, workspaceId],
+  )
+
+  const handleTabDragEndCapture = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (!droppedOutsideWindow(event)) return
+      const dragged = draggedTabOf(event.target)
+      if (!dragged) return
+      const { node, tab } = dragged
       const point = { x: event.screenX, y: event.screenY }
       void (async () => {
         // An open file goes to the editor window wherever it lands, so only
@@ -1560,7 +1585,7 @@ function WorkspaceLayoutBody({
         }
       })()
     },
-    [workspaceId, onMoveToWindow, dialog],
+    [draggedTabOf, workspaceId, onMoveToWindow, dialog],
   )
 
   const setTabHighlightColor = useCallback((node: TabNode, nextColor: HighlightColor | undefined) => {
@@ -2451,6 +2476,7 @@ function WorkspaceLayoutBody({
   return (
     <div
       className="relative flex h-full flex-col"
+      onDragStartCapture={handleTabDragStartCapture}
       onDragEndCapture={handleTabDragEndCapture}
       onMouseDownCapture={handleMouseDownCapture}
       onMouseUpCapture={handleMouseUpCapture}
