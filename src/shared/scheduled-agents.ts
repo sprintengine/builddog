@@ -24,9 +24,11 @@ import { isRecord } from './records'
 // (`packages/studio-protocol/src/schedules.ts`), defined there once so the
 // phone and a paired desktop read the same type; re-exported here under the
 // names the app has always used.
+import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-layout'
 import type {
   ScheduledAgent,
   ScheduledAgentAttachment,
+  ScheduledAgentLayoutTemplate,
   ScheduledAgentSchedule,
   ScheduledAgentsPause,
   ScheduledAgentView,
@@ -36,6 +38,7 @@ import { copy } from './copy'
 export type {
   ScheduledAgent,
   ScheduledAgentAttachment,
+  ScheduledAgentLayoutTemplate,
   ScheduledAgentFile,
   ScheduledAgentLastRun,
   ScheduledAgentSchedule,
@@ -66,6 +69,7 @@ export type ScheduledAgentDraft = Pick<
   | 'skills'
   | 'mcpServers'
   | 'worktree'
+  | 'layoutTemplate'
 >
 
 export type ScheduledAgentWriteResult = { ok: true; agent: ScheduledAgentView } | { ok: false; message: string }
@@ -248,6 +252,9 @@ export function validateScheduledAgentDraft(
   if (name === false) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentsNameIs(MAX_NAME_LENGTH) }
   const tag = optionalLabel(input, 'tag', MAX_TAG_LENGTH)
   if (tag === false) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentsTagIs(MAX_TAG_LENGTH) }
+  // Left out when the draft does not name it, so an edit keeps the one there; null is none.
+  const layoutTemplate = layoutTemplateOf(input.layoutTemplate)
+  if (layoutTemplate === false) return { ok: false, message: copy.shared.scheduledAgents.theLayoutEachRunOpens }
 
   return {
     ok: true,
@@ -264,8 +271,19 @@ export function validateScheduledAgentDraft(
       skills: attachments(input.skills),
       mcpServers: attachments(input.mcpServers),
       worktree: isRecord(input.worktree) ? { name: worktreeName ?? '' } : null,
+      ...(layoutTemplate !== undefined ? { layoutTemplate } : {}),
     },
   }
+}
+
+// A draft's layout template: absent (undefined), none (null), the template, or
+// false for something that is not one.
+function layoutTemplateOf(input: unknown): ScheduledAgentLayoutTemplate | null | undefined | false {
+  if (input === undefined) return undefined
+  if (input === null) return null
+  if (!isRecord(input) || typeof input.id !== 'string' || !input.id.trim() || input.id.length > 200) return false
+  const layout = parseStudioChatLayout(input.layout)
+  return layout ? { id: input.id.trim(), layout } : false
 }
 
 // A name or tag in a draft: absent (undefined), cleared (''), the trimmed text,

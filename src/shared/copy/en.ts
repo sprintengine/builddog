@@ -13741,6 +13741,7 @@ export const en = {
       invalidDateThisScheduleWont: "Invalid date — this schedule won't run",
       aScheduledAgentRunsOn: 'A scheduled agent runs on this machine or one of its WSL distributions.',
       isNotAPermissionPreset: (permissionPreset: unknown) => `"${permissionPreset}" is not a permission preset.`,
+      theLayoutEachRunOpens: 'The layout that each run opens with is not a chat layout.',
       aScheduledAgentsNameIs: (max: unknown) => `A scheduled agent's name is text of at most ${max} characters.`,
       aScheduledAgentsTagIs: (max: unknown) => `A scheduled agent's tag is text of at most ${max} characters.`,
       needsAPrompt: 'A scheduled agent needs a prompt.',

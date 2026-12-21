@@ -11,6 +11,7 @@ import {
 import type { CliPermissionPreset, ExecutionHostId } from './agents.js'
 import { isStudioPath } from './key.js'
 import { STUDIO_SCHEDULES_CAPABILITY } from './handshake.js'
+import { parseStudioChatLayout, type StudioChatLayoutRow } from './chat-layout.js'
 
 // A Studio's scheduled agents: a prompt and a schedule, and each time the
 // schedule comes round the Studio starts a chat with that prompt, on its own
@@ -46,6 +47,13 @@ export type ScheduledAgentSchedule = {
 
 /** A skill or an installed MCP server, by id, with the name its chip shows. */
 export type ScheduledAgentAttachment = { id: string; name: string }
+
+/**
+ * The layout template that each run's chat opens with: its layout, which the
+ * run's chat keeps (`conversation.create`'s `openLayout`), and the id that the
+ * desktop which picked it knows it by, so that its editor shows the pick.
+ */
+export type ScheduledAgentLayoutTemplate = { id: string; layout: StudioChatLayoutRow }
 
 /**
  * A picture or a file that a schedule keeps with it, on the machine that runs
@@ -100,6 +108,8 @@ export type ScheduledAgent = {
   attachments?: ScheduledAgentFile[]
   /** A fresh worktree per run, named from this; null runs in the project's checkout. */
   worktree: { name: string } | null
+  /** The layout each run's chat opens with. Absent or null, it opens on its conversation alone. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
   /** The extension that created it, when one did. */
   ownerModuleId: string | null
   createdAt: number
@@ -199,6 +209,8 @@ export type StudioScheduleDraftMembers = {
    * kept one left out is deleted. Left out of an edit, they stay as they were.
    */
   attachments?: StudioScheduleFile[]
+  /** The layout each run's chat opens with; null opens it on its conversation alone. Left out of an edit, it stays. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
 }
 
 /**
@@ -397,6 +409,17 @@ function draftMembers(value: Record<string, unknown>): StudioParsed<Partial<Stud
     const read = attachments(value.mcpServers)
     if (!read) return refuse('"mcpServers" is a list of MCP server ids, each alone or as { id, name }.')
     draft.mcpServers = read
+  }
+  if (value.layoutTemplate !== undefined) {
+    const template = value.layoutTemplate
+    if (template === null) draft.layoutTemplate = null
+    else {
+      const member = typeof template === 'object' ? (template as Record<string, unknown>) : null
+      const layout = member ? parseStudioChatLayout(member.layout) : null
+      if (!member || !id(member.id) || !layout)
+        return refuse('"layoutTemplate" is { id, layout } with a chat layout, or null for none.')
+      draft.layoutTemplate = { id: member.id, layout }
+    }
   }
   if (value.attachments !== undefined) {
     const read = files(value.attachments)

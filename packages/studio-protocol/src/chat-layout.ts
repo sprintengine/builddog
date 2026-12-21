@@ -6,7 +6,7 @@
 // It travels with a chat that was started to open on one: a schedule keeps
 // the layout that its runs open with (`schedules.ts`), a new chat is asked for
 // with it (`conversation.create`), and the chat's machine lists it beside the
-// chat (`conversation.list`), so that the window that first makes a view of
+// chat (`workspaces.list`), so that the window that first makes a view of
 // the chat lays it out on it. The phone draws no layouts and passes it over.
 
 /**

@@ -15,7 +15,7 @@ import type { ChatLayoutRow } from './workspace'
 import { conversationPhaseWorking, phaseWithBackgroundWork } from './conversation/phase'
 import type { RepositoryIdentity } from './repository-identity'
 import type { CliPermissionPreset } from './cli-permission-preset'
-import type { ScheduledAgentView, ScheduledAgentsPause } from './scheduled-agents'
+import type { ScheduledAgentLayoutTemplate, ScheduledAgentView, ScheduledAgentsPause } from './scheduled-agents'
 import type { SettledChatWorktreePlan } from './ipc/settled-chats'
 import type { TailnetScope } from './tailnet'
 import {
@@ -336,6 +336,8 @@ export type MeshCreateScheduledAgentInput = {
   worktreeName?: string | null
   skills?: string[]
   mcpServers?: string[]
+  /** The layout each run's chat opens with; null opens it on its conversation alone. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
 }
 
 export type MeshCreateScheduledAgentResult =
@@ -360,6 +362,8 @@ export type MeshUpdateScheduledAgentInput = {
   worktreeName?: string | null
   skills?: string[]
   mcpServers?: string[]
+  /** The layout each run's chat opens with; null opens it on its conversation alone. */
+  layoutTemplate?: ScheduledAgentLayoutTemplate | null
 }
 
 export type MeshUpdateScheduledAgentResult = MeshCreateScheduledAgentResult

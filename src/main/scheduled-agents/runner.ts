@@ -130,6 +130,9 @@ export async function runScheduledAgent(
       ...(agent.ownerModuleId ? { ownerModuleId: agent.ownerModuleId } : {}),
       scheduledAgentId: agent.id,
       ...(agent.tag ? { scheduledAgentTag: agent.tag } : {}),
+      // The layout the schedule picked, which the run's chat keeps, so a
+      // window lays it out on it when it first makes the chat's view.
+      ...(agent.layoutTemplate ? { openLayout: agent.layoutTemplate.layout } : {}),
       // A run starts on the schedule's time, not on anyone's request, so it
       // must not take the window from whatever the person is doing; it waits
       // in the list with the schedule's clock on it.
