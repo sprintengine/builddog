@@ -1,6 +1,14 @@
-import { parseEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
+import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import { distroOfUncPath, toWslPath, wslToWindowsPath } from './host-paths'
-import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
+import {
+  isDesktopAbsolutePath,
+  isMachinePath,
+  isPairedPath,
+  machinePath,
+  pairedPath,
+  parseMachinePath,
+  parsePairedPath,
+} from './machine-paths'
 import { copy } from './copy'
 
 // How this computer spells the paths of another environment's machine, and
@@ -17,6 +25,12 @@ import { copy } from './copy'
 //   `/home/dev/repo` or `/mnt/c/code/repo` (under the distribution's own
 //   drive mount root, which only it can say).
 //
+// - A paired desktop's path is `paired://<pairing>/Users/dev/repo` here, and
+//   `/Users/dev/repo` (or `C:\Users\dev\repo` on Windows) there. Only the
+//   panes beside a chat spell it so (`paneSpellingOf`): a paired desktop's
+//   chat itself, and everything this computer's records keep of it, names its
+//   paths as that desktop does.
+//
 // An `ssh://<id>/` string can only be a path there, so every string sent is
 // read for one. A drive path can be words too, so a WSL machine's are read
 // only where they are not a person's text (`guesses`).
@@ -28,6 +42,8 @@ export type MachineSpelling = {
   toMachine(value: string): string | null
   /** An absolute path there, as this computer spells it. */
   fromMachine(path: string): string
+  /** Whether a string the machine sent is an absolute path there, which `fromMachine` takes. */
+  absolute(path: string): boolean
   /** Whether a string `toMachine` takes may also be words, so a person's text is left as written. */
   guesses: boolean
   /**
@@ -50,6 +66,7 @@ function sshSpelling(id: string): MachineSpelling {
       return parsed && parsed.id === id ? parsed.path : null
     },
     fromMachine: (path) => machinePath(id, path),
+    absolute: (path) => path.startsWith('/'),
     guesses: false,
     refusal: () => null,
   }
@@ -75,6 +92,7 @@ function wslSpelling(distro: string, driveMountRoot: WslDriveMount): MachineSpel
       return toWslPath(value, mount())
     },
     fromMachine: (path) => wslToWindowsPath(path, { distro, ...mount() }),
+    absolute: (path) => path.startsWith('/'),
     guesses: true,
     refusal: (folder) => {
       const share = distroOfUncPath(folder)
@@ -90,6 +108,21 @@ function wslSpelling(distro: string, driveMountRoot: WslDriveMount): MachineSpel
   }
 }
 
+/** A paired desktop's spelling, for the panes beside its chats. */
+function pairedSpelling(pairing: string): MachineSpelling {
+  return {
+    route: formatEnvironmentRoute({ kind: 'tailnet', connection: pairing }),
+    toMachine: (value) => {
+      const parsed = parsePairedPath(value)
+      return parsed && parsed.pairing === pairing ? parsed.path : null
+    },
+    fromMachine: (path) => pairedPath(pairing, path),
+    absolute: isDesktopAbsolutePath,
+    guesses: false,
+    refusal: () => null,
+  }
+}
+
 /** The spelling of the machine a route names, or null for a route whose paths are this computer's (or another desktop's). */
 export function machineSpellingOf(
   route: string,
@@ -102,13 +135,30 @@ export function machineSpellingOf(
 }
 
 /**
+ * The spelling the panes beside a chat (Files, Git, the editor) ask the
+ * chat's machine by: a paired desktop's as well as the machines
+ * `machineSpellingOf` spells. A chat's own traffic is never respelled for a
+ * paired desktop; only what its panes ask of its server is.
+ */
+export function paneSpellingOf(route: string, driveMountRoot: WslDriveMount = () => undefined): MachineSpelling | null {
+  const parsed = parseEnvironmentRoute(route)
+  if (parsed?.kind === 'tailnet') return pairedSpelling(parsed.connection)
+  return machineSpellingOf(route, driveMountRoot)
+}
+
+/**
  * The route of the machine a path as this computer spells it is on, by the
  * path alone: an SSH machine's `ssh://<id>/…`, a WSL distribution's share
- * (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`). Null for anything
+ * (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`), a paired desktop's
+ * `paired://<pairing>/…`. Null for anything
  * else, a Windows drive included: its files are this computer's to read.
- * Undefined for an `ssh://` path that names no machine.
+ * Undefined for an `ssh://` or `paired://` path that names no machine.
  */
 export function machineRouteOfPath(path: string): string | null | undefined {
+  if (isPairedPath(path)) {
+    const parsed = parsePairedPath(path)
+    return parsed ? formatEnvironmentRoute({ kind: 'tailnet', connection: parsed.pairing }) : undefined
+  }
   if (isMachinePath(path)) {
     const parsed = parseMachinePath(path)
     return parsed ? `ssh:${parsed.id}` : undefined

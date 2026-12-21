@@ -14,7 +14,7 @@ import {
   type FolderOpenTargetId,
 } from '../../shared/folder-open-targets'
 import { errorMessage } from '../../shared/errors'
-import { isMachinePath, parseMachinePath } from '../../shared/machine-paths'
+import { isMachinePath, isPairedPath, parseMachinePath } from '../../shared/machine-paths'
 import { copy } from '../../shared/copy'
 
 /**
@@ -387,6 +387,15 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
     if (!folderPath.trim()) {
       return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.noFolderWasGivenTo }
     }
+    // A folder on a paired desktop is that desktop's: nothing installed here
+    // reaches it, so it is opened there.
+    if (isPairedPath(folderPath))
+      return {
+        ok: false,
+        target,
+        reason: 'path_unavailable',
+        message: copy.main.ipc.folderOpenIpc.thatFolderIsOnAnother,
+      }
     // A folder on an SSH machine is not on this disk, and never reaches it:
     // the editor, installed here, opens it over SSH from its Remote - SSH link.
     if (isMachinePath(folderPath)) return openOverSsh(target, folderPath, deps)

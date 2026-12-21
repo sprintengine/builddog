@@ -4,12 +4,23 @@ import { beforeEach, expect, test, vi } from 'vitest'
 // path names, and, for a folder on this computer's drives, the WSL
 // distribution one of whose listed chats runs there.
 
-const followed = vi.hoisted(() => ({ sources: [] as unknown[] }))
-vi.mock('./environmentChats', () => ({ followedEnvironmentChats: () => followed.sources }))
+const followed = vi.hoisted(() => ({ sources: [] as unknown[], targets: [] as Array<{ route: string; name: string }> }))
+const asked = vi.hoisted(() => ({ client: null as unknown, targets: [] as Array<{ route: string; name: string }> }))
+vi.mock('./environmentChats', () => ({
+  followedEnvironmentChats: () => followed.sources,
+  followedEnvironmentTargets: () => followed.targets,
+}))
 vi.mock('./windowStudioClient', () => ({ windowStudioClient: vi.fn() }))
-vi.mock('./environmentStudio', () => ({ withEnvironmentStudio: vi.fn() }))
+vi.mock('./environmentStudio', () => ({
+  withEnvironmentStudio: vi.fn(async (target: { route: string; name: string }, work: (client: unknown) => unknown) => {
+    asked.targets.push(target)
+    return work(asked.client)
+  }),
+  pairedConnectionOf: (route: string | null) => (route?.startsWith('tailnet:') ? route.slice('tailnet:'.length) : null),
+  environmentStudioOutdated: (name: string) => `Update BuildDog on ${name}.`,
+}))
 
-import { distributionOfDrivePath, machineOfAsk } from './paneStudio'
+import { askStudioOfPaths, distributionOfDrivePath, machineOfAsk } from './paneStudio'
 
 function distribution(route: string, folders: Array<string | null>, driveMountRoot?: string) {
   return {
@@ -23,6 +34,55 @@ function distribution(route: string, folders: Array<string | null>, driveMountRo
 
 beforeEach(() => {
   followed.sources = []
+  followed.targets = []
+  asked.client = null
+  asked.targets = []
+})
+
+function pairedClient(owner: boolean, answer: unknown) {
+  const request = vi.fn(async () => answer)
+  return {
+    request,
+    supports: () => true,
+    grant: {
+      owner,
+      scopes: owner ? ['files:read', 'files:write', 'workspaces:read'] : ['conversation:read', 'workspaces:read'],
+    },
+    welcome: { environment: {} },
+  }
+}
+
+test("a paired desktop's folder is asked of that desktop's server, as it spells its paths", async () => {
+  followed.targets = [{ route: 'tailnet:tnc_abc', name: 'mac-mini' }]
+  expect(machineOfAsk({ path: 'paired://tnc_abc/Users/dev/repo' })).toEqual({ machine: 'tailnet:tnc_abc' })
+  expect(machineOfAsk({ path: 'paired://tnc_abc/Users/dev/repo', toFolder: '/Users/dev/here' })).toEqual({
+    mixed: true,
+  })
+  const client = pairedClient(true, { entries: [{ name: 'a.ts', isDir: false }] })
+  asked.client = client
+  await askStudioOfPaths('files.listDirectory', { path: 'paired://tnc_abc/Users/dev/repo' }, 'file-system', 'unserved')
+  expect(asked.targets).toEqual([{ route: 'tailnet:tnc_abc', name: 'mac-mini' }])
+  expect(client.request).toHaveBeenCalledWith('files.listDirectory', { path: '/Users/dev/repo' })
+  // A Windows desktop's answer comes back spelled for this computer.
+  asked.client = pairedClient(true, { repoRoot: 'C:\\code\\repo' })
+  expect(
+    await askStudioOfPaths(
+      'files.repoRoot',
+      { folderPath: 'paired://tnc_abc/C:/code/repo' },
+      'files-mention',
+      'unserved',
+    ),
+  ).toEqual({ repoRoot: 'paired://tnc_abc/C:/code/repo' })
+})
+
+test('a pairing that does not reach the desktop’s files is told so in words, and nothing is asked', async () => {
+  followed.targets = [{ route: 'tailnet:tnc_abc', name: 'mac-mini' }]
+  const client = pairedClient(false, {})
+  asked.client = client
+  await expect(
+    askStudioOfPaths('files.readText', { path: 'paired://tnc_abc/Users/dev/a.ts' }, 'file-system', 'unserved'),
+  ).rejects.toThrow(/mac-mini/)
+  expect(client.request).not.toHaveBeenCalled()
 })
 
 test("an SSH machine's folder and a WSL share are asked of their machine by their spelling", () => {

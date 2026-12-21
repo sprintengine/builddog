@@ -4628,6 +4628,7 @@ export const en = {
         isOpenedThroughItsCommand: (app: unknown) =>
           `${app} is opened through its command-line shim here, which cannot be given a folder path containing & | < > ^ % ! or ". Open the folder from ${app} instead.`,
         thatSSHMachineIsNot: 'That SSH machine is not saved on this computer.',
+        thatFolderIsOnAnother: 'That folder is on another computer. Open it from BuildDog there.',
         cannotOpenAFolderOn: (app: unknown) => `${app} cannot open a folder on an SSH machine.`,
         exitedWithCode: (command: unknown, code: unknown) => `${command} exited with code ${code}.`,
         theFileManager: 'the file manager',
@@ -14275,6 +14276,9 @@ export const en = {
       thatNamesFilesOnTwo:
         'That names files on two machines, or a machine path BuildDog cannot read: BuildDog asks one machine at a time.',
       theSSHMachine: 'The SSH machine',
+      thePairedComputer: 'The paired computer',
+      thisPairingDoesNotReach: (name: unknown) =>
+        `This computer's pairing with ${name} does not reach its files. On ${name}, give this computer “Operate this machine” to open them here.`,
     },
     // src/renderer/src/studio/tailnet.ts
     tailnet: {
@@ -15529,7 +15533,7 @@ export const en = {
       // src/server/rpc/studio-file-system.ts
       studioFileSystem: {
         thisBuildDogDoesNotServe: 'This BuildDog does not serve files.watchPath.',
-        thatPathIsOnAn: 'That path is on an SSH machine: its own BuildDog answers for it.',
+        thatPathIsOnAn: 'That path is on another machine: its own BuildDog answers for it.',
         aWorkspacesOwnFolderIs: 'A workspace’s own folder is not renamed, moved or removed from here.',
         thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatPathIsNotIn: 'That path is not in a folder BuildDog knows.',

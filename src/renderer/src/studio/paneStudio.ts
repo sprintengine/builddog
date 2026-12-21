@@ -7,9 +7,15 @@ import type {
 } from '../../../../packages/studio-protocol/src/public'
 import { comparablePath } from '../../../shared/host-paths'
 import { machinePanePathsIn, machinePanePathsOut } from '../../../shared/machine-path-edge'
-import { machineRouteOfPath, machineSpellingOf } from '../../../shared/machine-spelling'
-import { followedEnvironmentChats } from './environmentChats'
-import { withEnvironmentStudio } from './environmentStudio'
+import { studioGrantAllows } from '../../../../packages/studio-protocol/src/methods'
+import { machineRouteOfPath, machineSpellingOf, paneSpellingOf } from '../../../shared/machine-spelling'
+import { followedEnvironmentChats, followedEnvironmentTargets } from './environmentChats'
+import {
+  environmentStudioOutdated,
+  pairedConnectionOf,
+  withEnvironmentStudio,
+  type EnvironmentTarget,
+} from './environmentStudio'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
@@ -20,7 +26,11 @@ import { copy } from '../../../shared/copy'
 // spelled by its share (`\\wsl.localhost\<distro>\…`), is asked of that
 // machine's own Studio, on this window's client of it (`environmentStudio.ts`,
 // the one the chat view uses), with the same `files.*` and `git.*` methods and
-// the window's own grant there. Its paths are respelled at that edge
+// the window's own grant there. A folder on a paired desktop, spelled
+// `paired://<pairing>/…` here, is asked of that desktop's server the same
+// way, over the connection that its chats already use, under the pairing's
+// own grant: only a pairing that reaches the desktop's terminals reaches its
+// files and git. Its paths are respelled at that edge
 // (`machine-path-edge.ts`). Nothing here tells the methods apart: each is
 // asked where its folders are.
 //
@@ -117,6 +127,23 @@ function whereOf({ routes, local }: Named): Where {
   return { machine: route }
 }
 
+const paired = (route: string): boolean => pairedConnectionOf(route) !== null
+
+/** The machine a route reaches, named as the window names it. */
+export function machineTargetOf(route: string): EnvironmentTarget {
+  if (route.startsWith('ssh:')) return { route, name: copy.studio.paneStudio.theSSHMachine }
+  if (route.startsWith('wsl:')) return { route, name: `WSL: ${route.slice('wsl:'.length)}` }
+  const followed = followedEnvironmentTargets().find((target) => target.route === route)
+  return { route, name: followed?.name ?? copy.studio.paneStudio.thePairedComputer }
+}
+
+/** Why a machine's server does not serve what a pane asks: it is older than this app. */
+function outdatedWords(target: EnvironmentTarget): string {
+  if (target.route.startsWith('ssh:')) return copy.studio.paneStudio.theBuildDogServerOnThat
+  if (target.route.startsWith('wsl:')) return copy.studio.paneStudio.theBuildDogServerInThat
+  return environmentStudioOutdated(target.name)
+}
+
 /** The machine an ask's folders are on, from the members that name one; this computer's for none. */
 export function machineOfAsk(params: unknown): Where {
   return whereOf(namedIn(params))
@@ -164,16 +191,14 @@ async function askStudioWhere<M extends StudioMethod>(
     if (!client.supports(capability)) throw new Error(unserved)
     return client.request(method, params)
   }
-  const route = where.machine
-  const ssh = route.startsWith('ssh:')
+  const target = machineTargetOf(where.machine)
   return withEnvironmentStudio(
-    { route, name: ssh ? copy.studio.paneStudio.theSSHMachine : `WSL: ${route.slice('wsl:'.length)}` },
+    target,
     async (client: StudioClient) => {
-      if (!client.supports(capability))
-        throw new Error(
-          ssh ? copy.studio.paneStudio.theBuildDogServerOnThat : copy.studio.paneStudio.theBuildDogServerInThat,
-        )
-      const spelling = machineSpellingOf(route, () => client.welcome.environment.driveMountRoot)
+      if (!client.supports(capability)) throw new Error(outdatedWords(target))
+      if (paired(target.route) && !studioGrantAllows(client.grant, method))
+        throw new Error(copy.studio.paneStudio.thisPairingDoesNotReach(target.name))
+      const spelling = paneSpellingOf(target.route, () => client.welcome.environment.driveMountRoot)
       if (!spelling) throw new Error(MIXED_MACHINES)
       const answer = await (client.request as (method: string, params: unknown) => Promise<unknown>)(
         method,

@@ -416,24 +416,25 @@ test('an owner hears what changes in a folder it watches', async () => {
   assert.equal(failed.t === 'subFailed', true)
 })
 
-test('an owner’s path on an SSH machine is refused in words, never read on this disk', async () => {
+test('an owner’s path on an SSH machine or a paired desktop is refused in words, never read on this disk', async () => {
   const { started, workspace } = await serve()
   const owner = await client(started.path, OWNER_TOKEN)
   // That machine's own Studio answers for it: the window asks it there. The
   // same plain path here (this workspace) is never what answers.
+  for (const app of [`ssh://build-box${workspace}`, `paired://tnc_abc${workspace}`])
+    for (const [method, params] of [
+      ['files.listDirectory', { path: app }],
+      ['files.readText', { path: `${app}/a.txt` }],
+      ['files.stat', { path: app }],
+      ['files.search', { rootPath: app, query: 'a' }],
+      ['files.repoRoot', { folderPath: app }],
+      ['files.createFile', { commandId: cid(), parentPath: app, name: 'x' }],
+    ] as const) {
+      const frame = await owner.request(method, params)
+      assert.deepEqual([method, codeOf(frame)], [method, 'unavailable'])
+      assert.match(frame.t === 'res' && !frame.ok ? (frame.error?.message ?? '') : '', /another machine/)
+    }
   const app = `ssh://build-box${workspace}`
-  for (const [method, params] of [
-    ['files.listDirectory', { path: app }],
-    ['files.readText', { path: `${app}/a.txt` }],
-    ['files.stat', { path: app }],
-    ['files.search', { rootPath: app, query: 'a' }],
-    ['files.repoRoot', { folderPath: app }],
-    ['files.createFile', { commandId: cid(), parentPath: app, name: 'x' }],
-  ] as const) {
-    const frame = await owner.request(method, params)
-    assert.deepEqual([method, codeOf(frame)], [method, 'unavailable'])
-    assert.match(frame.t === 'res' && !frame.ok ? (frame.error?.message ?? '') : '', /SSH machine/)
-  }
   assert.deepEqual(resultOf(await owner.request('files.exists', { path: app })), { exists: false })
   const watched = await owner.subscribe('files.watchPath', { path: app })
   const failed = await owner.line.next((frame) => frame.t === 'subFailed' && frame.sub === watched)
