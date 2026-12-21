@@ -7,6 +7,8 @@
 // Pure and shared: no fs, no electron.
 
 import type { SavedSshEnvironment } from './ssh-environments'
+import type { ChatLayoutRow } from './workspace'
+import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-layout'
 import { copy } from './copy'
 
 /** The machine a container runs on: this computer, or one of its saved SSH machines by id. */
@@ -364,6 +366,8 @@ export type ChatContainerChat = {
   permissionMode?: string
   effort?: string
   mode?: 'plan' | 'ask'
+  /** The layout the chat opens with (`Workspace.openLayout`), which the container's chat keeps and lists. */
+  openLayout?: ChatLayoutRow
 }
 
 /**
@@ -443,6 +447,12 @@ export function parseChatContainerRequest(
   if (asked.mode !== undefined) {
     if (asked.mode !== 'plan' && asked.mode !== 'ask') return { ok: false, reason: 'mode' }
     chat.mode = asked.mode
+  }
+  if (asked.openLayout !== undefined) {
+    const layout = parseStudioChatLayout(asked.openLayout)
+    // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+    if (!layout) return { ok: false, reason: 'openLayout' }
+    chat.openLayout = layout
   }
   return { ok: true, request: { place, repository: repository === null ? null : repository.trim(), chat, commandId } }
 }

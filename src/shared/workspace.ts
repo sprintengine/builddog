@@ -807,6 +807,14 @@ export type Workspace = {
   // the one before it is still working. Absent on every chat a person or an
   // agent started, which is the unmarked default.
   scheduledAgentId?: string | null
+  // The layout that the chat was started to open with (a layout template's
+  // layout, shared/workspace's `ChatLayoutRow`): a scheduled run's, or a new
+  // chat's that another desktop asked this machine for. A window that makes a
+  // view of the chat that has not been laid out yet lays it out on this
+  // before the view is first drawn, on this desktop and on any desktop that
+  // opens the chat from this machine's list. Set once, when the chat is made.
+  // Absent on every other chat, which opens on its conversation alone.
+  openLayout?: ChatLayoutRow | null
   templateId: string
   // How a window arranges the chat (its layout, pane tabs, open files, module
   // state) is not the record's: it is a view of the chat at its address

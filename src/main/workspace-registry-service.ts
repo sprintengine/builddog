@@ -59,6 +59,7 @@ import {
 import type {
   AgentId,
   AgentState,
+  ChatLayoutRow,
   Workspace,
   WorkspaceId,
   WorkspaceMode,
@@ -122,6 +123,8 @@ export type WorkspaceCreateRequest = {
   titleOpen?: boolean
   /** The scheduled agent whose run this chat is; see `Workspace.scheduledAgentId`. */
   scheduledAgentId?: string
+  /** The layout the chat opens with; see `Workspace.openLayout`. */
+  openLayout?: ChatLayoutRow
   /**
    * Join the window without becoming its active workspace (the
    * `workspace.created` event's `activate: false`), for a chat started on
@@ -451,6 +454,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       ...(hostId ? { hostId } : {}),
       ...(input.worktree ? { worktree: input.worktree } : {}),
       ...(input.scheduledAgentId?.trim() ? { scheduledAgentId: input.scheduledAgentId.trim() } : {}),
+      ...(input.openLayout ? { openLayout: input.openLayout } : {}),
       templateId: template.id,
       agents: rekeyTemplateAgents(input.agents, instantiated.agentIds),
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
@@ -468,7 +472,14 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     }
     return {
       workspace: toWorkspaceRegistryRecord(workspace, file.revision + 1, stampsForCreate(createdAt)),
-      view: viewOfRecord(workspace, { layoutModel: instantiated.layout }, createdAt, options.addressing),
+      // A chat made to open on a layout gets a view that is not laid out yet
+      // (stamp 0), so the window that holds it lays it out before drawing it.
+      view: viewOfRecord(
+        workspace,
+        { layoutModel: instantiated.layout },
+        input.openLayout ? 0 : createdAt,
+        options.addressing,
+      ),
       windowId,
       folderPath,
     }

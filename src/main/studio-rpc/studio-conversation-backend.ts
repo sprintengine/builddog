@@ -374,6 +374,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
         ...(request.permissionPreset && request.permissionMode ? { permissionMode: request.permissionMode } : {}),
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
+        ...(request.openLayout ? { openLayout: request.openLayout } : {}),
         launchCommandId,
       })
       if (!launched.ok) {

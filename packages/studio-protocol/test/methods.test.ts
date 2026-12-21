@@ -257,6 +257,25 @@ test('a create carries the mode every turn of the chat runs in; "default" is the
   })
 })
 
+test('a create carries the layout the chat opens with, read as a chat layout', () => {
+  const create = (params: Record<string, unknown>) =>
+    parseStudioMethodParams('conversation.create', { commandId: 'c-1', ...params })
+  const openLayout = {
+    type: 'row',
+    children: [
+      { type: 'tabset', weight: 20, dock: 'left', tools: ['files'] },
+      { type: 'tabset', weight: 80, chats: true, tools: [] },
+    ],
+  }
+  assert.deepEqual(create({ workspaceId: 'ws-1', newChat: true, openLayout }), {
+    ok: true,
+    params: { workspaceId: 'ws-1', newChat: true, openLayout, commandId: 'c-1' },
+  })
+  // A layout with no strip for the chat is not one.
+  const refused = create({ workspaceId: 'ws-1', newChat: true, openLayout: { type: 'row', children: [] } })
+  assert.match(refused.ok ? '' : refused.message, /openLayout/)
+})
+
 test('a create names a folder on that machine in place of a workspace, as a new chat there', () => {
   const create = (params: Record<string, unknown>) =>
     parseStudioMethodParams('conversation.create', { commandId: 'c-1', ...params })
