@@ -537,7 +537,8 @@ keep them the same, and a phone shows the name that its desktop sends): the iden
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
 `src/main/automation/tailnet/tailnet-conversation-machine.ts`. The sync between the owner's desktops, which keeps
 when each mark changed and trades it (`machineMarks.list`, `machineMarks.offer` under `machine-marks-sync` in
-`packages/studio-protocol/src/agent-settings.ts`): `src/server/machine/machine-mark-sync.ts`. The phone takes its
+`packages/studio-protocol/src/agent-settings.ts`): `src/server/machine/machine-mark-sync.ts`, the first kind of record
+on the engine in `src/server/settings-sync/synced-records.ts`. The phone takes its
 desktop's name in `withDesktopName` (`mobile/src/api/tailnetTransport.ts`) and sends a rename with `renameDesktop`
 (`mobile/src/api/desktopReads.ts`). Doc: `docs/compatibility.md`. Tests:
 `src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
@@ -916,7 +917,7 @@ editor window and a pane's pop-out). The tab names itself in a type of the drag,
 
 **Layout templates** (a chat's layout saved so that a new chat, or an open one, can take it): View ▸ Layout ▸ Save
 Layout as Template… in the app menu (`src/main/app-menu.ts`), and the `layout.template.save` command, ask for a name
-and save the layout in the `layoutTemplates` setting. View ▸ Layout also lists the templates, and picking one applies
+and save the layout as a template. View ▸ Layout also lists the templates, and picking one applies
 it to the chat in front (`applyLayoutTemplateToChat` in `layoutTemplateActions.ts`). The window in front tells the
 menu its templates and whether a chat is in front (`app-menu:set-layout`, from `WorkspaceManager.tsx`), so the menu is
 built again when they change and its items are off with no chat in front. The command palette has a row for each
@@ -939,8 +940,15 @@ terminal) and the reading and writing of a layout are in
 `src/renderer/src/components/workspace/pane/layoutTemplates.ts`. The store's side, which opens a fresh tool of each
 kind through `openPaneTab` and writes the layout, is
 `src/renderer/src/components/workspace/pane/layoutTemplateActions.ts`. The layout's form as it travels between
-machines, and its reader, are `parseStudioChatLayout` in `packages/studio-protocol/src/chat-layout.ts`, which the
-setting's normaliser (`normalizeLayoutTemplates` in `src/renderer/src/store/slices/settingsSlice.ts`) also uses. New
+machines, and its reader, are `parseStudioChatLayout` in `packages/studio-protocol/src/chat-layout.ts`. Saved
+templates are kept in the desktop's launch settings as `layoutTemplates`, by id (`src/shared/layout-templates.ts`), so
+every window and the web client read the same ones, in order of their names (`normalizeLayoutTemplates` in
+`src/renderer/src/store/slices/settingsSlice.ts`). The owner's desktops keep them the same: each keeps when each
+template last changed, a delete included, and trades them on `layoutTemplates.list` and `layoutTemplates.offer` under
+`layout-templates-sync`, where the later change wins (`src/server/settings-sync/layout-template-sync.ts`, on the engine
+in `src/server/settings-sync/synced-records.ts` that the machine names use too). Templates that a window kept in its
+own settings before then move to the desktop once (`src/renderer/src/store/layoutTemplateMove.ts`). Which template a
+device last picked, and the layout that a schedule keeps, stay that device's and that schedule's own. New
 chat's door picks one from its "+" menu (`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`),
 where "+" ▸ Layout slides to a page of the templates
 (`src/renderer/src/components/workspace/agentComposer/LayoutTemplatePicker.tsx`). New chat starts on the last pick
@@ -968,7 +976,9 @@ Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/main/automation/tailnet/tailnet-studio-schedules.test.ts`,
 `src/main/scheduled-agents/scheduled-agent-runs.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`, `src/main/app-menu.test.ts` and
-`src/renderer/src/components/palette/layoutTemplateCommands.test.ts`.
+`src/renderer/src/components/palette/layoutTemplateCommands.test.ts`,
+`src/shared/layout-templates.test.ts`, `src/renderer/src/store/layoutTemplateMove.test.ts` and
+`src/server/settings-sync/layout-template-sync.test.ts`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.

@@ -140,21 +140,22 @@ settings is in it, and the type check fails for a field that is not, so a new
 setting cannot be added without deciding where it belongs. The stores beside
 the launch settings that travel are listed there too, member by member.
 
-| Setting                                                                        | Where it belongs                                        |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                                   |
-| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                                   |
-| `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                                   |
-| `cliRuntimes[cli].command`                                                     | The machine's: stays                                    |
-| `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone         |
-| The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                                    |
-| `machineMarks`                                                                 | Traded between the owner's desktops by `machineMarks.*` |
-| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                                    |
-| `mcp`                                                                          | Not decided: stays for now                              |
-| Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                   |
-| Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                   |
-| The usage-limit resume switch                                                  | The person's: travels                                   |
-| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                                   |
+| Setting                                                                        | Where it belongs                                           |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                                      |
+| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                                      |
+| `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                                      |
+| `cliRuntimes[cli].command`                                                     | The machine's: stays                                       |
+| `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone            |
+| The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                                       |
+| `machineMarks`                                                                 | Traded between the owner's desktops by `machineMarks.*`    |
+| `layoutTemplates`                                                              | Traded between the owner's desktops by `layoutTemplates.*` |
+| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                                       |
+| `mcp`                                                                          | Not decided: stays for now                                 |
+| Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                      |
+| Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                      |
+| The usage-limit resume switch                                                  | The person's: travels                                      |
+| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                                      |
 
 How it moves:
 
