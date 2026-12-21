@@ -172,10 +172,11 @@ export function studioAppCommands(input: {
  * Studio's own commands, and its refusal of `/clear`, that give way to the
  * agent's command of the same name (owner, 2026-12-09: a person who types a
  * command wants the agent's own, and the model picker is there for the rest).
- * Only the agent's own (`source: 'cli'`), in a chat whose agent runs its
- * advertised commands as prompt text (`agentCommands`: Claude Code and the
- * ACP agents). A command file or skill the person named `model` never takes
- * it over, and an agent that lists none (Codex) keeps Studio's. Studio's
+ * Only in a chat whose agent runs its advertised commands as prompt text
+ * (`agentCommands`: Claude Code and the ACP agents). Claude Code always has
+ * them, so there they never wait on its list. An ACP agent has the ones that
+ * it lists as its own (`source: 'cli'`), and an agent that lists none (Codex)
+ * keeps Studio's. Studio's
  * `/btw` and `/terminal` answer what a headless CLI cannot, and keep winning.
  */
 export const AGENT_OWNED_COMMANDS: ReadonlySet<string> = new Set(['model', 'effort', 'clear', 'reset', 'new'])
@@ -185,14 +186,19 @@ const bareName = (command: ConversationCommand) => command.name.replace(/^\//u, 
 /**
  * The names of AGENT_OWNED_COMMANDS the agent itself offers, by name or by
  * alias (`/reset` for `/clear`), in a chat whose agent runs its advertised
- * commands (`agentCommands`); none in any other.
+ * commands (`agentCommands`); none in any other. A Claude chat owns them all
+ * without a look at the list: it is empty until Claude Code first answers, and
+ * one learned from a session's init has names alone, with nothing to say which
+ * are built in, so `/model` read from it opened Studio's picker.
  */
 export function agentOwnedCommandNames(
   reported: readonly ConversationCommand[],
   agentCommands: boolean,
+  cli: string | null = null,
 ): ReadonlySet<string> {
   const owned = new Set<string>()
   if (!agentCommands) return owned
+  if (cli === 'claude-code') return AGENT_OWNED_COMMANDS
   for (const command of reported) {
     if (command.source !== 'cli') continue
     const names = [bareName(command), ...(command.aliases ?? []).map((alias) => alias.toLowerCase())]
@@ -209,14 +215,17 @@ export function agentOwnedCommandNames(
 export function mergeConversationCommands(
   app: readonly ConversationCommand[],
   reported: readonly ConversationCommand[],
-  options: { agentCommands?: boolean } = {},
+  options: { agentCommands?: boolean; cli?: string | null } = {},
 ): ConversationCommand[] {
   const seen = new Set<string>()
   const merged: ConversationCommand[] = []
-  const owned = agentOwnedCommandNames(reported, options.agentCommands === true)
+  const owned = agentOwnedCommandNames(reported, options.agentCommands === true, options.cli)
   const yielded = app.filter((command) => !owned.has(bareName(command)))
   // One row per name: where the agent owns the name, its own row is the one.
-  const ordered = reported.filter((command) => !owned.has(bareName(command)) || command.source === 'cli')
+  const builtIn = new Set(reported.filter((command) => command.source === 'cli').map(bareName))
+  const ordered = reported.filter(
+    (command) => command.source === 'cli' || !owned.has(bareName(command)) || !builtIn.has(bareName(command)),
+  )
   for (const command of [...yielded, ...ordered]) {
     const name = command.name.replace(/^\//u, '').trim()
     const key = name.toLowerCase()
@@ -283,8 +292,8 @@ export function useConversationCommands(
   const loading = Boolean(key && inFlight.has(key) && !catalog?.fetchedAt)
   const reported = catalog?.commands
   const commands = useMemo(
-    () => mergeConversationCommands(appCommands ?? [], reported ?? [], { agentCommands }),
-    [appCommands, reported, agentCommands],
+    () => mergeConversationCommands(appCommands ?? [], reported ?? [], { agentCommands, cli }),
+    [appCommands, reported, agentCommands, cli],
   )
   const latest = useRef({ cli, cwd, discover, source })
   latest.current = { cli, cwd, discover, source }
