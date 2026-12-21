@@ -124,6 +124,7 @@ import { usePaneTabDocking } from './pane/usePaneTabDocking'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
 import { PaneTabWindowMenuItems } from './pane/PaneTabMenuItems'
+import { canPopOutPane } from './pane/popout/panePopOutHost'
 import { usePaneDiffCount } from './pane/paneDiffCount'
 import { useAgentPresentTabIds } from './pane/agentPresence'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
@@ -147,6 +148,24 @@ interface Props {
   // Renders the launch surface inside that tab. `tabId` is the node the spawn
   // retypes in place, so the terminal appears where the surface was.
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
+  /**
+   * Moves this chat into a new window, as the sidebar's Move to New Window
+   * does, by the layer's id. Absent where the sidebar would not offer it:
+   * in a window that is not the main one, and for a layer that has no row.
+   */
+  onMoveToNewWindow?: (layerId: string) => void
+}
+
+/**
+ * Pops a file-editor tab out of the app into the editor window, and closes the
+ * tab here. Dragging the tab out of the window and the tab menu's Pop out both
+ * run it. It moves this one file, and where files open next is Settings' call.
+ */
+function popOutFileTab(workspaceId: string, node: TabNode): void {
+  const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
+  if (!filePath) return
+  void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
+  node.getModel().doAction(Actions.deleteTab(node.getId()))
 }
 
 // Count the live tabs in a model. A workspace whose last tab was closed leaves
@@ -283,6 +302,10 @@ type TabMenuState = {
   remoteExport?: ((action: ChatExportAction) => void) | null
   /** The tool tab this tab shows, for its window entries. */
   paneTabId?: string | null
+  /** An open file, which Pop out moves into the editor window. */
+  canPopOutFile?: boolean
+  /** A chat's tab, which Move to new window takes into a window of its own. */
+  canMoveToNewWindow?: boolean
 }
 
 /**
@@ -504,6 +527,7 @@ function WorkspaceLayoutBody({
   onNewAgentTab,
   onNewChat,
   renderNewAgentPanel,
+  onMoveToNewWindow,
   conversationSessions: conversationSessionsProp = NO_CONVERSATION_SESSIONS,
 }: Props) {
   const conversationSessions = useConversationTabSessions(conversationSessionsProp)
@@ -1369,6 +1393,7 @@ function WorkspaceLayoutBody({
           chatId: remoteChatId,
           chatExport: view?.exportChat ? { empty: view.hasMessages?.() === false } : null,
           remoteExport: view?.exportChat ?? null,
+          canMoveToNewWindow: onMoveToNewWindow !== undefined,
         })
         return
       }
@@ -1390,9 +1415,15 @@ function WorkspaceLayoutBody({
             ? { empty: chatHasMessages(workspaceId, tabAgentId, conversationSessionsRef.current) === false }
             : null,
         paneTabId: paneTabIdOfNode(node),
+        canPopOutFile:
+          node.getComponent() === 'file-editor' &&
+          node.isEnableClose() &&
+          Boolean((node.getConfig() as { filePath?: string } | undefined)?.filePath) &&
+          canPopOutPane(),
+        canMoveToNewWindow: onMoveToNewWindow !== undefined && node.getComponent() === 'agent',
       })
     },
-    [workspaceId],
+    [workspaceId, onMoveToNewWindow],
   )
 
   const setTabHighlightColor = useCallback((node: TabNode, nextColor: HighlightColor | undefined) => {
@@ -1543,12 +1574,7 @@ function WorkspaceLayoutBody({
                 event.screenY < top ||
                 event.screenY > top + window.outerHeight
               if (!outside) return
-              const config = node.getConfig() as { filePath?: string } | undefined
-              const filePath = config?.filePath
-              if (!filePath) return
-              // Moves this file; where files open next is Settings' call.
-              void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
-              node.getModel().doAction(Actions.deleteTab(node.getId()))
+              popOutFileTab(workspaceId, node)
             }
           : undefined
       // A live PTY bolds the tab name, mirroring the sidebar's resident-workspace
@@ -2445,6 +2471,33 @@ function WorkspaceLayoutBody({
                 ) : null
               })()
             : null}
+          {tabMenu.canPopOutFile ? (
+            <>
+              <MenuDivider />
+              <MenuItem
+                onClick={() => {
+                  const { node } = tabMenu
+                  setTabMenu(null)
+                  popOutFileTab(workspaceId, node)
+                }}
+              >
+                {copy.workspace.pane.workspacePane.popOut}
+              </MenuItem>
+            </>
+          ) : null}
+          {tabMenu.canMoveToNewWindow && onMoveToNewWindow ? (
+            <>
+              <MenuDivider />
+              <MenuItem
+                onClick={() => {
+                  setTabMenu(null)
+                  onMoveToNewWindow(workspaceId)
+                }}
+              >
+                {copy.workspace.workspaceLayout.moveToNewWindow}
+              </MenuItem>
+            </>
+          ) : null}
           {tabMenu.isTerminal ? (
             <>
               <MenuDivider />

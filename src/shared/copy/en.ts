@@ -19833,6 +19833,7 @@ export const en = {
       closeOtherTabs: 'Close other tabs',
       replayConversation: 'Replay conversation',
       continueInTerminal: 'Continue in terminal',
+      moveToNewWindow: 'Move to new window',
       color: 'Color',
       runningInAGitWorktree: 'Running in a git worktree',
       worktreeRemovedNNewTerminalsOpen: (cwd: string) =>

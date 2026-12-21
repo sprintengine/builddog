@@ -81,12 +81,16 @@ async function setup() {
   // What the menu asks of this shell: the export's writing, answered as a copy that landed.
   // Everything else the strip asks stays pending.
   const exports: ChatExportInput[] = []
+  const auxWindows: Array<{ kind: string; params: Record<string, string> }> = []
   domWindow.api = new Proxy(
     {
       platform: 'darwin',
       saveChatExport: async (input: ChatExportInput) => {
         exports.push(input)
         return { ok: true, kind: 'copied' }
+      },
+      openAuxWindow: async (input: { kind: string; params: Record<string, string> }) => {
+        auxWindows.push(input)
       },
     },
     {
@@ -156,6 +160,13 @@ async function setup() {
                     component: 'mesh-conversation',
                     config: { connectionId: 'c1', remoteWorkspaceId: 'rw1', remoteAgentId: 'agent-there' },
                   },
+                  {
+                    type: 'tab',
+                    id: 'file-1',
+                    name: 'notes.md',
+                    component: 'file-editor',
+                    config: { filePath: '/Users/dev/acme-app/notes.md' },
+                  },
                 ],
               },
             ],
@@ -221,11 +232,31 @@ async function setup() {
       (row.textContent ?? '').startsWith('Export chat'),
     )
 
+  // The sidebar's Move to New Window, as the window hands it to the strip.
+  const movedToNewWindow: string[] = []
+  const onMoveToNewWindow = (layerId: string) => movedToNewWindow.push(layerId)
+
   act(() => {
-    root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1', conversationSessions: sessions }))
+    root.render(
+      React.createElement(WorkspaceLayout, { workspaceId: 'w1', conversationSessions: sessions, onMoveToNewWindow }),
+    )
   })
   await settle()
-  return { dom, act, root, settle, openMenu, closeMenu, rows, exportRow, exports, useToastStore }
+  return {
+    dom,
+    act,
+    root,
+    container,
+    settle,
+    openMenu,
+    closeMenu,
+    rows,
+    exportRow,
+    exports,
+    auxWindows,
+    movedToNewWindow,
+    useToastStore,
+  }
 }
 
 let strip: Awaited<ReturnType<typeof setup>>
@@ -335,4 +366,49 @@ test('a paired machine’s chat replays and exports from its tab, through its pa
     unregister()
     await closeMenu()
   }
+})
+
+// A tab that can live in a window of its own says so on its menu: a chat
+// moves to a new window as its sidebar row does, and an open file pops out
+// into the editor window, as dragging it out of the window does.
+
+const menuRow = (menu: Element, label: string): HTMLButtonElement | undefined =>
+  [...menu.querySelectorAll<HTMLButtonElement>('[data-menu-item="true"]')].find(
+    (candidate) => candidate.textContent === label,
+  )
+
+test('a chat’s tab, local or followed from a paired machine, moves its chat to a new window', async () => {
+  const { act, settle, openMenu, closeMenu, movedToNewWindow } = strip
+  for (const tabId of ['chat-1', 'mesh-conversation:c1:rw1:agent-there']) {
+    const menu = await openMenu(tabId)
+    const row = menuRow(menu, 'Move to new window')
+    assert.ok(row, `${tabId} offers it`)
+    assert.equal(menuRow(menu, 'Pop out'), undefined)
+    act(() => row.click())
+    await settle()
+    await closeMenu()
+  }
+  assert.deepEqual(movedToNewWindow, ['w1', 'w1'], 'the layer the chat is in moves, as its sidebar row would')
+})
+
+test('a terminal has no window of its own to go to', async () => {
+  const { openMenu, closeMenu } = strip
+  const menu = await openMenu('term-1')
+  assert.equal(menuRow(menu, 'Move to new window'), undefined)
+  assert.equal(menuRow(menu, 'Pop out'), undefined)
+  await closeMenu()
+})
+
+test('an open file pops out into the editor window and leaves the strip', async () => {
+  const { act, settle, container, openMenu, auxWindows } = strip
+  const menu = await openMenu('file-1')
+  assert.equal(menuRow(menu, 'Move to new window'), undefined)
+  const row = menuRow(menu, 'Pop out')
+  assert.ok(row, 'an open file offers Pop out')
+  act(() => row.click())
+  await settle()
+  assert.equal(auxWindows.length, 1)
+  assert.equal(auxWindows[0]!.kind, 'file')
+  assert.equal(auxWindows[0]!.params.filePath, '/Users/dev/acme-app/notes.md')
+  assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-1"]'), null, 'its tab is gone')
 })
