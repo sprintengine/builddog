@@ -47,12 +47,15 @@ function registry(options: { inDatabase?: boolean } = {}) {
     : createInMemoryWorkspaceRegistryStore()
   const workspaceRegistry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store })
   const workspaceSyncService = createWorkspaceSyncService({ registry: workspaceRegistry })
-  const told = { settled: [] as unknown[], runStates: [] as unknown[] }
+  const told = { settled: [] as unknown[], runStates: [] as unknown[], shown: [] as unknown[] }
   const sync = createStudioWorkspaceSync({
     workspaceSyncService,
     workspaceRegistry,
     settledChatsSettings: { set: (settings: unknown) => void told.settled.push(settings) },
-    settlement: { setModuleRunStates: (states: unknown) => void told.runStates.push(states) },
+    settlement: {
+      setModuleRunStates: (states: unknown) => void told.runStates.push(states),
+      setShownElsewhere: (ids: unknown) => void told.shown.push(ids),
+    },
     platform: { paths: { dataDir: () => dataDir } },
   } as never)
   // The registry as a kill -9 would leave it: what was committed, nothing flushed.
@@ -233,6 +236,10 @@ test('a browser’s window-only state is not taken, and every owner’s client s
   assert.deepEqual(told.runStates, [{ a: null }])
   await ask('workspaceSync.setSettledChatsSettings', { commandId: 's-1', settings: { autoSettle: true } }, tab)
   assert.deepEqual(told.settled, [])
+  // The chats on screen come from the desktop that owns this Studio, over its owner connection.
+  assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-1', workspaceIds: ['a'] }, window)).ok, true)
+  assert.deepEqual(told.shown, [['a']])
+  assert.equal((await ask('workspaceSync.setShownChats', { commandId: 'v-2', workspaceIds: 'a' }, window)).ok, false)
 
   // "No project" is any owner's client's, a browser tab and a paired machine's included.
   for (const context of [tab, window, paired]) assert.equal((await ask('projectlessChats.root', {}, context)).ok, true)

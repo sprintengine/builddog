@@ -184,12 +184,19 @@ How it moves:
   so its windows and its shell hear the change as if the person had chosen
   it there.
 - The settled chats travel once the desktop has heard the person's choice.
-  The rest sweep itself still runs only on a desktop.
+  The rest sweep runs where the chat is, on every server that the desktop
+  owns as well as on the desktop. Such a server holds no windows, so the
+  desktop also tells it which of its chats the desktop's windows have in
+  front (`workspaceSync.setShownChats`, from
+  `server/core/shown-chats-push.ts`), on connect and whenever that changes.
+  The sweep there waits until it has heard both, and it never settles a chat
+  that is on screen. Without `gh` on that machine, its merges are not seen,
+  so a chat there settles on its quiet days and not on a merge.
 - The usage-limit switch has one owner, the desktop. A chat's "Always resume
   at reset" is answered by the chat's own server, which turns its own switch
   on. The desktop follows each server's resumes, and when one that it told
   "off" turns its switch on, it turns its own on too. The next push then
   carries that to every server, and Settings shows it.
 
-A known limit: an SSH machine that two desktops reach takes the settings of
-whichever desktop pushed last.
+A known limit: an SSH machine that two desktops reach takes the settings, and
+the list of chats on screen, of whichever desktop sent them last.

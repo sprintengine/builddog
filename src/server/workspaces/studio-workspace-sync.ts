@@ -23,6 +23,7 @@ export type StudioWorkspaceSync = {
   dispatch(command: Record<string, unknown>, windowId: string): Promise<StudioWorkspaceSyncCommandResult>
   setSettledChatsSettings(settings: Record<string, unknown>): void
   setModuleRunStates(states: Record<string, unknown>): void
+  setShownChats(workspaceIds: readonly string[]): void
   backupRead(): Promise<StudioWorkspaceBackupReadResult>
   backupWrite(payload: StudioWorkspaceBackupPayload): Promise<StudioWorkspaceBackupWriteResult>
   projectlessRoot(): Promise<string>
@@ -63,6 +64,7 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
     },
     setSettledChatsSettings: (settings) => core.settledChatsSettings.set(settings),
     setModuleRunStates: (states) => core.settlement.setModuleRunStates(states),
+    setShownChats: (workspaceIds) => core.settlement.setShownElsewhere(workspaceIds),
     backupRead: () => backup.read(),
     backupWrite: (payload) => backup.write(payload),
     projectlessRoot: () => ensureProjectlessChatsRoot(),

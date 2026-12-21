@@ -20,7 +20,8 @@ import { createStudioRpc } from './studio-rpc'
 // person sets on the desktop then reaches the server's own stores, which the
 // server's chats read: auto compact, the branch prefix, and the
 // distribution's own CLI command and environment. A chat's "Always resume at
-// reset" there turns the desktop's switch on.
+// reset" there turns the desktop's switch on. The server's rest sweep is told
+// which of its chats the desktop's windows have in front.
 
 let scratch = ''
 let savedHome: string | undefined
@@ -86,7 +87,17 @@ test('what the person sets on the desktop reaches a server that it owns, and Alw
     },
     'ui',
   )
-  desktop.personSettingsPush.follow('wsl:Ubuntu', owner)
+  // The server's rest sweep is told which of its chats the desktop's windows have in front.
+  const shown: Array<readonly string[]> = []
+  const setShownElsewhere = server.settlement.setShownElsewhere
+  server.settlement.setShownElsewhere = (ids) => {
+    shown.push(ids)
+    setShownElsewhere(ids)
+  }
+  assert.ok(desktop.followOwnedServer)
+  desktop.followOwnedServer('wsl:Ubuntu', owner)
+  await until(() => shown.length > 0, 'the chats on screen on the server')
+  assert.deepEqual(shown, [[]])
 
   await until(() => server.agentLaunchSettings.get().autoCompactChats === true, 'auto compact on the server')
   const settings = server.agentLaunchSettings.get()

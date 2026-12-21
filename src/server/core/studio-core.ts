@@ -13,6 +13,7 @@ import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isWorkspaceTombstoned } from '../../shared/workspace-registry'
+import { canonicalRoute, shownChatIdsByRoute } from '../../shared/workspace-sync'
 import { effectiveAgentLaunchSettings } from '../../shared/launch-settings'
 import {
   gitHostIdForPath,
@@ -181,6 +182,8 @@ import { createSettledChatsSettingsStore } from '../../main/settled-chats-settin
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
 import { createPersonSettingsPush, type PersonSettingsPush } from './person-settings-push'
 import { createPersonSettingsReceiver, type PersonSettingsReceiver } from './person-settings-receiver'
+import { createShownChatsPush, type ShownChatsPush } from './shown-chats-push'
+import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
 import { createStudioAgents, type StudioAgentServices } from './studio-agent-services'
@@ -1525,9 +1528,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
 
   // The rest sweep (studio-settlement.ts): main settles a quiet chat and
   // wakes a resting one that works again, with or without a window open, on
-  // the Settled chats settings each window pushes here. A desktop's only: it
-  // is the desktop's sidebar the rest is for, and a server holds no windows to
-  // know what is on screen.
+  // the Settled chats settings each window pushes here. It runs where the chat
+  // is, so on every server that a desktop owns too. Such a server holds no
+  // windows, so it waits until that desktop has handed it the person's
+  // settings and said which of its chats the desktop's windows have in front
+  // (`shownChatsPush`, below).
   const settledChatsSettings = createSettledChatsSettingsStore({
     resolveUserDataDir: () => platform.paths.dataDir(),
     logDiagnostic: logDiagnostic('workspace'),
@@ -1555,11 +1560,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       workspaceSyncService.updateWorkspaceFields(workspaceId, { lastTurnEndedAt: at }, 'system')
     },
     onResume: (listener) => powerActivity.onResume(listener),
+    shownElsewhere: options.role !== 'desktop',
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Rest sweep', message })
     },
   })
-  if (options.role === 'desktop') settlement.start()
+  settlement.start()
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
@@ -2146,9 +2152,31 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           },
         })
       : null
-  if (personSettingsPush && wslServers)
+  // Which of each owned server's chats this desktop's windows have in front,
+  // for the rest sweep there (shown-chats-push.ts).
+  const shownChatsPush: ShownChatsPush | null =
+    options.role === 'desktop'
+      ? createShownChatsPush({
+          shownFor: (route) => [
+            ...(shownChatIdsByRoute(workspaceRegistry.getState()).get(canonicalRoute(route)) ?? []),
+          ],
+          onChanged: (listener) => workspaceRegistry.subscribe(listener),
+          log: (message) => {
+            void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Rest sweep', message })
+          },
+        })
+      : null
+  /** A server that this desktop owns has connected: it is handed what it needs from the desktop. */
+  const followOwnedServer =
+    personSettingsPush && shownChatsPush
+      ? (route: string, owner: StudioClient) => {
+          personSettingsPush.follow(route, owner)
+          shownChatsPush.follow(route, owner)
+        }
+      : null
+  if (followOwnedServer && wslServers)
     wslServers.onConnected((connection) =>
-      personSettingsPush.follow(formatEnvironmentRoute({ kind: 'wsl', distro: connection.distro }), connection.owner),
+      followOwnedServer(formatEnvironmentRoute({ kind: 'wsl', distro: connection.distro }), connection.owner),
     )
   const personSettings: PersonSettingsReceiver | null =
     options.role === 'desktop'
@@ -2210,6 +2238,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
       () => personSettingsPush?.dispose(),
+      () => shownChatsPush?.dispose(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),
@@ -2385,6 +2414,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
      * (person-settings-push.ts); null on any other server.
      */
     personSettingsPush,
+    followOwnedServer,
     /** Where a desktop's push of the person's settings is taken; null on a desktop. */
     personSettings,
     /** The agent CLIs (detection, installs, the version check) and their setup (studio-agent-services.ts). */

@@ -245,8 +245,12 @@ keeps its own last pick in settings that a phone cannot read, so the phone keeps
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`
-and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
-(`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
+and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`, wired to the core in
+`src/server/core/studio-settlement.ts`. The sweep runs on every server, and a server that a desktop owns hears which of
+its chats the desktop's windows have in front from `src/server/core/shown-chats-push.ts`
+(`workspaceSync.setShownChats`). Wire: `chat-lifecycle` (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests:
+`src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
+`src/server/core/shown-chats-push.test.ts`.
 
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for

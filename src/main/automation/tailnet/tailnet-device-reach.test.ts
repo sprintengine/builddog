@@ -694,6 +694,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'workspaceSync.dispatch',
           'workspaceSync.setSettledChatsSettings',
           'workspaceSync.setModuleRunStates',
+          'workspaceSync.setShownChats',
           'workspaceBackup.read',
           'workspaceBackup.write',
           'projectlessChats.root',

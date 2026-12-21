@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (the rest sweep on the servers a desktop owns)
+
+- `workspaceSync.setShownChats` (`{ commandId, workspaceIds }`, the owner's,
+  under `workspace-sync`) tells a server that a desktop owns which of its
+  chats the desktop's windows have in front. The list replaces the last. The
+  rest sweep runs on such a server once it has heard this list and the
+  person's settings, and it never settles a chat in the list.
+
 ### Added (the person's settings on the servers a desktop owns)
 
 - `personSettings.apply` (`{ commandId, settings: PersonSettings }`, the

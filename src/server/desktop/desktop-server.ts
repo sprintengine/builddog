@@ -414,14 +414,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // The core holds the directory now: say which policy this server runs
   // under, for `policy show`.
   void recordLoadedPolicy(envelope.dataDir)
-  // The person's settings go to each SSH machine and chat container that main
-  // says has connected, on this process's own owner connection to it, as
-  // the core sends them to its WSL distributions (person-settings-push.ts).
-  const personSettingsPush = core.personSettingsPush
-  if (personSettingsPush)
+  // The person's settings, and which of its chats this desktop's windows have
+  // in front, go to each SSH machine and chat container that main says has
+  // connected, on this process's own owner connection to it, as the core sends
+  // them to its WSL distributions (person-settings-push.ts, shown-chats-push.ts).
+  const followOwnedServer = core.followOwnedServer
+  if (followOwnedServer)
     shellEnvironments.onConnected((route) => {
       shellEnvironments.owner(route, { running: true }).then(
-        ({ client }) => personSettingsPush.follow(route, client),
+        ({ client }) => followOwnedServer(route, client),
         (error: unknown) => {
           void writeDiagnosticLog({
             level: 'info',
