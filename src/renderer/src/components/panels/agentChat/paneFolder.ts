@@ -39,9 +39,15 @@ export function listedChatFolderOf(
   // A machine this computer has no spelling for names a path only it can
   // open: read here as it is, it would be a folder of this computer's own
   // that happens to have the same name. Such a chat has no folder here.
+  // A WSL distribution's list comes already spelled for this computer (its
+  // client respells at its edge), so a path that is already this computer's
+  // spelling of one there is kept as it is.
   const spelling = paneSpellingOf(route, driveMountRoot)
-  const spell = (path: string | null | undefined) =>
-    path && spelling?.absolute(path) ? spelling.fromMachine(path) : null
+  const spell = (path: string | null | undefined) => {
+    if (!path || !spelling) return null
+    if (spelling.toMachine(path) !== null) return path
+    return spelling.absolute(path) ? spelling.fromMachine(path) : null
+  }
   const worktree = row.row?.worktree
   const repoRoot = spell(worktree?.projectFolder)
   return JSON.stringify([

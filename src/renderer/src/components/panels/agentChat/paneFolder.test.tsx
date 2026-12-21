@@ -79,6 +79,36 @@ test("a WSL distribution's folder is spelled as this computer reaches it, and an
   expect(JSON.parse(listedChatFolderOf(wsl, 'wsl:Ubuntu', 'other'))).toEqual([false, null, null])
 })
 
+test("a WSL distribution's list, already spelled for this computer by its client, keeps its folders as they are", () => {
+  // Its client respells at its edge: `/home/dev/repo` arrives as the share,
+  // `/mnt/c/code/repo` as the drive it mounts.
+  const listed = {
+    rows: {
+      browse: {
+        workspaces: [
+          {
+            id: 'home',
+            folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+            row: { worktree: { branch: 'b', projectFolder: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' } },
+          },
+          { id: 'drive', folderPath: 'C:\\code\\repo' },
+        ],
+      },
+    },
+  } as never
+  expect(JSON.parse(listedChatFolderOf(listed, 'wsl:Ubuntu', 'home'))).toEqual([
+    true,
+    '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+    { branch: 'b', repoRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' },
+  ])
+  expect(JSON.parse(listedChatFolderOf(listed, 'wsl:Ubuntu', 'drive'))).toEqual([true, 'C:\\code\\repo', null])
+  // A paired desktop's and an SSH machine's lists are their own spelling, and are spelled here.
+  const plain = { rows: { browse: { workspaces: [{ id: 'p', folderPath: 'C:\\code\\repo' }] } } } as never
+  expect(JSON.parse(listedChatFolderOf(plain, 'tailnet:pair-1', 'p'))[1]).toBe('paired://pair-1/C:/code/repo')
+  const ssh = { rows: { browse: { workspaces: [{ id: 'p', folderPath: '/home/dev/repo' }] } } } as never
+  expect(JSON.parse(listedChatFolderOf(ssh, 'ssh:box1', 'p'))[1]).toBe('ssh://box1/home/dev/repo')
+})
+
 test('Files and a pane terminal of a record-less SSH chat work in its folder there', async () => {
   const { useWorkspaceFolderStatus } = await import('../../../hooks/useWorkspaceFolderStatus')
   const key = `${BOX}:ssh-chat`
