@@ -63,13 +63,16 @@ test("a desktop's machines are its WSL distributions by `via` and its SSH machin
   ]);
 });
 
-test("a desktop's chats are read from its WSL distributions, its SSH machines and the containers made by hand there", () => {
-  // A container made by hand on one of the desktop's SSH machines, and one on another desktop's.
+test("a desktop's chats are read from its WSL distributions, its SSH machines and the containers that it made by hand", () => {
+  // Containers that this desktop made, on one of its SSH machines and on a
+  // machine paired over the tailnet, and one that another desktop made on
+  // this desktop's SSH machine: each is the desktop's that made it.
   const onBox = { id: "env-on-box", kind: "container", name: "Box container", addedAt: 1, via: "env-box" };
-  const elsewhere = { id: "env-elsewhere", kind: "container", name: "Other container", addedAt: 1, via: "env-other-box" };
+  const onLinux = { id: "env-on-linux", kind: "container", name: "Linux container", addedAt: 1, via: "env-linux" };
+  const elsewhere = { id: "env-elsewhere", kind: "container", name: "Other container", addedAt: 1, via: "env-box" };
   const withContainers = {
     lists: [
-      { addedBy: "env-desk", at: 1, places: [ubuntu, box, linux, container, onBox] },
+      { addedBy: "env-desk", at: 1, places: [ubuntu, box, linux, container, onBox, onLinux] },
       { addedBy: "env-other", at: 1, places: [otherWsl, otherBox, elsewhere] },
     ],
     records: [],
@@ -77,9 +80,17 @@ test("a desktop's chats are read from its WSL distributions, its SSH machines an
   assert.deepEqual(chatMachinesOf(withContainers, desk), [
     { environmentId: "env-on-box", name: "Box container", kind: "container" },
     { environmentId: "env-container", name: "Container", kind: "container" },
+    { environmentId: "env-on-linux", name: "Linux container", kind: "container" },
     { environmentId: "env-ubuntu", name: "Ubuntu", kind: "wsl" },
     { environmentId: "env-box", name: "build-box", kind: "ssh" },
   ]);
+  assert.deepEqual(
+    chatMachinesOf(withContainers, { ...desk, deviceId: "device-other", environmentId: "env-other" }).map(
+      (machine) => machine.environmentId,
+    ),
+    ["env-other-wsl", "env-elsewhere", "env-other-box"],
+    "the other desktop's container is its own, though it runs on this desktop's SSH machine",
+  );
   // The doors leave the containers out, as the desktop's window does.
   assert.deepEqual(
     doorMachinesOf(withContainers, desk).map((machine) => machine.environmentId),

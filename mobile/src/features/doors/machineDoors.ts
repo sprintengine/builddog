@@ -54,7 +54,7 @@ export type ChatMachine = DoorMachine & { kind: "wsl" | "ssh" | "container" };
 /**
  * The machines of one paired desktop that the shared list names, in the
  * list's order (by name): its WSL distributions, its SSH machines, and the
- * containers made by hand on it or on one of its SSH machines. A chat's own
+ * containers that it made by hand, wherever they run. A chat's own
  * container is never in the list, since the desktop lists its chats itself.
  * None for a pairing that is not the owner's own, or whose desktop has not
  * said its environment id.
@@ -63,12 +63,11 @@ export function chatMachinesOf(shared: SharedPlaces | null, session: MobileSessi
   const desktop = session.environmentId;
   if (!shared || !desktop || session.container || session.machine || session.status === "revoked") return [];
   if (!tailnetDeviceIsOwners(session.tailnetScopes)) return [];
-  const places = sharedPlacesOf(shared);
-  const ssh = new Set(places.filter((place) => place.kind === "ssh" && place.addedBy === desktop).map((place) => place.id));
-  return places.flatMap((place): ChatMachine[] =>
+  // A container is the desktop's that made it and carries a device there,
+  // wherever it runs, as an SSH machine is.
+  return sharedPlacesOf(shared).flatMap((place): ChatMachine[] =>
     (place.kind === "wsl" && place.via === desktop) ||
-    (place.kind === "ssh" && place.addedBy === desktop) ||
-    (place.kind === "container" && (place.via === desktop || ssh.has(place.via)))
+    ((place.kind === "ssh" || place.kind === "container") && place.addedBy === desktop)
       ? [{ environmentId: place.id, name: place.name, kind: place.kind }]
       : [],
   );
