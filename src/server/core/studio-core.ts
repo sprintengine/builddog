@@ -13,6 +13,7 @@ import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isWorkspaceTombstoned } from '../../shared/workspace-registry'
+import { canonicalRoute, shownChatIdsByRoute } from '../../shared/workspace-sync'
 import { effectiveAgentLaunchSettings } from '../../shared/launch-settings'
 import {
   gitHostIdForPath,
@@ -101,6 +102,8 @@ import {
   gitPullRepository,
 } from '../../main/knowledge-repositories'
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
+import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
+import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -176,6 +179,11 @@ import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
+import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
+import { createPersonSettingsPush, type PersonSettingsPush } from './person-settings-push'
+import { createPersonSettingsReceiver, type PersonSettingsReceiver } from './person-settings-receiver'
+import { createShownChatsPush, type ShownChatsPush } from './shown-chats-push'
+import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
 import { createStudioAgents, type StudioAgentServices } from './studio-agent-services'
@@ -196,8 +204,7 @@ import { createAgentSetupImportService, type RecentChatSession } from '../agent-
 import { sessionsMoveFor } from '../agent-setup-import/session-copy'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
-import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import { STUDIO_AGENT_SYNC_SETUP_CAPABILITY, type AgentSetupMode } from '../../../packages/studio-protocol/src/public'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/public'
 
 // The client id that Dog's own model switches are sent under.
 const DOG_CLIENT_ID = 'studio-dog'
@@ -366,6 +373,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // ones its cleanup recognises: read from the record on each use, so a
   // change in Settings ▸ Worktrees names the next one.
   setWorktreeBranchPrefixReader(() => effectiveAgentLaunchSettings(agentLaunchSettings.get()).worktreeBranchPrefix)
+  // What every launch here exports beyond its own environment: on a WSL
+  // distribution's server, what its desktop keeps for it (person-settings.ts).
+  setMachineLaunchEnvReader(() => machineLaunchEnvOf(agentLaunchSettings.get()))
 
   // The machines this computer offers (shared/execution-host.ts): this one,
   // and on Windows each WSL distribution. One registry, installed for the whole
@@ -503,21 +513,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     wslServers.onConnected((connection) =>
       followCliPathsChanged(connection, (distro) => invalidateCliAvailabilityOnHost(wslHostId(distro))),
     )
-    // A distribution's agents are this desktop's to start, so they follow this
-    // desktop's choice of setup: each new connection is told it, and each
-    // connected distribution is told again when it changes.
-    const owners = new Map<string, StudioClient>()
-    const tellSetup = (owner: StudioClient, setup: AgentSetupMode) => {
-      if (!owner.supports(STUDIO_AGENT_SYNC_SETUP_CAPABILITY)) return
-      void owner.request('agentSync.setSetup', { commandId: randomUUID(), setup }).catch(() => undefined)
-    }
-    wslServers.onConnected((connection) => {
-      owners.set(connection.distro, connection.owner)
-      tellSetup(connection.owner, machineAgentSetup())
-    })
-    onMachineAgentSetupNoted((setup) => {
-      for (const owner of owners.values()) tellSetup(owner, setup)
-    })
   }
   const environmentClients = combineEnvironmentClients(
     wslServers
@@ -1533,9 +1528,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
 
   // The rest sweep (studio-settlement.ts): main settles a quiet chat and
   // wakes a resting one that works again, with or without a window open, on
-  // the Settled chats settings each window pushes here. A desktop's only: it
-  // is the desktop's sidebar the rest is for, and a server holds no windows to
-  // know what is on screen.
+  // the Settled chats settings each window pushes here. It runs where the chat
+  // is, so on every server that a desktop owns too. Such a server holds no
+  // windows, so it waits until that desktop has handed it the person's
+  // settings and said which of its chats the desktop's windows have in front
+  // (`shownChatsPush`, below).
   const settledChatsSettings = createSettledChatsSettingsStore({
     resolveUserDataDir: () => platform.paths.dataDir(),
     logDiagnostic: logDiagnostic('workspace'),
@@ -1563,11 +1560,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       workspaceSyncService.updateWorkspaceFields(workspaceId, { lastTurnEndedAt: at }, 'system')
     },
     onResume: (listener) => powerActivity.onResume(listener),
+    shownElsewhere: options.role !== 'desktop',
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Rest sweep', message })
     },
   })
-  if (options.role === 'desktop') settlement.start()
+  settlement.start()
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
@@ -1747,7 +1745,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },
   })
-  void usageLimitResumes.start()
+  // Read once: the person's settings wait on it, in either direction (below).
+  const usageLimitResumesRead = usageLimitResumes.start()
+  void usageLimitResumesRead
 
   // A sub-agent that the app runs and that Studio resumes goes on as a new
   // round of its task, as `subagent.resume` sends one: its end is cleared, and
@@ -2111,6 +2111,86 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
+  // The person's settings (shared/person-settings.ts). A desktop hands them to
+  // each server that it owns, when it connects and on every change: its WSL
+  // distributions here, its SSH machines and chat containers from the
+  // desktop's server process, which holds those connections
+  // (`personSettingsPush.follow`). Any other server takes them as its own.
+  const personSettingsPush: PersonSettingsPush | null =
+    options.role === 'desktop'
+      ? createPersonSettingsPush({
+          settingsFor: (route) =>
+            personSettingsFor(
+              {
+                launch: agentLaunchSettings.get(),
+                textGeneration: textGenerationSettings.get(),
+                settledChats: settledChatsSettings.known() ? settledChatsSettings.get() : null,
+                usageLimitAutoResume: usageLimitResumes.state().autoResume,
+                agentSetup: machineAgentSetup(),
+              },
+              route,
+            ),
+          onChanged: (listener) => {
+            const stops = [
+              agentLaunchSettings.subscribe(() => listener()),
+              textGenerationSettings.subscribe(listener),
+              settledChatsSettings.subscribe(listener),
+              usageLimitResumes.onChanged(() => listener()),
+              onMachineAgentSetupNoted(() => listener()),
+            ]
+            return () => {
+              for (const stop of stops) stop()
+            }
+          },
+          ready: usageLimitResumesRead,
+          autoResume: {
+            get: () => usageLimitResumes.state().autoResume,
+            turnOn: () => void usageLimitResumes.update({ kind: 'auto', enabled: true }),
+          },
+          log: (message) => {
+            void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Settings on other machines', message })
+          },
+        })
+      : null
+  // Which of each owned server's chats this desktop's windows have in front,
+  // for the rest sweep there (shown-chats-push.ts).
+  const shownChatsPush: ShownChatsPush | null =
+    options.role === 'desktop'
+      ? createShownChatsPush({
+          shownFor: (route) => [
+            ...(shownChatIdsByRoute(workspaceRegistry.getState()).get(canonicalRoute(route)) ?? []),
+          ],
+          onChanged: (listener) => workspaceRegistry.subscribe(listener),
+          log: (message) => {
+            void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Rest sweep', message })
+          },
+        })
+      : null
+  /** A server that this desktop owns has connected: it is handed what it needs from the desktop. */
+  const followOwnedServer =
+    personSettingsPush && shownChatsPush
+      ? (route: string, owner: StudioClient) => {
+          personSettingsPush.follow(route, owner)
+          shownChatsPush.follow(route, owner)
+        }
+      : null
+  if (followOwnedServer && wslServers)
+    wslServers.onConnected((connection) =>
+      followOwnedServer(formatEnvironmentRoute({ kind: 'wsl', distro: connection.distro }), connection.owner),
+    )
+  const personSettings: PersonSettingsReceiver | null =
+    options.role === 'desktop'
+      ? null
+      : createPersonSettingsReceiver({
+          launchSettings: agentLaunchSettings,
+          textGeneration: textGenerationSettings,
+          settledChats: settledChatsSettings,
+          usageLimitResumes: {
+            ready: usageLimitResumesRead,
+            setAuto: (enabled) => void usageLimitResumes.update({ kind: 'auto', enabled }),
+          },
+        })
+
   // Both of Studio's own sends stop before the chats do, listeners first, so
   // none comes due on the way out and starts an agent the quit then has to
   // stop (or, stopped already, would be recorded as sent). The desktop's quit
@@ -2157,6 +2237,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
+      () => personSettingsPush?.dispose(),
+      () => shownChatsPush?.dispose(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),
@@ -2327,6 +2409,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentTerminals,
     /** The model-written chat titles setting, as the windows push it. */
     textGenerationSettings,
+    /**
+     * A desktop's push of the person's settings to the servers that it owns
+     * (person-settings-push.ts); null on any other server.
+     */
+    personSettingsPush,
+    followOwnedServer,
+    /** Where a desktop's push of the person's settings is taken; null on a desktop. */
+    personSettings,
     /** The agent CLIs (detection, installs, the version check) and their setup (studio-agent-services.ts). */
     agents,
     /** The marketplace, the CLI catalogue, the scaffold and the feeds; null where this Studio serves none. */

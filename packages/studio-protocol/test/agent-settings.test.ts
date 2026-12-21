@@ -141,6 +141,7 @@ test('installing keeps the machine, reading what can run is providers:read, and 
     'launchSettings.update',
     'machineMarks.list',
     'machineMarks.offer',
+    'personSettings.apply',
     'textGeneration.chatTitle',
   ])
 })

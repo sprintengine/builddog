@@ -16,7 +16,10 @@ import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 const DAY = 24 * 60 * 60 * 1000
 const BORN = 1_000_000_000_000
 
-function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { known?: boolean } = {}) {
+function harness(
+  records: Array<Partial<WorkspaceRegistryRecord>>,
+  options: { known?: boolean; shownElsewhere?: boolean } = {},
+) {
   let clock = BORN + 4 * DAY
   const pending: Array<() => void> = []
   const store = new Map<string, WorkspaceRegistryRecord>()
@@ -109,6 +112,7 @@ function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { kn
       store.get(workspaceId)!.lastTurnEndedAt = at
     },
     onResume: () => () => undefined,
+    ...(options.shownElsewhere ? { shownElsewhere: true } : {}),
     now: () => clock,
     // Every timer runs on the next `flush`, whatever its delay: the minute's
     // tick is driven by hand below.
@@ -188,6 +192,21 @@ test('the chats on screen in any window are never settled, and one a window leav
   h.state.workspaceWindows = [{ activeChat: null }]
   // Any registry change is what says so.
   h.lifecycle.visit('other', BORN + 4 * DAY, 'ui')
+  await h.flush()
+  assert.equal(typeof h.row('shown').settledAt, 'number')
+})
+
+test('a server that a desktop owns settles nothing until the desktop says what is on screen, and never those', async () => {
+  const h = harness([{ id: 'shown' }, { id: 'other' }], { shownElsewhere: true })
+  h.settlement.start()
+  await h.flush()
+  assert.equal(h.row('other').settledAt ?? null, null, 'no window here, and the desktop has not said')
+  h.settlement.setShownElsewhere(['shown'])
+  await h.flush()
+  assert.equal(h.row('shown').settledAt ?? null, null, 'in front of one of the desktop’s windows')
+  assert.equal(typeof h.row('other').settledAt, 'number', 'the first list is what it waited for')
+  // The desktop's window moves on: the chat that it left is looked at again.
+  h.settlement.setShownElsewhere([])
   await h.flush()
   assert.equal(typeof h.row('shown').settledAt, 'number')
 })

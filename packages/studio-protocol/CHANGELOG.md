@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Added (the rest sweep on the servers a desktop owns)
+
+- `workspaceSync.setShownChats` (`{ commandId, workspaceIds }`, the owner's,
+  under `workspace-sync`) tells a server that a desktop owns which of its
+  chats the desktop's windows have in front. The list replaces the last. The
+  rest sweep runs on such a server once it has heard this list and the
+  person's settings, and it never settles a chat in the list.
+
+### Added (the person's settings on the servers a desktop owns)
+
+- `personSettings.apply` (`{ commandId, settings: PersonSettings }`, the
+  owner's, under `agent-settings` with `settings:write`) is how a desktop's
+  server hands the person's settings to each server that it owns: each WSL
+  distribution, each SSH machine and each chat container. The server takes
+  them as its own. `PersonSettings` carries the launch settings that are the
+  person's (the last CLI, the permission level that a spawn defaults to,
+  overall and for each CLI, the branch prefix, auto compact and dictation),
+  the models added to and hidden from each CLI, model-written titles and the
+  writing style, the Settled chats settings, the usage-limit resume switch,
+  which setup the agents read, and for a WSL distribution its own CLI commands
+  and launch environment. A desktop's own server answers it `unavailable`.
+
 ### Changed (the person settles what agent sync cannot)
 
 - `agentSync.settle` (`{ commandId, item, machineName, keep: 'mine' | 'theirs' }`

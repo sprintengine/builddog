@@ -137,6 +137,17 @@ export function withoutInheritedMultiplexerEnv(env: Record<string, string | unde
   for (const key of ['TMUX', 'TMUX_PANE', 'STY', 'ZELLIJ', 'ZELLIJ_SESSION_NAME', 'ZELLIJ_PANE_ID']) delete env[key]
 }
 
+// The environment that every launch on this machine exports beyond its own:
+// on a WSL distribution's server, the one that its desktop keeps for that
+// distribution in Settings, and handed it (`shared/person-settings.ts`).
+// Nothing elsewhere. Installed by the core, which holds the settings.
+let machineLaunchEnv: () => Readonly<Record<string, string>> = () => ({})
+
+/** Install the reader of this machine's launch environment. */
+export function setMachineLaunchEnvReader(read: () => Readonly<Record<string, string>>): void {
+  machineLaunchEnv = read
+}
+
 export function getTerminalEnv(): Record<string, string> {
   // Without the markers of a Claude Code session the app itself may have been
   // started from: inherited, they make every `claude` this app launches (or a
@@ -165,6 +176,8 @@ export function getTerminalEnv(): Record<string, string> {
     }),
     lastKnownLoginShellEnv(),
   )
+  // What the person set for this machine wins over what the app was started with.
+  Object.assign(userEnv, machineLaunchEnv())
 
   // Surface CLIs installed into the managed npm prefix (e.g. Codex) on PATH so
   // launched agent sessions can find them. The shims themselves stay out of the

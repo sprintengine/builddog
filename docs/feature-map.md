@@ -245,8 +245,12 @@ keeps its own last pick in settings that a phone cannot read, so the phone keeps
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`
-and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
-(`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
+and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`, wired to the core in
+`src/server/core/studio-settlement.ts`. The sweep runs on every server, and a server that a desktop owns hears which of
+its chats the desktop's windows have in front from `src/server/core/shown-chats-push.ts`
+(`workspaceSync.setShownChats`). Wire: `chat-lifecycle` (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests:
+`src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
+`src/server/core/shown-chats-push.test.ts`.
 
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
@@ -558,6 +562,20 @@ Switching back to BuildDog's own setup takes BuildDog's entries out of the globa
 Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.tsx`, and on the phone
 `mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
 `src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
+
+**The person's settings on every machine a desktop owns** (auto compact, the branch prefix, the last CLI, the permission level that each CLI defaults to, dictation,
+the models added to and hidden from each CLI, model-written titles and the writing style, Settled chats and the
+usage-limit resume switch and which setup the agents read, carried to each WSL distribution, SSH machine and chat container; and a WSL distribution's
+own CLI commands and launch environment, to that distribution alone): the list of what travels and what stays, which
+the type check holds every launch setting to, in `src/shared/person-settings.ts`; the desktop's push, on connect and
+on each change, and the usage-limit switch read back from a chat's "Always resume at reset", in
+`src/server/core/person-settings-push.ts`, wired for WSL in `src/server/core/studio-core.ts` and for SSH machines and
+containers in `src/server/desktop/desktop-server.ts`; the server's side in
+`src/server/core/person-settings-receiver.ts`; `personSettings.apply` in
+`packages/studio-protocol/src/agent-settings.ts`; a distribution's environment exported by `getTerminalEnv` in
+`src/main/terminal-launch.ts`. Doc: `docs/launch-settings-ownership.md`. Tests: `src/shared/person-settings.test.ts`,
+`src/server/core/person-settings-push.test.ts`, `src/server/core/person-settings-receiver.test.ts`, and with a
+desktop's core and a server's core over real RPC, `src/server/core/person-settings-e2e.test.ts`.
 
 **The one-time import of the person's existing agent setup** (each runtime's global folder copied into its
 folder in BuildDog's own setup, without logins, history, sessions or caches, and an older chat's session copied the
