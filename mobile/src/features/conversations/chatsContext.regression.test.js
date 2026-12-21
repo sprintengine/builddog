@@ -30,7 +30,13 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
   // `threads`, when given, is what every desktop lists, read afresh each time.
   // `fail`, by desktop, is the error its next list reads throw.
   // `containers`, by desktop, is what its container list answers, or an error it throws.
-  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {} };
+  // `listed`, by desktop or by `<desktop>+<machine>`, is what that list answers in place of `threads`.
+  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {} };
+  // The shared list of places, as the session data provider holds it, and the
+  // calls made to each machine's own rest.
+  const sessionDataContext = { name: "SessionDataContext" };
+  const sessionData = { sharedPlaces: null };
+  const machineLifecycleCalls = [];
   const toasts = [];
   const slots = [];
   const effects = [];
@@ -41,7 +47,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
   const storage = { reads: 0, writes: 0, values: new Map() };
   const react = {
     createContext: () => ({ Provider: "Provider" }),
-    useContext: () => provided,
+    useContext: (context) => (context === sessionDataContext ? sessionData : provided),
     useRef(value) {
       const i = cursor++;
       return (slots[i] ??= { current: value });
@@ -80,6 +86,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
       reads.list++;
       await tick();
       if (desk.fail[deviceId]) throw desk.fail[deviceId];
+      if (desk.listed[deviceId]) return desk.listed[deviceId].map((thread) => ({ ...thread }));
       if (desk.threads) return desk.threads.map((thread) => ({ ...thread }));
       return Array.from({ length: chatsPerDesktop }, (_, i) => ({
         workspaceId: desk.workspaceIds[i % desk.workspaceIds.length],
@@ -122,7 +129,8 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
           };
         if (name.endsWith("/desktopConversations"))
           return {
-            createDesktopConversationsApi: ({ baseUrl }) => conversationsApi(new URL(baseUrl).hostname.split(".")[0]),
+            createDesktopConversationsApi: ({ baseUrl, machine }) =>
+              conversationsApi(`${new URL(baseUrl).hostname.split(".")[0]}${machine ? `+${machine}` : ""}`),
             // Each desktop's change feed, as a listener this case can call.
             watchDesktopChatList: ({ baseUrl }, onChanged) => {
               const watch = { deviceId: new URL(baseUrl).hostname.split(".")[0], onChanged };
@@ -145,6 +153,23 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
           return { ...real, chatOffersNow: offersOf, useChatOffersOf: () => offersOf };
         }
         if (name.endsWith("/tailnetWorkspaces")) return { createTailnetWorkspacesApi: () => workspacesApi };
+        if (name.endsWith("/SessionDataProvider")) return { SessionDataContext: sessionDataContext };
+        // A machine's rest is kept on the machine: its calls are recorded here.
+        if (name.endsWith("/chatLifecycle")) {
+          const real = localRequire("../../api/chatLifecycle.js");
+          return {
+            ...real,
+            createChatLifecycleApi: (target) =>
+              target.machine
+                ? {
+                    visit: async (workspaceId) => {
+                      machineLifecycleCalls.push([target.machine, "visit", workspaceId]);
+                      return { ok: true, data: { workspaceId, lastVisitedAt: Date.now() } };
+                    },
+                  }
+                : real.createChatLifecycleApi(target),
+          };
+        }
         if (name.endsWith("/components/Toast"))
           return {
             useToast: () => ({
@@ -182,7 +207,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
     while (effects.length) effects.shift()();
     return provided;
   };
-  return { render, reads, storage, desk, toasts, watches, value: () => provided };
+  return { render, reads, storage, desk, toasts, watches, sessionData, machineLifecycleCalls, value: () => provided };
 }
 
 /**
@@ -724,4 +749,104 @@ test("a read for a change waits out a read already under way and reads again, wh
   await h.value().pollAfterChange();
   await drain();
   assert.equal(h.reads.list - before, 4, "the read under way, then one more of each desktop");
+});
+
+test("a desktop's machines' chats are listed from each machine under its own id, and one that does not answer drops out alone", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  h.desk.listed["one+env-ubuntu"] = [{ workspaceId: "w", agentId: "wsl-chat", phase: "running", title: "in WSL" }];
+  h.desk.listed["one+env-box"] = [{ workspaceId: "w", agentId: "box-chat", phase: "idle", title: "on the box" }];
+  h.sessionData.sharedPlaces = {
+    lists: [
+      {
+        addedBy: "env-one",
+        at: 1,
+        places: [
+          { id: "env-ubuntu", kind: "wsl", name: "Ubuntu", addedAt: 1, via: "env-one" },
+          { id: "env-box", kind: "ssh", name: "build-box", addedAt: 1, ssh: "build-box" },
+        ],
+      },
+    ],
+    records: [],
+  };
+  const owner = {
+    ...desktop("one"),
+    environmentId: "env-one",
+    tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"],
+    studioCapabilities: ["chat-lifecycle"],
+  };
+  h.render({ sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  const ids = () => JSON.parse(JSON.stringify(h.value().chats.map((row) => [row.deviceId, row.thread.agentId])));
+  assert.deepEqual(ids(), [
+    ["one", "own"],
+    ["one#m:env-ubuntu", "wsl-chat"],
+    ["one#m:env-box", "box-chat"],
+  ]);
+  const wsl = h.value().chats[1];
+  assert.deepEqual([wsl.thread.host.kind, wsl.thread.host.label], ["wsl", "Ubuntu"]);
+  assert.equal(wsl.environmentId, "env-ubuntu", "a link to the chat names the machine");
+  assert.equal(wsl.desktopName, "Desktop one");
+  assert.equal(wsl.settleable, true, "the machine keeps its own chats' rest");
+  assert.equal(h.value().chats[2].thread.host.kind, "server");
+  // The machines are not desktops of their own: New, the empty list and the change feed are the desktop's.
+  assert.equal(h.value().desktops.length, 1);
+  assert.equal(h.value().streamingDesktops, 1);
+  const stop = h.value().followChanges(() => undefined);
+  assert.deepEqual([...h.watches].map((watch) => watch.deviceId), ["one"]);
+  stop();
+  // The machine's projects are read under its chat id.
+  assert.ok(h.value().recentWorkspaces("one#m:env-ubuntu"));
+  // A visit goes to the machine that keeps the chat.
+  h.value().visitChat({ deviceId: "one#m:env-ubuntu", workspaceId: "w" }, "open");
+  await settle(h);
+  assert.deepEqual(h.machineLifecycleCalls, [["env-ubuntu", "visit", "w"]]);
+
+  // The distribution stops answering, or refuses: its chats leave, the rest stay, and nothing is named.
+  for (const code of ["unavailable", "unauthorized"]) {
+    h.desk.fail["one+env-ubuntu"] = Object.assign(new Error("No."), { code });
+    await h.value().refresh();
+    await settle(h);
+    assert.deepEqual(ids(), [
+      ["one", "own"],
+      ["one#m:env-box", "box-chat"],
+    ]);
+    assert.equal(h.value().failures.length, 0);
+    assert.equal(h.value().stale.length, 0);
+  }
+
+  // The desktop itself refuses this phone: it keeps its own chats, each once, beside the way to pair again.
+  h.desk.fail = { one: Object.assign(new Error("No longer paired."), { code: "unauthorized" }) };
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(ids(), [
+    ["one", "own"],
+    ["one#m:env-ubuntu", "wsl-chat"],
+    ["one#m:env-box", "box-chat"],
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.value().stale.map((entry) => entry.deviceId))), ["one"]);
+
+  // A list of places that no longer names the machines lists only the desktop's chats.
+  h.desk.fail = {};
+  h.sessionData.sharedPlaces = { lists: [], records: [] };
+  h.render();
+  await settle(h);
+  assert.deepEqual(ids(), [["one", "own"]]);
+});
+
+test("a machine chat's project and knowledge base are read from its machine, under the chat's id", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  h.sessionData.sharedPlaces = {
+    lists: [{ addedBy: "env-one", at: 1, places: [{ id: "env-ubuntu", kind: "wsl", name: "Ubuntu", addedAt: 1, via: "env-one" }] }],
+    records: [],
+  };
+  const owner = { ...desktop("one"), environmentId: "env-one", tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"] };
+  h.render({ sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  const api = h.value().apiFor("one#m:env-ubuntu");
+  assert.ok(api, "the chat screen gets the machine's workspaces client");
+  assert.notEqual(api, h.value().apiFor("one"), "not the desktop's own");
+  const before = h.reads.workspaces;
+  assert.equal((await api.listWorkspaces()).ok, true);
+  assert.equal(h.reads.workspaces, before + 1);
+  assert.equal(h.value().apiFor("one#m:env-gone"), null, "a machine that the list does not name has none");
 });

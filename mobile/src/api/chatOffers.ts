@@ -173,10 +173,12 @@ export function useChatOffers(
 ): PhoneChatOffers {
   const baseUrl = target?.baseUrl;
   const deviceToken = target?.deviceToken;
-  // A container chat's flags are its container's, from the welcome of the server there.
+  // A container chat's flags are its container's, and a machine chat's its
+  // machine's, from the welcome of the server there.
   const container = target?.container;
+  const machine = target?.machine;
   const studio = (base: string, token: string): DesktopTarget =>
-    studioTargetOf({ baseUrl: base, deviceToken: token, ...(container ? { container } : {}) });
+    studioTargetOf({ baseUrl: base, deviceToken: token, container, machine });
   const welcome = useSyncExternalStore(
     (changed) =>
       baseUrl !== undefined && deviceToken !== undefined
@@ -189,7 +191,7 @@ export function useChatOffers(
     // Only to hear its welcome: a desktop that cannot be reached leaves the flags off.
     desktopStudio(studio(baseUrl, deviceToken)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseUrl, deviceToken, container, welcome]);
+  }, [baseUrl, deviceToken, container, machine, welcome]);
   return override ?? (welcome ? offersOf(welcome) : NOTHING);
 }
 

@@ -258,6 +258,38 @@ export function holdCarriedWhileInFront(appState: AppStateSource, target: Deskto
 }
 
 /**
+ * An API to a carried server whose every call holds the connection for as
+ * long as the call takes, and for a moment after (`holdCarriedForRead`). The
+ * chat list reads a WSL or SSH machine's chats, and settles or visits them,
+ * through such an API, since nothing else holds that connection while it does.
+ * An API to the desktop's own Studio is handed back as it is.
+ */
+export function heldForEachCall<T extends object>(target: DesktopTarget, api: T, lingerMs: number = CARRIED_LINGER_MS): T {
+  if (!carriedEnvironmentOf(target)) return api;
+  const held: Record<string, unknown> = {};
+  for (const [name, member] of Object.entries(api)) {
+    if (typeof member !== "function") {
+      held[name] = member;
+      continue;
+    }
+    held[name] = (...args: unknown[]) => {
+      const release = holdCarriedForRead(target, lingerMs);
+      let answer: unknown;
+      try {
+        answer = (member as (...input: unknown[]) => unknown)(...args);
+      } catch (error) {
+        release();
+        throw error;
+      }
+      if (answer instanceof Promise) return answer.finally(release);
+      release();
+      return answer;
+    };
+  }
+  return held as T;
+}
+
+/**
  * The desktop's Studio client, connecting on the first ask. Shared per desktop
  * and pairing; a connection that fails, or closes for good, is forgotten, so
  * the next ask connects again.

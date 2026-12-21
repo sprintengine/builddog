@@ -3,7 +3,12 @@ import { test } from 'vitest'
 
 import { STUDIO_SESSION_CONTROLS_CAPABILITY } from '../../../packages/studio-protocol/src/public'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
-import { createMachineChatAttention, machineChatPhase, type AttentionClient } from './machine-chat-attention'
+import {
+  createMachineChatAttention,
+  machineChatMovesList,
+  machineChatPhase,
+  type AttentionClient,
+} from './machine-chat-attention'
 
 // The chats on this desktop's own WSL distributions, SSH machines and
 // containers reach the shell's banners, badge and keep-awake on the channel
@@ -113,4 +118,36 @@ test('a push that is not a whole phase is dropped', () => {
     environmentId: 'env',
     title: null,
   })
+})
+
+test("a move that changes a chat's row tells the paired devices that the list moved, and a step within a turn does not", () => {
+  let moved = 0
+  const attention = createMachineChatAttention({ emit: () => undefined, onListMoved: () => (moved += 1) })
+  const wsl = fakeServer('env-wsl')
+  attention.follow('wsl:Ubuntu', wsl.client)
+  const move = (previousPhase: string | null, phase: string, extra: Record<string, unknown> = {}) =>
+    wsl.push({ ...turnEnd, previousPhase, phase, turnEnd: false, event: null, ...extra })
+  move('idle', 'starting')
+  assert.equal(moved, 1, 'a chat that starts working')
+  move('starting', 'thinking')
+  move('thinking', 'tool_use')
+  move('tool_use', 'thinking')
+  assert.equal(moved, 1, 'steps within a turn are all working, and tell nothing')
+  move('thinking', 'awaiting_input')
+  assert.equal(moved, 2, 'a chat that waits on the person')
+  move('awaiting_input', 'thinking')
+  assert.equal(moved, 3, 'and goes back to work')
+  wsl.push(turnEnd)
+  assert.equal(moved, 4, 'a turn that ends')
+  // A push that is not a whole phase tells nothing either.
+  wsl.push({ ...turnEnd, phase: 'sleeping' })
+  assert.equal(moved, 4)
+})
+
+test('a turn that ends or fails moves the list, even where the phase reads the same', () => {
+  const base = { phase: 'idle', previousPhase: 'idle', turnEnd: false, turnFailure: false } as const
+  assert.equal(machineChatMovesList(base), false)
+  assert.equal(machineChatMovesList({ ...base, turnEnd: true }), true)
+  assert.equal(machineChatMovesList({ ...base, turnFailure: true }), true)
+  assert.equal(machineChatMovesList({ ...base, previousPhase: null }), true)
 })

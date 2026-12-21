@@ -381,20 +381,22 @@ export function ConversationScreen({
     recentWorkspaces,
     settleChat,
   } = useChats();
-  // A chat in one of the desktop's chat containers is reached through the
-  // desktop, on a connection of its own that is held only while the chat is
-  // open and the app is in front: opening it starts the container.
+  // A chat in one of the desktop's chat containers, or on one of its WSL
+  // distributions or SSH machines, is reached through the desktop, on a
+  // connection of its own that is held only while the chat is open and the
+  // app is in front: opening a container chat starts its container.
   const session = chatSessionOf(sessions, deviceId);
   const container = session?.container;
+  const machine = session?.machine;
   const baseUrl = session?.baseUrl;
   const deviceToken = session?.deviceToken;
   useEffect(() => {
-    if (!container || !baseUrl || !deviceToken) return;
-    return holdCarriedWhileInFront(AppState, { baseUrl, deviceToken, container });
-  }, [baseUrl, deviceToken, container]);
-  // The phone opens panels from the desktop itself, not from a container,
-  // so a container chat offers none rather than a broken screen.
-  const onOpenPanel = container ? undefined : openPanel;
+    if ((!container && !machine) || !baseUrl || !deviceToken) return;
+    return holdCarriedWhileInFront(AppState, container ? { baseUrl, deviceToken, container } : { baseUrl, deviceToken, machine });
+  }, [baseUrl, deviceToken, container, machine]);
+  // The phone opens panels from the desktop itself, not from a container or
+  // a machine, so such a chat offers none rather than a broken screen.
+  const onOpenPanel = container || machine ? undefined : openPanel;
   const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride);
   // Files of any type, beside photos, where the desktop takes them.
   const filesOffered = chat.offers.attachFiles;

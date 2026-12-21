@@ -51,8 +51,11 @@ import {
   withPendingSnoozes,
   type PendingSnoozes,
 } from "./snoozeLogic";
-import { studioTargetOf } from "../../api/desktopStudio";
-import { containerChatRows, desktopIdOf } from "./containerChats";
+import { heldForEachCall, studioTargetOf } from "../../api/desktopStudio";
+import { SessionDataContext } from "../../navigation/SessionDataProvider";
+import { chatMachinesOf, type ChatMachine } from "../doors/machineDoors";
+import { chatListIdOf, containerChatRows, desktopIdOf } from "./containerChats";
+import { machineChatSessionsOf, machineChatThreads } from "./machineChats";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
@@ -290,22 +293,60 @@ export function ChatsProvider({
     }));
   }, [activeDeviceId, sessions, workspacesApiOverride, offersOf]);
 
-  // Every paired desktop's chats are asked for; what each offers is what its
-  // Studio said in its latest welcome and the grant this pairing holds there,
-  // read when its list comes back.
-  const chatClients = useMemo(
+  // The WSL distributions, SSH machines and containers made by hand of each
+  // of the owner's paired desktops, from the shared list of places
+  // (`chatMachinesOf`). Kept as a key, so that a pass over the places that
+  // found the same machines does not read every chat again.
+  const sharedPlaces = useContext(SessionDataContext)?.sharedPlaces ?? null;
+  const machinesKey = useMemo(
     () =>
-      sessions
-        .filter((session) => session.status !== "revoked")
-        .map((session) => ({
-          session,
-          api: conversationsApiOverride ?? createDesktopConversationsApi(studioTargetOf(session)),
-          // Settle, visit, Mark unread, Snooze and Wake now, on the desktop's
-          // Studio, where the desktop keeps its chats' rest.
-          lifecycle: lifecycleApiOverride ?? createChatLifecycleApi(studioTargetOf(session)),
-        })),
-    [conversationsApiOverride, lifecycleApiOverride, sessions],
+      JSON.stringify(
+        conversationsApiOverride
+          ? []
+          : sessions
+              .filter((session) => session.status !== "revoked")
+              .map((session) => [session.deviceId, chatMachinesOf(sharedPlaces, session)] as const),
+      ),
+    [conversationsApiOverride, sessions, sharedPlaces],
   );
+
+  // Every paired desktop's chats are asked for, and every one of its
+  // machines' chats, each from the machine's own server (machineChats.ts);
+  // what each offers is what its Studio said in its latest welcome and the
+  // grant this pairing holds there, read when its list comes back.
+  const chatClients = useMemo(() => {
+    const desktops = sessions.filter((session) => session.status !== "revoked");
+    const machines = new Map(JSON.parse(machinesKey) as [string, ChatMachine[]][]);
+    return [
+      ...desktops.map((session) => ({
+        session,
+        machine: null,
+        api: conversationsApiOverride ?? createDesktopConversationsApi(studioTargetOf(session)),
+        // Settle, visit, Mark unread, Snooze and Wake now, on the desktop's
+        // Studio, where the desktop keeps its chats' rest.
+        lifecycle: lifecycleApiOverride ?? createChatLifecycleApi(studioTargetOf(session)),
+        workspaces: null,
+      })),
+      // The desktop carries a machine's connection only while something
+      // holds it, so every call to a machine holds it for as long as it takes.
+      ...desktops.flatMap((desktop) =>
+        machineChatSessionsOf(desktop, machines.get(desktop.deviceId) ?? []).map(({ session, machine }) => {
+          const target = studioTargetOf(session);
+          return {
+            session,
+            machine,
+            api: heldForEachCall(target, createDesktopConversationsApi(target)),
+            // A machine's server keeps its own chats' rest.
+            lifecycle: heldForEachCall(target, createChatLifecycleApi(target)),
+            workspaces: canReadWorkspaces(session) ? heldForEachCall(target, createTailnetWorkspacesApi(target)) : null,
+          };
+        }),
+      ),
+    ];
+  }, [conversationsApiOverride, lifecycleApiOverride, machinesKey, sessions]);
+  // The clients of the paired desktops themselves, not of their machines: what
+  // the empty list, its failures and its pushed changes are about.
+  const desktopChatClients = useMemo(() => chatClients.filter((client) => !client.machine), [chatClients]);
   const lifecycleFor = useCallback(
     (deviceId: string): ChatLifecycleApi | null => {
       const client = chatClients.find((entry) => entry.session.deviceId === deviceId);
@@ -315,18 +356,29 @@ export function ChatsProvider({
   );
 
   const desktops = useMemo(() => workspaceClients.map((client) => client.desktop), [workspaceClients]);
+  // A chat on one of a desktop's machines reads its project, and its knowledge
+  // base, from the machine, under the chat's id.
   const apiFor = useCallback(
-    (deviceId: string) => workspaceClients.find((client) => client.desktop.deviceId === deviceId)?.api ?? null,
-    [workspaceClients],
+    (deviceId: string) =>
+      workspaceClients.find((client) => client.desktop.deviceId === deviceId)?.api ??
+      chatClients.find((client) => client.machine && client.session.deviceId === deviceId)?.workspaces ??
+      null,
+    [chatClients, workspaceClients],
   );
   // Each desktop's workspace list, shared: a chat opened from the list names
   // its project from the read the list made on its way into view.
+  // A machine's projects are its own, read under its chat id.
   const workspaceReads = useMemo(
     () =>
-      new Map(
-        workspaceClients.map((client) => [client.desktop.deviceId, createRecentRead(() => client.api.listWorkspaces())]),
-      ),
-    [workspaceClients],
+      new Map([
+        ...workspaceClients.map(
+          (client) => [client.desktop.deviceId, createRecentRead(() => client.api.listWorkspaces())] as const,
+        ),
+        ...chatClients.flatMap(({ session, workspaces }) =>
+          workspaces ? [[session.deviceId, createRecentRead(() => workspaces.listWorkspaces())] as const] : [],
+        ),
+      ]),
+    [chatClients, workspaceClients],
   );
   const recentWorkspaces = useCallback(
     (deviceId: string) => workspaceReads.get(deviceId)?.recent() ?? null,
@@ -385,7 +437,7 @@ export function ChatsProvider({
     const askedIds = new Set(asked.map(({ session }) => session.deviceId));
     setRefreshing(true);
     const answers = await Promise.all(
-      asked.map(async ({ session, api }) => {
+      asked.map(async ({ session, api, machine }) => {
         // The project pill comes from the desktop's workspace list. A pairing
         // that may not read it omits the pill rather than showing a workspace
         // id nobody chose.
@@ -404,7 +456,7 @@ export function ChatsProvider({
           // The chats in the desktop's own chat containers, from its list:
           // none is started to list them. A read that fails keeps the rows
           // last listed.
-          api.containerChats
+          api.containerChats && !machine
             ? chatListWithin(api.containerChats(), CHAT_LIST_READ_TIMEOUT_MS).catch(() => null)
             : Promise.resolve([]),
         ]);
@@ -426,8 +478,13 @@ export function ChatsProvider({
             ...buildChatRows({
               deviceId: session.deviceId,
               desktopName: session.desktopName,
-              ...(session.environmentId ? { environmentId: session.environmentId } : {}),
-              threads: threads ?? [],
+              // A machine's chat is linked to by the machine's environment id, as the desktop names it.
+              ...(machine
+                ? { environmentId: machine.environmentId }
+                : session.environmentId
+                  ? { environmentId: session.environmentId }
+                  : {}),
+              threads: machine ? machineChatThreads(machine, threads ?? []) : (threads ?? []),
               workspaces: workspaces?.ok ? (workspaces.data ?? []) : null,
               manage: offers.manage,
               move: offers.move,
@@ -436,6 +493,7 @@ export function ChatsProvider({
               ? containerChatRows({ deviceId: session.deviceId, desktopName: session.desktopName, chats: containers })
               : []),
           ],
+          machine,
           containersFailed: offers.follow && containers === null,
           markUnread: offers.manage,
           failed: threads === null,
@@ -489,31 +547,36 @@ export function ChatsProvider({
     // A desktop this phone knows has revoked it is not asked at all; its
     // chats are kept as last listed, and the list says it refused this phone.
     const revoked = sessions.filter((session) => session.status === "revoked");
+    // A chat on one of a desktop's machines is its machine's to keep or drop
+    // (`chatListIdOf`), except where the desktop itself refused this phone.
     const kept = (deviceId: string) => chatsRef.current.some((row) => desktopIdOf(row.deviceId) === deviceId);
     // Rows that read as they did stay the objects the list holds, so a read
     // that found one new chat draws one row, not every row again.
-    const keptRows = (previous: ChatListRow[], deviceId: string) =>
-      previous.filter((row) => desktopIdOf(row.deviceId) === deviceId).map(lastKnownChatRow);
+    const keptRows = (previous: ChatListRow[], deviceId: string, listOf = chatListIdOf) =>
+      previous.filter((row) => listOf(row.deviceId) === deviceId).map(lastKnownChatRow);
     setChats((previous) =>
       keepUnchanged(
         previous,
         [
           ...chatClients.flatMap(({ session }) => {
             if (!askedIds.has(session.deviceId))
-              return previous.filter((row) => desktopIdOf(row.deviceId) === session.deviceId);
+              return previous.filter((row) => chatListIdOf(row.deviceId) === session.deviceId);
             const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-            if (answer.failed) return answer.failure === "signed-out" ? keptRows(previous, session.deviceId) : [];
+            // A machine that did not answer lists nothing, whatever it said:
+            // the desktop's own answer says whether this phone is still paired.
+            if (answer.failed)
+              return answer.failure === "signed-out" && !answer.machine ? keptRows(previous, session.deviceId) : [];
             // The container chats last listed, where only their read failed.
             return answer.containersFailed
               ? [
                   ...answer.rows,
                   ...previous.filter(
-                    (row) => row.deviceId !== session.deviceId && desktopIdOf(row.deviceId) === session.deviceId,
+                    (row) => row.deviceId !== session.deviceId && chatListIdOf(row.deviceId) === session.deviceId,
                   ),
                 ]
               : answer.rows;
           }),
-          ...revoked.flatMap((session) => keptRows(previous, session.deviceId)),
+          ...revoked.flatMap((session) => keptRows(previous, session.deviceId, desktopIdOf)),
         ],
         chatKey,
       ),
@@ -523,7 +586,7 @@ export function ChatsProvider({
     // How old a kept list is; null when nothing was kept, so the line says only why.
     const sinceOf = (deviceId: string) => (kept(deviceId) ? (listedAt.current.get(deviceId) ?? null) : null);
     setStale((previous) => [
-      ...chatClients.flatMap(({ session }): ChatListStale[] => {
+      ...desktopChatClients.flatMap(({ session }): ChatListStale[] => {
         if (!askedIds.has(session.deviceId)) return previous.filter((entry) => entry.deviceId === session.deviceId);
         const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
         return answer.failure === "signed-out"
@@ -540,7 +603,7 @@ export function ChatsProvider({
       ),
     ]);
     setFailures((previous) =>
-      chatClients
+      desktopChatClients
         .filter(({ session }) =>
           askedIds.has(session.deviceId)
             ? answers.some((answer) => answer.session.deviceId === session.deviceId && answer.failed)
@@ -553,7 +616,7 @@ export function ChatsProvider({
     // empty answer drew "No chats yet" over a cold start's first real read.
     setLoaded(chatClients.length > 0);
     setRefreshing(false);
-  }, [workspaceReads, chatClients, noteRewind, offersOverride, sessions]);
+  }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, sessions]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
   // one for the same pairings is in flight joins it: a cold start asked twice
@@ -602,16 +665,20 @@ export function ChatsProvider({
     if (out) await out.reading.catch(() => undefined);
     return poll();
   }, [poll]);
-  // The screenshot harness's fake desktop says nothing, so it is not listened to.
+  // The screenshot harness's fake desktop says nothing, so it is not listened
+  // to. Nor is a desktop's machine: its connection is held only for a read, so
+  // its chats are read again on the polls, and whenever its desktop says that
+  // its list changed, which the desktop also says when a chat on one of its
+  // machines starts, waits, stops or ends a turn (machine-chat-attention.ts).
   const followChanges = useCallback(
     (onChanged: () => void) => {
       if (conversationsApiOverride) return () => undefined;
-      const stops = chatClients.map(({ session }) => watchDesktopChatList(studioTargetOf(session), onChanged));
+      const stops = desktopChatClients.map(({ session }) => watchDesktopChatList(studioTargetOf(session), onChanged));
       return () => {
         for (const stop of stops) stop();
       };
     },
-    [chatClients, conversationsApiOverride],
+    [desktopChatClients, conversationsApiOverride],
   );
 
   // Read on start and whenever the pairings change — a new desktop, a Studio
@@ -1016,7 +1083,7 @@ export function ChatsProvider({
     () => ({
       desktops,
       canStart: desktops.some((desktop) => desktop.canStart),
-      streamingDesktops: chatClients.length,
+      streamingDesktops: desktopChatClients.length,
       apiFor,
       conversationsApiOverride: conversationsApiOverride ?? null,
       offersOverride: offersOverride ?? null,
@@ -1052,7 +1119,7 @@ export function ChatsProvider({
       apiFor,
       conversationsApiOverride,
       offersOverride,
-      chatClients.length,
+      desktopChatClients.length,
       desktops,
       failures,
       stale,

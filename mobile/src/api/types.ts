@@ -57,6 +57,13 @@ export interface MobileSession {
    */
   container?: string;
   /**
+   * Set only on the session that a chat on one of the desktop's WSL
+   * distributions, SSH machines or containers made by hand is opened with
+   * (`chatSessionOf`), and never stored: the environment id of the server
+   * there, which the desktop carries the phone's socket to.
+   */
+  machine?: string;
+  /**
    * Set on a pairing that another of the owner's desktops introduced this
    * phone to (`places.introduce`): that desktop's environment id. Such a
    * pairing may not introduce the phone further, so the phone does not ask

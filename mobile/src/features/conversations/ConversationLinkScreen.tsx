@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Text } from "react-native";
 import { createDesktopConversationsApi, type ConversationThread } from "../../api/desktopConversations";
-import { holdCarriedWhileInFront } from "../../api/desktopStudio";
+import { holdCarriedWhileInFront, studioTargetOf } from "../../api/desktopStudio";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -34,7 +34,8 @@ export function ConversationLinkScreen({
   const { sessions } = useSessionData();
   const theme = useTheme();
   // A fork made in a container chat is in the same container, so it is found
-  // and opened there, and the container is held while its chats are read.
+  // and opened there, and the container is held while its chats are read. A
+  // fork made on one of the desktop's machines is found on that machine.
   const session = chatSessionOf(sessions, target.deviceId);
   // The pairing's address, token and grant, not the session object: that is
   // rebuilt whenever anything about the pairing is re-read (its declaration
@@ -44,6 +45,7 @@ export function ConversationLinkScreen({
   const baseUrl = session?.baseUrl;
   const deviceToken = session?.deviceToken;
   const container = session?.container;
+  const machine = session?.machine;
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -55,8 +57,9 @@ export function ConversationLinkScreen({
       setError(copy.phone.conversations.conversationLinkScreen.pairThisDesktopAgainTo);
       return;
     }
-    const api = createDesktopConversationsApi({ baseUrl, deviceToken, container });
-    const release = container ? holdCarriedWhileInFront(AppState, { baseUrl, deviceToken, container }) : undefined;
+    const studio = studioTargetOf({ baseUrl, deviceToken, container, machine });
+    const api = createDesktopConversationsApi(studio);
+    const release = container || machine ? holdCarriedWhileInFront(AppState, studio) : undefined;
     void api
       .list()
       .then((threads) => {
@@ -79,7 +82,7 @@ export function ConversationLinkScreen({
       disposed = true;
       release?.();
     };
-  }, [enabled, baseUrl, deviceToken, container, target.workspaceId, target.agentId, attempt]);
+  }, [enabled, baseUrl, deviceToken, container, machine, target.workspaceId, target.agentId, attempt]);
   // Keyed by the chat, so a different chat always gets a screen of its own
   // and never shows what the last one drew.
   if (thread)

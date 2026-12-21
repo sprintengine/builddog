@@ -2,6 +2,7 @@ import type { StudioContainerChat } from "../../../../packages/studio-protocol/s
 import type { MobileSession } from "../../api/types";
 import { readDesktopWorkspaces } from "../../api/tailnetWorkspaces";
 import { buildChatRows, type ChatListRow } from "./conversationListLogic";
+import { machineOfDeviceId } from "./machineChats";
 import { copy } from "../../../../src/shared/copy";
 
 // The chats in a paired desktop's chat containers (docs/design/container-chats.md).
@@ -32,23 +33,39 @@ export function containerOfDeviceId(id: string): { deviceId: string; environment
   return ENVIRONMENT_ID.test(environmentId) ? { deviceId: id.slice(0, at), environmentId } : null;
 }
 
-/** The paired desktop that a chat's id belongs to: the desktop itself, or the one that carries its container. */
+/**
+ * The paired desktop that a chat's id belongs to: the desktop itself, or the
+ * one that carries its container or its machine (machineChats.ts).
+ */
 export function desktopIdOf(id: string): string {
-  return containerOfDeviceId(id)?.deviceId ?? id;
+  return machineOfDeviceId(id)?.deviceId ?? containerOfDeviceId(id)?.deviceId ?? id;
+}
+
+/**
+ * Whose list a chat's row comes from: a machine's own, for a chat on one of
+ * the desktop's machines, and the desktop's otherwise, which lists its chat
+ * containers' chats beside its own.
+ */
+export function chatListIdOf(id: string): string {
+  return machineOfDeviceId(id) ? id : desktopIdOf(id);
 }
 
 /**
  * The session that a chat's screens reach it by. For a desktop's own chat it
- * is the desktop's session. For a chat in one of its containers it is the
- * desktop's session under the chat's id, naming the container, so that every
- * read and command goes to the server there. Undefined while the desktop is
- * not paired.
+ * is the desktop's session. For a chat in one of its containers, or on one of
+ * its machines, it is the desktop's session under the chat's id, naming the
+ * container or the machine, so that every read and command goes to the
+ * server there. Undefined while the desktop is not paired.
  */
 export function chatSessionOf(sessions: readonly MobileSession[], id: string): MobileSession | undefined {
-  const container = containerOfDeviceId(id);
-  const desktop = sessions.find((session) => session.deviceId === (container?.deviceId ?? id));
-  if (!desktop || !container) return desktop;
-  return { ...desktop, deviceId: id, container: container.environmentId };
+  const machine = machineOfDeviceId(id);
+  const container = machine ? null : containerOfDeviceId(id);
+  const desktopId = (machine ?? container)?.deviceId ?? id;
+  const desktop = sessions.find((session) => session.deviceId === desktopId);
+  if (!desktop) return undefined;
+  if (machine) return { ...desktop, deviceId: id, machine: machine.environmentId };
+  if (container) return { ...desktop, deviceId: id, container: container.environmentId };
+  return desktop;
 }
 
 /** Where a container chat runs, as the desktop's sidebar names it: "Container on mac-mini". */
