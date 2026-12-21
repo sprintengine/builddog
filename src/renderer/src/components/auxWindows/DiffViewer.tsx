@@ -63,6 +63,7 @@ import { WindowCloseButton } from '../workspace/WindowControls'
 import { DiffChatToolbar } from './DiffChatToolbar'
 import { diffSelectionQuote, type DiffChatSelection } from './diffToChat'
 import { deliverQuoteToWorkspaceChat } from '../panels/agentChat/composerHandoff'
+import { usePaneHost } from '../workspace/pane/paneHost'
 import { openExternalFileWindow } from './openFileWindow'
 import { openFileSurface } from '../../utils/openFileSurface'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
@@ -1146,6 +1147,7 @@ export function DiffSourceViewer({
   // "Add to chat": the selected lines, as a quote, into the composer of the
   // workspace's chat (diffToChat.ts). In the pane the chat is in this window;
   // the window asks main to find the window that holds it.
+  const paneHost = usePaneHost()
   const [chatAsk, setChatAsk] = useState(0)
   const askChatRef = useRef(() => setChatAsk((count) => count + 1))
   const sendSelectionToChat = useCallback(
@@ -1157,15 +1159,17 @@ export function DiffSourceViewer({
         setBandError(appCopy.auxWindows.diffViewer.thoseLinesAreTooLong)
         return false
       }
-      // A chat's own changes are quoted into that chat, wherever it runs.
+      // A chat's own changes are quoted into that chat, wherever it runs. A
+      // pane out in a window of its own has no chat beside it, so its quote
+      // goes the way the diff window's does, to the window that holds the chat.
       const accepted =
-        variant === 'pane'
+        variant === 'pane' && paneHost !== 'pop-out'
           ? deliverQuoteToWorkspaceChat(workspaceId, quote.text, source.chatAgentId) !== null
           : (await window.api.sendDiffToChat({ workspaceId, text: quote.text }).catch(() => null))?.accepted === true
       if (!accepted) setBandError(appCopy.auxWindows.diffViewer.noOpenChatToAdd)
       return accepted
     },
-    [variant, workspaceId, source.chatAgentId],
+    [variant, paneHost, workspaceId, source.chatAgentId],
   )
   // Accept Left and Accept Right, where the source can settle its two sides.
   // One runs at a time, and a refusal is said in the band.
