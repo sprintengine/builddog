@@ -51,7 +51,7 @@ import {
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
-import { chatLaunchAvailability, chatOpenedKey } from "./conversationListLogic";
+import { chatLaunchAvailability, chatOpenedKey, projectNewChatStart } from "./conversationListLogic";
 import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
@@ -804,10 +804,20 @@ export function NewChatScreen({
       });
       return;
     }
+    // A project open there only through worktree chats is asked for by its
+    // folder, never by one of those chats (`projectNewChatStart`).
+    const start = projectNewChatStart(
+      {
+        workspaceId: match.workspaceId,
+        folderPath: match.projectFolder?.trim() || match.folderPath?.trim() || "",
+        worktree: match.worktree ?? null,
+      },
+      desktops.find((entry) => entry.deviceId === next.deviceId)?.startsIn.folder ?? false,
+    );
     setTarget({
       deviceId: next.deviceId,
       desktopName: next.name,
-      start: { kind: "project", workspaceId: match.workspaceId },
+      start,
       projectName: match.projectName,
     });
     movedMachine();

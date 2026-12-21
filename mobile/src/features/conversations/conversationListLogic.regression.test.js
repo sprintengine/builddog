@@ -41,6 +41,7 @@ const {
   matchesChatSearch,
   moveTargets,
   pickableProjects,
+  projectNewChatStart,
   resolveChatLink,
   routesInPlaceOfTop,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationListLogic.js");
@@ -508,6 +509,14 @@ test("a chat in one of a project's worktrees is the project's in New's picker, a
     workspace("ws-0", "/Users/dev/code/.builddog-worktrees/multicode/pool-01", ROOT, "pool-01"),
   ]);
   assert.deepEqual(onlyWorktrees.map((project) => [project.projectName, project.workspaceId, project.worktree]), [["multicode", "ws-0", "pool-01"]]);
+
+  // New starts a chat in the project, not in that worktree chat's folder,
+  // which may be long gone: it asks for the project's own folder.
+  assert.deepEqual(projectNewChatStart(onlyWorktrees[0], true), { kind: "folder", folder: ROOT, repository: true });
+  // A project with a workspace in its own folder is asked for by it.
+  assert.deepEqual(projectNewChatStart(projects[0], true), { kind: "project", workspaceId: "ws-8" });
+  // A desktop that takes no folder from this pairing is asked by the workspace, as before.
+  assert.deepEqual(projectNewChatStart(onlyWorktrees[0], false), { kind: "project", workspaceId: "ws-0" });
 });
 
 test("a worktree chat's row and its project group wear the project's name, and the row says it runs in a worktree", () => {

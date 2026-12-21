@@ -2,6 +2,7 @@ import type { ConversationListedThread as ConversationThread } from "../../../..
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import type { MobileSession } from "../../api/types";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
+import type { NewChatStart } from "./folderPickLogic";
 import { DEFAULT_MODEL_ID, modelLabel, type ChatLink } from "./conversationLogic";
 import { cliForChatProvider } from "./launchLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
@@ -316,7 +317,8 @@ export interface PickableProject {
   workspaceId: string;
   /**
    * The worktree that workspace runs in, when the project has no workspace in
-   * its own folder: a chat started without a worktree of its own starts there.
+   * its own folder. New then asks for the project by its folder
+   * (`projectNewChatStart`), never by that workspace.
    */
   worktree: string | null;
   /** The desktop's usage score for the folder, when it sends one (`DesktopWorkspace.projectFrecency`). */
@@ -414,6 +416,23 @@ export function pickableProjects(
   }
   if (!picks) return alphabetical;
   return alphabetical.sort((a, b) => (picks[b.key] ?? 0) - (picks[a.key] ?? 0));
+}
+
+/**
+ * Where New starts a chat in a project. A project that is open on the desktop
+ * only through worktree chats is asked for by its folder, as the desktop's
+ * own New asks for one on another machine: its workspace is one of those
+ * chats, and a chat started from it ran in that chat's worktree, or failed
+ * where the worktree was long gone, not in the project. A desktop that does
+ * not take a folder from this pairing is asked by the workspace, as before.
+ */
+export function projectNewChatStart(
+  project: Pick<PickableProject, "workspaceId" | "folderPath" | "worktree">,
+  takesFolder: boolean,
+): NewChatStart {
+  return project.worktree !== null && takesFolder
+    ? { kind: "folder", folder: project.folderPath, repository: true }
+    : { kind: "project", workspaceId: project.workspaceId };
 }
 
 /**
