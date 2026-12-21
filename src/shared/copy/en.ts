@@ -9783,8 +9783,6 @@ export const en = {
         noticesOpen: (noticeCount: unknown) => `Notices, ${noticeCount} open`,
         notices: 'Notices',
         settings: 'Settings',
-        unavailableCheckTheTailnetThen: (desktops: string[]) =>
-          `${desktops.length === 1 ? `${desktops[0]} is` : `${desktops.join(', ')} are`} unavailable. Check the tailnet, then refresh.`,
         new: 'New',
         chat: 'Chat',
         markUnread: 'Mark unread',
