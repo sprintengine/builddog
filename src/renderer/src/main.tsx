@@ -11,6 +11,7 @@ import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
 import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
 import { loadThirdPartyRendererModules, startMachineDoorsInWindow } from './modules'
 import { launchSettingsReady } from './store/workspaceStore'
+import { startLayingOutNewChatViews } from './components/workspace/pane/layoutTemplateActions'
 import { reportBuildStamp } from './utils/buildStamp'
 import { isBenignRendererError } from './utils/rendererErrors'
 import { bindAltClickLinks } from './utils/altClickLinks'
@@ -215,6 +216,8 @@ if (isDiagnosticsWindow) {
     markStartup('renderer.third-party-modules-settled')
     // The doors of the WSL and SSH servers join the rail once they answer, after the window's own.
     startMachineDoorsInWindow()
+    // A chat that opens on a layout is laid out before its view is first drawn.
+    startLayingOutNewChatViews()
     loadMonacoAfterFirstPaint()
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <RootErrorBoundary>

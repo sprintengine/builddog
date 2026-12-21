@@ -145,6 +145,16 @@ export function layoutTemplateById(id: string, saved: readonly ChatLayoutTemplat
   )
 }
 
+/**
+ * The layout that a chat started on the template at `id` opens with, as a
+ * schedule or another machine keeps it; null for Conversation only, which
+ * opens no tools.
+ */
+export function openLayoutOfTemplate(id: string, saved: readonly ChatLayoutTemplate[]): ChatLayoutRow | null {
+  const template = layoutTemplateById(id, saved)
+  return template.id === CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID ? null : template.layout
+}
+
 // ── Saving ─────────────────────────────────────────────────────────────────
 
 function toolOfNode(node: TabNode, kindOf: (paneTabId: string) => WorkspacePaneTabKind | undefined) {

@@ -72,7 +72,7 @@ const rowsNow = (browseAskedAt: number) => {
 
 function harness(sent: RemoteNewChatLaunch = launch) {
   let answer!: (created: EnvironmentChatCreated) => void
-  const asked: Array<{ commandId?: string }> = []
+  const asked: Array<{ commandId?: string; openLayout?: unknown }> = []
   let inFront: StartingInFront | null = null
   // A door the person opened over the starting pane, which hides it without letting it go.
   let doorOpen = false
@@ -83,7 +83,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
   let land!: (landed: boolean) => void
   let clock = SENT_AT
   const reopened: Array<{ draftId: string | null; remoteProject: unknown }> = []
-  const laidOut: Array<{ chat: { route: string; chatId: string }; agentId: string; templateId: string }> = []
+  const laidOut: Array<{ chat: { route: string; chatId: string }; agentId: string; layout: unknown }> = []
   const run = startEnvironmentNewChat(sent, {
     draftKey: WINDOW,
     create: (_target, sent) => {
@@ -116,7 +116,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
       return { landed: new Promise<boolean>((resolve) => (land = resolve)) }
     },
     toast: (toast) => void toasts.push(toast),
-    layOutOnArrival: (chat, agent, templateId) => void laidOut.push({ chat, agentId: agent.agentId, templateId }),
+    rememberLayout: (chat, agent, layout) => void laidOut.push({ chat, agentId: agent.agentId, layout }),
     now: () => clock,
     commandId: () => COMMAND,
   })
@@ -218,15 +218,23 @@ test('a person who moved on is left where they are when the chat starts', async 
 })
 
 test('a person who moved on still gets the layout they picked when they open the chat later', async () => {
-  const chat = harness({ ...launch, layoutTemplateId: 'files-terminal' })
+  const openLayout = {
+    type: 'row' as const,
+    children: [
+      { type: 'tabset' as const, weight: 20, dock: 'left' as const, tools: ['files' as const] },
+      { type: 'tabset' as const, weight: 80, chats: true as const, tools: [] },
+    ],
+  }
+  const chat = harness({ ...launch, openLayout })
   chat.moveOn()
   chat.answer(startedChat)
   await chat.run
+  assert.deepEqual(chat.asked[0]?.openLayout, openLayout, 'that machine keeps the layout with the chat')
   assert.deepEqual(chat.opened, [], 'it is not opened in front of them now')
   assert.deepEqual(
     chat.laidOut,
-    [{ chat: { route: ROUTE, chatId: 'ws-new-chat' }, agentId: 'agent-1', templateId: 'files-terminal' }],
-    'the template waits for its view, which arrives when they open its row',
+    [{ chat: { route: ROUTE, chatId: 'ws-new-chat' }, agentId: 'agent-1', layout: openLayout }],
+    'the layout waits for its view, which arrives when they open its row',
   )
 })
 

@@ -27,6 +27,7 @@ import {
 import React from 'react'
 import type { AgentCli, CliPermissionPreset, WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { MeshNewChatWorktree } from '../../../../../shared/tailnet-mesh'
+import type { ChatLayoutRow } from '../../../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { sameRepository, type RepositoryIdentity } from '../../../../../shared/repository-identity'
 import { folderIdentityKey, useFolderRepositoryIdentities } from '../useFolderRepositoryIdentities'
@@ -131,6 +132,7 @@ import { WorktreeChip } from './WorktreeChip'
 import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
 import { LayoutTemplateChip, useLayoutTemplateShown } from './LayoutTemplatePicker'
+import { openLayoutOfTemplate } from '../pane/layoutTemplates'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
 import { samePlace, useContainerMenu } from './ContainerMenu'
@@ -486,8 +488,12 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
 export type RemoteNewChatLaunch = {
   /** The environment's route (`environmentRouteOf`). */
   route: string
-  /** The layout template that the chat opens with here, as `NewAgentLaunch.layoutTemplateId`. */
-  layoutTemplateId?: string
+  /**
+   * The layout that the chat opens with: the layout of the template that New
+   * chat picked, which that machine keeps with the chat. Absent for
+   * Conversation only.
+   */
+  openLayout?: ChatLayoutRow
   /**
    * Make the chat a fresh container of its own at this place, and start it
    * there, with the project cloned from its remote (`chat-containers`).
@@ -823,6 +829,7 @@ export default function NewAgentPanel({
   const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
   // The layout template that the picker stands on, which the launch sends.
   const lastLayoutTemplateId = useWorkspaceStore((s) => s.appSettings.lastLayoutTemplateId)
+  const savedLayoutTemplates = useWorkspaceStore((s) => s.appSettings.layoutTemplates)
   // The template picked, when it is not Conversation only: then its glyph is on the strip.
   const layoutTemplateShown = useLayoutTemplateShown()
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
@@ -2574,7 +2581,7 @@ export default function NewAgentPanel({
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: WINDOW_STUDIO_ROUTE,
         machineName: words.aFreshContainerOn(fresh.where),
         container: { place: fresh.place },
@@ -2630,7 +2637,7 @@ export default function NewAgentPanel({
       const launchedOn = remoteTarget.target
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
@@ -2687,7 +2694,7 @@ export default function NewAgentPanel({
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
       onLaunchRemote({
-        ...(layoutTemplateOffered ? { layoutTemplateId: lastLayoutTemplateId } : {}),
+        ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
         route: hostId,
         machineName,
         ...(folder !== null ? { folder } : { noProject: true as const }),
@@ -3529,6 +3536,11 @@ export default function NewAgentPanel({
   // machine, a fresh container or a WSL distribution starts is laid out here
   // as its view arrives. Not for a scheduled agent, which has no chat yet.
   const layoutTemplateOffered = offersLayoutTemplates && !scheduled
+  // A chat that another machine starts keeps the template's layout itself,
+  // so that it opens on it on any desktop.
+  const launchOpenLayout = layoutTemplateOffered
+    ? openLayoutOfTemplate(lastLayoutTemplateId, savedLayoutTemplates)
+    : null
   const stripShown =
     (layoutTemplateOffered && layoutTemplateShown !== null) ||
     machinePickerShown ||

@@ -10,10 +10,11 @@ import {
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
   STUDIO_SESSION_FILE_UPLOADS_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
+  parseStudioChatLayout,
   type StudioContainerPlace,
   type StudioScope,
 } from '../../../../packages/studio-protocol/src/public'
-import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
+import type { AgentCliAvailabilityMap, ChatLayoutRow } from '../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
@@ -93,6 +94,8 @@ export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspa
   }
   if (typeof record.scheduledAgentId === 'string' && record.scheduledAgentId.trim())
     row.scheduledAgentId = record.scheduledAgentId.trim()
+  const openLayout = record.openLayout === undefined ? null : parseStudioChatLayout(record.openLayout)
+  if (openLayout) row.openLayout = openLayout
   const highlight = parseConversationWireHighlight(record.highlight)
   if (highlight) row.highlight = highlight
   if (record.autoSettle === true) row.autoSettle = true
@@ -371,6 +374,8 @@ export type EnvironmentChatLaunch = {
   skills?: string[]
   /** A fresh container of the chat's own, made at this place by that machine, with the chat started in it. */
   container?: { place: StudioContainerPlace }
+  /** The layout the chat opens with, which that machine keeps and lists with the chat (`Workspace.openLayout`). */
+  openLayout?: ChatLayoutRow
   /**
    * Told every step that the container's making has taken so far, in words,
    * each time that one starts, where its machine says them
@@ -474,6 +479,7 @@ export async function createEnvironmentChat(
     ...(worktreePath ? { inWorktree: worktreePath } : {}),
     ...(skills.length > 0 && !carries ? { skills } : {}),
     ...(launch.container ? { container: launch.container } : {}),
+    ...(launch.openLayout ? { openLayout: launch.openLayout } : {}),
   }
   const start = async (client: StudioClient) => {
     // A server that does not make chats' containers would start the chat where it is.

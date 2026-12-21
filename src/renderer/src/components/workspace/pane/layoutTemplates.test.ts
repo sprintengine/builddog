@@ -20,7 +20,12 @@ import {
   layoutTemplateOfModel,
   type LayoutTemplatePaneTool,
 } from './layoutTemplates'
-import { applyLayoutTemplate, applyLayoutTemplateOnArrival } from './layoutTemplateActions'
+import {
+  applyLayoutTemplate,
+  layOutNewChatViews,
+  rememberLaunchedLayout,
+  startLayingOutNewChatViews,
+} from './layoutTemplateActions'
 import { pairedRoute } from '../../../studio/environmentStudio'
 import { EMPTY_CHAT_VIEW_LAYOUT, type ChatViewKey } from '../../../../../shared/chat-views'
 
@@ -290,46 +295,94 @@ test('Conversation only, and a chat whose layout is drawn already, are left as t
 test("a paired desktop's new chat is laid out as its view arrives, without the Files it has no reach to here", async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({ ...windowViewsOf([] as SeedRecord[]) })
-  const route = pairedRoute('pairing-1')
-  applyLayoutTemplateOnArrival(
-    { route, chatId: 'chat-far' },
-    { agentId: 'agent-far', name: 'Fix the build' },
-    'files-browser-terminal',
-  )
-  // The registry brings the chat's view empty, as it does a chat opened by its address.
-  const key = `${route}|chat-far` as ChatViewKey
-  useWorkspaceStore.setState((state) => ({
-    chatViews: [
-      ...state.chatViews,
-      {
-        key,
-        route,
-        chatId: 'chat-far',
-        environmentId: null,
-        layoutModel: EMPTY_CHAT_VIEW_LAYOUT,
-        layoutEditedAt: 0,
-        editorState: { openFiles: [], activeFilePath: null },
-      },
-    ],
-  }))
-  const view = useWorkspaceStore.getState().chatViews.find((each) => each.key === key)!
-  // A paired desktop's Files are its own, so the template's Files is left out; its browser and its shell open.
-  assert.deepEqual(
-    view.paneState?.tabs.map((tab) => tab.kind),
-    ['browser', 'terminal'],
-  )
-  const model = Model.fromJson(view.layoutModel)
-  let chat: TabNode | null = null
-  model.visitNodes((node) => {
-    if (node instanceof TabNode && node.getComponent() === 'agent') chat = node
+  const stop = startLayingOutNewChatViews()
+  try {
+    const route = pairedRoute('pairing-1')
+    const template = PREBUILT_LAYOUT_TEMPLATES.find((candidate) => candidate.id === 'files-browser-terminal')!
+    rememberLaunchedLayout(
+      { route, chatId: 'chat-far' },
+      { agentId: 'agent-far', name: 'Fix the build' },
+      template.layout,
+    )
+    // The registry brings the chat's view empty and not laid out yet, as it
+    // does a chat opened by its address, into this window.
+    const key = `${route}|chat-far` as ChatViewKey
+    useWorkspaceStore.setState((state) => ({
+      chatViews: [
+        ...state.chatViews,
+        {
+          key,
+          route,
+          chatId: 'chat-far',
+          environmentId: null,
+          layoutModel: EMPTY_CHAT_VIEW_LAYOUT,
+          layoutEditedAt: 0,
+          editorState: { openFiles: [], activeFilePath: null },
+        },
+      ],
+      workspaceWindows: state.workspaceWindows.map((windowState) => ({
+        ...windowState,
+        chats: [...windowState.chats, key],
+      })),
+    }))
+    const view = useWorkspaceStore.getState().chatViews.find((each) => each.key === key)!
+    // A paired desktop's Files are its own, so the template's Files is left out; its browser and its shell open.
+    assert.deepEqual(
+      view.paneState?.tabs.map((tab) => tab.kind),
+      ['browser', 'terminal'],
+    )
+    assert.notEqual(view.layoutEditedAt, 0, 'the layout it wrote says it is laid out')
+    const model = Model.fromJson(view.layoutModel)
+    let chat: TabNode | null = null
+    model.visitNodes((node) => {
+      if (node instanceof TabNode && node.getComponent() === 'agent') chat = node
+    })
+    assert.ok(chat, "the chat's own tab is in the layout")
+    const chats = (chat as TabNode).getParent() as TabSetNode
+    const browser = stripOf(model, paneTabNodeId(view.paneState!.tabs[0]!.id))
+    assert.deepEqual((chats.getParent() as RowNode).getChildren(), [chats, browser], 'the browser beside the chat')
+    assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(view.paneState!.tabs[1]!.id))), 'bottom')
+    // A second arrival of the same view changes nothing: it is laid out once.
+    const laidOut = view.layoutModel
+    useWorkspaceStore.setState((state) => ({ chatViews: [...state.chatViews] }))
+    assert.equal(useWorkspaceStore.getState().chatViews.find((each) => each.key === key)!.layoutModel, laidOut)
+  } finally {
+    stop()
+  }
+})
+
+test("a scheduled run's chat on this computer is laid out once, before it is drawn, and a chat with no layout is left as it is", async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const template = PREBUILT_LAYOUT_TEMPLATES.find((candidate) => candidate.id === 'files-terminal')!
+  const seeded = windowViewsOf([
+    { id: 'ws-run', name: 'Nightly check', agents: {}, layoutModel: NEW_CHAT, openLayout: template.layout },
+    { id: 'ws-old', name: 'Old chat', agents: {}, layoutModel: NEW_CHAT },
+    { id: 'ws-drawn', name: 'Drawn run', agents: {}, layoutModel: NEW_CHAT, openLayout: template.layout },
+  ] as SeedRecord[])
+  // Main makes each of these views before any window has laid it out (stamp 0).
+  useWorkspaceStore.setState({
+    ...seeded,
+    chatViews: seeded.chatViews.map((view) => ({ ...view, layoutEditedAt: 0 })),
   })
-  assert.ok(chat, "the chat's own tab is in the layout")
-  const chats = (chat as TabNode).getParent() as TabSetNode
-  const browser = stripOf(model, paneTabNodeId(view.paneState!.tabs[0]!.id))
-  assert.deepEqual((chats.getParent() as RowNode).getChildren(), [chats, browser], 'the browser beside the chat')
-  assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(view.paneState!.tabs[1]!.id))), 'bottom')
-  // A second arrival of the same view changes nothing: it is laid out once.
-  const laidOut = view.layoutModel
-  useWorkspaceStore.setState((state) => ({ chatViews: [...state.chatViews] }))
-  assert.equal(useWorkspaceStore.getState().chatViews.find((each) => each.key === key)!.layoutModel, laidOut)
+  // One is drawn already: too late to lay it out.
+  registerModel('ws-drawn', Model.fromJson(NEW_CHAT))
+  const stop = startLayingOutNewChatViews()
+  try {
+    const run = chatViewOfWorkspace(useWorkspaceStore.getState(), 'ws-run')!
+    assert.deepEqual(
+      run.paneState?.tabs.map((tab) => tab.kind),
+      ['files', 'terminal'],
+    )
+    assert.notEqual(run.layoutEditedAt, 0, 'the layout it wrote marks it laid out, so it is laid out once')
+    const old = chatViewOfWorkspace(useWorkspaceStore.getState(), 'ws-old')!
+    assert.equal(old.paneState, undefined, 'a chat with no layout to open with is left as it was')
+    assert.deepEqual(old.layoutModel, NEW_CHAT)
+    assert.deepEqual(chatViewOfWorkspace(useWorkspaceStore.getState(), 'ws-drawn')!.layoutModel, NEW_CHAT)
+    // Laid out once: a later pass, as on the next store change, opens nothing more.
+    layOutNewChatViews()
+    assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), 'ws-run')!.paneState?.tabs.length, 2)
+  } finally {
+    stop()
+    unregisterModel('ws-drawn')
+  }
 })
