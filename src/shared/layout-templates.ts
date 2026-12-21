@@ -9,7 +9,6 @@ import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-l
 // A saved template's id, as `nanoid` makes them. The templates that ship with
 // the app use words, so an id from settings can never take the place of one.
 const SAVED_LAYOUT_TEMPLATE_ID = /^[A-Za-z0-9_-]{1,64}$/u
-const MAX_LAYOUT_TEMPLATES = 50
 const MAX_LAYOUT_TEMPLATE_NAME_LENGTH = 80
 
 /** Whether an id can be a saved template's. */
@@ -33,18 +32,18 @@ export function normalizeLayoutTemplateSetting(value: unknown): LayoutTemplateSe
   return name && layout ? { name, layout } : null
 }
 
-/** The saved templates, keeping only the well-formed ones, and no more than a person could pick from. */
+/**
+ * The saved templates, keeping only the well-formed ones. There is no limit to
+ * how many: a template that a desktop took from another is never dropped when
+ * the settings are read again.
+ */
 export function normalizeLayoutTemplateSettings(value: unknown): LayoutTemplateSettings {
   const templates: LayoutTemplateSettings = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return templates
-  let count = 0
   for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (count >= MAX_LAYOUT_TEMPLATES) break
     if (!isSavedLayoutTemplateId(id)) continue
     const template = normalizeLayoutTemplateSetting(entry)
-    if (!template) continue
-    templates[id] = template
-    count += 1
+    if (template) templates[id] = template
   }
   return templates
 }

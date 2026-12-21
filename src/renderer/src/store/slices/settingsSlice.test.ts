@@ -1524,6 +1524,15 @@ test('a saved layout template can be renamed and deleted, and deleting the one N
     false,
   )
   assert.equal(useWorkspaceStore.getState().appSettings.lastLayoutTemplateId, 'conversation-only')
+
+  // There is no limit to how many are kept.
+  for (let index = 0; index < 60; index += 1)
+    store.addLayoutTemplate({ id: `many-${index}`, name: `Many ${index}`, layout })
+  assert.equal(
+    useWorkspaceStore.getState().appSettings.layoutTemplates.filter((t) => t.id.startsWith('many-')).length,
+    60,
+  )
+  for (let index = 0; index < 60; index += 1) store.deleteLayoutTemplate(`many-${index}`)
 })
 
 test('chats with an open pull request are kept from the idle rule unless the person turned it off', () => {

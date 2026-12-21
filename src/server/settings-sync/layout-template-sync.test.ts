@@ -10,6 +10,14 @@ import type {
   LayoutTemplateSetting,
   LayoutTemplateSettings,
 } from '../../../packages/studio-protocol/src/agent-settings'
+import {
+  applyAgentLaunchSettingsPatch,
+  emptyAgentLaunchSettings,
+  nextAgentLaunchSettingsRecord,
+  normalizeAgentLaunchSettingsPatch,
+  parseAgentLaunchSettingsRecord,
+  serializeAgentLaunchSettingsRecord,
+} from '../../shared/launch-settings'
 import { createLayoutTemplateSync, type LayoutTemplateSync } from './layout-template-sync'
 import type { SyncedRecordsSettingsStore } from './synced-records'
 
@@ -195,4 +203,63 @@ test('templates saved before sync spread to a desktop that has none, and one tha
     0,
   )
   assert.equal(await studio.sync.take([{ id: 'not an id!', template: null, at: 9_000 }]), 0)
+})
+
+/** Launch settings kept as the real store keeps them: each write saved as a record, and read back from it. */
+function savedSettings() {
+  let record = nextAgentLaunchSettingsRecord({
+    current: null,
+    settings: emptyAgentLaunchSettings(),
+    actor: 'system',
+    now: 1,
+  })
+  let file = serializeAgentLaunchSettingsRecord(record)
+  const listeners = new Set<(record: AgentLaunchSettingsRecord) => void>()
+  const store: SyncedRecordsSettingsStore & { restart(): void } = {
+    get: () => record.settings,
+    update(patch, actor) {
+      const settings = applyAgentLaunchSettingsPatch(record.settings, normalizeAgentLaunchSettingsPatch(patch))
+      record = nextAgentLaunchSettingsRecord({ current: record, settings, actor, now: 2 })
+      file = serializeAgentLaunchSettingsRecord(record)
+      for (const listener of listeners) listener(record)
+      return undefined
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    restart() {
+      record = parseAgentLaunchSettingsRecord(JSON.parse(file))!
+    },
+  }
+  return store
+}
+
+test('sixty templates survive a save, a restart and a sync, with none of them lost or sent as deleted', async () => {
+  const sixty = Object.fromEntries(
+    Array.from({ length: 60 }, (_, index) => [`tpl-${index}`, { name: `Layout ${index}`, layout: layout() }]),
+  )
+  const dataDir = mkdtempSync(join(tmpdir(), 'layout-templates-'))
+  const studioSettings = savedSettings()
+  const studio = createLayoutTemplateSync({ dataDir: () => dataDir, settings: studioSettings, now: () => 10_000 })
+  studio.start()
+  studioSettings.update({ layoutTemplates: sixty }, 'ui')
+  studio.stop()
+
+  studioSettings.restart()
+  assert.equal(Object.keys(studioSettings.get().layoutTemplates ?? {}).length, 60, 'all sixty are read back')
+  const restarted = createLayoutTemplateSync({ dataDir: () => dataDir, settings: studioSettings, now: () => 10_000 })
+  const listed = await restarted.list()
+  assert.equal(listed.length, 60)
+  assert.equal(listed.filter((entry) => entry.template === null).length, 0, 'none is sent as deleted')
+
+  const laptopSettings = savedSettings()
+  const laptop = createLayoutTemplateSync({
+    dataDir: () => mkdtempSync(join(tmpdir(), 'layout-templates-')),
+    settings: laptopSettings,
+    now: () => 10_000,
+  })
+  assert.equal(await laptop.take(listed), 60)
+  laptopSettings.restart()
+  assert.deepEqual(laptopSettings.get().layoutTemplates, sixty)
 })
