@@ -3,11 +3,13 @@ import type { ScreenPoint, WindowAtPoint, WindowBounds } from '../../shared/ipc/
 // Which of the app's windows is at a point on the screen (`window:at-point`):
 // where a tab that was dragged out of its window was let go.
 //
-// The OS does not tell Electron which window is in front, so the order is the
-// order in which the windows last took focus. The window that took focus most
-// recently is taken to be in front of the others, which is what a person who
-// arranged the windows by clicking on them sees. The Electron half is in
-// window-ipc.ts; the rule is here, where a test can reach it.
+// A window that showed that the tab would land in it (`window:tab-drop-target`)
+// saw the drag go over it, so it is the one in front, as long as it contains
+// the point. Otherwise the OS does not tell Electron which window is in front,
+// so the order is the order in which the windows last took focus. The window
+// that took focus most recently is taken to be in front of the others, which
+// is what a person who arranged the windows by clicking on them sees. The
+// Electron half is in window-ipc.ts; the rule is here, where a test can reach it.
 
 export type WindowAtPointCandidate = {
   bounds: WindowBounds
@@ -15,6 +17,8 @@ export type WindowAtPointCandidate = {
   shown: boolean
   /** When the window last took focus, as a number that grows; 0 for never. */
   focusedAt: number
+  /** The window last said that the tab would land in it. */
+  reportedTarget: boolean
   kind: WindowAtPoint
 }
 
@@ -35,11 +39,16 @@ export function readScreenPoint(input: unknown): ScreenPoint | null {
   return { x, y }
 }
 
-/** The frontmost shown window that contains the point, or null when none does. */
+/**
+ * The shown window that contains the point and last said that the tab would
+ * land in it, else the frontmost shown window that contains the point, or
+ * null when none does.
+ */
 export function windowAtPoint(point: ScreenPoint, candidates: readonly WindowAtPointCandidate[]): WindowAtPoint | null {
   let best: WindowAtPointCandidate | null = null
   for (const candidate of candidates) {
     if (!candidate.shown || !contains(candidate.bounds, point)) continue
+    if (candidate.reportedTarget) return candidate.kind
     if (!best || candidate.focusedAt > best.focusedAt) best = candidate
   }
   return best?.kind ?? null

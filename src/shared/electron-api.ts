@@ -183,6 +183,12 @@ export type ElectronApi = {
   onAuxWindowRetarget: (cb: (payload: AuxWindowRetargetPayload) => void) => () => void
   /** The app's window at a point on the screen, frontmost first; null when none of them is there. */
   windowAtPoint: (point: ScreenPoint) => Promise<WindowAtPoint | null>
+  /**
+   * This window shows that a tab dragged out of another window would land here
+   * (`true`), or no longer shows it (`false`). Main then prefers this window
+   * in `windowAtPoint` while it still contains the point.
+   */
+  reportTabDropTarget: (active: boolean) => void
   dockFileToWorkspace: (input: DockFileToWorkspaceInput) => Promise<void>
   onDockFileToWorkspace: (cb: (input: DockFileToWorkspaceInput) => void) => () => void
   /** Studio itself deleted these paths (a file or a folder): every other window closes what it has open under them. */
