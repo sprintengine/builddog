@@ -9,6 +9,12 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 
 // The window's Studio, as far as an export reads it: one page, the chat asked for.
 const studioAsked = vi.hoisted(() => [] as Array<{ key: unknown; offset: number }>)
+// The file of a tab with unsaved edits, as the editor reads and saves it.
+const studioFiles = vi.hoisted(() => ({
+  disk: 'as on disk',
+  refuse: false,
+  written: [] as Array<{ path: string; text: string }>,
+}))
 vi.mock('../../studio/windowStudioClient', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   windowStudioClient: async () => ({
@@ -32,6 +38,20 @@ vi.mock('../../studio/windowStudioClient', async (importOriginal) => ({
         attachments: {},
         nextOffset: null,
       }
+    },
+  }),
+}))
+
+vi.mock('../../utils/serverDocuments', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  editorFilesApi: () => ({
+    readfile: async () => studioFiles.disk,
+    pathExists: async () => true,
+    writefile: async (path: string, text: string) => {
+      if (studioFiles.refuse) throw Object.assign(new Error('A save hook refused it'), { code: 'refused_by_extension' })
+      studioFiles.written.push({ path, text })
+      studioFiles.disk = text
+      return {}
     },
   }),
 }))
@@ -169,6 +189,13 @@ async function setup() {
                     name: 'notes.md',
                     component: 'file-editor',
                     config: { filePath: '/Users/dev/acme-app/notes.md' },
+                  },
+                  {
+                    type: 'tab',
+                    id: 'file-2',
+                    name: 'draft.md',
+                    component: 'file-editor',
+                    config: { filePath: '/Users/dev/acme-app/draft.md' },
                   },
                 ],
               },
@@ -450,4 +477,31 @@ test('a chat’s tab let go over another workspace window moves the chat there, 
   await settle()
   assert.deepEqual(movedToNewWindow.slice(before), [['w1', 'workspace-b']])
   windowUnderDrop.current = null
+})
+
+test('an open file with unsaved edits is saved before it pops out, and stays when the save fails', async () => {
+  const { act, settle, container, openMenu, auxWindows, useToastStore } = strip
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const path = '/Users/dev/acme-app/draft.md'
+  useWorkspaceStore.getState().openFile('w1', path, 'draft.md', 'as on disk')
+  useWorkspaceStore.getState().updateFileContent('w1', path, 'typed here')
+  const popOut = async () => {
+    const menu = await openMenu('file-2')
+    act(() => menuRow(menu, 'Pop out')!.click())
+    await settle()
+  }
+  const opened = auxWindows.length
+
+  // A save hook refuses the write: the edits are not thrown away.
+  studioFiles.refuse = true
+  await popOut()
+  assert.ok(container.querySelector('[id="flexlayout-tabbutton-file-2"]'), 'the tab stays')
+  assert.equal(auxWindows.length, opened, 'no window opened on the version on disk')
+  assert.ok(useToastStore.getState().toasts.some((toast) => toast.title === '“draft.md” was not saved'))
+
+  studioFiles.refuse = false
+  await popOut()
+  assert.deepEqual(studioFiles.written, [{ path, text: 'typed here' }], 'the edits were written first')
+  assert.equal(auxWindows.at(-1)?.params.filePath, path)
+  assert.equal(container.querySelector('[id="flexlayout-tabbutton-file-2"]'), null, 'and then the tab left')
 })

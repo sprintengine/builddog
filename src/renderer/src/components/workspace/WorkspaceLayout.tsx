@@ -27,6 +27,8 @@ import 'flexlayout-react/style/combined.css'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
+import { saveOpenEditorFile, type EditorFileSave } from '../../utils/editorFileSave'
+import { overwriteOnDiskConfirmation } from '../panels/editor/EditorDiskNotice'
 import { askChatChange } from '../../studio/pendingChatChanges'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
@@ -168,10 +170,38 @@ interface Props {
  * tab here. Dragging the tab out of the window and the tab menu's Pop out both
  * run it. Files open in the editor window from now on, where the person just
  * put one (Settings ▸ Chats ▸ Open files in).
+ *
+ * The editor window reads the file from disk, so unsaved edits are saved
+ * first, as ⌘S saves them. A save that fails, or that the person turns down
+ * because the file changed on disk, leaves the tab where it is.
  */
-function popOutFileTab(workspaceId: string, node: TabNode): void {
+async function popOutFileTab(
+  workspaceId: string,
+  node: TabNode,
+  askToConfirm: ((options: ReturnType<typeof overwriteOnDiskConfirmation>) => Promise<boolean>) | null,
+): Promise<void> {
   const filePath = (node.getConfig() as { filePath?: string } | undefined)?.filePath
   if (!filePath) return
+  const file = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
+    (candidate) => candidate.path === filePath,
+  )
+  if (file?.isDirty) {
+    let saved: EditorFileSave
+    try {
+      saved = await saveOpenEditorFile(workspaceId, file, (name) =>
+        askToConfirm ? askToConfirm(overwriteOnDiskConfirmation(name)) : Promise.resolve(false),
+      )
+    } catch (error) {
+      saved = { kind: 'refused', message: error instanceof Error ? error.message : String(error) }
+    }
+    if (saved.kind === 'kept-disk') return
+    if (saved.kind === 'refused') {
+      showToast({ tone: 'error', title: copy.store.workspaceStore.wasNotSaved(file.name), description: saved.message })
+      return
+    }
+    // Closed while it saved: there is no tab left to pop out.
+    if (!node.getModel().getNodeById(node.getId())) return
+  }
   useWorkspaceStore.getState().setOpenFilesInExternalWindow(true)
   void openExternalFileWindow({ workspaceId, path: filePath, name: node.getName() })
   node.getModel().doAction(Actions.deleteTab(node.getId()))
@@ -1514,7 +1544,7 @@ function WorkspaceLayoutBody({
         })
         switch (action.type) {
           case 'pop-out-file':
-            popOutFileTab(workspaceId, node)
+            void popOutFileTab(workspaceId, node, dialog?.confirm ?? null)
             return
           case 'pop-out-tool':
             void popOutPaneTabs(workspaceId, [action.paneTabId])
@@ -1530,7 +1560,7 @@ function WorkspaceLayoutBody({
         }
       })()
     },
-    [workspaceId, onMoveToWindow],
+    [workspaceId, onMoveToWindow, dialog],
   )
 
   const setTabHighlightColor = useCallback((node: TabNode, nextColor: HighlightColor | undefined) => {
@@ -2578,7 +2608,7 @@ function WorkspaceLayoutBody({
                 onClick={() => {
                   const { node } = tabMenu
                   setTabMenu(null)
-                  popOutFileTab(workspaceId, node)
+                  void popOutFileTab(workspaceId, node, dialog?.confirm ?? null)
                 }}
               >
                 {copy.workspace.pane.workspacePane.popOut}
