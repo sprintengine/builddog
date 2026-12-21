@@ -533,7 +533,7 @@ export function ConversationsScreen({
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
                     ? null
-                    : failures.length
+                    : failures.length >= streamingDesktops
                       ? // Nothing to list because no desktop answered: said
                         // here, in the empty list, never above chats.
                         appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
