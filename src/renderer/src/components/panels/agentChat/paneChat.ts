@@ -91,8 +91,10 @@ export type PaneReach = {
   machine: string | null
   /**
    * Its Files and Git: asked of the chat's own Studio, which its folder's path
-   * names (`studio/paneStudio.ts`). False for a chat whose folder this window
-   * cannot ask for (a paired desktop's: its changes come from its pane).
+   * names (`studio/paneStudio.ts`): an SSH machine's `ssh://<id>/…`, a WSL
+   * distribution's share, a paired desktop's `paired://<pairing>/…`. False
+   * for a chat whose machine this window reaches only through another (a
+   * machine that a paired desktop carries this window to).
    */
   files: boolean
   /**
@@ -148,7 +150,7 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): Pan
   if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: a distribution's terminal runs through wsl.exe here
   const server = { target: chat.environment, chatId: chat.chatId }
   if (route?.kind === 'ssh') return { machine, files: true, terminal: { server } } // chat-locality-allow: an SSH machine's own server runs its chats' terminals
-  if (route?.kind === 'tailnet') return { machine, files: false, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals
+  if (route?.kind === 'tailnet') return { machine, files: true, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals, files and git
   return { machine, files: false, terminal: null }
 }
 

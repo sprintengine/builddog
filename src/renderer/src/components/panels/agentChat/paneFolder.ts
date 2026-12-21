@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { machineSpellingOf } from '../../../../../shared/machine-spelling'
+import { paneSpellingOf } from '../../../../../shared/machine-spelling'
 import type { WorkspaceWorktree } from '../../../../../shared/workspace'
 import { environmentChatSourceFor, type EnvironmentChatsSnapshot } from '../../../studio/environmentChats'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
@@ -11,10 +11,10 @@ import { usePaneChat } from './paneChat'
 // terminal): the one its record here names, or, for a chat this window keeps
 // no record of (another machine's, opened by its address), the one its
 // machine's list says, spelled as this computer spells a path there
-// (`ssh://<id>/…`, a WSL share or drive path), which is how the panes ask
-// that machine's Studio for it (`studio/paneStudio.ts`). A paired desktop's
-// chat has none: its paths are that desktop's, which no panel here reads by
-// path. One reading for every panel, so they never disagree on where a chat is.
+// (`ssh://<id>/…`, a WSL share or drive path, a paired desktop's
+// `paired://<pairing>/…`), which is how the panes ask that machine's Studio
+// for it (`studio/paneStudio.ts`). One reading for every panel, so they never
+// disagree on where a chat is.
 
 export type PaneFolder = {
   /** The chat's folder, as this computer spells it; null while it is not known, or for a chat without one. */
@@ -36,11 +36,12 @@ export function listedChatFolderOf(
 ): string {
   const row = snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)
   if (!row) return NONE
-  // A machine this computer has no spelling for (a paired desktop) names a
-  // path only it can open: read here, it would be a folder of this computer's
-  // own that happens to have the same name. Such a chat has no folder here.
-  const spelling = machineSpellingOf(route, driveMountRoot)
-  const spell = (path: string | null | undefined) => (path && spelling ? spelling.fromMachine(path) : null)
+  // A machine this computer has no spelling for names a path only it can
+  // open: read here as it is, it would be a folder of this computer's own
+  // that happens to have the same name. Such a chat has no folder here.
+  const spelling = paneSpellingOf(route, driveMountRoot)
+  const spell = (path: string | null | undefined) =>
+    path && spelling?.absolute(path) ? spelling.fromMachine(path) : null
   const worktree = row.row?.worktree
   const repoRoot = spell(worktree?.projectFolder)
   return JSON.stringify([

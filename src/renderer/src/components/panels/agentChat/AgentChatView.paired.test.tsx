@@ -744,17 +744,12 @@ test('the strip under a paired machine’s chat names its branch, its changed fi
     // The files that machine counted, as "+5 −1", and the worktree it names.
     expect(panel.querySelector('[aria-label^="3 files added, 2 updated, 1 removed"]')).not.toBeNull()
     expect(panel.querySelector('[data-panel-branch]')?.getAttribute('aria-label')).toContain('in a worktree')
-    // There is no checkout of it here, so the rows say that rather than offer
-    // a click that goes nowhere: only what can be acted on is a button.
+    // Its Files, Git and terminals are asked of that machine's own server, so
+    // each row opens them there.
     const row = (name: string) =>
       [...panel.querySelectorAll('[data-panel-row]')].find((item) => item.textContent?.startsWith(name))
-    expect(row('Files')?.getAttribute('data-panel-row')).toBe('fact')
-    expect(row('Files')?.textContent).toContain('On mac-mini')
-    // A terminal opens on that machine, through its own server.
-    expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
-    expect(row('Branch')?.getAttribute('data-panel-row')).toBe('fact')
-    expect(row('Changes')?.getAttribute('data-panel-row')).toBe('fact')
-    expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')
+    for (const name of ['Files', 'Terminal', 'Branch', 'Changes', 'Library'])
+      expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   } finally {
     await chat.unmount()
   }

@@ -118,7 +118,7 @@ test("a Diff tab reading another machine's changes keeps that machine's route ac
   expect(pane?.tabs[0]?.diff?.paired?.route).toBe('ssh:box1')
 })
 
-test("a paired desktop's chat has no folder here, though one of the same name exists on this computer", async () => {
+test("a paired desktop's chat folder is spelled as that desktop's, never as one of this computer's of the same name", async () => {
   const paired = {
     rows: {
       browse: {
@@ -132,8 +132,12 @@ test("a paired desktop's chat has no folder here, though one of the same name ex
       },
     },
   } as never
-  expect(JSON.parse(listedChatFolderOf(paired, 'tailnet:pair-1', 'far'))).toEqual([true, null, { branch: 'b' }])
-  // Every panel that works by path reads the one hook: Files, a pane terminal, Git and the editor get nothing to open.
+  expect(JSON.parse(listedChatFolderOf(paired, 'tailnet:pair-1', 'far'))).toEqual([
+    true,
+    'paired://pair-1/Users/dev/proj',
+    { branch: 'b', repoRoot: 'paired://pair-1/Users/dev/proj' },
+  ])
+  // Every panel that works by path reads the one hook: Files, Git and the editor ask that desktop for it.
   const key = 'env-desk-b-00000000000001:far-chat'
   rows.browse.workspaces.push({
     id: 'far-chat',
@@ -155,8 +159,8 @@ test("a paired desktop's chat has no folder here, though one of the same name ex
     workspaceWindows: [{ id: 'primary', kind: 'primary', chats: [key], activeChat: key }] as never,
   })
   const folder = await paneFolderOf(key)
-  expect(folder.folderPath).toBeNull()
-  expect(folder.worktree?.repoRoot).toBeUndefined()
+  expect(folder.folderPath).toBe('paired://pair-1/Users/dev/proj')
+  expect(folder.worktree?.repoRoot).toBe('paired://pair-1/Users/dev/proj')
 })
 
 test("a paired desktop's chat folder is that desktop's own spelling, and a list it may not read says so", async () => {

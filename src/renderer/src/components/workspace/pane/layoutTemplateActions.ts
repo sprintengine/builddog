@@ -26,7 +26,8 @@ import { paneTabLabel } from './paneTabItem'
  * fresh tool of each kind that it names, through the store's own open, with
  * its tab where the template puts it, and the agent's summary shown when the
  * template has it. A tool that the chat's machine cannot open beside it is
- * left out (`paneReachOf`): a paired desktop's chat has no Files or Git here.
+ * left out (`paneReachOf`): a chat on a machine that a paired desktop carries
+ * this window to has no Files, Git or terminal here.
  * `chatTab` is the chat's agent, for a layout that has no tab for it yet (a
  * chat of another machine's, whose view arrives empty).
  *
