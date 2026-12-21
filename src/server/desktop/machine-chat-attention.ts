@@ -17,6 +17,13 @@ import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 // channel as a chat of its own, marked with the environment that holds the
 // chat, so that a banner's click opens it by its address.
 //
+// The same moves tell this desktop's paired devices that its chat list may
+// read differently (`conversations.changed`), when they change what a row
+// shows: a turn that ends, or a chat that starts working, waits on a person
+// or stops. A phone lists these chats from each server, and has no other way
+// to hear of them between its polls. A step from thinking to a tool and back
+// is still working, so it tells nothing.
+//
 // A paired desktop is never followed here: its chats raise banners on its own
 // machine. Nothing that a phase says is kept: when a connection ends, an agent
 // that was working is let go by keep-awake's own cap on an agent that reports
@@ -50,6 +57,17 @@ const PHASES: ReadonlySet<string> = new Set<AgentPhase>([
 
 const isPhase = (value: unknown): value is AgentPhase => typeof value === 'string' && PHASES.has(value)
 
+/** The phases that a chat's row shows as one: at work. */
+const WORKING: ReadonlySet<AgentPhase> = new Set<AgentPhase>(['starting', 'thinking', 'tool_use'])
+const rowPhase = (phase: AgentPhase | null): string | null => (phase && WORKING.has(phase) ? 'working' : phase)
+
+/** Whether a move changes what a chat's row in a list shows: a turn's end, or a change between working, waiting and stopped. */
+export function machineChatMovesList(
+  event: Pick<AgentPhaseEvent, 'phase' | 'previousPhase' | 'turnEnd' | 'turnFailure'>,
+): boolean {
+  return event.turnEnd || event.turnFailure || rowPhase(event.phase) !== rowPhase(event.previousPhase)
+}
+
 /**
  * A push as the shell's phase event, marked with the environment that holds
  * the chat; null for anything that is not a whole one.
@@ -79,6 +97,8 @@ export function machineChatPhase(payload: unknown, environmentId: string): Agent
 export function createMachineChatAttention(deps: {
   /** Hand a move to the shell (`SERVER_EVENTS.attentionPhase`). */
   emit(event: AgentPhaseEvent): void
+  /** Say that the chat list may read differently now (`machineChatMovesList`). */
+  onListMoved?(): void
   log?(message: string): void
 }): MachineChatAttention {
   const followed = new Map<string, { client: AttentionClient; stop(): void }>()
@@ -97,7 +117,9 @@ export function createMachineChatAttention(deps: {
       {
         onPayload: (payload) => {
           const event = machineChatPhase(payload, environmentId)
-          if (event) deps.emit(event)
+          if (!event) return
+          deps.emit(event)
+          if (machineChatMovesList(event)) deps.onListMoved?.()
         },
         onEnd: (error) => {
           if (error) deps.log?.(`The chats on ${route} stopped saying how they are doing: ${error.message}`)

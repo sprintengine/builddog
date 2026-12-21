@@ -257,6 +257,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // not missed; the distributions are heard once the core runs them, below.
   const machineChatAttention = createMachineChatAttention({
     emit: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+    // A paired phone lists these chats from each server, and reads them again when told.
+    onListMoved: () => gateway?.tellListChanged('conversations'),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat attention', message })
     },
