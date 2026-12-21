@@ -980,7 +980,6 @@ export const ChatPillsRow = memo(function ChatPillsRow({
                 aria-label={words.knowledgePill(knowledge)}
                 aria-controls={open === 'knowledge' ? cardId : undefined}
                 glyph={<KnowledgeGlyph className="icon-sm" />}
-                label={words.knowledge}
                 onClick={() => toggle('knowledge')}
               />
             </Tooltip>

@@ -417,7 +417,9 @@ chat is given), asked by `src/main/conversation-runtime.ts` (`knowledgeBaseFor`)
 providers as `knowledgeBase`: Claude's system-prompt append and an extra directory, Codex's developer
 instructions, an ACP agent's first message and reads. The pages are
 `src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx` and `KnowledgeBaseChip.tsx`
-over `src/renderer/src/studio/knowledgeBases.ts`; Settings is
+over `src/renderer/src/studio/knowledgeBases.ts`. A folder on this computer is chosen in the window's own
+folder dialog, and a folder on another machine (WSL, a paired machine) in
+`src/renderer/src/web/FolderBrowserDialog.tsx`, which walks that machine's folders (`files.listFolders`). Settings is
 `src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" sheet pages are
 `mobile/src/features/conversations/KnowledgeBaseSheet.tsx`. A terminal launch still names a folder kind
 in the host-context document's knowledge section (`src/shared/project-knowledge.ts`,

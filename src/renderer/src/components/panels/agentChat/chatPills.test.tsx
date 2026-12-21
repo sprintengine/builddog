@@ -337,7 +337,8 @@ test('the Knowledge pill shows only while there is a knowledge base, at the far 
   act(() => root.render(<Row input={QUIET} knowledge="~/notes/studio-knowledge" />))
   const knowledge = pill('knowledge')!
   expect(knowledge.getAttribute('aria-label')).toBe('Knowledge base: ~/notes/studio-knowledge')
-  expect(knowledge.textContent).toBe('Knowledge')
+  // The glyph alone: where it is shows on hover and in its card.
+  expect(knowledge.textContent).toBe('')
   expect(knowledge.querySelector('.tabular-nums')).toBeNull()
 
   // After the status pills, whatever has something to say.

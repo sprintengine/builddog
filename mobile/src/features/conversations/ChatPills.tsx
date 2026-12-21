@@ -356,7 +356,6 @@ export function ChatPills({
           style={({ pressed }) => [styles.pill, pillGround(colors, null, pressed || open === "knowledge")]}
         >
           <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
-          <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
         </Pressable>
       ) : null}
       {mcp ? <McpPill {...mcp} /> : null}
