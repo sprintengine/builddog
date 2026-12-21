@@ -5,12 +5,12 @@ import {
   KnowledgeGlyph,
   Popover,
   SlidingMenu,
+  Tooltip,
   focusSlidingMenu,
   type PopoverPlacement,
   type PopoverTriggerArgs,
 } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
-import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
 import { KnowledgeBaseKinds, knowledgeBasePage, knowledgeBaseShown, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { copy } from '../../../../../shared/copy'
 
@@ -73,9 +73,10 @@ export function KnowledgeBasePicker({
 
 /**
  * New chat's knowledge chip, beside the worktree switch (owner ruling
- * 2026-12-03): shown once the project has a knowledge base, naming where it
- * is, its glyph in the knowledge pill's purple. It opens the knowledge pages
- * at the kinds.
+ * 2026-12-03): shown once the project has a knowledge base, as its glyph
+ * alone in the knowledge pill's purple. Hovering it says where the knowledge
+ * base is, and clicking it opens the knowledge pages at the kinds, whose row
+ * says where it is too.
  */
 export function KnowledgeBaseChip({ model }: { model: KnowledgeBaseModel }): React.JSX.Element | null {
   const shown = knowledgeBaseShown(model)
@@ -84,23 +85,21 @@ export function KnowledgeBaseChip({ model }: { model: KnowledgeBaseModel }): Rea
     <KnowledgeBasePicker
       model={model}
       placement="top-start"
-      renderTrigger={({ ref, triggerProps, togglePopover }) => (
-        <ChipButton
-          ref={(node: HTMLButtonElement | null) => {
-            ref.current = node
-          }}
-          variant="raised"
-          aria-label={words.chipLabel(shown)}
-          onClick={togglePopover}
-          data-knowledge-chip="true"
-          {...triggerProps}
-        >
-          <KnowledgeGlyph className="icon-xs shrink-0 text-[color:var(--sem-color-pill-knowledge)]" />
-          {/* A path's end says which folder it is, so its front gives way first. */}
-          <span className="min-w-0 max-w-[220px]">
-            <FrontTruncatedText text={shown} className="font-mono" />
-          </span>
-        </ChipButton>
+      renderTrigger={({ ref, triggerProps, togglePopover, open }) => (
+        <Tooltip content={shown} placement="top" suppressed={open}>
+          <ChipButton
+            ref={(node: HTMLButtonElement | null) => {
+              ref.current = node
+            }}
+            variant="raised"
+            aria-label={words.chipLabel(shown)}
+            onClick={togglePopover}
+            data-knowledge-chip="true"
+            {...triggerProps}
+          >
+            <KnowledgeGlyph className="icon-xs shrink-0 text-[color:var(--sem-color-pill-knowledge)]" />
+          </ChipButton>
+        </Tooltip>
       )}
     />
   )
