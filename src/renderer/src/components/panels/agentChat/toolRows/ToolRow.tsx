@@ -363,24 +363,16 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   )
 }
 
-// The pictures a step returned (a browser screenshot), kept on this desktop
-// when the step ran (`images` on its output): shown, since a screenshot's
-// size says nothing about what was on it. A chat followed from another
-// device names files over there, which nothing serves by name, so it says
-// how many there are instead.
+// The pictures a step returned (a browser screenshot), kept on the chat's
+// machine when the step ran (`images` on its output): shown, since a
+// screenshot's size says nothing about what was on it. A chat followed from
+// another machine asks for each by the step and its place among them.
 function ToolImages({ images, toolUseId }: { images: readonly string[] | undefined; toolUseId: string }) {
-  const { openDocument } = useShellReach()
   if (!images?.length) return null
-  if (!openDocument)
-    return (
-      <p className="mt-2 text-[color:var(--text-muted)]">
-        {appCopy.panels.agentChat.toolRows.toolRow.stepReturnedPictures(images.length)}
-      </p>
-    )
   return (
     <div data-tool-images="" className="mt-2 flex flex-col items-start gap-2">
-      {images.map((path) => (
-        <ImagePreview key={path} path={path} toolUseId={toolUseId} />
+      {images.map((path, index) => (
+        <ImagePreview key={path} path={path} toolUseId={toolUseId} image={index} />
       ))}
     </div>
   )
@@ -390,8 +382,8 @@ function ToolImages({ images, toolUseId }: { images: readonly string[] | undefin
 // read, and a path to a screenshot says nothing about what was on it. A remote
 // conversation's path names a file over there, so its picture is asked of that
 // machine by the step, where the machine serves pictures at all.
-function ImagePreview({ path, toolUseId }: { path: string; toolUseId: string }) {
-  const current = useToolImage(toolUseId, path)
+function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: string; image?: number }) {
+  const current = useToolImage(toolUseId, path, image)
   if (!current.resolved)
     return (
       <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsOnAnother}</p>

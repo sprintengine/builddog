@@ -1490,7 +1490,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!key) return notFound(wire)
       const picture = await read(
         key,
-        which.toolUseId !== undefined ? { toolUseId: which.toolUseId } : { attachment: which.attachment! },
+        which.toolUseId !== undefined
+          ? { toolUseId: which.toolUseId, ...(which.image === undefined ? {} : { image: which.image }) }
+          : { attachment: which.attachment! },
       )
       if (!picture.ok) return refuse(picture.code, picture.message)
       return { ok: true, result: { mediaType: picture.mediaType, dataBase64: picture.bytes.toString('base64') } }

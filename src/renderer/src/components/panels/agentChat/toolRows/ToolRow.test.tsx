@@ -1042,8 +1042,10 @@ test('a remote chat asks its machine for a step’s picture by the step, and say
   const transport = Object.defineProperties(
     {
       ...localConversationTransport,
-      toolImage: async (input: { toolUseId: string }) => {
+      toolImage: async (input: { toolUseId: string; image?: number }) => {
         asked.push(input)
+        if (input.image !== undefined)
+          return { ok: true as const, src: `data:image/png;base64,${input.toolUseId}${input.image}` }
         return input.toolUseId === 'old-machine'
           ? { ok: false as const, unsupported: true, message: 'This picture is on mac-mini.' }
           : { ok: true as const, src: `data:image/png;base64,${input.toolUseId}` }
@@ -1099,6 +1101,27 @@ test('a remote chat asks its machine for a step’s picture by the step, and say
     await openRead('old-machine')
     expect(host.textContent).toContain('This image is on another machine.')
     expect(asked).toEqual([{ toolUseId: 'ig_2' }, { toolUseId: 'read-shot' }, { toolUseId: 'old-machine' }])
+    // A step's screenshots show one by one, each asked for by its place.
+    asked.length = 0
+    await render(
+      tool({
+        id: 'shot',
+        name: 'mcp__browser__screenshot',
+        toolKind: 'mcp',
+        input: {},
+        images: ['[home]/one.png', '[home]/two.png'],
+      }),
+    )
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click())
+    await settleStudio(act)
+    expect(asked).toEqual([
+      { toolUseId: 'shot', image: 0 },
+      { toolUseId: 'shot', image: 1 },
+    ])
+    expect([...host.querySelectorAll('[data-tool-images] img')].map((image) => image.getAttribute('src'))).toEqual([
+      'data:image/png;base64,shot0',
+      'data:image/png;base64,shot1',
+    ])
     expect(local, 'a remote path is never read off this disk').toEqual([])
   } finally {
     await act(async () => root.unmount())

@@ -59,10 +59,14 @@ function chatOn(id: string | null, route: string, files: ReadonlySet<string> | E
       files: {
         ...localConversationTransport.services.files,
         canStat: true,
+        readImage: async (path: string) => {
+          if (files instanceof Error || !files.has(path)) throw new StudioError('not_found', 'That path is not there.')
+          return `data:image/png;base64,${btoa(`${id}:${path}`)}`
+        },
         stat: async (path: string) => {
           if (files instanceof Error) throw files
           if (!files.has(path)) throw new StudioError('not_found', 'That path is not there.')
-          return { isFile: true } as never
+          return { isFile: true, sizeBytes: 1, modifiedAtMs: 1 } as never
         },
       },
     },
@@ -143,4 +147,31 @@ test('a machine whose files this window has no way to open keeps its paths as te
   const chat = chatOn('far', 'relay:c1.env-desk-b-00000000000001', new Set(['/Users/dev/app/src/relay.ts']))
   expect(await draw(chat, 'See `src/relay.ts`.', '/Users/dev/app')).toBeNull()
   expect(host.textContent).toContain('src/relay.ts')
+})
+
+test('a picture that a reply names is read from the chat’s own machine and opens in the file pane', async () => {
+  const src = (id: string) => `data:image/png;base64,${btoa(`${id}:/Users/dev/app/shot.png`)}`
+  const files = new Set(['/Users/dev/app/shot.png'])
+  const picture = await draw(chatOn('desk', 'tailnet:c1', files), '![the result](shot.png)', '/Users/dev/app')
+  expect(host.querySelector('img')?.getAttribute('src')).toBe(src('desk'))
+  await act(async () => picture!.click())
+  expect(opened).toMatchObject([{ path: 'paired://c1/Users/dev/app/shot.png' }])
+  // The same path, size and time on another machine is another picture.
+  await draw(chatOn('other', 'tailnet:c2', files), '![the result](shot.png)', '/Users/dev/app')
+  expect(host.querySelector('img')?.getAttribute('src')).toBe(src('other'))
+})
+
+test('a picture in the home folder is read from the home folder of the chat’s machine', async () => {
+  await draw(
+    chatOn('desk', 'tailnet:c1', new Set(['~/Desktop/shot.png'])),
+    '![shot](~/Desktop/shot.png)',
+    '/Users/dev/app',
+  )
+  expect(host.querySelector('img')).not.toBeNull()
+})
+
+test('a picture that is not on the chat’s machine says so where it would have been', async () => {
+  await draw(chatOn('desk', 'tailnet:c1', new Set()), '![the result](gone.png)', '/Users/dev/app')
+  expect(host.querySelector('img')).toBeNull()
+  expect(host.textContent).toContain('the image is no longer available')
 })

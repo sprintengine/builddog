@@ -193,23 +193,6 @@ test('an image in a reply is shown: a data URL directly, a local path once it is
   }
 })
 
-test('an image path from another machine says where it is instead of loading', () => {
-  const html = renderToStaticMarkup(
-    <RemoteFiles>
-      <ConversationLinkProvider
-        viewKey="view"
-        workspaceId="workspace"
-        workspaceRoot="/workspace/app"
-        cwd="/workspace/app"
-      >
-        <ConversationMarkdown text="![Screenshot](/Users/dev/Desktop/shot.png)" />
-      </ConversationLinkProvider>
-    </RemoteFiles>,
-  )
-  expect(html).toContain('[Image: Screenshot]')
-  expect(html).toContain('the image isn’t on this machine')
-})
-
 test('an image in the agent’s home folder is read on this machine, though a terminal never links one', () => {
   // Read through main after mount, which knows the home folder; until then the alt text holds the place.
   const html = render('![shot](~/Desktop/shot.png)')
@@ -221,26 +204,13 @@ test('an image in the agent’s home folder is read on this machine, though a te
 
 const WSL_ROOT = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
 
-test('an image in the home folder of a chat in WSL or on another machine is not looked for here', () => {
+test('an image in the home folder of a chat in WSL is not looked for in this computer’s', () => {
   const wsl = renderToStaticMarkup(
     <ConversationLinkProvider viewKey="view" workspaceId="workspace" workspaceRoot={WSL_ROOT} cwd={WSL_ROOT}>
       <ConversationMarkdown text="![shot](~/Desktop/shot.png)" />
     </ConversationLinkProvider>,
   )
   expect(wsl).toContain('[Image: shot]')
-  const remote = renderToStaticMarkup(
-    <RemoteFiles>
-      <ConversationLinkProvider
-        viewKey="view"
-        workspaceId="workspace"
-        workspaceRoot="/workspace/app"
-        cwd="/workspace/app"
-      >
-        <ConversationMarkdown text="![shot](~/Desktop/shot.png)" />
-      </ConversationLinkProvider>
-    </RemoteFiles>,
-  )
-  expect(remote).toContain('the image isn’t on this machine')
 })
 
 test('an image source is classified before anything is loaded', () => {

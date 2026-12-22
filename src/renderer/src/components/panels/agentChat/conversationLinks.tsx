@@ -426,20 +426,24 @@ const renderLink = (href: string, label: React.ReactNode) => (
 const renderUserLink = (href: string, label: React.ReactNode) =>
   parseQuoteHref(href) ? <SentQuoteChip href={href} /> : renderLink(href, label)
 
-// An image in a reply. A file on this disk opens where a file link would — the
+// An image in a reply. A file on the chat's machine opens where a file link would — the
 // app's own file surface, which shows pictures — so the image and a link to the
 // same path beside it do the same thing.
 function ConversationMarkdownImage({ src, alt, inLink }: { src: string; alt: string; inLink: boolean }) {
   const context = useContext(LinkContext)
-  const onOpenFile = context
-    ? (path: string) =>
-        openFileSurface({
-          workspaceId: context.workspaceId,
-          path,
-          name: path.split(/[\\/]/).at(-1) ?? path,
-          rootPath: context.cwd,
-        })
-    : undefined
+  const reach = useShellReach()
+  const { route } = useConversationTransport().environment
+  const onOpenFile = (path: string): boolean => {
+    const opened = context && chatFileToOpen(path, reach, route)
+    if (!opened) return false
+    openFileSurface({
+      workspaceId: context.workspaceId,
+      path: opened,
+      name: path.split(/[\\/]/).at(-1) ?? path,
+      rootPath: chatFileToOpen(context.cwd, reach, route) || undefined,
+    })
+    return true
+  }
   return <ConversationImage src={src} alt={alt} inLink={inLink} onOpenFile={onOpenFile} />
 }
 const renderImage = (src: string, alt: string, inLink: boolean) => (

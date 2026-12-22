@@ -47,7 +47,14 @@ const agentId = 'agent'
 const otherAgentId = 'other-agent'
 const KEY = { workspaceId, agentId }
 
-type Step = { id: string; name: string; kind?: string; input: Record<string, unknown>; status?: string }
+type Step = {
+  id: string
+  name: string
+  kind?: string
+  input: Record<string, unknown>
+  status?: string
+  images?: string[]
+}
 
 /** The mock provider, whose turn announces the steps a JSON message lists; any other message is the mock's. */
 function stepProvider(): ConversationProviderAdapter {
@@ -87,6 +94,7 @@ function stepProvider(): ConversationProviderAdapter {
                   toolUseId: step.id,
                   output: 'done',
                   status: step.status ?? 'ok',
+                  ...(step.images ? { images: step.images } : {}),
                 }),
               ]),
         ]),
@@ -240,6 +248,30 @@ beforeAll(async () => {
       kind: 'file_read',
       input: { file_path: join(pictures, 'screenshot.png') },
       status: 'error',
+    },
+    // Screenshots, which the step's output names: one of them outside every folder a picture may be in.
+    {
+      id: 'screenshots',
+      name: 'mcp__browser__screenshot',
+      kind: 'mcp',
+      input: {},
+      images: [join(pictures, 'generated.png'), join(pictures, 'screenshot.png'), join(elsewhere, 'outside.png')],
+    },
+    {
+      id: 'screenshot-failed',
+      name: 'mcp__browser__click',
+      kind: 'mcp',
+      input: {},
+      status: 'error',
+      images: [join(pictures, 'generated.png')],
+    },
+    {
+      id: 'screenshot-declined',
+      name: 'mcp__browser__click',
+      kind: 'mcp',
+      input: {},
+      status: 'declined',
+      images: [join(pictures, 'generated.png')],
     },
   ]
   const stepped = await runtime.sendTurn({ sessionId, message: JSON.stringify(steps) })
@@ -486,6 +518,27 @@ test('a picture over the ceiling is refused as too large', async () => {
 
 test('a device without a conversation grant is refused a picture', async () => {
   assert.equal(await refusalOf(step('generate', stranger)), 'scope_required')
+})
+
+test('each picture a step returned is served by the step and its place, and by nothing else', async () => {
+  const returned = (toolUseId: string, image: number, client = reader) =>
+    client.rpc['conversation.picture']({ key: KEY, toolUseId, image })
+  assert.deepEqual(bytesOf(await returned('screenshots', 0)), PNG)
+  assert.deepEqual(bytesOf(await returned('screenshots', 1)), JPEG)
+  assert.deepEqual(bytesOf(await returned('screenshot-failed', 0)), PNG, 'a failed step shows what it returned')
+  assert.equal(await refusalOf(returned('screenshots', 2)), 'not_found', 'outside BuildDog’s picture folders')
+  assert.equal(await refusalOf(returned('screenshots', 3)), 'not_found', 'past the last')
+  assert.equal(await refusalOf(returned('screenshot-declined', 0)), 'not_found')
+  assert.equal(await refusalOf(returned('read-image', 0)), 'not_found', 'a read returned none')
+  assert.equal(await refusalOf(step('screenshots')), 'not_found', 'asked without a place, the step names no picture')
+  assert.equal(await refusalOf(returned('screenshots', 0, stranger)), 'scope_required')
+  for (const image of [-1, 0.5, '0', join(pictures, 'generated.png')])
+    assert.equal(await refusalOf(returned('screenshots', image as number)), 'invalid_params')
+  // The file itself stays out of such a device's reach by its path.
+  assert.equal(
+    await refusalOf(reader.rpc['files.readImage']({ path: join(pictures, 'generated.png') })),
+    'scope_required',
+  )
 })
 
 test('a picture asked for again is found without scanning the transcript again', async () => {

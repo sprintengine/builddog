@@ -6979,7 +6979,6 @@ export const en = {
         loadingImage: 'Loading image…',
         image3: 'Image',
         notAnImageThisApp: 'not an image this app can show',
-        theImageIsNotOn: 'the image isn’t on this machine',
         theImageIsNoLonger: 'the image is no longer available',
         theImageCouldNotBe2: 'the image couldn’t be loaded',
         imageLoadFrom: (alt: string | null | undefined, host: string) =>
@@ -7642,8 +7641,6 @@ export const en = {
           stepClock: (started: boolean, when: string) => `${started ? 'Started' : 'Finished'} ${when}`,
           running: 'running',
           failed: 'failed',
-          stepReturnedPictures: (count: number) =>
-            `${count === 1 ? 'This step made a picture. It’s' : `This step made ${count} pictures. They’re`} on the machine that ran it.`,
           toolRequestDeclined: 'Tool request declined',
           toolStopped: 'Tool stopped',
           theFileCouldNotBe: 'Couldn’t read the file.',

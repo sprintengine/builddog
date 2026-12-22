@@ -167,14 +167,20 @@ export type StudioFollowedMethodMap = {
   }
   /**
    * One picture of the chat, its bytes as they are kept: what a step made or
-   * looked at, by the call's `toolUseId` (`conversation-images`), or one the
+   * looked at, by the call's `toolUseId` (`conversation-images`), one of those
+   * it returned, by `image` as well (its place in the `images` of the step's
+   * `tool_output`, from 0), or one the
    * person sent with a message, by the `ref` its `user_message` recorded
    * (`conversation-message-images`). The chat's record names the file; a client
    * never names a path. `not_found` for a step that shows none or a ref the chat
    * was not sent; `too_large` past what one answer carries.
    */
   'conversation.picture': {
-    params: Keyed & ({ toolUseId: string; attachment?: never } | { attachment: string; toolUseId?: never })
+    params: Keyed &
+      (
+        | { toolUseId: string; image?: number; attachment?: never }
+        | { attachment: string; toolUseId?: never; image?: never }
+      )
     result: { mediaType: string; dataBase64: string }
     errors: 'not_found' | 'too_large'
   }
@@ -374,8 +380,11 @@ export const STUDIO_FOLLOWED_METHODS: StudioMethodTable<StudioFollowedMethodMap>
     params: (value) => {
       const at = keyed(value)
       if (!at.ok) return at
-      const { toolUseId, attachment } = value
-      if (id(toolUseId) && attachment === undefined) return studioParams({ ...at.params, toolUseId })
+      const { toolUseId, attachment, image } = value
+      if (image !== undefined && !(Number.isSafeInteger(image) && (image as number) >= 0 && attachment === undefined))
+        return refuse('"image" is the place of a picture in what the step returned, from 0.')
+      if (id(toolUseId) && attachment === undefined)
+        return studioParams({ ...at.params, toolUseId, ...(image === undefined ? {} : { image: image as number }) })
       if (
         typeof attachment === 'string' &&
         attachment.length > 0 &&
