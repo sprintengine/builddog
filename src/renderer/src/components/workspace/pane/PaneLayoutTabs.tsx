@@ -89,12 +89,23 @@ function useOpenPaneKind(workspaceId: string, kinds: readonly PaneKindDefinition
 }
 
 /**
- * The "+" beside the tabs of a strip that holds tools, files or the agent's
- * summary. It lists the same tools as the agent's summary does, and the one
- * picked opens in this strip. A tool that is only ever open once (Files, Git)
- * moves here from wherever it was.
+ * The "+" beside the tabs of a strip. It lists the same tools as the agent's
+ * summary does, and the one picked opens in this strip. A tool that is only
+ * ever open once (Files, Git) moves here from wherever it was. A strip that
+ * holds chats or terminals passes `onNewAgent`, which puts a new agent first.
  */
-export function PaneStripAddMenu({ workspaceId, tabsetId }: { workspaceId: string; tabsetId: string }) {
+export function PaneStripAddMenu({
+  workspaceId,
+  tabsetId,
+  onNewAgent,
+  inPill = false,
+}: {
+  workspaceId: string
+  tabsetId: string
+  onNewAgent?: () => void
+  /** It rides in the half pill beside a chat's pill in the window's band. */
+  inPill?: boolean
+}) {
   const kinds = usePaneKinds(workspaceId)
   const openKind = useOpenPaneKind(workspaceId, kinds)
   return (
@@ -104,7 +115,12 @@ export function PaneStripAddMenu({ workspaceId, tabsetId }: { workspaceId: strin
       <WorkspacePaneAddMenu
         kinds={kinds}
         label={copy.workspace.pane.workspacePaneAddMenu.openHere}
-        triggerTone="quiet"
+        // In a strip the quiet ink keeps it from competing with the tab labels.
+        // In the half pill it is the only thing there, so it takes the
+        // ordinary ink and the pill's smaller step.
+        triggerTone={inPill ? 'neutral' : 'quiet'}
+        {...(inPill ? { triggerSize: '2xs' as const } : {})}
+        {...(onNewAgent ? { onNewAgent } : {})}
         onPick={(kind) => openPaneTabInStrip(workspaceId, tabsetId, () => openKind(kind))}
       />
     </span>

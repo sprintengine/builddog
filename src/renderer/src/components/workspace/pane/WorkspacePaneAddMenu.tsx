@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react'
 
-import { IconButton, MenuItem, Popover, Tooltip } from '../../ui'
+import { NewChatIcon } from '../../AppIcons'
+import { IconButton, MenuDivider, MenuItem, Popover, Tooltip } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import type { PaneKindDefinition, PaneLaunchKind } from './paneKinds'
 import { copy } from '../../../../../shared/copy'
@@ -28,6 +29,13 @@ type WorkspacePaneAddMenuProps = {
   label?: string
   /** The trigger's ink: quiet for a "+" that sits in a tab strip beside its tabs. */
   triggerTone?: React.ComponentProps<typeof IconButton>['tone']
+  /** The trigger's size, for a strip whose controls are smaller than the pane's. */
+  triggerSize?: React.ComponentProps<typeof IconButton>['size']
+  /**
+   * Opens a new agent, from a strip that holds chats. It is the first row, so
+   * that Enter on the freshly opened menu still starts one.
+   */
+  onNewAgent?: () => void
 }
 
 const MENU_ITEM_SELECTOR = '[role=menuitem]:not([disabled])'
@@ -39,6 +47,8 @@ export function WorkspacePaneAddMenu({
   onOpenChange,
   label = copy.workspace.pane.workspacePaneAddMenu.openInThePane,
   triggerTone,
+  triggerSize,
+  onNewAgent,
 }: WorkspacePaneAddMenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const open = heldOpen ?? ownOpen
@@ -107,6 +117,7 @@ export function WorkspacePaneAddMenu({
             pressed={open}
             className="app-no-drag"
             {...(triggerTone ? { tone: triggerTone } : {})}
+            {...(triggerSize ? { size: triggerSize } : {})}
             {...triggerProps}
           >
             <PlusGlyph className="icon-sm" />
@@ -115,6 +126,20 @@ export function WorkspacePaneAddMenu({
       )}
     >
       <div className={`w-[200px] ${MENU_LIST_CLASS}`} onKeyDown={onKeyDown}>
+        {onNewAgent ? (
+          <>
+            <MenuItem
+              onClick={() => {
+                setOpen(false)
+                onNewAgent()
+              }}
+              icon={<NewChatIcon className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />}
+            >
+              {copy.workspace.workspaceLayout.newAgent}
+            </MenuItem>
+            {kinds.length > 0 ? <MenuDivider /> : null}
+          </>
+        ) : null}
         {kinds.map(({ kind, label, letter, Glyph }) => (
           // The kit's menu item, which is what `MENU_ITEM_CLASS` was standing in
           // for here. The letter rides `trailing` rather than `shortcut`: the
