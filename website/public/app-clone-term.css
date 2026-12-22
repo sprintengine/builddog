@@ -1,60 +1,13 @@
-/* Scene 2 of the app clone: two terminal cards side by side, split by a 4px
-   gap of the window's background, each with its tab pill floating over its
-   top. The colours are the app's terminal themes (utils/terminalTheme.ts),
-   where bold text takes the bright colours. The clone draws its terminals in
-   the same mode as the rest of the window, as the app does: on a light page
-   they are light, never black. */
+/* Two terminal cards side by side, split by a 4px gap of the window's
+   background, each with its tab pill floating over its top. */
 
+/* The ground, ink and ANSI colours from builddog-dark.json. Bold text takes
+   the bright colours. */
 .ac {
-  --term-bg: #000;
-  --term-fg: #ececec;
-  --term-edge: transparent;
-  --term-dim: #8a8a8a;
-  --term-bold: #fff;
-  --term-green: #4e9a06;
-  --term-green-bold: #8ae234;
-  --term-red: #cc0000;
-  --term-red-bold: #ef2929;
-  --term-yellow: #c4a000;
-  --term-cyan: #06989a;
-  --term-cyan-bold: #34e2e2;
-  --term-claude: #d97757;
-  --term-input-border: #5a5a5a;
-}
-
-/* BuildDog Dark's terminal, in the window: the theme's own ground, ink and
-   ANSI colours from builddog-dark.json. Bold text takes the bright colours,
-   the dim text is the theme's subtle ink, and the input's edge is its
-   selection, as in Tokyo Night's terminal below. */
-.ac[data-mode='builddog-dark'] {
+  --term-edge: transparent; --term-claude: #d97757;
   --term-bg: #0a0807; --term-fg: #f9f1df; --term-bold: #f9f1df; --term-dim: #998c79; --term-input-border: #3e342d;
   --term-green: #a8d49a; --term-green-bold: #bce0b0; --term-red: #f27591; --term-red-bold: #ff8f9f;
   --term-yellow: #f0c060; --term-cyan: #8fd0c8; --term-cyan-bold: #a6dcd5;
-}
-
-/* Tokyo Night's terminal: its own ground and ink, with the dark ANSI
-   colours above. */
-.ac[data-mode='tokyo'] { --term-bg: #10101c; --term-fg: #c0c8dc; --term-bold: #dfe4f2; --term-dim: #787c9c; --term-input-border: #444868; }
-
-/* The app's light terminal: the app's own surface, with the darkened ANSI
-   palette that holds its contrast on white. */
-.ac[data-mode='light'] {
-  --term-bg: var(--sem-color-bg-app);
-  --term-fg: var(--sem-color-text-primary);
-  --term-edge: var(--sem-color-border-subtle);
-  --term-dim: #6e7781;
-  --term-bold: #24292e;
-  --term-green: #116329;
-  --term-green-bold: #1a7f37;
-  --term-red: #cf222e;
-  --term-red-bold: #a40e26;
-  --term-yellow: #9a6700;
-  --term-cyan: #1b7c83;
-  --term-cyan-bold: #3192aa;
-  /* Claude Code's orange as the app draws it here: xterm darkens text on a
-     light terminal to a contrast of 7:1 (LIGHT_TERMINAL_MIN_CONTRAST). */
-  --term-claude: #7e4532;
-  --term-input-border: var(--sem-color-border-strong);
 }
 
 .ac[data-scene='term'] .ac-band .ac-tab { opacity: 0; }
@@ -62,9 +15,6 @@
 
 .ac-terms { position: absolute; inset: 0; display: flex; }
 .ac-terms .ac-term { flex: 1; border-radius: 12px 0 0 12px; }
-/* The lines that the dev server's window covers are kept clear, so Claude
-   Code's newest line always shows above it. The scene sets --cover. */
-.ac-terms .ac-term-screen { padding-bottom: calc(var(--cover, 0px) + 8px); }
 .ac-term { position: relative; min-width: 0; border-radius: 12px; overflow: hidden; background: var(--term-bg); box-shadow: inset 0 0 0 1px var(--term-edge); display: flex; flex-direction: column; }
 .ac-term-strip { height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ac-term-tab { height: 26px; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--sem-space-xs); padding: 0 12px 0 10px; border-radius: var(--sem-radius-pill); border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface); font-size: var(--sem-font-size-meta); font-weight: 500; color: var(--sem-color-text-default); white-space: nowrap; }
@@ -91,9 +41,3 @@
 .t-type::after { content: ''; display: inline-block; width: 0.6em; height: 1.1em; margin-left: 1px; vertical-align: -0.2em; background: var(--term-fg); }
 .t-type.done::after { display: none; }
 .t-input { border: 1px solid var(--term-input-border); border-radius: 6px; padding: 4px 8px; margin-top: 2px; }
-
-/* The dev server's window: a smaller app window, in front of the first. */
-.ac-devwin { position: absolute; left: 0; top: 0; width: 560px; transform-origin: top left; display: flex; flex-direction: column; padding: 0 4px 4px; box-sizing: border-box; border-radius: 12px; background: var(--sem-color-bg-surface); font-family: var(--sem-font-family-ui); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 40px 80px -24px rgba(0, 0, 0, 0.85), 0 14px 30px -12px rgba(0, 0, 0, 0.6); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.ac-devwin .ac-term { flex: 1; }
-.ac-devwin .ac-term-strip { height: 32px; }
-.ac[data-scene='chat'] .ac-devwin { opacity: 0; pointer-events: none; }

@@ -1,71 +1,53 @@
 # The BuildDog site
 
-builddog.dev is plain HTML and CSS with a little inline JavaScript. It runs
+builddog.dev is plain HTML, CSS and JavaScript, with no build step. It runs
 on Cloudflare as the `builddog-site` Worker, and www.builddog.dev redirects to
 it.
 
-- `public/` holds the pages and images, served as static assets.
-  - `index.html` is the homepage, and the site's only page. The page is
-    white, and each section is a card with soft round corners that stands a
-    little in from the page's edges, with white between the cards. The nav
-    is on the white, above the first card. The cards take turns on three
-    grounds, so that no two neighbours share one: the orange hero with the
-    headline and the app's window, the agents on charcoal, the architecture on
-    cream with fine diagonal lines, and the orange close. The page uses one
-    type family, Inter. `base.css` holds its reset.
-  - In the hero's card, the app's window stands under the words, drawn
-    large enough to read: the rail, the chat list and one wide chat.
-    `mb-scene.js` and `mb-scene.css` draw it and play three scenes in a
-    loop. First an agent answers a question about performance with a
-    surface of BuildDog's components: tiles, a bar chart, a table that
-    sorts, and buttons. Then two terminals run on a server that BuildDog
-    reaches over SSH. Last, an agent fills a board extension from the chat,
-    the board opens full screen from its glyph on the rail, and a phone
-    comes up in front of the window with the same board on it. As a scene
-    plays, a white card points at the thing that matters. On a phone the
-    view crops the window to the chat column. With reduced motion the
-    window shows a still of the first scene.
-  - The `app-clone*` files draw the clone of the app, which wears the
-    brand's BuildDog Dark theme in the window, with the fine diagonal lines
-    that the theme draws over the rail and the chat list. The phone wears
-    Tokyo Night. `app-clone.js` writes the window, the rail and
-    the chat list, and the scene files write what plays in it.
-    `app-clone-motion.js` is the clock that the scenes play by. A scene plays
-    only while it is on screen and the page is in view.
-    `app-clone-tokens.css` copies the app's light and dark tokens from
-    `design-system/`, because the site can't load files from outside
-    `public/`. When those tokens change, copy them here again.
-  - `agents.js` and `agents.css` draw the agents section. Each harness's mark
-    is extruded into a solid object that floats, tilts toward the pointer and
-    can be thrown.
-  - `arch.js` and `arch.css` draw the section "How it works". It is
-    a 2.5D drawing in SVG of the devices on a floor, and it plays in five
-    beats. First a server runs agents on the Mac Studio and a Linux server,
-    and a MacBook Pro, Chrome and an Android phone connect to it. Then a
-    Docker container and a Cloudflare container each get a server of their
-    own. Then pairing: one machine learns of all the other servers, and each
-    client connects straight to each one. Then the seat: what an agent shows
-    comes to the front on the device where you sit, and an agent acts on that
-    device through the BuildDog MCP. The finale is extensions, which plug
-    into the BuildDog MCP on the server while their screens open full screen
-    on every client, beside the rail. In each beat BuildDog says what is
-    happening in a white bubble that points at the thing that it is about.
-    Each bubble says what you get first, in a sentence or two, and the
-    detail of how it works is left to the docs. Dots under the drawing show
-    the beat that is playing, and a dot can be clicked to jump to its beat.
-    A pause button beside the dots stops the drawing and starts it again.
-    The drawing also pauses while the mouse is over it, and it plays only while
-    it is on screen and the page is in view. At phone width it uses a tall
-    layout. With reduced motion it shows the finished finale as a still,
-    with nothing in it dimmed, and every sentence that the bubbles say
-    stands under it on white cards in two columns. The same list is always
-    there for a screen reader. The section's ground is cream, so
-    the drawing has only a light look.
+- `public/` holds the pages and images, served as static assets. The page is
+  cream. Each painting is a card with soft round corners that stands a little
+  in from the page's edges, and the quiet sections stand straight on the
+  cream. All type is Inter. `base.css` holds the reset, and `site.css` holds
+  what every page shares: the colours, the bar at the top, the buttons and the
+  cards.
+  - `index.html` is the homepage, and `home.css` styles its sections. From the
+    top they are:
+    - The hero (`hero.js`). A BuildDog cube drops into a painted field,
+      extensions snap on to it, and it becomes a dog that walks about. A click
+      on a part swaps it for another.
+    - "Ask for a tool" and "Your remote machines feel local". Each shows the
+      app's window, which `mb-scene.js` and `mb-scene.css` draw and play. On a
+      phone the view crops the window to the work beside the chat list.
+    - "Your agent can hand you a screen" (`reply.js`): four small answers that
+      work when you use them.
+    - The agents (`agents.js` and `agents.css`). Each one is a painted cube
+      that can be thrown. Its mark is drawn on top, flat and unpainted, so that
+      nobody's logo is altered.
+    - The jigsaw (`jigsaw.js` and `jigsaw.css`). Its pieces can be knocked off,
+      and they go home by themselves.
+  - `how.html` is "How it works": one painted field that stays put while four
+    short passages scroll by (`how.js` and `how.css`).
+  - `404.html` is the page for anything that isn't found.
+  - `paint.js` draws a three.js scene as brush strokes over a painting, on
+    every frame. The hero, the agents and "How it works" use it. It compiles
+    its shaders in the background, so that the page stays quick to respond.
+    `dogkit.js` holds the dog and the extensions that fit on it.
+  - Where the browser has no WebGL, or would run it without a graphics card,
+    the paintings stand alone, the agents are flat tiles, and every word is
+    still there. With reduced motion, each scene is a finished still.
+  - `art/` holds the paintings, each in two sizes. A phone loads the small one.
+  - `vendor/` holds three.js r180 with its licence, copied from the npm
+    package. The import map in each page says where `three` is.
+  - The `app-clone*` files draw the clone of the app, in the BuildDog Dark
+    theme. `app-clone.js` writes the rail and the chat list, and
+    `app-clone-term.js` writes the terminals. `app-clone-motion.js` is the
+    clock that the scenes play by. A scene plays only while it is on screen
+    and the page is in view. `app-clone-tokens.css` copies the app's light and
+    dark tokens from `design-system/`, because the site can't load files from
+    outside `public/`. When those tokens change, copy them here again.
   - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
     itself, with their licences.
-  - `404.html` is the page for anything that isn't found, in the homepage's
-    look: an orange card on the white page.
-  - `brand/` holds the brand kit's SVGs.
+  - `brand/` holds the marks from the brand kit in `resources/brand/kit`.
 - `worker.js` answers the download routes, and sends `/tour` to the homepage,
   which took that page's place. Every other request is served from the
   assets.
@@ -103,6 +85,8 @@ the same command on `main`. It serves `public/` itself and checks each page on
 Lighthouse's phone profile. A layout shift or blocking time over the limits in
 `lighthouserc.js` fails it, and a lower score only warns. The reports are
 written to `.lighthouseci/reports`. The Website performance workflow runs the
-same check on every pull request that changes `website/`.
+same check on every pull request that changes `website/`. The machine that runs
+it has no graphics card, so there the pages show their paintings without the
+live scenes. Only a run on your own computer measures the scenes.
 
 A push deploys nothing.
