@@ -38,6 +38,8 @@ import {
 export type RowTool = PresentableTool & {
   id: string
   output?: string
+  /** The pictures the step returned beside its words, by their paths on the chat's machine: read by the step and their place here. */
+  images?: string[]
   /** The input came without its file-change bodies; the detail has them. */
   inputTruncated?: boolean
   /** The lines that the step's file change added and removed, as its event carried them. */
@@ -301,6 +303,7 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     status,
     ...(tool.startedAt !== undefined ? { startedAt: tool.startedAt } : {}),
     ...(tool.output !== undefined ? { output: tool.output } : {}),
+    ...(tool.images?.length ? { images: tool.images } : {}),
     ...(tool.exitCode !== undefined ? { exitCode: tool.exitCode } : {}),
     ...(tool.inputTruncated ? { inputTruncated: true } : {}),
     ...(tool.addedLines !== undefined ? { addedLines: tool.addedLines } : {}),

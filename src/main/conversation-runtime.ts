@@ -4476,6 +4476,8 @@ export class ConversationRuntime {
      * from before steps carried one). Absent from a backend older than this.
      */
     ended?: boolean
+    /** Where the pictures it returned were kept, as its newest `tool_output` names them. */
+    images?: string[]
   } | null> {
     if (
       !input.workspaceRoot?.trim() ||
@@ -4497,12 +4499,14 @@ export class ConversationRuntime {
       const ended = await this.history.findTool(path, input.workspaceRoot, 'tool_output', input.toolUseId)
       const output = ended ? (JSON.parse(ended) as ConversationEvent) : undefined
       const status = output?.payload?.status
+      const images: unknown = output?.payload?.images
       return {
         name: typeof name === 'string' ? name : '',
         kind: event.payload.kind,
         input: event.payload.input as ConversationJsonValue | undefined,
         ...(status === 'ok' || status === 'error' || status === 'declined' || status === 'stopped' ? { status } : {}),
         ended: output !== null && output !== undefined,
+        ...(Array.isArray(images) ? { images: images.map(String) } : {}),
       }
     } catch {
       return null

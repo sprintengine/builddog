@@ -6,8 +6,8 @@ import {
   windowShellEnvironmentId,
   windowStudioWelcome,
 } from '../../../studio/windowStudioClient'
-import { useConversationTransport } from './conversationTransport'
-import { machineRouteOfPath, paneSpellingOf } from '../../../../../shared/machine-spelling'
+import { useConversationTransport, type ChatEnvironment } from './conversationTransport'
+import { paneSpellingOf } from '../../../../../shared/machine-spelling'
 
 // What this window and its shell reach of a chat's disk: the one place the
 // chat view asks where a chat runs. A chat names its environment
@@ -79,6 +79,15 @@ export function chatFileToOpen(
   if (reach.openDocument) return path
   const spelling = route ? paneSpellingOf(route) : null
   if (!spelling) return null
-  if (machineRouteOfPath(path) === spelling.route) return path
+  // Already as this computer spells it, a drive that a WSL distribution mounts included.
+  if (spelling.toMachine(path) !== null) return path
   return spelling.absolute(path) ? spelling.fromMachine(path) : null
+}
+
+/**
+ * What a chat's machine is called in a key this window keeps an answer about
+ * its disk under: the same path on two machines names two files.
+ */
+export function chatMachineKey(environment: Pick<ChatEnvironment, 'id' | 'route'>): string {
+  return environment.id ?? environment.route ?? ''
 }

@@ -284,8 +284,8 @@ export type StudioFollowedBackend = {
   ): StudioLifecycleOutcome<{ lastVisitedAt: number }>
 }
 
-/** Which picture of a chat: a step's, or one the person sent. */
-export type StudioPictureRef = { toolUseId: string } | { attachment: string }
+/** Which picture of a chat: a step's (`image`: one of those it returned, by its place), or one the person sent. */
+export type StudioPictureRef = { toolUseId: string; image?: number } | { attachment: string }
 
 /** A chat's picture, or why there is none to read. */
 export type StudioPictureRead =
