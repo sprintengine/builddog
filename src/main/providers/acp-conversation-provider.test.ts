@@ -1109,6 +1109,108 @@ test('an approval says what its call already said, and shows the change it carri
   }
 })
 
+test("Cursor's checklist, subagent and new file read as what they are", async () => {
+  // All three as cursor-agent 2026.12.04 sent them on 2026-12-22, with the ids and paths shortened.
+  const f = await presetFixture('cursor-agent', 'none')
+  const todos = (...statuses: string[]) => ({
+    _toolName: 'updateTodos',
+    todos: statuses.map((status, index) => ({
+      id: String(index + 1),
+      content: `Step ${index + 1}`,
+      status,
+      createdAt: '1797963646681',
+      updatedAt: '1797963646681',
+      dependencies: [],
+    })),
+  })
+  try {
+    const list = await play(f, [
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'todo',
+        title: 'Update TODOs',
+        kind: 'other',
+        status: 'pending',
+        rawInput: { _toolName: 'updateTodos' },
+      },
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'todo',
+        title: 'Update TODOs: Step 1, Step 2, Step 3',
+        rawInput: todos('TODO_STATUS_COMPLETED', 'TODO_STATUS_IN_PROGRESS', 'TODO_STATUS_PENDING'),
+      },
+    ])
+    expect(payloads(list, 'tool_started').map((payload) => payload.kind)).toEqual(['todo', 'todo'])
+    expect(deriveTodoProgress(projectConversation(list).entries, true)).toMatchObject({
+      completed: 1,
+      total: 3,
+      current: 'Step 2',
+    })
+
+    const [task] = payloads(
+      await play(f, [
+        {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'task',
+          title: 'Task: List workspace folder files',
+          kind: 'other',
+          status: 'pending',
+          rawInput: { _toolName: 'task', prompt: 'List all files.', description: 'List workspace folder files' },
+        },
+      ]),
+      'tool_started',
+    )
+    expect(task).toMatchObject({
+      kind: 'subagent',
+      subagentLane: true,
+      input: { description: 'List workspace folder files' },
+    })
+
+    const created = await play(f, [
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'new',
+        title: 'Edit File',
+        kind: 'edit',
+        status: 'pending',
+        rawInput: {},
+      },
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'new',
+        status: 'completed',
+        content: [
+          {
+            type: 'diff',
+            path: '/Users/dev/app/hello.txt',
+            oldText: '-- /dev/null',
+            newText: '++ b//Users/dev/app/hello.txt\nalpha\nbeta',
+          },
+        ],
+      },
+    ])
+    expect(payloads(created, 'tool_started').at(-1)!.input).toEqual({
+      path: '/Users/dev/app/hello.txt',
+      oldText: '',
+      newText: 'alpha\nbeta',
+    })
+    // An edit of a file that is there comes whole, and stays as it is.
+    const edited = await play(f, [
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'edit',
+        title: 'Edit File',
+        kind: 'edit',
+        status: 'completed',
+        content: [{ type: 'diff', path: 'q.sql', oldText: '-- old', newText: '++ b/new' }],
+      },
+    ])
+    expect(payloads(edited, 'tool_started').at(-1)!.input).toMatchObject({ oldText: '-- old', newText: '++ b/new' })
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('every file of a patch shows on its step', async () => {
   const f = await fixture()
   try {

@@ -19,6 +19,12 @@ export type AcpToolCall = {
   locations?: ToolCallLocation[] | null
 }
 
+/** A call as an agent's own reader hands it back: in the shared names, with what only that agent's words told. */
+export type AcpToolReading = AcpToolCall & {
+  /** The call is the agent's checklist, or starts a subagent, under a name that does not say so. */
+  role?: 'todo' | 'subagent'
+}
+
 type AcpDiff = Extract<ToolCallContent, { type: 'diff' }>
 
 // The most text of a change that an approval card carries. The card is kept
@@ -77,4 +83,40 @@ export function withLocatedFile(input: unknown, locations: readonly ToolCallLoca
   if (locations?.length !== 1 || 'edits' in named || PATH_KEYS.some((key) => typeof named[key] === 'string'))
     return input
   return { ...named, path: locations[0]!.path }
+}
+
+// ── Cursor ────────────────────────────────────────────────────────────────
+
+// A new file's diff as Cursor sends it. It has no full text for one, so it cuts
+// a patch into its old and new sides a line at a time, and the patch's two
+// file headers, less their first character, land in the text.
+const CURSOR_NEW_FILE_OLD = '-- /dev/null'
+const CURSOR_NEW_FILE_HEADER = /^\+\+ b\/[^\n]*(?:\n|$)/u
+
+function cursorDiff(entry: ToolCallContent): ToolCallContent {
+  if (entry.type !== 'diff' || entry.oldText !== CURSOR_NEW_FILE_OLD || !CURSOR_NEW_FILE_HEADER.test(entry.newText))
+    return entry
+  return { ...entry, oldText: null, newText: entry.newText.replace(CURSOR_NEW_FILE_HEADER, '') }
+}
+
+/**
+ * Cursor's calls. The tools that ACP has no kind for are titled with what they
+ * do ("Update TODOs: Write the test") and named in the input's `_toolName`. A
+ * checklist's statuses are its own protocol's names (`TODO_STATUS_IN_PROGRESS`).
+ */
+export function readCursorToolCall(call: AcpToolCall): AcpToolReading {
+  const { _toolName: tool, ...input } = record(call.rawInput) ?? {}
+  if (tool === 'task') return { ...call, rawInput: input, role: 'subagent' }
+  if (tool === 'updateTodos') {
+    const todos = Array.isArray(input.todos)
+      ? input.todos.map((todo) => {
+          const { status } = record(todo) ?? {}
+          return typeof status === 'string'
+            ? { ...record(todo), status: status.replace(/^TODO_STATUS_/u, '').toLowerCase() }
+            : todo
+        })
+      : undefined
+    return { ...call, rawInput: todos ? { ...input, todos } : input, role: 'todo' }
+  }
+  return call.content ? { ...call, content: call.content.map(cursorDiff) } : call
 }

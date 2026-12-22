@@ -12,10 +12,12 @@ import {
   acpDiffs,
   acpRequestedToolCall,
   mergeAcpToolCall,
+  readCursorToolCall,
   withAcpDiffs,
   withLocatedFile,
   withRequestedAcpDiffs,
   type AcpToolCall,
+  type AcpToolReading,
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
@@ -125,6 +127,9 @@ export type AcpProfile = {
   // Without it, a refusal is marked `permissionRefused`, and the runtime may
   // start the chat again with no flag and say so.
   unsupportedIsFinal?: string
+  // Turns this agent's own names for its tools, their input and their results
+  // into the shared ones, for its steps and its approvals alike.
+  readTool?: (call: AcpToolCall) => AcpToolReading
   // The kind of failure behind an error code of the agent's own, beside the
   // sign-in error that the protocol itself names.
   errorKinds?: Record<number, AgentFailure['kind']>
@@ -228,6 +233,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     authHint: copy.server.acpConversationProvider.runAgentLoginInA,
     authenticate: 'cursor_login',
     loadsOnDefaultModel: true,
+    readTool: readCursorToolCall,
     replyFailure: cursorReplyFailure,
     images: true,
     planMode: true,
@@ -804,7 +810,7 @@ function timedAcpConnection(connection: AcpConnection, ms: number): AcpConnectio
   ) as AcpConnection
 }
 
-// A call of the running turn, with what was read off it (acpRememberedToolCall).
+// A call of the running turn as the agent sent it, with what was read off it (acpRememberedToolCall).
 type RememberedToolCall = AcpToolCall & { lane?: AcpSubagentLane; todo?: boolean }
 
 type State = {
@@ -1149,6 +1155,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   const failedDiscovery = new Map<string, number>()
   const modelListeners = new Set<() => void>()
   let requestSequence = 0
+  const readTool = (call: AcpToolCall): AcpToolReading => profile.readTool?.(call) ?? call
   const event = (
     state: State,
     type: ConversationEvent['type'],
@@ -1234,7 +1241,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
       return answered
     }
-    const call = acpRequestedToolCall(state.toolCalls.get(params.toolCall.toolCallId), params.toolCall)
+    const call = readTool(acpRequestedToolCall(state.toolCalls.get(params.toolCall.toolCallId), params.toolCall))
     if (state.turn.mode === 'ask' && !['read', 'search', 'fetch'].includes(call.kind ?? 'other'))
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
     const requestId = `acp_permission_${++requestSequence}`
@@ -1401,23 +1408,28 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // Only a new call ends the message. A call already running reports its
       // progress while the agent talks over it, and that text is one message.
       if (!prior) state.replyClosed = true
+      const merged = mergeAcpToolCall(prior, value)
+      const tool = readTool(merged)
       // Kept from the update that first showed a spawn, and added to as later
       // ones fill in its input: an update may retitle the call with what the
       // agent was sent to do, which is no spawn tool's name.
-      const lane = {
+      const lane: AcpSubagentLane = {
         ...prior?.lane,
-        ...acpSubagentLaneFields(value.title, value.rawInput),
+        ...(tool.role === 'subagent' ? { subagentLane: true } : {}),
+        ...acpSubagentLaneFields(tool.title, tool.rawInput),
       }
       // Kept from the first update too: OpenCode retitles a finished
       // `todowrite` with a count ("3 todos"), which names no todo tool.
-      const todo = prior?.todo === true || acpTodoTool(value.title)
-      const tool: RememberedToolCall = {
-        ...mergeAcpToolCall(prior, value),
-        ...(lane.subagentLane ? { lane } : {}),
-        ...(todo ? { todo } : {}),
-      }
-      state.toolCalls.set(value.toolCallId, acpRememberedToolCall(tool))
-      const content = value.content ?? []
+      const todo = prior?.todo === true || tool.role === 'todo' || acpTodoTool(tool.title)
+      state.toolCalls.set(
+        value.toolCallId,
+        acpRememberedToolCall({
+          ...merged,
+          ...(lane.subagentLane ? { lane } : {}),
+          ...(todo ? { todo } : {}),
+        }),
+      )
+      const content = tool.content ?? []
       const diffs = acpDiffs(tool)
       // A read may name its file only in `locations`: it goes with the input,
       // as an approval's does, so the machine running the chat can tell a
@@ -1426,7 +1438,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const kind = lane.subagentLane ? 'subagent' : todo ? 'todo' : acpToolKind(tool.kind)
       // Said again whenever what it says has changed: an agent may start a call
       // under a placeholder and name it, or the file it is about, later.
-      const renamed = prior && (tool.title !== prior.title || tool.name !== prior.name || tool.kind !== prior.kind)
+      const renamed =
+        prior && (merged.title !== prior.title || merged.name !== prior.name || merged.kind !== prior.kind)
       if (!prior || (value.rawInput ?? null) !== null || diffs.length || renamed || value.locations?.length)
         emit(state, 'tool_started', {
           toolUseId: value.toolCallId,
