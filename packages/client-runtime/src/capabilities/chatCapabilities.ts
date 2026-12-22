@@ -188,7 +188,7 @@ const AGENT_SIGN_IN_NAMES: Readonly<Record<string, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   cursor: 'Cursor',
-  grok: 'Grok',
+  grok: 'Grok Build',
   'kimi-code': 'Kimi Code',
   muse: 'Muse',
 }

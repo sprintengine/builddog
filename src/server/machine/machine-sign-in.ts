@@ -76,7 +76,7 @@ export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
   codex: { name: 'Codex', binary: 'codex', args: ['login', '--device-auth'], kind: 'device-code' },
   cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },
   'claude-code': { name: 'Claude Code', binary: 'claude', args: ['auth', 'login'], kind: 'paste' },
-  grok: { name: 'Grok', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
+  grok: { name: 'Grok Build', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
   'kimi-code': { name: 'Kimi Code', binary: 'kimi', args: ['login'], kind: 'device-code' },
   muse: { name: 'Muse', binary: 'muse', args: ['login'], kind: 'device-code' },
   [GITHUB_SIGN_IN]: {

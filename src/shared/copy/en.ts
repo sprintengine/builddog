@@ -11101,7 +11101,7 @@ export const en = {
         'claude-code': 'Claude Code',
         codex: 'Codex',
         opencode: 'OpenCode',
-        grok: 'Grok',
+        grok: 'Grok Build',
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
@@ -14739,7 +14739,7 @@ export const en = {
       codexDidNotPrintIts: 'Codex did not print its model list as JSON.',
       codexPrintedJSONWithoutA: 'Codex printed JSON without a models list.',
       cursorDidNotPrintA: 'Cursor did not print a model list.',
-      grokDidNotPrintA: 'Grok did not print a model list.',
+      grokDidNotPrintA: 'Grok Build did not print a model list.',
       openCodePrintedNoModels: 'OpenCode printed no models.',
       didNotAnswerWithinS: (displayName: unknown, command: unknown, seconds: unknown) =>
         `${displayName} did not answer \`${command}\` within ${seconds} s.`,
@@ -17044,7 +17044,7 @@ export const en = {
       noAgentSessionsOnThis: 'No agent sessions on this machine yet',
       pickALongerPeriodTo: 'Pick a longer period to see earlier sessions.',
       usageAppearsOnceClaudeCode:
-        'When Claude Code, Codex, OpenCode, Gemini or Grok runs on this machine, its usage will show here.',
+        'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
