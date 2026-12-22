@@ -501,6 +501,19 @@ takes what is typed. A message sent then waits as a queued message and goes
 once the machine answers again. A pairing that may only read the chat is the
 exception: nothing typed there could go.
 
+The sidebar reads each machine's list of chats on its own. A machine that is
+busy, such as a WSL distribution whose agents run a test suite, can leave one
+of those reads unanswered while its connection stands and its agents work. The
+window asks it again within seconds, and then at least once a minute
+(`retryDelayMs` in `studio/environmentChatsFreshness.ts`). The rows stay as they
+were, and say Offline only once no read has been answered for two minutes
+(`UNANSWERED_QUIET_MS`). A machine that refuses this device says so at once.
+
+The phone does the same: a desktop or a machine that leaves a read unanswered
+keeps its chats in the list and is asked again every ten seconds, and its chats
+leave the list only once it has not answered for two minutes
+(`CHAT_LIST_QUIET_MS` in the phone's `conversationListLogic.ts`).
+
 ## Remote connection over the tailnet
 
 Another machine follows and drives a conversation over Tailscale, and only over

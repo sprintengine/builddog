@@ -184,11 +184,18 @@ export function failSnooze(pending: PendingSnoozes, key: string): PendingSnoozes
   return rest;
 }
 
-/** The pending snoozes once a list read that set out at `readStartedAt` has landed. */
-export function snoozesAfterRead(pending: PendingSnoozes, readStartedAt: number): PendingSnoozes {
+/**
+ * The pending snoozes once a list read that set out at `readStartedAt` has
+ * landed. One of a chat in `unread`, whose list that read did not bring, is kept.
+ */
+export function snoozesAfterRead(
+  pending: PendingSnoozes,
+  readStartedAt: number,
+  unread: ReadonlySet<string> = new Set(),
+): PendingSnoozes {
   let next: Record<string, PendingSnooze> | null = null;
   for (const [key, entry] of Object.entries(pending)) {
-    if (entry.confirmedAt !== null && entry.confirmedAt <= readStartedAt) {
+    if (entry.confirmedAt !== null && entry.confirmedAt <= readStartedAt && !unread.has(key)) {
       next ??= { ...pending };
       delete next[key];
     }
