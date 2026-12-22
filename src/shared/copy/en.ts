@@ -9672,6 +9672,7 @@ export const en = {
         requestedByASubagent: 'Requested by a subagent',
         approvePlan: 'Approve plan',
         deny: 'Deny',
+        dismiss: 'Dismiss',
         answer: (label: unknown) => `Answer: ${label}`,
         yourAnswer: 'Your answer',
         back: 'Back',
