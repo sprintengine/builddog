@@ -41,6 +41,7 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from 'no
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readProjectInstructions } from './claude-project-instructions'
+import { keptSchedules, readClaudeSchedules, type ClaudeSchedule } from './claude-schedules'
 import {
   projectCommandsFingerprint,
   readProjectCommands,
@@ -291,7 +292,13 @@ type ActiveTurn = {
 // Why a child ended, for the line that the log keeps about it: what the
 // runtime asks for, and what the adapter decides on its own.
 type ChildEndReason =
-  ConversationChildEndReason | 'runtime-asked' | 'stop-unanswered' | 'rewind' | 'handoff' | 'cli-exited'
+  | ConversationChildEndReason
+  | 'runtime-asked'
+  | 'stop-unanswered'
+  | 'rewind'
+  | 'handoff'
+  | 'schedule-stopped'
+  | 'cli-exited'
 
 // not-copy-block: these words go only to the server's log, which no window shows.
 const CHILD_END_WORDS: Record<ChildEndReason, string> = {
@@ -306,6 +313,7 @@ const CHILD_END_WORDS: Record<ChildEndReason, string> = {
   'stop-unanswered': 'it did not answer a stop',
   rewind: 'the chat was rewound',
   handoff: 'the chat was handed off',
+  'schedule-stopped': 'what Claude had scheduled was stopped',
   'cli-exited': 'the CLI exited by itself',
 }
 
@@ -427,6 +435,17 @@ type SessionState = {
   // The project instructions the chat has been told were left out for their
   // size, so that each new child does not say so again.
   instructionsLeftOut?: string
+  // What Claude scheduled in the live child, as its last turn's end listed
+  // it, and the ones of them the child is kept for (claude-schedules.ts).
+  schedules: ClaudeSchedule[]
+  keptSchedules: ConversationBackgroundTask[]
+  scheduleTimer: ReturnType<typeof setTimeout> | null
+  // Schedules the chat was told are too far off to be kept for, and whether
+  // it was told that its last message is too long ago.
+  farSchedulesTold: Set<string>
+  scheduleLapseTold: boolean
+  // When the chat was last sent a message.
+  lastMessageAt: number
   // The live child's running Bash commands, read from the files it writes
   // their output to (claude-command-output.ts). Null for a child whose files
   // this machine cannot read.
@@ -882,13 +901,50 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // the chat shows is emptied, so it does not go on waiting on a monitor that
   // will never report.
   function stopTrackedTasks(state: SessionState): void {
-    const listed = backgroundTaskList(state.tasks)
+    const listed = backgroundWorkList(state)
     state.tasks.clear()
+    state.schedules = []
+    state.keptSchedules = []
+    if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
+    state.scheduleTimer = null
     state.monitorCalls.clear()
     if (listed.length === 0) return
     const event = eventFor(state, 'session_updated', { backgroundTasks: [] })
     if (state.onSessionEvent) state.onSessionEvent(event)
     else state.pendingSessionEvents.push(event)
+  }
+
+  // Brings the schedules the child is kept for up to date: at each turn's end,
+  // and again when time alone changes them. They join the background work the
+  // chat lists, which is what keeps an idle child, and never wake a chat that
+  // rests, so the chat does not read as working. What is not kept is said.
+  function followSchedules(state: SessionState): void {
+    if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
+    state.scheduleTimer = null
+    const at = now()
+    const { kept, far, lapsed, changesAt } = keptSchedules(state.schedules, state.lastMessageAt, at)
+    const changed = JSON.stringify(kept) !== JSON.stringify(state.keptSchedules)
+    state.keptSchedules = kept
+    const words = copy.main.providers.claudeAgentProvider
+    const newlyFar = far.filter((id) => !state.farSchedulesTold.has(id))
+    for (const id of newlyFar) state.farSchedulesTold.add(id)
+    const notices = [
+      ...(newlyFar.length > 0 ? [words.scheduleTooFarOff] : []),
+      ...(lapsed && !state.scheduleLapseTold ? [words.schedulesLapsed] : []),
+    ]
+    if (lapsed) state.scheduleLapseTold = true
+    if (changed) deliver(state, [eventFor(state, 'session_updated', { backgroundTasks: backgroundWorkList(state) })])
+    for (const notice of notices) deliver(state, [eventFor(state, 'session_updated', { notice })])
+    if (changesAt === null) return
+    // A timer cannot be set further off than this; it only looks again.
+    const wait = Math.min(Math.max(changesAt - at, 1000), 2 ** 31 - 1)
+    state.scheduleTimer = setTimeout(() => followSchedules(state), wait)
+    state.scheduleTimer.unref?.()
+  }
+
+  function noteMessageSent(state: SessionState): void {
+    state.lastMessageAt = now()
+    state.scheduleLapseTold = false
   }
 
   // A workflow ends with the child that runs it: each still running is told
@@ -932,13 +988,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return !state.turn && !backgroundWorkRunning(state)
   }
 
-  // A background agent, shell or monitor the live child runs: work that ends
+  // A background agent, shell, monitor or schedule the live child has: work that ends
   // with the child, so a setting that would replace it waits for it instead.
   function backgroundWorkRunning(state: SessionState): boolean {
     if (!state.query) return false
     for (const agent of state.subagents.values()) if (agent.background) return true
     for (const tracked of state.tasks.values()) if (tracked.background) return true
-    return false
+    return state.keptSchedules.length > 0
   }
 
   // Move the live child to another effort over the control channel, as
@@ -1450,6 +1506,20 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                   await state.onBeforeTool?.(input.tool_name)
                   if (hooked?.kind === 'change')
                     return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, ...updatedInput } }
+                }
+                return {}
+              },
+            ],
+          },
+        ],
+        // The only place Claude Code lists what Claude scheduled for later.
+        Stop: [
+          {
+            hooks: [
+              async (input) => {
+                if (input.hook_event_name === 'Stop' && state.abort === abort) {
+                  state.schedules = readClaudeSchedules(input.session_crons)
+                  followSchedules(state)
                 }
                 return {}
               },
@@ -2018,6 +2088,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         stderrTail: '',
         queryCostUsd: 0,
         startNotes: [],
+        schedules: [],
+        keptSchedules: [],
+        scheduleTimer: null,
+        farSchedulesTold: new Set(),
+        scheduleLapseTold: false,
+        lastMessageAt: now(),
         spawning: null,
         spawnGeneration: 0,
         pendingSendUuids: new Set(),
@@ -2131,6 +2207,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       state.turn?.queue.end()
       state.turn = turn
       state.lastActivityAt = now()
+      noteMessageSent(state)
       for (const pendingEvent of state.pendingSessionEvents.splice(0)) turn.queue.push(pendingEvent)
       for (const output of state.startNotes.splice(0))
         turn.queue.push(eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output }))
@@ -2225,6 +2302,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // here" on it goes back to.
       const sessionId = state.providerSessionId
       const at = state.settledChainUuid
+      noteMessageSent(state)
       pushUserMessage(
         state,
         buildUserMessageContent(
@@ -2563,9 +2641,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const q = state?.query
       if (!state || !q) return false
       const listed = backgroundTaskList(state.tasks)
-      if (listed.length === 0) return false
+      const scheduled = state.keptSchedules.length > 0
+      if (listed.length === 0 && !scheduled) return false
       state.lastActivityAt = now()
       await Promise.all(listed.map((task) => answeredWithin(q.stopTask(task.taskId), childAnswerTimeoutMs)))
+      // Claude Code has no request that ends a schedule (`stopTask` answers
+      // and leaves it), so the idle child that would run it is ended. Not
+      // under a background agent, which has a Stop of its own.
+      const agentsWork = Array.from(state.subagents.values()).some((agent) => agent.background)
+      if (scheduled && state.query === q && !state.turn && !agentsWork) disposeChild(state, 'schedule-stopped')
       return true
     },
 
@@ -4300,6 +4384,15 @@ function backgroundTaskList(tasks: Map<string, TrackedTask> | undefined): Conver
     .map((tracked) => tracked.task)
 }
 
+// All the background work a chat lists: what the child reports as running, and
+// the schedules the child is kept for.
+function backgroundWorkList(state: {
+  tasks?: Map<string, TrackedTask>
+  keptSchedules?: readonly ConversationBackgroundTask[]
+}): ConversationBackgroundTask[] {
+  return [...backgroundTaskList(state.tasks), ...(state.keptSchedules ?? [])]
+}
+
 // A Monitor call, wherever it is made: its task starts under it, and is a
 // monitor rather than a shell for that.
 function noteMonitorCalls(
@@ -4326,7 +4419,7 @@ function mapBackgroundTaskMessage(
   const tasks = state.tasks
   if (!tasks) return []
   const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-  const before = JSON.stringify(backgroundTaskList(tasks))
+  const before = JSON.stringify(backgroundWorkList(state))
   const taskId = text(message.task_id)
   switch (message.subtype) {
     case 'background_tasks_changed': {
@@ -4382,7 +4475,7 @@ function mapBackgroundTaskMessage(
     default:
       return []
   }
-  const after = backgroundTaskList(tasks)
+  const after = backgroundWorkList(state)
   if (JSON.stringify(after) === before) return []
   return [eventFor(state, 'session_updated', { backgroundTasks: after })]
 }

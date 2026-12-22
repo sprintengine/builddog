@@ -453,7 +453,7 @@ test('a handoff is refused while a shell or monitor the chat started is still ru
   assert.equal(handed.ok, false)
   assert.match(
     handed.ok ? '' : handed.message,
-    /A shell or monitor that this chat started is still running\. Wait for/u,
+    /A shell, monitor or scheduled run that this chat started is still there\. Wait for/u,
   )
   assert.equal(chat.record.handoffs.length, 0)
 })

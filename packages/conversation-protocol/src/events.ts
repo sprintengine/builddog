@@ -546,9 +546,10 @@ export type ConversationSubagentStatusPayload = {
  * (a dev server, a watcher): the agent is done with it and may leave it for
  * hours. A `monitor` reports to the agent as it goes and wakes it when it has
  * something to say. A `task` is any other kind the provider names, a workflow
- * or a backgrounded MCP call, which wakes the agent when it ends.
+ * or a backgrounded MCP call, which wakes the agent when it ends. `scheduled`
+ * is a run that the agent set for later, which its process waits for.
  */
-export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task'
+export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task' | 'scheduled'
 
 /**
  * Where one agent of a workflow stands. `queued` is waiting for a slot (the
@@ -639,6 +640,8 @@ export type ConversationBackgroundTask = {
   description?: string
   /** A monitor with no deadline: it watches until it is stopped or the process ends. */
   persistent?: boolean
+  /** When a `scheduled` one runs next, where the provider says. */
+  nextRunAt?: number
 }
 
 /**

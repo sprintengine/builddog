@@ -12,6 +12,9 @@
 
 ### Added
 
+- **`scheduled`, a kind of `ConversationBackgroundTask`**: a run that the agent
+  set for later in its own process, with `nextRunAt` where the provider says
+  when. A reader built before it leaves the entry out.
 - **`sessionLost` on a `context_handed_off`**: nobody asked for the handoff. The
   provider session was gone from the machine when a message came for it, and
   `turnId` names that message's turn. A reader built before it draws the

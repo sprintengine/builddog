@@ -2616,6 +2616,10 @@ export const en = {
           files.length === 1
             ? `Claude started without this project’s ${files[0]}, because the file is too large to include. Claude can still open it if you ask.`
             : `Claude started without some of this project’s instructions, because they are too large to include: ${files.join(', ')}. Claude can still open them if you ask.`,
+        scheduleTooFarOff:
+          'Claude scheduled something for more than two hours from now. BuildDog may close Claude Code before then to save memory, and it would not run. For something that far off, ask Claude for a scheduled agent.',
+        schedulesLapsed:
+          'BuildDog no longer keeps Claude Code open for what Claude scheduled here, because nobody has sent a message for a day. Send one to keep it open again.',
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
         bypassCannotRunAsRoot:
@@ -4822,7 +4826,7 @@ export const en = {
       anAgentThisChatStarted:
         'An agent that this chat started is still working. Wait for it to finish, or stop it, then hand off the chat.',
       aShellOrMonitorThis:
-        'A shell or monitor that this chat started is still running. Wait for it to finish, or stop it, then hand off the chat.',
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then hand off the chat.',
       aSideQuestionAboutThis: 'A side question about this chat is still open.',
     },
     // src/main/studio-mcp-sync.ts
@@ -6575,22 +6579,30 @@ export const en = {
           more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
         stopWatching: 'Stop watching',
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
         servers: 'Servers',
         serverMenu: (title: string) => `${title}: open, copy or stop`,
         backgroundWork: 'Shells and monitors',
-        stopBackgroundWork: 'Stop the shells and monitors',
+        stopBackgroundWork: 'Stop the shells, monitors and scheduled runs',
         wakesTheAgent: 'Wakes the agent',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         stopping: 'Stopping…',
         scheduled: 'Scheduled',
@@ -9327,17 +9339,25 @@ export const en = {
         pullRequestPill: (number: number, more: number) =>
           more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),

@@ -150,6 +150,13 @@ that is pointed at the chat's messages, with one line where that happened): foun
 `src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
 `packages/conversation-timeline/test/handoff.test.ts`.
 
+**What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
+the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
+on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
+(`followSchedules`) and carried as a `scheduled` entry of `backgroundTasks`. Tests:
+`src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
 `useKnowledgeBase` (`knowledgeBase.get` on the machine that runs the chat), which every reader in the window reads
