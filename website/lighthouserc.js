@@ -3,8 +3,8 @@
 //
 // It serves public/ itself and loads each page three times, on Lighthouse's
 // default phone profile with a slowed CPU and network, and judges the middle
-// run. On a computer with a graphics card, today's homepage scores about 90
-// there, with under 50 ms of blocking time and no layout shift. The limits sit
+// run. On a computer with a graphics card, today's homepage scores 86 to
+// 92 there, with under 200 ms of blocking time and no layout shift. The limits sit
 // outside those numbers, because a run on a shared CI machine moves a few
 // points from one run to the next. CI has no graphics card, so there the pages
 // show their paintings without the live scenes (public/paint.js).
