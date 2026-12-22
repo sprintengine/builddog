@@ -120,7 +120,9 @@ export type ChatRead =
   | { type: "getTurnDiff"; turnSeq: number; path?: string }
   /** The diff that the chat's editor shows (`editorState.diff`), as the desktop's git reads it now. */
   | { type: "getEditorDiff"; path?: string }
-  | { type: "getEvent"; seq: number; id: string };
+  | { type: "getEvent"; seq: number; id: string }
+  /** A question about the chat that its agent answers beside it (`/btw`), kept in its transcript once answered. */
+  | { type: "askSideQuestion"; question: string };
 
 export interface ConversationStreamHandlers {
   onState(state: ConversationConnectionState, detail?: string): void;
@@ -1115,6 +1117,13 @@ function openStream(input: {
             });
           case "getEvent":
             return reading.request("conversation.event", { key: ref, seq: request.seq, id: request.id });
+          case "askSideQuestion":
+            return reading.request("conversation.askSideQuestion", {
+              key: ref,
+              commandId: identifier(),
+              questionId: identifier(),
+              question: request.question,
+            });
         }
       };
       return { ok: true, ...((await answer()) as object) };

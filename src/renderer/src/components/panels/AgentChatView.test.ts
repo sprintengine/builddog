@@ -55,7 +55,7 @@ import { ComposerContextMenu, editingShortcut } from './agentChat/composerContro
 import {
   composerSendAction,
   isConversationBusy,
-  mergeQueuedTurn,
+  moveQueuedTurn,
   queueComposerDraft,
   queuedBusyRetryDelay,
   restoreRefusedText,
@@ -1380,43 +1380,6 @@ test('AgentChatView', async () => {
   // never a blank row that reads as nothing queued.
   assert.equal(attachmentCountLabel(1), '1 image', 'the count never reads "1 images"')
 
-  // A second commit while the turn is locked folds into the waiting queued turn.
-  const img = (n: number): ConversationImageAttachment => ({
-    id: `q${n}`,
-    mediaType: 'image/png',
-    dataBase64: 'Zm9v',
-    byteLength: 3,
-  })
-  assert.deepEqual(
-    mergeQueuedTurn(null, 'first', [img(1)]),
-    { text: 'first', attachments: [img(1)], dropped: 0 },
-    'the first commit while busy becomes the queued turn',
-  )
-  assert.deepEqual(
-    mergeQueuedTurn({ text: 'first', attachments: [img(1)] }, 'second', [img(2)]),
-    { text: 'first\nsecond', attachments: [img(1), img(2)], dropped: 0 },
-    'a second commit appends its text and concatenates its images',
-  )
-  assert.equal(
-    mergeQueuedTurn({ text: '', attachments: [] }, 'only text', []).text,
-    'only text',
-    'an empty queued text does not leave a leading newline',
-  )
-  assert.equal(
-    mergeQueuedTurn({ text: 'staged', attachments: [] }, '', [img(1)]).text,
-    'staged',
-    'an image-only commit keeps the queued text as-is',
-  )
-  // The cap is the IPC boundary's, so trimming is right — but a queue that
-  // swallowed the tail of a paste in silence would look like it took everything.
-  const overflowed = mergeQueuedTurn(
-    { text: 'a', attachments: Array.from({ length: MAX_ATTACHMENTS_PER_TURN }, (_, i) => img(i)) },
-    'b',
-    [img(99), img(98)],
-  )
-  assert.equal(overflowed.attachments.length, MAX_ATTACHMENTS_PER_TURN, 'the queued turn never exceeds the cap')
-  assert.equal(overflowed.dropped, 2, 'the trim is counted so the composer can report it')
-
   // A queued turn whose send was refused comes back to the composer even when
   // the person has typed more since, ahead of it, not only onto an empty box.
   assert.equal(restoreRefusedText('', 'queued'), 'queued')
@@ -1693,7 +1656,7 @@ test('AgentChatView', async () => {
     chatViewSource.indexOf('const commitDraft = useCallback('),
     chatViewSource.indexOf('const openComposerMenu = useCallback('),
   )
-  assert.match(submitSource, /setQueuedTurn\(turn\)/, 'a busy submit queues the message')
+  assert.match(submitSource, /setQueuedTurns\(\(current\) => /, 'a busy submit queues the message')
   assert.match(
     submitSource,
     /resolveComposerDispatch\(\{[\s\S]*?behavior: followUpBehavior[\s\S]*?if \(dispatch === 'steer'\)/,
@@ -1702,7 +1665,7 @@ test('AgentChatView', async () => {
   assert.doesNotMatch(submitSource, /steerOnSend/, 'nothing else hands the message to the running turn')
   assert.doesNotMatch(
     chatViewSource,
-    /useEffect\(\(\) => \{\s*if \(queuedTurn === null[^}]*\}\s*if \(steer/,
+    /useEffect\(\(\) => \{\s*const turn = queuedTurns\[0\][^}]*\}\s*if \(steer/,
     'nothing steers a queued message without the person asking',
   )
 
@@ -1750,10 +1713,10 @@ test('AgentChatView', async () => {
     true,
     'every image attach entry point (paste, drop, picker) is gated on provider support',
   )
-  assert.match(
-    chatViewSource.slice(chatViewSource.indexOf('queueComposerDraft(queuedTurn')),
-    /^[\s\S]{0,300}?setActionError\(queuedDropNotice\(dropped\)\)/,
-    'a queue merge that hit the cap tells the user, instead of trimming in silence',
+  assert.equal(
+    (chatViewSource.match(/\} = queueComposerDraft\(text, attachments, draftMetadata\)/g) ?? []).length,
+    (chatViewSource.match(/setActionError\(queuedDropNotice\(dropped\)\)/g) ?? []).length,
+    'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 
   // The right-click menu (1793) is DOM-bound (pointer coordinates, the field's
@@ -1958,43 +1921,31 @@ test('AgentChatView', async () => {
   console.log('AgentChatView.test.ts (model picker 1772): ok')
 })
 
-test('a draft folded into the queue keeps the queued message first and every attached context', () => {
+test('each draft queued is a message of its own, with its context, and one moves without touching the others', () => {
   const image = (id: string): ConversationImageAttachment => ({
     id,
     mediaType: 'image/png',
     dataBase64: 'Zm9v',
     byteLength: 3,
   })
-  const first = queueComposerDraft(null, 'check the logs', [image('a')], {
-    skillIds: ['review'],
-    mentions: [],
-    files: ['/Users/dev/Desktop/crash.log'],
-  })
+  const metadata = { skillIds: ['review'], mentions: [], files: ['/Users/dev/Desktop/crash.log'] }
+  const none = { skillIds: [], mentions: [], files: [] }
+  const first = queueComposerDraft('check the logs', [image('a')], metadata)
   assert.deepEqual(first, {
-    turn: {
-      text: 'check the logs',
-      attachments: [image('a')],
-      metadata: { skillIds: ['review'], mentions: [], files: ['/Users/dev/Desktop/crash.log'] },
-    },
+    turn: { id: first.turn.id, text: 'check the logs', attachments: [image('a')], metadata },
     dropped: 0,
   })
-  const mention = { kind: 'file' as const, path: 'src/app.ts' }
-  const second = queueComposerDraft(first.turn, 'then fix it', [image('b')], {
-    skillIds: ['review', 'tests'],
-    mentions: [mention],
-    // A file attached to both is sent once.
-    files: ['/Users/dev/Desktop/crash.log', '/Users/dev/Desktop/spec.pdf'],
-  })
-  assert.equal(second.turn.text, 'check the logs\nthen fix it')
-  assert.deepEqual(
-    second.turn.attachments.map((entry) => entry.id),
-    ['a', 'b'],
-  )
-  assert.deepEqual(second.turn.metadata, {
-    skillIds: ['review', 'tests'],
-    mentions: [mention],
-    files: ['/Users/dev/Desktop/crash.log', '/Users/dev/Desktop/spec.pdf'],
-  })
+  // The cap is the IPC boundary's, so trimming is right, but a queue that
+  // swallowed the tail of a paste in silence would look like it took everything.
+  const many = Array.from({ length: MAX_ATTACHMENTS_PER_TURN + 2 }, (_, index) => image(`i${index}`))
+  const overflowed = queueComposerDraft('', many, none)
+  assert.equal(overflowed.turn.attachments.length, MAX_ATTACHMENTS_PER_TURN)
+  assert.equal(overflowed.dropped, 2)
+  const [a, b, c] = [first.turn, queueComposerDraft('/compact', [], none).turn, queueComposerDraft('c', [], none).turn]
+  const texts = (turns: { text: string }[]) => turns.map((turn) => turn.text)
+  assert.deepEqual(texts(moveQueuedTurn([a, b, c], c.id, a.id)), ['c', 'check the logs', '/compact'])
+  assert.deepEqual(texts(moveQueuedTurn([a, b, c], a.id)), ['/compact', 'c', 'check the logs'])
+  assert.deepEqual(moveQueuedTurn([a, b, c], 'gone', a.id), [a, b, c])
 })
 
 test('a busy commit is named by what the follow-up choice makes it, and an idle one still sends', () => {

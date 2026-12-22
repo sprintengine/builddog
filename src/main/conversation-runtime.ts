@@ -1672,6 +1672,11 @@ export class ConversationRuntime {
         cli: cliForConversationProvider(session.providerId),
         cwd: session.workspaceRoot,
       }) !== null
+    // A command is never sent into a running turn: the CLI would run it in
+    // place of the work that the turn is on. It is refused as busy, so whoever
+    // sent it holds it for a turn of its own.
+    if (input.steer && opensWithCommand && isSessionBusy(session))
+      return { ...steerBusy(copy.main.conversationRuntime.aCommandGoesInA), untilTurnEnds: true }
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
@@ -1706,7 +1711,7 @@ export class ConversationRuntime {
     if (gone()) return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
     // A steer is sent only over a turn that is still open; a send made as a
     // steer over a turn that has since ended is an ordinary send.
-    if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
+    if (isSessionBusy(session) && (!input.steer || opensWithCommand)) return busyRefusal(session)
     // An ordinary send now, though it came in over a busy session: it starts
     // its turn as any send to a resting session does, under the folder's hold
     // and after the folder check (`sendTurn`).
@@ -6288,8 +6293,8 @@ function composedAtOf(input: ConversationSendTurnInput): { composedAt?: number }
 // again rather than answered from a receipt of the refusal. Once the turn is
 // over that retry goes as the next turn, so a client sending again cannot
 // meet the same refusal for ever.
-function steerBusy(message: string): ConversationSessionActionResult {
-  return { ok: false, code: 'busy', retryAfterMs: TURN_BUSY_RETRY_MS, message }
+function steerBusy(message: string) {
+  return { ok: false as const, code: 'busy', retryAfterMs: TURN_BUSY_RETRY_MS, message }
 }
 
 // A send that found the chat's folder held (a worktree being put back, a

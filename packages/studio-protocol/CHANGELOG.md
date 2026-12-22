@@ -10,6 +10,15 @@
   that it is the return of the sign-in it started. The answer to a `sign-in`
   carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
 
+### Added (one message of a chat's queue)
+
+- `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and
+  `conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`), under
+  `conversation:operate` and `conversation-queued-sends`, send a held message
+  ahead of the others and change the order that they go in.
+- `conversation.resumeQueued` (`key`, `commandId`), under the same two, lets the
+  messages that a person's Stop held back go on.
+
 ### Added (the pictures a step returned)
 
 - `conversation.picture` takes `image` beside `toolUseId`: the place of one of

@@ -884,6 +884,43 @@ test("taking a held message back sends cancelQueued and says the desktop's reaso
   assert.equal(h.render().notice, "", "said where the person asked, not as the chat's notice");
   h.unmount();
 });
+test("a held message is sent now and moved by the id the desktop's list gives it", async () => {
+  const h = holding();
+  h.render();
+  await settle();
+  const frames = await runTurn(h);
+  const sent = h.render().sendHeldNow("q2");
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "sendQueuedNow", queuedId: "q2" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: false, message: "Answer the agent first, then send this message." });
+  assert.deepEqual(plain(await sent), { ok: false, message: "Answer the agent first, then send this message." });
+  const moved = h.render().moveHeld("q2", { beforeId: "q1" });
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "moveQueued", queuedId: "q2", beforeId: "q1" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  assert.deepEqual(plain(await moved), { ok: true });
+  const resumed = h.render().resumeHeld();
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "resumeQueued" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  assert.deepEqual(plain(await resumed), { ok: true });
+  h.unmount();
+});
+test("a message written after the turn ended goes behind what the desktop still holds", async () => {
+  const h = holding();
+  h.render();
+  await settle();
+  const frames = h.connections[0].handlers;
+  await h.render().queueSend("goes at once");
+  await settle();
+  assert.equal(h.commands.at(-1).command.queue, undefined);
+  h.render();
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  frames.onFrame({ type: "queued", key: { workspaceId: "w", agentId: "a" }, messages: [{ id: "q1", text: "First", createdAt: 1 }] });
+  await settle();
+  h.render();
+  await h.render().queueSend("Second");
+  await settle();
+  assert.equal(h.commands.at(-1).command.queue, true);
+  h.unmount();
+});
 /** A desktop that stops one agent by itself, paired with the given scopes. */
 const stoppingAgents = (scopes = ["conversation:read", "conversation:operate"]) =>
   fixture({ capabilities: ["conversations", "conversation-stop-subagent"], scopes });

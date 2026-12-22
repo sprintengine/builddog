@@ -22,6 +22,7 @@ export type ServerChatDeps = {
     | 'textGenerationSettings'
     | 'conversationCommands'
     | 'workspaceSyncService'
+    | 'holdQueueOf'
   > & { agentLaunchSettings: AgentLaunchSettingsStore }
   gateway: StudioGateway
   studioRpc: StudioRpcService
@@ -48,6 +49,7 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
     createStudioChatBackend({
       conversation: conversationService,
       commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
+      onStop: (sessionId) => core.holdQueueOf(sessionId),
       readableRoots: () => knownFolders(core.workspaceRegistry, dataDir()),
       writableRoots: () => workspaceFolders(core.workspaceRegistry),
       commands: (input) => conversationCommands.list(input),

@@ -237,6 +237,9 @@ method `createStudioRpcClient` builds from the same table.
 | `conversation.setPermissionPreset` | operate  | `key`, `commandId`, `preset`, `permissionMode?`          | `{ permissionPreset, permissionMode?, notice? }` |
 | `conversation.setModel`            | operate  | `key`, `commandId`, `modelId`                            | `{ modelId, notice? }`                           |
 | `conversation.cancelQueued`        | operate  | `key`, `commandId`, `queuedId`                           | `{}`                                             |
+| `conversation.sendQueuedNow`       | operate  | `key`, `commandId`, `queuedId`                           | `{}`                                             |
+| `conversation.moveQueued`          | operate  | `key`, `commandId`, `queuedId`, `beforeId?`              | `{}`                                             |
+| `conversation.resumeQueued`        | operate  | `key`, `commandId`                                       | `{}`                                             |
 | `conversation.stopSubagent`        | operate  | `key`, `commandId`, `toolUseId`                          | `{}`                                             |
 | `conversation.messageSubagent`     | operate  | `key`, `commandId`, `toolUseId`, `message`               | `{}`                                             | Passes the person's words to one agent, through the chat's model. |
 | `conversation.setReasoningEffort`  | operate  | `key`, `commandId`, `effort?`                            | `{ notice? }`                                    |

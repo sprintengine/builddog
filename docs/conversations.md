@@ -1487,30 +1487,68 @@ each is reached only from the desktop that holds it.
   `conversation-queued-sends`: that machine holds it among its scheduled
   messages, shows it in the chat's own tray, and sends it when the turn ends,
   whether or not this machine is still awake. The pane draws the rows from
-  what that machine says it holds (the `conversation.queued` topic); Edit takes
-  it back from there. Where that machine takes a steer, the row's Send now
-  (and Primary+Enter with nothing typed) takes the message back and steers it
-  into the running turn (2026-10-24); elsewhere it is Stop and send, which
-  stops the turn and lets the message go.
-  Several queued in one turn go as one message, as the composer's own queue
-  sends them. A machine without the capability, or one that refuses to hold a
-  message, leaves it queued in this pane, which sends it when the turn ends
-  only while this machine is awake, as every queued message was before.
+  what that machine says it holds (the `conversation.queued` topic), so every
+  window and phone on the chat shows the same list. **Each message stays a
+  message of its own and goes as a turn of its own, in the order of the
+  list** (2026-12-22): nothing is joined, so a slash command is always read as
+  one. A click on a row takes that message back into the composer, its ×
+  lets it go, and a drag, or Option and an arrow key on the focused message,
+  moves it (`moveQueued`). Send now (`sendQueuedNow`, and Primary+Enter with
+  nothing typed for the first one) is that machine's to do, ahead of the
+  others: it steers the message into the running turn where the chat's agent
+  takes one, whole, its pictures and files with it. Elsewhere, and for a
+  message that opens with a command, the row says Stop and send, and that
+  machine stops the turn and sends the message as the next one. A message that
+  the chat refuses when its turn comes stays in the list with the reason, and
+  holds up none of the others. Messages that an older version had already
+  joined go as they were joined.
+  **A message that opens with a slash command never goes into a running
+  turn.** The runtime refuses the steer (`busy` with `untilTurnEnds`), which
+  covers this computer's windows, a paired machine and the phone, and whoever
+  asked for it holds the message for a turn of its own. A path such as
+  `/tmp/log` is not a command.
+  **A person's Stop holds the queue** (2026-12-22). What waits stays in the
+  list, in order, until the person presses Resume, which stands in the place of
+  the send button while the composer is empty (`resumeQueued`), or sends a
+  message, which goes first with the rest after it. Send now on one sends that
+  one and leaves the rest held. The machine that runs the chat keeps the hold
+  (`holdBack` in `scheduled-messages.ts`, `onHold` on each message in the frame),
+  in the file with the messages, so every window and phone shows it and a
+  restart keeps it. Stop and send is not a plain Stop: its message goes next and
+  the ones behind it follow as before, unless they were held already. A message
+  whose pictures or files are still going up when Stop is pressed is not sent: it
+  waits in the pane, and Resume sends it after the ones the machine holds. What
+  another agent queues goes ahead of the held messages and leaves them held. A turn that
+  ends, fails or meets a usage limit holds nothing, nor does an agent's
+  interrupt, and a message scheduled for a time goes at its time. A Stop between
+  turns, which ends background work, finds nothing waiting and so holds nothing.
+  An answer to a question that the agent did not wait for goes as the person's
+  message, so it lets the queue go on, and a dismissal does not. Such a question
+  does not keep the queue from going on by itself either, though it stays open
+  after its turn. A sub-agent's task that is given again after a sign-in, and a
+  turn that the agent starts by itself, let nothing go. A Stop on
+  another device does not reach messages that wait in this pane alone.
+  A machine without the capability, or one that refuses to hold a
+  message, leaves it queued in this pane, which sends its messages one at a
+  time, each when the turn before it ends, only while this machine is awake.
+  They go after what that machine holds, except for one that the person sends
+  now, which goes first. A command among them says Stop and send too. When one
+  is refused, it comes back to the composer and the rest stand still, as they do
+  after a Stop. Several left behind by a pane that closed come back as
+  rows that stand still in the same way; one alone comes back to the composer.
   Where the machine also advertises `conversation-queued-attachments`
   (2026-10-25), a message with images, files, skills or mentions is handed
   over whole: main uploads its images and files first, as for a send now, and
   the machine copies the pictures to its own disk and keeps the files while it
   holds the message, so nothing of it waits here once Enter is pressed (owner
   ruling 2026-10-25). The held row counts what it carries ("1 picture, 1
-  skill"). Edit brings back its words, skills and mentions; its pictures and
-  files are the other machine's copies and do not come back, which the row's
-  tooltip and the line after Edit say. Send now on a held message carrying
-  pictures or files stops the turn instead of taking it back to steer, so it
-  goes whole from there. A machine that holds words only is handed words only:
+  skill"). A click on it brings back its words, skills and mentions; its
+  pictures and files are the other machine's copies and do not come back, which
+  the row's tooltip and the line after the click say. A machine that holds words only is handed words only:
   a message carrying more waits in this pane, as before. A chat on this
   computer's own Studio is held the same way, its pictures and files sent up
   first (2026-12-03). A message a machine does not hold waits in this pane
-  with nothing said above the composer: its Queued row shows it waiting, and
+  with nothing said above the composer: its row shows it waiting, and
   why it stayed goes to the diagnostics log.
 - **A message can steer the turn over there** (2026-10-14). Where the machine
   advertises `conversation-steer-sends` and lists the chat's provider as taking
