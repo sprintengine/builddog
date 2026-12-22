@@ -31,6 +31,8 @@ it.
   - `paint.js` draws a three.js scene as brush strokes over a painting, on
     every frame. The hero, the agents and "How it works" use it. It compiles
     its shaders in the background, so that the page stays quick to respond.
+    It paints about 30 times a second, whatever the screen's own rate, so that
+    scrolling stays smooth.
     `dogkit.js` holds the dog and the extensions that fit on it.
   - Where the browser has no WebGL, or would run it without a graphics card,
     the paintings stand alone, the agents are flat tiles, and every word is

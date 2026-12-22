@@ -13,6 +13,11 @@ export function renderer(canvas, options) {
   } catch { canvas.remove(); return null }
 }
 const rr = (a, b) => a + (b - a) * Math.random(), clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const common = (a, b) => { while (b) [a, b] = [b, a % b]; return a }
+// Says when a picture is due its next frame. Paint looks right at about 30
+// frames a second, and painting on every frame of a fast screen would take the
+// time that scrolling needs.
+export function pace() { let last = 0; return (now) => { if (now - last < 26) return false; last = now; return true } }
 export function painter({ host, gl, scene, cam, image, horizon, fit }) {
 const P = { ready: false }
 /* ---------- the paint ---------- */
@@ -35,7 +40,10 @@ const strokes = [[9, 25, 10.5, 0], [5.2, 15, 5.6, 1], [3.6, 8.5, 3.1, 2]].map(([
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...U, size: { value: new THREE.Vector2(len, wid) } }, defines: { KIND: kind }, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `uniform sampler2D map;uniform vec2 res,size;attribute vec4 spot;varying vec2 u;varying vec4 c;${SRGB}
     float L(vec2 p,float l){vec4 s=textureLod(map,p/res,l);return dot(s.rgb,vec3(.4,.5,.2))+s.a*.35;}
-    void main(){vec2 p=spot.xy;vec4 s=textureLod(map,p/res,KIND==0?1.:0.);float a=textureLod(map,p/res,KIND==0?3.:1.).a;
+    void main(){vec2 p=spot.xy;
+     // Most spots have nothing under them, and stop here.
+     if(textureLod(map,p/res,3.).a<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+     vec4 s=textureLod(map,p/res,KIND==0?1.:0.);float a=textureLod(map,p/res,KIND==0?3.:1.).a;
      float r=KIND==0?5.:KIND==1?3.5:2.2;float lv=KIND==0?2.:1.;vec2 g=vec2(L(p+vec2(r,0.),lv)-L(p-vec2(r,0.),lv),L(p+vec2(0.,r),lv)-L(p-vec2(0.,r),lv));float m=length(g);
      bool keep=KIND==0?a>.8:KIND==1?(s.a>.42&&(m>.05||spot.z>.45)):(s.a>.5&&m>.13);
      float an=m>.035?atan(g.x,-g.y):(-.55+spot.w*.5);an+=(spot.z-.5)*.35;vec2 dir=vec2(cos(an),sin(an));if(spot.w<.0)dir=-dir;
@@ -49,12 +57,18 @@ const shade = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: '
 
 let W = 0, H = 0
 P.size = () => {
-  W = host.clientWidth; H = host.clientHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(W, H, false); rt.setSize(W, H); U.res.value.set(W, H)
+  W = host.clientWidth; H = host.clientHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.max(1, Math.sqrt(3e6 / (W * H))))); gl.setSize(W, H, false); rt.setSize(W, H); U.res.value.set(W, H)
   const f0 = fit(W, H), s = Math.max(W / 2400, H / 1400), cx = (W - 2400 * s) * f0.x, cy = (H - 1400 * s) * (f0.y ?? 0.5); U.cover.value.set(cx, cy, 2400 * s, 1400 * s)
   const hz = cy + 1400 * s * horizon, PX = f0.px, camH = (H * f0.feet - hz) / PX, f = PX * 20 / H, M = cam.projectionMatrix
   cam.position.set(0, camH, 10); M.makePerspective(-0.1 * W / H / f, 0.1 * W / H / f, 0.1 / f, -0.1 / f, 0.1, 200); M.elements[9] = -(1 - 2 * hz / H); cam.projectionMatrixInverse.copy(M).invert(); cam.updateMatrixWorld()
   Object.assign(P, { W, H, PX })
-  for (const l of strokes) { const a = []; for (let y = 0; y < H; y += l.gap) for (let x = 0; x < W; x += l.gap) a.push(x + rr(-0.5, 0.5) * l.gap, y + rr(-0.5, 0.5) * l.gap, Math.random(), rr(-1, 1)); const n = a.length / 4; for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; for (let k = 0; k < 4; k++) { const t = a[i * 4 + k]; a[i * 4 + k] = a[j * 4 + k]; a[j * 4 + k] = t } } l.geo.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); l.geo.instanceCount = n }
+  for (const l of strokes) {
+    // Every spot is visited once, in a scattered order, so that no direction
+    // shows in how the strokes overlap. The golden step does the scattering.
+    const cols = Math.ceil(W / l.gap), n = cols * Math.ceil(H / l.gap), a = new Float32Array(n * 4); let step = Math.round(n * 0.618034); while (common(step, n) > 1) step++
+    for (let i = 0, at = 0; i < n; i++, at = (at + step) % n) { a[i * 4] = (at % cols + rr(-0.5, 0.5)) * l.gap; a[i * 4 + 1] = (Math.floor(at / cols) + rr(-0.5, 0.5)) * l.gap; a[i * 4 + 2] = Math.random(); a[i * 4 + 3] = rr(-1, 1) }
+    l.geo.setAttribute('spot', new THREE.InstancedBufferAttribute(a, 4)); l.geo.instanceCount = n
+  }
 }
 function paint() {
   gl.setRenderTarget(rt); gl.setClearColor(0, 0); gl.clear(); scene.overrideMaterial = shade; const f = scene.fog; scene.fog = null; gl.render(scene, cam); gl.clearDepth(); scene.overrideMaterial = null; scene.fog = f; gl.render(scene, cam)
