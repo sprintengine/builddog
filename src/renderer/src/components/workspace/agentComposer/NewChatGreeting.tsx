@@ -30,7 +30,7 @@ export function NewChatGreeting() {
           activeTurn={false}
           awaitingApproval={false}
           entries={NO_ENTRIES}
-          scale={3}
+          size={68}
           className="new-chat-greeting-hound shrink-0"
         />
       ) : (

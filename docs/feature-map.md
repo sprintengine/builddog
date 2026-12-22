@@ -1590,12 +1590,13 @@ with the transcript as the list's foot (`src/renderer/src/components/dog/ChatDog
 paired machine and the phone show the same (`dogMoodOf` in `packages/conversation-timeline/src/dogMood.ts`): reading
 is studying, writing a file is typing, searching is searching, other work is working, and between turns he waits, then
 sleeps after three quiet minutes. Clicking him pets him. Dog's own chat always has him, whatever the setting, since it
-is his. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
-(`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
-still picture stands in when the person asks for less motion. On the phone he sits at the foot of Dog's own chat, with
-the working line to his right (`mobile/src/features/dog/ChatDog.tsx`, mounted by
-`mobile/src/features/conversations/ConversationScreen.tsx`), drawn from the same sheet, which
-`mobile/scripts/generate-brand-icons.mjs` scales into `mobile/src/assets/brand/dog-sprites.png` and its `@2x` and `@3x` copies. The phone has no
+is his. He is the brand mark's own blocks, and each clip moves them: the drawing and the moves are in
+`resources/brand/mascot/dog.json` (read by `src/renderer/src/components/dog/dogDrawing.ts`, drawn by
+`src/renderer/src/components/dog/DogFigure.tsx`), and he holds a clip's first pose when the person asks for less
+motion. On the rail and in Settings he is a glyph in the rail's ink (`src/renderer/src/components/dog/DogGlyph.tsx`).
+On the phone he sits at the foot of Dog's own chat, with the working line to his right
+(`mobile/src/features/dog/ChatDog.tsx`, mounted by `mobile/src/features/conversations/ConversationScreen.tsx`), drawn
+from the same file by `mobile/src/features/dog/DogFigure.tsx`. The phone has no
 setting for him in other chats, and its New chat has no greeting.
 Tests: `packages/conversation-timeline/test/dogMood.test.ts`,
 `src/renderer/src/components/panels/agentChat/transcriptEnds.test.tsx`,
@@ -1684,7 +1685,8 @@ and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, w
 `src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
 contract (its words, its body, Continue, Skip, whether it shows, sub-steps and the state that it keeps) is
 `src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
-`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
+`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. A step is a cream card on
+a painting, and the paintings (the `setup-` files in `src/renderer/src/assets/paintings/`) go from sunset to day over the steps. Its words
 are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
 opens one new chat with the sidebar hidden until that chat's first message. Its last step is a finale with no button,

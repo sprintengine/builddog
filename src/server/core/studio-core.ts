@@ -137,6 +137,7 @@ import { conversationSessionWorking, conversationTurnOpen, terminalAgentWorking 
 import { forkedAgentPatch, forkName } from '../../shared/conversation/fork'
 import {
   runsTurnMode,
+  type ConversationCliRuntimeOverrides,
   type ConversationMessageOrigin,
   type ConversationPromptHookAs,
   type ConversationSessionSummary,
@@ -1639,6 +1640,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       listMarks,
       {
         workspaceOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
+        cliRuntimes: () => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides,
         // What chats sent, the pictures their steps returned, and pasted images.
         imageRoots: () => [
           join(dataDir, CONVERSATION_ATTACHMENTS_DIRECTORY),

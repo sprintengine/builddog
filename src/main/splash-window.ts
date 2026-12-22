@@ -19,13 +19,12 @@ const SPLASH_HEIGHT = 320
 
 /**
  * The colour that the OS paints the window with from its first frame, before
- * splash.html has parsed. It is the plate's own ground: the middle stop of the
- * website hero's orange for a stable build, and the website's cream for a
- * nightly. So the first frame is already the brand, and no white or black
- * rectangle shows before the document paints over it.
+ * splash.html has parsed: the average colour of the painting that the plate
+ * opens on, a sunset for a stable build and a night sky for a nightly. So no
+ * white or black rectangle shows before the painting arrives over it.
  */
 export function splashBackgroundColor(buildChannel: AppUpdateTrack): string {
-  return buildChannel === 'nightly' ? '#f5eddc' : '#f84924'
+  return buildChannel === 'nightly' ? '#224268' : '#e89b5f'
 }
 
 let splashWindow: BrowserWindow | null = null
@@ -37,8 +36,7 @@ let lastProgress: SplashProgress | null = null
 
 /**
  * The query the splash document is loaded with. A nightly build opens on its
- * own plate (the website's cream with its lines, the lavender hound and a
- * "Nightly" word), and the document has to know which plate to paint BEFORE
+ * own plate (a night sky, the mark in cream and a "Nightly" word), and the document has to know which plate to paint BEFORE
  * its first paint: a value pushed over IPC, the way progress is, arrives after
  * the page has already painted the stable plate once, and that flash is the
  * one thing the variant must never do. A query string is read synchronously by

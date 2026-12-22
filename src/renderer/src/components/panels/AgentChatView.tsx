@@ -256,7 +256,7 @@ import {
   useFloatClearance,
   FLOAT_OVER_FOOT_CLASS,
   rowsBesideDog,
-  TRANSCRIPT_DOG_SCALE,
+  TRANSCRIPT_DOG_SIZE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
   TranscriptDogFoot,
@@ -4470,7 +4470,7 @@ function ConversationChatBodyAt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
-  // Background subagents keep Dog at his laptop after the turn ends.
+  // Background subagents keep Dog busy after the turn ends.
   const dogBackgroundAgents = useListedBackgroundAgents(workspaceId, agentId, dogShown && viewActive, binding.listed)
   // Dog, when he is turned on. A chat that nobody can see keeps no Dog, so a
   // hidden chat runs no animation; his place at the foot keeps its size.
@@ -4482,7 +4482,7 @@ function ConversationChatBodyAt({
           awaitingApproval={projection.awaitingApproval}
           entries={projection.entries}
           backgroundAgents={dogBackgroundAgents}
-          scale={TRANSCRIPT_DOG_SCALE}
+          size={TRANSCRIPT_DOG_SIZE}
         />
       ) : null,
     [dogShown, viewActive, projection.activeTurn, projection.awaitingApproval, projection.entries, dogBackgroundAgents],
