@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type {
-  ConversationApi,
-  ConversationImageProblem,
-  ConversationPicture,
+import {
+  toolPictureKey,
+  type ConversationApi,
+  type ConversationImageProblem,
+  type ConversationPicture as LoadedPictureFile,
 } from "../../api/desktopConversations";
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import { IconButton } from "../../components/IconButton";
@@ -25,7 +26,7 @@ import { copy as appCopy } from "../../../../src/shared/copy";
 export type PictureSource = { uri: string };
 
 /** One chat's pictures, by the tool call that made or read each. */
-export type ChatImages = { load(toolUseId: string): Promise<ConversationPicture> };
+export type ChatImages = { load(toolUseId: string, image?: number): Promise<LoadedPictureFile> };
 
 /**
  * The chat's pictures, or null when there are none to read: its desktop's
@@ -40,13 +41,16 @@ export function useChatImages(
   const served = offers.stepPictures;
   const { workspaceId, agentId } = key;
   return useMemo(
-    () => (served && api ? { load: (toolUseId) => api.picture({ workspaceId, agentId, toolUseId }) } : null),
+    () => (served && api ? {
+            load: (toolUseId, image) =>
+              api.picture({ workspaceId, agentId, toolUseId, ...(image === undefined ? {} : { image }) }),
+          } : null),
     [served, api, workspaceId, agentId],
   );
 }
 
 /** One chat's sent pictures on the desktop, by the `ref` each message recorded. */
-export type SentImages = { load(ref: string): Promise<ConversationPicture> };
+export type SentImages = { load(ref: string): Promise<LoadedPictureFile> };
 
 /**
  * The pictures the person sent in this chat, as the desktop serves them, or
@@ -95,7 +99,7 @@ const knownProblems = new Map<string, ConversationImageProblem>();
  */
 export function useLoadedPicture(
   key: string | null,
-  load: (() => Promise<ConversationPicture>) | null,
+  load: (() => Promise<LoadedPictureFile>) | null,
 ): { uri: string | null; problem: ConversationImageProblem | null } {
   const [state, setState] = useState(() => ({
     key,
@@ -133,15 +137,32 @@ const PLACEHOLDER_HEIGHT = 180;
 export function ConversationPicture({
   images,
   toolUseId,
+  image,
   picture,
 }: {
   images: ChatImages;
   toolUseId: string;
-  picture: ToolPicture;
+  /** Which of the pictures that the step returned beside its words. */
+  image?: number;
+  picture: Pick<ToolPicture, "label" | "caption">;
+}) {
+  return (
+    <LoadedPicture id={toolPictureKey(toolUseId, image)} load={() => images.load(toolUseId, image)} picture={picture} />
+  );
+}
+
+/** The same, for a picture that anything else names: `id` tells it apart, and `load` answers where it is. */
+export function LoadedPicture({
+  id: key,
+  load,
+  picture,
+}: {
+  id: string;
+  load: () => Promise<LoadedPictureFile>;
+  picture: Pick<ToolPicture, "label" | "caption">;
 }) {
   const styles = useThemedStyles(createStyles);
-  const key = `step\n${toolUseId}`;
-  const loaded = useLoadedPicture(key, () => images.load(toolUseId));
+  const loaded = useLoadedPicture(key, load);
   const source = useMemo<PictureSource | null>(() => (loaded.uri ? { uri: loaded.uri } : null), [loaded.uri]);
   const [natural, setNatural] = useState(() => knownSizes.get(key) ?? null);
   const [broken, setBroken] = useState(false);

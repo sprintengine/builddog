@@ -279,11 +279,11 @@ export type ConversationTransport = {
   fork?(input: ChatForkInput): Promise<ChatForkResult>
   /**
    * A step's picture as a data URL, asked of the machine the conversation runs
-   * on by the step's id. Absent for a local chat, which reads it off this disk.
+   * on by the step's id (and, for one of those it returned, its place among them). Absent for a local chat, which reads it off this disk.
    * `unsupported` is a machine that does not serve pictures: the picture stays
    * over there.
    */
-  toolImage?(input: { toolUseId: string }): Promise<ConversationToolImageResult>
+  toolImage?(input: { toolUseId: string; image?: number }): Promise<ConversationToolImageResult>
   /** Start the chat's provider session here. Present where `capabilities.startSession` is. */
   startSession?(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult>
   /** Revert a turn's files from its checkpoint, or preview that. Used where `capabilities.checkpointRevert` is. */
