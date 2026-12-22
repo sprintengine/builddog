@@ -1,0 +1,12 @@
+.jig { position: relative; height: clamp(680px, calc(100svh - 92px), 980px); background: repeating-linear-gradient(45deg, rgba(120,60,20,.05) 0 1px, transparent 1px 12px), #ecdfc4; user-select: none; -webkit-user-select: none; }
+.jig .hero { pointer-events: none; z-index: 60; padding-top: clamp(32px, 7vh, 76px); } .jig .hero a { pointer-events: auto; }
+.jig .hero p { max-width: 34rem; color: #1d0c22; font-weight: 500; }
+.jig h1 { font-size: clamp(2.1rem, .7rem + 5vw, 4.9rem); } .jig h1 { color: #fffaf0; } .jig h1 em { color: #190d08; }
+.jig-pieces { position: absolute; inset: 0; perspective: 1600px; }
+.pc { position: absolute; will-change: transform; }
+.pc canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pc .sh { opacity: 0; transition: opacity .3s; transform: translate(5px, 9px); }
+.pc.up .sh, .pc.fly .sh { opacity: 1; }
+.pc.fly { z-index: 20; } .pc.loose { z-index: 40; cursor: grab; } .pc.loose.held { cursor: grabbing; }
+.pc .lift { position: absolute; inset: 0; transition: transform .45s cubic-bezier(.2,.9,.3,1.3); } .pc.up { z-index: 12; } .pc.up .lift { transform: translateY(-7px) scale(1.02); transition-duration: .12s; }
+@media (max-width: 759px) { .jig { height: 940px; } .jig h1 em, .jig .hero p, .jig .hero .link { color: #fffaf0; } }
