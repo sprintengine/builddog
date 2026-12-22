@@ -96,6 +96,10 @@ fork's own id so a later restart does not fork again. Only the child's `init`
 names its session: a fork whose point is missing fails with a fresh
 `session_id` nobody wrote under, which is ignored; the adapter drops the fork
 point and records the session as it was, so the next send resumes it whole.
+The Codex adapter rewinds by the fork path. It closes the app-server, and the
+next turn connects with `thread/fork` through the cursor's turn, or starts a new
+thread when there is no cursor. When Codex cannot branch there, the conversation
+goes over as text, as a lost fork's does, without the messages taken back.
 
 A steer (`send` with `steer: true`, for an adapter declaring
 `capabilities.steer` and implementing `steer`) hands a message to the running
@@ -111,6 +115,50 @@ same stream toward that turn — approvals, tool results, cost and the stream's
 own end. Tool streams, checkpoints and idle attention are settled once, at
 that real end. "Edit from here" on a steered message without a cursor goes
 back before the turn it joined, taking that turn's message out of view too.
+
+The Codex adapter hands a steer over with `turn/steer`, naming the turn that it
+expects to be running. Codex reads the message at that turn's next step, and
+the turn ends once, as before. A turn that has just ended, or a compaction,
+refuses it, and the client then holds the message as a queued one. Codex has no
+point within a turn to go back to, so a Codex steer carries no cursor.
+
+A question that the agent does not wait for is an `approval_requested` with
+`blocking: false` (Codex's `agentMessage` with `delivery: "async"`). It never
+joins the session's pending requests, so the turn, the composer's queue and the
+turn's end go on as if nothing had been asked, and the chat's phase stays
+`waiting_for_input` until the question is closed. The adapter keeps nothing for
+it and is never handed its answer. The runtime sends the answer as the person's
+message, a steer when a turn is running and an ordinary send when none is, and
+writes `approval_resolved` once that message is in the log. A message that was
+refused leaves the question open. A dismissal writes the event and tells the
+agent nothing. A failed or stopped turn takes its own open questions with it.
+The runtime reads the open ones back from the log when a session starts.
+
+Codex's work can outlast its turn, and the adapter keeps steps on the session
+rather than on the turn for it.
+
+- **Commands.** When a thread's turn ends with a command still running, the
+  adapter asks Codex which terminals live on (`thread/backgroundTerminals/list`).
+  Those are the session's `backgroundTasks`, each with the `toolUseId` of its
+  row, and the rest are closed as stopped. Later output and the command's end
+  carry no turn and find the row by its id. `stopBackgroundTasks` ends them with
+  `thread/backgroundTerminals/terminate`. A session that starts closes the rows
+  that the one before it left open.
+- **Requests.** Codex waits for exactly one answer to each request that it
+  sends. A card that is taken down unanswered (its turn stopped, its agent
+  ended, the chat closed) answers with a refusal, unless Codex let the request
+  go itself (`serverRequest/resolved`).
+- **A sub-agent that asks between turns.** The adapter opens a turn of its own
+  to hold the card, over the continuation channel, and ends it with the last
+  card. A turn that Codex ends while a sub-agent's card is up stays open here
+  until the card is answered.
+- **Order.** A turn's events are read from its queue, and everything after it
+  arrives over `onSessionEvent`. The adapter holds the second until the first
+  has been read, so that a command's end cannot overtake its start. The runtime
+  drops what a stopped turn says, so what belongs to no turn goes around it.
+- **Stopping one agent** interrupts its own thread's turn (`turn/interrupt` with
+  that thread) and then ends its commands. A sub-agent that is still working as
+  its parent's turn ends is reported as `background`, so that Stop spares it.
 
 "Fork from here" rides the cursor as well, into a new transcript.
 `forkAtTurn` reads the parent's visible events (turns a rewind hid stay

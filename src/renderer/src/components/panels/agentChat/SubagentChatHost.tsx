@@ -16,6 +16,7 @@ import {
 } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
+import type { AgentFailure } from '../../../../../../packages/conversation-protocol/src/failure'
 import { presentAgentFailure } from '../../../../../../packages/conversation-timeline/src/agentFailure'
 
 // A chat's tab, with the subagents the person went into drawn in its place. The
@@ -180,28 +181,31 @@ export function SubagentViewHeader({
   )
 }
 
-/** Why a sub-agent ended, where it failed: said under its header, as its transcript may not. */
 /**
  * Why a sub-agent ended, said once over its chat: what went wrong as a title,
  * one sentence of what to do (the shared presenter's), its own words under
  * Show details, and the way back to the chat that runs it, which is where it
  * is resumed (its parent's `subagent.resume`, or the person asking the parent).
+ * One whose CLI is not signed in has its sign-in button in the chat instead.
  */
 export function SubagentEndNotice({
   error,
+  failure,
   name,
   parentName,
   onOpenParent,
 }: {
   error: string | null
+  /** What kind of failure `error` is, where its CLI said. */
+  failure?: AgentFailure
   /** The sub-agent, as its header names it. */
   name?: string
   parentName?: string
   onOpenParent?: () => void
 }): JSX.Element | null {
-  if (!error) return null
+  if (!error || failure?.kind === 'auth_expired') return null
   const words = copy.panels.agentChat.subagentChatHost
-  const presented = presentAgentFailure({ detail: error }, { agentName: name ?? words.thisSubagent })
+  const presented = presentAgentFailure({ failure, detail: error }, { agentName: name ?? words.thisSubagent })
   const title = presented.kind === 'unknown' ? words.itEndedWithAnError(name ?? words.thisSubagent) : presented.title
   const sentence =
     presented.kind === 'unknown'

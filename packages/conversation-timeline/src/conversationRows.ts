@@ -390,8 +390,10 @@ export function deriveConversationRows(
     for (const child of tool.children ?? []) collectLanes(child)
   }
   const requestOf = (approval: Extract<TranscriptEntry, { kind: 'approval' }>, live: boolean) => {
-    // A request outlives nothing: once its turn has ended it can no longer be answered.
-    const status: PlanStatus = approval.status === 'pending' && !live ? 'cancelled' : approval.status
+    // Once its turn has ended, a request can no longer be answered, except a
+    // question that no turn waits on: its answer goes to the agent as a message.
+    const status: PlanStatus =
+      approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
     if (approval.requestKind !== 'plan') return
     toolGroup = undefined

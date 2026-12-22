@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a question that the agent does not wait for)
+
+- An approval entry carries `blocking: false` for a question that the agent
+  asked and works on without an answer to. It does not count toward
+  `awaitingApproval`, and it stays open when its session ends.
+- `deriveConversationRows` keeps such a question in `pending` once its turn has
+  ended. Every other request is still cancelled with its turn.
+
 ### Added (runs that the agent scheduled)
 
 - `readBackgroundTasks` and `describeBackgroundTasks` know the `scheduled` kind.

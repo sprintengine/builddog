@@ -4,7 +4,7 @@
 // step's output opens into. The words the chat's agent was handed (who, which
 // id, the reply quoted as untrusted output) are for that agent, not the person.
 
-import { useRef } from 'react'
+import { Fragment, useRef } from 'react'
 import type { ConversationAgentNotice } from '../../../../../../packages/conversation-protocol/src/public'
 import { agentNoticeTitle } from '../../../../../../packages/conversation-timeline/src/agentNotices'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
@@ -17,9 +17,11 @@ import { ConversationMarkdown, useConversationLinkContext } from './conversation
 import { useConversationDisclosure } from './conversationViewState'
 import { formatMessageDateTime, formatMessageTime } from './liveElapsed'
 import { SubagentIcon } from './subagentIcon'
+import { SubagentSignInsAt } from './SubagentSignIn'
 import { ChevronRightGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { forwardRowGroundClick, ToolPanel } from './toolRows/ToolRow'
 import { copy } from '../../../../../shared/copy'
+import { noticePlace } from '../../../../../shared/subagent-sign-in-place'
 
 export function AgentNoticeRows({
   id,
@@ -33,12 +35,10 @@ export function AgentNoticeRows({
   return (
     <div className="flex flex-col">
       {notices.map((notice, index) => (
-        <AgentNoticeRow
-          key={`${notice.agentId ?? notice.name}:${index}`}
-          id={`${id}:${index}`}
-          notice={notice}
-          at={at}
-        />
+        <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
+          <AgentNoticeRow id={`${id}:${index}`} notice={notice} at={at} />
+          <SubagentSignInsAt places={[noticePlace(id, index)]} />
+        </Fragment>
       ))}
     </div>
   )

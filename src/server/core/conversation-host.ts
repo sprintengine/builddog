@@ -36,7 +36,7 @@ import {
   isStaleConversationSend,
 } from '../../../packages/conversation-protocol/src/public'
 import { backgroundTasksWakeAgent } from '../../shared/conversation/backgroundTasks'
-import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
+import { subagentFailureOf, subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
 import {
   conversationPhaseWorking,
   conversationSummaryPhase,
@@ -72,6 +72,7 @@ import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { FileSearchResult } from '../../shared/ipc/filesystem'
 import { openConfinedExistingFile } from '../../main/conversation-file-access'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
@@ -470,6 +471,8 @@ export type ConversationGatewayCommandResult = {
   /** With `busy`: when trying again can succeed. */
   retryAfterMs?: number
   notice?: string
+  /** What kind of failure it was, for a chat whose agent did not start. */
+  failure?: AgentFailure
   /** What a command that answers more than yes or no says, as its `commandResult`'s `data` (a `revert`'s files). */
   data?: Record<string, unknown>
 }
@@ -1254,6 +1257,7 @@ export function createConversationGatewayHost(
       const latest = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0]
       const providerId = agent.conversation?.providerId ?? latest?.providerId ?? ''
       const error = agent.subagentEnd?.error
+      const failure = subagentFailureOf(agent, latest)
       const round = agent.subagentRound
       rows.push({
         ...key,
@@ -1269,6 +1273,7 @@ export function createConversationGatewayHost(
         startedAt: wholeNumber(parent.startedAt) ?? 0,
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
+        ...(failure ? { failure } : {}),
         // One that a usage limit stopped says when it resumes, as its row here does.
         ...(epoch(agent.subagentEnd?.resumeAt) ? { resumeAt: Math.trunc(agent.subagentEnd.resumeAt) } : {}),
         // A resumed one says which round it is on, so a device draws one row
@@ -1302,6 +1307,13 @@ export function createConversationGatewayHost(
   const threadFor = async (key: ConversationKey) => {
     const indexed = await runtime.listThreads(key)
     return indexed.ok ? indexed.threads.find((entry) => entry.agentId === key.agentId) : undefined
+  }
+  // A sub-agent whose CLI was not signed in never opened a session, so there is
+  // no transcript to resume: its record says what to start it on.
+  const neverStarted = (key: ConversationKey): { providerId: string; model: string } | undefined => {
+    const agent = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+    if (!isSubagentRecord(agent) || !agent?.conversation) return undefined
+    return { providerId: agent.conversation.providerId, model: agent.conversation.modelId }
   }
   // The folder a chat works in, for what a paired device's composer reads of
   // it: its live session's (a New chat's pool worktree), else its
@@ -1376,7 +1388,7 @@ export function createConversationGatewayHost(
     let request = starting.get(id)
     if (!request) {
       request = (async () => {
-        const thread = await threadFor(key)
+        const thread = (await threadFor(key)) ?? neverStarted(key)
         if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
         const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
         const cliRuntimes = registry.cliRuntimes?.()
@@ -2198,10 +2210,15 @@ export function createConversationGatewayHost(
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
         let session = sessionFor(key)
         // A send, or a preset switch, reaches a conversation with no live
-        // session by resuming it; the switch then applies to that session.
+        // session by resuming it; the switch then applies to that session. So
+        // does an answer, which a question that no turn waits on takes later.
         if (
           !session &&
-          (command.kind === 'send' || command.kind === 'setPermissionPreset' || command.kind === 'messageSubagent')
+          (command.kind === 'send' ||
+            command.kind === 'setPermissionPreset' ||
+            command.kind === 'messageSubagent' ||
+            command.kind === 'answerQuestion' ||
+            command.kind === 'resolveApproval')
         ) {
           const resumed = await ensureSession(key)
           if (!resumed.ok) return resumed
