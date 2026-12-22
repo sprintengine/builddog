@@ -387,7 +387,7 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 | Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                                                     | Mid-conversation change                                                                                            |
 | ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card                        | Live over the SDK's `setPermissionMode`, mid-reply included; No flag respawns the child (resumed) at the next turn |
-| Codex       | `approvalPolicy: never`, full access      | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
+| Codex       | Asks nothing (see below), full access     | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
 | Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                                             | Launch flag: the child is replaced at the end of the running turn                                                  |
 | Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                                                | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
 | OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                                                     | Launch environment, as Cursor                                                                                      |
@@ -450,6 +450,15 @@ workspace sandbox with its auto-review), and Manual as `--ask-for-approval
 on-request --sandbox read-only`, where every write and every request for the
 network has to ask to leave the sandbox. Codex's command line no longer takes
 `untrusted`, which its app-server still does.
+
+Codex's Bypass is a `granular` approval policy that turns every kind of request
+off but one, what an MCP server asks the person. Under plain `never` Codex
+answers those questions itself with a no. The rest behaves as `never` does: a
+command that Codex's own rules hold back, such as `rm -rf`, is refused without a
+card. A command that Codex says only a person may approve still raises one. A
+Codex that does not take that policy, or an organisation that allows `never`
+alone, gets `never`. Ask runs under `never` too, so a server's question is still
+refused there.
 
 A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
 auto`), because Codex sends none unless it is asked. Codex writes one only for

@@ -69,6 +69,7 @@ import type {
   ThreadItem,
   TurnPlanUpdatedNotification,
 } from './codex-protocol'
+import type { AskForApproval } from './codex-protocol/v2/AskForApproval'
 import { studioGatewayForChat, withStudioGateway, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { GATEWAY_WORKTREE_LEASE_TOOLS, isInGitCheckout, worktreeLeaseInstruction } from './worktree-lease-guidance'
 import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
@@ -204,6 +205,8 @@ type ActiveTurn = {
 // that started it.
 type Child = {
   toolUseId: string
+  // It was spawned by a thread that never asks, and runs under that policy.
+  neverAsks: boolean
   lastText: string
   done: boolean
 }
@@ -267,6 +270,9 @@ type Session = {
   // The person's own config says how Codex summarises its thinking, so no
   // turn asks for anything else.
   ownReasoningSummary?: boolean
+  // The thread runs under the bypass policy, which leaves Codex asking about
+  // the few commands that its own rules hold back (CODEX_NEVER_ASK).
+  neverAsks: boolean
 }
 export type CodexConversationProviderOptions = {
   resolveExecutable?: (input: MockAdapterSessionInput) => Promise<string>
@@ -295,11 +301,32 @@ export type CodexConversationProviderOptions = {
 }
 
 /**
+ * Codex's `never`, but for what an MCP server asks the person. Under `never`
+ * Codex answers those questions itself, with a no, so a server that needs an
+ * answer could not be used at all.
+ *
+ * It is no looser than `never`. The one difference that Codex shows is a
+ * command that its own rules hold back, such as `rm -rf`: `never` refuses it
+ * and this asks. This adapter then answers with the refusal (`neverAsks`), so
+ * the command ends the same way and nobody is asked.
+ */
+const CODEX_NEVER_ASK: AskForApproval = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+}
+
+/**
  * The approval and sandbox override for a preset, matching the terminal
  * launch. Codex takes both on every `turn/start`, so a change reaches the next
  * turn without restarting anything.
  *
- * - `bypass` is Codex's YOLO: never ask, full access.
+ * - `bypass` is Codex's YOLO: never ask about a command or an edit, full
+ *   access (CODEX_NEVER_ASK).
  * - `auto` is Codex's own auto-review, what a terminal's `--approve-for-me`
  *   sets: it reads, edits and runs commands inside the workspace sandbox
  *   without asking, and a request to go past it (a write outside the
@@ -334,14 +361,14 @@ export function codexPermissionPolicy(
   preset: ConversationPermissionPreset = 'none',
   mode?: string,
 ): {
-  approvalPolicy?: 'never' | 'on-request' | 'untrusted'
+  approvalPolicy?: AskForApproval
   approvalsReviewer?: 'user' | 'auto_review'
   sandbox?: 'danger-full-access' | 'workspace-write' | 'read-only'
   sandboxPolicy?: Record<string, unknown>
 } {
   if (preset === 'bypass')
     return {
-      approvalPolicy: 'never',
+      approvalPolicy: CODEX_NEVER_ASK,
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
       sandboxPolicy: { type: 'dangerFullAccess' },
@@ -810,6 +837,32 @@ export function createCodexConversationProvider(
       suppressAlwaysAllowRule: true,
     })
   }
+  // A start or a turn, with its approval policy. A Codex that will not take the
+  // bypass policy, because it is older or the organisation allows `never`
+  // alone, gets `never`, which asks nothing at all.
+  async function requestWithPolicy(
+    state: Session,
+    method: 'thread/start' | 'thread/resume' | 'thread/fork' | 'turn/start',
+    params: RecordValue,
+  ): Promise<RecordValue> {
+    const transport = state.transport!
+    const before = state.neverAsks
+    // Known before the answer, which an approval can arrive right behind. A
+    // turn without a policy of its own keeps the thread's.
+    if (params.approvalPolicy || method !== 'turn/start') state.neverAsks = params.approvalPolicy === CODEX_NEVER_ASK
+    try {
+      return record(await transport.request(method, params))
+    } catch (error) {
+      const refused =
+        params.approvalPolicy === CODEX_NEVER_ASK &&
+        (isUnknownMethodError(error) || (error instanceof CodexRpcError && isManagedPermissionRefusal(error.message)))
+      state.neverAsks = before
+      if (!refused) throw error
+      const result = record(await transport.request(method, { ...params, approvalPolicy: 'never' }))
+      state.neverAsks = false
+      return result
+    }
+  }
   async function onMessage(state: Session, message: RpcMessage) {
     const params = record(message.params)
     // Another thread is either a subagent this thread spawned, or not ours.
@@ -823,6 +876,13 @@ export function createCodexConversationProvider(
     const turn = state.turn
     if (message.id !== undefined) {
       const rpcId = message.id
+      const isCommand = message.method === 'item/commandExecution/requestApproval'
+      const isPatch = message.method === 'item/fileChange/requestApproval'
+      // A command that Codex wants a person to approve still goes to one.
+      if ((child ?? state).neverAsks && (isPatch || (isCommand && params.kind !== 'humanCommand'))) {
+        state.transport?.respond(rpcId, { decision: 'decline' })
+        return
+      }
       if (!turn) {
         // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
         state.transport?.reject(rpcId, 'No active conversation turn.')
@@ -832,8 +892,6 @@ export function createCodexConversationProvider(
         raiseElicitation(state, turn, rpcId, params)
         return
       }
-      const isCommand = message.method === 'item/commandExecution/requestApproval'
-      const isPatch = message.method === 'item/fileChange/requestApproval'
       const isQuestion = message.method === 'item/tool/requestUserInput'
       if (!isCommand && !isPatch && !isQuestion) {
         // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
@@ -1251,7 +1309,7 @@ export function createCodexConversationProvider(
     if (!threadId || state.children.has(threadId)) return
     const model = text(runsOn?.model)
     const effort = text(runsOn?.reasoningEffort)
-    state.children.set(threadId, { toolUseId, lastText: '', done: false })
+    state.children.set(threadId, { toolUseId, neverAsks: state.neverAsks, lastText: '', done: false })
     if (state.turn) breakText(state.turn)
     emit(state, 'tool_started', {
       toolUseId,
@@ -1572,18 +1630,22 @@ export function createCodexConversationProvider(
             excludeTurns: true,
           }
           try {
-            result = record(await transport.request('thread/fork', params))
+            result = await requestWithPolicy(state, 'thread/fork', params)
           } catch (error) {
             if (!isUnusableForkPoint(error)) throw error
-            result = record(await transport.request('thread/start', threadParams))
+            result = await requestWithPolicy(state, 'thread/start', threadParams)
             forkLost = true
           }
         } else if (state.threadId) {
           const resume = () =>
-            transport.request('thread/resume', { ...threadParams, threadId: state.threadId, excludeTurns: true })
+            requestWithPolicy(state, 'thread/resume', {
+              ...threadParams,
+              threadId: state.threadId,
+              excludeTurns: true,
+            })
           try {
             try {
-              result = record(await resume())
+              result = await resume()
             } catch (error) {
               // The person archived the thread in Codex's own CLI or app, and
               // Codex refuses to resume it until it is unarchived. Unarchive it
@@ -1593,7 +1655,7 @@ export function createCodexConversationProvider(
               await transport.request('thread/unarchive', { threadId: state.threadId }).catch(() => {
                 throw error
               })
-              result = record(await resume())
+              result = await resume()
             }
           } catch (error) {
             // Codex no longer has the thread (its history was cleared, or the
@@ -1603,10 +1665,10 @@ export function createCodexConversationProvider(
             // thread is busy, a rate limit — fails this turn and keeps the id,
             // since the thread is still there to resume next time.
             if (!isMissingThreadError(error) && !isArchivedThreadError(error)) throw error
-            result = record(await transport.request('thread/start', threadParams))
+            result = await requestWithPolicy(state, 'thread/start', threadParams)
             resumeLost = true
           }
-        } else result = record(await transport.request('thread/start', threadParams))
+        } else result = await requestWithPolicy(state, 'thread/start', threadParams)
         const id = text(record(result.thread).id)
         if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
@@ -1708,6 +1770,7 @@ export function createCodexConversationProvider(
         spawnedAt: null,
         children: new Map(),
         failedServers: new Set(),
+        neverAsks: false,
         lastTurnId: null,
       }
       sessions.set(input.sessionId, state)
@@ -1803,32 +1866,30 @@ export function createCodexConversationProvider(
           const skills = input.message.includes('$')
             ? codexSkillInputs(input.message, await listedSkillsSoon(state))
             : []
-          const result = record(
-            await state.transport!.request('turn/start', {
-              threadId: state.threadId,
-              ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
-              ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
-              // Codex sends its thinking only when it is asked to summarise it,
-              // and its own default is not to. A turn's choice stays with the
-              // thread, and `auto` is what its terminal shows.
-              ...(state.ownReasoningSummary ? {} : { summary: 'auto' }),
-              input: [
-                { type: 'text', text: withReplayedHistory(state, input.message), text_elements: [] },
-                ...skills,
-                ...(input.attachments ?? []).map((attachment) => ({
-                  type: 'image',
-                  url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
-                })),
-              ],
-              ...(policy.approvalPolicy
-                ? {
-                    approvalPolicy: policy.approvalPolicy,
-                    approvalsReviewer: policy.approvalsReviewer,
-                    sandboxPolicy: policy.sandboxPolicy,
-                  }
-                : {}),
-            }),
-          )
+          const result = await requestWithPolicy(state, 'turn/start', {
+            threadId: state.threadId,
+            ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
+            ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
+            // Codex sends its thinking only when it is asked to summarise it,
+            // and its own default is not to. A turn's choice stays with the
+            // thread, and `auto` is what its terminal shows.
+            ...(state.ownReasoningSummary ? {} : { summary: 'auto' }),
+            input: [
+              { type: 'text', text: withReplayedHistory(state, input.message), text_elements: [] },
+              ...skills,
+              ...(input.attachments ?? []).map((attachment) => ({
+                type: 'image',
+                url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
+              })),
+            ],
+            ...(policy.approvalPolicy
+              ? {
+                  approvalPolicy: policy.approvalPolicy,
+                  approvalsReviewer: policy.approvalsReviewer,
+                  sandboxPolicy: policy.sandboxPolicy,
+                }
+              : {}),
+          })
           if (state.turn) state.turn.nativeId = text(record(result.turn).id) || state.turn.nativeId
           // Codex has the conversation now; until here a failed start owes it
           // to the next message, after a restart too (`historySeeded`).
