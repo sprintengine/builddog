@@ -545,6 +545,7 @@ export interface ThemeDepth {
   sheet: string;
 }
 
+// not-copy: these are shadows, which no person reads.
 const darkDepth: ThemeDepth = {
   lift: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 5px rgba(0, 0, 0, 0.45)",
   primary:
@@ -555,6 +556,7 @@ const darkDepth: ThemeDepth = {
   sheet: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 -8px 32px -8px rgba(0, 0, 0, 0.6)",
 };
 
+// not-copy: these are shadows, which no person reads.
 const lightDepth: ThemeDepth = {
   lift: "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 3px rgba(16, 20, 24, 0.16)",
   primary:
