@@ -472,14 +472,15 @@ Claude Code deletes the file of a session that has gone unused for a while,
 gone starts a new session, which is pointed at a file of the chat's messages as
 a handoff does it, and one line in the chat says so.
 
-Claude can schedule its own next run in a chat: a wakeup, a loop or a cron task.
-Claude Code runs those only while its process does, so BuildDog keeps an idle
-chat's process for one that is due within two hours, for up to a day after the
-last message to the chat. The Running pill lists it, the chat reads as resting,
-and Stop there ends the process. One set for later than that is not waited for,
-and the chat says so, as it does when the day is over. A cron task comes back
-when the next message starts the session again; a wakeup does not. Work that
-has to run days ahead belongs in a scheduled agent.
+Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
+task. Claude Code runs those only while its process does, so BuildDog keeps an
+idle chat's process for one that is due within two hours, for up to a day after
+the last message to the chat. The Running pill lists it, the chat reads as
+resting, and Stop there ends the process, after any background agent that still
+works in it has finished and Claude has read its answer. One set for later than
+that is not waited for, and the chat says so, as it does when the day is over.
+A cron task comes back when the next message starts the session again; a wakeup
+does not. Work that has to run days ahead belongs in a scheduled agent.
 
 A message steered into a Claude chat is read when the running tool round ends.
 A shell command that the turn waits on would hold it back for as long as it

@@ -450,6 +450,10 @@ type SessionState = {
   // it was told that its last message is too long ago.
   farSchedulesTold: Set<string>
   scheduleLapseTold: boolean
+  // Stop was pressed on a schedule while the child could not be ended
+  // (endStoppedSchedules), and the wait for what follows an agent's end.
+  schedulesToStop: boolean
+  stopSchedulesTimer: ReturnType<typeof setTimeout> | null
   // When the chat was last sent a message.
   lastMessageAt: number
   // A steered message waits for the turn's next tool round to end.
@@ -937,6 +941,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const listed = backgroundWorkList(state)
     state.tasks.clear()
     state.taskRuns.clear()
+    forgetScheduleStop(state)
     state.schedules = []
     state.keptSchedules = []
     if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
@@ -976,7 +981,40 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     state.scheduleTimer.unref?.()
   }
 
+  // Claude Code has no request that ends a schedule (`stopTask` answers and
+  // leaves it), so a Stop ends the child that would run it, once no turn and no
+  // background agent, which has a Stop of its own, is left in it. Until then
+  // the schedule stays listed, since it can still run.
+  function endStoppedSchedules(state: SessionState): void {
+    if (!state.schedulesToStop || state.turn) return
+    for (const agent of state.subagents.values()) if (agent.background) return
+    if (state.keptSchedules.length > 0) disposeChild(state, 'schedule-stopped')
+    else forgetScheduleStop(state)
+  }
+
+  // A background agent's end is followed by the exchange in which Claude reads
+  // its answer, so the child is ended after that one: its init calls the wait
+  // off, and its result asks again. The wait is for an end that nothing follows.
+  function followStoppedSchedules(state: SessionState, message: Record<string, unknown>): void {
+    if (!state.schedulesToStop) return
+    if (message.type === 'result') return endStoppedSchedules(state)
+    if (message.type !== 'system') return
+    if (message.subtype !== 'init' && message.subtype !== 'task_notification') return
+    if (state.stopSchedulesTimer) clearTimeout(state.stopSchedulesTimer)
+    state.stopSchedulesTimer = null
+    if (message.subtype === 'init') return
+    state.stopSchedulesTimer = setTimeout(() => endStoppedSchedules(state), STOPPED_SCHEDULE_WAIT_MS)
+    state.stopSchedulesTimer.unref?.()
+  }
+
+  function forgetScheduleStop(state: SessionState): void {
+    state.schedulesToStop = false
+    if (state.stopSchedulesTimer) clearTimeout(state.stopSchedulesTimer)
+    state.stopSchedulesTimer = null
+  }
+
   function noteMessageSent(state: SessionState): void {
+    forgetScheduleStop(state)
     state.lastMessageAt = now()
     state.scheduleLapseTold = false
   }
@@ -1093,6 +1131,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               // carries it — but shown nowhere.
               mapSdkMessage(state, message, { interrupted: true })
               if (message.type === 'result') state.interruptedSendUuids.clear()
+              followStoppedSchedules(state, message)
               continue
             }
             // A result that also answers a message sent since: the stopped
@@ -1114,6 +1153,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         moveWaitedOnCommandsToBackground(state)
         followWorkflows(state)
         if (ends) endTurn(state)
+        followStoppedSchedules(state, message)
         // The fork point a rewind asked for is not in the session: this child
         // runs a session of its own nobody recorded. The next send starts a
         // child on the session as it was.
@@ -2129,6 +2169,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         scheduleTimer: null,
         farSchedulesTold: new Set(),
         scheduleLapseTold: false,
+        schedulesToStop: false,
+        stopSchedulesTimer: null,
         lastMessageAt: now(),
         steerWaiting: false,
         spawning: null,
@@ -2173,6 +2215,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         )
         return
       }
+      noteMessageSent(state)
       yield eventFor(state, 'turn_started', { turnId: input.turnId })
       // What waits for the chat's background work, said once the turn opens.
       const waiting: string[] = []
@@ -2245,7 +2288,6 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       state.turn?.queue.end()
       state.turn = turn
       state.lastActivityAt = now()
-      noteMessageSent(state)
       for (const pendingEvent of state.pendingSessionEvents.splice(0)) turn.queue.push(pendingEvent)
       for (const output of state.startNotes.splice(0))
         turn.queue.push(eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output }))
@@ -2684,14 +2726,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (!state || !q) return false
       const listed = backgroundTaskList(state.tasks)
       const scheduled = state.keptSchedules.length > 0
+      const { lastMessageAt } = state
       if (listed.length === 0 && !scheduled) return false
       state.lastActivityAt = now()
       await Promise.all(listed.map((task) => answeredWithin(q.stopTask(task.taskId), childAnswerTimeoutMs)))
-      // Claude Code has no request that ends a schedule (`stopTask` answers
-      // and leaves it), so the idle child that would run it is ended. Not
-      // under a background agent, which has a Stop of its own.
-      const agentsWork = Array.from(state.subagents.values()).some((agent) => agent.background)
-      if (scheduled && state.query === q && !state.turn && !agentsWork) disposeChild(state, 'schedule-stopped')
+      // Not if the child went, or a message came, while the tasks stopped.
+      if (scheduled && state.query === q && state.lastMessageAt === lastMessageAt) {
+        state.schedulesToStop = true
+        endStoppedSchedules(state)
+      }
       return true
     },
 
@@ -4613,6 +4656,9 @@ function readParentToolUseId(message: Record<string, unknown>): string | null {
 const SUBAGENT_MESSAGE_CHARS = 32 * 1024
 // How often a running workflow's agents' transcripts are read on.
 const WORKFLOW_POLL_MS = 1_000
+
+// How long after a background agent ends its answer may take to reach Claude.
+const STOPPED_SCHEDULE_WAIT_MS = 5_000
 
 // Names the CLI exposes for spawning a subagent; installed versions differ, so
 // both are recognized and either one is the header of a lane.

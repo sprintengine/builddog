@@ -71,7 +71,11 @@ type Child = {
   options: { hooks: { Stop: Array<{ hooks: Array<(input: unknown) => Promise<unknown>> }> } }
   stopped: string[]
   ended: boolean
+  /** What the child says by itself, between turns. */
+  emit: (...messages: Record<string, unknown>[]) => Promise<void>
 }
+
+const result = { type: 'result', subtype: 'success', is_error: false, session_id: 'native' }
 
 // A chat whose child answers each message with a Stop hook listing `crons`,
 // then a result, as Claude Code does.
@@ -83,15 +87,35 @@ async function chat() {
     prompt: AsyncIterable<unknown>
     options: Child['options'] & { abortController: AbortController }
   }) => {
-    const child: Child = { options: params.options, stopped: [], ended: false }
+    const said: Record<string, unknown>[] = []
+    let wake = (): void => undefined
+    const say = (...messages: Record<string, unknown>[]) => {
+      said.push(...messages)
+      wake()
+    }
+    const child: Child = {
+      options: params.options,
+      stopped: [],
+      ended: false,
+      emit: async (...messages) => {
+        say(...messages)
+        await new Promise((resolve) => setImmediate(resolve))
+      },
+    }
+    void (async () => {
+      for await (const _ of params.prompt) {
+        say({ type: 'system', subtype: 'init', session_id: 'native' })
+        await params.options.hooks.Stop[0]!.hooks[0]!({ hook_event_name: 'Stop', session_crons: crons.now })
+        say(result)
+      }
+    })()
     children.push(child)
     params.options.abortController.signal.addEventListener('abort', () => (child.ended = true))
     return {
       async *[Symbol.asyncIterator]() {
-        for await (const _ of params.prompt) {
-          yield { type: 'system', subtype: 'init', session_id: 'native' }
-          await params.options.hooks.Stop[0]!.hooks[0]!({ hook_event_name: 'Stop', session_crons: crons.now })
-          yield { type: 'result', subtype: 'success', is_error: false, session_id: 'native' }
+        for (;;) {
+          if (!said.length) await new Promise<void>((resolve) => (wake = resolve))
+          while (said.length) yield said.shift()!
         }
       },
       interrupt: async () => undefined,
@@ -158,5 +182,53 @@ test('Stop between turns ends the process that a schedule would run in', async (
   expect(children[0]!.ended).toBe(true)
   expect(lists(between)).toEqual([[]])
   expect(await adapter.stopBackgroundTasks('s')).toBe(false)
+  await adapter.disposeAll()
+})
+
+test('Stop while a background agent works ends the process once Claude has read the agent’s answer', async () => {
+  vi.useFakeTimers({ now: AT, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  const { adapter, children, between, send } = await chat()
+  const agent = (subtype: string, rest: object) => ({
+    type: 'system',
+    subtype,
+    task_id: 'task_1',
+    tool_use_id: 'toolu_agent',
+    ...rest,
+  })
+  const started = agent('task_started', { task_type: 'local_agent', is_backgrounded: true })
+  const finished = agent('task_notification', { status: 'completed' })
+
+  // A new message forgets the Stop.
+  await send([halfHourly])
+  await children[0]!.emit(started)
+  expect(await adapter.stopBackgroundTasks('s')).toBe(true)
+  expect(children[0]!.ended).toBe(false)
+  await send([halfHourly])
+  await children[0]!.emit(finished)
+  await vi.advanceTimersByTimeAsync(MINUTE)
+  expect(children[0]!.ended).toBe(false)
+
+  // The exchange that follows the agent's end goes first, however long it takes.
+  await children[0]!.emit(started)
+  expect(await adapter.stopBackgroundTasks('s')).toBe(true)
+  await children[0]!.emit(finished, { type: 'system', subtype: 'init', session_id: 'native' })
+  await vi.advanceTimersByTimeAsync(MINUTE)
+  await children[0]!.emit({
+    type: 'assistant',
+    parent_tool_use_id: null,
+    message: { content: [{ type: 'text', text: 'The agent is done.' }] },
+  })
+  expect(children[0]!.ended).toBe(false)
+  await children[0]!.emit(result)
+  expect(children[0]!.ended).toBe(true)
+  expect(lists(between).at(-1)).toEqual([])
+
+  // An end that nothing follows, as an agent's own Stop can be.
+  await send([halfHourly])
+  await children[1]!.emit(started)
+  await adapter.stopBackgroundTasks('s')
+  await children[1]!.emit(agent('task_notification', { status: 'stopped' }))
+  await vi.advanceTimersByTimeAsync(MINUTE)
+  expect(children[1]!.ended).toBe(true)
   await adapter.disposeAll()
 })
