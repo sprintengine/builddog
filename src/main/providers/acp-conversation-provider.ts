@@ -838,6 +838,8 @@ type RememberedToolCall = AcpToolCall & { lane?: AcpSubagentLane; todo?: boolean
 
 type State = {
   input: MockAdapterSessionInput
+  // The agent setup that the child runs in (`chatAgentSetup`), read as it starts.
+  setup: AgentSetupMode
   // What the agent said it can connect to, from its handshake.
   mcpCapabilities?: McpCapabilities
   child?: ChildProcessWithoutNullStreams
@@ -1092,11 +1094,17 @@ export async function probeAcpModels(
     buildEnv: () => Promise<NodeJS.ProcessEnv>
     timeoutMs?: number
     spawnChild?: typeof spawn
+    // The setup to ask in, which this machine's stands in for.
+    setup?: AgentSetupMode
   },
 ): Promise<ReturnType<typeof acpAgentModels> | null> {
   const command = await options.detect()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
-  const env = withAgentConfigDir(profile.cli, { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) })
+  const env = withAgentConfigDir(
+    profile.cli,
+    { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) },
+    options.setup,
+  )
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
@@ -1179,9 +1187,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // The models the agent last reported for each folder (an agent's list can
   // follow the project: OpenCode reads the project's configuration), kept
   // until the app quits: what a chat with no live session there lists. The
-  // last report from any folder answers an ask that names none.
+  // last report from any folder answers an ask that names none. All of what is
+  // learnt here is kept by the agent setup too: two chats in one folder on
+  // different setups run on different configurations.
   const knownModels = new Map<string, ConversationWireModelOption[]>()
-  let latestModels: ConversationWireModelOption[] | undefined
+  const latestModels = new Map<AgentSetupMode, ConversationWireModelOption[]>()
+  const placeKey = (setup: AgentSetupMode, cwd: string | undefined) =>
+    JSON.stringify(cwd === undefined ? [setup] : [setup, resolve(cwd)])
   // The mode and the model a new session starts on, by folder: what "no mode
   // of the chat's own" and the Default model mean there. Learnt from a new
   // session alone. A reopened one reports what it was left in (Plan, or a
@@ -1189,7 +1201,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // follow how the child was started too, so its key says that as well.
   const defaultModes = new Map<string, string>()
   const defaultModels = new Map<string, string>()
-  const folderOf = (state: State) => resolve(state.input.workspaceRoot!)
+  const placeOf = (state: State) => placeKey(state.setup, state.input.workspaceRoot!)
   // Discoveries under way, by folder, so a second ask waits on the first; and
   // when one last failed, so a list read again soon does not start another.
   const discovering = new Map<string, Promise<ConversationWireModelOption[] | null>>()
@@ -1427,16 +1439,19 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // An empty report is the agent offering none, and replaces the last list.
   const noteModels = (state: State, models: ConversationWireModelOption[]) => {
     state.capabilities = { ...state.capabilities, models }
-    knownModels.set(folderOf(state), models)
-    latestModels = models
+    knownModels.set(placeOf(state), models)
+    latestModels.set(state.setup, models)
   }
   // Asks the agent which models it offers in a folder without opening the
   // chat's session: a bare session of its own, as a check, on no model in
   // particular (applying the chat's would change Cursor's global default),
   // deleted where the agent can delete one and closed with its process. As
   // the reference's provider probe asks. No folder asks in an empty one.
-  const discoverModels = (cwd: string | undefined): Promise<ConversationWireModelOption[] | null> => {
-    const key = cwd === undefined ? '' : resolve(cwd)
+  const discoverModels = (
+    cwd: string | undefined,
+    setup: AgentSetupMode,
+  ): Promise<ConversationWireModelOption[] | null> => {
+    const key = placeKey(setup, cwd)
     const running = discovering.get(key)
     if (running) return running
     const discovery = (async () => {
@@ -1454,6 +1469,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         const probed = await probeAcpModels(profile, folder, {
           detect: () => (options.detect ?? ((value) => detectAcpCommand(profile, value.cliRuntimes)))(input),
           buildEnv: () => environment(input),
+          setup,
           ...(options.spawnChild ? { spawnChild: options.spawnChild } : {}),
           ...(options.startupTimeoutMs ? { timeoutMs: options.startupTimeoutMs } : {}),
         })
@@ -1468,7 +1484,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           knownModels.set(key, models)
           if (probed.current) defaultModels.set(key, probed.current)
         }
-        latestModels = models
+        latestModels.set(setup, models)
         failedDiscovery.delete(key)
         for (const listener of modelListeners) listener()
         return models
@@ -1515,9 +1531,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // was reopened on the default.
   const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
     const via = state.modelSwitch
-    const folder = folderOf(state)
-    if (modelId === 'default' && via && !defaultModels.has(folder)) await discoverModels(folder)
-    const value = modelId === 'default' ? defaultModels.get(folder) : modelId
+    const place = placeOf(state)
+    if (modelId === 'default' && via && !defaultModels.has(place))
+      await discoverModels(state.input.workspaceRoot, state.setup)
+    const value = modelId === 'default' ? defaultModels.get(place) : modelId
     if (!via) throw new Error(copy.server.acpConversationProvider.noModelSelection)
     if (!value) throw new Error(copy.server.acpConversationProvider.defaultModelUnknown(profile.displayName))
     const sessionId = state.nativeId!
@@ -1773,13 +1790,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   const ensure = async (state: State) => {
     if (state.connection) return
     if (state.starting) return state.starting
+    state.setup = chatAgentSetup(state.input)
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
       // The managed policy's variables go last, over the person's own and the preset's (agent-policy.ts).
       const env = withAgentConfigDir(
         profile.cli,
         withPolicyAgentEnv(profile.cli, { ...(await environment(state.input)), ...profile.env }),
-        chatAgentSetup(state.input),
+        state.setup,
       )
       // A JSON document the preset sets (OpenCode's config content) joins the
       // person's own rather than replacing it.
@@ -1998,7 +2016,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           currentMode = modeConfig.currentValue
         }
         const modeKey = JSON.stringify([
-          folderOf(state),
+          placeOf(state),
           acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
         ])
         if (began && currentMode) defaultModes.set(modeKey, currentMode)
@@ -2011,13 +2029,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // model the session last ran.
         const models = acpAgentModels(session, state.handshakeModels)
         state.modelSwitch = models?.via
-        if (began && models?.current) defaultModels.set(folderOf(state), models.current)
+        if (began && models?.current) defaultModels.set(placeOf(state), models.current)
         state.appliedModelId = state.input.modelId
         noteModels(state, models?.options ?? [])
         if (models) void modelMemory?.write(profile.id, models.options)
         // A chat moved to Default while its child was away reopens on the model
         // it left.
-        const defaultModel = defaultModels.get(folderOf(state))
+        const defaultModel = defaultModels.get(placeOf(state))
         const leftBehind =
           !began &&
           !profile.loadsOnDefaultModel &&
@@ -2075,16 +2093,19 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     capabilities: baseCapabilities(profile),
     sessions: 'stateful',
     acceptsMcpServers: true,
-    listModels: () => ['default', ...(latestModels ?? []).map((model) => model.id)],
+    listModels: () => ['default', ...(latestModels.get(machineAgentSetup()) ?? []).map((model) => model.id)],
     async listAgentModels(input) {
-      const known = input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))
+      // Asked for a chat to be started, which starts in this machine's setup.
+      const setup = machineAgentSetup()
+      const key = placeKey(setup, input.cwd)
+      const known = input.cwd === undefined ? latestModels.get(setup) : knownModels.get(key)
       if (known) return known
       const saved = await modelMemory?.read(profile.id)
       if (saved) return saved
       if (!input.probe) return null
-      const failedAt = failedDiscovery.get(input.cwd === undefined ? '' : resolve(input.cwd))
+      const failedAt = failedDiscovery.get(key)
       if (failedAt !== undefined && Date.now() - failedAt < DISCOVERY_RETRY_MS) return null
-      return discoverModels(input.cwd)
+      return discoverModels(input.cwd, setup)
     },
     onAgentModelsChanged(listener) {
       modelListeners.add(listener)
@@ -2100,6 +2121,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (refused) throw Object.assign(new Error(refused), { permissionRefused: true })
       const state: State = {
         input,
+        setup: chatAgentSetup(input),
         closed: false,
         loading: false,
         loadSupported: false,

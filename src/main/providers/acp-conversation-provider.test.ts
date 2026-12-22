@@ -27,6 +27,8 @@ import {
 } from './acp-conversation-provider'
 import { createAcpModelMemory } from './acp-model-memory'
 import { withRequestedAcpDiffs } from './acp-tool-calls'
+import { agentConfigVariable } from '../../server/platform/agent-config-dirs'
+import { setChatAgentSetupResolver } from '../../server/platform/agent-setup-mode'
 import { approvalRuleCandidate } from '../../shared/conversation/approvalRules'
 import { deriveEditHunks } from '../../shared/conversation/editHunks'
 import { acpErrorText, acpSignInRequired, cursorReplyFailure, cursorTransportFailure } from './acp-failures'
@@ -68,10 +70,11 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(process.env.FAIL_NEW&&m.method==='session/new')return send({id:m.id,error:{code:-32603,message:'Internal error'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
  if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
+ // SETUP_VARIABLE: the variable that names BuildDog's own setup, whose configuration has another default model.
  // REMEMBERS: as OpenCode 1.18.32 was measured on 2026-12-22. Its modes and models are config options, and a
  // session loaded in a new process reports the mode and the model it was left in as the current ones.
  const left=()=>{try{return JSON.parse(require('node:fs').readFileSync('left.json','utf8'))}catch{return {}}};
- if(process.env.REMEMBERS&&(m.method==='session/new'||m.method==='session/load')){const was=m.method==='session/load'?left():{};model=was.model??'opencode/big-pickle';mode=was.mode??'build';opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['opencode/big-pickle','opencode/other'].map(value=>({value,name:value}))},{id:'mode',name:'Session Mode',category:'mode',type:'select',currentValue:mode,options:[{value:'build',name:'build'},{value:'plan',name:'plan'}]}]})}
+ if(process.env.REMEMBERS&&(m.method==='session/new'||m.method==='session/load')){const was=m.method==='session/load'?left():{};model=was.model??(process.env[process.env.SETUP_VARIABLE]?'opencode/other':'opencode/big-pickle');mode=was.mode??'build';opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['opencode/big-pickle','opencode/other'].map(value=>({value,name:value}))},{id:'mode',name:'Session Mode',category:'mode',type:'select',currentValue:mode,options:[{value:'build',name:'build'},{value:'plan',name:'plan'}]}]})}
  if(process.env.REMEMBERS&&m.method==='session/set_config_option'){if(p.configId==='model')model=p.value;else mode=p.value;require('node:fs').writeFileSync('left.json',JSON.stringify({model,mode}));return result(m.id,{configOptions:[]})}
  // EFFORTS: the thinking level option of OpenCode 1.18.32, read off a live session on 2026-12-22. It starts on the
  // first level that the model lists, and every answer carries all the options.
@@ -482,6 +485,59 @@ test("Default is the agent's own default model after a reload, not the model the
     ])
   } finally {
     await restarted.cleanup()
+  }
+})
+
+test("Default is the default of the chat's own agent setup, in a folder that chats on another setup share", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'acp-setups-'))
+  const opencode = ACP_PROFILES.find((entry) => entry.id === 'opencode-agent')!
+  const run = () =>
+    createAcpConversationProvider(
+      { ...opencode, argv: ['-e', agent] },
+      {
+        detect: async () => process.execPath,
+        buildEnv: async () => ({
+          PATH: process.env.PATH,
+          REMEMBERS: '1',
+          SETUP_VARIABLE: agentConfigVariable('opencode')!,
+        }),
+      },
+    )
+  setChatAgentSetupResolver(({ agentId }) => (agentId === 'global' ? 'global' : 'builddog'))
+  const chat = (agentId: string) => ({
+    sessionId: agentId,
+    workspaceId: 'workspace',
+    agentId,
+    providerId: opencode.id,
+    modelId: 'default',
+    workspaceRoot: root,
+  })
+  const backToDefault = async (provider: ReturnType<typeof run>, input: ReturnType<typeof chat>, other: string) => {
+    const f = { provider, input } as never
+    await provider.setModel?.({ ...input, nextModelId: other } as never)
+    await turn(f, 'argv')
+    await provider.setModel?.({ ...input, nextModelId: 'default' } as never)
+    return (await launched(f)).model
+  }
+  const [own, global] = [chat('own'), chat('global')]
+  const first = run()
+  try {
+    await first.startSession(own)
+    await first.startSession(global)
+    expect(await backToDefault(first, own, 'opencode/big-pickle')).toBe('opencode/other')
+    expect(await backToDefault(first, global, 'opencode/other')).toBe('opencode/big-pickle')
+  } finally {
+    first.disposeAll?.()
+  }
+  // Reopened after a restart, the default is asked for, in the same setup.
+  const second = run()
+  try {
+    await second.startSession({ ...global, resumeSessionId: 'native' } as never)
+    expect(await backToDefault(second, global, 'opencode/other')).toBe('opencode/big-pickle')
+  } finally {
+    second.disposeAll?.()
+    setChatAgentSetupResolver(null)
+    await rm(root, { recursive: true, force: true })
   }
 })
 
