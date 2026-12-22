@@ -68,8 +68,12 @@ import { createInMemoryWorkspaceRegistryStore } from '../main/workspace-registry
 import { createWorkspaceSyncService } from '../main/workspace-sync-service'
 import { createFileViews, type FileViews } from '../server/file-views/file-views'
 import { createAgentSurfaces, type AgentSurfaces } from '../server/agent-surfaces/agent-surfaces'
+import { createAgentSecrets, type AgentSecrets } from '../server/agent-secrets/agent-secrets'
+import { createAgentSecretTools } from '../server/agent-secrets/agent-secret-tools'
+import { createSecretMask } from '../server/agent-secrets/secret-mask'
+import { createSnapshotStorage } from '../server/db/snapshot-storage'
 import { createAgentSurfaceTools } from '../server/agent-surfaces/agent-surface-tools'
-import type { StudioAgentSurfacePush } from '../../packages/studio-protocol/src/public'
+import type { StudioAgentSurfacePush, StudioSecretAsk } from '../../packages/studio-protocol/src/public'
 import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // ── Seam: a local app, the SDK, the Studio RPC and a real chat ──────────────
@@ -91,6 +95,8 @@ let service: StudioRpcService
 let runtime: ConversationRuntime
 let fileViews: FileViews
 let agentSurfaces: AgentSurfaces
+let agentSecrets: AgentSecrets
+const secretMessages: string[] = []
 /** What a press on a chat's surface held for its agent, as the person's next message. */
 const surfaceMessages: string[] = []
 let workspaceAgent: (workspaceId: string, agentId: string) => AgentState | undefined
@@ -182,9 +188,21 @@ beforeAll(async () => {
       return { ok: true }
     },
   })
+  agentSecrets = createAgentSecrets({
+    storage: createSnapshotStorage(testDatabaseAt(userData), 'agent_secrets'),
+    runDir: join(userData, 'run'),
+    cipher: null,
+    mask: createSecretMask(),
+    deliver: (_chat, text) => {
+      secretMessages.push(text)
+      return { ok: true }
+    },
+    chatState: () => 'open',
+  })
   service = createStudioRpcService({
     fileViews,
     agentSurfaces,
+    agentSecrets,
     // The platform's pieces, as a standalone server would install them.
     paths: { dataDir: () => userData },
     identity: createStaticAppIdentity({ version: '0.0.0-seam' }),
@@ -214,18 +232,22 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await service.stop()
+  agentSecrets.dispose()
   await runtime.shutdown()
   await rm(root, { recursive: true, force: true })
 })
 
 async function pairedClient(scopes: string[], ceiling: string): Promise<StudioClient> {
-  const { code } = service.offer({ name: 'seam-app', scopes, ceiling })
-  return connectToStudio({
+  const { code, offer } = service.offer({ name: 'seam-app', scopes, ceiling })
+  const client = await connectToStudio({
     name: 'seam-app',
     pairingCode: code,
     tokenFile: join(root, `token-${Math.random().toString(36).slice(2)}`),
     dataDir: userData,
   })
+  // Its token is kept, so the code is no longer one of the few that may wait at once.
+  service.cancelOffer(offer.id)
+  return client
 }
 
 async function until(stream: ConversationEventStream, done: (frame: ConversationFollowFrame) => boolean) {
@@ -467,8 +489,13 @@ test('every method the server serves has its call in the SDK, under the same sco
     // A surface panel's actions and reopenings, under the viewer that the panel's push named.
     'surfaces.act': 'request',
     'surfaces.reopen': 'request',
+    // A SecretField's value, for the extension's own secrets.
+    'surfaces.saveSecret': 'request',
     // A press on a surface that a chat's agent drew, under the viewer that the surface's push named.
     'agentSurfaces.act': 'request',
+    // A person's answer to an agent that asks for a secret.
+    'agentSecrets.save': 'request',
+    'agentSecrets.dismiss': 'request',
     // What runs on the Studio: listed, and changed from Settings, by name.
     'extension.list': 'request',
     'extension.setEnabled': 'request',
@@ -855,6 +882,56 @@ test('a paired app follows a surface that a chat’s agent drew, answers its ask
     again.stop()
     reading.stop()
   } finally {
+    driver.close()
+    reader.close()
+  }
+})
+
+test('a paired app answers an agent that asks for a secret; a reader only sees the ask, and no one is sent the value', async () => {
+  const VALUE = 'made-up-value-93471'
+  const chat = { workspaceId: 'ws-a', agentId: 'agent-1' }
+  const tools = new Map(createAgentSecretTools({ secrets: agentSecrets }).map((tool) => [tool.name, tool]))
+  const agent = { metadata: { kind: 'studio-agent' as const, ...chat } }
+  const driver = await pairedClient(['conversation:read', 'conversation:operate'], 'auto')
+  const reader = await pairedClient(['conversation:read'], 'auto')
+  const pushed: StudioSecretAsk[][] = []
+  const stop = reader.subscribe(
+    'agentSecrets.asks',
+    { key: chat },
+    { onPayload: (payload) => pushed.push(payload.asks), onEnd: () => undefined },
+  )
+  const stateIs = async (state: string) => {
+    for (let tries = 0; pushed.at(-1)?.[0]?.state !== state; tries += 1) {
+      assert.ok(tries < 300, 'waited too long')
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  }
+  try {
+    assert.equal(driver.supports('agent-secrets'), true)
+    const ask = { name: 'shop', title: 'Shop key', reason: 'To list orders.', sites: ['https://api.example.com'] }
+    await tools.get('secret.ask')!.handler(ask, agent)
+    await stateIs('waiting')
+    const answer = { key: chat, name: 'shop', values: { value: VALUE } }
+    await assert.rejects(
+      reader.request('agentSecrets.save', { ...answer, commandId: 's0' }),
+      (error: StudioError) => error.code === 'scope_required',
+    )
+    await assert.rejects(
+      driver.request('agentSecrets.save', { ...answer, values: { value: ' ' }, commandId: 's1' }),
+      (error: StudioError) => error.code === 'conflict' && error.message === 'Type something first.',
+    )
+    await driver.request('agentSecrets.save', { ...answer, commandId: 's2' })
+    await stateIs('saved')
+    assert.equal(pushed.at(-1)![0]!.by, 'seam-app')
+    assert.match(secretMessages.at(-1)!, /I saved “Shop key”/)
+    const audit = await readFile(join(userData, 'builddog-mcp-audit.jsonl'), 'utf8')
+    assert.ok(audit.includes('agentSecrets.save'))
+    const kept = [pushed, secretMessages, audit]
+    assert.equal(JSON.stringify(kept).includes('93471'), false)
+    await driver.request('agentSecrets.dismiss', { key: chat, name: 'shop', commandId: 's3' })
+    await stateIs('gone')
+  } finally {
+    stop()
     driver.close()
     reader.close()
   }

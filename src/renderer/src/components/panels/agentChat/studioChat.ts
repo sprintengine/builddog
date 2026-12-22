@@ -18,6 +18,7 @@ import {
   type StudioMethodParams,
   type StudioMethodResult,
   type StudioTopicPayload,
+  STUDIO_AGENT_SECRETS_CAPABILITY,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { mapWithLimit } from '../../../../../shared/concurrency'
 import { randomId as commandId } from '../../../../../shared/random-id'
@@ -585,6 +586,9 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'writeFileView'
       | 'followAgentSurface'
       | 'actOnAgentSurface'
+      | 'followSecretAsks'
+      | 'saveSecret'
+      | 'dismissSecret'
     >
   >
 
@@ -1034,6 +1038,34 @@ export function createStudioConversationParts(
       }
     },
     actOnAgentSurface: (input) => ask(client, 'agentSurfaces.act', input),
+    // What the chat's agent asks for in secret, seen and answered where the chat lives (`agentSecrets.*`).
+    followSecretAsks: (input, follower) => {
+      let stopped = false
+      let stop: (() => void) | null = null
+      void client().then(
+        (studio) => {
+          if (stopped) return
+          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) return follower.onEnd()
+          follower.onAccess(studioGrantAllows(studio.grant, 'agentSecrets.save'))
+          stop = studio.subscribe(
+            'agentSecrets.asks',
+            { key: refOf(input.key) },
+            { onPayload: ({ asks }) => follower.onAsks(asks), onEnd: () => follower.onEnd() },
+          )
+        },
+        () => {
+          if (!stopped) follower.onEnd()
+        },
+      )
+      return () => {
+        stopped = true
+        stop?.()
+      }
+    },
+    saveSecret: ({ key, name, values }) =>
+      commanded(() => ask(client, 'agentSecrets.save', { key: refOf(key), name, values, commandId: commandId() })),
+    dismissSecret: ({ key, name }) =>
+      commanded(() => ask(client, 'agentSecrets.dismiss', { key: refOf(key), name, commandId: commandId() })),
     revert: (input) =>
       outcome(() =>
         ask(client, 'conversation.revert', {

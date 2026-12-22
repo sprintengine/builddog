@@ -7,6 +7,7 @@ import type {
   EnvironmentId,
   StudioAgentSurfacePush,
   StudioEditorShown,
+  StudioSecretAsk,
   StudioSurfaceUp,
   StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -377,11 +378,31 @@ export type ConversationTransport = {
   /** A press on a surface that the chat's agent drew, under the viewer of the newest envelope (`agentSurfaces.act`). */
   actOnAgentSurface?(input: { viewer: string; up: StudioSurfaceUp; commandId: string }): Promise<unknown>
   /**
+   * Follow the secrets that the chat's agent asked the person for
+   * (`agentSecrets.asks`), on the Studio the chat lives on. The follower hears
+   * whether this connection's grant may answer, then every ask on each change.
+   */
+  followSecretAsks?(input: { key: ConversationKey }, follower: SecretAsksFollower): () => void
+  /** What the person typed for an ask (`agentSecrets.save`): it goes nowhere else, and is never read back. */
+  saveSecret?(input: { key: ConversationKey; name: string; values: Record<string, string> }): Promise<SecretAnswered>
+  /** Decline an ask that waits, or forget what was saved for one (`agentSecrets.dismiss`). */
+  dismissSecret?(input: { key: ConversationKey; name: string }): Promise<SecretAnswered>
+  /**
    * The Studio this window belongs to: providers, files, plans and command
    * lists. The same for every chat in the window, whichever machine it runs on.
    */
   services: ChatServices
 }
+
+/** Who hears the secrets that a chat's agent asked for. */
+export type SecretAsksFollower = {
+  /** Whether this connection's grant may answer, said before the first push. */
+  onAccess(canAnswer: boolean): void
+  onAsks(asks: readonly StudioSecretAsk[]): void
+  /** There is nothing more to hear: the subscription ended, or that Studio keeps no asks. */
+  onEnd(): void
+}
+export type SecretAnswered = { ok: true } | { ok: false; message: string }
 
 /** Who hears a surface that a chat's agent drew. */
 export type AgentSurfaceFollower = {
@@ -562,6 +583,9 @@ function studioCalls(
     writeFileView: (input) => parts().writeFileView(input),
     followAgentSurface: (input, follower) => parts().followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts().actOnAgentSurface(input),
+    followSecretAsks: (input, follower) => parts().followSecretAsks(input, follower),
+    saveSecret: (input) => parts().saveSecret(input),
+    dismissSecret: (input) => parts().dismissSecret(input),
     services: implementation.services,
   }
 }
@@ -619,6 +643,7 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'readFileView',
   'readEditorState',
   'followAgentSurface',
+  'followSecretAsks',
   'searchMentions',
   'listCommands',
 ])

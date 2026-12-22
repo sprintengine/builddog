@@ -7324,6 +7324,23 @@ export const en = {
         chatNotHere: 'You can’t open another chat from here.',
         tryAgain: 'Try again',
       },
+      // src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx: a password or a key that the agent asks for.
+      secretAsk: {
+        /** Where the value goes, in BuildDog's own words: the sites of a web API, or a file for the agent's commands. */
+        forSites: (sites: readonly string[]) =>
+          `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}. The agent never sees it.`,
+        asFile: 'The agent and its commands can read this. BuildDog deletes it after 24 hours.',
+        optional: (label: string) => `${label} (optional)`,
+        save: 'Save',
+        decline: 'Don’t give it',
+        forget: 'Forget it',
+        waiting: 'Nobody has answered this yet.',
+        saved: (title: string) => `You saved “${title}”.`,
+        savedOn: (name: string, title: string) => `${name} saved “${title}”.`,
+        declined: (title: string) => `You didn’t give “${title}”.`,
+        declinedOn: (name: string, title: string) => `${name} didn’t give “${title}”.`,
+        gone: (title: string) => `“${title}” was deleted.`,
+      },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
         files: 'Files shown in this chat',

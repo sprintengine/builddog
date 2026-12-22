@@ -54,7 +54,6 @@ import type { SecretMask } from './secret-mask'
 
 /** How long a saved value is kept. */
 export const SECRET_KEPT_MS = 24 * 60 * 60_000
-const SWEEP_MS = 60 * 60_000
 /** The most asks kept, over every chat: the oldest that hold no value go first. */
 const MAX_ASKS = 500
 /** The most of an answer that `secret.fetch` hands an agent. */
@@ -212,6 +211,16 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
     for (const record of touched) tell(record.chat)
   }
 
+  /** A `site` value, opened again after a restart; undefined when there is none. */
+  async function open(record: AskRecord): Promise<string | undefined> {
+    const held = values.get(memoryKey(record))
+    if (held !== undefined || record.state !== 'saved' || !record.sealed || !deps.cipher?.available()) return held
+    const value = await openSecret(deps.cipher, Buffer.from(record.sealed, 'base64'))
+    values.set(memoryKey(record), value)
+    deps.mask.add(value)
+    return value
+  }
+
   async function load(): Promise<void> {
     asks = readRecords(await deps.storage.read())
     let changed = false
@@ -219,10 +228,9 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
       if (record.state !== 'saved') continue
       try {
         if (record.use.kind === 'site') {
-          if (!record.sealed || !deps.cipher?.available()) throw new Error()
-          const value = await openSecret(deps.cipher, Buffer.from(record.sealed, 'base64'))
-          values.set(memoryKey(record), value)
-          deps.mask.add(value)
+          if (!record.sealed || !deps.cipher) throw new Error()
+          // Not ready yet, as Electron on Linux is before the app is: it is opened when it is used.
+          if (deps.cipher.available()) await open(record)
         } else {
           for (const field of record.fields)
             if (field.hidden && record.filled?.includes(field.name))
@@ -242,18 +250,28 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
     await sweepNow()
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /** One timer, for the saved value that runs out first; none while nothing is saved. */
+  function wakeForNext(): void {
+    clearTimeout(timer)
+    const ends = asks.flatMap((each) => (each.state === 'saved' && each.expiresAt ? [each.expiresAt] : []))
+    if (disposed || ends.length === 0) return
+    timer = setTimeout(sweep, Math.max(1_000, Math.min(...ends) - now()))
+    timer.unref?.()
+  }
+
   // Everything that reads or changes an ask runs in turn, after what is kept has been read.
-  let turn: Promise<unknown> = load().catch(() => deps.log?.('The kept asks could not be read.'))
+  let turn: Promise<unknown> = load()
+    .catch(() => deps.log?.('The kept asks could not be read.'))
+    .then(wakeForNext)
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const run = turn.then(work)
-    turn = run.catch(() => undefined)
+    turn = run.catch(() => undefined).then(wakeForNext)
     return run
   }
   const sweep = (): void => {
     if (!disposed) void inTurn(sweepNow).catch(() => deps.log?.('The kept secrets could not be swept.'))
   }
-  const timer = setInterval(sweep, SWEEP_MS)
-  timer.unref?.()
 
   /** A saved value that has run out goes when it is next looked at, not an hour later. */
   async function current(chat: AgentSecretChat, name: string): Promise<AskRecord | undefined> {
@@ -360,7 +378,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         const record = await current(chat, name)
         if (!record) return said.noSuchAsk(name)
         if (record.use.kind !== 'site') return said.notForSites(name)
-        const value = record.state === 'saved' ? values.get(memoryKey(record)) : undefined
+        const value = await open(record).catch(() => undefined)
         return value === undefined ? said.notSaved(name, record.state) : { value, allowedOrigins: record.use.sites }
       })
       if (typeof found === 'string') return { ok: false as const, code: 'not_set', message: found }
@@ -446,7 +464,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
     settled: () => turn.then(() => undefined),
     dispose(): void {
       disposed = true
-      clearInterval(timer)
+      clearTimeout(timer)
       followers.clear()
     },
   }

@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a secret that the agent asks for)
+
+- `secretAskCall`: the name that a call of Studio's `secret.ask` asks the
+  person for a secret under, or null for any other call. Such a call is a card
+  for the person, so it is never folded with a run (`stepShownToUser`).
+
 ### Added (a question that the agent does not wait for)
 
 - An approval entry carries `blocking: false` for a question that the agent
