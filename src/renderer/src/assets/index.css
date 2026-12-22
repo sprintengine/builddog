@@ -4091,8 +4091,43 @@ body[data-selection-pane-focused]
  * once its first message is pinned to the top) stand in the same place. The
  * property does nothing on the composer's row, which does not scroll. */
 .chat-column-gutter {
-  padding-inline: max(var(--sem-space-xl), calc((100% - var(--chat-max-width)) / 2));
+  --chat-column-side: calc((100% - var(--chat-card-reserve, 0px) - var(--chat-max-width)) / 2);
+
+  padding-inline: max(var(--sem-space-xl), var(--chat-column-side))
+    max(var(--sem-space-xl), calc(var(--chat-card-reserve, 0px) + max(0px, var(--chat-column-side))));
   scrollbar-gutter: stable;
+}
+
+/* The agent's card over a chat's top right corner (workspace/pane/panel/
+ * ChatCardHost.tsx). While it floats, the chat's tab says how much room it
+ * takes (--chat-card-room: the card and a gap on both sides), and the column
+ * gives up what it needs to stay clear of it, and no more. A column that is
+ * narrower than the chat already has half of what is left over on its right,
+ * and moving its centre by one pixel takes two of reserve. Once the column is
+ * as wide as what is left, the card's own room is enough. */
+[data-chat-card-host] {
+  --chat-card-reserve: max(
+    0px,
+    min(var(--chat-card-room, 0px), calc(2 * var(--chat-card-room, 0px) - (100% - var(--chat-max-width))))
+  );
+  --chat-card-top: calc(var(--band-clearance, 0px) + var(--chat-card-gap, 0px));
+}
+
+/* A subagent's header and a replay's band run the chat's full width, so the
+ * card starts below them. */
+[data-chat-card-host]:has([data-subagent-header], [data-conversation-replay]) {
+  --chat-card-top: calc(var(--band-clearance, 0px) + var(--sem-size-control-lg) + var(--chat-card-gap, 0px));
+}
+
+.chat-card {
+  top: var(--chat-card-top);
+  right: var(--chat-card-gap, 0px);
+  max-height: calc(100% - var(--chat-card-top) - var(--chat-card-gap, 0px));
+}
+
+/* A card nearly as tall as the chat leaves no room for the marks of its turns. */
+[data-chat-card-tall] [data-testid='timeline-minimap'] {
+  display: none;
 }
 
 /* What floats over a chat transcript's foot (FloatOverFoot in
@@ -4397,8 +4432,8 @@ body[data-selection-pane-focused]
 }
 
 /* The scroll-edge fade (design-system/components/scroll-area), the one fade
- * for every scroller — the pane's menu scrolling up under the pane's floating
- * strip (workspace/pane/panel/ChatPanel.tsx) included. A scroller
+ * for every scroller — the agent's card (workspace/pane/panel/ChatPanel.tsx)
+ * included. A scroller
  * marks an edge only while content is hidden past it: `useScrollEdges` writes
  * `data-scroll-start` / `data-scroll-end`, and this turns them into a mask
  * that fades that edge to nothing. It replaces the rule a header used to draw

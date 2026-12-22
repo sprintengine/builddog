@@ -1415,11 +1415,11 @@ test('the follow-up setter stores the choice, and only a steer steers', () => {
   assert.equal(useWorkspaceStore.getState().appSettings.followUpBehavior, 'queue')
 })
 
+// `agent` is the agent's summary, which was a tab that docked like a tool.
 test('the remembered places of the tool tabs keep only known kinds and places', () => {
   assert.deepEqual(normalizePaneDocks({ files: 'right', terminal: 'beside', agent: 'left', editor: 'center' }), {
     files: 'right',
     terminal: 'beside',
-    agent: 'left',
     editor: 'center',
   })
   assert.deepEqual(normalizePaneDocks({ files: 'top', canvas: 'left', git: 3 }), {}, 'unknown places and kinds drop')
@@ -1473,7 +1473,7 @@ test('saved layout templates keep only the well-formed ones, and what is wrong i
             { type: 'tabset', dock: 'top', selected: 7, tools: ['files', 'canvas', 'files', 'terminal', 'terminal'] },
             { type: 'tabset', tools: ['document'] },
             { type: 'row', children: [] },
-            { ...chats, tools: ['agent', 'agent'] },
+            { ...chats, tools: ['library', 'agent', 'library'] },
           ],
         },
       },
@@ -1486,13 +1486,13 @@ test('saved layout templates keep only the well-formed ones, and what is wrong i
           type: 'row',
           children: [
             { type: 'tabset', tools: ['files', 'terminal', 'terminal'] },
-            { type: 'tabset', chats: true, tools: ['agent'] },
+            { type: 'tabset', chats: true, tools: ['library'] },
           ],
         },
       },
       { id: 'abc123', name: 'Mine', layout: { type: 'row', children: [files, chats] } },
     ],
-    'they are in order of their names; an id seen already drops; inside, an unknown tool, a second Files or summary, an empty strip or row, a bad weight, place or front tab drop',
+    'they are in order of their names; an id seen already drops; inside, an unknown tool, a second Files or Library, an empty strip or row, a bad weight, place or front tab drop',
   )
   assert.deepEqual(normalizeLayoutTemplates(undefined), [])
   assert.deepEqual(defaultAppSettings().layoutTemplates, [])

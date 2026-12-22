@@ -2,50 +2,49 @@ import React from 'react'
 
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { selectModuleEnabled } from '../../../../modules'
-import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import { GitBranchGlyph } from '../../../AppIcons'
 import CliIcon from '../../../CliIcon'
 import { shortMachineName } from '../../../remote/machineRowModel'
 import { machineNameOf } from '../../../../../../shared/machine-identity'
-import { useChatActivity, type ChatActivityRow } from '../../../panels/agentChat/chatActivityStore'
+import { useChatChanges, type ChatChangesActivity } from '../../../panels/agentChat/chatActivityStore'
 import { openPairedChanges, usePairedChanges } from '../../../panels/agentChat/pairedChanges'
 import { usePaneReach } from '../../../panels/agentChat/paneChat'
 import { openDiffTab } from '../popout/panePopOutHost'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentChat/subagentFamilyStore'
 import { subagentViewOwner, useSubagentViews } from '../../../panels/agentChat/subagentViewStack'
-import { DiffStatPill, FrontTruncatedText, MachineGlyph, Section, TruncatedText, WorktreeGlyph } from '../../../ui'
+import { DiffStatPill, FrontTruncatedText, MachineGlyph, TruncatedText, WorktreeGlyph } from '../../../ui'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
-import { dispatchFileReveal } from '../../../../utils/fileReveal'
-import { DiffGlyph, FilesGlyph, LibraryGlyph, TerminalGlyph } from '../paneKinds'
+import { DiffGlyph } from '../paneKinds'
 import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
-import { ChatPanelOpenNow, type OpenNowProps } from './ChatPanelOpenNow'
 import { ChatPanelParentLink, ChatPanelSubagents } from './ChatPanelSubagents'
 import { laneFacts } from './chatPanelLaneFacts'
-import { useChatPanelTarget } from './chatPanelTarget'
+import { subagentsShown, useSubagentsAsked } from './chatCardStore'
 import { PanelGroup, PanelRow } from './PanelRow'
 import { useWorkspaceCheckoutFacts } from './useWorkspaceCheckoutFacts'
 import { copy } from '../../../../../../shared/copy'
 
-// The right-hand panel: the pane column's menu (owner ruling 2026-11-07). A
+// What the agent's card says (ChatCardHost.tsx floats it over the chat, and
+// BandPanelToggle.tsx opens it as a popover where the chat is too narrow). A
 // head that says what the agent in view is and where it runs, a row up to its
-// parent when it is a subagent, then what can be opened from here, by what it
-// belongs to: its subagents, what is open now, this chat, its session and the
-// project.
+// parent when it is a subagent, its own subagents, then what it changed and
+// where, and how it runs. The tools beside the chat are not here: the strips'
+// tabs and their "+" list those.
 //
-// It stands beside the chat rather than in it, and follows the agent in view
-// (`useSubagentViews`): the tab's chat, or the subagent the person went into. It
-// reads a chat through `chatPanelStore`, which `ConversationChatBody` fills for
-// a chat here and a chat on a paired machine alike and for a sub-agent's chat as
-// for any other, and who it is related to through `subagentFamilyStore`. A lane
-// is no chat, and says only what `laneFacts` lets it. A row that has nothing to act on over there
-// (`paneReachOf`) says so in words rather than going dead: what this computer
-// cannot reach is a fact on the row, not a control that does nothing.
+// It follows the agent in view (`useSubagentViews`): the tab's chat, or the
+// subagent the person went into. It reads a chat through `chatPanelStore`,
+// which `ConversationChatBody` fills for a chat here and a chat on a paired
+// machine alike and for a sub-agent's chat as for any other, and who it is
+// related to through `subagentFamilyStore`. A lane is no chat, and says only
+// what `laneFacts` lets it. A row that has nothing to act on over there
+// (`paneReachOf`) says so in words rather than going dead.
 //
 // Rows open tabs through `openPaneTab`, never `togglePaneKind`, whose second
 // press on a tab showing closes it: a row is a door, and a door does not shut
-// the room it leads to. Terminal and Browser select the tab that is there
-// first, as `openPaneTab` mints a new terminal every time.
+// the room it leads to.
+
+/** How wide the card is, floating or as a popover. */
+export const CHAT_CARD_WIDTH = 300
 
 function PanelHead({
   name,
@@ -96,27 +95,17 @@ function PanelHead({
   )
 }
 
-/** The glyph's ink, as the chat's activity says it: an agent in it now, or changed since it was last opened. */
-function activityTone(row: ChatActivityRow | undefined): string {
-  if (row?.live) return 'text-[color:var(--agent-trail-ink)]'
-  if (row?.unseen) return 'text-[color:var(--text-strong)]'
+/** The glyph's ink: an agent is editing now, or the changes are new since they were last opened. */
+function changesTone(activity: ChatChangesActivity | null): string {
+  if (activity?.live) return 'text-[color:var(--agent-trail-ink)]'
+  if (activity?.unseen) return 'text-[color:var(--text-strong)]'
   return ''
 }
 
-export type ChatPanelProps = OpenNowProps & {
-  /**
-   * The pane's strip floats over the list rather than standing above it
-   * (WorkspacePane): the list starts at the pane's top, opens the strip's
-   * height down, and scrolls up under it, fading its top edge once it has.
-   */
-  underStrip?: boolean
-}
-
-export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
-  const { workspaceId, tabs } = openNow
+/** `agentId` is the chat in the tab that the card is about; null for a workspace with none on screen. */
+export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: string; agentId: string | null }) {
   const listRef = React.useRef<HTMLDivElement>(null)
   useScrollEdges(listRef)
-  const tabAgentId = useChatPanelTarget(workspaceId)
   const top = useSubagentViews(workspaceId, tabAgentId ?? '').at(-1)
   useShowSubagentFamily(workspaceId, tabAgentId)
   const family = useSubagentFamily(workspaceId, tabAgentId)
@@ -125,14 +114,12 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const onLane = top?.kind === 'lane'
   const facts = onLane && chatFacts ? laneFacts(chatFacts, family.lane, top.label) : chatFacts
   // What a chat touched is its own, and no part of it is known to be a lane's.
-  const activity = useChatActivity(workspaceId, onLane ? null : agentId)
+  const activity = useChatChanges(workspaceId, onLane ? null : agentId)
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId) ?? null)
   const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
   const openPaneTab = useWorkspaceStore((state) => state.openPaneTab)
-  const setActivePaneTab = useWorkspaceStore((state) => state.setActivePaneTab)
   const checkout = useWorkspaceCheckoutFacts(workspace)
 
-  const filesEnabled = selectModuleEnabled(moduleOverrides, 'dev-tools')
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
 
   // What opens beside the chat is read off its address (`paneReachOf`). An SSH
@@ -144,9 +131,6 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   // (`conversation-changes`), over the chat's route; an older one keeps the
   // row as its count.
   const reach = usePaneReach(workspaceId, agentId)
-  const farMachineOwnName = reach.machine ? shortMachineName(reach.machine) : null
-  const farMachine = farMachineOwnName ? machineNameOf(facts?.machine?.identity, farMachineOwnName) : null
-  const onFarMachine = farMachine ? copy.workspace.pane.panel.chatPanel.on(farMachine) : null
   const pairedChanges = usePairedChanges(workspaceId, agentId)
   const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 
@@ -156,56 +140,52 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const words = facts ? [facts.harnessLabel, facts.modelLabel].filter(Boolean).join(' · ') : null
   const project = facts?.project ?? null
 
-  const activityRow = (kind: ChatActivityRow['kind']) => activity?.rows.find((row) => row.kind === kind)
   const openChanges = () => {
-    if (activityRow('changes')) activity?.open('changes')
-    else if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
-    else if (gitEnabled) openDiffTab(workspaceId)
+    activity?.markSeen()
+    if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
+    if (gitEnabled) openDiffTab(workspaceId)
     else openPaneTab(workspaceId, { kind: 'files' })
-  }
-  const openFiles = () => {
-    if (activityRow('files')) activity?.open('files')
-    else if (facts?.branch?.onOpen) facts.branch.onOpen()
-    else {
-      openPaneTab(workspaceId, { kind: 'files' })
-      if (workspace?.folderPath) dispatchFileReveal({ workspaceId, path: workspace.folderPath })
-    }
-  }
-  const terminalTabs = tabs.filter((tab: WorkspacePaneTab) => tab.kind === 'terminal')
-  const openTerminal = () => {
-    const first = terminalTabs[0]
-    if (first) setActivePaneTab(workspaceId, first.id)
-    else openPaneTab(workspaceId, { kind: 'terminal' })
   }
 
   const changes = facts ? facts.changes : checkout.changes
   const shownChanges = changes && (changes.added > 0 || changes.removed > 0) ? changes : null
   const branchName = facts ? (facts.branch?.name ?? null) : checkout.branch
   const worktree = facts?.branch?.worktree ?? false
-  const changesRow = activityRow('changes')
-  const filesRow = activityRow('files')
+  const showsChanges = shownChanges !== null || changesOpen
+
+  // Asked for at its subagents, the card scrolls to them.
+  const subagentsRef = React.useRef<HTMLDivElement>(null)
+  const subagentsAsked = useSubagentsAsked(workspaceId)
+  React.useEffect(() => {
+    if (!subagentsAsked) return
+    const list = listRef.current
+    const subagents = subagentsRef.current
+    if (list && subagents) list.scrollTop += subagents.getBoundingClientRect().top - list.getBoundingClientRect().top
+    subagentsShown(workspaceId)
+  }, [subagentsAsked, workspaceId])
 
   return (
     <div
       ref={listRef}
-      // Under the floating strip the strip's height is the list's own top
-      // padding, so at rest the list sits where it did below a strip in the
-      // flow, and scrolled it runs up to the pane's top edge instead of being
-      // cut at the foot of a band that draws nothing. The shared scroll-edge
-      // fade (`useScrollEdges`, `.scroll-edge-fade`) marks that edge only while
-      // something is up there, and the foot the same way.
-      className={`flex h-full min-h-0 flex-col gap-1 overflow-y-auto px-3 pb-4 ${underStrip ? 'scroll-edge-fade pt-[36px]' : ''}`}
+      // Focusable, out of the tab order: the popover puts the keyboard here as it opens.
+      tabIndex={-1}
+      // design-tokens-allow: the whole card, focused by code and never by Tab, so it draws no ring
+      className="scroll-edge-fade flex min-h-0 flex-col gap-3 overflow-y-auto px-4 py-4 focus:outline-none"
+      style={{ width: CHAT_CARD_WIDTH, maxWidth: '100%' }}
       data-chat-panel=""
     >
       <PanelHead name={name} cli={cli} words={words} machine={facts?.machine ?? null} project={project} />
       {family.parent ? <ChatPanelParentLink parent={family.parent} /> : null}
-      <ChatPanelSubagents family={family} />
-      <ChatPanelOpenNow {...openNow} activity={activity} />
-      <Section title={copy.workspace.pane.panel.chatPanel.thisChat} inset="flush">
+      {family.children.length > 0 || family.hasMore ? (
+        <div ref={subagentsRef}>
+          <ChatPanelSubagents family={family} />
+        </div>
+      ) : null}
+      {showsChanges || branchName || facts ? (
         <PanelGroup>
-          {shownChanges || changesOpen ? (
+          {showsChanges ? (
             <PanelRow
-              glyph={<DiffGlyph className={`icon-sm ${activityTone(changesRow)}`} />}
+              glyph={<DiffGlyph className={`icon-sm ${changesTone(activity)}`} />}
               label={copy.workspace.pane.panel.chatPanel.changes}
               meta={
                 shownChanges ? (
@@ -224,23 +204,6 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
               }
             />
           ) : null}
-          {filesEnabled || !reach.files ? (
-            <PanelRow
-              glyph={<FilesGlyph className={`icon-sm ${activityTone(filesRow)}`} />}
-              label={copy.workspace.pane.panel.chatPanel.files}
-              meta={(reach.files ? null : onFarMachine) ?? filesRow?.meta ?? null}
-              onClick={reach.files ? openFiles : null}
-            />
-          ) : null}
-          <PanelRow
-            glyph={<TerminalGlyph className="icon-sm" />}
-            label={copy.workspace.pane.panel.chatPanel.terminal}
-            meta={
-              (reach.terminal ? null : onFarMachine) ??
-              (terminalTabs.length > 0 ? `${terminalTabs.length} running` : null)
-            }
-            onClick={reach.terminal ? openTerminal : null}
-          />
           {branchName ? (
             <PanelRow
               glyph={worktree ? <WorktreeGlyph className="icon-sm" /> : <GitBranchGlyph className="icon-sm" />}
@@ -262,25 +225,13 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
           {facts ? <PullRequestRow facts={facts} /> : null}
           {facts?.localServers ? <ServerRow localServers={facts.localServers} /> : null}
         </PanelGroup>
-      </Section>
-      {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
-        <Section title={copy.workspace.pane.panel.chatPanel.session} inset="flush">
-          <PanelGroup>
-            <PermissionsRow facts={facts} />
-            <TokensRow facts={facts} />
-          </PanelGroup>
-        </Section>
       ) : null}
-      <Section title={copy.workspace.pane.panel.chatPanel.project} inset="flush">
+      {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
         <PanelGroup>
-          <PanelRow
-            glyph={<LibraryGlyph className="icon-sm" />}
-            label={copy.workspace.pane.panel.chatPanel.library}
-            meta={activityRow('library')?.meta ?? null}
-            onClick={() => openPaneTab(workspaceId, { kind: 'library' })}
-          />
+          <PermissionsRow facts={facts} />
+          <TokensRow facts={facts} />
         </PanelGroup>
-      </Section>
+      ) : null}
     </div>
   )
 }

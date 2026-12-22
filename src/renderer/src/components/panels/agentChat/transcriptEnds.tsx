@@ -121,6 +121,9 @@ export const END_FOLLOW_TRIGGERS = { dataChange: true, itemLayout: true, layout:
  */
 export const FLOAT_CLEAR_BOTTOM_CLASS = 'pb-[calc(var(--float-clearance,0px)+1rem)]'
 
+/** Keeps words that are centred in a chat clear of the agent's card, and over the shifted column (`.chat-column-gutter`). */
+export const CARD_CLEAR_CLASS = 'mr-[var(--chat-card-reserve,0px)]'
+
 /**
  * What a keyboard or a find match scrolls a row into view with: the same gap,
  * so a row brought into view at either edge does not land flush against it,

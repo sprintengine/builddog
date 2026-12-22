@@ -268,7 +268,6 @@ export const SCREENS = [
       // The Git pane opens on the tab it was last left on.
       if (label === 'Git') await ui.page.getByRole('tab', { name: 'Changes' }).first().click()
     },
-    after: (ui) => ui.command('pane.toggle'),
   })),
   ...['Worktrees', 'Log', 'Stashes'].map((tab) => ({
     name: `pane-git-${tab.toLowerCase()}`,
@@ -279,7 +278,6 @@ export const SCREENS = [
       await ui.page.getByRole('tab', { name: tab }).first().click({ timeout: 10_000 })
       await ui.wait(800)
     },
-    after: (ui) => ui.command('pane.toggle'),
   })),
 
   // Pages that take the whole window.
@@ -359,10 +357,6 @@ export const SCREENS = [
       await ui.openChat('reply')
       await openPane(ui, 'Files')
       await ui.settings('general')
-    },
-    after: async (ui) => {
-      await ui.openChat('reply')
-      await ui.command('pane.toggle')
     },
   },
   {

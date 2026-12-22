@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // One workspace's pane: the layers of its tools, drawn over their tabs in the
-// chat's layout. The tabs themselves, and the agent's summary, are tested in
+// chat's layout. The tabs themselves are tested in
 // PaneLayoutTabs.test.tsx.
 //
 // The tab bodies are stubbed. What is under test is what the pane tells main.

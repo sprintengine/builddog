@@ -126,7 +126,7 @@ type PlayedFrame =
 // The pane is mounted against that machine's Studio, as this window's own
 // client of it reaches it (`fakePairedStudios`). The local conversation API is
 // absent altogether: nothing in this view may reach it.
-// The right-hand panel, beside the chat as the window has it. It reads the chat
+// The agent's card, over the chat as the window has it. It reads the chat
 // only through what the chat publishes, so a paired machine's facts reach it
 // the way a local chat's do. Its reading of a local checkout is not in play.
 vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
@@ -134,14 +134,7 @@ vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
 }))
 const panelProps = (workspaceId: string) => ({
   workspaceId,
-  tabs: [],
-  items: [],
-  currentTabId: null,
-  onOpenTab: () => undefined,
-  onCloseTab: () => undefined,
-  onTabContextMenu: () => undefined,
-  addControl: null,
-  onClose: () => undefined,
+  agentId: key.agentId,
 })
 
 /**
@@ -744,12 +737,11 @@ test('the strip under a paired machine’s chat names its branch, its changed fi
     // The files that machine counted, as "+5 −1", and the worktree it names.
     expect(panel.querySelector('[aria-label^="3 files added, 2 updated, 1 removed"]')).not.toBeNull()
     expect(panel.querySelector('[data-panel-branch]')?.getAttribute('aria-label')).toContain('in a worktree')
-    // Its Files, Git and terminals are asked of that machine's own server, so
-    // each row opens them there.
+    // Its Git and its changes are asked of that machine's own server, so each
+    // row opens them there.
     const row = (name: string) =>
       [...panel.querySelectorAll('[data-panel-row]')].find((item) => item.textContent?.startsWith(name))
-    for (const name of ['Files', 'Terminal', 'Branch', 'Changes', 'Library'])
-      expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+    for (const name of ['Branch', 'Changes']) expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   } finally {
     await chat.unmount()
   }

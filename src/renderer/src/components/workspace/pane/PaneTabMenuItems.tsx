@@ -8,7 +8,7 @@ import { copy } from '../../../../../shared/copy'
 /**
  * What a tool tab's menu offers about its window: out into a window of its
  * own, or, out already, that window and the way back. Shared by the tab's menu
- * in the layout and its row in the agent's summary.
+ * in the layout.
  */
 export function PaneTabWindowMenuItems({
   workspaceId,

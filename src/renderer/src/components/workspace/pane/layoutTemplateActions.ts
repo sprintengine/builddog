@@ -18,7 +18,7 @@ import { overwriteOnDiskConfirmation } from '../../panels/editor/EditorDiskNotic
 import { getModel, layoutSeededFromAgents, swapLayout } from '../../../utils/modelRegistry'
 import { paneChatOfView, paneReachOf } from '../../panels/agentChat/paneChat'
 import type { PromptDialogOptions } from '../../ui/ConfirmDialog'
-import type { ChatLayoutRow, WorkspaceId, WorkspacePaneTab } from '../../../../../shared/workspace'
+import type { ChatLayoutRow, ChatLayoutTool, WorkspaceId, WorkspacePaneTab } from '../../../../../shared/workspace'
 import { TabNode, type IJsonModel } from 'flexlayout-react'
 import { copy } from '../../../../../shared/copy'
 import {
@@ -31,7 +31,6 @@ import {
   openLayoutOfTemplate,
   templatePaneTools,
   templatePlacesOpenFiles,
-  type LayoutTemplatePaneTool,
 } from './layoutTemplates'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 import { bringBackPaneTab } from './popout/panePopOutHost'
@@ -43,7 +42,7 @@ import { paneTabLabel } from './paneTabItem'
 /**
  * Lays the chat `workspaceId` out on `layout`: a fresh tool of each kind that
  * it names, through the store's own open, with its tab where the layout puts
- * it, and the agent's summary shown when the layout has it. A tool that the
+ * it. A tool that the
  * chat's machine cannot open beside it is left out (`paneReachOf`): a chat on
  * a machine that a paired desktop carries this window to has no Files, Git or
  * terminal here. `base` is the layout that the
@@ -59,13 +58,7 @@ function applyChatLayout(workspaceId: WorkspaceId, layout: ChatLayoutRow, base?:
   if (getModel(workspaceId)) return false
   const view = chatViewOfWorkspace(store, workspaceId)
   if (!view?.layoutModel) return false
-  const { model, agentCard } = layoutOfTemplate(
-    base ?? view.layoutModel,
-    layout,
-    toolOpener(workspaceId, view),
-    copy.workspace.pane.paneDock.agent,
-  )
-  if (agentCard) store.setPaneOpen(workspaceId, true)
+  const { model } = layoutOfTemplate(base ?? view.layoutModel, layout, toolOpener(workspaceId, view))
   store.updateLayout(workspaceId, model)
   return true
 }
@@ -78,7 +71,7 @@ function applyChatLayout(workspaceId: WorkspaceId, layout: ChatLayoutRow, base?:
  */
 function toolOpener(workspaceId: WorkspaceId, view: WindowChatView) {
   const reach = paneReachOf(paneChatOfView(view))
-  return (kind: LayoutTemplatePaneTool) => {
+  return (kind: ChatLayoutTool) => {
     if (!toolReaches(kind, reach)) return null
     const id = useWorkspaceStore.getState().openPaneTab(workspaceId, { kind, activate: false })
     const tab = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs.find(
@@ -88,7 +81,7 @@ function toolOpener(workspaceId: WorkspaceId, view: WindowChatView) {
   }
 }
 
-function toolReaches(kind: LayoutTemplatePaneTool, reach: ReturnType<typeof paneReachOf>): boolean {
+function toolReaches(kind: ChatLayoutTool, reach: ReturnType<typeof paneReachOf>): boolean {
   if ((kind === 'files' || kind === 'git') && !reach.files) return false
   return kind !== 'terminal' || Boolean(reach.terminal)
 }
@@ -116,10 +109,10 @@ export function applyLayoutTemplate(workspaceId: WorkspaceId, templateId: string
 function swapPlanOf(
   view: WindowChatView,
   template: ChatLayoutRow,
-): { keptFor: Map<LayoutTemplatePaneTool, WorkspacePaneTab[]>; closing: WorkspacePaneTab[] } {
+): { keptFor: Map<ChatLayoutTool, WorkspacePaneTab[]>; closing: WorkspacePaneTab[] } {
   const reach = paneReachOf(paneChatOfView(view))
   const tabs = view.paneState?.tabs ?? []
-  const keptFor = new Map<LayoutTemplatePaneTool, WorkspacePaneTab[]>()
+  const keptFor = new Map<ChatLayoutTool, WorkspacePaneTab[]>()
   const kept = new Set<string>()
   for (const kind of templatePaneTools(template)) {
     if (!toolReaches(kind, reach)) continue
@@ -197,23 +190,13 @@ export async function applyLayoutTemplateToChat(
   const { keptFor, closing } = swapPlanOf(view, template.layout)
   for (const tab of closing) closePaneTabAndItsTerminal(workspaceId, tab)
   const open = toolOpener(workspaceId, view)
-  const {
-    model: layout,
-    agentCard,
-    closed,
-  } = openChatLayoutOfTemplate(
-    model,
-    template.layout,
-    (kind) => {
-      const tab = keptFor.get(kind)?.shift()
-      if (!tab) return open(kind)
-      if (tab.poppedOut) bringBackPaneTab(workspaceId, tab)
-      return { id: tab.id, name: paneTabLabel(tab) }
-    },
-    copy.workspace.pane.paneDock.agent,
-  )
+  const { model: layout, closed } = openChatLayoutOfTemplate(model, template.layout, (kind) => {
+    const tab = keptFor.get(kind)?.shift()
+    if (!tab) return open(kind)
+    if (tab.poppedOut) bringBackPaneTab(workspaceId, tab)
+    return { id: tab.id, name: paneTabLabel(tab) }
+  })
   const store = useWorkspaceStore.getState()
-  store.setPaneOpen(workspaceId, agentCard)
   const swapped = swapLayout(workspaceId, layout)
   // As closing a file's tab does: the file leaves the chat's editor.
   for (const tab of closed) {

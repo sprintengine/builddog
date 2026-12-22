@@ -55,6 +55,12 @@ type PopoverProps = {
    * menu is still the right answer for a menu.
    */
   material?: 'raised' | 'glass'
+  /**
+   * Names another control that toggles this popover, besides its trigger. A
+   * press on it is left to that control, as a press on the trigger is:
+   * closing on the press would have its click open the popover again.
+   */
+  isOwnControl?: (target: Element) => boolean
 }
 
 // The surface is portaled to <body> and positioned with fixed coordinates so it
@@ -253,6 +259,7 @@ export function Popover({
   surfaceAs = 'div',
   onOpenAutoFocus,
   material = 'raised',
+  isOwnControl,
 }: PopoverProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   // Wrapper around the trigger. Used as the positioning anchor when a caller's
@@ -339,6 +346,7 @@ export function Popover({
       if (!target) return
       if (surfaceRef.current?.contains(target)) return
       if (triggerRef.current?.contains(target)) return
+      if (isOwnControl && target instanceof Element && isOwnControl(target)) return
       if (pointerLandedInPopoverAbove(popoverId, target)) return
       onOpenChange(false)
     }
@@ -370,7 +378,7 @@ export function Popover({
       window.removeEventListener('mousedown', onPointer, true)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open, closePopover, onOpenChange, popoverId])
+  }, [open, closePopover, isOwnControl, onOpenChange, popoverId])
 
   // Close when the trigger stops being on screen. The surface is portaled to
   // <body>, so hiding the trigger's layer — switching workspace (its layer goes

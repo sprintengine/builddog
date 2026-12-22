@@ -27,17 +27,17 @@ const MACHINE = { id: 'mac-mini', kind: 'laptop', colour: 'blue', overridden: fa
 let root: Root | null = null
 let host: HTMLElement
 
-function seed(workspace: Partial<Workspace> = {}, focused: string | null = AGENT) {
+function seed(workspace: Partial<Workspace> = {}) {
   useWorkspaceStore.setState({
     ...windowViewsOf([
       { id: WS, name: 'demo-app', folderPath: '/Users/dev/demo-app', agents: {}, ...workspace },
     ] as SeedRecord[]),
-    focusedAgentByWorkspaceId: focused ? { [WS]: focused } : {},
+    focusedAgentByWorkspaceId: {},
   })
 }
 
 /** Another machine's chat, held by its address with no record: its layer is its view's key. */
-function seedFar(route: string, chatId: string, focused: string | null = AGENT): string {
+function seedFar(route: string, chatId: string): string {
   const view = farViewOf(route, chatId)
   const seeded = windowViewsOf([])
   useWorkspaceStore.setState({
@@ -45,32 +45,19 @@ function seedFar(route: string, chatId: string, focused: string | null = AGENT):
     chatViews: [view],
     activeChat: view.key,
     workspaceWindows: seeded.workspaceWindows.map((each) => ({ ...each, chats: [view.key], activeChat: view.key })),
-    focusedAgentByWorkspaceId: focused ? { [view.key]: focused } : {},
+    focusedAgentByWorkspaceId: {},
   })
   return view.key
 }
 
 const rendered = new Set<string>()
 
-function render(workspaceId = WS) {
+function render(workspaceId = WS, agentId: string | null = AGENT) {
   rendered.add(workspaceId)
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() =>
-    root!.render(
-      <ChatPanel
-        workspaceId={workspaceId}
-        tabs={[]}
-        items={[]}
-        currentTabId={null}
-        onOpenTab={() => undefined}
-        onCloseTab={() => undefined}
-        onTabContextMenu={() => undefined}
-        addControl={null}
-      />,
-    ),
-  )
+  act(() => root!.render(<ChatPanel workspaceId={workspaceId} agentId={agentId} />))
   return host
 }
 
@@ -140,7 +127,7 @@ test("an SSH machine's chat names its project there as a paired one does, and th
 // A paired chat, held by its address on that machine.
 const PAIRED = ['tailnet:connection-1', 'far-workspace'] as const
 
-test('a paired machine’s chat opens its Files, Changes, Branch and Terminal there, as an SSH machine’s does', () => {
+test('a paired machine’s chat opens its Changes and Branch there, as an SSH machine’s does', () => {
   const layer = seedFar(...PAIRED)
   render(layer)
   act(() =>
@@ -155,15 +142,12 @@ test('a paired machine’s chat opens its Files, Changes, Branch and Terminal th
       }),
     ),
   )
-  // Its Files and Git are asked of that machine's own server, and so is a terminal.
-  for (const name of ['Changes', 'Files', 'Branch', 'Terminal', 'Library'])
-    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
-  expect(row('Files')?.textContent).not.toContain('On ')
+  // Its changes and its Git are asked of that machine's own server.
+  for (const name of ['Changes', 'Branch']) expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   expect(row('Branch')?.textContent).toContain('agent/calendar')
-  act(() => row('Files')!.click())
   act(() => row('Branch')!.click())
   const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
-  expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'git'])
+  expect(tabs.map((tab) => tab.kind)).toEqual(['git'])
 })
 
 // A chat on a paired machine as its pane publishes it here, with whether that
@@ -195,7 +179,6 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
     )
     // Shown with no count to say, as a chat here shows it: the tab says what there is.
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
-    expect(row('Files')?.getAttribute('data-panel-row'), 'Files opens, asked of that machine').toBe('action')
     act(() => row('Changes')!.click())
     const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([
@@ -232,7 +215,7 @@ test('on a paired machine that does not read them, Changes opens its checkout’
   }
 })
 
-test('an SSH machine’s chat opens its Files, Changes, Branch and Terminal there', () => {
+test('an SSH machine’s chat opens its Changes and Branch there', () => {
   const layer = seedFar('ssh:build-box', 'far-workspace')
   render(layer)
   act(() =>
@@ -247,14 +230,11 @@ test('an SSH machine’s chat opens its Files, Changes, Branch and Terminal ther
       }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Branch', 'Terminal'])
-    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
-  expect(row('Files')?.textContent).not.toContain('On ')
-  act(() => row('Files')!.click())
+  for (const name of ['Changes', 'Branch']) expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   act(() => row('Changes')!.click())
   const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
-  expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'diff'])
-  expect(tabs[1]?.diff?.paired).toBeUndefined()
+  expect(tabs.map((tab) => tab.kind)).toEqual(['diff'])
+  expect(tabs[0]?.diff?.paired).toBeUndefined()
 })
 
 test('an SSH machine’s chat kept by its address alone opens its changes from that machine, over its route', () => {
@@ -291,7 +271,7 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
   }
 })
 
-test('a WSL distribution’s chat opens its Files and a terminal, which runs in the distribution', () => {
+test('a WSL distribution’s chat opens its Changes, asked of the distribution', () => {
   const layer = seedFar('wsl:Ubuntu', 'far-workspace')
   render(layer)
   act(() =>
@@ -301,12 +281,7 @@ test('a WSL distribution’s chat opens its Files and a terminal, which runs in 
       panelFacts({ environmentLabel: 'WSL: Ubuntu', machine: { name: 'WSL: Ubuntu', identity: MACHINE } }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Terminal'])
-    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
-  act(() => row('Terminal')!.click())
-  expect(chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs.map((tab) => tab.kind)).toEqual([
-    'terminal',
-  ])
+  expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
 })
 
 test('a tab with no chat to say still reads its checkout', () => {
@@ -314,26 +289,50 @@ test('a tab with no chat to say still reads its checkout', () => {
     branch: 'agent/terminal-work',
     changes: { added: 2, removed: 0, phrase: '2 files added' },
   }
-  seed({}, null)
-  render()
+  seed()
+  render(WS, null)
   expect(host.querySelector('h2')?.textContent).toBe('demo-app')
   expect(row('Branch')?.textContent).toContain('agent/terminal-work')
   expect(row('Changes')?.textContent).toContain('+2')
-  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
 })
 
-test('no Subagents section without subagents, and no Session section with nothing to say', () => {
-  seed()
-  render()
-  act(() => publishChatPanelFacts(WS, AGENT, panelFacts()))
-  expect(host.textContent).not.toContain('Subagents')
-  expect(host.textContent).not.toContain('Session')
-})
-
-test('the head has no close of its own: the column closes from its toggle', () => {
+test('the card has no list of what is open, no row that opens an empty tool, and no headings', () => {
   seed({
-    agents: { [AGENT]: { id: AGENT, name: 'Calendar', conversation: { providerId: 'x', modelId: 'y' } } },
+    paneState: {
+      open: true,
+      activeTabId: 'f',
+      tabs: [
+        { id: 'f', kind: 'files' },
+        { id: 't', kind: 'terminal' },
+      ],
+    },
   } as never)
   render()
+  act(() => publishChatPanelFacts(WS, AGENT, panelFacts({ permissionLabel: 'Auto' })))
+  for (const name of ['Files', 'Terminal', 'Library', 'Project']) expect(row(name), name).toBeUndefined()
+  expect(host.querySelector('[data-open-now-tab]')).toBeNull()
+  expect(host.querySelectorAll('h3')).toHaveLength(0)
+  for (const words of ['Open now', 'Subagents', 'Session', 'This chat']) expect(host.textContent).not.toContain(words)
+})
+
+test('the rows come in the settled order, and the head has no close of its own', () => {
+  seed()
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({
+        name: 'Calendar',
+        branch: { name: 'agent/calendar', worktree: false, onOpen: null },
+        changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
+        permissionLabel: 'Auto',
+      }),
+    ),
+  )
+  const text = host.textContent ?? ''
+  const at = ['Calendar', 'Changes', 'Branch', 'Permissions'].map((words) => text.indexOf(words))
+  expect(at.every((index) => index >= 0)).toBe(true)
+  expect([...at].sort((a, b) => a - b)).toEqual(at)
   expect(host.querySelector('header button')).toBeNull()
 })

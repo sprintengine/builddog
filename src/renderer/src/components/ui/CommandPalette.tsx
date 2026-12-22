@@ -591,7 +591,7 @@ export default function CommandPalette({
               onClose()
             },
           },
-          // The agents the focused chat sent off to work, on the right-hand panel.
+          // The agents the focused chat sent off to work, on the agent's card.
           ...(panelCommandEnabled('panel.subagents.show')
             ? [
                 {

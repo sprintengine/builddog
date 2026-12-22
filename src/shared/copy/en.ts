@@ -380,11 +380,11 @@ export const en = {
       reopenClosedTab: 'Reopen closed tab',
       revealWorkspaceFolder: 'Reveal workspace folder',
       openWorkspaceFolderInEditor: 'Open workspace folder in editor',
-      togglePanel: 'Toggle panel',
+      togglePanel: 'Show or hide agent details',
       maximiseOrRestorePanel: 'Maximise or restore panel',
       saveLayoutAsTemplate: 'Save layout as template',
       showOrHideTheBrowser: 'Show or hide the browser',
-      openInThePane: 'Open in the pane…',
+      openInThePane: 'Open a tab beside the chat…',
       toggleFileExplorer: 'Toggle file explorer',
       toggleCodeEditor: 'Toggle code editor',
       toggleGitPanel: 'Toggle Git panel',
@@ -5893,7 +5893,7 @@ export const en = {
       toggleFileExplorer: 'Toggle File Explorer',
       toggleCodeEditor: 'Toggle Code Editor',
       toggleGitPanel: 'Toggle Git Panel',
-      toggleWorkspacePane: 'Toggle Workspace Pane',
+      toggleWorkspacePane: 'Toggle Agent Details',
       layout: 'Layout',
       saveLayoutAsTemplate: 'Save Layout as Template…',
       performanceDiagnostics: 'Performance Diagnostics',
@@ -7817,19 +7817,6 @@ export const en = {
         thinking: 'Thinking',
         thoughtFor: (duration: string) => `Thought for ${duration}`,
         thought: 'Thought',
-      },
-      // src/renderer/src/components/panels/agentChat/ChatActivityCard.tsx
-      chatActivityCard: {
-        changes: 'Changes',
-        files: 'Files',
-        browser: 'Browser',
-        agentHere: 'Agent here',
-        allDone: 'All done',
-        library: 'Library',
-        changesFiles: (count: number) => `Changes · ${count} ${count === 1 ? 'file' : 'files'}`,
-        subagentsCount: (total: number) => `Subagents · ${total}`,
-        working: (count: number) => `${count} working`,
-        images: (count: number) => `${count} ${count === 1 ? 'image' : 'images'}`,
       },
       // src/renderer/src/components/panels/agentChat/ViewedAgentTab.tsx
       viewedAgentTab: {
@@ -19172,18 +19159,12 @@ export const en = {
       panel: {
         // src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx
         chatPanel: {
-          thisChat: 'This chat',
+          agentDetails: 'Agent details',
           changes: 'Changes',
           changes2: (phrase: unknown) => `Changes, ${phrase}`,
-          files: 'Files',
-          terminal: 'Terminal',
           branch: 'Branch',
           branchInAWorktree: (branchName: unknown) => `Branch ${branchName}, in a worktree`,
           branch2: (branchName: unknown) => `Branch ${branchName}`,
-          session: 'Session',
-          project: 'Project',
-          library: 'Library',
-          on: (farMachine: unknown) => `On ${farMachine}`,
         },
         // src/renderer/src/components/workspace/pane/panel/ChatPanelFactRows.tsx
         chatPanelFactRows: {
@@ -19198,12 +19179,6 @@ export const en = {
         chatPanelLaneFacts: {
           setByItsParent: 'Set by its parent',
           subagent: 'Subagent',
-        },
-        // src/renderer/src/components/workspace/pane/panel/ChatPanelOpenNow.tsx
-        chatPanelOpenNow: {
-          close: 'Close',
-          openNow: 'Open now',
-          agentUsingIt: 'Agent using it',
         },
         // src/renderer/src/components/workspace/pane/panel/ChatPanelSubagents.tsx
         chatPanelSubagents: {
@@ -19266,10 +19241,6 @@ export const en = {
         loadingPane: 'Loading pane',
         theOtherMachine: 'the other machine',
       },
-      // src/renderer/src/components/workspace/pane/usePaneTabDocking.ts
-      paneDock: {
-        agent: 'Agent',
-      },
       // src/renderer/src/components/workspace/pane/layoutTemplates.ts
       layoutTemplates: {
         conversationOnly: 'Conversation only',
@@ -19283,7 +19254,6 @@ export const en = {
           library: 'Library',
           terminal: 'terminal',
           browser: 'browser',
-          agent: 'agent summary',
         },
         list: (words: readonly string[]) => {
           const joined = words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
@@ -20062,8 +20032,8 @@ export const en = {
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {
-      closePanel: 'Close panel',
-      openPanel: 'Open panel',
+      hideCard: 'Hide agent details',
+      showCard: 'Show agent details',
     },
     // src/renderer/src/components/workspace/openInEditorTargets.ts
     openInEditorTargets: {

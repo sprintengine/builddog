@@ -885,30 +885,47 @@ in the chat (`src/renderer/src/components/auxWindows/editDiffSource.ts`). Tests:
 `src/renderer/src/components/auxWindows/SourceDiffWindows.test.tsx`,
 `src/renderer/src/components/auxWindows/RibbonDiffEditor.test.tsx`.
 
-**Workspace pane** (Files, Git, a browser, a terminal, a diff, a document, the Library, an extension's panel, and
-the agent's summary): every tool is a tab of the chat's layout, so it can be dragged and docked anywhere in it. The
-store keeps one record for each tool, and that record holds what the tool shows (`paneState.tabs` in
+**Workspace pane** (Files, Git, a browser, a terminal, a diff, a document, the Library and an extension's panel):
+every tool is a tab of the chat's layout, so it can be dragged and docked anywhere in it. The store keeps
+one record for each tool, and that record holds what the tool shows (`paneState.tabs` in
 `src/renderer/src/store/slices/workspacePaneSlice.ts`). In the layout, a tool's tab is an empty slot (`PaneTabSlot` in
 `src/renderer/src/components/workspace/pane/PaneLayoutTabs.tsx`, with the slots registered in `src/renderer/src/components/workspace/pane/paneSlots.ts`).
 The tool itself is drawn as a layer over its slot by `src/renderer/src/components/workspace/pane/WorkspacePane.tsx` and
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.tsx`, so that moving a tab, or hiding it behind another, never
 reloads a page or refits a terminal. A layer whose slot is hidden is parked offscreen.
 `src/renderer/src/components/workspace/pane/WorkspacePaneColumn.tsx` holds the panes of every retained workspace over the
-window. The agent's summary is the `agent-card` tab (`AgentCardTab` in `PaneLayoutTabs.tsx`), shown while
-`paneState.open` is true. `src/renderer/src/components/workspace/pane/usePaneTabDocking.ts` keeps the layout in step with
+window. `src/renderer/src/components/workspace/pane/usePaneTabDocking.ts` keeps the layout in step with
 the store, and it learns where the person docks each kind of tool (the `paneDocks` setting).
 `src/renderer/src/components/workspace/pane/paneDock.ts` decides where a new tab goes (`dockTab`, `DEFAULT_PANE_DOCKS`), and
 `src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. Every
 strip has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, drawn by
-`renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the same tools as the agent's
-summary does, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
+`renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the tools that a chat can
+open, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
 only ever open once, such as Files, moves into that strip. On a strip of chats or terminals the menu starts with
-New agent.
+New agent. The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
 Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
 than the window's ground. Open files are placed
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
 `src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.
+
+**The agent's card** (what the agent in view is, the way up to its parent, its subagents, what it changed, its branch or
+worktree, its pull request, its local servers, its permissions and its tokens): the button at the band's far right, a
+press on the chat's pill and `pane.toggle` open and close it, and `panel.subagents.show` opens it at its subagents. Its
+contents are `src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`. Where the chat is at least 820 pixels
+wide, `src/renderer/src/components/workspace/pane/panel/ChatCardHost.tsx` floats it over the chat's top right corner,
+and the text column shifts left only as far as it has to (`--chat-card-reserve` and `.chat-column-gutter` in
+`src/renderer/src/assets/index.css`). It stays open until the person closes it, and `paneState.open` keeps that with the
+chat's view for as long as the window has it. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
+from the button as a popover (`src/renderer/src/components/workspace/BandPanelToggle.tsx`), which a press elsewhere or
+Escape closes and nothing remembers. `src/renderer/src/components/workspace/pane/panel/chatCardStore.ts` decides which
+chat the card is about and which of the two it is. The card used to be a tab of the layout: a layout that was saved then
+opens without that tab (`layoutWithoutAgentCard` in `paneDock.ts`), and a template that was saved with it is read
+without it (`parseStudioChatLayout`). Tests: `src/renderer/src/components/workspace/pane/panel/chatCard.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatPanel.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatPanelFamily.test.tsx`,
+`src/renderer/src/components/workspace/BandPanelToggle.test.tsx` and
+`src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`.
 
 **A tab dragged out of its window** (an open file, a tool or a chat, let go over another window of the app or over the
 desktop): the layout hears the drag's end (`handleTabDragEndCapture` in
@@ -935,7 +952,7 @@ template (`src/renderer/src/components/palette/layoutTemplateCommands.ts`). Appl
 its whole layout: a tool of a kind that the template has is kept and moved to its place, so a terminal keeps its
 shell; a tool that the template lacks is opened; any other tool is closed, a terminal with its shell, as closing its
 tab does. A Document stays. A tool popped out into a window of its own stays out, unless the template has its kind,
-when it comes back into its place. The summary card follows the template. Open files move to the strip that the
+when it comes back into its place. The agent's card stays as it is. Open files move to the strip that the
 template marks as their place (`editor`). The templates that have Files put it beside the chat, and a template saved
 from a chat marks the strip where its open files were. A template with no such place, such as Conversation only,
 closes them, as closing their tabs does. Before that, each one with unsaved edits is saved, as popping a file out saves
@@ -943,7 +960,7 @@ it, and when one is not saved the layout stays as it was. The
 new layout is built with `openChatLayoutOfTemplate` in `layoutTemplates.ts` and handed to the drawn layout through
 `swapLayout` in `src/renderer/src/utils/modelRegistry.ts`; the layout builds its new model from the old one
 (`Model.fromJson` with the previous model), so each tab that both have keeps its body. A template holds the strips, where they stand,
-their sizes, the kinds of tool in each (Files, Git, the Library, a terminal, a browser and the agent's summary),
+their sizes, the kinds of tool in each (Files, Git, the Library, a terminal and a browser),
 which strip holds the chat, and which strip holds open files. It holds no open file, terminal session, page address or chat. The form, the
 templates that ship with the app (Conversation only, Files on the left, Files and terminal, and Files, browser and
 terminal) and the reading and writing of a layout are in

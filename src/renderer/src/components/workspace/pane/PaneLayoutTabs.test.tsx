@@ -1,28 +1,23 @@
 import assert from 'node:assert/strict'
 
-// The tabs that a chat's layout gives the tools. The agent's summary
-// (AgentCardTab) lists the tools open beside the chat and opens new ones, and
-// each open tool's row has a menu for its window. A tool's own tab (PaneTabSlot)
-// is an empty slot that tells the pane where to draw the tool.
+// The tabs that a chat's layout gives the tools, and the "+" that opens them.
+// A tool's own tab (PaneTabSlot) is an empty slot that tells the pane where to
+// draw the tool.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, test, vi } from 'vitest'
+import { Actions, Model, type IJsonModel } from 'flexlayout-react'
+import { afterEach, beforeAll, test } from 'vitest'
 
 import type { Workspace, WorkspacePaneState } from '../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
-import { takePaneReveal } from './paneReveal'
+import { registerModel, unregisterModel } from '../../../utils/modelRegistry'
+import { paneTabJson } from './paneDock'
 import { paneSlotElement } from './paneSlots'
 
-// The panel's reading of the checkout watches git over the bridge; what it says
-// is the sidebar's own reading, tested with the sidebar.
-vi.mock('./panel/useWorkspaceCheckoutFacts', () => ({
-  useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
-}))
-
-const WS = 'ws-agent-card'
+const WS = 'ws-strip-add'
 
 let dom: JSDOM
 let root: Root | null = null
@@ -62,8 +57,7 @@ beforeAll(() => {
     addListener: () => {},
     removeListener: () => {},
   })) as unknown as typeof dom.window.matchMedia
-  // Every bridge call answers with nothing, but for opening a pop-out window,
-  // which answers that it opened.
+  // Every bridge call answers with nothing.
   domWindow.api = new Proxy(apiTarget, {
     get: (target, key: string) =>
       key in target
@@ -75,20 +69,9 @@ beforeAll(() => {
   })
 })
 
-const popOutRequests: unknown[] = []
-const apiTarget: Record<string, unknown> = {
-  platform: 'darwin',
-  // A subscription answers with its unsubscribe, as the preload's do: the
-  // agent pill reads the chats' file trail, which subscribes on mount.
-  onConversationEvent: () => () => {},
-  panePopOutOpen: (input: unknown) => {
-    popOutRequests.push(input)
-    return Promise.resolve({ ok: true })
-  },
-}
+const apiTarget: Record<string, unknown> = { platform: 'darwin' }
 
 afterEach(() => {
-  popOutRequests.length = 0
   if (root) act(() => root?.unmount())
   host?.remove()
   root = null
@@ -109,18 +92,6 @@ async function seed(paneState: WorkspacePaneState): Promise<void> {
   })
 }
 
-async function renderCard(paneState: WorkspacePaneState): Promise<HTMLElement> {
-  await seed(paneState)
-  const { AgentCardTab } = await import('./PaneLayoutTabs')
-  host = dom.window.document.createElement('div')
-  dom.window.document.body.appendChild(host)
-  root = createRoot(host as unknown as Element)
-  act(() => {
-    root?.render(React.createElement(AgentCardTab, { workspaceId: WS }))
-  })
-  return host
-}
-
 function button(container: HTMLElement, name: string): HTMLButtonElement | null {
   return (
     [...container.querySelectorAll('button')].find(
@@ -136,98 +107,6 @@ function menuItem(name: string): HTMLButtonElement | null {
     ) ?? null
   )
 }
-
-async function openRowMenu(container: HTMLElement, tabId: string): Promise<void> {
-  const row = container.querySelector<HTMLElement>(`[data-open-now-tab="${tabId}"]`)
-  assert.ok(row, `the summary lists tab ${tabId}`)
-  await act(async () => {
-    row.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 20 }))
-  })
-}
-
-test('a row of the agent summary opens a tool, which comes forward in the layout', async () => {
-  const container = await renderCard({ open: true, activeTabId: null, tabs: [] })
-  const libraryRow = [...container.querySelectorAll<HTMLButtonElement>('[data-panel-row="action"]')].find((row) =>
-    row.textContent?.startsWith('Library'),
-  )
-  assert.ok(libraryRow, 'the summary offers the Library')
-  takePaneReveal(WS)
-  act(() => libraryRow.click())
-  const library = (await paneOf())?.tabs.find((tab) => tab.kind === 'library')
-  assert.ok(library, 'the click made a Library tab')
-  assert.equal(takePaneReveal(WS), library.id)
-})
-
-test("an open tool's row menu closes it, or pops out just that tool", async () => {
-  const container = await renderCard({
-    open: true,
-    activeTabId: 't1',
-    tabs: [
-      { id: 't1', kind: 'files' },
-      { id: 't2', kind: 'git' },
-    ],
-  })
-  await openRowMenu(container, 't2')
-  assert.ok(menuItem('Close'))
-  const popOut = menuItem('Pop out')
-  assert.ok(popOut)
-  await act(async () => {
-    popOut.click()
-  })
-  assert.equal(popOutRequests.length, 1, 'one window is asked for')
-  const pane = await paneOf()
-  assert.equal(
-    pane?.tabs.find((tab) => tab.id === 't2')?.poppedOut,
-    (popOutRequests[0] as { popOutId: string }).popOutId,
-  )
-  assert.equal(pane?.tabs.find((tab) => tab.id === 't1')?.poppedOut, undefined)
-  assert.equal(pane?.activeTabId, 't1')
-})
-
-test("a popped-out tool's row menu offers its window and the way back", async () => {
-  const container = await renderCard({
-    open: true,
-    activeTabId: 't1',
-    tabs: [
-      { id: 't1', kind: 'files' },
-      { id: 't2', kind: 'git', poppedOut: 'pop-elsewhere' },
-    ],
-  })
-  await openRowMenu(container, 't2')
-  assert.equal(menuItem('Pop out'), null)
-  assert.ok(menuItem('Show window'))
-  const bringBack = menuItem('Bring back')
-  assert.ok(bringBack)
-  await act(async () => {
-    bringBack.click()
-  })
-  const pane = await paneOf()
-  assert.equal(pane?.tabs.find((candidate) => candidate.id === 't2')?.poppedOut, undefined)
-  assert.equal(pane?.activeTabId, 't2', 'back, it is the active tool')
-  assert.equal(popOutRequests.length, 0, 'bringing a tool back opens no window')
-})
-
-// ⌘T: the window routes `pane.add` to the agent summary on screen, which opens
-// its "+" list as a click on "+" would. Another workspace's command is not this one's.
-test('the "+" list opens from the keyboard command for this workspace only', async () => {
-  const { dispatchPanelCommandEvent } = await import('../../../utils/panelCommands')
-  const container = await renderCard({ open: true, activeTabId: 't1', tabs: [{ id: 't1', kind: 'files' }] })
-  const browserRow = () =>
-    [...dom.window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>
-      item.textContent?.startsWith('Browser'),
-    ) ?? null
-  act(() => dispatchPanelCommandEvent('pane.add', 'ws-another'))
-  assert.equal(browserRow(), null, 'a command for another workspace leaves this list shut')
-  act(() => dispatchPanelCommandEvent('pane.add', WS))
-  assert.ok(browserRow(), 'the list shows what can be opened')
-  assert.equal(button(container, 'Open in the pane')?.getAttribute('aria-expanded'), 'true')
-  act(() => browserRow()!.click())
-  assert.equal(browserRow(), null, 'picking a row closes the list')
-  assert.ok(
-    (await paneOf())?.tabs.some((tab) => tab.kind === 'browser'),
-    'and opens what was picked',
-  )
-})
 
 test("a tool's tab registers its slot while it is drawn, and takes it away after", async () => {
   const { PaneTabSlot } = await import('./PaneLayoutTabs')
@@ -272,4 +151,57 @@ test('the "+" of a strip of chats offers a new agent first, then the tools', asy
   await act(async () => browser?.click())
   assert.equal((await paneOf())?.tabs[0]?.kind, 'browser')
   assert.equal(started, 1)
+})
+
+// ⌘T: the window routes `pane.add` to the chat's own strip, which opens its "+"
+// list as a click on "+" would. A strip of tools leaves it alone, and so does
+// another workspace's layout.
+test("the keyboard command opens the list of the chat's own strip, out from behind a maximised tool", async () => {
+  const { dispatchPanelCommandEvent } = await import('../../../utils/panelCommands')
+  const { PaneStripAddMenu } = await import('./PaneLayoutTabs')
+  await seed({ open: false, activeTabId: null, tabs: [] })
+  const model = Model.fromJson({
+    global: {},
+    borders: [],
+    layout: {
+      type: 'row',
+      children: [
+        { type: 'tabset', id: 'chats', children: [{ type: 'tab', id: 'chat', component: 'agent' }] },
+        { type: 'tabset', id: 'tools', children: [paneTabJson({ id: 'f' }, 'Files')] },
+      ],
+    },
+  } as IJsonModel)
+  registerModel(WS, model)
+  model.doAction(Actions.setActiveTabset('tools'))
+  model.doAction(Actions.maximizeToggle('tools'))
+  host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  root = createRoot(host as unknown as Element)
+  act(() => {
+    root?.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        ...['tools', 'chats'].map((tabsetId) =>
+          React.createElement(
+            'div',
+            { key: tabsetId, id: `strip-${tabsetId}` },
+            React.createElement(PaneStripAddMenu, { workspaceId: WS, tabsetId }),
+          ),
+        ),
+      ),
+    )
+  })
+  const expanded = (tabsetId: string) =>
+    host!.querySelector(`#strip-${tabsetId} button`)?.getAttribute('aria-expanded') ?? 'false'
+  try {
+    await act(async () => dispatchPanelCommandEvent('pane.add', 'ws-another'))
+    assert.equal(expanded('chats'), 'false', "another chat's command leaves this list shut")
+    await act(async () => dispatchPanelCommandEvent('pane.add', WS))
+    assert.equal(expanded('chats'), 'true')
+    assert.equal(expanded('tools'), 'false')
+    assert.equal(model.getMaximizedTabset(), undefined, 'the strip is on screen')
+  } finally {
+    unregisterModel(WS)
+  }
 })

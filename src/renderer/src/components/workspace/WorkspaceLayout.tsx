@@ -119,8 +119,10 @@ import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../p
 import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
-import { AGENT_CARD_COMPONENT, PANE_TAB_COMPONENT, paneTabIdOfNode } from './pane/paneDock'
-import { AgentCardTab, PaneStripAddMenu, PaneTabSlot } from './pane/PaneLayoutTabs'
+import { PANE_TAB_COMPONENT, isConversationTab, layoutWithoutAgentCard, paneTabIdOfNode } from './pane/paneDock'
+import { ChatCardHost } from './pane/panel/ChatCardHost'
+import { toggleChatCard } from './pane/panel/chatCardStore'
+import { PaneStripAddMenu, PaneTabSlot } from './pane/PaneLayoutTabs'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
@@ -668,9 +670,7 @@ function WorkspaceLayoutBody({
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
             conversationSessions,
           )
-        : node.getComponent() !== 'file-editor' &&
-          node.getComponent() !== PANE_TAB_COMPONENT &&
-          node.getComponent() !== AGENT_CARD_COMPONENT,
+        : node.getComponent() !== 'file-editor' && node.getComponent() !== PANE_TAB_COMPONENT,
     [conversationSessions, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
@@ -807,16 +807,16 @@ function WorkspaceLayoutBody({
       view && pairing
         ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })
         : null
+    // A layout saved while the agent's summary was a tab opens without it.
+    const saved = healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL
+    const withoutCard = layoutWithoutAgentCard(saved)
     const agentsToSeed =
       Object.keys(record?.agents ?? {}).length > 0 || !view?.route
         ? (record?.agents ?? {})
         : Object.fromEntries(listedAgentsOfChat(view.route, view.chatId).map((agent) => [agent.agentId, agent]))
-    const seeded =
-      view?.layoutEditedAt === 0
-        ? layoutSeededFromAgents(healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL, agentsToSeed)
-        : null
-    seededLayoutRef.current = seeded ?? healed
-    modelRef.current = Model.fromJson(seeded ?? healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
+    const seeded = view?.layoutEditedAt === 0 ? layoutSeededFromAgents(withoutCard ?? saved, agentsToSeed) : null
+    seededLayoutRef.current = seeded ?? withoutCard ?? healed
+    modelRef.current = Model.fromJson(seeded ?? withoutCard ?? saved)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.
@@ -1025,14 +1025,18 @@ function WorkspaceLayoutBody({
       // to `default`, which renders it gated by its owning module.
       switch (component) {
         case 'agent':
-          return timedPanel(
-            'AgentPanel',
-            <AgentPanel
-              workspaceId={workspaceId}
-              agentId={config?.agentId ?? node.getId()}
-              sessionId={config?.sessionId}
-              shouldKillTerminalOnUnmount={shouldKillTerminalOnUnmount}
-            />,
+          return (
+            <ChatCardHost workspaceId={workspaceId} agentId={config?.agentId ?? node.getId()}>
+              {timedPanel(
+                'AgentPanel',
+                <AgentPanel
+                  workspaceId={workspaceId}
+                  agentId={config?.agentId ?? node.getId()}
+                  sessionId={config?.sessionId}
+                  shouldKillTerminalOnUnmount={shouldKillTerminalOnUnmount}
+                />,
+              )}
+            </ChatCardHost>
           )
         case 'file-editor':
           return devToolsEnabled && config?.filePath
@@ -1066,8 +1070,6 @@ function WorkspaceLayoutBody({
           const paneTabId = paneTabIdOfNode(node)
           return paneTabId ? <PaneTabSlot workspaceId={workspaceId} paneTabId={paneTabId} /> : DISABLED_SURFACE
         }
-        case AGENT_CARD_COMPONENT:
-          return <AgentCardTab workspaceId={workspaceId} />
         // The tab the "+" opened, holding the launch surface until a spawn
         // retypes this same node into an agent tab. Nothing is created while it
         // is open, so a host that cannot spawn (no handler) renders nothing.
@@ -1087,16 +1089,20 @@ function WorkspaceLayoutBody({
         // behind; both take the default branch's unavailable surface.)
         case MESH_CONVERSATION_COMPONENT: {
           const opened = paneChatOfPairedTab(config as PairedChatTabConfig | undefined)
-          return opened
-            ? timedPanel(
+          return opened ? (
+            <ChatCardHost workspaceId={workspaceId} agentId={opened.agentId}>
+              {timedPanel(
                 'AgentChatView',
                 <ChatViewErrorBoundary
                   chatKey={`${opened.chat.environment?.route}:${opened.chat.chatId}:${opened.agentId}`}
                 >
                   <AgentChatView workspaceId={workspaceId} agentId={opened.agentId} chat={opened.chat} />
                 </ChatViewErrorBoundary>,
-              )
-            : DISABLED_SURFACE
+              )}
+            </ChatCardHost>
+          ) : (
+            DISABLED_SURFACE
+          )
         }
         default: {
           // Host-registered panels: render the registered component gated by its
@@ -1163,10 +1169,6 @@ function WorkspaceLayoutBody({
         const pane = selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
         const tab = pane?.tabs.find((candidate) => candidate.id === paneTabId)
         if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
-        return
-      }
-      if (node.getComponent() === AGENT_CARD_COMPONENT) {
-        useWorkspaceStore.getState().setPaneOpen(workspaceId, false)
         return
       }
 
@@ -1358,10 +1360,11 @@ function WorkspaceLayoutBody({
   const handleClickCapture = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       const tab = (event.target as Element).closest?.('.flexlayout__tab_button')
-      if (!tab?.querySelector('[data-tab-pill]')) return
+      // The card is about the chat, so the pill of a file or of New chat's tab does not open it.
+      if (!tab?.querySelector('[data-tab-pill="chat"]')) return
       // The pill's close, shown while its strip is fanned out, closes the tab.
       if ((event.target as Element).closest('.flexlayout__tab_button_trailing')) return
-      useWorkspaceStore.getState().togglePaneMenu(workspaceId)
+      toggleChatCard(workspaceId)
     },
     [workspaceId],
   )
@@ -1722,7 +1725,7 @@ function WorkspaceLayoutBody({
 
       const canRenameTab = renameable(node)
       // A tool belongs to its chat: it moves within the layout, not to another chat.
-      const toolTab = tabComponent === PANE_TAB_COMPONENT || tabComponent === AGENT_CARD_COMPONENT
+      const toolTab = tabComponent === PANE_TAB_COMPONENT
       const canDragOut = node.isEnableClose() && !toolTab
       const handleTabDragStart = canDragOut
         ? (event: React.DragEvent<HTMLSpanElement>) => {
@@ -1820,7 +1823,7 @@ function WorkspaceLayoutBody({
 
       // The selected tab of a strip on the top row is the pill floating on the
       // card (owner rulings 2026-11-07 and 2026-11-08): the chat's name, centred,
-      // which toggles the panel. The strip's other tabs fold behind it and a notch
+      // which toggles the agent's card. The strip's other tabs fold behind it and a notch
       // says they are there; hovering the pill fans them out. They are the same
       // tabs restyled, never a strip turned off: `enableTabStrip` persists through
       // the model and would refit every terminal as the tab count changed.
@@ -1837,7 +1840,7 @@ function WorkspaceLayoutBody({
         <span
           className={`min-w-0 truncate ${isLiveTab ? 'font-semibold' : ''}`}
           data-tab-surface={tabSurface}
-          {...(pill ? { 'data-tab-pill': '' } : {})}
+          {...(pill ? { 'data-tab-pill': isConversationTab(node) ? 'chat' : '' } : {})}
           {...(stack > 0 ? { 'data-tab-stack': String(stack) } : {})}
           {...(dealStep !== 0
             ? {
@@ -1848,7 +1851,7 @@ function WorkspaceLayoutBody({
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
           onContextMenu={(event) => openTabContextMenu(event, node)}
-          // Pressed, the pill toggles the panel, so a second press is not a
+          // Pressed, the pill toggles the agent's card, so a second press is not a
           // rename: that is on the tab's menu.
           onDoubleClick={canRenameTab && !pill ? (event) => startRename(event, node) : undefined}
         >

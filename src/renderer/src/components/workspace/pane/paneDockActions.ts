@@ -4,7 +4,7 @@ import { getModel } from '../../../utils/modelRegistry'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
-import { AGENT_CARD_COMPONENT, AGENT_CARD_NODE_ID, paneTabIdOfNode, paneTabNodeId } from './paneDock'
+import { chatTabset, isConversationTab, paneTabIdOfNode, paneTabNodeId, revealNode } from './paneDock'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 
 /** The attribute a tool's layer carries: the pane tab it draws. */
@@ -16,9 +16,8 @@ export function focusedPaneTabId(active: Element | null = document.activeElement
 }
 
 /**
- * Maximises the strip of the tool in front, or else of the agent's summary,
- * over the chat's whole layout, or puts it back. False when neither is in the
- * layout.
+ * Maximises the strip of the tool in front over the chat's whole layout, or
+ * puts it back. False when no tool is in the layout.
  */
 export function maximisePaneTabStrip(workspaceId: WorkspaceId): boolean {
   const model = getModel(workspaceId)
@@ -28,7 +27,6 @@ export function maximisePaneTabStrip(workspaceId: WorkspaceId): boolean {
   const candidates = [
     focused ? paneTabNodeId(focused) : null,
     pane?.activeTabId ? paneTabNodeId(pane.activeTabId) : null,
-    AGENT_CARD_NODE_ID,
   ]
   for (const id of candidates) {
     if (!id) continue
@@ -56,18 +54,13 @@ export function activateFocusedPaneTabset(workspaceId: WorkspaceId): void {
 }
 
 /**
- * Closes the tool, or the agent's summary, in front of the layout's active
- * strip the way its own X does, through the store: closing only its tab would
- * leave the tool open, and a terminal running, and the tab would come back.
+ * Closes the tool in front of the layout's active strip the way its own X
+ * does, through the store: closing only its tab would leave the tool open, and a terminal running, and the tab would come back.
  * False when what is in front is not a tool.
  */
 export function closeActiveToolTab(workspaceId: WorkspaceId): boolean {
   const node = getModel(workspaceId)?.getActiveTabset()?.getSelectedNode()
   if (!(node instanceof TabNode)) return false
-  if (node.getComponent() === AGENT_CARD_COMPONENT) {
-    useWorkspaceStore.getState().setPaneOpen(workspaceId, false)
-    return true
-  }
   const paneTabId = paneTabIdOfNode(node)
   if (!paneTabId) return false
   const tab = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs.find(
@@ -75,4 +68,42 @@ export function closeActiveToolTab(workspaceId: WorkspaceId): boolean {
   )
   if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
   return true
+}
+
+/**
+ * Brings a chat of the layout into view: the one the person was last on, or
+ * else the first. False when the layout holds none.
+ */
+export function bringChatForward(workspaceId: WorkspaceId): boolean {
+  const model = getModel(workspaceId)
+  if (!model) return false
+  const focused = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
+  const chats: TabNode[] = []
+  model.visitNodes((node) => {
+    if (isConversationTab(node)) chats.push(node)
+  })
+  const agentIdOf = (node: TabNode) => {
+    const config = node.getConfig() as { agentId?: string; remoteAgentId?: string } | undefined
+    return config?.agentId ?? config?.remoteAgentId ?? node.getId()
+  }
+  const chat = chats.find((node) => agentIdOf(node) === focused) ?? chats[0]
+  if (!chat) return false
+  revealNode(model, chat.getId())
+  return true
+}
+
+/**
+ * The strip of the chat that the person is on, brought out from behind a
+ * maximised tool; null when the layout is not drawn. Its "+" is the one that
+ * the keyboard opens (`pane.add`).
+ */
+export function showChatStrip(workspaceId: WorkspaceId): string | null {
+  const model = getModel(workspaceId)
+  if (!model) return null
+  const active = model.getActiveTabset()
+  const strip = active && isConversationTab(active.getSelectedNode()) ? active : chatTabset(model)
+  if (!strip) return null
+  const maximised = model.getMaximizedTabset()
+  if (maximised && maximised !== strip) model.doAction(Actions.maximizeToggle(maximised.getId()))
+  return strip.getId()
 }

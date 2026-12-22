@@ -3,7 +3,7 @@ import React from 'react'
 // The context strip tucked under the composer box and one piece with it:
 // rounded at the bottom only, inset from the box's sides, its top hidden under
 // the box's lower edge (owner ruling 2026-10-04). New chat's composer wears it,
-// for a launch's choices; a running chat's facts are on the right-hand panel.
+// for a launch's choices; a running chat's facts are on the agent's card.
 //
 // Always exactly one line (owner ruling 2026-10-04): it never wraps. Its items
 // sit apart by spacing alone — no divider — and each is `whitespace-nowrap`

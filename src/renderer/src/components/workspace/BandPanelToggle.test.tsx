@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict'
 
-// The header's panel switch shows the agent's summary as a tab of the chat's
-// layout, and takes it away again. It stays in the band either way.
+// The band's button for the agent's card. Where the chat has room, it keeps the
+// floating card open and puts it away. Where the chat has none, it opens the
+// card as a popover, which a press elsewhere or Escape closes.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, test } from 'vitest'
+import { afterEach, beforeAll, test, vi } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { windowViewsOf } from '../../utils/windowViews.test-helper'
+
+// The card's reading of the checkout watches git over the bridge.
+vi.mock('./pane/panel/useWorkspaceCheckoutFacts', () => ({
+  useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
+}))
 
 const WS = 'ws-pane-switch'
 
@@ -50,11 +56,13 @@ beforeAll(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
   if (root) act(() => root?.unmount())
   host?.remove()
   root = null
   host = null
+  const { resetChatCards } = await cardStore()
+  resetChatCards()
 })
 
 async function renderSwitches(paneState: WorkspacePaneState): Promise<HTMLElement> {
@@ -78,21 +86,61 @@ function paneSwitch(container: HTMLElement): HTMLButtonElement | null {
 
 const FILES_TAB: WorkspacePaneState = { open: true, activeTabId: 't1', tabs: [{ id: 't1', kind: 'files' }] }
 
-test('the switch shows the agent summary, and then takes it away', async () => {
+async function cardStore() {
+  return import('./pane/panel/chatCardStore')
+}
+
+async function paneOf() {
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  return chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
+}
+
+const popover = () => dom.window.document.querySelector('[role="dialog"] [data-chat-panel]')
+
+test('with room in the chat, the button keeps the card open, and then puts it away', async () => {
+  const { placeChat } = await cardStore()
   const container = await renderSwitches({ ...FILES_TAB, open: false })
+  act(() => placeChat(WS, 'agent-1', true))
   const toggle = paneSwitch(container)
   assert.ok(toggle)
-  assert.equal(toggle.getAttribute('aria-label'), 'Open panel')
+  assert.equal(toggle.getAttribute('aria-label'), 'Show agent details')
   act(() => toggle.click())
+  assert.equal((await paneOf())?.open, true, 'the click opened the card')
+  assert.equal(toggle.getAttribute('aria-label'), 'Hide agent details')
+  assert.equal(toggle.getAttribute('aria-pressed'), 'true')
+  assert.equal(popover(), null, 'the card floats over the chat, not from the button')
+  act(() => toggle.click())
+  assert.equal((await paneOf())?.open, false)
+  assert.equal((await paneOf())?.activeTabId, 't1', 'the tool that was active stays the active one')
+})
 
-  const { useWorkspaceStore } = await import('../../store/workspaceStore')
-  const paneOf = () => chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
-  assert.equal(paneOf()?.open, true, 'the click showed the summary')
-  const shown = paneSwitch(container)
-  assert.ok(shown, 'the switch stays in the band while the summary is shown')
-  assert.equal(shown.getAttribute('aria-label'), 'Close panel')
-  assert.equal(shown.getAttribute('aria-pressed'), 'true')
-  act(() => shown.click())
-  assert.equal(paneOf()?.open, false)
-  assert.equal(paneOf()?.activeTabId, 't1', 'the tool that was active stays the active one')
+test('with no room in the chat, the button opens a popover, and Escape closes it', async () => {
+  const { placeChat } = await cardStore()
+  const container = await renderSwitches({ ...FILES_TAB, open: false })
+  act(() => placeChat(WS, 'agent-1', false))
+  const toggle = paneSwitch(container)!
+  await act(async () => toggle.click())
+  assert.ok(popover(), 'the card is open')
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  assert.equal((await paneOf())?.open, false, 'a popover is not remembered')
+  await act(async () => {
+    dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  assert.equal(popover(), null)
+  await act(async () => toggle.click())
+  assert.ok(popover())
+  await act(async () => toggle.click())
+  assert.equal(popover(), null, 'a second press on the button closes it')
+})
+
+test('a popover whose chat gains room becomes the floating card', async () => {
+  const { placeChat, readChatCard } = await cardStore()
+  const container = await renderSwitches({ ...FILES_TAB, open: false })
+  act(() => placeChat(WS, 'agent-1', false))
+  await act(async () => paneSwitch(container)!.click())
+  assert.ok(popover())
+  await act(async () => placeChat(WS, 'agent-1', true))
+  assert.equal(popover(), null)
+  assert.deepEqual(readChatCard(WS), { agentId: 'agent-1', fits: true, shown: true })
+  assert.equal((await paneOf())?.open, true)
 })

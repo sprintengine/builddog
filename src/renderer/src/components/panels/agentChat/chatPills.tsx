@@ -4,7 +4,7 @@
 // list, with a Codex goal at the top of its card), the pull request, Running
 // (the servers it linked and the shells and monitors its process left
 // running) and Scheduled (the messages it will send later). Each opens one
-// card above the row; the right-hand panel keeps the full detail.
+// card above the row; the agent's card keeps the full detail.
 //
 // At the row's far end stands Knowledge, while the chat's project has a
 // knowledge base, whose card names where it is and nothing else (owner,

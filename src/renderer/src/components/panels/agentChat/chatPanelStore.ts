@@ -9,7 +9,7 @@ import type { PermissionModeOption } from '../../workspace/agentComposer/agentSp
 import type { CreatePullRequestSlot } from './createPullRequest'
 import type { LocalServersElsewhere } from '../../workspace/LocalServersMenu'
 
-// What each open chat says about itself, for the right-hand panel, which draws
+// What each open chat says about itself, for the agent's card, which draws
 // it outside the chat. `ConversationChatBody` publishes, and that one function
 // is what a chat here and a chat on a paired machine share, so the panel reads
 // both the same way and knows nothing about which it is drawing. Nothing here

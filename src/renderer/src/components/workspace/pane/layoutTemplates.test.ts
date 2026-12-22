@@ -4,6 +4,7 @@ import { Model, RowNode, TabNode, TabSetNode, type IJsonModel } from 'flexlayout
 
 import type {
   ChatLayoutRow,
+  ChatLayoutTool,
   WorkspaceId,
   Workspace,
   WorkspacePaneTabKind,
@@ -12,13 +13,12 @@ import type {
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 import { registerLayoutSwap, registerModel, unregisterModel } from '../../../utils/modelRegistry'
-import { AGENT_CARD_NODE_ID, agentCardJson, dockOfTabset, paneTabJson, paneTabNodeId } from './paneDock'
+import { dockOfTabset, paneTabJson, paneTabNodeId } from './paneDock'
 import {
   PREBUILT_LAYOUT_TEMPLATES,
   defaultLayoutTemplateName,
   layoutOfTemplate,
   layoutTemplateOfModel,
-  type LayoutTemplatePaneTool,
 } from './layoutTemplates'
 import {
   applyLayoutTemplate,
@@ -47,7 +47,7 @@ const NEW_CHAT: IJsonModel = {
   },
 }
 
-/** A chat set up by hand: Files and Git on the left, the summary on the right, two shells along the bottom. */
+/** A chat set up by hand: Files and Git on the left, the Library on the right, two shells along the bottom. */
 function arrangedChat(): { model: Model; kinds: Record<string, WorkspacePaneTabKind> } {
   const model = Model.fromJson({
     global: {},
@@ -82,7 +82,7 @@ function arrangedChat(): { model: Model; kinds: Record<string, WorkspacePaneTabK
                   type: 'tabset',
                   weight: 30,
                   config: { dock: 'right' },
-                  children: [agentCardJson('Agent'), paneTabJson({ id: 'doc' }, 'Plan')],
+                  children: [paneTabJson({ id: 'l' }, 'Library'), paneTabJson({ id: 'doc' }, 'Plan')],
                 },
               ],
             },
@@ -101,7 +101,10 @@ function arrangedChat(): { model: Model; kinds: Record<string, WorkspacePaneTabK
       ],
     },
   } as IJsonModel)
-  return { model, kinds: { f: 'files', g: 'git', doc: 'document', t1: 'terminal', t2: 'terminal', x: 'diff' } }
+  return {
+    model,
+    kinds: { f: 'files', g: 'git', l: 'library', doc: 'document', t1: 'terminal', t2: 'terminal', x: 'diff' },
+  }
 }
 
 const ARRANGED_TEMPLATE: ChatLayoutRow = {
@@ -118,7 +121,7 @@ const ARRANGED_TEMPLATE: ChatLayoutRow = {
           children: [
             { type: 'tabset', weight: 20, dock: 'left', tools: ['files', 'git'], selected: 1 },
             { type: 'tabset', weight: 50, chats: true, tools: [] },
-            { type: 'tabset', weight: 30, dock: 'right', tools: ['agent'] },
+            { type: 'tabset', weight: 30, dock: 'right', tools: ['library'] },
           ],
         },
         { type: 'tabset', weight: 30, dock: 'bottom', tools: ['terminal', 'terminal'] },
@@ -129,8 +132,8 @@ const ARRANGED_TEMPLATE: ChatLayoutRow = {
 
 /** Opens tools as the store would, with ids in order, and remembers what it opened. */
 function opener() {
-  const opened: { id: string; kind: LayoutTemplatePaneTool }[] = []
-  const open = (kind: LayoutTemplatePaneTool) => {
+  const opened: { id: string; kind: ChatLayoutTool }[] = []
+  const open = (kind: ChatLayoutTool) => {
     const id = `${kind}-${opened.length + 1}`
     opened.push({ id, kind })
     return { id, name: kind }
@@ -149,7 +152,7 @@ function stripOf(model: Model, nodeId: string): TabSetNode {
 test('a layout saved as a template keeps its strips, their sizes and places, and its tools by kind', () => {
   const { model, kinds } = arrangedChat()
   // The open file, the Document and the Diff cannot open fresh, so they are
-  // not in it; the strip that only had the Document keeps the summary. The
+  // not in it; the strip that had the Document keeps the Library. The
   // chats' strip, which had the open file, is where open files go.
   const expected = structuredClone(ARRANGED_TEMPLATE)
   const middle = (expected.children[0] as ChatLayoutRow).children[0] as ChatLayoutRow
@@ -189,13 +192,13 @@ test("a template keeps where a chat's open files are, in a strip of their own, a
     ],
   })
   const file = { type: 'tab' as const, id: 'other', component: 'file-editor' }
-  const placed = layoutOfTemplate(NEW_CHAT, template, opener().open, 'Agent', [file])
+  const placed = layoutOfTemplate(NEW_CHAT, template, opener().open, [file])
   assert.equal(placed.openFilesPlaced, true)
   const laidOut = Model.fromJson(placed.model)
   assert.notEqual(stripOf(laidOut, 'other'), stripOf(laidOut, 'chat'))
   assert.equal(dockOfTabset(laidOut, stripOf(laidOut, 'other')), 'beside')
   // With no open files, the strip that holds them is not made.
-  const bare = Model.fromJson(layoutOfTemplate(NEW_CHAT, template, opener().open, 'Agent').model)
+  const bare = Model.fromJson(layoutOfTemplate(NEW_CHAT, template, opener().open).model)
   let strips = 0
   bare.visitNodes((node) => {
     if (node instanceof TabSetNode) strips += 1
@@ -205,11 +208,10 @@ test("a template keeps where a chat's open files are, in a strip of their own, a
 
 test('a template opens a fresh tool of each kind in its place, beside the new chat', () => {
   const { opened, open, kindOf } = opener()
-  const { model: json, agentCard } = layoutOfTemplate(NEW_CHAT, ARRANGED_TEMPLATE, open, 'Agent')
-  assert.equal(agentCard, true, 'the summary is shown')
+  const { model: json } = layoutOfTemplate(NEW_CHAT, ARRANGED_TEMPLATE, open)
   assert.deepEqual(
     opened.map((tool) => tool.kind),
-    ['files', 'git', 'terminal', 'terminal'],
+    ['files', 'git', 'library', 'terminal', 'terminal'],
   )
   assert.deepEqual(json.global, NEW_CHAT.global, "the chat's own settings stay")
 
@@ -226,12 +228,12 @@ test('a template opens a fresh tool of each kind in its place, beside the new ch
   assert.equal(left.getSelectedNode()?.getId(), paneTabNodeId('git-2'), 'Git is in front, as it was')
   assert.equal((left.getParent() as RowNode).getChildren()[0], left, 'at the left of the chats')
 
-  const right = stripOf(model, AGENT_CARD_NODE_ID)
+  const right = stripOf(model, paneTabNodeId('library-3'))
   assert.equal(dockOfTabset(model, right), 'right')
   assert.equal(right.getWeight(), 30)
 
-  const bottom = stripOf(model, paneTabNodeId('terminal-3'))
-  assert.equal(stripOf(model, paneTabNodeId('terminal-4')), bottom)
+  const bottom = stripOf(model, paneTabNodeId('terminal-4'))
+  assert.equal(stripOf(model, paneTabNodeId('terminal-5')), bottom)
   assert.equal(dockOfTabset(model, bottom), 'bottom')
   assert.equal(bottom.getWeight(), 30)
   assert.equal((bottom.getParent() as RowNode).getChildren().at(-1), bottom, 'under everything')
@@ -245,7 +247,6 @@ test('a tool that does not open is left out, and its strip with it', () => {
     NEW_CHAT,
     PREBUILT_LAYOUT_TEMPLATES.find((template) => template.id === 'files-browser-terminal')!.layout,
     (kind) => (kind === 'browser' ? null : { id: kind, name: kind }),
-    'Agent',
   )
   const model = Model.fromJson(json)
   const strips: TabSetNode[] = []
@@ -258,8 +259,7 @@ test('a tool that does not open is left out, and its strip with it', () => {
 test('Files, browser and terminal opens Files at the left, a browser beside the chat and a terminal under all of it', () => {
   const template = PREBUILT_LAYOUT_TEMPLATES.find((candidate) => candidate.id === 'files-browser-terminal')!
   const { open } = opener()
-  const { model: json, agentCard } = layoutOfTemplate(NEW_CHAT, template.layout, open, 'Agent')
-  assert.equal(agentCard, false)
+  const { model: json } = layoutOfTemplate(NEW_CHAT, template.layout, open)
   const model = Model.fromJson(json)
   const chats = stripOf(model, 'chat')
   const files = stripOf(model, paneTabNodeId('files-1'))
@@ -281,7 +281,7 @@ test('Files, browser and terminal opens Files at the left, a browser beside the 
 })
 
 test('a new template is named for its tools, past the names that are taken', () => {
-  assert.equal(defaultLayoutTemplateName(ARRANGED_TEMPLATE, []), 'Files, Git, agent summary and terminal')
+  assert.equal(defaultLayoutTemplateName(ARRANGED_TEMPLATE, []), 'Files, Git, Library and terminal')
   const filesAndTerminal = PREBUILT_LAYOUT_TEMPLATES.find((template) => template.id === 'files-terminal')!
   assert.equal(
     defaultLayoutTemplateName(filesAndTerminal.layout, ['Files and terminal', 'files and terminal 2']),
@@ -319,7 +319,7 @@ test('a new chat opened on Files and terminal has a fresh Files and a new shell,
     ['files', 'terminal'],
   )
   assert.ok(tabs[1]!.terminalId, 'the terminal has a shell of its own')
-  assert.equal(view.paneState!.open, false, 'the summary is not in this template')
+  assert.equal(view.paneState!.open, false, "the agent's card stays as the person has it")
   const model = Model.fromJson(view.layoutModel)
   assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(tabs[0]!.id))), 'left')
   assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(tabs[1]!.id))), 'bottom')
@@ -476,6 +476,7 @@ async function seedOpenChat(dirty = false): Promise<{ swapped: () => IJsonModel 
           tabs: [
             { id: 'f', kind: 'files' },
             { id: 'g', kind: 'git' },
+            { id: 'l', kind: 'library' },
             { id: 'doc', kind: 'document', document: { path: '/Users/dev/app/plan.md' } },
             { id: 't1', kind: 'terminal', terminalId: 'p1', title: 'npm run dev' },
             { id: 't2', kind: 'terminal', terminalId: 'p2' },
@@ -508,10 +509,10 @@ test('a template applied to an open chat keeps the tools that it has, with their
     assert.deepEqual(
       pane.tabs.map((tab) => tab.id),
       ['f', 'doc', 't1'],
-      'Files and the first terminal are kept, a Document stays, and Git, the other terminal and the Diff close',
+      'Files and the first terminal are kept, a Document stays, and Git, the Library, the other terminal and the Diff close',
     )
     assert.equal(pane.tabs.find((tab) => tab.id === 't1')?.terminalId, 'p1', 'the same shell, with its process')
-    assert.equal(pane.open, false, 'the summary is not in this template')
+    assert.equal(pane.open, true, "the agent's card stays as the person has it")
     const model = Model.fromJson(seeded.swapped()!)
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('f'))), 'left')
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('t1'))), 'bottom')
@@ -519,14 +520,14 @@ test('a template applied to an open chat keeps the tools that it has, with their
     assert.notEqual(stripOf(model, 'file'), stripOf(model, 'chat'), 'the open file moves to its place beside the chat')
     assert.equal(dockOfTabset(model, stripOf(model, 'file')), 'beside')
     assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.editorState.openFiles.length, 1)
-    assert.equal(model.getNodeById(AGENT_CARD_NODE_ID), undefined)
+    assert.equal(model.getNodeById(paneTabNodeId('l')), undefined)
     assert.equal(model.getNodeById(paneTabNodeId('g')), undefined)
   } finally {
     seeded.stop()
   }
 })
 
-test('Conversation only leaves the chat alone and closes its open files, and the summary follows a template that has it', async () => {
+test('Conversation only leaves the chat alone and closes its open files', async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const seeded = await seedOpenChat()
   try {
@@ -544,22 +545,6 @@ test('Conversation only leaves the chat alone and closes its open files, and the
     assert.equal(model.getNodeById(paneTabNodeId('t1')), undefined)
   } finally {
     seeded.stop()
-  }
-  const again = await seedOpenChat()
-  try {
-    const withSummary: ChatLayoutRow = {
-      type: 'row',
-      children: [
-        { type: 'tabset', chats: true, tools: [] },
-        { type: 'tabset', dock: 'right', tools: ['agent'] },
-      ],
-    }
-    useWorkspaceStore.getState().addLayoutTemplate({ id: 'summary', name: 'Summary', layout: withSummary })
-    assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'summary', null), true)
-    assert.equal(chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!.paneState!.open, true)
-    assert.ok(Model.fromJson(again.swapped()!).getNodeById(AGENT_CARD_NODE_ID))
-  } finally {
-    again.stop()
   }
 })
 
@@ -588,7 +573,7 @@ test('a file that is not saved leaves the layout as it was, and says so', async 
     assert.equal(await applyLayoutTemplateToChat(OPEN_CHAT, 'conversation-only', null), false)
     assert.equal(seeded.swapped(), null, 'the layout is not swapped')
     const view = chatViewOfWorkspace(useWorkspaceStore.getState(), OPEN_CHAT)!
-    assert.equal(view.paneState!.tabs.length, 6, 'no tool is closed')
+    assert.equal(view.paneState!.tabs.length, 7, 'no tool is closed')
     assert.equal(view.paneState!.open, true)
     assert.equal(view.editorState.openFiles[0]?.isDirty, true, 'the file stays open with its edits')
     assert.deepEqual(

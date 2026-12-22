@@ -811,10 +811,9 @@ export type ScheduledAgentFile = {
 
 /**
  * A tool that a chat layout opens fresh in a run's chat: Files, Git, the
- * Library, a terminal with a new shell, a browser on a blank page, or the
- * agent's summary (`agent`).
+ * Library, a terminal with a new shell, or a browser on a blank page.
  */
-export type ChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser' | 'agent'
+export type ChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser'
 
 /**
  * Where a strip of a chat layout stands: a column at the layout's left or

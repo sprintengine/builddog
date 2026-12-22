@@ -130,7 +130,7 @@ type SendTurn = (input: {
 // Mounts the whole chat view against a scripted conversation API, the way a
 // person meets it: a transcript arrives over the session subscription and the
 // composer and rows are driven through the DOM.
-// The right-hand panel, beside the chat as the window has it, for the tests of
+// The agent's card, over the chat as the window has it, for the tests of
 // what a chat publishes. Its own reading of a checkout is the terminal's path.
 vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
   useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
@@ -169,7 +169,7 @@ async function mountChat({
   cliModelCatalog?: Record<string, unknown>
   /** Draw the chat only while it is the window's active one, as the window does. */
   whenActive?: boolean
-  /** Draw the right-hand panel beside the chat. */
+  /** Draw the agent's card with the chat. */
   withPanel?: boolean
   /** The chat's folder, which keys the transcript the window keeps for it. */
   folderPath?: string | null
@@ -302,13 +302,7 @@ async function mountChat({
   const panel = withPanel
     ? createElement(ChatPanel, {
         workspaceId: 'workspace',
-        tabs: [],
-        items: [],
-        currentTabId: null,
-        onOpenTab: () => undefined,
-        onCloseTab: () => undefined,
-        onTabContextMenu: () => undefined,
-        addControl: null,
+        agentId: 'agent',
       })
     : null
   await act(async () =>
@@ -3114,11 +3108,6 @@ test('the panel names the branch the agent is on and opens Git from it; no workt
     await chat.act(async () => useWorkspaceStore.setState({ openPaneTab } as never))
     await chat.act(async () => branch!.click())
     expect(openPaneTab).toHaveBeenCalledWith('workspace', { kind: 'git' })
-    const files = [...panel.querySelectorAll<HTMLButtonElement>('[data-panel-row="action"]')].find((row) =>
-      row.textContent?.startsWith('Files'),
-    )
-    await chat.act(async () => files!.click())
-    expect(openPaneTab).toHaveBeenCalledWith('workspace', { kind: 'files' })
   } finally {
     await chat.unmount()
   }

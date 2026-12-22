@@ -5,28 +5,24 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { setEditorGroupPlacer } from '../../../utils/modelRegistry'
 import type { PaneDockKind, WorkspaceId } from '../../../../../shared/workspace'
-import { copy } from '../../../../../shared/copy'
 import {
-  AGENT_CARD_COMPONENT,
-  AGENT_CARD_NODE_ID,
   DEFAULT_PANE_DOCKS,
-  agentCardJson,
   dockTab,
   learnDockOfTab,
   paneTabIdOfNode,
   paneTabJson,
   paneTabNodeId,
   paneTabNodes,
+  revealNode,
 } from './paneDock'
 import { paneTabLabel } from './paneTabItem'
-import { AGENT_CARD_REVEAL, subscribePaneReveal, takePaneReveal } from './paneReveal'
+import { subscribePaneReveal, takePaneReveal } from './paneReveal'
 import { notifyPaneSlotsMoved } from './paneSlots'
 
 // Keeps a chat's layout in step with its tool tabs. The store says which tools
 // are open and what each holds; the layout says where each one is. A tool
-// opened anywhere (a command, an agent, a row of the agent's summary) gets a
-// tab where its kind is docked; a tool closed anywhere loses its tab; and the
-// agent's summary has a tab while it is shown (`paneState.open`).
+// opened anywhere (a command, an agent, the "+" of a strip) gets a
+// tab where its kind is docked, and a tool closed anywhere loses its tab.
 
 /**
  * Removes a tab the store already let go of. `hide` marks it so the layout's
@@ -81,22 +77,6 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: Rem
   }
   const open = new Set(tabs.map((tab) => tab.id))
   for (const [id, node] of nodes) if (!open.has(id)) removeQuietly(model, node.getId())
-
-  const card = model.getNodeById(AGENT_CARD_NODE_ID)
-  if (pane?.open && !card)
-    dockTab(model, agentCardJson(copy.workspace.pane.paneDock.agent), docks.agent ?? DEFAULT_PANE_DOCKS.agent, false)
-  else if (!pane?.open && card) removeQuietly(model, AGENT_CARD_NODE_ID)
-}
-
-function revealNode(model: Model, nodeId: string): void {
-  const node = model.getNodeById(nodeId)
-  if (!(node instanceof TabNode)) return
-  const tabset = node.getParent()
-  const maximised = model.getMaximizedTabset()
-  if (maximised && maximised !== tabset) model.doAction(Actions.maximizeToggle(maximised.getId()))
-  if (!node.isSelected()) model.doAction(Actions.selectTab(nodeId))
-  else if (tabset instanceof TabSetNode && model.getActiveTabset() !== tabset)
-    model.doAction(Actions.setActiveTabset(tabset.getId()))
 }
 
 // A chat's first open file goes where open files were last docked, so files
@@ -107,7 +87,6 @@ setEditorGroupPlacer((model, json, select) =>
 
 /** The kind a tool tab's node is, for remembering where the person put it. */
 function dockKindOfNode(workspaceId: WorkspaceId, node: TabNode): PaneDockKind | null {
-  if (node.getComponent() === AGENT_CARD_COMPONENT) return 'agent'
   if (node.getComponent() === 'file-editor') return 'editor'
   const paneTabId = paneTabIdOfNode(node)
   if (!paneTabId) return null
@@ -127,7 +106,7 @@ export function usePaneTabDocking(
     const target = takePaneReveal(workspaceId)
     if (!target) return
     syncPaneTabs(model, workspaceId, removeQuietly)
-    const nodeId = target === AGENT_CARD_REVEAL ? AGENT_CARD_NODE_ID : paneTabNodeId(target)
+    const nodeId = paneTabNodeId(target)
     // A tool that is only ever open once was already somewhere else. The "+"
     // that asked for it brings it into its own strip.
     const strip = askedStrip(model, workspaceId)

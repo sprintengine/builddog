@@ -12,7 +12,7 @@ import { latestSessionOf } from '../../../panels/agentChat/chatSubagents'
 import { panelFacts } from './panelFactsFixture'
 import { installStudioLoopback, settleStudio } from '../../../../../../../tests/studio-chat-loopback'
 
-// The panel beside a chat's tab, following the agent in view: the real host and
+// The card over a chat's tab, following the agent in view: the real host and
 // the real panel, joined only by the stores that join them in the window, for a
 // chat here and a chat on a paired machine alike. A sub-agent's chat is drawn by
 // the view that hosts it, and is stubbed here: what it says of itself reaches the
@@ -103,10 +103,10 @@ class FakeIntersectionObserver {
 }
 
 async function mountPanel({
-  focused = true,
+  onScreen = true,
   remote = false,
   subagents = {},
-}: { focused?: boolean; remote?: boolean; subagents?: Record<string, unknown> } = {}) {
+}: { onScreen?: boolean; remote?: boolean; subagents?: Record<string, unknown> } = {}) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -169,7 +169,7 @@ async function mountPanel({
             },
       },
     ] as never,
-    focusedAgentByWorkspaceId: focused ? { workspace: 'agent' } : {},
+    focusedAgentByWorkspaceId: {},
   })
   const rootAgentId = remote ? 'far-agent' : 'agent'
   const host = dom.window.document.createElement('div')
@@ -192,13 +192,7 @@ async function mountPanel({
       ),
       createElement(ChatPanel, {
         workspaceId: 'workspace',
-        tabs: [],
-        items: [],
-        currentTabId: null,
-        onOpenTab: () => undefined,
-        onCloseTab: () => undefined,
-        onTabContextMenu: () => undefined,
-        addControl: null,
+        agentId: onScreen ? rootAgentId : null,
       }),
     )
   await act(async () => root.render(tree()))
@@ -209,6 +203,7 @@ async function mountPanel({
     act,
     panel,
     head: () => panel().querySelector('h2')?.textContent,
+    subagents: () => panel().querySelector('section[aria-label="Subagents"]'),
     parent: () => panel().querySelector<HTMLElement>('[data-panel-parent]'),
     tabView: () => [...observed.keys()][0]!,
     row: (name: string) =>
@@ -279,10 +274,10 @@ const nested = () => [
   event('subagent_status', { toolUseId: 'lane-inner', status: 'running', background: true }),
 ]
 
-test('with no chat in focus the panel lists nothing, and reads nothing', async () => {
-  const tab = await mountPanel({ focused: false })
+test('with no chat on screen the panel lists nothing, and reads nothing', async () => {
+  const tab = await mountPanel({ onScreen: false })
   try {
-    expect(tab.panel().textContent).not.toContain('Subagents')
+    expect(tab.subagents()).toBeNull()
   } finally {
     await tab.unmount()
   }
@@ -329,7 +324,7 @@ test('the panel follows a lane: its head, the way back, and only its children, a
     expect(tab.head()).toBe('Read the routes')
     expect(tab.parent()?.textContent).toContain('Find the router')
     expect(tab.parent()?.textContent).toContain('Parent agent')
-    expect(tab.panel().textContent).not.toContain('Subagents')
+    expect(tab.subagents()).toBeNull()
 
     await tab.act(async () => tab.parent()!.querySelector('button')!.click())
     await tab.act(async () => tab.parent()!.querySelector('button')!.click())
@@ -408,7 +403,7 @@ test('a chat with only sub-agents has the section', async () => {
   try {
     await tab.deliver([])
     await tab.act(() => pause(500))
-    expect(tab.panel().textContent).toContain('Subagents')
+    expect(tab.subagents()).not.toBeNull()
   } finally {
     await tab.unmount()
   }
@@ -454,7 +449,7 @@ test('a chat with no agents known and older turns unread has no section, only th
   try {
     await tab.page([event('user_message', { turnId: 'turn-1', text: 'Hello' })])
     await tab.act(() => pause(500))
-    expect(tab.panel().textContent).not.toMatch(/Subagents$|Subagents[A-Z]/u)
+    expect(tab.subagents()).toBeNull()
     expect(tab.panel().textContent).toContain('Load earlier turns to see older subagents')
   } finally {
     await tab.unmount()
@@ -552,7 +547,7 @@ async function openRemoteChat(tab: Awaited<ReturnType<typeof mountPanel>>) {
 }
 
 test('a chat on a paired machine lists the sub-agents that machine names, live, with their harness and status', async () => {
-  const tab = await mountPanel({ focused: false, remote: true })
+  const tab = await mountPanel({ remote: true })
   const chat = await openRemoteChat(tab)
   try {
     await chat.publish([farReviewer])
@@ -577,7 +572,7 @@ test('a chat on a paired machine lists the sub-agents that machine names, live, 
 })
 
 test('one on a paired machine opens in the tab, and the panel follows it', async () => {
-  const tab = await mountPanel({ focused: false, remote: true })
+  const tab = await mountPanel({ remote: true })
   const chat = await openRemoteChat(tab)
   try {
     await chat.publish([farReviewer])
@@ -596,7 +591,7 @@ test('one on a paired machine opens in the tab, and the panel follows it', async
 })
 
 test('a lane of a chat on a paired machine opens, and the panel follows it, read through that chat', async () => {
-  const tab = await mountPanel({ focused: false, remote: true })
+  const tab = await mountPanel({ remote: true })
   const chat = await openRemoteChat(tab)
   try {
     await chat.publish([])
@@ -614,7 +609,7 @@ test('a lane of a chat on a paired machine opens, and the panel follows it, read
 })
 
 test('a machine that names none leaves the panel the agents its chat’s CLI spawned', async () => {
-  const tab = await mountPanel({ focused: false, remote: true })
+  const tab = await mountPanel({ remote: true })
   const chat = await openRemoteChat(tab)
   try {
     await chat.publish([])

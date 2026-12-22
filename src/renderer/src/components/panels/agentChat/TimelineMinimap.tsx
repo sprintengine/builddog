@@ -255,7 +255,7 @@ export function TimelineMinimap({ navigation }: { navigation: TurnNavigation }):
       aria-label={copy.panels.agentChat.timelineMinimap.conversationTurns}
       data-testid="timeline-minimap"
       data-open={open || undefined}
-      className="group/minimap pointer-events-none absolute inset-y-0 right-3 z-[var(--z-float)] flex flex-col items-end justify-center"
+      className="group/minimap pointer-events-none absolute bottom-0 right-3 top-[var(--chat-card-foot,0px)] z-[var(--z-float)] flex flex-col items-end justify-center"
       onMouseLeave={scheduleCollapse}
     >
       <IconButton

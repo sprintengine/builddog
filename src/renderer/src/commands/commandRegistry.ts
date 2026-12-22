@@ -865,10 +865,10 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Alt+B'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'workspace-manager', handler: 'togglePaneMenu(windowActiveWorkspaceId)' },
+    handlerPath: { kind: 'workspace-manager', handler: 'toggleChatCard(windowActiveWorkspaceId)' },
   }),
-  // Give the strip of the tool in front, or of the agent's summary, the whole
-  // layout, or put it back. ⌘⌥E, one Option away like the pane's other keys.
+  // Give the strip of the tool in front the whole layout, or put it back. ⌘⌥E,
+  // one Option away like the pane's other keys.
   command({
     id: 'pane.maximise',
     title: appCopy.commands.commandRegistry.maximiseOrRestorePanel,
@@ -908,9 +908,9 @@ export const COMMAND_REGISTRY = [
       action: 'browser showing ? setPaneOpen(false) : showPaneTab(browser) | openPaneTab({ kind: "browser" })',
     },
   }),
-  // The pane's "+" from the keyboard: the menu of what can be opened there,
-  // with the pane shown first if it was closed. T for "tab", as a new tab is
-  // what it makes; ⌘T is bound nowhere else in the app. From the composer on
+  // The "+" of the chat's strip from the keyboard: the menu of what can be
+  // opened beside the chat. T for "tab", as a new tab is what it makes; ⌘T is
+  // bound nowhere else in the app. From the composer on
   // macOS, but never from an editor or a terminal, nor from a text field off
   // macOS, where Ctrl+T is the transpose (`shellTakesChordFrom`).
   command({
@@ -924,8 +924,8 @@ export const COMMAND_REGISTRY = [
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
-      owner: 'WorkspacePane',
-      action: 'setPaneOpen(windowActiveWorkspaceId, true) -> setAddMenuOpen(true)',
+      owner: 'PaneStripAddMenu',
+      action: "the chat strip's '+' -> setOpen(true)",
     },
   }),
   command({
@@ -960,15 +960,15 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'app-menu', command: 'panel.git.toggle' },
   }),
-  // A chat's subagents are listed on the right-hand panel, so this opens it on
-  // its menu, and leaves it open if it is. Unbound.
+  // A chat's subagents are listed on the agent's card, so this opens it there,
+  // and leaves it open if it is. Unbound.
   command({
     id: 'panel.subagents.show',
     title: appCopy.commands.commandRegistry.showSubagents,
     category: 'panel',
     scopes: ['workspace'],
     availability: ['activeWorkspace'],
-    handlerPath: { kind: 'workspace-manager', handler: 'showPaneMenu(windowActiveWorkspaceId)' },
+    handlerPath: { kind: 'workspace-manager', handler: "showChatCard(windowActiveWorkspaceId, 'subagents')" },
   }),
   command({
     id: 'git.worktrees.open',

@@ -1,4 +1,4 @@
-// Where a spawned agent stands, as its lane and the right-hand panel show it: the
+// Where a spawned agent stands, as its lane and the agent's card show it: the
 // model's mark beside it and the words that say working, done, failed or
 // stopped. The mark says who, so the words have to say how it is doing.
 
@@ -261,7 +261,7 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
   )
 }
 
-/** Opens the right-hand panel on its menu, where this chat's subagents are listed. */
+/** Opens the agent's card, where this chat's subagents are listed. */
 export function useOpenSubagentsPanel(): (() => void) | null {
   const context = useConversationLinkContext()
   if (!context?.workspaceId) return null

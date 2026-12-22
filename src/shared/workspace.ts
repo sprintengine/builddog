@@ -637,8 +637,8 @@ export type ChatLayoutTemplate = { id: string; name: string; layout: ChatLayoutR
 /** The layout template that opens no tools: the conversation alone, and New chat's first pick. */
 export const CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID = 'conversation-only'
 
-/** The tool tab kinds, and the agent's summary and open files, which dock like them. */
-export type PaneDockKind = WorkspacePaneTabKind | 'agent' | 'editor'
+/** The tool tab kinds, and open files, which dock like them. */
+export type PaneDockKind = WorkspacePaneTabKind | 'editor'
 
 export type WorkspacePaneTabKind =
   'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension'
