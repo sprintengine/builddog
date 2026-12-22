@@ -1920,7 +1920,11 @@ test('a stopped turn Codex never confirms ends the lanes of the subagents its pr
     await stopping
     await done
     expect(f.transports.closed).toBe(1)
-    expect(payloads(f.events, 'subagent_status').map((payload) => payload.status)).toEqual(['running', 'stopped'])
+    // What a stopped turn says is dropped, so its agent's end goes around it.
+    expect(payloads(f.sessionEvents, 'subagent_status')).toMatchObject([
+      { status: 'running', background: true },
+      { status: 'stopped' },
+    ])
     expect(f.adapter.listLiveSessions?.()[0]).toMatchObject({ turnActive: false, hasChildProcess: false })
   } finally {
     vi.useRealTimers()
@@ -1943,7 +1947,11 @@ test('Settle ends a Codex process with a subagent still working, and its lane wi
   expect(f.adapter.disposeChildProcess?.('session')).toBe(false)
   expect(f.adapter.disposeChildProcess?.('session', { force: true })).toBe(true)
   expect(f.transports.closed).toBe(1)
-  expect(payloads(f.events, 'subagent_status').map((payload) => payload.status)).toEqual(['running'])
+  // Told as its turn ended that it works on without it.
+  expect(payloads(f.events, 'subagent_status')).toMatchObject([
+    { status: 'running' },
+    { status: 'running', background: true },
+  ])
   expect(payloads(between, 'subagent_status')).toMatchObject([{ toolUseId: 'call_spawn', status: 'stopped' }])
   expect(f.adapter.listLiveSessions?.()[0]?.hasChildProcess).toBe(false)
   expect(f.adapter.disposeChildProcess?.('session', { force: true })).toBe(false)

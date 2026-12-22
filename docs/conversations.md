@@ -465,6 +465,16 @@ card as any other, on every client, and it holds nothing up. The answer goes to
 Codex as a message: into the turn that is running, or as the next one when Codex
 has finished. That holds after BuildDog has restarted too.
 
+A command that Codex starts and leaves running, such as a dev server, keeps its
+row open after the turn, and its output and its end still arrive there. The pill
+that says what the chat left running names it between turns, and its Stop stops
+it. Stopping a turn does not stop the command that it was waiting on: Codex
+keeps that one running in the background, where the chat now shows it and can
+stop it. Codex's sub-agents work on after their parent's turn too. One that asks
+for something then opens a card, as it would during the turn. **Stop this
+agent** ends one of them and the commands that it left running, and leaves the
+others alone.
+
 A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
 auto`), because Codex sends none unless it is asked. Codex writes one only for
 longer thinking, so a short turn can still have none. Where the person's own

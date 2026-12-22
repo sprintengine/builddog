@@ -28,6 +28,7 @@ export function readBackgroundTasks(payload: unknown): ConversationBackgroundTas
         ? { description: record.description.trim() }
         : {}),
       ...(record.persistent === true ? { persistent: true } : {}),
+      ...(typeof record.toolUseId === 'string' && record.toolUseId ? { toolUseId: record.toolUseId } : {}),
     })
   }
   return tasks

@@ -176,9 +176,6 @@ type ActiveTurn = {
   // The part of the thinking that streamed last, until text or a tool comes
   // between.
   thoughtPart: string | null
-  items: Map<string, RecordValue>
-  outputBytes: Map<string, number>
-  deferredApprovals: Map<string, (item: RecordValue) => void>
   message: string
   text: string
   // The agent message said last, and its item: what `turn_completed` reports
@@ -195,6 +192,12 @@ type ActiveTurn = {
   // A turn Codex started by itself, working toward its goal, rather than one
   // a message here started. It reaches the chat over the session channel.
   selfStarted: boolean
+  // A turn that Codex knows nothing of, opened to hold what a subagent asked
+  // while no turn ran. It ends with its last card (settleCards).
+  carrier: boolean
+  // Codex ended the turn while a subagent's card was up: the end, once that
+  // card is answered.
+  heldEnd: (() => void) | null
   // Stop's pause of a running goal, sent before the turn is interrupted.
   pausing: Promise<void> | null
   // Notes already written this turn, so a failure Codex retries reads once.
@@ -209,8 +212,39 @@ type Child = {
   toolUseId: string
   // It was spawned by a thread that never asks, and runs under that policy.
   neverAsks: boolean
+  description: string
   lastText: string
   done: boolean
+  // The turn its thread is running, which is what stopping it names.
+  turnId: string | null
+  // It works on past the turn that started it, and the chat has been told.
+  background: boolean
+  // The person stopped it: the commands it leaves running end with it.
+  stopping: boolean
+}
+// One of Codex's steps. A command can outlive its turn, so the chat keeps
+// them and not the turn, and each knows where it was drawn.
+type Step = {
+  // The turn here that it started in; none for a subagent's between turns.
+  turnId: string | undefined
+  threadId: string
+  lane: string | undefined
+  // As it started; once it is done, only that it was seen.
+  item: RecordValue
+  done: boolean
+  // What Codex calls the terminal of a command that runs on without a turn.
+  processId?: string
+  command?: string
+  stopping?: boolean
+}
+type PendingRequest = {
+  rpcId: string | number
+  // The thread that asked, a subagent's or the chat's own.
+  threadId: string
+  kind: 'tool' | 'question' | 'elicitation'
+  questions?: RecordValue[]
+  // The answer an elicitation's approval sends (`codexElicitationAccept`).
+  accept?: RecordValue
 }
 type Session = {
   closed: boolean
@@ -222,16 +256,17 @@ type Session = {
   transport: CodexRpcTransport | null
   starting?: Promise<void>
   turn: ActiveTurn | null
-  // An `elicitation` keeps the answer an approval sends (`codexElicitationAccept`).
-  pending: Map<
-    string,
-    {
-      rpcId: string | number
-      kind: 'tool' | 'question' | 'elicitation'
-      questions?: RecordValue[]
-      accept?: RecordValue
-    }
-  >
+  pending: Map<string, PendingRequest>
+  steps: Map<string, Step>
+  outputBytes: Map<string, number>
+  // Patch approvals waiting for the step that carries their diff.
+  deferredApprovals: Map<string, (item: RecordValue) => void>
+  // The background commands the chat was last told of.
+  toldCommands: string
+  // A turn that has ended while its events are still being read, and what the
+  // chat is told meanwhile: said straight away it would overtake them.
+  draining: ActiveTurn | null
+  held: ConversationEvent[]
   // Completed exchanges of this process, replayed with the persisted history
   // when the thread they belonged to cannot be resumed.
   history: Array<{ user: string; assistant: string }>
@@ -259,6 +294,8 @@ type Session = {
   // The turn that ended last here, which a turn Codex starts by itself right
   // after it follows.
   lastTurnId: string | null
+  // Codex's own last turn, which a carrier's end still stands at.
+  lastNativeId: string | null
   // How the app-server was last started (its executable, folder and
   // environment), so a configuration Codex could not load can be looked into
   // with the same `codex` where it runs.
@@ -424,9 +461,18 @@ export function createCodexConversationProvider(
   }
   // To the turn running, or outside one to the chat. A turn Codex started by
   // itself has no send to read its events, which go to the chat as they come.
+  // The runtime drops a stopped turn's events, so what belongs to no turn goes
+  // around one.
   function deliver(state: Session, next: ConversationEvent) {
-    if (state.turn && !state.turn.selfStarted) state.turn.queue.push(next)
+    const turn = state.turn
+    if (turn && !turn.selfStarted && !(turn.cancelled && next.payload?.turnId === undefined)) turn.queue.push(next)
+    else if (state.draining) state.held.push(next)
     else state.input.onSessionEvent?.(next)
+  }
+  // The ended turn's events have all been read: what waited behind them goes.
+  function drained(state: Session) {
+    state.draining = null
+    for (const next of state.held.splice(0)) state.input.onSessionEvent?.(next)
   }
   // A failure Codex reported as a configuration it could not load, with the
   // file and the fault added (codex-config-failure.ts). Any other failure, or
@@ -465,15 +511,22 @@ export function createCodexConversationProvider(
     permissionRefused = false,
   ) {
     if (!state.turn) return
-    for (const requestId of state.pending.keys()) emit(state, 'approval_resolved', { requestId, approved: false })
-    state.pending.clear()
-    if (!failure && !interrupted && !state.turn.cancelled && !state.turn.compact && !state.turn.goal)
+    for (const requestId of Array.from(state.pending.keys())) refuse(state, requestId)
+    // Finished steps are kept only as having been seen, which is over now.
+    for (const [id, step] of state.steps)
+      if (step.done) {
+        state.steps.delete(id)
+        state.outputBytes.delete(id)
+      }
+    const { compact, goal, carrier, cancelled } = state.turn
+    if (!failure && !interrupted && !cancelled && !compact && !goal && !carrier)
       state.history.push({ user: state.turn.message, assistant: state.turn.text })
     state.lastTurnId = state.turn.id
     // Where the thread stood once this turn was over: the turn a fork made at
     // its end branches the thread through (`thread/fork`'s `lastTurnId`).
-    const providerCursor =
-      state.threadId && state.turn.nativeId ? { sessionId: state.threadId, at: state.turn.nativeId } : null
+    if (state.turn.nativeId) state.lastNativeId = state.turn.nativeId
+    const at = carrier ? state.lastNativeId : state.turn.nativeId
+    const providerCursor = state.threadId && at ? { sessionId: state.threadId, at } : null
     const reply = state.turn.reply.trim() ? state.turn.reply : ''
     emit(state, failure ? 'turn_failed' : 'turn_completed', {
       ...(failure
@@ -492,11 +545,16 @@ export function createCodexConversationProvider(
       ...(providerCursor ? { providerCursor } : {}),
     })
     if (state.turn.watchdog) clearTimeout(state.turn.watchdog)
+    if (!state.turn.selfStarted) state.draining = state.turn
     state.turn.queue.end()
     state.turn.settle()
     state.turn = null
   }
-  function newTurn(id: string, message: string, kind: { compact?: boolean; goal?: boolean; selfStarted?: boolean }) {
+  function newTurn(
+    id: string,
+    message: string,
+    kind: { compact?: boolean; goal?: boolean; selfStarted?: boolean; carrier?: boolean },
+  ) {
     let settle = () => {}
     const ended = new Promise<void>((resolve) => {
       settle = resolve
@@ -513,9 +571,6 @@ export function createCodexConversationProvider(
       textItems: new Set(),
       textItem: null,
       thoughtPart: null,
-      items: new Map(),
-      outputBytes: new Map(),
-      deferredApprovals: new Map(),
       message,
       text: '',
       reply: '',
@@ -524,6 +579,8 @@ export function createCodexConversationProvider(
       compact: kind.compact === true,
       goal: kind.goal === true,
       selfStarted: kind.selfStarted === true,
+      carrier: kind.carrier === true,
+      heldEnd: null,
       pausing: null,
       notes: new Set(),
       plans: 0,
@@ -535,9 +592,9 @@ export function createCodexConversationProvider(
   // to the runtime over the session channel, which keeps the chat working
   // until it ends and holds the person's next message until then. It names
   // the turn it follows, which the runtime may still be closing.
-  function openSelfStartedTurn(state: Session, nativeId: string) {
+  function openSelfStartedTurn(state: Session, nativeId: string, carrier = false) {
     if (!state.input.onSessionEvent) return
-    const turn = newTurn(`turn_${randomUUID()}`, '', { selfStarted: true })
+    const turn = newTurn(`turn_${randomUUID()}`, '', { selfStarted: true, carrier })
     turn.nativeId = nativeId || null
     state.turn = turn
     emit(state, 'turn_started', state.lastTurnId ? { follows: state.lastTurnId } : {})
@@ -547,6 +604,36 @@ export function createCodexConversationProvider(
   function emitSessionEvent(state: Session, type: ConversationEvent['type'], payload: RecordValue) {
     state.lastActivityAt = Date.now()
     deliver(state, { ...event(state, type), payload })
+  }
+  // The answer that Codex takes for one of its requests. A refusal is an
+  // answer too, in the shape that each kind of request has for it.
+  function answerTo(request: PendingRequest, approved: boolean, answers?: Record<string, string>): RecordValue {
+    if (request.kind === 'elicitation') return approved && request.accept ? request.accept : { action: 'decline' }
+    if (request.kind === 'tool') return { decision: approved ? 'accept' : 'decline' }
+    return {
+      answers: Object.fromEntries(
+        (request.questions ?? []).map((question) => [
+          text(question.id),
+          { answers: approved ? [answers?.[text(question.question)] ?? ''] : [] },
+        ]),
+      ),
+    }
+  }
+  // Takes down a card that nobody will answer any more. Codex waits on every
+  // request it sends, so it is told no, unless it let the request go itself.
+  function refuse(state: Session, requestId: string, tellCodex = true) {
+    const request = state.pending.get(requestId)
+    if (!request) return
+    state.pending.delete(requestId)
+    if (tellCodex) state.transport?.respond(request.rpcId, answerTo(request, false))
+    emit(state, 'approval_resolved', { requestId, approved: false })
+  }
+  // A turn that only its cards kept open ends with the last of them.
+  function settleCards(state: Session) {
+    const turn = state.turn
+    if (!turn || state.pending.size > 0) return
+    if (turn.heldEnd) turn.heldEnd()
+    else if (turn.carrier) finish(state)
   }
   // A line in the turn about something Codex reported beside the reply: a
   // tool that could not run, a retried error, a warning. Said once per turn.
@@ -594,7 +681,7 @@ export function createCodexConversationProvider(
     if (!transport) return
     state.transport = null
     state.spawnedAt = null
-    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
+    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
     transport.close()
   }
   // The extensions' servers ride the app-server's command line, which a
@@ -614,7 +701,7 @@ export function createCodexConversationProvider(
     state.transport = null
     state.spawnedAt = null
     state.extensionServers = undefined
-    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
+    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
     transport.close()
   }
   // Ends the turn on this side and closes the app-server, whose thread the
@@ -624,7 +711,7 @@ export function createCodexConversationProvider(
     const transport = state.transport
     state.transport = null
     state.spawnedAt = null
-    if (transport) stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+    if (transport) endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
     finish(state, undefined, true)
     transport?.close()
   }
@@ -654,6 +741,9 @@ export function createCodexConversationProvider(
     const turn = state.turn
     if (!turn) return
     turn.cancelled = true
+    releaseLanes(state)
+    // Codex is not running it any more: only a card kept it open.
+    if (turn.carrier || turn.heldEnd) return finish(state, undefined, true)
     if (!turn.watchdog) {
       turn.watchdog = setTimeout(() => {
         if (state.turn === turn) abandonTurn(state)
@@ -811,7 +901,13 @@ export function createCodexConversationProvider(
   // change: a URL to finish in a browser, or a form with a required field the
   // card has no way to fill in. Like a question, it is the person's to answer,
   // so no permission mode or remembered rule answers it for them.
-  function raiseElicitation(state: Session, turn: ActiveTurn, rpcId: string | number, params: RecordValue) {
+  function raiseElicitation(
+    state: Session,
+    turn: ActiveTurn,
+    rpcId: string | number,
+    threadId: string,
+    params: RecordValue,
+  ) {
     const accept = codexElicitationAccept(params)
     if (!accept) {
       state.transport?.respond(rpcId, { action: 'decline' })
@@ -826,7 +922,7 @@ export function createCodexConversationProvider(
       text(meta.connector_name) ||
       server ||
       copy.main.providers.codexConversationProvider.mCPServer
-    state.pending.set(requestId, { rpcId, kind: 'elicitation', accept })
+    state.pending.set(requestId, { rpcId, threadId, kind: 'elicitation', accept })
     emit(state, 'approval_requested', {
       requestId,
       action: copy.main.providers.codexConversationProvider.use(app),
@@ -875,7 +971,7 @@ export function createCodexConversationProvider(
       if (message.id !== undefined) state.transport?.reject(message.id, 'This thread is not owned by this session.')
       return
     }
-    const turn = state.turn
+    let turn = state.turn
     if (message.id !== undefined) {
       const rpcId = message.id
       const isCommand = message.method === 'item/commandExecution/requestApproval'
@@ -885,25 +981,34 @@ export function createCodexConversationProvider(
         state.transport?.respond(rpcId, { decision: 'decline' })
         return
       }
+      const isQuestion = message.method === 'item/tool/requestUserInput'
+      const isElicitation = message.method === 'mcpServer/elicitation/request'
+      if (!isCommand && !isPatch && !isQuestion && !isElicitation) {
+        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
+        state.transport?.reject(rpcId, 'This client does not support this request.')
+        return
+      }
+      // A subagent asks when it needs to, and its parent's turn may be over.
+      if (!turn && child) {
+        openSelfStartedTurn(state, '', true)
+        turn = state.turn
+      }
       if (!turn) {
         // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
         state.transport?.reject(rpcId, 'No active conversation turn.')
         return
       }
-      if (message.method === 'mcpServer/elicitation/request') {
-        raiseElicitation(state, turn, rpcId, params)
-        return
-      }
-      const isQuestion = message.method === 'item/tool/requestUserInput'
-      if (!isCommand && !isPatch && !isQuestion) {
-        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
-        state.transport?.reject(rpcId, 'This client does not support this request.')
+      const threadId = text(params.threadId) || state.threadId || ''
+      if (isElicitation) {
+        raiseElicitation(state, turn, rpcId, threadId, params)
+        // One declined without a card leaves a turn opened for it with none.
+        settleCards(state)
         return
       }
       const itemId = text(params.itemId)
       const requestId = `${turn.id}:${String(rpcId)}`
       const questions = Array.isArray(params.questions) ? params.questions.map(record) : []
-      state.pending.set(requestId, { rpcId, kind: isQuestion ? 'question' : 'tool', questions })
+      state.pending.set(requestId, { rpcId, threadId, kind: isQuestion ? 'question' : 'tool', questions })
       const raise = (item: RecordValue) => {
         if (state.turn !== turn || !state.pending.has(requestId)) return
         // Input for a terminal that is already running, rather than a command
@@ -963,20 +1068,20 @@ export function createCodexConversationProvider(
             : {}),
         })
       }
-      const known = turn.items.get(itemId)
+      const known = state.steps.get(itemId)?.item
       if (isPatch && Array.isArray(params.changes)) raise({ type: 'fileChange', changes: params.changes })
       else if (isPatch && !known && itemId) {
         // A patch approval can arrive before the item that carries its diff.
         // Asking without the diff would have the person approve blind, so the
         // card waits for the item, and only asks without it if none arrives.
         const timer = setTimeout(() => {
-          turn.deferredApprovals.delete(itemId)
+          state.deferredApprovals.delete(itemId)
           raise({})
         }, PATCH_APPROVAL_WAIT_MS)
         timer.unref?.()
-        turn.deferredApprovals.set(itemId, (item) => {
+        state.deferredApprovals.set(itemId, (item) => {
           clearTimeout(timer)
-          turn.deferredApprovals.delete(itemId)
+          state.deferredApprovals.delete(itemId)
           raise(item)
         })
       } else raise(known ?? {})
@@ -996,6 +1101,13 @@ export function createCodexConversationProvider(
       return
     }
     const method = message.method
+    // Codex let go of a request by itself: its answer would reach nothing.
+    if (method === 'serverRequest/resolved') {
+      for (const [requestId, request] of state.pending)
+        if (String(request.rpcId) === String(params.requestId)) refuse(state, requestId, false)
+      settleCards(state)
+      return
+    }
     if (child) return onChildMessage(state, child, method, params)
     // The goal as Codex keeps it, whichever turn moved it, or none.
     if (method === 'thread/goal/updated') {
@@ -1010,9 +1122,22 @@ export function createCodexConversationProvider(
       openSelfStartedTurn(state, text(record(params.turn).id))
       return
     }
+    // A command that outlived the turn it started in, with or without another
+    // turn running now.
+    const lateId = text(params.itemId) || text(record(params.item).id)
+    const late = state.steps.get(lateId)
+    if (late && late.turnId !== turn?.id) {
+      if (method === 'item/commandExecution/outputDelta') commandOutput(state, lateId, text(params.delta))
+      else if (method === 'item/completed') await step(state, record(params.item), true, late.threadId, late.lane)
+      return
+    }
     if (!turn) return
     if (method === 'turn/started') {
       turn.nativeId = text(record(params.turn).id) || turn.nativeId
+      // Codex went on by itself while a card held the turn open: the turn is
+      // that one now, and ends as it does.
+      turn.carrier = false
+      turn.heldEnd = null
       return
     }
     if (method === 'item/agentMessage/delta') {
@@ -1029,19 +1154,7 @@ export function createCodexConversationProvider(
       return
     }
     if (method === 'item/commandExecution/outputDelta') {
-      // Only the new text: the runtime appends it to the tool's output, so a
-      // long command costs each chunk once rather than its whole output again.
-      const id = text(params.itemId)
-      const totalBytes = (turn.outputBytes.get(id) ?? 0) + Buffer.byteLength(text(params.delta))
-      turn.outputBytes.set(id, totalBytes)
-      emit(state, 'tool_output', {
-        toolUseId: id,
-        output: text(params.delta),
-        outputMode: 'append',
-        totalBytes,
-        partial: true,
-        status: 'ok',
-      })
+      commandOutput(state, lateId, text(params.delta))
       return
     }
     if (method === 'thread/tokenUsage/updated') {
@@ -1121,7 +1234,7 @@ export function createCodexConversationProvider(
       }
       if (item.type === 'subAgentActivity') return subAgentActivity(state, item)
       if (item.type === 'collabAgentToolCall') return collabAgentToolCall(state, item)
-      await step(state, turn, item, complete)
+      await step(state, item, complete, state.threadId ?? '')
       return
     }
     if (method === 'turn/completed') {
@@ -1155,7 +1268,15 @@ export function createCodexConversationProvider(
         if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         return
       }
-      finish(state, failure, native.status === 'interrupted', false, kind)
+      releaseLanes(state)
+      const end = () => finish(state, failure, native.status === 'interrupted', false, kind)
+      for (const [requestId, request] of Array.from(state.pending))
+        if (request.threadId === state.threadId) refuse(state, requestId)
+      // A subagent's card is still up. Its answer goes to a thread that is
+      // still working, so the turn stays open for it.
+      if (state.pending.size > 0 && !turn.cancelled) turn.heldEnd = end
+      else end()
+      void followCommands(state, state.threadId ?? '')
       return
     }
     diagnostic(state, method, params)
@@ -1186,42 +1307,60 @@ export function createCodexConversationProvider(
       })),
     })
   }
+  // What a step says goes to the turn it was drawn in while that runs, and to
+  // the chat, by the step's id, once it has ended.
+  function emitStep(state: Session, step: Step | undefined, type: ConversationEvent['type'], payload: RecordValue) {
+    const turn = state.turn
+    if (step && (step.turnId !== turn?.id || (step.lane && turn?.cancelled))) emitSessionEvent(state, type, payload)
+    else emit(state, type, payload)
+  }
+  // Only the new text: the runtime appends it to the tool's output, so a long
+  // command costs each chunk once rather than its whole output again.
+  function commandOutput(state: Session, id: string, delta: string) {
+    const totalBytes = (state.outputBytes.get(id) ?? 0) + Buffer.byteLength(delta)
+    state.outputBytes.set(id, totalBytes)
+    emitStep(state, state.steps.get(id), 'tool_output', {
+      toolUseId: id,
+      output: delta,
+      outputMode: 'append',
+      totalBytes,
+      partial: true,
+      status: 'ok',
+    })
+  }
   // One of Codex's steps, drawn as a row: under the lane of the subagent that
-  // took it when `parentToolUseId` names one.
-  async function step(
-    state: Session,
-    turn: ActiveTurn,
-    item: RecordValue,
-    complete: boolean,
-    parentToolUseId?: string,
-  ) {
+  // took it when `lane` names one.
+  async function step(state: Session, item: RecordValue, complete: boolean, threadId: string, lane?: string) {
     const id = text(item.id)
     const mapped = codexTool(item as ThreadItem)
     if (!mapped) return
-    const previous = turn.items.get(id)
+    const previous = state.steps.get(id)
+    const current: Step = previous ?? { turnId: state.turn?.id, threadId, lane, item, done: false }
     // A finished step is kept only as having been seen: its output, a
     // picture's bytes among them, is not needed again once it is reported, and
     // an approval only ever asks about a step still running.
-    turn.items.set(id, complete ? { id, type: item.type } : item)
-    if (!previous && !parentToolUseId) breakText(turn)
+    current.item = complete ? { id, type: item.type } : item
+    current.done = complete
+    state.steps.set(id, current)
+    if (!previous && !lane && state.turn) breakText(state.turn)
     const picture = item.type === 'imageGeneration' && complete ? await generatedImagePath(state, item) : null
     if (picture) mapped.input.path = picture
     // Completed file items may carry richer diff input than their start event,
     // and a picture's path is known only once it is made.
     if (!previous || item.type === 'fileChange' || picture)
-      emit(state, 'tool_started', {
+      emitStep(state, current, 'tool_started', {
         toolUseId: id,
         toolCallId: id,
         name: mapped.name,
         tool: mapped.name,
         kind: mapped.kind,
         input: mapped.input,
-        ...(parentToolUseId ? { parentToolUseId } : {}),
+        ...(lane ? { parentToolUseId: lane } : {}),
       })
-    turn.deferredApprovals.get(id)?.(item)
+    state.deferredApprovals.get(id)?.(item)
     if (!complete) return
     const result = codexToolResult(item as ThreadItem)
-    const partialBytes = turn.outputBytes.get(id)
+    const partialBytes = state.outputBytes.get(id)
     // With no aggregate, the streamed chunks are the output: close it without repeating them.
     const streamedOnly = item.type === 'commandExecution' && item.aggregatedOutput == null && partialBytes !== undefined
     // A step's pictures (a screenshot an MCP server returned), kept to show under it.
@@ -1240,16 +1379,90 @@ export function createCodexConversationProvider(
       await write.written
       images = write.paths
     }
-    emit(state, 'tool_output', {
+    emitStep(state, current, 'tool_output', {
       toolUseId: id,
       toolCallId: id,
       output: streamedOnly ? '' : result.output,
       ...(streamedOnly ? { outputMode: 'append', totalBytes: partialBytes } : {}),
-      status: result.status,
-      ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+      // Codex says a command that it was told to stop as one that failed.
+      status: current.stopping && result.status === 'error' ? 'stopped' : result.status,
+      ...(result.exitCode !== undefined && !current.stopping ? { exitCode: result.exitCode } : {}),
       ...(images.length ? { images } : {}),
     })
+    if (current.processId) tellCommands(state)
   }
+  // Closes a step that will never be reported as finished, with what it had
+  // written so far.
+  function closeStep(state: Session, id: string, step: Step) {
+    step.done = true
+    const totalBytes = state.outputBytes.get(id)
+    emitSessionEvent(state, 'tool_output', {
+      toolUseId: id,
+      toolCallId: id,
+      output: '',
+      outputMode: 'append',
+      ...(totalBytes !== undefined ? { totalBytes } : {}),
+      status: 'stopped',
+    })
+  }
+  const backgroundCommands = (state: Session) =>
+    Array.from(state.steps).filter(([, step]) => step.processId !== undefined && !step.done)
+  // Which commands run on without a turn, for the chat to name and to stop.
+  function tellCommands(state: Session) {
+    const running = backgroundCommands(state).map(([id, step]) => ({
+      taskId: id,
+      toolUseId: id,
+      kind: 'command',
+      ...(step.command ? { description: step.command } : {}),
+    }))
+    const told = running.map((task) => task.taskId).join('\n')
+    if (told === state.toldCommands) return
+    state.toldCommands = told
+    emitSessionEvent(state, 'session_updated', { backgroundTasks: running })
+  }
+  // A thread's turn is over. A command it left running is a background one if
+  // Codex lists it, even one that the turn was still waiting on when it was
+  // stopped. One that Codex does not list has ended without a word.
+  async function followCommands(state: Session, threadId: string) {
+    const transport = state.transport
+    const running = Array.from(state.steps).filter(
+      ([, step]) => !step.done && step.threadId === threadId && step.item.type === 'commandExecution',
+    )
+    if (!transport || !running.length) return
+    const listed = await backgroundTerminals(transport, threadId).catch(() => null)
+    if (!listed || state.transport !== transport) return
+    for (const [id, step] of running) {
+      if (step.done) continue
+      const terminal = listed.get(id)
+      if (!terminal) closeStep(state, id, step)
+      else Object.assign(step, terminal)
+    }
+    if (state.children.get(threadId)?.stopping) await stopCommands(state, transport, running)
+    tellCommands(state)
+  }
+  async function stopCommands(state: Session, transport: CodexRpcTransport, commands: Array<[string, Step]>) {
+    await Promise.all(
+      commands.map(async ([id, step]) => {
+        if (step.done || !step.processId) return
+        step.stopping = true
+        try {
+          const answer = record(
+            await transport.request('thread/backgroundTerminals/terminate', {
+              threadId: step.threadId,
+              processId: step.processId,
+            }),
+          )
+          // Codex reports the end of one that it stopped. One already gone
+          // has no end left to report.
+          if (answer.terminated === false && !step.done) closeStep(state, id, step)
+        } catch {
+          step.stopping = false
+        }
+      }),
+    )
+    tellCommands(state)
+  }
+
   // Where a generated picture is on disk: where Codex saved it, or where this
   // adapter wrote the bytes Codex sent, so it outlives the process that made it.
   async function generatedImagePath(state: Session, item: RecordValue): Promise<string | null> {
@@ -1341,7 +1554,16 @@ export function createCodexConversationProvider(
     if (!threadId || state.children.has(threadId)) return
     const model = text(runsOn?.model)
     const effort = text(runsOn?.reasoningEffort)
-    state.children.set(threadId, { toolUseId, neverAsks: state.neverAsks, lastText: '', done: false })
+    state.children.set(threadId, {
+      toolUseId,
+      neverAsks: state.neverAsks,
+      description,
+      lastText: '',
+      done: false,
+      turnId: null,
+      background: false,
+      stopping: false,
+    })
     if (state.turn) breakText(state.turn)
     emit(state, 'tool_started', {
       toolUseId,
@@ -1365,18 +1587,40 @@ export function createCodexConversationProvider(
       endedAt: Date.now(),
       ...(error ? { error } : {}),
     })
-    emit(state, 'tool_output', {
+    const result = {
       toolUseId: child.toolUseId,
       toolCallId: child.toolUseId,
       output: child.lastText || error || '',
       status: status === 'completed' ? 'ok' : status === 'failed' ? 'error' : 'stopped',
-      // The turn that spawned it is over: the result closes the lane on its own.
-      ...(state.turn ? {} : { backgroundResult: true }),
-    })
+    }
+    if (state.turn && !state.turn.cancelled) emit(state, 'tool_output', result)
+    // The turn that spawned it is over: the result closes the lane on its own.
+    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true })
   }
-  function stopLanes(state: Session, reason: string) {
+  // The app-server ends, and with it everything that ran in it. The steps of a
+  // turn still open are closed by that turn's own end.
+  function endWork(state: Session, reason: string) {
     for (const child of state.children.values()) settleLane(state, child, 'stopped', reason)
     state.children.clear()
+    for (const [id, step] of state.steps) if (!step.done && step.turnId !== state.turn?.id) closeStep(state, id, step)
+    state.steps.clear()
+    state.outputBytes.clear()
+    state.deferredApprovals.clear()
+    tellCommands(state)
+  }
+  // Its turn is ending and it is not: it works on in the background, and the
+  // chat is told before the turn's end closes every step still running.
+  function releaseLanes(state: Session) {
+    for (const child of state.children.values()) {
+      if (child.done || child.background) continue
+      child.background = true
+      emitSessionEvent(state, 'subagent_status', {
+        toolUseId: child.toolUseId,
+        status: 'running',
+        description: child.description,
+        background: true,
+      })
+    }
   }
   function subAgentActivity(state: Session, item: RecordValue) {
     const threadId = text(item.agentThreadId)
@@ -1416,17 +1660,28 @@ export function createCodexConversationProvider(
     }
   }
   // What a subagent's own thread says. Its turns and words go to its lane; its
-  // steps are drawn under the lane while the turn that can show them is open.
+  // steps are drawn under the lane, whether or not a turn of the chat's is open.
   async function onChildMessage(state: Session, child: Child, method: string | undefined, params: RecordValue) {
-    if (method === 'turn/started' && child.done) {
+    const threadId = text(params.threadId)
+    if (method === 'turn/started') {
+      child.turnId = text(record(params.turn).id) || null
+      if (!child.done) return
       // Given more to do after it finished (`sendInput`, a follow-up task):
       // its ended lane reopens, which a plain `running` never does.
       child.done = false
+      child.background = false
+      child.stopping = false
       emitSessionEvent(state, 'subagent_status', { toolUseId: child.toolUseId, status: 'running', resumed: true })
       return
     }
     if (method === 'turn/completed') {
       const turn = record(params.turn)
+      child.turnId = null
+      // What it asked and got no answer to goes with it.
+      for (const [requestId, request] of Array.from(state.pending))
+        if (request.threadId === threadId) refuse(state, requestId)
+      settleCards(state)
+      void followCommands(state, threadId)
       if (turn.status === 'failed')
         settleLane(
           state,
@@ -1453,7 +1708,7 @@ export function createCodexConversationProvider(
       })
       return
     }
-    if (state.turn && text(item.id)) await step(state, state.turn, item, method === 'item/completed', child.toolUseId)
+    if (text(item.id)) await step(state, item, method === 'item/completed', threadId, child.toolUseId)
   }
   // The composer's `/` menu for this folder: `/compact`, which this adapter
   // runs, and the skills Codex lists for the folder as `$name` mentions.
@@ -1612,7 +1867,7 @@ export function createCodexConversationProvider(
           if (state.transport !== transport) return
           state.transport = null
           state.spawnedAt = null
-          stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+          endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
           finish(state, error.message)
           state.input.onChildExited?.()
         },
@@ -1779,6 +2034,7 @@ export function createCodexConversationProvider(
       contextMeter: false,
       liveModelSwitch: true,
       steer: true,
+      stopSubagent: true,
       mcpServerActions: ['reconnect', 'sign-in'],
       fork: true,
     },
@@ -1802,6 +2058,12 @@ export function createCodexConversationProvider(
         transport: null,
         turn: null,
         pending: new Map(),
+        steps: new Map(),
+        outputBytes: new Map(),
+        deferredApprovals: new Map(),
+        toldCommands: '',
+        draining: null,
+        held: [],
         history: [],
         replayHistory: input.seedFromHistory === true,
         lastActivityAt: Date.now(),
@@ -1810,6 +2072,7 @@ export function createCodexConversationProvider(
         failedServers: new Set(),
         neverAsks: false,
         lastTurnId: null,
+        lastNativeId: null,
       }
       sessions.set(input.sessionId, state)
       // The app-server starts with the first turn, and its skills follow. Until
@@ -1940,6 +2203,7 @@ export function createCodexConversationProvider(
         yield* queue
       } finally {
         input.signal?.removeEventListener('abort', abort)
+        if (state.draining === turn) drained(state)
       }
     },
     // A message for the turn that is running (`turn/steer`): Codex reads it at
@@ -1987,26 +2251,43 @@ export function createCodexConversationProvider(
         pending = state?.pending.get(input.requestId)
       if (!state || !pending || !state.transport)
         throw new Error(copy.main.providers.codexConversationProvider.thisCodexApprovalIsNo)
-      if (pending.kind === 'question') {
-        const answers: Record<string, { answers: string[] }> = {}
-        for (const question of pending.questions ?? [])
-          answers[text(question.id)] = {
-            answers: input.approved ? [input.answers?.[text(question.question)] ?? ''] : [],
-          }
-        state.transport.respond(pending.rpcId, { answers })
-      } else if (pending.kind === 'elicitation')
-        state.transport.respond(
-          pending.rpcId,
-          input.approved && pending.accept ? pending.accept : { action: 'decline' },
-        )
-      else state.transport.respond(pending.rpcId, { decision: input.approved ? 'accept' : 'decline' })
+      state.transport.respond(pending.rpcId, answerTo(pending, input.approved, input.answers))
       state.pending.delete(input.requestId)
       emit(state, 'approval_resolved', {
         requestId: input.requestId,
         approved: input.approved,
         ...(input.answers ? { answers: input.answers } : {}),
       })
+      settleCards(state)
       return []
+    },
+    // The commands that run on without a turn, a subagent's too. Each reports
+    // its own end, which is what takes it off the list.
+    async stopBackgroundTasks(sessionId) {
+      const state = sessions.get(sessionId)
+      const commands = state ? backgroundCommands(state) : []
+      if (!state?.transport || !commands.length) return false
+      state.lastActivityAt = Date.now()
+      await stopCommands(state, state.transport, commands)
+      return true
+    },
+    // One subagent, by the step that started it: its own thread's turn is
+    // interrupted, which ends its lane, and the commands it leaves running
+    // are stopped behind it. The chat's turn and its other agents go on.
+    async stopSubagent(sessionId, toolUseId) {
+      const state = sessions.get(sessionId)
+      const [threadId, child] =
+        Array.from(state?.children ?? []).find(([, candidate]) => candidate.toolUseId === toolUseId) ?? []
+      if (!state?.transport || !child?.turnId || child.done) return false
+      state.lastActivityAt = Date.now()
+      child.stopping = true
+      try {
+        await state.transport.request('turn/interrupt', { threadId, turnId: child.turnId })
+        return true
+      } catch {
+        child.stopping = false
+        return false
+      }
     },
     async interrupt(input) {
       const state = sessions.get(input.sessionId)
@@ -2031,7 +2312,7 @@ export function createCodexConversationProvider(
       const state = sessions.get(input.sessionId)
       if (!state) return []
       state.closed = true
-      stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts2)
+      endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts2)
       finish(state, undefined, true)
       state.transport?.close()
       sessions.delete(input.sessionId)
@@ -2125,14 +2406,17 @@ export function createCodexConversationProvider(
     // A running turn keeps its process, except one already stopped: Settle
     // and Snooze interrupt and then dispose straight away, before Codex has
     // confirmed the interrupt, and the process has nothing left to do. A
-    // subagent still working lives in this process too, and keeps it from the
-    // idle sweep; `force` (Settle, Snooze) ends it with the process.
+    // subagent still working lives in this process too, as does a background
+    // command, and keeps it from the idle sweep; `force` (Settle, Snooze) ends
+    // it with the process.
     disposeChildProcess(sessionId, options) {
       const state = sessions.get(sessionId)
       if (!state?.transport) return false
       if (
         !options?.force &&
-        ((state.turn && !state.turn.cancelled) || [...state.children.values()].some((child) => !child.done))
+        ((state.turn && !state.turn.cancelled) ||
+          [...state.children.values()].some((child) => !child.done) ||
+          backgroundCommands(state).length > 0)
       )
         return false
       abandonTurn(state)
@@ -2369,6 +2653,25 @@ const CODEX_GOAL_STATUS_NOTES: Readonly<Partial<Record<ConversationGoalStatus, s
   blocked: copy.main.providers.codexConversationProvider.codexIsBlockedOnThe,
   usageLimited: copy.main.providers.codexConversationProvider.codexPausedTheGoalAt,
   budgetLimited: copy.main.providers.codexConversationProvider.codexStoppedAtTheGoals,
+}
+
+/** The commands of a thread that run on without a turn, by the step that started each. */
+async function backgroundTerminals(
+  transport: Pick<CodexRpcTransport, 'request'>,
+  threadId: string,
+): Promise<Map<string, { processId: string; command: string }>> {
+  const found = new Map<string, { processId: string; command: string }>()
+  let cursor: unknown
+  do {
+    const page = record(
+      await transport.request('thread/backgroundTerminals/list', { threadId, ...(cursor ? { cursor } : {}) }),
+    )
+    for (const terminal of Array.isArray(page.data) ? page.data.map(record) : [])
+      if (text(terminal.itemId) && text(terminal.processId))
+        found.set(text(terminal.itemId), { processId: text(terminal.processId), command: text(terminal.command) })
+    cursor = page.nextCursor
+  } while (cursor)
+  return found
 }
 
 /** Codex's answer to `thread/resume` for a thread that was archived ("session … is archived"). */

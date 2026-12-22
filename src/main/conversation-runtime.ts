@@ -1368,6 +1368,18 @@ export class ConversationRuntime {
       }
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
+      for (const task of session.backgroundTasks ?? [])
+        if (task.toolUseId)
+          await this.emit(
+            session,
+            this.eventForSession(session, 'tool_output', {
+              toolUseId: task.toolUseId,
+              output: '',
+              outputMode: 'append',
+              status: 'stopped',
+            }),
+            {},
+          )
       if (session.backgroundTasks)
         await this.emit(session, this.eventForSession(session, 'session_updated', { backgroundTasks: [] }), {})
       for (const agent of Array.from(session.runningSubagents.values()))
@@ -4694,6 +4706,13 @@ export class ConversationRuntime {
           ? 'error'
           : 'ok'
     payload.output = payload.preview
+    // The end of a step whose stream closed with the turn it outlived, with
+    // nothing new to say: the row keeps the preview it has.
+    if (append && !partial && stream!.chars === 0) {
+      delete payload.output
+      delete payload.preview
+      delete payload.truncated
+    }
     payload.totalBytes = totalBytes
     payload.status = status
 

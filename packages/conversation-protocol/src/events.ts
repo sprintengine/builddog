@@ -633,6 +633,8 @@ export type ConversationBackgroundTask = {
   description?: string
   /** A monitor with no deadline: it watches until it is stopped or the process ends. */
   persistent?: boolean
+  /** The step that this is, where that step's row stays open until the work ends. */
+  toolUseId?: string
 }
 
 /**

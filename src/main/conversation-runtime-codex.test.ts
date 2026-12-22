@@ -8,6 +8,7 @@ import { ConversationRuntime } from './conversation-runtime'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
 import type { CodexRpcOptions } from './providers/codex-json-rpc'
 import type { ConversationEvent } from '../shared/conversation-runtime'
+import { projectConversation } from '../../packages/conversation-timeline/src/conversationProjection'
 
 const runtimes = new Set<ConversationRuntime>()
 const roots = new Set<string>()
@@ -26,6 +27,9 @@ afterEach(async () => {
 async function codexChat() {
   let connection: CodexRpcOptions | undefined
   const calls: Array<{ method: string; params: unknown }> = []
+  const replies: Array<{ id: string | number; result: unknown }> = []
+  // The commands that Codex says run on without a turn.
+  const terminals: Array<{ itemId: string; processId: string; command: string }> = []
   let goal: { objective: string; status: string } | null = null
   const adapter = createCodexConversationProvider({
     resolveExecutable: async () => '/usr/bin/codex',
@@ -46,17 +50,22 @@ async function codexChat() {
             goal = { objective: asked.objective ?? goal?.objective ?? '', status: asked.status ?? 'active' }
             return { goal: { threadId: 'native-thread', ...goal } }
           }
+          if (method === 'thread/backgroundTerminals/list') return { data: [...terminals], nextCursor: null }
+          if (method === 'thread/backgroundTerminals/terminate') return { terminated: true }
           if (method === 'turn/interrupt') {
             const turnId = (params as { turnId: string }).turnId
             await connection!.onMessage({
               method: 'turn/completed',
-              params: { threadId: 'native-thread', turn: { id: turnId, status: 'interrupted' } },
+              params: {
+                threadId: (params as { threadId: string }).threadId,
+                turn: { id: turnId, status: 'interrupted' },
+              },
             })
           }
           return {}
         },
         notify: () => undefined,
-        respond: () => undefined,
+        respond: (id, result) => replies.push({ id, result }),
         reject: () => undefined,
         close: () => undefined,
       }
@@ -94,7 +103,7 @@ async function codexChat() {
     return listed.ok ? listed.sessions.find((session) => session.sessionId === sessionId)?.status : undefined
   }
   // What Codex sends: several lines are read off one chunk, one after another.
-  const codex = async (...messages: Array<{ method: string; params: Record<string, unknown> }>) => {
+  const codex = async (...messages: Array<{ id?: number; method: string; params: Record<string, unknown> }>) => {
     for (const message of messages) await connection!.onMessage(message)
   }
   const turnStarted = (id: string) => ({ method: 'turn/started', params: { threadId: 'native-thread', turn: { id } } })
@@ -106,7 +115,22 @@ async function codexChat() {
     method: 'turn/completed',
     params: { threadId: 'native-thread', turn: { id, status: 'completed' } },
   })
-  return { runtime, start, sessionId, calls, events, send, status, codex, turnStarted, said, turnCompleted }
+  return {
+    runtime,
+    workspaceRoot,
+    start,
+    sessionId,
+    calls,
+    replies,
+    terminals,
+    events,
+    send,
+    status,
+    codex,
+    turnStarted,
+    said,
+    turnCompleted,
+  }
 }
 
 async function until(condition: () => boolean): Promise<void> {
@@ -322,4 +346,256 @@ test('a question still open when the session ends is answered in the next one', 
   await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === 2)
   expect(chat.calls.at(-1)?.params).toMatchObject({ sandboxPolicy: { type: 'readOnly' } })
   await chat.codex(chat.turnCompleted('native-turn'))
+})
+
+// Codex 0.179.0's own shapes for a command and for a subagent, with the ids
+// and the folder changed.
+const command = (
+  id: string,
+  script: string,
+  state: { status?: string; aggregatedOutput?: string | null; exitCode?: number | null } = {},
+  threadId = 'native-thread',
+) => ({
+  method: state.status ? 'item/completed' : 'item/started',
+  params: {
+    threadId,
+    turnId: 'native-turn',
+    item: {
+      type: 'commandExecution',
+      id,
+      pluginId: null,
+      scriptPath: null,
+      command: `/bin/zsh -lc '${script}'`,
+      cwd: '/workspace/app',
+      processId: '7014',
+      source: 'unifiedExecStartup',
+      status: 'inProgress',
+      commandActions: [{ type: 'unknown', command: script }],
+      aggregatedOutput: null,
+      exitCode: null,
+      ...state,
+    },
+  },
+})
+const written = (itemId: string, delta: string) => ({
+  method: 'item/commandExecution/outputDelta',
+  params: { threadId: 'native-thread', turnId: 'native-turn', itemId, delta },
+})
+const spawned = (kind = 'started') => ({
+  method: 'item/completed',
+  params: {
+    threadId: 'native-thread',
+    turnId: 'native-turn',
+    item: {
+      type: 'subAgentActivity',
+      model: 'gpt-6-luna',
+      reasoningEffort: 'low',
+      id: 'call_spawn',
+      kind,
+      agentThreadId: 'child-thread',
+      agentPath: '/root/command_sequence',
+    },
+  },
+})
+const childTurn = (method: 'turn/started' | 'turn/completed', status = 'inProgress') => ({
+  method,
+  params: { threadId: 'child-thread', turn: { id: 'child-turn', rootTurnId: 'native-turn', status, error: null } },
+})
+const childAsks = (id: number, itemId: string, script: string) => ({
+  id,
+  method: 'item/commandExecution/requestApproval',
+  params: {
+    kind: 'command',
+    threadId: 'child-thread',
+    turnId: 'child-turn',
+    itemId,
+    startedAtMs: 1797966023776,
+    environmentId: 'local',
+    command: `/bin/zsh -lc '${script}'`,
+    cwd: '/workspace/app',
+    commandActions: [{ type: 'unknown', command: script }],
+    availableDecisions: ['accept', 'cancel'],
+  },
+})
+
+type Chat = Awaited<ReturnType<typeof codexChat>>
+
+async function working(...messages: Parameters<Chat['codex']>) {
+  const chat = await codexChat()
+  const sending = chat.send('Do the work.')
+  await until(() => chat.calls.some((call) => call.method === 'turn/start'))
+  await chat.codex(chat.turnStarted('native-turn'), ...messages)
+  return { ...chat, sending }
+}
+// The chat as a window or a phone draws it, from the log.
+async function drawn(chat: Chat) {
+  const read = await chat.runtime.readTranscript({
+    workspaceRoot: chat.workspaceRoot,
+    workspaceId: 'workspace',
+    agentId: 'agent',
+  })
+  if (!read.ok) throw new Error(read.message)
+  const projection = projectConversation(read.events, [])
+  const tools = projection.entries.flatMap((entry) => (entry.kind === 'tool' ? [entry, ...(entry.children ?? [])] : []))
+  return { projection, tool: (id: string) => tools.find((tool) => tool.id === id) }
+}
+async function cardUp(chat: Chat) {
+  await until(() => chat.events.some((event) => event.type === 'approval_requested'))
+  expect(chat.status()).toBe('awaiting_approval')
+  return chat.events.find((event) => event.type === 'approval_requested')!
+}
+const summary = (chat: Chat) => {
+  const listed = chat.runtime.listSessions()
+  if (!listed.ok) throw new Error(listed.message)
+  return listed.sessions[0]!
+}
+
+test('a command that outlives its turn keeps its row open, is named between turns, and reports how it ended', async () => {
+  const chat = await working(
+    command('exec-ticks', 'ticks'),
+    written('exec-ticks', 'tick 1\n'),
+    command('exec-gone', 'gone'),
+  )
+  chat.terminals.push({ itemId: 'exec-ticks', processId: '7014', command: 'ticks' })
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  await until(() => summary(chat).backgroundTasks !== undefined)
+  expect(chat.status()).toBe('ready')
+  expect(summary(chat).backgroundTasks).toEqual([
+    { taskId: 'exec-ticks', toolUseId: 'exec-ticks', kind: 'command', description: 'ticks' },
+  ])
+  await until(() => chat.events.some((event) => event.payload?.toolUseId === 'exec-gone' && !event.payload.name))
+  let now = await drawn(chat)
+  expect(now.tool('exec-ticks')).toMatchObject({ status: 'running' })
+  // Codex does not list it, so it ended without a word.
+  expect(now.tool('exec-gone')).toMatchObject({ status: 'done', outputStatus: 'stopped' })
+  await chat.codex(
+    written('exec-ticks', 'tick 2\n'),
+    command('exec-ticks', 'ticks', { status: 'failed', aggregatedOutput: 'tick 1\r\ntick 2\r\n', exitCode: 3 }),
+  )
+  await until(() => summary(chat).backgroundTasks === undefined)
+  now = await drawn(chat)
+  expect(now.tool('exec-ticks')).toMatchObject({ status: 'done', outputStatus: 'error', exitCode: 3 })
+  expect(now.tool('exec-ticks')?.output).toContain('tick 2')
+  expect(now.projection.backgroundTasks).toEqual([])
+})
+
+test('Stop between turns stops the commands that run on, and each row says it was stopped', async () => {
+  const chat = await working(command('exec-ticks', 'ticks'), written('exec-ticks', 'tick 1\n'))
+  chat.terminals.push({ itemId: 'exec-ticks', processId: '7014', command: 'ticks' })
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  await until(() => summary(chat).backgroundTasks !== undefined)
+  expect((await chat.runtime.interrupt({ sessionId: chat.sessionId })).ok).toBe(true)
+  expect(chat.calls.at(-1)).toEqual({
+    method: 'thread/backgroundTerminals/terminate',
+    params: { threadId: 'native-thread', processId: '7014' },
+  })
+  await chat.codex(command('exec-ticks', 'ticks', { status: 'failed', aggregatedOutput: null, exitCode: -1 }))
+  await until(() => summary(chat).backgroundTasks === undefined)
+  expect((await drawn(chat)).tool('exec-ticks')).toMatchObject({
+    status: 'done',
+    outputStatus: 'stopped',
+    output: 'tick 1\n',
+  })
+})
+
+test('a command left running when the app stopped is not still running in the next session', async () => {
+  const chat = await working(command('exec-ticks', 'ticks'))
+  chat.terminals.push({ itemId: 'exec-ticks', processId: '7014', command: 'ticks' })
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  await until(() => summary(chat).backgroundTasks !== undefined)
+  await chat.runtime.stopSession({ sessionId: chat.sessionId })
+  await chat.start()
+  const now = await drawn(chat)
+  expect(now.tool('exec-ticks')).toMatchObject({ status: 'done', outputStatus: 'stopped' })
+  expect(now.projection.backgroundTasks).toEqual([])
+})
+
+test('a subagent that asks after its parent has finished gets a card, and its answer reaches Codex', async () => {
+  const chat = await working(spawned(), childTurn('turn/started'))
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  expect(chat.status()).toBe('ready')
+  await chat.codex(command('exec-child', 'sleep 6', {}, 'child-thread'), childAsks(0, 'exec-child', 'sleep 6'))
+  const asked = await cardUp(chat)
+  expect(asked.payload).toMatchObject({ action: 'Bash', input: { command: "/bin/zsh -lc 'sleep 6'" } })
+  const answered = await chat.runtime.respondToRequest({
+    sessionId: chat.sessionId,
+    requestId: asked.payload!.requestId as string,
+    approved: true,
+  })
+  expect(answered.ok).toBe(true)
+  expect(chat.replies).toEqual([{ id: 0, result: { decision: 'accept' } }])
+  // The chat is free again as soon as the card is gone.
+  await until(() => chat.status() === 'ready')
+  await chat.codex(
+    { method: 'serverRequest/resolved', params: { threadId: 'child-thread', requestId: 0 } },
+    command('exec-child', 'sleep 6', { status: 'completed', aggregatedOutput: '', exitCode: 0 }, 'child-thread'),
+    childTurn('turn/completed', 'completed'),
+  )
+  await until(() => chat.events.some((event) => event.payload?.status === 'completed'))
+  expect(chat.replies).toHaveLength(1)
+  const { tool } = await drawn(chat)
+  expect(tool('exec-child')).toMatchObject({ status: 'done' })
+  expect(tool('call_spawn')?.children?.map((step) => step.id)).toEqual(['exec-child'])
+  expect(tool('call_spawn')).toMatchObject({ status: 'done', agent: { state: 'completed' } })
+})
+
+test('a turn that ends with a subagent’s card up stays open until the card is answered', async () => {
+  const chat = await working(spawned(), childTurn('turn/started'), childAsks(0, 'exec-child', 'sleep 6'))
+  const asked = await cardUp(chat)
+  await chat.codex(chat.turnCompleted('native-turn'))
+  expect(chat.status()).toBe('awaiting_approval')
+  expect(chat.replies).toEqual([])
+  await chat.runtime.respondToRequest({
+    sessionId: chat.sessionId,
+    requestId: asked.payload!.requestId as string,
+    approved: false,
+  })
+  expect((await chat.sending).ok).toBe(true)
+  expect(chat.replies).toEqual([{ id: 0, result: { decision: 'decline' } }])
+  expect(chat.status()).toBe('ready')
+})
+
+test('stopping one subagent ends its turn and the commands it left, and answers what it was asking', async () => {
+  const chat = await working(
+    spawned(),
+    childTurn('turn/started'),
+    command('exec-child', 'ticks', {}, 'child-thread'),
+    childAsks(1, 'exec-ask', 'printf hi > sub.txt'),
+  )
+  await until(() => chat.status() === 'awaiting_approval')
+  expect(summary(chat).capabilities?.stopSubagent).toBe(true)
+  chat.terminals.push({ itemId: 'exec-child', processId: '8988', command: 'ticks' })
+  expect((await chat.runtime.stopSubagent({ sessionId: chat.sessionId, toolUseId: 'call_spawn' })).ok).toBe(true)
+  expect(chat.calls.find((call) => call.method === 'turn/interrupt')?.params).toEqual({
+    threadId: 'child-thread',
+    turnId: 'child-turn',
+  })
+  await until(() => chat.calls.some((call) => call.method === 'thread/backgroundTerminals/terminate'))
+  await chat.codex({ method: 'serverRequest/resolved', params: { threadId: 'child-thread', requestId: 1 } })
+  expect(chat.replies).toEqual([{ id: 1, result: { decision: 'decline' } }])
+  // The chat's own turn goes on without it.
+  await until(() => chat.status() === 'active')
+  expect((await chat.runtime.stopSubagent({ sessionId: chat.sessionId, toolUseId: 'call_spawn' })).ok).toBe(false)
+  await chat.codex(chat.turnCompleted('native-turn'))
+  expect((await chat.sending).ok).toBe(true)
+  expect((await drawn(chat)).tool('call_spawn')).toMatchObject({ status: 'done', agent: { state: 'stopped' } })
+})
+
+test('Stop ends the turn and spares a subagent, whose lane stays open', async () => {
+  const chat = await working(spawned(), childTurn('turn/started'))
+  await until(() => chat.events.some((event) => event.type === 'subagent_status'))
+  expect((await chat.runtime.interrupt({ sessionId: chat.sessionId })).ok).toBe(true)
+  await chat.sending
+  expect(chat.calls.filter((call) => call.method === 'turn/interrupt').map((call) => call.params)).toEqual([
+    { threadId: 'native-thread', turnId: 'native-turn' },
+  ])
+  const { tool } = await drawn(chat)
+  expect(tool('call_spawn')).toMatchObject({ status: 'running', agent: { state: 'running' } })
+  await chat.codex(childTurn('turn/completed', 'completed'))
+  await until(() => chat.events.some((event) => event.payload?.status === 'completed'))
+  expect((await drawn(chat)).tool('call_spawn')).toMatchObject({ status: 'done' })
 })

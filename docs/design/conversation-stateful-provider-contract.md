@@ -130,6 +130,32 @@ refused leaves the question open. A dismissal writes the event and tells the
 agent nothing. A failed or stopped turn takes its own open questions with it.
 The runtime reads the open ones back from the log when a session starts.
 
+Codex's work can outlast its turn, and the adapter keeps steps on the session
+rather than on the turn for it.
+
+- **Commands.** When a thread's turn ends with a command still running, the
+  adapter asks Codex which terminals live on (`thread/backgroundTerminals/list`).
+  Those are the session's `backgroundTasks`, each with the `toolUseId` of its
+  row, and the rest are closed as stopped. Later output and the command's end
+  carry no turn and find the row by its id. `stopBackgroundTasks` ends them with
+  `thread/backgroundTerminals/terminate`. A session that starts closes the rows
+  that the one before it left open.
+- **Requests.** Codex waits for exactly one answer to each request that it
+  sends. A card that is taken down unanswered (its turn stopped, its agent
+  ended, the chat closed) answers with a refusal, unless Codex let the request
+  go itself (`serverRequest/resolved`).
+- **A sub-agent that asks between turns.** The adapter opens a turn of its own
+  to hold the card, over the continuation channel, and ends it with the last
+  card. A turn that Codex ends while a sub-agent's card is up stays open here
+  until the card is answered.
+- **Order.** A turn's events are read from its queue, and everything after it
+  arrives over `onSessionEvent`. The adapter holds the second until the first
+  has been read, so that a command's end cannot overtake its start. The runtime
+  drops what a stopped turn says, so what belongs to no turn goes around it.
+- **Stopping one agent** interrupts its own thread's turn (`turn/interrupt` with
+  that thread) and then ends its commands. A sub-agent that is still working as
+  its parent's turn ends is reported as `background`, so that Stop spares it.
+
 "Fork from here" rides the cursor as well, into a new transcript.
 `forkAtTurn` reads the parent's visible events (turns a rewind hid stay
 behind), cuts them after a reply's turn end or before a user message, and walks
