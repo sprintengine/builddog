@@ -59,7 +59,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
  // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
  if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.RESUMES?{resume:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,...(process.env.AGENT_VERSION?{agentInfo:{name:'agent',version:process.env.AGENT_VERSION}}:{}),agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.RESUMES?{resume:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
@@ -462,6 +462,59 @@ test('a chat that planned before it was reopened runs its next ordinary turn out
     expect(await modeTurn(restarted, 'default')).toMatchObject({ opened: 'session/load', mode: 'build' })
   } finally {
     await restarted.cleanup()
+  }
+})
+
+test('a message sent while an OpenCode 1.x turn runs goes into that turn, and the turn waits for its answer', async () => {
+  const f = await presetFixture('opencode-agent', 'bypass', { AGENT_VERSION: '1.18.32' })
+  const say = (text: string) => ({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
+  const steer = (message: string, turnId = 'turn') => f.provider.steer!({ ...f.input, turnId, message } as never)
+  try {
+    expect(f.started[0]?.payload?.capabilities).toMatchObject({ steer: true })
+    expect(await steer('too early')).toMatchObject({ ok: false })
+    const events: ConversationEvent[] = []
+    let answers: unknown[] = []
+    const steps = JSON.stringify([say('first '), { wait: 150 }, { end: true }])
+    for await (const next of await f.provider.sendTurn({
+      ...f.input,
+      turnId: 'turn',
+      requestId: 'request',
+      message: `play ${steps}`,
+    })) {
+      events.push(next)
+      if (next.type !== 'content_delta' || next.payload?.text !== 'first ') continue
+      answers = [
+        await steer('for another turn', 'other'),
+        await steer('/review'),
+        // Answered after the turn's own prompt is, as one that came at its end is.
+        await steer(`play ${JSON.stringify([{ wait: 400 }, say('second'), { end: true }])}`),
+      ]
+    }
+    expect(answers).toEqual([
+      expect.objectContaining({ ok: false }),
+      expect.objectContaining({ ok: false }),
+      { ok: true },
+    ])
+    expect(payloads(events, 'content_delta').map((payload) => payload.text)).toEqual(['first ', 'second'])
+    expect(payloads(events, 'turn_completed')).toHaveLength(1)
+    expect(events.at(-1)?.type).toBe('turn_completed')
+    expect(await steer('too late')).toMatchObject({ ok: false })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an agent not known to take a message into its running turn does not offer it', async () => {
+  for (const [id, version] of [
+    ['opencode-agent', '2.0.32'],
+    ['cursor-agent', '1.18.32'],
+  ] as const) {
+    const f = await presetFixture(id, 'bypass', { AGENT_VERSION: version })
+    try {
+      expect((f.started[0]?.payload?.capabilities as { steer?: boolean }).steer).toBeFalsy()
+    } finally {
+      await f.cleanup()
+    }
   }
 })
 

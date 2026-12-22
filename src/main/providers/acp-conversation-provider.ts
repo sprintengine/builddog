@@ -216,6 +216,10 @@ export type AcpProfile = {
   // itself when the work is done, with no prompt open: which unfinished calls
   // are such work. What it says then is a turn of its own (openContinuation).
   keepsRunning?: (call: AcpToolReading) => boolean
+  // Set for an agent that takes a second prompt into the turn that is running,
+  // by the version its handshake reports. ACP does not say what a second prompt
+  // does, and others stop the running turn for it.
+  promptsJoin?: (version: string | undefined) => boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -308,6 +312,9 @@ export const ACP_PROFILES: AcpProfile[] = [
       open: () => openOpencodeSideChannel(),
       speaks: (version) => version?.startsWith('1.') === true,
     },
+    // Seen on 1.18.32: the running turn takes the message at its next step, and
+    // both prompts are answered when it ends.
+    promptsJoin: (version) => version?.startsWith('1.') === true,
     authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
@@ -951,6 +958,9 @@ type State = {
   opened?: { cwd: string; mcpServers: ReturnType<typeof acpMcpServers> }
   queue?: Queue
   turn?: MockAdapterTurnInput
+  // The messages sent into the running turn that it has still to answer, while
+  // its own prompt is with the agent (`AcpProfile.promptsJoin`).
+  joined?: Array<{ message: string; answer: Promise<PromptResponse> }>
   // Settles when the running turn has ended, however it ended.
   turnEnded?: Promise<void>
   cancelled: boolean
@@ -1388,6 +1398,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // but for those that run on.
     for (const id of state.toolCalls.keys()) if (!state.leftRunning.has(id)) state.toolCalls.delete(id)
     const queue = state.queue
+    state.joined = undefined
     state.turn = undefined
     state.queue = undefined
     // A preset chosen while this turn ran is a launch flag: the child it
@@ -2253,6 +2264,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         ...baseCapabilities(profile),
         resume: reopens(state),
         ...(state.side ? { questions: true } : {}),
+        ...(profile.promptsJoin?.(hello.agentInfo?.version ?? undefined) ? { steer: true } : {}),
         images: hello.agentCapabilities?.promptCapabilities?.image === true,
       }
       if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
@@ -2592,7 +2604,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             return
           }
           state.prompted = { turnId: input.turnId, mode: input.mode }
-          const result = await state.connection!.prompt({ sessionId: state.nativeId!, prompt })
+          const joined: NonNullable<State['joined']> = (state.joined = [])
+          let result = await state.connection!.prompt({ sessionId: state.nativeId!, prompt })
+          // The turn is over once every message that joined it is answered too:
+          // one that came as the agent finished is a reply of its own.
+          let asked = input.message
+          for (let next = joined.shift(); next; next = joined.shift()) {
+            asked += `\n\n${next.message}`
+            result = await next.answer
+          }
+          state.joined = undefined
           const spent = result.usage ?? profile.metaUsage?.turn(result._meta)
           // The agent has the conversation now. Until it answered the prompt
           // (a refused image, an agent that died on it) the conversation is
@@ -2618,7 +2639,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             })
             return
           }
-          if (!stopped) state.history.push({ user: input.message, assistant: state.assistantText })
+          if (!stopped) state.history.push({ user: asked, assistant: state.assistantText })
           // What the turn spent, as the agent's own protocol counts it.
           const usage = spent
             ? turnUsageOf({
@@ -2666,6 +2687,37 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         }
       })()
       return queue
+    },
+    // The message goes in as a second prompt, which the running turn answers
+    // with its own. A command is not sent so: it would run beside the turn.
+    async steer(input) {
+      const state = sessions.get(input.sessionId)
+      const words = copy.main.conversationRuntime
+      if (!state?.joined || !state.connection || !state.nativeId || state.cancelled)
+        return { ok: false, message: words.theAgentHasJustFinished }
+      if (
+        state.turn?.turnId !== input.turnId ||
+        state.capabilities.steer !== true ||
+        (input.attachments?.length && !state.capabilities.images) ||
+        leadingCommandFor(input.message, { cli: profile.cli, cwd: state.input.workspaceRoot })
+      )
+        return { ok: false, message: words.thisAgentCannotTakeA }
+      const answer = state.connection.prompt({
+        sessionId: state.nativeId,
+        prompt: [
+          { type: 'text', text: input.message },
+          ...(input.attachments ?? []).map((image) => ({
+            type: 'image' as const,
+            data: image.dataBase64,
+            mimeType: image.mediaType,
+          })),
+        ],
+      })
+      // Read when the turn's own prompt is answered; one that fails before then
+      // is not an error that nobody handles.
+      answer.catch(() => undefined)
+      state.joined.push({ message: input.message, answer })
+      return { ok: true }
     },
     resolveApproval(input) {
       const state = sessions.get(input.sessionId),

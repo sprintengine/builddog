@@ -470,6 +470,13 @@ first message carries the conversation that stays as text, as a fork's does
 message has carried it (`seedFromHistory` on the event that records the
 rewind). The agent keeps the session that was left, as it was.
 
+ACP does not say what a second prompt does to a running turn. OpenCode 1.x takes
+it in at the turn's next step, so its chats can steer (`capabilities.steer`, set
+by the profile's `promptsJoin` from the version that the agent reports). The
+turn ends once every message that joined it is answered. Cursor ends the running
+turn for a new prompt, and the others are not known to take one, so a message
+sent to them while they work waits for the turn, or stops it.
+
 An Antigravity agent leaves commands and timers running after its reply, and
 carries on by itself when one is done, with no message to answer. That is a
 turn of its own in the chat, as Claude Code's is, and it may ask for
