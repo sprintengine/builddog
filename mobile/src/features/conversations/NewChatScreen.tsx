@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   createConversation,
@@ -21,6 +21,8 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
+import { KeyboardRoom } from "../../components/KeyboardRoom";
+import { useScreenBottomInset } from "../../components/Screen";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonRows } from "../../components/Skeleton";
@@ -189,6 +191,7 @@ export function NewChatScreen({
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
+  const footInset = useScreenBottomInset();
   const { apiFor, desktops, markChatOpened } = useChats();
   // What New keeps for each desktop goes with the desktop's pairing.
   useEffect(() => {
@@ -1013,8 +1016,8 @@ export function NewChatScreen({
     <View style={styles.root}>
       <ScreenHeader backLabel={appCopy.phone.conversations.newChatScreen.backToProjects} ground="agent" onBack={onCancel} title={appCopy.phone.conversations.newChatScreen.new} />
 
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>
-        <View style={styles.composerWrap}>
+      <KeyboardRoom style={styles.body}>
+        <View style={[styles.composerWrap, { paddingBottom: Math.max(footInset, space.xl) }]}>
           {availability.available ? null : <Text style={styles.lede}>{availability.reason}</Text>}
           {inContainer && state.status !== "editing" && setupSteps.length > 0 ? (
             // The container's making, step by step: those done above, the one under way with the working
@@ -1169,7 +1172,7 @@ export function NewChatScreen({
             }
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
 
 
       <ModelPickerSheet

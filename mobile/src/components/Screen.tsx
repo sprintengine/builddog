@@ -1,10 +1,10 @@
 import { useContext, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { space, type Theme } from "../theme/tokens";
+import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
 import { Painting } from "./Painting";
 import { ScreenHeader, type ScreenGround } from "./ScreenHeader";
 import { StaleSnapshotBanner } from "./StaleSnapshotBanner";
@@ -82,24 +82,22 @@ export function ScreenFrame({
       {chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null}
       <ScreenHeader {...chrome} />
       {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
-      {/* Android resizes the window itself (`adjustResize` in the manifest), so
-          only iOS needs the padding behavior; passing one on Android
-          double-counts the keyboard. */}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>
+      <KeyboardRoom style={styles.body}>
         {children}
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </View>
   );
 }
 
 /**
  * The tab bar already reserves the home indicator; outside the tabs (the auth,
- * pairing, and session-status gate) the screen must reserve it itself.
+ * pairing, and session-status gate) the screen must reserve it itself. It is 0
+ * while the keyboard is up, which covers that strip.
  */
 export function useScreenBottomInset(): number {
   const tabBarHeight = useContext(BottomTabBarHeightContext);
-  const insets = useSafeAreaInsets();
-  return tabBarHeight ?? insets.bottom;
+  const footInset = useFootInset();
+  return tabBarHeight ?? footInset;
 }
 
 /** Themed pull-to-refresh, or `undefined` when the screen has nothing to refresh. */

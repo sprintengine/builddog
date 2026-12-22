@@ -6,6 +6,7 @@ import type { ComponentChild, ComponentNode } from "../../../../../packages/exte
 import { componentGestureId } from "../../../../../packages/surface-reader/src/stationary";
 import { BottomSheet } from "../../../components/BottomSheet";
 import { IconButton } from "../../../components/IconButton";
+import { KeyboardRoom } from "../../../components/KeyboardRoom";
 import { PrimaryButton } from "../../../components/PrimaryButton";
 import { CloseIcon } from "../../../components/glyphs";
 import { useReducedMotion } from "../../../components/motion";
@@ -303,39 +304,41 @@ export function DialogView({ node, path }: Props) {
         onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlayScrim }]}
       />
-      <View pointerEvents="box-none" style={styles.dialogFrame}>
-        <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.bgSurfaceRaised, borderColor: colors.cardRing, boxShadow: depth.toast }]}>
-          <View style={styles.dialogHead}>
-            <Text accessibilityRole="header" style={[typography.heading, styles.grow, { color: colors.textPrimary }]}>
-              {title}
-            </Text>
-            <IconButton label={copy.phone.panels.close} icon={<CloseIcon size={iconSize.sm} />} onPress={close} />
-          </View>
-          {node.children.length > 0 ? (
-            <ScrollView style={styles.dialogBody} contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled">
-              <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
-            </ScrollView>
-          ) : null}
-          {(onConfirm && confirmLabel) || cancelLabel ? (
-            <View style={styles.dialogFoot}>
-              {cancelLabel ? <PrimaryButton label={cancelLabel} variant="secondary" onPress={close} /> : null}
-              {onConfirm && confirmLabel ? (
-                <PrimaryButton
-                  label={confirmLabel}
-                  variant={node.props.confirmTone === "danger" ? "danger" : "primary"}
-                  disabled={view.inert}
-                  onPress={() => {
-                    // The phone draws the dialog's buttons, but the panel words them and
-                    // can change them while the person reads, so a confirm grants no gesture.
-                    view.grantGesture(false);
-                    view.send(onConfirm, []);
-                  }}
-                />
-              ) : null}
+      <KeyboardRoom ownWindow pointerEvents="box-none" style={styles.dialogRoom}>
+        <View pointerEvents="box-none" style={styles.dialogFrame}>
+          <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.bgSurfaceRaised, borderColor: colors.cardRing, boxShadow: depth.toast }]}>
+            <View style={styles.dialogHead}>
+              <Text accessibilityRole="header" style={[typography.heading, styles.grow, { color: colors.textPrimary }]}>
+                {title}
+              </Text>
+              <IconButton label={copy.phone.panels.close} icon={<CloseIcon size={iconSize.sm} />} onPress={close} />
             </View>
-          ) : null}
+            {node.children.length > 0 ? (
+              <ScrollView style={styles.dialogBody} contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled">
+                <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
+              </ScrollView>
+            ) : null}
+            {(onConfirm && confirmLabel) || cancelLabel ? (
+              <View style={styles.dialogFoot}>
+                {cancelLabel ? <PrimaryButton label={cancelLabel} variant="secondary" onPress={close} /> : null}
+                {onConfirm && confirmLabel ? (
+                  <PrimaryButton
+                    label={confirmLabel}
+                    variant={node.props.confirmTone === "danger" ? "danger" : "primary"}
+                    disabled={view.inert}
+                    onPress={() => {
+                      // The phone draws the dialog's buttons, but the panel words them and
+                      // can change them while the person reads, so a confirm grants no gesture.
+                      view.grantGesture(false);
+                      view.send(onConfirm, []);
+                    }}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </KeyboardRoom>
     </Modal>
   );
 }
@@ -362,7 +365,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: space.xs },
-  dialogFrame: { ...StyleSheet.absoluteFillObject, justifyContent: "center", padding: space["2xl"] },
+  dialogRoom: { ...StyleSheet.absoluteFillObject },
+  dialogFrame: { flex: 1, justifyContent: "center", padding: space["2xl"] },
   dialog: {
     maxHeight: "80%",
     borderRadius: radius.overlay,

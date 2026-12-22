@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
 import { useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme } from "../theme/tokens";
@@ -40,7 +40,7 @@ interface BottomSheetProps {
 export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, onBack, children }: BottomSheetProps) {
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
-  const insets = useSafeAreaInsets();
+  const footInset = useFootInset();
   useEffect(() => {
     if (visible) Keyboard.dismiss();
   }, [visible]);
@@ -59,12 +59,8 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
         onPress={onClose}
         style={styles.scrim}
       />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        pointerEvents="box-none"
-        style={styles.keyboard}
-      >
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
+      <KeyboardRoom ownWindow pointerEvents="box-none" style={styles.keyboard}>
+        <View style={[styles.sheet, { paddingBottom: footInset + space.xl }]}>
           <View accessibilityRole="header" style={styles.handleRow}>
             <View style={styles.handle} />
           </View>
@@ -79,7 +75,7 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
             {children}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }

@@ -33,9 +33,9 @@ const PAINTINGS: Record<"dusk" | "day", Record<PaintingKind, ImageSourcePropType
  * The painting behind a screen, in the two BuildDog themes. In Dark and Light it
  * draws nothing, and the screen's plain ground shows.
  *
- * It takes the size of the whole display rather than of its parent, because
- * Android shrinks the window when the keyboard opens, and a picture that
- * followed the window would jump each time. The files are portrait crops of
+ * It takes the size of the whole display rather than of its parent, so that it
+ * fills the window behind the system bars and never moves when a screen makes
+ * room for the keyboard. The files are portrait crops of
  * the desktop's paintings, about 660 by 1400 pixels, so an older phone decodes
  * one of them quickly.
  */

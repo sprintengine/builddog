@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PairingScreen } from "../features/pairing/PairingScreen";
 import { WelcomeScreen } from "../features/pairing/WelcomeScreen";
@@ -14,6 +14,7 @@ import { readWebTargets } from "../features/web/webTargetsLogic";
 import { useDesktopDoors, type DesktopDoor } from "../features/doors/useDesktopDoors";
 import type { MobileSession } from "../api/types";
 import { usePairingLink } from "./PairingLinkContext";
+import { KeyboardRoom, useFootInset } from "../components/KeyboardRoom";
 import { useSessionData, useSnapshot } from "./SessionDataProvider";
 
 /**
@@ -22,15 +23,12 @@ import { useSessionData, useSnapshot } from "./SessionDataProvider";
  */
 function Bleed({ children }: { children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const footInset = useFootInset();
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.bleed}>
-      {/* The pairing screen behind this is a form. Android resizes the window
-          itself (`adjustResize` in the manifest), so only iOS needs the padding
-          behavior — without it the keyboard covers Pair phone and Cancel. */}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.keyboardAvoider}>
-        {children}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <KeyboardRoom style={styles.bleed}>
+      <View style={[styles.inset, { paddingTop: insets.top, paddingBottom: footInset }]}>{children}</View>
+    </KeyboardRoom>
   );
 }
 
@@ -166,7 +164,7 @@ const createStyles = ({ colors }: Theme) =>
       flex: 1,
       backgroundColor: colors.bgApp,
     },
-    keyboardAvoider: {
+    inset: {
       flex: 1,
     },
   });

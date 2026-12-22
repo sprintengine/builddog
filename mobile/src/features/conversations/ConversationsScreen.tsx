@@ -23,7 +23,7 @@ import {
   WorktreeGlyph,
 } from "../../components/glyphs";
 import { motionDurations, useReducedMotion } from "../../components/motion";
-import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
+import { ScreenFrame, useListContentStyle, useRefreshControl, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonBlock, SkeletonRows } from "../../components/Skeleton";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
@@ -175,6 +175,7 @@ export function ConversationsScreen({
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
+  const footInset = useScreenBottomInset();
   const [query, setQuery] = useState("");
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
@@ -636,7 +637,7 @@ export function ConversationsScreen({
         style={styles.list}
       />
       {canStart ? (
-        <View pointerEvents="box-none" style={styles.fab}>
+        <View pointerEvents="box-none" style={[styles.fab, { bottom: footInset + space["2xl"] }]}>
           <CircleButton
             icon={<PlusIcon size={iconSize.lg} tone="buttonInk" />}
             label={appCopy.phone.conversations.conversationsScreen.new}
@@ -1658,7 +1659,6 @@ const createStyles = (theme: Theme) => {
     fab: {
       position: "absolute",
       right: space.xl,
-      bottom: space["2xl"],
     },
   });
 };

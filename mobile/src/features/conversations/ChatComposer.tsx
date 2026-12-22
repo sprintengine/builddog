@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -14,6 +14,7 @@ import {
   iconSize,
 } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
+import { KeyboardRoom, useFootInset } from "../../components/KeyboardRoom";
 import { useReducedMotion } from "../../components/motion";
 import { SendButton } from "../../components/SendButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
@@ -386,17 +387,18 @@ function ComposerEditor({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const footInset = useFootInset();
   const reducedMotion = useReducedMotion();
   return (
     <Modal animationType={reducedMotion ? "none" : "slide"} onRequestClose={onCollapse} visible={visible}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.editorWrap}>
+      <KeyboardRoom ownWindow style={styles.editorWrap}>
         <View
           accessibilityViewIsModal
           style={[
             styles.editor,
             {
               paddingTop: insets.top,
-              paddingBottom: insets.bottom + space.sm,
+              paddingBottom: footInset + space.sm,
               paddingLeft: insets.left,
               paddingRight: insets.right,
             },
@@ -442,7 +444,7 @@ function ComposerEditor({
             value={input.value}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }

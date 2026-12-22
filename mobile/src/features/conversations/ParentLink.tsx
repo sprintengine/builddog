@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ChevronIcon } from "../../components/glyphs";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { iconSize, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
+import { iconSize, raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 /**

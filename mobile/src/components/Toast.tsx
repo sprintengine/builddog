@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseIcon, iconSize, StatusShape, type StatusShapeTone } from "./glyphs";
+import { useKeyboardCover } from "./KeyboardRoom";
 import { motionDurations, useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
@@ -70,6 +71,8 @@ export const TOAST_AUTO_DISMISS_MS: Record<ToastTone, number> = {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  // Above the keyboard while it is up, or the toast would be drawn behind it.
+  const keyboardCover = useKeyboardCover();
   const reducedMotion = useReducedMotion();
   const [message, setMessage] = useState<ToastMessage | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
@@ -156,7 +159,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       {message ? (
-        <Animated.View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + space["4xl"], opacity }]}>
+        <Animated.View pointerEvents="box-none" style={[styles.host, { bottom: (keyboardCover || insets.bottom) + space["4xl"], opacity }]}>
           <Pressable
             accessibilityLabel={[message.title, message.message].filter(Boolean).join(". ")}
             accessibilityLiveRegion="polite"
