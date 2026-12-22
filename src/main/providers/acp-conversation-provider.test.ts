@@ -26,6 +26,7 @@ import {
   probeAcpConversationCommands,
 } from './acp-conversation-provider'
 import { withRequestedAcpDiffs } from './acp-tool-calls'
+import { approvalRuleCandidate } from '../../shared/conversation/approvalRules'
 import { deriveEditHunks } from '../../shared/conversation/editHunks'
 import { acpErrorText, acpSignInRequired, cursorReplyFailure, cursorTransportFailure } from './acp-failures'
 import type {
@@ -1727,9 +1728,100 @@ test('an Antigravity older than 1.5.1 is refused at the handshake in words, and 
   await current.cleanup()
 })
 
-test('an Antigravity whose handshake reports its version in another form starts, since the form is not documented', async () => {
-  for (const reported of ['1.4.9', 'agy 1.4.9', 'agy_acp_server_v1.4.9', 'agy_acp_server_1.4', ''])
+test('an Antigravity names its version plainly, with a v or with its server name, and the floor holds for each', async () => {
+  // The forms another ACP client accepts and tests with; no signed-in agy was at hand to record one.
+  for (const reported of ['1.4.9', 'v1.4.9', 'agy_acp_server_1.4.9'])
+    await expect(presetFixture('antigravity-agent', 'none', { AGY_VERSION_RAW: reported })).rejects.toThrow(
+      'Antigravity 1.4.9 is older than 1.5.1',
+    )
+  // One in any other form is not read, and the chat starts.
+  for (const reported of ['1.5.22', 'agy 1.4.9', 'agy_acp_server_1.4', ''])
     await (await presetFixture('antigravity-agent', 'none', { AGY_VERSION_RAW: reported })).cleanup()
+})
+
+test("Antigravity's commands, folders, files and results are read under the names that the chat uses", async () => {
+  // Message shapes from another ACP client's recorded fixtures.
+  const f = await presetFixture('antigravity-agent', 'none')
+  const run = { toolCallId: 'fc28d0af', title: 'run_command', kind: 'execute' }
+  const native = { CommandLine: 'cat probe.txt', Cwd: '/workspace' }
+  const finished = async (rawOutput: object) =>
+    payloads(
+      await play(f, [
+        { sessionUpdate: 'tool_call', ...run, status: 'in_progress', rawInput: native },
+        { sessionUpdate: 'tool_call_update', toolCallId: run.toolCallId, status: 'completed', rawOutput },
+      ]),
+      'tool_output',
+    ).at(-1)
+  try {
+    const events = await play(f, [
+      { sessionUpdate: 'tool_call', ...run, status: 'in_progress', rawInput: native },
+      { ask: { toolCall: { toolCallId: run.toolCallId, title: 'Run command' } } },
+      { ask: { toolCall: { toolCallId: 'e', kind: 'edit', title: 'write', rawInput: { TargetFile: '/repo/a.ts' } } } },
+      { ask: { toolCall: { toolCallId: 'r', kind: 'read', title: 'view', rawInput: { AbsolutePath: '/repo/b.ts' } } } },
+    ])
+    expect(payloads(events, 'tool_started')[0]).toMatchObject({
+      kind: 'command',
+      input: { command: 'cat probe.txt', cwd: '/workspace' },
+    })
+    const cards = payloads(events, 'approval_requested')
+    expect(cards.map((card) => [card.toolKind, card.input])).toEqual([
+      ['command', { command: 'cat probe.txt', cwd: '/workspace' }],
+      ['file_edit', { path: '/repo/a.ts' }],
+      ['file_read', { path: '/repo/b.ts' }],
+    ])
+    // So the card can offer to allow the command for the rest of the chat.
+    expect(
+      approvalRuleCandidate({ action: 'Run command', toolKind: 'command', input: cards[0]!.input }, '/workspace'),
+    ).not.toBeNull()
+
+    expect(
+      await finished({
+        commandLine: 'cat probe.txt',
+        workingDir: '/workspace',
+        exitCode: 0,
+        combinedOutput: 'after\n',
+      }),
+    ).toMatchObject({ output: 'after\n', exitCode: 0, status: 'success' })
+    // It reports a command that failed as completed.
+    expect(await finished({ output: 'Command exited with code 1.', exit_code: 1 })).toMatchObject({
+      output: 'Command exited with code 1.',
+      exitCode: 1,
+      status: 'error',
+      isError: true,
+    })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an Antigravity chat starts with an HTTP connector that its handshake says nothing about, and still refuses SSE', async () => {
+  // Antigravity's own ACP page and another client both say that 1.5.22 takes HTTP servers without advertising them.
+  const antigravity = ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')!
+  const start = async (transport: 'http' | 'sse') => {
+    const root = await mkdtemp(join(tmpdir(), 'acp-mcp-'))
+    const provider = createAcpConversationProvider(
+      { ...antigravity, argv: ['-e', agent] },
+      { detect: async () => process.execPath, buildEnv: async () => ({ PATH: process.env.PATH }) },
+    )
+    try {
+      await provider.startSession({
+        sessionId: 'session',
+        workspaceId: 'workspace',
+        agentId: 'agent',
+        providerId: antigravity.id,
+        modelId: 'default',
+        workspaceRoot: root,
+        mcpServers: [{ id: 'linear', name: 'Linear', transport, url: 'https://mcp.example.com/mcp' }],
+      })
+      return JSON.parse(await readFile(join(root, 'mcp-servers.json'), 'utf8')) as unknown
+    } finally {
+      provider.disposeAll?.()
+    }
+  }
+  expect(await start('http')).toEqual([
+    { type: 'http', name: 'linear', url: 'https://mcp.example.com/mcp', headers: [] },
+  ])
+  await expect(start('sse')).rejects.toThrow("Antigravity can't connect to SSE MCP servers")
 })
 
 test("an Antigravity chat lists the models its session's model option names, not its thinking levels, and switches through that option", async () => {

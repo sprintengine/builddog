@@ -23,6 +23,8 @@ export type AcpToolCall = {
 export type AcpToolReading = AcpToolCall & {
   /** The call is the agent's checklist, or starts a subagent, under a name that does not say so. */
   role?: 'todo' | 'subagent'
+  /** What a command ended with, where the agent says it. */
+  exitCode?: number
 }
 
 type AcpDiff = Extract<ToolCallContent, { type: 'diff' }>
@@ -119,4 +121,43 @@ export function readCursorToolCall(call: AcpToolCall): AcpToolReading {
     return { ...call, rawInput: todos ? { ...input, todos } : input, role: 'todo' }
   }
   return call.content ? { ...call, content: call.content.map(cursorDiff) } : call
+}
+
+// ── Antigravity ───────────────────────────────────────────────────────────
+
+const ANTIGRAVITY_COMMAND_KEYS = ['CommandLine', 'command_line', 'commandLine']
+const ANTIGRAVITY_CWD_KEYS = ['Cwd', 'WorkingDirectory', 'working_dir', 'workingDir']
+const ANTIGRAVITY_EDITED_KEYS = ['TargetFile', 'target_file', 'AbsolutePath', 'absolute_path', 'Path']
+const ANTIGRAVITY_READ_KEYS = ['AbsolutePath', 'absolute_path', 'Path', 'File', 'DirectoryPath']
+
+/** The first of `keys` the input names, moved to `shared`; an input that already uses the shared name keeps it. */
+function renameKey(input: Record<string, unknown>, keys: readonly string[], shared: string): Record<string, unknown> {
+  const filled = (key: string) => typeof input[key] === 'string' && (input[key] as string).trim() !== ''
+  const from = keys.find(filled)
+  if (!from || filled(shared)) return input
+  const { [from]: value, ...rest } = input
+  return { ...rest, [shared]: value }
+}
+
+/**
+ * Antigravity's calls. Its input names are its own (`CommandLine`,
+ * `TargetFile`), a command's result is an object holding the output and the
+ * exit code, and one that failed is still reported as completed.
+ */
+export function readAntigravityToolCall(call: AcpToolCall): AcpToolReading {
+  const given = record(call.rawInput)
+  let input = given && renameKey(renameKey(given, ANTIGRAVITY_COMMAND_KEYS, 'command'), ANTIGRAVITY_CWD_KEYS, 'cwd')
+  const kind = call.kind ?? (typeof input?.command === 'string' ? 'execute' : undefined)
+  if (input && (kind === 'edit' || kind === 'delete' || kind === 'move'))
+    input = renameKey(input, ANTIGRAVITY_EDITED_KEYS, 'path')
+  else if (input && kind === 'read') input = renameKey(input, ANTIGRAVITY_READ_KEYS, 'path')
+  const reading: AcpToolReading = { ...call, ...(kind ? { kind } : {}), ...(input ? { rawInput: input } : {}) }
+  const result = kind === 'execute' ? record(call.rawOutput) : null
+  if (!result) return reading
+  const exitCode = [result.exitCode, result.exit_code].find((code): code is number => typeof code === 'number')
+  const output = [result.combinedOutput, result.combined_output, result.output].find((text) => typeof text === 'string')
+  if (output !== undefined) reading.rawOutput = output
+  if (exitCode !== undefined) reading.exitCode = exitCode
+  if (exitCode && call.status === 'completed') reading.status = 'failed'
+  return reading
 }

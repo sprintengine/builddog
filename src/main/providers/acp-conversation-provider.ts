@@ -12,6 +12,7 @@ import {
   acpDiffs,
   acpRequestedToolCall,
   mergeAcpToolCall,
+  readAntigravityToolCall,
   readCursorToolCall,
   withAcpDiffs,
   withLocatedFile,
@@ -152,6 +153,8 @@ export type AcpProfile = {
   asksQuestion?: (request: RequestPermissionRequest) => boolean
   // Environment every launch of the child adds, whatever the preset.
   env?: Record<string, string>
+  // The agent takes HTTP MCP servers though its handshake does not say so.
+  acceptsHttpMcp?: boolean
   // The oldest version of the agent its chats work with, read off the
   // `agentInfo.version` its handshake reports. An older one is refused with
   // the words `tooOld` gives; one that reports no version it can read runs.
@@ -341,6 +344,8 @@ export const ACP_PROFILES: AcpProfile[] = [
     images: false,
     planMode: false,
     asksQuestion: (request) => request.toolCall.toolCallId.startsWith('interaction_'),
+    readTool: readAntigravityToolCall,
+    acceptsHttpMcp: true,
     // Asks Antigravity not to update itself as it starts. An update under a
     // chat's running child would replace the program it is running, and the
     // chat has nowhere to show it.
@@ -349,14 +354,15 @@ export const ACP_PROFILES: AcpProfile[] = [
     // not documented, so a bare session is opened to read its models only
     // when it says that it can delete one.
     bareSessionNeedsDelete: true,
-    // Its handshake has been seen to name itself `agy_acp_server_<version>`,
-    // and releases before 1.5.1 to behave differently towards ACP clients.
-    // Neither the format nor the floor is in Antigravity's documentation, so
-    // a version reported in any other form is not read, and the chat starts.
+    // Its handshake names the version plainly ("1.5.22"); release 1.1.1 put
+    // `agy_acp_server_` in front. Releases before 1.5.1 behave differently
+    // towards ACP clients. Neither the format nor the floor is in
+    // Antigravity's documentation, so a version reported in any other form is
+    // not read, and the chat starts.
     // The floor promises no particular model: the documentation still says
     // that some models are offered only to editors that Google allows.
     minimumVersion: {
-      read: (reported) => /^agy_acp_server_(\d+\.\d+\.\d+)/u.exec(reported)?.[1] ?? null,
+      read: (reported) => /^(?:agy_acp_server_|v)?(\d+\.\d+\.\d+)/u.exec(reported)?.[1] ?? null,
       minimum: '1.5.1',
       tooOld: (found) => copy.server.acpConversationProvider.antigravityTooOld(found, '1.5.1'),
     },
@@ -1457,9 +1463,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 : tool.rawInput,
         })
       const output =
-        value.rawOutput !== undefined && value.rawOutput !== null
+        tool.rawOutput !== undefined
           ? acpRawOutputText(
-              value.rawOutput,
+              tool.rawOutput,
               tool.kind === 'read'
                 ? content.flatMap((entry) =>
                     entry.type === 'content' && entry.content.type === 'text' ? [entry.content.text] : [],
@@ -1478,7 +1484,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // A step's pictures (a browser screenshot), kept to show under it rather
       // than as base64 in its output; on disk before the step says where. Its
       // words end with a line for any picture past those kept.
-      const blocks = acpImageBlocks(content, value.rawOutput)
+      const blocks = acpImageBlocks(content, tool.rawOutput)
       const pictures = state.input.workspaceRoot ? toolResultImages(blocks) : []
       const notShown = toolImagesNotShown(blocks, pictures.length)
       const write = pictures.length
@@ -1492,12 +1498,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             images: pictures,
           })
         : null
-      if (
-        value.status === 'completed' ||
-        value.status === 'failed' ||
-        value.rawOutput !== undefined ||
-        content.length
-      ) {
+      if (value.status === 'completed' || value.status === 'failed' || tool.rawOutput !== undefined || content.length) {
+        const failed = value.status === 'failed' || (value.status === 'completed' && tool.status === 'failed')
         const payload: Record<string, unknown> = {
           toolUseId: value.toolCallId,
           toolCallId: value.toolCallId,
@@ -1508,8 +1510,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
               : Array.isArray(output)
                 ? [...output, notShown]
                 : output,
-          status: value.status === 'failed' ? 'error' : value.status === 'completed' ? 'success' : 'running',
-          isError: value.status === 'failed',
+          status: failed ? 'error' : value.status === 'completed' ? 'success' : 'running',
+          isError: failed,
+          ...(tool.exitCode !== undefined ? { exitCode: tool.exitCode } : {}),
           partial: value.status !== 'completed' && value.status !== 'failed',
         }
         // The same list, which the write trims of any file it could not make.
@@ -1757,7 +1760,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             : null,
           state.input.mcpServers ?? [],
         )
-        const mcpServers = acpMcpServers(servers, state.mcpCapabilities, profile.displayName)
+        const mcpServers = acpMcpServers(
+          servers,
+          { ...state.mcpCapabilities, ...(profile.acceptsHttpMcp ? { http: true } : {}) },
+          profile.displayName,
+        )
         const cwd = state.input.workspaceRoot!
         state.opened = { cwd, mcpServers }
         let began = false
