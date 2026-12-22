@@ -92,7 +92,8 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
 `src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
 `packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
-(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Turned on and off in Settings ▸ Chats
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). The running work of an ACP agent is what its
+profile says runs on after a reply (`keepsRunning`, `src/main/providers/acp-conversation-provider.ts`). Turned on and off in Settings ▸ Chats
 (`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
@@ -1906,9 +1907,22 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
+**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code and Antigravity): one provider,
+`src/main/providers/acp-conversation-provider.ts`, with a row for each agent in its `ACP_PROFILES`, which holds
+everything that differs between them. How an agent's own tool calls are read is
+`src/main/providers/acp-tool-calls.ts`, its errors `acp-failures.ts`, and the model list kept for an agent that
+cannot be asked for one `acp-model-memory.ts`. What OpenCode 1.x says beside the protocol (its subagents' permission
+requests, its questions, its waits) comes through `opencode-side-channel.ts`. Its questions, and any agent's forms,
+are read in `acp-questions.ts`, and what Grok Build says in shapes of its own (its tool calls and token counts) in
+`grok-messages.ts`. The behaviour is written up in `docs/conversations.md`. Tests:
+`src/main/providers/acp-conversation-provider.test.ts`, `acp-conversation-provider-gateway.test.ts`,
+`opencode-side-channel.test.ts`, `grok-messages.test.ts`, `acp-questions.test.ts`.
+
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
-account read that names no account, its `unauthorized` or a connection refused with 401, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+account read that names no account, its `unauthorized` or a connection refused with 401, an ACP agent's
+`auth_required` through `acpSignInRequired`, or Cursor's own sentence for it sent as a reply, read in
+`src/main/providers/acp-failures.ts`). The button runs the agent's own sign-in
 with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
 `src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
 failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:

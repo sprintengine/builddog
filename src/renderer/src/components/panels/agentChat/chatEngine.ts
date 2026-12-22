@@ -1,5 +1,6 @@
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import type { ConversationWireModelOption } from '../../../../../../packages/conversation-protocol/src/public'
+import { copy } from '../../../../../shared/copy'
 
 // How a chat agent's engine chip reads its CLI's catalog row.
 
@@ -66,5 +67,23 @@ export function agentModelsEngineOption(
       options: rows.map((model) => ({ id: model.id, ...(model.label ? { label: model.label } : {}) })),
       allowCustomId: false,
     },
+  }
+}
+
+const EFFORT_LABELS: Readonly<Record<string, string>> = copy.panels.agentChat.chatEngine.effortLevels
+
+/**
+ * The row with the thinking levels that the chat's session reports
+ * (`capabilities.reasoningEfforts`), for a CLI whose own row names none: an ACP
+ * agent says them once a session is open, and says them again for each model.
+ */
+export function agentEffortsEngineOption(
+  option: CliRuntimeOption,
+  efforts: readonly string[] | null | undefined,
+): CliRuntimeOption {
+  if (option.reasoningSelection || !efforts?.length) return option
+  return {
+    ...option,
+    reasoningSelection: { levels: efforts.map((id) => ({ id, label: EFFORT_LABELS[id] ?? id })) },
   }
 }

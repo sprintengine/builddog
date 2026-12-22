@@ -4797,6 +4797,8 @@ export const en = {
       thisChatHasNoMessages: 'This chat has no messages to hand off yet.',
       theConversationCouldNotBe2: 'Couldn’t hand off the chat.',
       thatMessageIsNoLonger: 'That message is no longer in this chat.',
+      theMessagesBeforeThisOne:
+        'The reply before this message is too long for BuildDog to pass on to the agent, so the chat can’t go back to it.',
       thereIsNoRecordOf:
         'BuildDog didn’t save a point to return to before this message, so the chat can’t go back to it.',
       aForkNeedsAChat: 'A fork needs its own new chat.',
@@ -7530,6 +7532,18 @@ export const en = {
       subagentRequests: {
         isAsking: ' is asking',
         theAnswerDidNotGo: 'Couldn’t send your response. Try again.',
+      },
+      // src/renderer/src/components/panels/agentChat/chatEngine.ts
+      chatEngine: {
+        effortLevels: {
+          none: 'None',
+          minimal: 'Minimal',
+          low: 'Low',
+          medium: 'Medium',
+          high: 'High',
+          xhigh: 'Extra high',
+          max: 'Max',
+        },
       },
       // src/renderer/src/components/panels/agentChat/subagentResult.tsx
       subagentResult: {
@@ -11140,7 +11154,7 @@ export const en = {
         'claude-code': 'Claude Code',
         codex: 'Codex',
         opencode: 'OpenCode',
-        grok: 'Grok',
+        grok: 'Grok Build',
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
@@ -14741,7 +14755,11 @@ export const en = {
     // src/main/providers/acp-conversation-provider.ts
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
+      // Shown as the question when an agent offers several answers and no words with them.
+      agentAsksYouToChoose: 'The agent asks you to choose one.',
       noModelSelection: "You can't choose a model for this agent. Use the default model.",
+      defaultModelUnknown: (agent: string) =>
+        `${agent} didn't say which model is its default. Choose a model by name, then send your message again.`,
       // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
       antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
       antigravityTooOld: (found: string, minimum: string) =>
@@ -14756,9 +14774,6 @@ export const en = {
       runOpencodeAuthLoginIn: 'Run opencode auth login in a terminal and configure a working model.',
       runGrokLoginInA: 'Run grok login in a terminal.',
       runKimiLoginInA: 'Run kimi login in a terminal.',
-      symbolicLinksAreNotAvailable: 'Symbolic links are not available through conversation file access.',
-      fileParentIsNotA: 'File parent is not a directory.',
-      onlyRegularFilesAreAvailable: 'Only regular files are available through conversation file access.',
       cLIWasNotFoundInstall: (displayName: unknown) =>
         `Couldn't find the ${displayName} CLI. Install it, or set its command in Settings.`,
       exitedBeforeAnswering: (displayName: unknown) => `${displayName} stopped before it answered.`,
@@ -14768,14 +14783,6 @@ export const en = {
       thisModeIsUnavailableFrom: "This agent can't use that mode.",
       conversationWasStoppedDuringStartup: 'The chat was stopped while it was starting.',
       aCPProtocolFrameExceedsThe: 'ACP protocol frame exceeds the size limit.',
-      noActiveConversationTurn: 'No active conversation turn.',
-      fileExceedsTheConversationRead: 'File exceeds the conversation read limit.',
-      binaryFilesAreNotSupported: 'Binary files are not supported.',
-      thisConversationModeIsRead: 'This conversation mode is read-only.',
-      fileExceedsTheConversationWrite: 'File exceeds the conversation write limit.',
-      conversationFileCallbacksCanEdit:
-        'Conversation file callbacks can edit existing files only. Use the native CLI file tool to create a file.',
-      fileWriteWasNotApproved: 'File write was not approved.',
       aCPProtocolVersionIsIncompatible: 'ACP protocol version is incompatible.',
       aCPStartupTimedOut: 'The agent took too long to start.',
       aCPSessionIsUnavailable: 'The agent is no longer running in this chat.',
@@ -14790,6 +14797,11 @@ export const en = {
       wouldChangeSPermissionsFrom: (command: unknown, displayName: unknown) =>
         `${command} would change ${displayName}'s permissions. Use the permission picker in the chat box instead.`,
       processExited: (displayName: unknown) => `${displayName} stopped.`,
+      declinedToAnswer: (agent: string) => `${agent} declined to answer. Reword your message, then send it again.`,
+      replyReachedLengthLimit: (agent: string) =>
+        `This reply was cut off because it reached the length limit. Ask ${agent} to continue.`,
+      replyReachedStepLimit: (agent: string) =>
+        `${agent} stopped because it reached the limit of steps for one message. Ask it to continue.`,
       couldNotReopenItsPrevious: (displayName: unknown) =>
         `${displayName} couldn't reopen its last session, so this chat continues in a new one. It was given the earlier messages as context.`,
       theNewModelStartsWith: 'The new model starts with your next message. This reply finishes on the old one.',
@@ -14802,7 +14814,7 @@ export const en = {
       codexDidNotPrintIts: 'Codex did not print its model list as JSON.',
       codexPrintedJSONWithoutA: 'Codex printed JSON without a models list.',
       cursorDidNotPrintA: 'Cursor did not print a model list.',
-      grokDidNotPrintA: 'Grok did not print a model list.',
+      grokDidNotPrintA: 'Grok Build did not print a model list.',
       openCodePrintedNoModels: 'OpenCode printed no models.',
       didNotAnswerWithinS: (displayName: unknown, command: unknown, seconds: unknown) =>
         `${displayName} did not answer \`${command}\` within ${seconds} s.`,
@@ -17108,7 +17120,7 @@ export const en = {
       noAgentSessionsOnThis: 'No agent sessions on this machine yet',
       pickALongerPeriodTo: 'Pick a longer period to see earlier sessions.',
       usageAppearsOnceClaudeCode:
-        'When Claude Code, Codex, OpenCode, Gemini or Grok runs on this machine, its usage will show here.',
+        'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
