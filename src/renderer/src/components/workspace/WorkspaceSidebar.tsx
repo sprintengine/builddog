@@ -389,6 +389,8 @@ type WorkspaceSidebarProps = {
    */
   onDeleteSettledChat?: (workspaceId: string) => void
   onSetSidebarCollapsed: (collapsed: boolean) => void
+  /** False in Settings, where dragging the edge stops at the narrowest width instead of hiding the sidebar. */
+  canCollapse?: boolean
   // Persisted expanded width (px) and its setter, for drag-to-resize.
   sidebarWidth: number
   onSetSidebarWidth: (width: number) => void
@@ -474,6 +476,7 @@ function WorkspaceSidebar({
   workspaceWindowId,
   isDetachedWindow,
   sidebarCollapsed,
+  canCollapse = true,
   fillWidth = false,
   revealed = false,
   chromeSlot,
@@ -1377,7 +1380,7 @@ function WorkspaceSidebar({
       startColumnResizeDrag(event, {
         onDrag: (clientX) => {
           const outcome = resolveSidebarResize(startWidth + (clientX - startX))
-          if (outcome.kind === 'collapse') {
+          if (outcome.kind === 'collapse' && canCollapse) {
             if (!collapsed) {
               collapsed = true
               dragWidthRef.current = null
@@ -1391,8 +1394,9 @@ function WorkspaceSidebar({
           }
           // Per-frame update stays in the DOM: no store mutation, so no registry
           // re-serialization and no app-wide re-render while dragging.
-          dragWidthRef.current = outcome.width
-          if (sidebarRef.current) sidebarRef.current.style.width = `${outcome.width}px`
+          const width = outcome.kind === 'width' ? outcome.width : SIDEBAR_MIN_WIDTH
+          dragWidthRef.current = width
+          if (sidebarRef.current) sidebarRef.current.style.width = `${width}px`
         },
         onDragEnd: () => {
           // Commit the final width to the store exactly once (skipped if the drag
@@ -1404,7 +1408,7 @@ function WorkspaceSidebar({
         },
       })
     },
-    [sidebarCollapsed, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
+    [sidebarCollapsed, canCollapse, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
   )
 
   // Keyboard resizing for the separator handle: arrows nudge width (and cross
@@ -1416,8 +1420,8 @@ function WorkspaceSidebar({
         event.preventDefault()
         if (sidebarCollapsed) return
         const next = sidebarWidth - STEP
-        if (next < SIDEBAR_MIN_WIDTH) onSetSidebarCollapsed(true)
-        else onSetSidebarWidth(next)
+        if (next < SIDEBAR_MIN_WIDTH && canCollapse) onSetSidebarCollapsed(true)
+        else onSetSidebarWidth(Math.max(next, SIDEBAR_MIN_WIDTH))
       } else if (event.key === 'ArrowRight') {
         event.preventDefault()
         if (sidebarCollapsed) {
@@ -1432,7 +1436,7 @@ function WorkspaceSidebar({
         onSetSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
       }
     },
-    [sidebarCollapsed, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
+    [sidebarCollapsed, canCollapse, sidebarWidth, onSetSidebarCollapsed, onSetSidebarWidth],
   )
 
   // Double-click resets to the default width (and expands if collapsed).

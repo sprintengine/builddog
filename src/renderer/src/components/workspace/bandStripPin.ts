@@ -43,8 +43,10 @@ export function pillPinOffset(m: PinMeasure): number {
   return Math.round(offset)
 }
 
+// The same test as the rules in index.css that fan the tabs out. An open "+"
+// menu keeps them out while the pointer and the focus are both in the menu.
 function fannedOut(strip: Element): boolean {
-  return strip.matches(':hover, :has(:focus-visible)')
+  return strip.matches(":hover, :has(:focus-visible, [aria-expanded='true'])")
 }
 
 function shiftOf(tabs: HTMLElement): number {

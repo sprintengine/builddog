@@ -158,6 +158,9 @@ export function usePaneTabDocking(
     (changed: Model, action: Action) => {
       notifyPaneSlotsMoved(workspaceId)
       if (action.type !== Actions.MOVE_NODE) return
+      // A "+" brought it to its strip for this once. Only a drag teaches, or
+      // one pick beside a chat would open Files over every chat.
+      if (stripForNextTab.has(workspaceId)) return
       const node = changed.getNodeById(String((action.data as { fromNode?: unknown }).fromNode ?? ''))
       if (!(node instanceof TabNode)) return
       const kind = dockKindOfNode(workspaceId, node)

@@ -97,14 +97,12 @@ import { listedAgentsOfChat, useListedAgentsOfChat, useListedChatTitle } from '.
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
-  IconButton,
   LoadingOverlay,
   MenuDivider,
   MenuItem,
   MenuSwatchRow,
   StatusDot,
   type Tone,
-  Tooltip,
   WorkingMark,
 } from '../ui'
 import {
@@ -2360,11 +2358,11 @@ function WorkspaceLayoutBody({
     [openTabContextMenu],
   )
 
-  // The tab strip's "+". On a strip that hosts agents and terminals it opens a
-  // new agent. On a strip of tools, files or the agent's summary it lists the
-  // tools, and the one picked opens in that strip: a new agent has nothing to
-  // do with the files beside it. Sticky, so it stays put when the tabs
-  // overflow and scroll.
+  // The tab strip's "+". It lists the tools, and the one picked opens in that
+  // strip. On a strip that hosts agents and terminals the list starts with a
+  // new agent, which a strip of tools or files leaves out: a new agent has
+  // nothing to do with the files beside it. Sticky, so it stays put when the
+  // tabs overflow and scroll.
   const renderTabSet = useCallback<(tabSetNode: TabSetNode | BorderNode, values: ITabSetRenderValues) => void>(
     (tabSetNode, values) => {
       if (!(tabSetNode instanceof TabSetNode)) return
@@ -2384,37 +2382,16 @@ function WorkspaceLayoutBody({
         const component = child.getComponent()
         return component === 'agent' || component === 'terminal' || component === NEW_AGENT_TAB_COMPONENT
       })
-      if (!hostsAgents) {
-        if (toolStrip)
-          values.stickyButtons.push(
-            <PaneStripAddMenu key="open-here" workspaceId={workspaceId} tabsetId={tabSetNode.getId()} />,
-          )
-        return
-      }
+      if (!hostsAgents && !toolStrip) return
+      const tabsetId = tabSetNode.getId()
       values.stickyButtons.push(
-        <Tooltip key="new-agent" content={copy.workspace.workspaceLayout.newAgent} placement="bottom">
-          {/* Under a split, `GHOST_TONE.quiet` is this control's rest ink
-              exactly — `--text-disabled`, lifting on `--bg-hover` — which
-              keeps a sticky control from competing with the tab labels beside
-              it. On the band it is folded away until the pill is hovered, and
-              then it is the one thing the half pill it rides in holds, so it
-              takes the ordinary ink and the tab strip's step. */}
-          <IconButton
-            tone={marks ? 'neutral' : 'quiet'}
-            size={marks ? '2xs' : 'sm'}
-            aria-label={copy.workspace.workspaceLayout.newAgent}
-            onClick={(event) => {
-              // The strip's own click handler would select whatever tab sits
-              // under the button; this is a control, not a tab.
-              event.stopPropagation()
-              onNewAgentTab(tabSetNode.getId())
-            }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="icon-xs">
-              <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
-            </svg>
-          </IconButton>
-        </Tooltip>,
+        <PaneStripAddMenu
+          key="open-here"
+          workspaceId={workspaceId}
+          tabsetId={tabsetId}
+          inPill={hostsAgents && marks !== null}
+          {...(hostsAgents ? { onNewAgent: () => onNewAgentTab(tabsetId) } : {})}
+        />,
       )
     },
     [onNewAgentTab, workspaceId],

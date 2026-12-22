@@ -897,11 +897,12 @@ window. The agent's summary is the `agent-card` tab (`AgentCardTab` in `PaneLayo
 `paneState.open` is true. `src/renderer/src/components/workspace/pane/usePaneTabDocking.ts` keeps the layout in step with
 the store, and it learns where the person docks each kind of tool (the `paneDocks` setting).
 `src/renderer/src/components/workspace/pane/paneDock.ts` decides where a new tab goes (`dockTab`, `DEFAULT_PANE_DOCKS`), and
-`src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. A strip of
-tools, files or the agent's summary has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, drawn by
+`src/renderer/src/components/workspace/pane/paneReveal.ts` brings a tab forward when the store asks for it. Every
+strip has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, drawn by
 `renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the same tools as the agent's
 summary does, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
-only ever open once, such as Files, moves into that strip. A strip of chats keeps its own "+", which opens a new agent.
+only ever open once, such as Files, moves into that strip. On a strip of chats or terminals the menu starts with
+New agent.
 Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
 than the window's ground. Open files are placed
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
@@ -1704,7 +1705,8 @@ time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), 
 `src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
 `src/server/machine/machine-sign-in.test.ts`.
 
-**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
+**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area; the sidebar
+is always shown there, even when the person has hidden it, which `WorkspaceManager.tsx` decides):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
 `settingsOverlay.initialTab` (`openSettingsOverlay`, `setSettingsSection` in

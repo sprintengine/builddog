@@ -3440,7 +3440,7 @@ body[data-selection-pane-focused]
     opacity var(--motion-fast) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]) .flexlayout__tab_button_trailing {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]) .flexlayout__tab_button_trailing {
   min-width: 0;
   max-width: 0;
   margin: 0;
@@ -3495,7 +3495,7 @@ body[data-selection-pane-focused]
     translate var(--motion-normal) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected {
   max-width: 220px;
   margin-left: 4px;
   padding: 0 10px 0 8px;
@@ -3510,25 +3510,25 @@ body[data-selection-pane-focused]
   z-index: 2;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
   translate: -16px 0;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
   translate: 16px 0;
 }
 
 /* The tabs are dealt out nearest first: each step further from the pill starts
    its slide a little later. Folding back has no delay. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
   transition-delay: 0s, 0s, 0s, 0s, 40ms, 40ms;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
   transition-delay: 0s, 0s, 0s, 0s, 80ms, 80ms;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
   transition-delay: 0s, 0s, 0s, 0s, 120ms, 120ms;
 }
 
@@ -3541,20 +3541,20 @@ body[data-selection-pane-focused]
   content: none;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
   margin-right: 6px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
   margin-right: 10px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
   margin-right: 15px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after,
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after,
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   content: '';
   position: absolute;
   top: 3px;
@@ -3570,22 +3570,24 @@ body[data-selection-pane-focused]
   pointer-events: none;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   top: 5px;
   bottom: 5px;
   right: -10px;
   width: 10px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
   box-shadow:
     5px 0 0 -2px var(--composer-surface),
     6px 0 0 -2px var(--border-default);
 }
 
 /* While they are out the whole strip holds the pointer, so crossing a gap between
-   pills, or the way to the "+", does not fold them back up under it. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) {
+   pills, or the way to the "+", does not fold them back up under it. An open "+"
+   menu holds them out as well (`aria-expanded`), because the pointer and the
+   focus are both in the menu then. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) {
   pointer-events: auto;
 }
 
@@ -3629,7 +3631,7 @@ body[data-selection-pane-focused]
   isolation: isolate;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar_sticky_buttons_container {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar_sticky_buttons_container {
   max-width: calc(var(--band-plus-tuck) + var(--control-xs) + var(--sem-space-2xs));
   opacity: 1;
   visibility: visible;
@@ -3651,7 +3653,7 @@ body[data-selection-pane-focused]
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar {
   opacity: 1;
   pointer-events: auto;
 }
@@ -3726,7 +3728,7 @@ body[data-selection-pane-focused]
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button--unselected,
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar,
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container,
-  .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar_sticky_buttons_container {
+  .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar_sticky_buttons_container {
     transition: none;
   }
 }

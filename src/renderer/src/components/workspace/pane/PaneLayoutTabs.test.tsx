@@ -242,3 +242,34 @@ test("a tool's tab registers its slot while it is drawn, and takes it away after
   root = null
   assert.equal(paneSlotElement(WS, 't1'), null)
 })
+
+test('the "+" of a strip of chats offers a new agent first, then the tools', async () => {
+  await seed({ open: false, activeTabId: null, tabs: [] })
+  const { PaneStripAddMenu } = await import('./PaneLayoutTabs')
+  host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  root = createRoot(host as unknown as Element)
+  let started = 0
+  act(() => {
+    root?.render(
+      React.createElement(PaneStripAddMenu, { workspaceId: WS, tabsetId: 'chats', onNewAgent: () => (started += 1) }),
+    )
+  })
+  const trigger = button(host, 'Open a tab here')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const rows = [...dom.window.document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent?.trim())
+  assert.equal(rows[0], 'New agent')
+  assert.ok(rows.some((row) => row?.startsWith('Files')))
+  await act(async () => menuItem('New agent')?.click())
+  assert.equal(started, 1)
+  assert.equal(menuItem('New agent'), null, 'the menu closes behind the pick')
+
+  await act(async () => trigger.click())
+  const browser = [...dom.window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((row) =>
+    row.textContent?.trim().startsWith('Browser'),
+  )
+  await act(async () => browser?.click())
+  assert.equal((await paneOf())?.tabs[0]?.kind, 'browser')
+  assert.equal(started, 1)
+})

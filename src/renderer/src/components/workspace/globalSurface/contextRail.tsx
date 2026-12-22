@@ -65,11 +65,11 @@ export function useContextRailSlot(): ContextRailSlot | null {
  * True while the person has hidden the sidebar in a window that is wide enough
  * to show it beside the page. A hidden sidebar has no column to give, so a
  * surface's rail would otherwise stand beside its page as a second column.
- * Settings keeps its sections there, because nothing else reaches them. A door
+ * The sidebar is always shown in Settings, so this is false there. A door
  * with a glyph on the rail draws none, because its glyph shows the same list in
  * the pop-out (sidebarHoverReveal.tsx). Leaving it beside the page made hiding
  * the sidebar look as if it did nothing. A door with no glyph on the rail keeps
- * its list beside the page, for the same reason that Settings does.
+ * its list beside the page, because nothing else reaches it.
  */
 export const SidebarHiddenContext = React.createContext(false)
 
