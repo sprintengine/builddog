@@ -112,6 +112,12 @@ own end. Tool streams, checkpoints and idle attention are settled once, at
 that real end. "Edit from here" on a steered message without a cursor goes
 back before the turn it joined, taking that turn's message out of view too.
 
+The Codex adapter hands a steer over with `turn/steer`, naming the turn that it
+expects to be running. Codex reads the message at that turn's next step, and
+the turn ends once, as before. A turn that has just ended, or a compaction,
+refuses it, and the client then holds the message as a queued one. Codex has no
+point within a turn to go back to, so a Codex steer carries no cursor.
+
 "Fork from here" rides the cursor as well, into a new transcript.
 `forkAtTurn` reads the parent's visible events (turns a rewind hid stay
 behind), cuts them after a reply's turn end or before a user message, and walks

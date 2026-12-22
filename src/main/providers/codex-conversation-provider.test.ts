@@ -3069,3 +3069,55 @@ test('a Codex that will not take the bypass policy is given never', async () => 
     expect(f.events.at(-1)?.type).toBe('turn_completed')
   }
 })
+
+test('a message steers the turn that is running, with its skills and pictures', async () => {
+  const f = fixture()
+  expect(f.adapter.capabilities?.steer).toBe(true)
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({ method: 'turn/started', params: { threadId: 'native-thread', turn: { id: 'native-turn' } } })
+  expect(
+    await f.adapter.steer!({
+      ...f.input,
+      turnId: 'turn',
+      message: 'Use blue instead.',
+      attachments: [{ mediaType: 'image/png', dataBase64: 'AAAA' }],
+    } as Parameters<NonNullable<typeof f.adapter.steer>>[0]),
+  ).toEqual({ ok: true })
+  expect(f.calls.find((call) => call.method === 'turn/steer')?.params).toEqual({
+    threadId: 'native-thread',
+    expectedTurnId: 'native-turn',
+    input: [
+      { type: 'text', text: 'Use blue instead.', text_elements: [] },
+      { type: 'image', url: 'data:image/png;base64,AAAA' },
+    ],
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  // One turn, however many messages it took.
+  expect(f.events.filter((event) => event.type === 'turn_completed')).toHaveLength(1)
+})
+
+test('a message Codex cannot take mid-turn is refused, so it waits for the next turn', async () => {
+  const f = fixture({
+    refuse: (method) => {
+      if (method === 'turn/steer') throw new CodexRpcError('no active turn to steer')
+    },
+  })
+  const steer = (message: string, turnId = 'turn') => f.adapter.steer!({ ...f.input, turnId, message })
+  await f.adapter.startSession(f.input)
+  expect((await steer('Hello')).ok).toBe(false)
+  const done = f.send()
+  await f.started
+  await f.message({ method: 'turn/started', params: { threadId: 'native-thread', turn: { id: 'native-turn' } } })
+  expect((await steer('Hello', 'another-turn')).ok).toBe(false)
+  expect((await steer('/compact')).ok).toBe(false)
+  expect((await steer('/goal ship it')).ok).toBe(false)
+  expect(f.calls.some((call) => call.method === 'turn/steer')).toBe(false)
+  // The turn ended on Codex's side a moment before.
+  expect(await steer('Hello')).toEqual({ ok: false, message: 'no active turn to steer' })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect((await steer('Hello')).ok).toBe(false)
+})

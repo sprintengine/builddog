@@ -4084,7 +4084,9 @@ export class ConversationRuntime {
         follows &&
         before &&
         !before.continuation &&
-        session.activeTurnId === follows &&
+        // By the turn it was sent as: a steer has moved the chat on to a later
+        // one, which the provider knows by the first one's id.
+        session.activeTurnId === before.turnId &&
         before.streamTurnId === follows
       ) {
         await before.ended

@@ -71,7 +71,7 @@ async function codexChat() {
     },
   })
   runtimes.add(runtime)
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-codex-goal-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-codex-chat-'))
   roots.add(workspaceRoot)
   const events: ConversationEvent[] = []
   runtime.onEvent((event) => events.push(event))
@@ -84,7 +84,8 @@ async function codexChat() {
   })
   if (!started.ok) throw new Error(started.message)
   const sessionId = started.session.sessionId
-  const send = (message: string) => runtime.sendTurn({ sessionId, message })
+  const send = (message: string, options: { steer?: boolean } = {}) =>
+    runtime.sendTurn({ sessionId, message, ...options })
   const status = () => {
     const listed = runtime.listSessions()
     return listed.ok ? listed.sessions.find((session) => session.sessionId === sessionId)?.status : undefined
@@ -177,4 +178,24 @@ test('Stop on a turn Codex started toward its goal pauses the goal, then ends th
   ])
   expect((chat.calls.at(-1)?.params as { turnId?: string }).turnId).toBe('goal-2')
   expect(chat.status()).toBe('ready')
+})
+
+test('a message steered into a Codex turn joins it, and the turn Codex starts after it still reaches the chat', async () => {
+  const chat = await codexChat()
+  const sending = chat.send('Build the page.')
+  await until(() => chat.calls.some((call) => call.method === 'turn/start'))
+  await chat.codex(chat.turnStarted('native-turn'), chat.said('native-turn', 'Making it red.'))
+  await until(() => chat.events.some((event) => event.type === 'content_delta'))
+  const steering = chat.send('Make it blue.', { steer: true })
+  await until(() => chat.events.filter((event) => event.type === 'user_message').length === 2)
+  expect(chat.calls.find((call) => call.method === 'turn/steer')?.params).toMatchObject({
+    expectedTurnId: 'native-turn',
+    input: [{ type: 'text', text: 'Make it blue.' }],
+  })
+  await chat.codex(chat.turnCompleted('native-turn'), chat.turnStarted('own-turn'), chat.said('own-turn', 'Going on.'))
+  expect((await sending).ok).toBe(true)
+  expect((await steering).ok).toBe(true)
+  await until(() => chat.events.some((event) => event.payload?.text === 'Going on.'))
+  await chat.codex(chat.turnCompleted('own-turn'))
+  await until(() => chat.status() === 'ready')
 })

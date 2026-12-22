@@ -2709,6 +2709,7 @@ export const en = {
         codexConversationIsNotActive: 'Codex conversation is not active.',
         codexIsAlreadyRunningA: 'Codex is already working.',
         thisCodexConnectionDoesNot: 'This Codex can’t use plan mode.',
+        codexCannotTakeThisNow: 'Codex can’t take a message right now.',
         thisCodexApprovalIsNo: 'Codex is no longer waiting for this approval.',
         codexIsNotRunningFor: 'Codex is not running for this chat.',
         codexSwitchesItsMCPServers: 'To turn a Codex MCP server on or off, edit its config.toml.',

@@ -25,7 +25,9 @@ import type {
 import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type {
   ConversationProviderAdapter,
+  ConversationProviderSteerResult,
   MockAdapterSessionInput,
+  MockAdapterSteerInput,
   MockAdapterTurnInput,
 } from './conversation-provider-adapter'
 import {
@@ -1468,6 +1470,11 @@ export function createCodexConversationProvider(
       clearTimeout(timer)
     }
   }
+  // A `$name` Codex listed goes as the skill itself too, by its path; the text
+  // keeps the mention as typed.
+  async function mentionedSkills(state: Session, message: string) {
+    return message.includes('$') ? codexSkillInputs(message, await listedSkillsSoon(state)) : []
+  }
   // Codex's own account of each MCP server: whether it connected, whether it
   // waits for a sign-in, and the tools it brought. Published for the composer
   // beside the startup states its notifications carry.
@@ -1741,6 +1748,7 @@ export function createCodexConversationProvider(
       cost: false,
       contextMeter: false,
       liveModelSwitch: true,
+      steer: true,
       mcpServerActions: ['reconnect', 'sign-in'],
       fork: true,
     },
@@ -1861,11 +1869,7 @@ export function createCodexConversationProvider(
           if (input.mode === 'ask' && !codexPermissionPolicy(state.input.permissionPreset).approvalPolicy)
             state.resetPolicy = true
           const seeding = state.replayHistory
-          // A `$name` Codex listed goes as the skill itself too, by its path;
-          // the text keeps the mention as typed.
-          const skills = input.message.includes('$')
-            ? codexSkillInputs(input.message, await listedSkillsSoon(state))
-            : []
+          const skills = await mentionedSkills(state, input.message)
           const result = await requestWithPolicy(state, 'turn/start', {
             threadId: state.threadId,
             ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
@@ -1874,14 +1878,7 @@ export function createCodexConversationProvider(
             // and its own default is not to. A turn's choice stays with the
             // thread, and `auto` is what its terminal shows.
             ...(state.ownReasoningSummary ? {} : { summary: 'auto' }),
-            input: [
-              { type: 'text', text: withReplayedHistory(state, input.message), text_elements: [] },
-              ...skills,
-              ...(input.attachments ?? []).map((attachment) => ({
-                type: 'image',
-                url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
-              })),
-            ],
+            input: codexUserInput(withReplayedHistory(state, input.message), skills, input.attachments),
             ...(policy.approvalPolicy
               ? {
                   approvalPolicy: policy.approvalPolicy,
@@ -1914,6 +1911,46 @@ export function createCodexConversationProvider(
       } finally {
         input.signal?.removeEventListener('abort', abort)
       }
+    },
+    // A message for the turn that is running (`turn/steer`): Codex reads it at
+    // its next step, which it takes at once when it is only waiting. The turn
+    // goes on as the same one, so its events and its end stay where they are.
+    // One that Codex cannot take waits in the composer's queue, as any refused
+    // steer does: the turn has ended, it is a compaction or a goal request
+    // that Codex has not started on, or the message is itself one of those.
+    async steer(input: MockAdapterSteerInput): Promise<ConversationProviderSteerResult> {
+      const refused = {
+        ok: false as const,
+        message: copy.main.providers.codexConversationProvider.codexCannotTakeThisNow,
+      }
+      const state = sessions.get(input.sessionId)
+      const turn = state?.turn
+      const steerable = () =>
+        Boolean(
+          state?.transport &&
+          turn?.nativeId &&
+          state.turn === turn &&
+          turn.id === input.turnId &&
+          !turn.cancelled &&
+          !turn.compact,
+        )
+      const images = input.attachments?.length ?? 0
+      if (!state || !turn || !steerable()) return refused
+      if (codexCompactRequest(input.message, images) || codexGoalRequest(input.message, images)) return refused
+      const skills = await mentionedSkills(state, input.message)
+      if (!steerable()) return refused
+      try {
+        await state.transport!.request('turn/steer', {
+          threadId: state.threadId,
+          expectedTurnId: turn.nativeId,
+          input: codexUserInput(input.message, skills, input.attachments),
+        })
+      } catch (error) {
+        return error instanceof Error ? { ok: false, message: error.message } : refused
+      }
+      turn.message = turn.message ? `${turn.message}\n\n${input.message}` : input.message
+      state.lastActivityAt = Date.now()
+      return { ok: true }
     },
     resolveApproval(input) {
       const state = sessions.get(input.sessionId),
@@ -2097,6 +2134,22 @@ function withReplayedHistory(state: Session, message: string): string {
   ].join('\n\n')
   // not-copy: This replays the conversation so far to the agent as part of its input.
   return prior ? `Previous conversation:\n${prior}\n\nUser: ${message}` : message
+}
+
+// A message as Codex takes it, at the start of a turn or during one.
+function codexUserInput(
+  message: string,
+  skills: ReturnType<typeof codexSkillInputs>,
+  attachments: MockAdapterTurnInput['attachments'],
+): RecordValue[] {
+  return [
+    { type: 'text', text: message, text_elements: [] },
+    ...skills,
+    ...(attachments ?? []).map((attachment) => ({
+      type: 'image',
+      url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
+    })),
+  ]
 }
 
 // The executable could not be started from where it was found: look it up
