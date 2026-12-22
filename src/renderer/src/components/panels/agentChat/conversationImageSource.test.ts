@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { resolveTerminalFileReferencePath } from '../../../utils/terminalFileLinks'
-import { conversationImageSource } from './ConversationImage'
+import { conversationImageSource } from '../../../../../shared/links/imageSource'
 
 test('a reply image on another machine is not read', () => {
   for (const src of [

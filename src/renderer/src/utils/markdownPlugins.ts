@@ -1,6 +1,7 @@
 import type { Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { ALERT_MARKER } from '../../../shared/conversation/markdownAlerts'
 import { remarkKeepAutolinkSuffixes } from './markdownAutolinkSuffixes'
 import { remarkHeadingIds } from './markdownHeadingIds'
 import { remarkMathDelimiters } from './markdownMath'
@@ -8,6 +9,7 @@ import { remarkUserText } from './markdownUserText'
 import { showCodexFollowupLabels } from './markdownCodexFollowups'
 import { repairMarkdownFileLinks } from './markdownFileLinks'
 import { keepInsightLineBreaks } from './markdownInsight'
+import { remarkReplyTags } from './markdownReplyTags'
 import { remarkWindowsPaths } from './markdownWindowsPaths'
 
 // How markdown is parsed, apart from how it is drawn: the page's renderer
@@ -24,8 +26,6 @@ type MarkdownSyntaxNode = {
   children?: MarkdownSyntaxNode[]
   data?: { hProperties?: Record<string, unknown> }
 }
-
-const ALERT_MARKER = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\r?\n|$)/iu
 
 /**
  * A GitHub alert — a blockquote whose first line is `[!NOTE]`, `[!TIP]`,
@@ -69,10 +69,13 @@ export const USER_TEXT_PLUGINS = [...MARKDOWN_PLUGINS, remarkUserText]
 // remark-math builds the formulas' nodes; which delimiters open one is ours
 // (`markdownMath.tsx`), and a single dollar never does: in a reply it is a
 // price or a shell variable far more often than a formula.
+// The HTML tags that a reply may use are read here too: these are the passes of
+// an agent's reply.
 export const MATH_PLUGINS: NonNullable<Options['remarkPlugins']> = [
   ...MARKDOWN_PLUGINS,
   remarkMath,
   remarkMathDelimiters,
+  remarkReplyTags,
 ]
 
 /**

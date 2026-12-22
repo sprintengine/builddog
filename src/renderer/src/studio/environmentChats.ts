@@ -23,6 +23,8 @@ import {
   ANSWER_GRACE_MS,
   listFailureOf,
   readDue,
+  retryDelayMs,
+  UNANSWERED_QUIET_MS,
   type EnvironmentListFailure,
   type ReadHistory,
 } from './environmentChatsFreshness'
@@ -65,7 +67,8 @@ import {
 // they feed stay where they are, dimmed, rather than vanish; nothing is asked
 // of it on the clock until it is reached again, and that reconnect is what
 // reads it. A read that fails keeps the rows it had and says why
-// (`listFailure`). The rows it reads are kept by the environment's id
+// (`listFailure`); one that was not answered is asked again within seconds,
+// and is said only once none has been answered for `UNANSWERED_QUIET_MS`. The rows it reads are kept by the environment's id
 // (`environmentChatsCache.ts`), so a window that starts while the environment
 // is away draws its last-known rows until it answers. A window nobody can see reads no rows or sessions on a push: it
 // remembers what moved and reads it once it is seen again.
@@ -125,7 +128,11 @@ export type EnvironmentRows = {
    * in the list it brought back (`pendingChatChanges.ts`).
    */
   listAskedAt?: number
-  /** Why the newest read of its chats did not replace them, or null when it did: they are then a last-known list. */
+  /**
+   * Why the newest read of its chats did not replace them, or null when it
+   * did: they are then a last-known list. A read that was not answered is not
+   * said here until none has been for a while (`UNANSWERED_QUIET_MS`).
+   */
   listFailure?: EnvironmentListFailure | null
   /**
    * A paired desktop's chat containers and their chats, as it last listed
@@ -436,6 +443,54 @@ export function createEnvironmentChatSource(
     }
   }
 
+  // Reads that were not answered go unsaid at first: the newest one's reason
+  // waits here until one is answered, or until the quiet time is over.
+  let unanswered: { failure: EnvironmentListFailure; timer: ReturnType<typeof setTimeout> } | null = null
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  const clearUnanswered = (): void => {
+    if (unanswered) clearTimeout(unanswered.timer)
+    unanswered = null
+    if (retryTimer !== null) clearTimeout(retryTimer)
+    retryTimer = null
+  }
+  /** What the rows say of a read that settled so: `said` is what they say now. */
+  const failureToSay = (
+    failure: EnvironmentListFailure | null,
+    said: EnvironmentListFailure | null | undefined,
+  ): EnvironmentListFailure | null | undefined => {
+    if (closed) return said
+    if (failure?.kind !== 'unavailable') {
+      clearUnanswered()
+      return failure
+    }
+    // Said already, so there is nothing left to hold back.
+    if (said) return failure
+    if (unanswered) unanswered.failure = failure
+    else
+      unanswered = {
+        failure,
+        timer: setTimeout(() => {
+          const held = unanswered?.failure
+          unanswered = null
+          if (held) publishRows((rows) => ({ ...rows, listFailure: held }))
+        }, UNANSWERED_QUIET_MS),
+      }
+    return said
+  }
+  // Asked again soon, while the connection stands. One that is down reads
+  // again when it is back, and a window that nobody can see waits to be seen.
+  const retrySoon = (): void => {
+    if (closed || following === null || retryTimer !== null) return
+    retryTimer = setTimeout(
+      () => {
+        retryTimer = null
+        if (state === 'open' && activity.get().visible) readRows()
+        else retrySoon()
+      },
+      retryDelayMs(history?.failures ?? 1),
+    )
+  }
+
   let rowsOut = false
   let rowsWaiting = new Set<RowsPart>()
   let history: ReadHistory | undefined
@@ -462,14 +517,17 @@ export function createEnvironmentChatSource(
     const grace = wantList
       ? setTimeout(() => {
           if (landed) return
-          publishRows((rows) =>
-            rows.listFailure
-              ? rows
-              : { ...rows, listFailure: { kind: 'unavailable', message: copy.studio.environmentChats.offline } },
-          )
+          publishRows((rows) => ({
+            ...rows,
+            listFailure: failureToSay(
+              { kind: 'unavailable', message: copy.studio.environmentChats.offline },
+              rows.listFailure,
+            ),
+          }))
         }, ANSWER_GRACE_MS)
       : undefined
     let failed = false
+    let notAnswered = false
     void (async () => {
       const result = wantBrowse ? await browseEnvironmentThrough(target, ask) : null
       // Its chats too, once it has answered. A device that may not read them,
@@ -501,6 +559,7 @@ export function createEnvironmentChatSource(
                 ? null
                 : listFailureOf(listed.code, listed.message)
       failed = failure !== null && failure !== undefined
+      notAnswered = failure?.kind === 'unavailable'
       const answered = wantList && failure === null
       publishRows((rows) => {
         const next: EnvironmentRows = { ...rows, at: Date.now() }
@@ -521,7 +580,7 @@ export function createEnvironmentChatSource(
         }
         if (listed?.ok) next.access = listed.access
         if (containers) next.containerChats = containers
-        if (failure !== undefined) next.listFailure = failure
+        if (failure !== undefined) next.listFailure = failureToSay(failure, rows.listFailure)
         return next
       })
       // A chat it no longer lists keeps no last-known conversation here. The
@@ -558,13 +617,14 @@ export function createEnvironmentChatSource(
     })()
       .catch((error: unknown) => {
         failed = true
+        notAnswered = true
         const message = error instanceof Error ? error.message : String(error)
         publishRows((rows) => ({
           ...rows,
           loading: false,
           error: message,
           at: Date.now(),
-          listFailure: { kind: 'unavailable', message },
+          listFailure: failureToSay({ kind: 'unavailable', message }, rows.listFailure),
         }))
       })
       .finally(() => {
@@ -577,8 +637,10 @@ export function createEnvironmentChatSource(
         // Its chats did not answer, and it has just answered a browse: they
         // are read now, rather than left saying it is not answering until the
         // clock comes round.
-        if (!wantList && !failed && snapshot.rows.listFailure?.kind === 'unavailable') waiting.add('conversations')
+        const listUnanswered = unanswered !== null || snapshot.rows.listFailure?.kind === 'unavailable'
+        if (!wantList && !failed && listUnanswered) waiting.add('conversations')
         if (waiting.size > 0) readRows(waiting)
+        else if (notAnswered) retrySoon()
       })
   }
 
@@ -747,6 +809,7 @@ export function createEnvironmentChatSource(
       timer = null
       if (changeTimer !== null) clearTimeout(changeTimer)
       changeTimer = null
+      clearUnanswered()
       following?.()
       following = null
       release()
@@ -760,6 +823,7 @@ export function createEnvironmentChatSource(
       timer = null
       if (changeTimer !== null) clearTimeout(changeTimer)
       changeTimer = null
+      clearUnanswered()
       // What was read is kept for the next start, not lost with the source.
       if (saveTimer !== null) {
         clearTimeout(saveTimer)

@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (the pictures that a step returned)
+
+- `RowTool` carries `images`, the pictures that a step returned beside its
+  words, so that a client drawing rows can ask for each by its place.
+
 ### Added (a question that the agent does not wait for)
 
 - An approval entry carries `blocking: false` for a question that the agent

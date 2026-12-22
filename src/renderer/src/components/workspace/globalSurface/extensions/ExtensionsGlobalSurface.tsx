@@ -260,7 +260,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     setTabId(next)
   }, [])
 
-  // The bar's Plugins / Skills switch (owner ruling 2026-11-03). A bare view
+  // The page's Plugins / Skills switch (owner ruling 2026-11-03). A bare view
   // change: the source and the query survive it.
   const viewSwitch = useMemo(
     () => ({

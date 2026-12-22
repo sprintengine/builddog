@@ -10,6 +10,7 @@ import type {
   UsageReportResult,
 } from '../../../../shared/usage-report'
 import { chatStoresDouble, resetChatStoresDouble } from '../../studio/chatStores.double'
+import { GlobalSurfaceBarSlotContext } from '../workspace/globalSurface/surfaceBarSlot'
 import UsageDashboard from './UsageDashboard'
 
 vi.mock('../../studio/chatStores', () => import('../../studio/chatStores.double'))
@@ -265,6 +266,27 @@ test('one machine can be picked, without asking the machines again', async () =>
   await act(async () => (option as HTMLElement).click())
   expect(requests.at(-1)).toMatchObject({ peers: 'cached', machines: ['mini'] })
   expect(requests).toHaveLength(3)
+})
+
+test("only the page's name rides the window's top strip: the controls are in the page", async () => {
+  host = document.createElement('div')
+  const strip = document.createElement('div')
+  document.body.append(host, strip)
+  const created = createRoot(host)
+  root = created
+  await act(async () =>
+    created.render(
+      <GlobalSurfaceBarSlotContext.Provider value={{ el: strip }}>
+        <UsageDashboard />
+      </GlobalSurfaceBarSlotContext.Provider>,
+    ),
+  )
+  strip.remove()
+  expect(strip.textContent).toBe('Usage')
+  expect(strip.querySelector('button, [role="radio"]')).toBeNull()
+  for (const label of ['Usage view', 'Period', 'Agent', 'Refresh usage']) {
+    expect(host.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
+  }
 })
 
 test('C, T and L pick the view, and Primary+Shift with a digit picks the range', async () => {

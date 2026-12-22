@@ -17,6 +17,13 @@
   whose chat provider is `acp-<name>-agent`.
 - `PluginSource` and a provider's `source` can be `custom`.
 
+### Added (the pictures a step returned)
+
+- `conversation.picture` takes `image` beside `toolUseId`: the place of one of
+  the pictures that the step returned, in the `images` of its `tool_output`,
+  from 0. The chat's record names the file, as it does for a step asked for
+  without it.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

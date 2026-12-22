@@ -7015,7 +7015,6 @@ export const en = {
         loadingImage: 'Loading image…',
         image3: 'Image',
         notAnImageThisApp: 'not an image this app can show',
-        theImageIsNotOn: 'the image isn’t on this machine',
         theImageIsNoLonger: 'the image is no longer available',
         theImageCouldNotBe2: 'the image couldn’t be loaded',
         imageLoadFrom: (alt: string | null | undefined, host: string) =>
@@ -7690,8 +7689,6 @@ export const en = {
           stepClock: (started: boolean, when: string) => `${started ? 'Started' : 'Finished'} ${when}`,
           running: 'running',
           failed: 'failed',
-          stepReturnedPictures: (count: number) =>
-            `${count === 1 ? 'This step made a picture. It’s' : `This step made ${count} pictures. They’re`} on the machine that ran it.`,
           toolRequestDeclined: 'Tool request declined',
           toolStopped: 'Tool stopped',
           theFileCouldNotBe: 'Couldn’t read the file.',
@@ -7699,8 +7696,6 @@ export const en = {
           from: (what: unknown) => `from ${what}`,
           toolDetailIsUnavailableFor: 'Can’t show the details of this step',
           couldNotLoadToolOutput: 'Couldn’t load tool output',
-          refreshOutput: 'Refresh output',
-          showFinalOutput: 'Show final output',
           generatedImage: 'Generated image',
         },
         // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's
@@ -17368,6 +17363,7 @@ export const en = {
       copyAsMarkdown: 'Copy as Markdown',
       copyAsCSV: 'Copy as CSV',
       copyForASpreadsheetTSV: 'Copy for a spreadsheet (TSV)',
+      details: 'Details',
       image: (alt: string) => (alt ? `Image: ${alt}` : 'Image'),
     },
     // src/renderer/src/utils/logEntries.ts

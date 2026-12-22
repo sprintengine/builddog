@@ -22,23 +22,40 @@ function picture() {
   return { c, d }
 }
 const pose = (p) => { p.el.style.transform = `translate(${p.dx.toFixed(1)}px,${p.dy.toFixed(1)}px) rotate(${p.rot.toFixed(1)}deg)` }
-const set = (p, m) => { p.mode = m; p.el.className = 'pc ' + ({ home: '', loose: 'loose', held: 'held', fly: 'loose' })[m] }
+// A piece's shadow is drawn the first time that the piece is taken or knocked off.
+function shadow(p) {
+  if (p.sh) return
+  const k = p.sh = document.createElement('canvas'), d = Math.min(devicePixelRatio, 2); k.className = 'sh'; k.width = p.W * d; k.height = p.H * d
+  const g = k.getContext('2d'); g.scale(d, d); g.filter = 'blur(6px)'; g.fillStyle = 'rgba(30,10,50,.6)'; g.fill(p.path); p.el.prepend(k)
+}
+const set = (p, m) => { p.mode = m; if (m === 'loose' || m === 'held') shadow(p); p.el.className = 'pc ' + ({ home: '', loose: 'loose', held: 'held', fly: 'loose' })[m] }
 // Sends a piece home, from wherever it is.
 function home(p, ms = 700, delay = 0) { p.from = [p.dx, p.dy, Math.atan2(Math.sin(p.rot * Math.PI / 180), Math.cos(p.rot * Math.PI / 180)) * 180 / Math.PI]; p.t = -delay; p.ms = ms; set(p, 'fly'); wake() }
 function off(p, vx, vy) { if (p.mode === 'fly' && p.t < 0) return; set(p, 'loose'); p.vx = vx; p.vy = vy; p.vr = clamp(vx * 0.35, -500, 500) + rr(-160, 160); p.rest = 0; touched = performance.now(); wake() }
-function build() {
-  box.innerHTML = ''; host.querySelector('.jig-under')?.remove(); W = host.clientWidth; H = host.clientHeight; tall = W < 760; cols = tall ? 4 : clamp(Math.round(W / 140), 8, 12); rows = tall ? 10 : 6; cw = W / cols; ch = H / rows; seed = 5
-  const sg = () => rnd() < 0.5 ? 1 : -1, vs = Array.from({ length: rows }, () => Array.from({ length: cols }, sg)), hs = Array.from({ length: rows }, () => Array.from({ length: cols }, sg)), pic = picture(), d = pic.d; pieces = []
-  pic.c.className = 'jig-under'; host.prepend(pic.c)
+// Cutting the pieces takes a while, so it stops for breath every few
+// milliseconds, and scrolling stays smooth. A later cut replaces this one.
+const breath = () => new Promise((r) => setTimeout(r))
+let cut = 0, built = false, shown = false
+async function build() {
+  const id = ++cut, made = []; let since = performance.now(); built = false
+  W = host.clientWidth; H = host.clientHeight; tall = W < 760; cols = tall ? 4 : clamp(Math.round(W / 140), 8, 12); rows = tall ? 10 : 6; cw = W / cols; ch = H / rows; seed = 5
+  const sg = () => rnd() < 0.5 ? 1 : -1, vs = Array.from({ length: rows }, () => Array.from({ length: cols }, sg)), hs = Array.from({ length: rows }, () => Array.from({ length: cols }, sg)), pic = picture(), d = pic.d
+  await breath(); if (id !== cut) return
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const p = { c, r, vx: 0, vy: 0, vr: 0, rot: 0, dx: 0, dy: 0, mode: 'home' }; p.pad = Math.ceil(Math.min(cw, ch) * 0.24); p.x = c * cw - p.pad; p.y = r * ch - p.pad; p.W = cw + p.pad * 2; p.H = ch + p.pad * 2; p.path = outline(p, vs, hs)
     p.el = document.createElement('div'); p.el.className = 'pc'; p.el.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.W}px;height:${p.H}px`; const mk = (cls) => { const k = document.createElement('canvas'); k.className = cls; k.width = p.W * d; k.height = p.H * d; const g = k.getContext('2d'); g.scale(d, d); p.el.append(k); return g }
-    const s = mk('sh'); s.filter = 'blur(6px)'; s.fillStyle = 'rgba(30,10,50,.6)'; s.fill(p.path)
     const g = mk(''); g.save(); g.clip(p.path); g.drawImage(pic.c, -p.x, -p.y, W, H); g.lineWidth = 3; g.translate(1.1, 1.1); g.strokeStyle = 'rgba(255,255,255,.34)'; g.stroke(p.path); g.translate(-2.2, -2.2); g.strokeStyle = 'rgba(30,8,40,.36)'; g.stroke(p.path); g.restore()
-    box.append(p.el); pieces.push(p)
+    made.push(p)
+    if (performance.now() - since > 5) { await breath(); if (id !== cut) return; since = performance.now() }
   }
-  if (still) return
-  const order = [...pieces].sort((a, b) => (a.c + a.r * 0.6) - (b.c + b.r * 0.6) + rr(-1.5, 1.5)); order.forEach((p, i) => { const a = rr(0, 6.28); p.dx = Math.cos(a) * W * 0.8 + W / 2 - p.x; p.dy = Math.sin(a) * H * 1.1 + H / 2 - p.y; p.rot = rr(-170, 170); pose(p); home(p, 900, 150 + i * (tall ? 34 : 24)) })
+  pic.c.className = 'jig-under'; host.querySelector('.jig-under')?.remove(); host.prepend(pic.c)
+  if (!still) for (const p of made) { const a = rr(0, 6.28); p.dx = Math.cos(a) * W * 0.8 + W / 2 - p.x; p.dy = Math.sin(a) * H * 1.1 + H / 2 - p.y; p.rot = rr(-170, 170); pose(p) }
+  pieces = made; held = null; box.replaceChildren(...made.map((p) => p.el)); built = true; gather()
+}
+// The pieces fly home once they are cut and the jigsaw is in view.
+function gather() {
+  if (still || !built || !shown) return
+  const order = [...pieces].sort((a, b) => (a.c + a.r * 0.6) - (b.c + b.r * 0.6) + rr(-1.5, 1.5)); order.forEach((p, i) => { home(p, 900, 150 + i * (tall ? 34 : 24)) })
 }
 const R = () => Math.min(cw, ch) * 0.46
 function step(dt, now) {
@@ -70,5 +87,6 @@ if (!still) {
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up)
 }
 let begun = 0, lastW = 0, tm; const start = () => { lastW = host.clientWidth; build() }
-new IntersectionObserver((e) => { seen = e[0].isIntersecting; if (e[0].intersectionRatio > 0.25 && !begun) { begun = 1; img.decode().then(start) } }, { threshold: [0, 0.3] }).observe(host)
+new IntersectionObserver((e) => { seen = e[0].isIntersecting; if (e[0].intersectionRatio > 0.25 && !shown) { shown = true; gather() } }, { threshold: [0, 0.3] }).observe(host)
+new IntersectionObserver((e, io) => { if (!e.some((x) => x.isIntersecting)) return; io.disconnect(); begun = 1; img.decode().then(start) }, { rootMargin: '1500px 0px' }).observe(host)
 addEventListener('resize', () => { if (!begun) return; clearTimeout(tm); tm = setTimeout(() => { if (host.clientWidth !== lastW) start() }, 250) })

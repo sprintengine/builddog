@@ -61,10 +61,7 @@
  * The edge, not the fill: an accent FILL would still be wrong, because the
  * accent's other job is "this is the action worth clicking" and a filled row
  * outranks the button beside it. An edge marks the row without claiming that
- * weight. It is also the same 2px accent border the focused terminal wears
- * (`terminal-focus-ring`), so the row in the rail and the surface it drives
- * carry one mark between them — which is the question this treatment exists
- * to answer.
+ * weight.
  *
  * `--resting` takes the fill and NOT the edge. That is the whole two-tier
  * rule made visible: exactly one edge on screen, on the pane with focus.

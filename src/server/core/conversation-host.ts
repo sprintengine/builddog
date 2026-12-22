@@ -228,9 +228,10 @@ export type ConversationGatewayHost = {
    * Where the picture one step made or looked at is on this disk, read from
    * the conversation's own record of that step. `unknown_conversation` when
    * the workspace has no such chat; `unknown_image` when the chat has no such
-   * step, or the step shows no picture.
+   * step, or the step shows no picture. With `image`, one of the pictures the
+   * step returned, by its place among them.
    */
-  toolImagePath?(key: ConversationKey, toolUseId: string): Promise<ConversationToolImagePath>
+  toolImagePath?(key: ConversationKey, toolUseId: string, image?: number): Promise<ConversationToolImagePath>
   /**
    * A picture the person sent with one of the chat's messages, by the `ref`
    * its `user_message` recorded. Read only from this machine's attachment
@@ -1830,8 +1831,8 @@ export function createConversationGatewayHost(
     getEvent: (key, seq, id) => api.readEvent({ ...key, seq, id }),
     getTurnDiff: (key, turnSeq, path) => api.getTurnDiff({ key, turnSeq, path }),
     getConversationDiff: (key, path) => api.getConversationDiff({ key, path }),
-    toolImagePath(key, toolUseId) {
-      const id = JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId, toolUseId])
+    toolImagePath(key, toolUseId, image) {
+      const id = JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId, toolUseId, image])
       const now = Date.now()
       const kept = imagePaths.get(id)
       if (kept && now - kept.at < IMAGE_PATH_TTL_MS) return kept.found
@@ -1846,12 +1847,18 @@ export function createConversationGatewayHost(
         const tool = await runtime.findToolCall({ ...key, toolUseId })
         // A step declined, stopped or failed shows no picture in the chat,
         // so its file is not served either.
-        if (tool?.status && tool.status !== 'ok') return { ok: false, code: 'unknown_image' }
+        // What a failed step returned is shown with its error, as it is here.
+        const failedWithPictures = image !== undefined && tool?.status === 'error'
+        if (tool?.status && tool.status !== 'ok' && !failedWithPictures) return { ok: false, code: 'unknown_image' }
         // Nor one not yet ended: a read still waiting on its approval may be
         // declined, and the chat's device draws a picture only once it is done.
         if (tool?.ended === false) return { ok: false, code: 'unknown_image' }
         settled = tool?.status === 'ok' || tool?.ended === true
-        const recorded = tool ? conversationImagePathOf(tool) : null
+        const recorded = !tool
+          ? null
+          : image === undefined
+            ? conversationImagePathOf(tool)
+            : (tool.images?.[image] ?? null)
         if (!recorded) return { ok: false, code: 'unknown_image' }
         // A chat's recorded path is this machine's own: a WSL chat is its
         // distribution's Studio's, which serves its pictures there.

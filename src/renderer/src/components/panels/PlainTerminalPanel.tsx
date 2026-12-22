@@ -35,7 +35,6 @@ import {
 } from '../../utils/terminalDrop'
 import { CursorErrorPopover } from '../ui/CursorErrorPopover'
 import { TerminalMount } from '../terminal/TerminalMount'
-import { FOCUS_RING_TERMINAL_CLASS } from '../ui/tokens'
 import { TerminalFindBar } from '../terminal/TerminalFindBar'
 import { TerminalJumpToLatest } from '../terminal/TerminalJumpToLatest'
 import { TerminalLinkMenu } from '../terminal/TerminalLinkMenu'
@@ -693,7 +692,7 @@ function PlainTerminalPanelOnItsMachine({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={(event) => void handleDrop(event)}
-        className={`${FOCUS_RING_TERMINAL_CLASS} absolute inset-0 cursor-text overflow-hidden p-2`}
+        className="terminal-pane absolute inset-0 cursor-text overflow-hidden p-2"
         // Marks this as a terminal surface, so a ⌘F pressed anywhere in it —
         // including in the find bar — activates the `terminal` command scope.
         {...{ [TERMINAL_SURFACE_ATTRIBUTE]: '' }}

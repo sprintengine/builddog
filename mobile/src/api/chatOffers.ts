@@ -48,6 +48,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   subagents: boolean;
   /** The files a chat's agent showed are read from the desktop (`fileViews.read`), drawn as a card of each. */
   fileViews: boolean;
+  /** A file that a reply links to, and a picture that it names, are read by path (`files.readText`, `files.readImage`). */
+  linkedFiles: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
   manage: boolean;
   /** A chat is handed off to a fresh session there (`conversation.handoff`): the "+" sheet's Hand off. */
@@ -122,6 +124,11 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     stopAgents: !!welcome && serves(CONVERSATION_STOP_SUBAGENT_CAPABILITY) && studioOffers(welcome, "conversation.stopSubagent"),
     subagents: follow && serves(CONVERSATION_SUBAGENTS_CAPABILITY),
     fileViews: follow && studioOffers(welcome!, "fileViews.read"),
+    linkedFiles:
+      follow &&
+      studioOffers(welcome!, "files.stat") &&
+      studioOffers(welcome!, "files.readText") &&
+      studioOffers(welcome!, "files.readImage"),
     manage: !!welcome && studioOffers(welcome, "conversation.markUnread"),
     handoff: chat.operate && serves(CONVERSATION_HANDOFF_CAPABILITY) && studioOffers(welcome!, "conversation.handoff"),
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
