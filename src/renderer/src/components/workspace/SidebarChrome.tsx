@@ -54,7 +54,8 @@ import { copy } from '../../../../shared/copy'
 type SidebarChromeProps = {
   isMac: boolean
   isFullScreen: boolean
-  onToggleSidebar: () => void
+  /** Left out where the sidebar cannot be hidden, which is in Settings. */
+  onToggleSidebar?: () => void
   onNavigateBack: () => void
   onNavigateForward: () => void
   // Collapsed, and shown at the window's edge over the workspace
@@ -216,7 +217,13 @@ export function SidebarChrome({
       {/* Every control at the `control-xs` step, the system's icon-button
           step, from the row's leading edge. */}
       <div className="flex shrink-0 items-center gap-0.5 pl-1.5">
-        <CollapseButton onToggle={onToggleSidebar} revealed={revealed} />
+        {onToggleSidebar ? (
+          <CollapseButton onToggle={onToggleSidebar} revealed={revealed} />
+        ) : (
+          // Its room is kept, so that Back and Forward stay under the pointer
+          // of someone stepping through pages.
+          <div aria-hidden="true" className="w-control-xs shrink-0" />
+        )}
         <NavHistoryButton direction="back" onClick={onNavigateBack} />
         <NavHistoryButton direction="forward" onClick={onNavigateForward} />
       </div>

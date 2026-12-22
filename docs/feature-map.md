@@ -1705,7 +1705,8 @@ time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), 
 `src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
 `src/server/machine/machine-sign-in.test.ts`.
 
-**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
+**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area; the sidebar
+is always shown there, even when the person has hidden it, which `WorkspaceManager.tsx` decides):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
 `settingsOverlay.initialTab` (`openSettingsOverlay`, `setSettingsSection` in

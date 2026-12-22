@@ -82,3 +82,17 @@ test('the collapse control stands first, beside the traffic lights, and search i
   expect(labels).toEqual(['Collapse sidebar', 'Back', 'Forward'])
   await unmount()
 })
+
+test('where the sidebar cannot be hidden, only Back and Forward are offered', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () =>
+    root.render(
+      <SidebarChrome isMac isFullScreen onNavigateBack={() => undefined} onNavigateForward={() => undefined} />,
+    ),
+  )
+  const labels = [...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+  expect(labels).toEqual(['Back', 'Forward'])
+  await act(async () => root.unmount())
+})

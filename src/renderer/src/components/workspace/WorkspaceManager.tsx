@@ -674,11 +674,16 @@ export default function WorkspaceManager() {
   const moveWorkspaceToWindow = useWorkspaceStore((s) => s.moveWorkspaceToWindow)
   const openWorkspaceInWindow = useWorkspaceStore((s) => s.openWorkspaceInWindow)
   const addWorkspace = useWorkspaceStore((s) => s.addWorkspace)
-  const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
+  const sidebarHiddenByPerson = useWorkspaceStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed)
   const sidebarWidth = useWorkspaceStore((s) => s.sidebarWidth)
   const setSidebarWidth = useWorkspaceStore((s) => s.setSidebarWidth)
   const settingsOverlayOpen = useWorkspaceStore((s) => s.activeGlobalSurface === SETTINGS_SURFACE_ID)
+  // Settings lists its sections in the sidebar, and nothing else reaches them,
+  // so the sidebar is always shown there and cannot be hidden (owner ruling
+  // 2026-12-22). The person's own choice is left as it was, and the chat has it
+  // again when they leave Settings.
+  const sidebarCollapsed = sidebarHiddenByPerson && !settingsOverlayOpen
   // The section the Settings page shows, which is the page's history view.
   const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
   // The Extensions page's filter, which is that page's history view.
@@ -1329,9 +1334,8 @@ export default function WorkspaceManager() {
   // got.
   //
   // A hidden sidebar has no column to give: the door's rail then stands
-  // beside its page instead, so Settings keeps its sections in reach (the rail
-  // glyph and the shortcut open Settings with the sidebar hidden too). An
-  // extension's door draws no rail there, because its rail glyph shows the
+  // beside its page instead. Settings never meets this, because the sidebar is
+  // always shown there (`sidebarCollapsed` above). An extension's door draws no rail there, because its rail glyph shows the
   // same list in the pop-out (SidebarHiddenContext, contextRail.tsx). At a
   // phone's width the sidebar and the page show in turns, so the column is
   // still there to take.
@@ -1385,14 +1389,14 @@ export default function WorkspaceManager() {
       }
       // Home goes to the chat from any page, the catalogue included.
       if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
-      if (sidebarCollapsed) setSidebarCollapsed(false)
+      if (sidebarHiddenByPerson) setSidebarCollapsed(false)
     },
     [
       activeGlobalSurface,
       closeGlobalSurface,
       openExtensionsPage,
       setSidebarCollapsed,
-      sidebarCollapsed,
+      sidebarHiddenByPerson,
       surfaceTrigger,
     ],
   )
@@ -4182,7 +4186,7 @@ export default function WorkspaceManager() {
         // width that does glide is caught by its own transition events
         // (utils/layoutTransition.ts).
         if (narrowViewportRef.current) setNarrowSidebarShown((shown) => !shown)
-        else setSidebarCollapsed(!sidebarCollapsed)
+        else if (!settingsOverlayOpen) setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
       if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.regenerateTitle') {
@@ -4483,6 +4487,7 @@ export default function WorkspaceManager() {
       newChatPanelOpen,
       sidebarCollapsed,
       setSidebarCollapsed,
+      settingsOverlayOpen,
       windowActiveWorkspaceId,
       activeGlobalSurface,
       openModalSurface,
@@ -4893,6 +4898,10 @@ export default function WorkspaceManager() {
   // does, so nothing handed to it may be rebuilt on a render that changed
   // nothing it shows. Handlers go through `useStableCallback`; the two slots
   // are memoized on what they render.
+  // Dragging the sidebar's edge past its narrowest hides it, except in Settings.
+  const setSidebarCollapsedByDrag = useStableCallback((collapsed: boolean) => {
+    if (!settingsOverlayOpen) setSidebarCollapsed(collapsed)
+  })
   const sidebarToggle = useStableCallback(() => runCommand('workspace.sidebar.toggle'))
   const sidebarNavigateBack = useStableCallback(() => runCommand('workspace.history.back'))
   const sidebarNavigateForward = useStableCallback(() => runCommand('workspace.history.forward'))
@@ -5134,13 +5143,21 @@ export default function WorkspaceManager() {
       <SidebarChrome
         isMac={nativeMacChrome}
         isFullScreen={isFullScreen}
-        onToggleSidebar={sidebarToggle}
+        {...(settingsOverlayOpen && !narrowViewport ? {} : { onToggleSidebar: sidebarToggle })}
         onNavigateBack={sidebarNavigateBack}
         onNavigateForward={sidebarNavigateForward}
         revealed={sidebarRevealed}
       />
     ),
-    [isFullScreen, sidebarToggle, sidebarNavigateBack, sidebarNavigateForward, sidebarRevealed],
+    [
+      isFullScreen,
+      settingsOverlayOpen,
+      narrowViewport,
+      sidebarToggle,
+      sidebarNavigateBack,
+      sidebarNavigateForward,
+      sidebarRevealed,
+    ],
   )
   const contextRailSurfaceKey = activeGlobalSurfaceEntry?.id ?? null
   const sidebarContextRail = useMemo(
@@ -5278,7 +5295,7 @@ export default function WorkspaceManager() {
               onNewChatOnMachine={sidebarNewChatOnMachine}
               onRevealFolder={sidebarRevealFolder}
               onDeleteSettledChat={sidebarDeleteSettledChat}
-              onSetSidebarCollapsed={setSidebarCollapsed}
+              onSetSidebarCollapsed={setSidebarCollapsedByDrag}
               sidebarWidth={sidebarWidth}
               onSetSidebarWidth={setSidebarWidth}
             />
