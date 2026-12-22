@@ -210,6 +210,14 @@ export const STUDIO_SURFACE_PANELS_CAPABILITY = 'surface-panels' as const
 export const STUDIO_AGENT_SURFACES_CAPABILITY = 'agent-surfaces' as const
 
 /**
+ * This Studio keeps what its chats' agents ask the person for in secret
+ * (`agent-secrets.ts`): the `agentSecrets.asks` stream, `agentSecrets.save`
+ * and `agentSecrets.dismiss`. A client of a Studio without it draws no card,
+ * so nobody types a password into a form that cannot be sent.
+ */
+export const STUDIO_AGENT_SECRETS_CAPABILITY = 'agent-secrets' as const
+
+/**
  * The agent CLIs on the Studio's machine: `cliRuntimes.*` (detect, install,
  * update) and `cliVersions.*` (whether each is behind its published version),
  * with their streams. Offered where the Studio holds the CLIs' detection.
@@ -829,6 +837,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
+  STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
   STUDIO_BROWSER_TABS_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,

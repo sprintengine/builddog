@@ -111,6 +111,7 @@ import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
+import type { AgentSecrets } from '../agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createRemoteArtwork, type RemoteArtwork } from '../extensions/catalogue/remote-artwork'
 import {
@@ -326,6 +327,8 @@ export type StudioRpcRouterOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The surfaces that chats' agents drew; without them, `agentSurfaces.act` is answered `unavailable`. */
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
+  /** The secrets that chats' agents ask for; without them, `agentSecrets.*` is answered `unavailable`. */
+  agentSecrets?: Pick<AgentSecrets, 'answer' | 'dismiss'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
@@ -2474,6 +2477,38 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!surfaces) return unserved('agentSurfaces.act')
       surfaces.act(context.connectionId, viewer, up)
       return { ok: true, result: {} }
+    },
+    // A person's answer to an agent that asked for a secret. The value goes to the asks alone: the audit names the
+    // chat and the outcome, and a refusal is one of their own sentences, never what was sent.
+    'agentSecrets.save': ({ key: asked, name, values, commandId }, { grant, voice }) => {
+      const secrets = options.agentSecrets
+      if (!secrets) return unserved('agentSecrets.save')
+      const key = resolve(asked, grant)
+      if (!key) return notFound(asked)
+      return once(
+        keptId('agentSecrets.save', grant, commandId),
+        async () => {
+          const saved = await secrets.answer(key, name, values, grant.owner ? null : grant.name)
+          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
+        },
+        voice,
+        'agentSecrets.save',
+      )
+    },
+    'agentSecrets.dismiss': ({ key: asked, name, commandId }, { grant, voice }) => {
+      const secrets = options.agentSecrets
+      if (!secrets) return unserved('agentSecrets.dismiss')
+      const key = resolve(asked, grant)
+      if (!key) return notFound(asked)
+      return once(
+        keptId('agentSecrets.dismiss', grant, commandId),
+        async () => {
+          const done = await secrets.dismiss(key, name, grant.owner ? null : grant.name)
+          return done.ok ? { ok: true as const, result: {} } : refuse('conflict', done.message)
+        },
+        voice,
+        'agentSecrets.dismiss',
+      )
     },
     'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
       const surfaces = options.modules?.surfaces() ?? null

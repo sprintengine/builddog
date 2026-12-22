@@ -178,6 +178,8 @@ import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } f
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
+import { createAgentSecrets } from '../agent-secrets/agent-secrets'
+import { createSecretMask } from '../agent-secrets/secret-mask'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
@@ -732,8 +734,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }
     return found
   }
+  // The values that people gave this server's agents, which no chat's record may hold.
+  const secretMask = createSecretMask()
   const conversationRuntime = new ConversationRuntime({
     database,
+    secretMask,
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
       beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
@@ -1926,21 +1931,28 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   void scheduledMessages.start()
 
+  // An answer that a person gave an agent on a card of its chat reaches it as
+  // the person's next message, held until its turn ends, as a paired machine's
+  // queued message is, and is taken back when a call of the agent's reads it first.
+  const agentAnswers = {
+    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string) => {
+      const held = scheduledMessages.hold(chat, text, source)
+      return held.ok ? { ok: true as const, id: held.id } : { ok: false as const, reason: held.reason }
+    },
+    withdraw: (id: string, text: string) => {
+      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
+      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
+      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+    },
+  }
+
   // The surfaces that chats' agents draw in their chats (`surface.show`,
   // `surface.ask`): kept here beside the chats, so every client draws the same
   // one. A press reaches the agent as the person's next message, held until
   // its turn ends, as a paired machine's queued message is.
   const agentSurfaces = createAgentSurfaces({
     database,
-    deliver: (chat, text, source) => {
-      const held = scheduledMessages.hold(chat, text, source)
-      return held.ok ? { ok: true, id: held.id } : { ok: false, reason: held.reason }
-    },
-    withdraw: (id, text) => {
-      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
-      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
-      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
-    },
+    ...agentAnswers,
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })
       return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
@@ -1953,6 +1965,29 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed')
       agentSurfaces.turnEnded({ workspaceId: event.workspaceId, agentId: event.agentId })
   })
+
+  // The passwords and keys that chats' agents ask the person for
+  // (`secret.ask`), kept here with the chats. A settled or deleted chat's
+  // values are forgotten with it.
+  const agentSecrets = createAgentSecrets({
+    ...agentAnswers,
+    storage: createSnapshotStorage(database, 'agent_secrets'),
+    runDir: join(dataDir, 'run'),
+    cipher: platform.secrets,
+    mask: secretMask,
+    chatState: ({ workspaceId, agentId }) => {
+      if (isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId)) return 'gone'
+      const record = workspaceRegistry.getRecord(workspaceId)
+      // A registry with no records at all may simply not have loaded.
+      if (!record) return workspaceRegistry.getRecords().length > 0 ? 'gone' : null
+      if (!record.agents[agentId]) return 'gone'
+      return record.settledAt ? 'rest' : 'open'
+    },
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent secrets', message })
+    },
+  })
+  const stopSweepingSecrets = workspaceRegistry.subscribe(() => agentSecrets.sweep())
 
   // The first messages of chats a launch made that the last stop cut off,
   // sent now through each chat's ordinary send under the id they were meant
@@ -2268,6 +2303,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => {
         for (const stop of stopFollowingWatchedChats.splice(0)) stop()
         pullRequests.dispose()
+        stopSweepingSecrets()
+        agentSecrets.dispose()
       },
       // The servers the Studio itself started stop with it: nothing would be
       // left to stop them from.
@@ -2391,6 +2428,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     editorStates,
     /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
     agentSurfaces,
+    /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
+    agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */
     settledChatsSettings,
     /** The rest sweep, for the module run states the windows push. */

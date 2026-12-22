@@ -521,6 +521,8 @@ export function createStudioRpc(
     dog: core.dog,
     // The surfaces that chats' agents drew, followed and pressed from every client.
     agentSurfaces: core.agentSurfaces,
+    // The secrets that chats' agents ask for, answered from every client that drives the chat.
+    agentSecrets: core.agentSecrets,
     chatLifecycle: createStudioChatLifecycleDomain({
       lifecycle: core.conversationLifecycle,
       deletion: (actor) => core.worktrees.settledChatDeletion(actor),

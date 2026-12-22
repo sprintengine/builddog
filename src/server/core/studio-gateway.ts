@@ -53,6 +53,7 @@ import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
+import { createAgentSecretTools } from '../agent-secrets/agent-secret-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -428,6 +429,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ),
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
+    // A password or a key that the agent asks the person for on a private card, and web requests made with one.
+    ...createAgentSecretTools({ secrets: core.agentSecrets }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
     // from this core's pool, beside the chats that work in it. And
     // `worktree.cleanup`, which the person asks an agent for to clean this
