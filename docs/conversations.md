@@ -423,6 +423,15 @@ than one such option is asked as a question, whichever agent sent it, because
 Allow could not say which answer it meant. A question is answered from its list
 or skipped. No preset answers one, Bypass included.
 
+A chat also takes a form (`elicitation/create`), and says so in its handshake.
+Kimi Code then sends its questions that way, all of them together and with more
+than one answer where the question allows it. Each field is a question on the
+card that Claude Code's questions use, so it works on a paired machine and the
+phone too (`answerAcpForm` in `src/main/providers/acp-questions.ts`). A field
+that may be left out offers "Skip this question", and an answer that its field
+cannot take is asked for again. A form with a kind of field that the card does
+not have, and a link to open, are declined.
+
 OpenCode 1.x leaves some things out of ACP, so its chats have a second way in
 (`src/main/providers/opencode-side-channel.ts`). `opencode acp` runs OpenCode's
 HTTP server in the same process. A chat gives it a free port on 127.0.0.1 and a

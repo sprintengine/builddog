@@ -23,7 +23,7 @@ import {
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
-import { distinctNames } from './acp-questions'
+import { answerAcpForm, distinctNames } from './acp-questions'
 import { grokContextUsed, grokContextWindow, grokTurnUsage, readGrokToolCall } from './grok-messages'
 import {
   openOpencodeSideChannel,
@@ -64,6 +64,8 @@ import type {
   CancelNotification,
   ForkSessionRequest,
   ClientCapabilities,
+  CreateElicitationRequest,
+  CreateElicitationResponse,
   InitializeRequest,
   LoadSessionRequest,
   McpCapabilities,
@@ -813,11 +815,15 @@ const ACP_CLIENT_CAPABILITIES: ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },
   terminal: false,
 }
+// A chat also takes a form, which its question card asks. A check has nobody to
+// ask. A link to open is not offered: it would come from the agent alone.
+const ACP_CHAT_CAPABILITIES: ClientCapabilities = { ...ACP_CLIENT_CAPABILITIES, elicitation: { form: {} } }
 
 /** What this client answers when the agent asks it something. */
 type AcpClientHandlers = {
   requestPermission: (params: RequestPermissionRequest) => Promise<RequestPermissionResponse>
   sessionUpdate: (params: SessionNotification) => Promise<void>
+  form?: (params: CreateElicitationRequest) => Promise<CreateElicitationResponse>
 }
 
 /**
@@ -831,6 +837,9 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
   const { agent } = sdk
     .client({ name: 'builddog' })
     .onRequest(sdk.methods.client.session.requestPermission, ({ params }) => handlers.requestPermission(params))
+    .onRequest(sdk.methods.client.elicitation.create, async ({ params }) =>
+      handlers.form ? handlers.form(params) : { action: 'cancel' },
+    )
     .onNotification(sdk.methods.client.session.update, ({ params }) => handlers.sessionUpdate(params))
     .connect(stream)
   return {
@@ -2183,6 +2192,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           update(state, params.update)
           noteContext(state, params._meta)
         },
+        form: async (params) => {
+          if (state.child !== child || !('sessionId' in params) || params.sessionId !== state.nativeId)
+            return { action: 'decline' }
+          const from = typeof params.toolCallId === 'string' ? { toolUseId: params.toolCallId } : {}
+          return answerAcpForm(params, (questions) => askQuestions(state, questions, from))
+        },
       },
       sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
     )
@@ -2193,7 +2208,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const hello = await starting.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: ACP_CLIENT_CAPABILITIES,
+        clientCapabilities: ACP_CHAT_CAPABILITIES,
         ...(profile.handshakeMeta ? { _meta: profile.handshakeMeta } : {}),
       })
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)

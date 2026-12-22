@@ -14689,6 +14689,20 @@ export const en = {
       thisAppsGrantDoesNot3: (spec: unknown) => `This app's grant does not include "${spec}".`,
       buildDogCouldNotReadThis: 'BuildDog couldn’t read this folder.',
     },
+    // src/main/providers/acp-questions.ts
+    acpQuestions: {
+      yes: 'Yes',
+      no: 'No',
+      // Offered as an answer to a question that the agent does not need answered.
+      skip: 'Skip this question',
+      noneOfThese: 'None of these',
+      // Added under a question that is asked again, for an answer that it could not take.
+      needsNumber: 'Enter a number.',
+      needsWholeNumber: 'Enter a whole number.',
+      needsChoice: 'Choose one of the answers.',
+      needsAtLeast: (count: number) => `Choose at least ${count}.`,
+      needsAtMost: (count: number) => `Choose at most ${count}.`,
+    },
     // src/main/providers/acp-conversation-provider.ts
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',

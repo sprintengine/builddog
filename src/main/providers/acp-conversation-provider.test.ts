@@ -120,7 +120,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'play <steps>' sends the steps as given, so a test can use the exact messages an agent sends: an update, or a permission request ('ask').
  // A step of 'end' answers the prompt there, so what follows comes with no prompt open; 'wait' is a pause in milliseconds.
- if(text.startsWith('play ')){for(const step of JSON.parse(text.slice(5))){if(step.wait){await new Promise(done=>setTimeout(done,step.wait));continue}if(step.end){result(m.id,{stopReason:'end_turn'});prompt=null;continue}if(step.ask)await request('session/request_permission',{sessionId:'native',options:[{optionId:'allow-once',name:'Allow once',kind:'allow_once'},{optionId:'reject-once',name:'Reject',kind:'reject_once'}],...step.ask});else update(step)}if(prompt===m.id)result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ if(text.startsWith('play ')){for(const step of JSON.parse(text.slice(5))){if(step.wait){await new Promise(done=>setTimeout(done,step.wait));continue}if(step.end){result(m.id,{stopReason:'end_turn'});prompt=null;continue}if(step.form){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify(await request('elicitation/create',{sessionId:'native',mode:'form',...step.form}))}});continue}if(step.ask)await request('session/request_permission',{sessionId:'native',options:[{optionId:'allow-once',name:'Allow once',kind:'allow_once'},{optionId:'reject-once',name:'Reject',kind:'reject_once'}],...step.ask});else update(step)}if(prompt===m.id)result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'fail <error>' refuses the prompt with the error as given; 'stop <reason>' ends it, part way into a reply, for that reason.
  if(text.startsWith('fail '))return send({id:m.id,error:JSON.parse(text.slice(5))});
  if(text.startsWith('stop ')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'half an ans'}});result(m.id,{stopReason:text.slice(5)});prompt=null;return}
@@ -1774,6 +1774,7 @@ test('ACP launches Antigravity as `agy acp`, one process per session, with its o
     expect(JSON.parse(await readFile(join(f.root, 'client-capabilities.json'), 'utf8'))).toEqual({
       fs: { readTextFile: false, writeTextFile: false },
       terminal: false,
+      elicitation: { form: {} },
     })
     expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'bypass' })).toEqual({ ok: true })
     expect((await launched(f)).argv).toEqual(['acp', '--process-per-session', '--dangerously-skip-permissions'])
@@ -2418,6 +2419,61 @@ test('the thinking levels are said again when a model switch changes them', asyn
     expect(payloads(await turn(f, 'which'), 'session_updated')).toContainEqual(
       expect.objectContaining({ capabilities: expect.objectContaining({ reasoningEfforts: null }) }),
     )
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's form is asked on the question card, whatever the preset, and its answers go back to it", async () => {
+  // As Kimi Code 2.1.1 builds one for its AskUserQuestion once a client takes forms (questionRequestToElicitationParams).
+  const form = {
+    toolCallId: '1:ask',
+    message: 'Which suite?',
+    requestedSchema: {
+      type: 'object',
+      properties: { q0: { type: 'string', title: 'Tests', oneOf: [{ const: 'Unit', title: 'Unit' }] } },
+      required: ['q0'],
+    },
+  }
+  const f = await presetFixture('kimi-code-agent', 'bypass', { KIMI_MODES: '1' })
+  const said: string[] = []
+  const send = async (steps: unknown[], answers?: Record<string, string>) => {
+    for await (const event of await f.provider.sendTurn({
+      ...f.input,
+      turnId: 'turn',
+      requestId: 'request',
+      message: `play ${JSON.stringify(steps)}`,
+    })) {
+      if (event.type === 'content_delta') said.push(String(event.payload?.text))
+      if (event.type !== 'approval_requested') continue
+      expect(event.payload).toMatchObject({
+        kind: 'question',
+        toolUseId: '1:ask',
+        questions: [{ question: 'Which suite?', header: 'Tests', options: [{ label: 'Unit' }] }],
+      })
+      await f.provider.resolveApproval({
+        ...f.input,
+        turnId: 'turn',
+        requestId: String(event.payload?.requestId),
+        approved: answers !== undefined,
+        ...(answers ? { answers } : {}),
+      })
+    }
+  }
+  try {
+    await send([{ form }], { 'Which suite?': 'Unit' })
+    await send([{ form }])
+    // Another session's, and one that no card can ask, are turned down.
+    await send([
+      { form: { ...form, sessionId: 'elsewhere' } },
+      { form: { ...form, mode: 'url', elicitationId: '1', url: 'https://example.com' } },
+    ])
+    expect(said.map((text) => JSON.parse(text))).toEqual([
+      { action: 'accept', content: { q0: 'Unit' } },
+      { action: 'cancel' },
+      { action: 'decline' },
+      { action: 'decline' },
+    ])
   } finally {
     await f.cleanup()
   }
