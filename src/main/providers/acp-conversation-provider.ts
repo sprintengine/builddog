@@ -8,6 +8,15 @@ import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../serv
 import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { terminateCliChild } from './cli-child-process'
+import {
+  acpDiffs,
+  acpRequestedToolCall,
+  mergeAcpToolCall,
+  withAcpDiffs,
+  withLocatedFile,
+  withRequestedAcpDiffs,
+  type AcpToolCall,
+} from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import {
@@ -549,7 +558,7 @@ function acpImageBlocks(content: readonly unknown[], rawOutput: unknown) {
  * from that update alone, and kept they would hold every file the turn read
  * and every screenshot's base64 until the turn ends.
  */
-export function acpRememberedToolCall(tool: Record<string, unknown>): Record<string, unknown> {
+export function acpRememberedToolCall<Call extends AcpToolCall>(tool: Call): Call {
   const kept = { ...tool }
   delete kept.content
   delete kept.rawOutput
@@ -766,6 +775,38 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
 }
 type AcpConnection = ReturnType<typeof acpConnection>
 
+/** The agent did not answer a request of its start in time. */
+class AcpRequestTimeoutError extends Error {}
+
+/** The same connection, with each request given up on after `ms`. */
+function timedAcpConnection(connection: AcpConnection, ms: number): AcpConnection {
+  const timed = async (request: Promise<unknown>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        request,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new AcpRequestTimeoutError(copy.server.acpConversationProvider.aCPStartupTimedOut)),
+            ms,
+          )
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(connection).map(([name, request]) => [
+      name,
+      (params: never) => timed((request as (params: never) => Promise<unknown>)(params)),
+    ]),
+  ) as AcpConnection
+}
+
+// A call of the running turn, with what was read off it (acpRememberedToolCall).
+type RememberedToolCall = AcpToolCall & { lane?: AcpSubagentLane; todo?: boolean }
+
 type State = {
   input: MockAdapterSessionInput
   // What the agent said it can connect to, from its handshake.
@@ -791,7 +832,7 @@ type State = {
   // ACP_CANCEL_GRACE_MS.
   cancelWatchdog?: ReturnType<typeof setTimeout>
   pending: Map<string, Pending>
-  toolCalls: Map<string, Record<string, unknown>>
+  toolCalls: Map<string, RememberedToolCall>
   lastActivityAt: number
   spawnedAt: number | null
   capabilities: ConversationCapabilities
@@ -838,6 +879,9 @@ const MAX_FRAME_BYTES = 16 * 1024 * 1024
 // process is kept for the next turn; one that does not answer by then is
 // ended, so Stop always takes effect.
 export const ACP_CANCEL_GRACE_MS = 5_000
+// How long an agent has to answer each request of its start. Reopening a long
+// conversation replays all of it, and starting its MCP servers can be slow.
+const ACP_STARTUP_REQUEST_MS = 90_000
 
 type Options = {
   detect?: (input: MockAdapterSessionInput) => Promise<string>
@@ -1190,7 +1234,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
       return answered
     }
-    if (state.turn.mode === 'ask' && !['read', 'search', 'fetch'].includes(params.toolCall.kind ?? 'other'))
+    const call = acpRequestedToolCall(state.toolCalls.get(params.toolCall.toolCallId), params.toolCall)
+    if (state.turn.mode === 'ask' && !['read', 'search', 'fetch'].includes(call.kind ?? 'other'))
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
     const requestId = `acp_permission_${++requestSequence}`
     const result = new Promise<RequestPermissionResponse>((resolve) =>
@@ -1200,9 +1245,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       requestId,
       kind: 'tool',
       // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
-      action: params.toolCall.name ?? params.toolCall.title ?? params.toolCall.kind ?? 'Tool',
-      input: acpApprovalInput(params.toolCall.rawInput, params.toolCall.locations),
-      toolKind: acpToolKind(params.toolCall.kind),
+      action: call.name ?? call.title ?? call.kind ?? 'Tool',
+      input: acpApprovalInput(withRequestedAcpDiffs(call.rawInput, acpDiffs(call)), call.locations),
+      toolKind: acpToolKind(call.kind),
       toolUseId: params.toolCall.toolCallId,
       cwd: state.input.workspaceRoot,
     })
@@ -1360,38 +1405,43 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // ones fill in its input: an update may retitle the call with what the
       // agent was sent to do, which is no spawn tool's name.
       const lane = {
-        ...(prior?.lane as AcpSubagentLane | undefined),
+        ...prior?.lane,
         ...acpSubagentLaneFields(value.title, value.rawInput),
       }
       // Kept from the first update too: OpenCode retitles a finished
       // `todowrite` with a count ("3 todos"), which names no todo tool.
       const todo = prior?.todo === true || acpTodoTool(value.title)
-      const tool = { ...prior, ...value, ...(lane.subagentLane ? { lane } : {}), ...(todo ? { todo } : {}) }
+      const tool: RememberedToolCall = {
+        ...mergeAcpToolCall(prior, value),
+        ...(lane.subagentLane ? { lane } : {}),
+        ...(todo ? { todo } : {}),
+      }
       state.toolCalls.set(value.toolCallId, acpRememberedToolCall(tool))
       const content = value.content ?? []
-      const diff = content.find((entry) => entry.type === 'diff')
+      const diffs = acpDiffs(tool)
       // A read may name its file only in `locations`: it goes with the input,
       // as an approval's does, so the machine running the chat can tell a
       // read of the knowledge base (`classifyKnowledgeStep`).
       const readLocations = tool.kind === 'read' && Array.isArray(tool.locations) ? tool.locations : null
-      if (!prior || value.rawInput !== undefined || diff || (readLocations?.length && value.locations?.length))
+      const kind = lane.subagentLane ? 'subagent' : todo ? 'todo' : acpToolKind(tool.kind)
+      // Said again whenever what it says has changed: an agent may start a call
+      // under a placeholder and name it, or the file it is about, later.
+      const renamed = prior && (tool.title !== prior.title || tool.name !== prior.name || tool.kind !== prior.kind)
+      if (!prior || (value.rawInput ?? null) !== null || diffs.length || renamed || value.locations?.length)
         emit(state, 'tool_started', {
           toolUseId: value.toolCallId,
           toolCallId: value.toolCallId,
-          kind: lane.subagentLane ? 'subagent' : todo ? 'todo' : acpToolKind(tool.kind as ToolKind | undefined),
+          kind,
           ...lane,
           // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
           name: tool.name ?? tool.title ?? tool.kind ?? 'Tool',
-          input: diff
-            ? {
-                ...(tool.rawInput && typeof tool.rawInput === 'object' ? tool.rawInput : {}),
-                path: diff.path,
-                oldText: diff.oldText ?? '',
-                newText: diff.newText,
-              }
+          input: diffs.length
+            ? withAcpDiffs(tool.rawInput, diffs)
             : readLocations?.length
               ? acpApprovalInput(tool.rawInput, readLocations)
-              : tool.rawInput,
+              : kind === 'file_edit'
+                ? withLocatedFile(tool.rawInput, tool.locations)
+                : tool.rawInput,
         })
       const output =
         value.rawOutput !== undefined && value.rawOutput !== null
@@ -1511,6 +1561,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
     else await state.connection!.setSessionMode({ sessionId: state.nativeId!, modeId: desired })
   }
+  const signedOut = () =>
+    Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
+      signInRequired: true,
+    })
   const environment = async (input: MockAdapterSessionInput): Promise<NodeJS.ProcessEnv> =>
     (options.buildEnv ?? acpEnvironment)(input)
   const ensure = async (state: State) => {
@@ -1618,8 +1672,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         },
         sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
       )
+      // Each request of the start is timed by itself, so a long conversation
+      // being reopened is not cut short by what came before it.
+      const starting = timedAcpConnection(connection, options.startupTimeoutMs ?? ACP_STARTUP_REQUEST_MS)
       const initialize = async () => {
-        const hello = await connection.initialize({
+        const hello = await starting.initialize({
           protocolVersion: sdk.PROTOCOL_VERSION,
           clientInfo: { name: 'builddog', version: '1' },
           clientCapabilities: ACP_CLIENT_CAPABILITIES,
@@ -1641,24 +1698,25 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           images: hello.agentCapabilities?.promptCapabilities?.image === true,
         }
         if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
-          await connection.authenticate({ methodId: profile.authenticate })
+          await starting.authenticate({ methodId: profile.authenticate }).catch((error) => {
+            // Signed in, it answers at once. Cursor signed out opens its sign-in
+            // in a browser and waits for the person.
+            throw error instanceof AcpRequestTimeoutError ? signedOut() : error
+          })
         // An agent that can say whether it is signed in is asked before a
         // session opens, so a signed-out one fails here with how to sign in
         // (the hint added below) rather than part way into the first turn.
         // Any other state, or no answer, goes on as before.
         if (hello.agentCapabilities?.auth?.status) {
-          const status = await connection.authStatus().catch(() => null)
-          if (status?.state === 'unauthenticated')
-            throw Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
-              signInRequired: true,
-            })
+          const status = await starting.authStatus().catch(() => null)
+          if (status?.state === 'unauthenticated') throw signedOut()
         }
         // Replayed history is suppressed while loading. The flag must drop on
         // every exit, or the failure this startup reports is suppressed too
         // and the turn that triggered a reload never receives a terminal event.
         state.loading = true
         try {
-          await openSession(connection)
+          await openSession(starting)
         } finally {
           state.loading = false
         }
@@ -1755,18 +1813,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           models.current !== defaultModel
         if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
       }
-      let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        await Promise.race([
-          initialize(),
-          spawnFailed,
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error(copy.server.acpConversationProvider.aCPStartupTimedOut)),
-              options.startupTimeoutMs ?? 30_000,
-            )
-          }),
-        ])
+        await Promise.race([initialize(), spawnFailed])
       } catch (error) {
         dispose(state)
         if (child.pid === undefined) {
@@ -1789,6 +1837,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // What it printed as it went is all read once it has closed.
         await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
         const message = withStderrTail(acpErrorText(error), stderrTail)
+        // Nor is an agent that took too long.
+        if (error instanceof AcpRequestTimeoutError)
+          throw new AgentFailureError(message, { kind: 'unknown', retryable: true, cli: profile.cli })
         // The agent's own word that it is not signed in is marked as a
         // sign-in, so that every client offers one in the chat. Any other
         // failure keeps the hint in its words but is marked as not a sign-in,
@@ -1798,8 +1849,6 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           `${message} ${profile.authHint}`,
           acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
         )
-      } finally {
-        if (timer) clearTimeout(timer)
       }
     })().finally(() => {
       state.starting = undefined

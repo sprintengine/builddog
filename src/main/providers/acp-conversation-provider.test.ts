@@ -25,6 +25,8 @@ import {
   createAcpConversationProvider,
   probeAcpConversationCommands,
 } from './acp-conversation-provider'
+import { withRequestedAcpDiffs } from './acp-tool-calls'
+import { deriveEditHunks } from '../../shared/conversation/editHunks'
 import { acpErrorText, acpSignInRequired, cursorReplyFailure, cursorTransportFailure } from './acp-failures'
 import type {
   ConversationEvent,
@@ -105,6 +107,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ // 'play <steps>' sends the steps as given, so a test can use the exact messages an agent sends: an update, or a permission request ('ask').
+ if(text.startsWith('play ')){for(const step of JSON.parse(text.slice(5))){if(step.ask)await request('session/request_permission',{sessionId:'native',options:[{optionId:'allow-once',name:'Allow once',kind:'allow_once'},{optionId:'reject-once',name:'Reject',kind:'reject_once'}],...step.ask});else update(step)}result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'fail <error>' refuses the prompt with the error as given; 'stop <reason>' ends it, part way into a reply, for that reason.
  if(text.startsWith('fail '))return send({id:m.id,error:JSON.parse(text.slice(5))});
  if(text.startsWith('stop ')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'half an ans'}});result(m.id,{stopReason:text.slice(5)});prompt=null;return}
@@ -1047,7 +1051,7 @@ test('an ACP tool call is kept between its updates without its content or raw ou
     lane: { subagentLane: true },
     todo: true,
   }
-  expect(acpRememberedToolCall(update)).toEqual({
+  expect(acpRememberedToolCall(update as never)).toEqual({
     sessionUpdate: 'tool_call_update',
     toolCallId: 'call_shot',
     title: 'screenshot',
@@ -1058,6 +1062,149 @@ test('an ACP tool call is kept between its updates without its content or raw ou
     todo: true,
   })
   expect(update.content).toHaveLength(1)
+})
+
+// A turn in which the agent sends exactly these steps.
+const play = (f: { provider: ReturnType<typeof createAcpConversationProvider>; input: object }, steps: object[]) =>
+  turn(f as Awaited<ReturnType<typeof fixture>>, `play ${JSON.stringify(steps)}`)
+const payloads = (events: ConversationEvent[], type: ConversationEvent['type']) =>
+  events.filter((event) => event.type === type).map((event) => event.payload!)
+
+test('an approval says what its call already said, and shows the change it carries', async () => {
+  const f = await fixture()
+  try {
+    // A request may name its call by id alone, which is all that ACP requires of it.
+    const command = { toolCallId: 'run', title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } }
+    const [byId] = payloads(
+      await play(f, [
+        { sessionUpdate: 'tool_call', status: 'pending', ...command },
+        { ask: { toolCall: { toolCallId: 'run', title: null, rawInput: {} } } },
+      ]),
+      'approval_requested',
+    )
+    expect(byId).toMatchObject({ action: 'npm test', toolKind: 'command', input: { command: 'npm test' } })
+    // Cursor puts a write's change in the request's content and sends no input (`formatOperation`, 2026.12.04).
+    const [write] = payloads(
+      await play(f, [
+        {
+          ask: {
+            toolCall: {
+              toolCallId: 'write',
+              title: 'Edit `src/a.ts`',
+              kind: 'edit',
+              status: 'pending',
+              content: [{ type: 'diff', path: 'src/a.ts', oldText: 'one', newText: 'two' }],
+            },
+          },
+        },
+      ]),
+      'approval_requested',
+    )
+    expect(write!.input).toEqual({ path: 'src/a.ts', oldText: 'one', newText: 'two' })
+    // A change too large to keep with the transcript is approved by its file.
+    const big = [{ type: 'diff' as const, path: 'big.txt', oldText: null, newText: 'x'.repeat(300_000) }]
+    expect(withRequestedAcpDiffs(undefined, big)).toEqual({ path: 'big.txt' })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('every file of a patch shows on its step', async () => {
+  const f = await fixture()
+  try {
+    // One call with a diff for each file, which ACP's tool call content allows; checked against a scripted agent.
+    const diff = (path: string) => ({ type: 'diff', path, oldText: 'one', newText: 'two' })
+    const events = await play(f, [
+      { sessionUpdate: 'tool_call', toolCallId: 'patch', title: 'apply_patch', kind: 'edit', status: 'pending' },
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'patch',
+        status: 'completed',
+        content: [diff('a.ts'), diff('b.ts')],
+      },
+    ])
+    const input = payloads(events, 'tool_started').at(-1)!.input as Parameters<typeof deriveEditHunks>[0]
+    expect(deriveEditHunks(input).map((edit) => [edit.path, edit.added, edit.removed])).toEqual([
+      ['a.ts', 1, 1],
+      ['b.ts', 1, 1],
+    ])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a step takes the name, kind and file that a later update gives it, and null changes nothing', async () => {
+  const f = await fixture()
+  try {
+    const started = async (id: string, first: object, later: object) =>
+      payloads(
+        await play(f, [
+          { sessionUpdate: 'tool_call', toolCallId: id, status: 'pending', ...first },
+          { sessionUpdate: 'tool_call_update', toolCallId: id, ...later },
+        ]),
+        'tool_started',
+      ).at(-1)
+    expect(await started('a', { title: 'Terminal' }, { title: 'npm run build', kind: 'execute' })).toMatchObject({
+      name: 'npm run build',
+      kind: 'command',
+    })
+    expect(
+      await started('b', { title: 'Read', kind: 'read' }, { title: null, kind: null, rawInput: { path: 'a.ts' } }),
+    ).toMatchObject({ name: 'Read', kind: 'file_read', input: { path: 'a.ts' } })
+    expect(await started('c', { title: 'Edit', kind: 'edit' }, { locations: [{ path: 'a.ts' }] })).toMatchObject({
+      input: { path: 'a.ts' },
+    })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+// An agent that takes `ms` over each request of its start, and never answers the one named.
+const slowAgent = (ms: number, silent = '') => `
+const send=(id,result)=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\\n');
+require('node:readline').createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(m.method==='${silent}')return;
+setTimeout(()=>send(m.id,m.method==='initialize'?{protocolVersion:1,authMethods:[{id:'cursor_login',name:'Cursor Login'}]}:m.method==='session/new'?{sessionId:'native'}:{}),${ms})})`
+async function slowStart(script: string, startupTimeoutMs: number) {
+  const provider = createAcpConversationProvider(
+    {
+      id: 'slow',
+      displayName: 'Slow',
+      cli: 'test',
+      argv: ['-e', script],
+      authHint: 'Sign in to Slow.',
+      authenticate: 'cursor_login',
+      images: false,
+      planMode: false,
+    },
+    { detect: async () => process.execPath, buildEnv: async () => ({}), startupTimeoutMs },
+  )
+  try {
+    await provider.startSession({
+      sessionId: 'slow',
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'slow',
+      modelId: 'default',
+      workspaceRoot: tmpdir(),
+    })
+    return null
+  } catch (error) {
+    return error as Error
+  } finally {
+    provider.disposeAll?.()
+  }
+}
+
+test('an agent has the whole time limit for each request of its start, and a timeout sends nobody to sign in', async () => {
+  // Three requests, each inside the limit and together past it.
+  expect(await slowStart(slowAgent(500), 1200)).toBeNull()
+  const late = (await slowStart(slowAgent(0, 'session/new'), 1200))!
+  expect(late.message).toBe('The agent took too long to start.')
+  expect(agentFailureOf(late)).toMatchObject({ kind: 'unknown', retryable: true })
+  // Cursor signed out answers `authenticate` only once the person has signed in in a browser (read in 2026.12.04).
+  const waiting = (await slowStart(slowAgent(0, 'authenticate'), 1200))!
+  expect(waiting.message).toBe('Slow is not signed in. Sign in to Slow.')
+  expect(agentFailureOf(waiting)).toMatchObject({ kind: 'auth_expired' })
 })
 
 test('an ACP tool call is a todo by its tool name, in either spelling', () => {
