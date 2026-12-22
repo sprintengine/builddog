@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a handoff that nobody asked for)
+
+- `HandoffEntry` and the handoff row carry `sessionLost` where the old session
+  was gone from the machine. The entry stands before the message that found it
+  so.
+
 ### Added (what Dog is doing in a chat)
 
 - `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,

@@ -7688,6 +7688,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
       usageLimitResume: {
@@ -9554,6 +9555,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
         defaultModel2: 'Default model',

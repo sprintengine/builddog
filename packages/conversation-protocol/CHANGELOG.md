@@ -12,6 +12,10 @@
 
 ### Added
 
+- **`sessionLost` on a `context_handed_off`**: nobody asked for the handoff. The
+  provider session was gone from the machine when a message came for it, and
+  `turnId` names that message's turn. A reader built before it draws the
+  handoff it knows.
 - **`onConversationBranch` on a listed chat's pull request.** It is present when
   the pull request is from the branch that the chat's checkout is on now. A
   chat keeps the pull requests that it opened on a branch it has since left,

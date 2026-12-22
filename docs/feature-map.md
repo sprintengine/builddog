@@ -143,6 +143,13 @@ when picked. Which actions and which commands a chat has is
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
 
+**A chat whose saved session is gone** (a Claude chat whose session file was cleaned up goes on in a new session
+that is pointed at the chat's messages, with one line where that happened): found by `ensureResumableTranscript`
+(`src/main/providers/claude-transcript-integrity.ts`) as `claude-agent-provider.ts` starts the child, and handed off by
+`handOffLostSession` in `src/main/conversation-runtime.ts`, as a `context_handed_off` marked `sessionLost`. Tests:
+`src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
+`packages/conversation-timeline/test/handoff.test.ts`.
+
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
 `useKnowledgeBase` (`knowledgeBase.get` on the machine that runs the chat), which every reader in the window reads

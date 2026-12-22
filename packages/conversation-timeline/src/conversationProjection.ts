@@ -301,6 +301,8 @@ export type HandoffEntry = {
   path: string
   // The context the old session held, left behind.
   preTokens?: number
+  // Nobody asked for it: the old session was gone from the machine.
+  sessionLost?: true
   createdAt: number
 }
 
@@ -1443,6 +1445,7 @@ export function projectConversation(
           id: event.id,
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
+          ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
           createdAt: event.createdAt,
         }
         // The new session holds nothing yet, so the window keeps its size
@@ -1458,7 +1461,11 @@ export function projectConversation(
             contextUsed: 0,
           }
         }
-        const after = turnOrder.at(-1) ?? ''
+        // One made for a message's turn stands before that message, which the
+        // new session is the one to answer.
+        const madeFor = readString(event.payload, 'turnId')
+        const own = madeFor ? turnOrder.indexOf(madeFor) : -1
+        const after = (own >= 0 ? turnOrder[own - 1] : turnOrder.at(-1)) ?? ''
         compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
         break
       }

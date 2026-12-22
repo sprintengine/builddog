@@ -275,12 +275,18 @@ export type ConversationTurnRetryingPayload = {
  * file; the desktop records the delivery as a `session_updated` carrying
  * `historySeeded: true`. `providerSessionId` is null: the next message starts
  * the provider afresh, which is also the chat's resume cursor.
+ *
+ * `sessionLost` marks a handoff that nobody asked for: the provider session
+ * was gone from the machine when a message came for it. It then happens inside
+ * that message's turn, which `turnId` names, and stands before the message.
  */
 export type ConversationHandoffPayload = {
   path: string
   preTokens?: number
   seedOwed: true
   providerSessionId: null
+  sessionLost?: true
+  turnId?: string
 }
 
 /**

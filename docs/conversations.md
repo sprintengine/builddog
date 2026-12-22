@@ -467,6 +467,11 @@ repository cannot put another file of the machine into the prompt. A file above
 names it once. A rule for some paths only is not read, because Claude Code loads
 one when Claude opens a matching file.
 
+Claude Code deletes the file of a session that has gone unused for a while,
+30 days unless the person set another time. A message to a chat whose file is
+gone starts a new session, which is pointed at a file of the chat's messages as
+a handoff does it, and one line in the chat says so.
+
 A chat asks Claude Code for the words of its thinking, which current models
 otherwise leave out. Whether Claude thinks, and how hard, stays with the
 person's settings and the chat's effort.

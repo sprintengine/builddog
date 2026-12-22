@@ -409,6 +409,7 @@ type SessionState = {
   // Told when the child ends by itself (pump's end), so the runtime stops
   // counting the session as holding a process.
   onChildExited?: () => void
+  onSessionLost?: MockAdapterSessionInput['onSessionLost']
   // Monotonic counter for continuation-turn ids, unique within the session.
   continuationSequence: number
   lastActivityAt: number
@@ -1262,13 +1263,24 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const note = transcriptCheckNote(check)
       if (note) state.startNotes.push(note)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
+      // Claude Code deletes a session's file after a while (30 days, unless
+      // the person set another time), and a resume of one that is gone fails
+      // on every message. The chat's own messages are handed to a new session.
+      const lost = check.kind === 'missing' ? await state.onSessionLost?.() : null
+      if (lost) {
+        state.providerSessionId = null
+        state.resumeAt = null
+        state.lastChainUuid = null
+        state.settledChainUuid = null
+        state.handoff = { path: lost.handoffPath, owed: true }
+      }
       // The chat's task list is held in memory, so a chat resumed after the
       // app restarted would start its next task tool row from an empty list:
       // a new task shown alone, an update shown as no list at all. It starts
       // from the list the CLI left on disk instead, the one the resumed
       // session goes on writing. Shown only; one that cannot be read is
       // left as before.
-      if (state.claudeTasks === undefined) {
+      if (state.claudeTasks === undefined && state.providerSessionId) {
         const listId = env.CLAUDE_CODE_TASK_LIST_ID?.trim() || state.providerSessionId
         const stored = await readStoredClaudeTasks(configDir, listId)
         if (stored && state.claudeTasks === undefined) state.claudeTasks = stored
@@ -2000,6 +2012,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         pendingSessionEvents: [],
         onSessionEvent: input.onSessionEvent ?? null,
         ...(input.onChildExited ? { onChildExited: input.onChildExited } : {}),
+        ...(input.onSessionLost ? { onSessionLost: input.onSessionLost } : {}),
         continuationSequence: 0,
         lastActivityAt: now(),
         stderrTail: '',
