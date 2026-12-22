@@ -211,6 +211,16 @@ export function doorNavShare(item: DoorNavItem): string | null {
   return item.progress && total > 0 ? `${item.progress.done}/${total}` : null;
 }
 
+/**
+ * What a screen reader says for a row that shows its share, from the same
+ * counts: a joined row keeps one machine's `detail` beside every machine's
+ * total. Undefined when the row counts nothing, and its own text is read.
+ */
+export function doorNavSpoken(item: DoorNavItem): string | undefined {
+  const total = item.progress ? doorNavProgressTotal(item.progress) : 0;
+  return item.progress && total > 0 ? `${item.label}, ${item.progress.done} of ${total} done` : undefined;
+}
+
 /** The rows under each heading, in the order that the headings first come. Rows with no section come first. */
 export function doorNavGroups(items: readonly DoorNavItem[]): { section: string | null; items: DoorNavItem[] }[] {
   const groups = new Map<string | null, DoorNavItem[]>();
