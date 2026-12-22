@@ -11,6 +11,7 @@ import { DEFAULT_CLI_PERMISSION_PRESET, type CliPermissionPreset } from './cli-p
 import { copy } from './copy'
 import type { ExecutionHostId } from './execution-host'
 
+import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import type { AgentCli, AgentExecutionMode } from '../../packages/studio-protocol/src/public'
 
 export type { AgentCli, AgentExecutionMode }
@@ -111,6 +112,14 @@ export type AgentState = {
     at: number
     status: 'completed' | 'failed' | 'stopped'
     error?: string
+    /** What kind of failure it was, where its CLI said: a sign-in that is missing is offered beside its row. */
+    failure?: AgentFailure
+    /**
+     * The task as it was sent, for one whose CLI was not signed in and never
+     * took it, so that no transcript holds it: what goes again after a sign-in
+     * (subagent-sign-in.ts).
+     */
+    unsentTask?: string
     /**
      * When Studio resumes it, for one that a usage limit stopped and whose
      * resume is scheduled (studio-core.ts keeps this in step with the resume).

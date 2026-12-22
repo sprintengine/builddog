@@ -22,6 +22,7 @@ import type {
 } from '../../main/providers/conversation-provider-adapter'
 import { MOCK_CONVERSATION_CAPABILITIES } from '../../main/providers/mock-conversation-provider'
 import { createSubagentLifecycle } from '../../main/subagent-lifecycle'
+import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { createConversationGatewayHost, type ConversationListWorkspace } from './conversation-host'
 
 // `subagent.resume` end to end on this machine: the tool, the sub-agent's
@@ -60,6 +61,7 @@ function emitted(
 function recordingProvider() {
   const starts: MockAdapterSessionInput[] = []
   const turns: MockAdapterTurnInput[] = []
+  const login = { signedIn: true }
   const adapter: ConversationProviderAdapter = {
     id: PROVIDER,
     displayName: 'Recording provider',
@@ -77,6 +79,15 @@ function recordingProvider() {
     },
     sendTurn: (input) => {
       turns.push(input)
+      if (!login.signedIn)
+        return [
+          emitted(input, 'turn_started', { turnId: input.turnId }),
+          emitted(input, 'turn_failed', {
+            turnId: input.turnId,
+            message: '401 Unauthorized',
+            failure: { kind: 'auth_expired', retryable: false },
+          }),
+        ]
       // Answers the round its message names, whichever process it runs in.
       const round = /Round (\d+)/u.exec(input.message)?.[1] ?? '1'
       return [
@@ -91,7 +102,7 @@ function recordingProvider() {
     interrupt: (input) => [emitted(input, 'turn_failed', { reason: 'interrupted' })],
     stopSession: (input) => [emitted(input, 'session_closed')],
   }
-  return { adapter, starts, turns }
+  return { adapter, starts, turns, login }
 }
 
 function reviewerRecords(): Record<string, AgentState> {
@@ -203,7 +214,26 @@ function boot(workspaceRoot: string, agents: Record<string, AgentState>, extensi
   })
   const call = (name: string, args: Record<string, unknown>) =>
     tools.find((tool) => tool.name === name)!.handler(args, caller) as Promise<McpToolResult>
-  return { runtime, provider, userMessages, call, listHost: host() }
+  const signIns = createSubagentSignIns({
+    agentsOf: () => agents,
+    session: ({ agentId }) => latest(agentId),
+    cliOf: (agent) => agent.conversation?.providerId ?? null,
+    setupOf: () => 'own',
+    lastMessage: async () => String(userMessages.at(-1)?.payload?.text ?? ''),
+    rest: (sessionId) => runtime.suspendSession({ sessionId }),
+    beginRound: (chat, task) => lifecycle.beginRound(chat, task)?.startedAt ?? null,
+    send: async ({ workspaceId, agentId }, message, commandId) => {
+      const taskHost = host(SUBAGENT_TASK_ORIGIN)
+      const sent = await taskHost.command(taskHost.resolveKey(workspaceId, agentId)!, 'sign-in', commandId, {
+        kind: 'send',
+        message,
+      })
+      return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'Refused.' }
+    },
+    fail: (chat, message, refused) => lifecycle.fail(chat, message, refused),
+    log: () => undefined,
+  })
+  return { runtime, provider, userMessages, call, signIns, listHost: host() }
 }
 
 /** A reviewer that has done its first task, as the launch sends it, and is at rest. */
@@ -353,6 +383,28 @@ test('a resumed task meets the prompt hooks as the parent agent’s, and a refus
       String(f.agents[REVIEWER]?.subagentEnd?.error),
       /"Guard" \(acme\.guard\) blocked this: no second rounds/,
     )
+  } finally {
+    await f.close()
+  }
+})
+
+test('a round that failed on a missing sign-in runs again once the CLI is signed in, and only once', async () => {
+  const f = await fixture()
+  try {
+    f.app.provider.login.signedIn = false
+    const failed = body(await f.app.call('subagent.resume', ROUND_2))
+    assert.equal(failed.status, 'failed')
+    assert.match(String(failed.next), /is not signed in/)
+
+    f.app.provider.login.signedIn = true
+    const reviewer = { workspaceId: WORKSPACE, agentId: REVIEWER }
+    await Promise.all([f.app.signIns.signedIn(reviewer), f.app.signIns.signedIn(reviewer)])
+    const status = body(await f.app.call('subagent.status', { subagentId: REVIEWER }))
+    assert.equal(status.status, 'completed')
+    assert.equal(status.round, 3)
+    assert.equal(status.result, 'Round 2: no findings.')
+    assert.equal(status.next, undefined)
+    assert.equal(f.app.provider.turns.length, 3, 'its first task, the round that failed, and that round once more')
   } finally {
     await f.close()
   }

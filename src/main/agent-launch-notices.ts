@@ -148,11 +148,14 @@ export type AgentLaunchNoticesDeps = {
    * Where a sub-agent stands as a notice about it goes out, for what a queue
    * has gone stale on. Absent, or unknown, the notice goes as it was queued.
    */
-  readChild?: (child: {
-    workspaceId: string
-    agentId: string
-    sessionId: string
-  }) => { waiting: boolean; end?: { status: 'completed' | 'failed' | 'stopped'; error?: string } } | undefined
+  readChild?: (child: { workspaceId: string; agentId: string; sessionId: string; cli?: string }) =>
+    | {
+        waiting: boolean
+        /** Its next round has begun, and its chat has not taken the task yet. */
+        starting?: boolean
+        end?: { status: 'completed' | 'failed' | 'stopped'; error?: string; signIn?: LaunchNotice['signIn'] }
+      }
+    | undefined
   /**
    * Whether a provider is out of its plan's usage now, and when that lifts
    * (usage-limits/store.ts). Absent, nothing is held for a limit.
@@ -232,6 +235,11 @@ export type LaunchNotice = {
   replyTruncated?: true
   /** Why a sub-agent failed, when its record says. */
   reason?: string
+  /**
+   * A sub-agent that failed because its CLI, by this name, is not signed in,
+   * and whether the person is offered the sign-in that carries it on.
+   */
+  signIn?: { name: string; offered: boolean }
 }
 
 type ChildLink = {
@@ -449,6 +457,9 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           reportTurnEnd(child, event.type === 'turn_failed' ? 'failed' : 'finished')
           break
         case 'session_closed':
+          // The session that its last round failed in gives way to a fresh one
+          // as the next round's task goes out: that round reports its own end.
+          if (child.identity.subagent && deps.readChild?.(child.identity)?.starting) break
           report(child, 'stopped')
           unlinkChild(child.identity.sessionId, { keepParent: true })
           break
@@ -750,6 +761,9 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       if (notice.kind === 'waiting' && !state.waiting) {
         parent.pending.delete(sessionId)
         changed = true
+      } else if ((notice.kind === 'stopped' || notice.kind === 'failed') && state.end?.signIn) {
+        parent.pending.set(sessionId, { kind: 'failed', child: notice.child, signIn: state.end.signIn })
+        changed = true
       } else if (notice.kind === 'stopped' && state.end?.status === 'failed') {
         // A start that failed takes its session down with it: the failure is
         // the news, not the session ending.
@@ -1045,7 +1059,8 @@ export function launchNoticeOrigin(notices: readonly LaunchNotice[]): Conversati
           ? cleanResult(notice.reply, MAX_SUBAGENT_RESULT_CHARS)
           : cleanTail(notice.reply, MAX_REPLY_CHARS)
         : ''
-      const reason = notice.kind === 'failed' && notice.reason ? cleanLine(notice.reason, MAX_REPLY_CHARS) : ''
+      const why = notice.signIn ? copy.main.agentLaunchNotices.isNotSignedIn(notice.signIn.name) : notice.reason
+      const reason = notice.kind === 'failed' && why ? cleanLine(why, MAX_REPLY_CHARS) : ''
       return {
         kind: notice.kind,
         name: cleanLine(notice.child.name ?? '', MAX_NAME_CHARS) || cleanLine(notice.child.agentId, MAX_ID_CHARS),
@@ -1089,6 +1104,12 @@ function noticeSentence(notice: LaunchNotice): string {
       // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
       return 'finished its turn.'
     case 'failed': {
+      if (notice.signIn)
+        return notice.signIn.offered
+          ? // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
+            `did not run: ${notice.signIn.name} is not signed in, and the person has been shown a sign-in, so do not start it again: its result reaches you if they sign in.`
+          : // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
+            `did not run: ${notice.signIn.name} is not signed in, so ask the person to sign in, then give it the task again with subagent.resume.`
       const reason = notice.reason ? cleanLine(notice.reason, MAX_REPLY_CHARS) : ''
       // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
       return reason ? `failed: ${reason}` : 'ended its turn without finishing: it failed or was stopped.'
@@ -1120,6 +1141,8 @@ function nextStep(notice: LaunchNotice): string | null {
     return `Read where it stands with agent.status (${ids}).`
   }
   if (notice.child.subagent) {
+    // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
+    if (notice.signIn) return `(subagentId "${cleanLine(notice.child.agentId, MAX_ID_CHARS)}")`
     const result = notice.reply ? cleanResult(notice.reply, MAX_SUBAGENT_RESULT_CHARS) : ''
     // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
     const id = `subagentId "${cleanLine(notice.child.agentId, MAX_ID_CHARS)}"`

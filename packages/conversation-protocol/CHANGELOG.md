@@ -27,6 +27,11 @@
   therefore `string | null`, and `parseConversationUsageLimitNotice` reads a
   null provider only beside `reason: 'restart'`. A reader built before it
   drops such a notice, as it drops any that it cannot read.
+- **`failure` on a `ConversationSubagent`**: the kind of failure that ended a
+  sub-agent, as an `AgentFailure`, beside the words in `error`. `auth_expired`
+  is one whose CLI is not signed in, which the desktop carries on with once a
+  sign-in that names the sub-agent has finished. A reader built before it
+  ignores the member.
 - **`resumeAt` on a `ConversationSubagent`**: when the desktop resumes a
   sub-agent that a usage limit stopped, while that resume is scheduled. A
   reader built before it ignores the member.

@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { agentSignInName } from '../../../packages/client-runtime/src/public'
+import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -911,6 +913,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   subagents.reconcile()
 
+  // Whether a client of this server offers a sub-agent's sign-in with no
+  // terminal, which is the one that is heard finishing: the CLI has such a
+  // sign-in, this server runs it, and the CLI runs on this machine and not in
+  // a WSL distribution that this server does not sign in to.
+  function subagentSignInOffered(chat: { workspaceId: string; agentId: string }): boolean {
+    const record = workspaceRegistry.getRecord(chat.workspaceId)
+    const cli = cliForConversationProvider(record?.agents[chat.agentId]?.conversation?.providerId)
+    const signsIn = options.role === 'desktop' || options.hostKind === 'wsl' || options.hostKind === 'ssh'
+    return Boolean(record) && signsIn && agentSignInName(cli) !== null && !isWslHostId(workspaceHostIdOf(record!))
+  }
+
   // Who hears that an agent is about to launch here: a chat's session or a
   // terminal agent. Told without waiting on them, so no launch is held up.
   const agentLaunchListeners = new Set<() => void>()
@@ -941,6 +954,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentLaunchSettings,
     conversations,
     subagents,
+    signInOffered: subagentSignInOffered,
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -1787,6 +1801,55 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     return round.startedAt
   }
 
+  // A sub-agent whose CLI was not signed in goes on with its task once the
+  // person has signed in beside it, on the same path (subagent-sign-in.ts).
+  const subagentSignIns = createSubagentSignIns({
+    agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+    session: newestSessionOf,
+    cliOf: (agent) => cliForConversationProvider(agent.conversation?.providerId),
+    setupOf: (chat) => chatAgentSetup(chat),
+    lastMessage: async (chat, until) => {
+      const key = subagentKey(chat)
+      if (!key) return null
+      const read = await conversations.readConversationSync(key, { turnLimit: 50 })
+      if (!read.ok) return null
+      const events = read.kind === 'snapshot' ? read.page.events : read.events
+      const sent = events.findLast((event) => event.type === 'user_message' && event.createdAt <= until)
+      return typeof sent?.payload?.text === 'string' ? sent.payload.text : null
+    },
+    rest: (sessionId) => conversations.suspendSession({ sessionId }),
+    beginRound: (chat, taskLine) => resumeSubagentRound(chat, taskLine),
+    send: async (chat, message, commandId) => {
+      const host = createConversationHost({ origin: SUBAGENT_TASK_ORIGIN })
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      if (!key) return { ok: false, message: copy.server.core.studioCore.theResumeDidNotReach }
+      // The notice that its parent was still owed about the missing sign-in
+      // goes once the chat has taken the task, which then reports its own end.
+      const stopWatching = conversations.onEvent((event) => {
+        if (event.type !== 'user_message' || event.payload?.commandId !== commandId) return
+        if (event.workspaceId === chat.workspaceId && event.agentId === chat.agentId)
+          agentTerminals?.launchNotices.withdraw(chat)
+      })
+      try {
+        const sent = await host.command(key, 'studio-subagent-sign-in', commandId, { kind: 'send', message })
+        if (sent.ok) return { ok: true }
+        return {
+          ok: false,
+          message: sent.message ?? copy.server.core.studioCore.theResumeDidNotReach,
+          ...(sent.failure ? { failure: sent.failure } : {}),
+        }
+      } finally {
+        stopWatching()
+      }
+    },
+    fail: (chat, message, refused) => subagents.fail(chat, message, refused),
+    log: (message) => console.warn(`[subagents] ${message}`),
+  })
+  function newestSessionOf(chat: { workspaceId: string; agentId: string }) {
+    const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
+    return listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+  }
+
   // A sub-agent's record says when Studio resumes it, so that its row says so
   // wherever it is drawn: this window's panel reads the record, and a paired
   // machine reads the row that the conversation host builds from it.
@@ -2371,6 +2434,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     conversationOwner,
     subagents,
+    /** What a finished sign-in does for the sub-agents that waited for it (subagent-sign-in.ts). */
+    subagentSignIns,
+    subagentSignInOffered,
     /** Windows: the WSL servers chats may run on, for Settings' status; null elsewhere. */
     wslServers,
     approvalRules,

@@ -424,3 +424,48 @@ test('a paired machine hears of a sub-agent once per burst, and not for its stre
     vi.useRealTimers()
   }
 })
+
+const SIGNED_OUT = { kind: 'auth_expired' as const, retryable: false, cli: 'codex' }
+
+test('a sub-agent whose CLI is not signed in keeps the kind of failure, until it is stopped', async () => {
+  const h = harness()
+  h.lifecycle.onConversationEvent(event('turn_failed', child, { message: '401 Unauthorized', failure: SIGNED_OUT }))
+  assert.deepEqual(h.agents[child.agentId]?.subagentEnd, {
+    at: 100,
+    status: 'failed',
+    error: '401 Unauthorized',
+    failure: SIGNED_OUT,
+  })
+  // Stopped on purpose, a sign-in that comes later does not start it again.
+  await h.lifecycle.stop(child)
+  assert.deepEqual(h.agents[child.agentId]?.subagentEnd, { at: 100, status: 'failed', error: '401 Unauthorized' })
+})
+
+test('a task that never went is kept only for a CLI that has to be signed in first', () => {
+  const signedOut = harness()
+  signedOut.lifecycle.fail(child, 'Not signed in.', { failure: SIGNED_OUT, task: 'Review the change' })
+  assert.deepEqual(signedOut.agents[child.agentId]?.subagentEnd, {
+    at: 500,
+    status: 'failed',
+    error: 'Not signed in.',
+    failure: SIGNED_OUT,
+    unsentTask: 'Review the change',
+  })
+  const refused = harness()
+  refused.lifecycle.fail(child, 'Refused.', { task: 'Review the change' })
+  assert.deepEqual(refused.agents[child.agentId]?.subagentEnd, { at: 500, status: 'failed', error: 'Refused.' })
+})
+
+test('the session that a round failed in may close as the next round begins, which goes on', () => {
+  const h = harness()
+  h.lifecycle.onConversationEvent(event('turn_failed', child, { message: '401 Unauthorized' }))
+  assert.ok(h.lifecycle.beginRound(child, 'Again'))
+  assert.equal(h.lifecycle.awaitsTask(child), true)
+  h.lifecycle.onConversationEvent(event('session_closed', child, {}, 501))
+  assert.equal(h.agents[child.agentId]?.subagentEnd, undefined)
+  // Once the chat has the task, a close is the end of it.
+  h.lifecycle.onConversationEvent(event('user_message', child, { text: 'Again' }, 502))
+  assert.equal(h.lifecycle.awaitsTask(child), false)
+  h.lifecycle.onConversationEvent(event('session_closed', child, {}, 503))
+  assert.equal(h.agents[child.agentId]?.subagentEnd?.status, 'stopped')
+})

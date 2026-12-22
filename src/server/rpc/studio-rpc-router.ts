@@ -2428,7 +2428,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
         if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
-        return table.start(cli, workspaceId && agentId ? chatAgentSetup({ workspaceId, agentId }) : undefined)
+        const chat = workspaceId && agentId ? { workspaceId, agentId } : undefined
+        return table.start(cli, chat && chatAgentSetup(chat), chat)
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),

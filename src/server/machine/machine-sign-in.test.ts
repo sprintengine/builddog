@@ -13,6 +13,7 @@ import {
   resolveOnPath,
   SIGN_IN_FLOWS,
   signInCli,
+  signInsHeardByChats,
 } from './machine-sign-in'
 
 // CLI sign-ins on a server's machine with no terminal (decision R34), with
@@ -250,4 +251,19 @@ test("a runtime signs in to the folder of the chat's own setup", async () => {
 
 test('every agent that a client offers a sign-in for with no terminal has one here', () => {
   for (const cli of agentSignInClis()) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
+})
+
+test('a sign-in that a chat asked for is heard once by that chat, and one that failed is not', async () => {
+  const heard: string[] = []
+  const table = signInsHeardByChats(createSignIns({ resolve }), ({ agentId }) => heard.push(agentId))
+  const started = await table.start('codex', undefined, { workspaceId: 'ws-1', agentId: 'child' })
+  assert.ok(started.ok)
+  await Promise.all([table.wait(started.id), table.wait(started.id)])
+  assert.deepEqual(heard, ['child'])
+
+  const cancelled = await table.start('cursor', undefined, { workspaceId: 'ws-1', agentId: 'other' })
+  assert.ok(cancelled.ok)
+  table.cancel(cancelled.id)
+  await table.wait(cancelled.id)
+  assert.deepEqual(heard, ['child'])
 })

@@ -1195,3 +1195,39 @@ test('a sub-agent with no session on record keeps its waiting notice: that says 
   assert.equal(h.turns.length, 1)
   assert.match(h.turns[0].message, /waiting for the person/u)
 })
+
+test('a sub-agent whose CLI is not signed in is told as that, not as a crash', async () => {
+  for (const offered of [true, false]) {
+    const h = harness({
+      chats: [chat({ status: 'ready', phase: 'idle' })],
+      readChild: () => ({
+        waiting: false,
+        end: { status: 'failed', error: '401 Unauthorized', signIn: { name: 'Codex', offered } },
+      }),
+    })
+    h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+    h.notices.onConversationEvent(chatEvent('turn_failed', STOPPED_REVIEWER, { message: '401 Unauthorized' }))
+    await settle()
+    assert.equal(h.turns.length, 1)
+    assert.match(h.turns[0].message, /did not run: Codex is not signed in/u)
+    assert.match(h.turns[0].message, offered ? /do not start it again/u : /ask the person to sign in/u)
+    assert.doesNotMatch(h.turns[0].message, /failed|401/u)
+  }
+})
+
+test('the old session of a sub-agent that begins its next round closes without news, and that round still reports', async () => {
+  let starting = true
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readChild: () => ({ waiting: false, starting }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(chatEvent('session_closed', STOPPED_REVIEWER))
+  await settle()
+  assert.equal(h.turns.length, 0)
+  starting = false
+  h.notices.onConversationEvent(chatEvent('turn_completed', { ...STOPPED_REVIEWER, sessionId: 'chat-reviewer-2' }))
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0].message, /finished/u)
+})

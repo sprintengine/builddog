@@ -352,7 +352,35 @@ export function createSignIns(deps: SignInDeps) {
   }
 }
 
-export type SignIns = ReturnType<typeof createSignIns>
+/**
+ * The logins as the BuildDog protocol runs them. `chat` is the chat that asked,
+ * where one did, for whoever hears that its CLI is signed in
+ * (`signInsHeardByChats`).
+ */
+export type SignIns = Omit<ReturnType<typeof createSignIns>, 'start'> & {
+  start(cli: string, setup?: AgentSetupMode, chat?: SignInChat): Promise<SignInStarted>
+}
+
+export type SignInChat = { workspaceId: string; agentId: string }
+
+/**
+ * The same logins, telling `signedIn` of each one that a chat asked for once it
+ * has finished: once per login, however many clients wait on it, and also when
+ * the client that started it has gone.
+ */
+export function signInsHeardByChats(signIns: SignIns, signedIn: (chat: SignInChat) => void): SignIns {
+  return {
+    ...signIns,
+    async start(cli, setup, chat) {
+      const started = await signIns.start(cli, setup, chat)
+      if (started.ok && chat)
+        void signIns.wait(started.id).then((done) => {
+          if (done.ok) signedIn(chat)
+        })
+      return started
+    },
+  }
+}
 
 /** Where a command is on this process's PATH (a detached server's is its login shell's), or null. */
 export function resolveOnPath(binary: string): Promise<string | null> {
