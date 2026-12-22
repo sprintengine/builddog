@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import { GhostButton } from '../ui/Buttons'
 import { copy } from '../../../../shared/copy'
-import { DogSprite } from './DogSprite'
+import { DogFigure } from './DogFigure'
 import { DOG_SLEEP_AFTER_MS, dogMoodOf } from '../../../../../packages/conversation-timeline/src/public'
 import type { TranscriptEntry } from '../panels/agentChat/conversationProjection'
 
@@ -16,21 +16,22 @@ export function ChatDog({
   awaitingApproval,
   entries,
   backgroundAgents = 0,
-  scale = 2,
+  size,
   className,
 }: {
   activeTurn: boolean
   awaitingApproval: boolean
   entries: readonly TranscriptEntry[]
-  // Background subagents still running, which keep him at his laptop.
+  // Background subagents still running, which keep him busy.
   backgroundAgents?: number
-  scale?: number
+  /** How wide he is, in pixels. */
+  size: number
   className?: string
 }): JSX.Element {
   const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents })
   const [asleep, setAsleep] = useState(false)
   // Each pet is counted, so a second pet during the first plays the smile
-  // again from its first frame.
+  // again from its start.
   const [pets, setPets] = useState(0)
   const [petting, setPetting] = useState(false)
 
@@ -58,7 +59,7 @@ export function ChatDog({
       data-chat-dog={clip}
       className={className}
     >
-      <DogSprite key={petting ? `pet-${pets}` : 'mood'} clip={clip} scale={scale} onClipEnd={petted} />
+      <DogFigure key={petting ? `pet-${pets}` : 'mood'} clip={clip} size={size} onClipEnd={petted} />
     </GhostButton>
   )
 }

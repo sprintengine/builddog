@@ -39,7 +39,7 @@ export type SetupStepId =
   | 'done'
 
 export type SetupStepWords = {
-  /** Two lines. The second is drawn in cream. */
+  /** Two halves, which read as one line. */
   readonly headline: readonly string[]
   /** The one sentence under the headline, or '' for a step whose headline says it all. */
   readonly sentence: string
@@ -47,16 +47,14 @@ export type SetupStepWords = {
   readonly name?: string
   /** A sub-step's line on its hub's tile. */
   readonly summary?: string
-  /** The big button of the welcome, which fills the window. */
+  /** The button of the welcome. */
   readonly action?: string
 }
 
 export type SetupStep = {
   words: SetupStepWords
-  /** The choices, drawn on the cream side. A step with none leaves the cream empty. */
+  /** The choices, drawn under the sentence. */
   Body?: React.ComponentType
-  /** Drawn on the orange side, under the sentence (the theme step's live preview). */
-  Aside?: React.ComponentType
   /**
    * Whether the step shows now. False passes the step over, and so does a
    * rejection. Absent: the step always shows.

@@ -2,9 +2,8 @@
 /**
  * Generates app icon files for electron-builder using only Node.js built-ins.
  *
- * The icons are the BuildDog brand's: the orange hound on a graphite tile with
- * faint diagonal lines for stable, and the black hound on the website's lined
- * cream for nightly. The art is vector (resources/brand/), which this script
+ * The icons are the BuildDog brand's: the orange mark on a charcoal tile for
+ * stable, and the ink mark on a cream tile for nightly. Both are flat. The art is vector (resources/brand/), which this script
  * cannot draw, so
  * scripts/brand/render-brand-masters.cjs renders it once into the 1024px PNG
  * masters in resources/brand/masters/, and everything here is derived from
@@ -166,7 +165,7 @@ const MASTER = {
 const phoneBrand = path.join(root, 'mobile', 'scripts', 'brand')
 // The phone's icons are cut from these (mobile/scripts/generate-brand-icons.mjs):
 // the stable icon full bleed, for the launchers that round it themselves, and
-// the hound alone and the lined tile alone, for Android's adaptive foreground
+// the hound alone and the tile alone, for Android's adaptive foreground
 // and background.
 const phoneMasters = [
   { from: MASTER.fullBleed, to: path.join(phoneBrand, 'build-dog-card-1024.png'), opaque: true },
