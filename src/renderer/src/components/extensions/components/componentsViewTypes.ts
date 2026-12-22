@@ -48,6 +48,8 @@ export type ComponentsViewProps = {
   agentRuntimes?: ReadonlyArray<CliRuntimeOption>
   /** The layer over the panel's frame that a Dialog or a Drawer is drawn in; none covers the window. */
   overlayRoot?: HTMLElement | null
+  /** The column beside the panel's content that a Drawer placed there is drawn in; none while there is no room. */
+  besideRoot?: HTMLElement | null
   /**
    * The edits that the tree draws ahead of the worker (the reader's
    * `pendingEdits`). Absent, the view does not know when an edit settles,

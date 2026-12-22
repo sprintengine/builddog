@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Pressable,
   useWindowDimensions,
   type AccessibilityActionInfo,
   type GestureResponderEvent,
@@ -77,6 +78,8 @@ type BoardContextValue = {
   drag: Drag | null;
   /** The board has an `onMove`: without one, its cards stay where the panel puts them. */
   movable: boolean;
+  /** The lanes are the groups of one list, rather than columns side by side. */
+  list: boolean;
   /** The lanes as drawn: what a move is worked out against. */
   lanes: ComponentNode[];
   registerLane(id: string, view: Measurable | null): void;
@@ -108,6 +111,7 @@ export function BoardView({ node, path }: Props) {
   const { colors } = useTheme();
   const lanes = useMemo(() => lanesOf(node), [node]);
   const onMove = callbackOf(node.props.onMove);
+  const list = node.props.layout === "list";
   const [drag, setDrag] = useState<Drag | null>(null);
   // A card that is held, from the moment it lifts: the board's own sideways
   // scroll is off until it is let go, so that the scroll cannot take the drag.
@@ -207,6 +211,7 @@ export function BoardView({ node, path }: Props) {
     () => ({
       drag,
       movable: onMove !== undefined,
+      list,
       lanes,
       registerLane: (id, laneView) => {
         if (laneView) laneViews.set(id, laneView);
@@ -271,9 +276,21 @@ export function BoardView({ node, path }: Props) {
       cancel: endDrag,
       send,
     }),
-    [drag, onMove, lanes, laneViews, cardViews, view, floating, retarget, target, send, endDrag],
+    [drag, onMove, list, lanes, laneViews, cardViews, view, floating, retarget, target, send, endDrag],
   );
 
+  if (list)
+    return (
+      <BoardContext.Provider value={value}>
+        <View accessibilityLabel={String(node.props.label ?? "")} style={styles.groups}>
+          <ColumnContext.Provider value={true}>
+            {lanes.map((lane) => (
+              <LaneGroup key={`lane:${laneIdOf(lane)}`} node={lane} path={`${path}/lane:${laneIdOf(lane)}`} />
+            ))}
+          </ColumnContext.Provider>
+        </View>
+      </BoardContext.Provider>
+    );
   const floatNode = floatCard ? locateCard(lanes, floatCard.id) : null;
   const floatCardNode = floatNode ? cardsOf(floatNode.lane)[floatNode.index] : undefined;
   return (
@@ -315,6 +332,51 @@ export function BoardView({ node, path }: Props) {
         ) : null}
       </View>
     </BoardContext.Provider>
+  );
+}
+
+/**
+ * A lane as a group of the board's list: its name and count, pressed to fold
+ * it, over its cards as rows. A row is not dragged on the phone, where the
+ * drag would fight the page's own scroll: holding it offers "Move to".
+ */
+function LaneGroup({ node, path }: Props) {
+  const view = usePanelView();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(node.props.defaultOpen !== false);
+  const cards = cardsOf(node);
+  const title = String(node.props.title ?? "");
+  const count = typeof node.props.count === "number" ? node.props.count : cards.length;
+  return (
+    <View>
+      <Pressable
+        accessibilityLabel={`${title}, ${count}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={styles.groupHead}
+      >
+        <Text style={[typography.meta, { color: colors.textPrimary, fontWeight: fontWeight.emphasis }]}>{title}</Text>
+        <Text style={[typography.meta, { color: colors.textMuted, fontVariant: ["tabular-nums"] }]}>{count}</Text>
+      </Pressable>
+      {open
+        ? cards.map((card) => (
+            <BoardCardView
+              key={`card:${cardIdOf(card)}`}
+              icon={node.props.icon}
+              node={card}
+              path={`${path}/card:${cardIdOf(card)}`}
+            />
+          ))
+        : null}
+      {open
+        ? laneFeetOf(node).map((foot, index) => (
+            <View key={foot.key ?? `#${index}`} style={styles.foot}>
+              {view.renderChildren(foot.children, `${path}/foot:${foot.key ?? index}`)}
+            </View>
+          ))
+        : null}
+    </View>
   );
 }
 
@@ -373,11 +435,32 @@ function LaneView({ node, path }: Props) {
 }
 
 /** What a card shows: its title, the line under it, and its footer of marks and text. */
-function CardFace({ node, path, lifted = false }: Props & { lifted?: boolean }) {
+function CardFace({ node, path, lifted = false, row = false, icon }: Props & { lifted?: boolean; row?: boolean; icon?: unknown }) {
   const view = usePanelView();
   const { colors } = useTheme();
   const shown = withoutContextMenu(node);
   const description = typeof node.props.description === "string" && node.props.description ? node.props.description : null;
+  if (row)
+    return (
+      <View style={[styles.row, node.props.selected === true ? { backgroundColor: colors.bgSelected } : null]}>
+        {typeof icon === "string" ? <PanelIcon name={icon} color={colors.textSubtle} size={iconSize.sm} /> : null}
+        <View style={styles.grow}>
+          <Text numberOfLines={2} style={[typography.body, { color: colors.textPrimary }]}>
+            {String(node.props.title ?? "")}
+          </Text>
+          {description ? (
+            <Text numberOfLines={1} style={[typography.meta, { color: colors.textMuted }]}>
+              {description}
+            </Text>
+          ) : null}
+          {shown.length > 0 ? (
+            <FooterContext.Provider value={true}>
+              <View style={styles.footer}>{view.renderChildren(shown, `${path}/foot`)}</View>
+            </FooterContext.Provider>
+          ) : null}
+        </View>
+      </View>
+    );
   return (
     <View
       style={[
@@ -404,7 +487,7 @@ const STEP_WORDS: Record<StepDirection, string> = {
   after: words.moveToLaneAfter,
 };
 
-function BoardCardView({ node, path }: Props) {
+function BoardCardView({ node, path, icon }: Props & { icon?: unknown }) {
   const view = usePanelView();
   const board = useBoard();
   const id = cardIdOf(node);
@@ -488,9 +571,9 @@ function BoardCardView({ node, path }: Props) {
                 const now = touch.current;
                 if (!now || now.moved) return;
                 now.lifted = true;
-                if (draggable) board.lift();
+                if (draggable && !board.list) board.lift();
                 else {
-                  // A card that does not move opens its menu as soon as it is held.
+                  // A card that is not dragged opens its menu as soon as it is held.
                   clear();
                   context.open();
                 }
@@ -532,7 +615,7 @@ function BoardCardView({ node, path }: Props) {
       pointerEvents={away ? "none" : "auto"}
       style={dragging ? styles.inFlight : away ? styles.away : null}
     >
-      <CardFace node={node} path={path} />
+      <CardFace node={node} path={path} row={board.list} icon={icon} />
       {context.sheet}
     </View>
   );
@@ -540,6 +623,17 @@ function BoardCardView({ node, path }: Props) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
+  groups: { gap: space.lg },
+  groupHead: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44, paddingHorizontal: space.sm },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.md,
+    minHeight: 44,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.md,
+    borderRadius: radius.overlay,
+  },
   lanes: { flexDirection: "row", gap: space.lg, alignItems: "flex-start" },
   lane: {
     gap: space.sm,

@@ -355,3 +355,37 @@ test('a contained drawer does not swallow Escape from the rest of the app', asyn
   expect(escapeOn(elsewhere)).toBe(false)
   expect(drawn.sent).toEqual([])
 })
+
+test('a Drawer placed beside is a column of the page, and a drawer again where there is no room', () => {
+  const scope = document.createElement('div')
+  scope.setAttribute('data-overlay-scope', '')
+  const layer = scope.appendChild(document.createElement('div'))
+  const besideRoot = scope.appendChild(document.createElement('div'))
+  document.body.appendChild(scope)
+  const node = (open: boolean) =>
+    n('Drawer', { title: 'Task', open, placement: 'beside', onClose: cb('close') }, [n('Text', {}, ['The words'])])
+  const wide = draw(node(true), { overlayRoot: layer, besideRoot })
+  const pane = besideRoot.querySelector('aside')!
+  expect(pane.textContent).toContain('The words')
+  expect(document.getElementById(pane.getAttribute('aria-labelledby')!)?.textContent).toBe('Task')
+  // It covers nothing: no dialog, no scrim.
+  expect(scope.querySelector('[role="dialog"]')).toBeNull()
+  // A control that takes Escape for itself, such as an open picker, keeps the pane open.
+  const picker = wide.host.appendChild(document.createElement('button'))
+  scope.appendChild(wide.host)
+  picker.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
+  key(picker, 'Escape')
+  expect(besideRoot.querySelector('aside')).not.toBeNull()
+  // Nor does the key close it from outside the panel.
+  key(document.body, 'Escape')
+  expect(besideRoot.querySelector('aside')).not.toBeNull()
+  // Escape closes it from the content beside it.
+  key(layer, 'Escape')
+  expect(wide.sent.map(({ callback }) => callback)).toEqual(['close'])
+  expect(besideRoot.querySelector('aside')).toBeNull()
+  wide.unmount()
+  const narrow = draw(node(true), { overlayRoot: layer })
+  expect(layer.querySelector('[role="dialog"]')).not.toBeNull()
+  narrow.unmount()
+  scope.remove()
+})

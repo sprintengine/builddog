@@ -38,7 +38,8 @@ or a time placed after the text therefore sits at the end of the row.
 
 ## Variants
 
-- Row: one line, identifier and title share the baseline.
+- Row: one line, identifier and title share the baseline. A footer, where
+  there is one, sits at the end of that line and takes at most half of it.
 - Card (`--card`): the title clamps to two lines, an optional supporting line
   clamps to two, and an optional footer row never wraps and truncates. An
   identifier, where the board has one, sits above the title. Same tokens,

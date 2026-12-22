@@ -42,7 +42,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 8
+export const COMPONENT_CATALOG_VERSION = 9
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -855,7 +855,12 @@ export const COMPONENT_CATALOG = {
     4,
   ),
   // ── Catalogue 5 ──
-  Board: entry({ label: req(requiredLabel), onMove: callback, ...editAck }, 'lanes', 5),
+  // `layout` (catalogue 9): its lanes side by side, or as the groups of one list.
+  Board: entry(
+    { label: req(requiredLabel), layout: opt(oneOf(['lanes', 'list'])), onMove: callback, ...editAck },
+    'lanes',
+    5,
+  ),
   Lane: entry(
     {
       id: req(boardId),
@@ -864,6 +869,8 @@ export const COMPONENT_CATALOG = {
       icon: opt(icon),
       emptyText: opt(label),
       acceptsDrop: flag,
+      // Catalogue 9: whether its group starts open while the board is a list.
+      defaultOpen: flag,
     },
     'lane',
     5,
@@ -949,7 +956,14 @@ export const COMPONENT_CATALOG = {
   // (Escape, the scrim, the close button) are always there, so `onClose` is
   // required: one the person could not close would be a trap in the panel.
   Drawer: entry(
-    { title: req(requiredLabel), open: flag, onClose: { ...callback, required: true }, ...editAck },
+    {
+      title: req(requiredLabel),
+      open: flag,
+      // Catalogue 9: beside the panel's content where there is room for both.
+      placement: opt(oneOf(['over', 'beside'])),
+      onClose: { ...callback, required: true },
+      ...editAck,
+    },
     'any',
     6,
   ),
