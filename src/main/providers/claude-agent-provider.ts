@@ -1291,18 +1291,21 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // A sign-in finishes in the browser and the child reconnects the server
   // itself; its state is read again every few seconds until it has, for as
   // long as a person takes to sign in, so the picker shows it connected.
-  function watchSignIn(state: SessionState, serverId: string): void {
+  function watchSignIn(state: SessionState, serverId: string): Promise<void> {
     const startedAt = now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       const q = state.query
       if (!q || now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       const listed = await q.mcpServerStatus().catch(() => null)
       await refreshMcpServers(state)
       const server = listed?.find((entry) => entry.name === serverId)
-      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return
+      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   function ensureQuery(state: SessionState): Promise<void> {
@@ -2649,10 +2652,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               message: copy.main.providers.claudeAgentProvider.thisClaudeCodeCannotSign,
             }
           const answer = (await authenticate.call(q, input.serverId)) as { authUrl?: unknown } | null
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl =
             typeof answer?.authUrl === 'string' && /^https?:\/\//u.test(answer.authUrl) ? answer.authUrl : null
-          return { ok: true, ...(authUrl ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(authUrl ? { authUrl } : {}) }
         }
       } catch (error) {
         return {

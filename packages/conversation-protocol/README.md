@@ -220,10 +220,14 @@ under their `requestId`, as it answers `watchQueued`.
   keeps it. A desktop without it refuses the kind as `unsupported_command`.
 - `conversation-mcp-server-actions`: `mcpServerAction` with a `serverId` and an
   `action` (`CONVERSATION_MCP_SERVER_ACTIONS`: `reconnect`, `enable`,
-  `disable`) does that to one of a live chat's MCP servers, as the desktop's
+  `disable`, `sign-in`) does that to one of a live chat's MCP servers, as the desktop's
   own server rows do, where a listed thread's `capabilities.mcpServerActions`
-  names the action. It never resumes a chat at rest. A sign-in is not among
-  them: the CLI waits for its callback on the desktop. A desktop without it
+  names the action. It never resumes a chat at rest. A `sign-in` answers the
+  page to sign in at (`authUrl`). Where the answer says `takesCallbackUrl`, it
+  is finished by sending it again with a `callbackUrl`, the address that the
+  browser ended on, which the desktop requests itself once it has checked that
+  it is the return of the sign-in it started. A desktop from before sign-ins
+  does not list `sign-in`. A desktop without the capability
   refuses the kind as `unsupported_command`.
 - `conversation-restart-session`: `restartSession` restarts the chat's agent
   as the desktop's own Restart agent session does, ending its process and

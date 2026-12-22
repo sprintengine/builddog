@@ -2531,6 +2531,46 @@ test('a server that failed over there is retried from the card that "+" opens, t
   }
 })
 
+test('a server over there is signed in to from here, and the address the browser ended on goes back to that machine', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect', 'sign-in'] },
+    extensions: { skills: [], servers: [{ ...failedServer, status: 'needs-auth', error: undefined }] },
+  })
+  const asked = chat.far['conversation.mcpServerAction']
+  asked.mockImplementation(async () => ({ authUrl: 'https://auth.example.com/authorize', takesCallbackUrl: true }))
+  const openExternal = vi.fn()
+  Object.assign((chat.document.defaultView as unknown as { api: object }).api, { openExternal })
+  try {
+    expect(await openExtensions(chat, true)).toBe(true)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click(),
+    )
+    expect(openExternal).toHaveBeenCalledWith('https://auth.example.com/authorize')
+    const form = chat.document.querySelector<HTMLFormElement>('[data-mcp-sign-in-finish]')!
+    const box = form.querySelector('input')!
+    const view = chat.document.defaultView!
+    const address = 'http://localhost:4100/callback?code=abc&state=st-1'
+    await chat.act(async () => {
+      Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value')!.set!.call(box, address)
+      box.dispatchEvent(new view.Event('input', { bubbles: true }))
+    })
+    await chat.act(async () => {
+      form.dispatchEvent(new view.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(asked.mock.calls.map(([params]) => params)).toEqual([
+      { key: ref, serverId: 'tracker', action: 'sign-in' },
+      { key: ref, serverId: 'tracker', action: 'sign-in', callbackUrl: address },
+    ])
+    expect(chat.document.querySelector('[data-mcp-sign-in-finish]')).toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('no server action where the machine does not take one, or lists the chat as taking none', async () => {
   for (const options of [
     { mcpServerActions: false, capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect' as const] } },

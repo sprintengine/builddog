@@ -304,9 +304,15 @@ export function parseMcpServerActionInput(
   const action = isRecord(input) ? input.action : undefined
   if (!MCP_SERVER_ACTIONS.includes(action as ConversationMcpServerAction))
     return { ok: false, message: copy.server.conversationIpcInputs.actionMustBeReconnectEnable }
+  const callbackUrl = isRecord(input) && typeof input.callbackUrl === 'string' ? input.callbackUrl : undefined
   return {
     ok: true,
-    input: { sessionId: session.input.sessionId, serverId, action: action as ConversationMcpServerAction },
+    input: {
+      sessionId: session.input.sessionId,
+      serverId,
+      action: action as ConversationMcpServerAction,
+      ...(callbackUrl === undefined ? {} : { callbackUrl }),
+    },
   }
 }
 

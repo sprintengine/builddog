@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'reac
 
 import type { InstalledPluginRecord, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { ConversationMcpServerAction } from '../../../../shared/conversation-runtime'
+import { McpSignInFinish, type ChatMcpActionResult } from '../panels/agentChat/mcpSignIn'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { selectActiveWorkspace, selectActiveWorkspaceId } from '../../store/windowChatViews'
 import {
@@ -343,6 +344,8 @@ function useMcpRows(): PageRow[] {
   const reported = useCliMcpServers(reach?.workspaceRoot ?? null, reach?.cli ?? null, true, read)
   const [busy, setBusy] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, { tone: 'note' | 'error'; text: string }>>({})
+  // The sign-ins that wait for the address the browser ended on, by server.
+  const [finishing, setFinishing] = useState<Record<string, ChatMcpActionResult['finish']>>({})
   // A sign-in finishes in the browser, after the read that followed the
   // click. Coming back to the window is when it may have finished, so the
   // servers are read again then, and the note that sent the person away goes.
@@ -370,7 +373,9 @@ function useMcpRows(): PageRow[] {
         }
         if (result.authUrl) {
           void window.api.openExternal(result.authUrl)
-          setNotes((current) => ({ ...current, [row.id]: { tone: 'note', text: copy.finishSigningIn } }))
+          const { finish } = result
+          if (finish) setFinishing((current) => ({ ...current, [row.id]: finish }))
+          else setNotes((current) => ({ ...current, [row.id]: { tone: 'note', text: copy.finishSigningIn } }))
         }
         setRead((count) => count + 1)
       } catch (error) {
@@ -396,6 +401,7 @@ function useMcpRows(): PageRow[] {
         const state = row.status ? STATUS_WORD[row.status] : undefined
         const failure = row.status === 'failed' && row.error ? `${state}: ${row.error}` : undefined
         const note = notes[row.id]
+        const finish = finishing[row.id]
         const line = note?.text ?? failure ?? state ?? row.description
         const toned =
           note?.tone === 'error' || row.status === 'failed'
@@ -414,33 +420,44 @@ function useMcpRows(): PageRow[] {
           name: row.name,
           words: [row.id, row.description, state],
           node: (
-            <ConnectorRow
-              surface="card"
-              icon={icon}
-              name={row.name}
-              status={line ? <span className={`truncate ${toned}`}>{line}</span> : undefined}
-              actions={
-                <>
-                  {busy === row.id ? <Spinner size={12} label={copy.working} /> : null}
-                  {offered && busy !== row.id ? (
-                    <OutlineButton size="sm" onClick={() => void run(row, offered)}>
-                      {offered === 'sign-in' ? copy.signIn : offered === 'enable' ? copy.turnOn : copy.retry}
-                    </OutlineButton>
-                  ) : null}
-                  {row.state === 'installed' && row.config ? (
-                    <Switch
-                      checked={row.config.enabled}
-                      onChange={(next) => setMcpServerEnabled(row.id, next)}
-                      ariaLabel={copy.useServer(row.name)}
-                    />
-                  ) : null}
-                </>
-              }
-            />
+            <>
+              <ConnectorRow
+                surface="card"
+                icon={icon}
+                name={row.name}
+                status={line ? <span className={`truncate ${toned}`}>{line}</span> : undefined}
+                actions={
+                  <>
+                    {busy === row.id ? <Spinner size={12} label={copy.working} /> : null}
+                    {offered && busy !== row.id ? (
+                      <OutlineButton size="sm" onClick={() => void run(row, offered)}>
+                        {offered === 'sign-in' ? copy.signIn : offered === 'enable' ? copy.turnOn : copy.retry}
+                      </OutlineButton>
+                    ) : null}
+                    {row.state === 'installed' && row.config ? (
+                      <Switch
+                        checked={row.config.enabled}
+                        onChange={(next) => setMcpServerEnabled(row.id, next)}
+                        ariaLabel={copy.useServer(row.name)}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+              {finish && row.status !== 'connected' ? (
+                <McpSignInFinish
+                  finish={finish}
+                  onFinished={() => {
+                    setFinishing(({ [row.id]: _gone, ...rest }) => rest)
+                    setRead((count) => count + 1)
+                  }}
+                />
+              ) : null}
+            </>
           ),
         }
       }),
-    [busy, installed, notes, reach?.actions?.available, reported, run, setMcpServerEnabled],
+    [busy, finishing, installed, notes, reach?.actions?.available, reported, run, setMcpServerEnabled],
   )
 }
 

@@ -315,8 +315,15 @@ export type ConversationForkResult = { ok: true } | { ok: false; message: string
 export type ConversationListSessionsResult =
   { ok: true; sessions: ConversationSessionSummary[] } | { ok: false; message: string }
 
-/** `authUrl` is where a sign-in is finished, in the person's browser; the CLI waits on its own callback. */
-export type ConversationMcpServerActionResult = { ok: true; authUrl?: string } | { ok: false; message: string }
+/**
+ * `authUrl` is where a sign-in is finished, in the person's browser; the CLI
+ * waits on its own callback, on the loopback of the machine that runs the chat.
+ * `takesCallbackUrl` says that a browser on another device can finish it too:
+ * the address that the browser ends on is sent back as the action's
+ * `callbackUrl`.
+ */
+export type ConversationMcpServerActionResult =
+  { ok: true; authUrl?: string; takesCallbackUrl?: true } | { ok: false; message: string }
 
 /** `cancelled`: called off before it was answered, which says nothing to the person. */
 export type ConversationSideQuestionResult =

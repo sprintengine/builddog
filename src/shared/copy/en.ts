@@ -4698,6 +4698,12 @@ export const en = {
       notAllowed: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and doesn’t allow ${cli}.`,
     },
+    // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
+    mcpSignInReturn: {
+      notThisSignIn: 'That address doesn’t belong to this sign-in. Copy the whole address of the page it ended on.',
+      notWaiting: 'The sign-in is no longer waiting. Start it again.',
+      refused: 'The agent didn’t accept that address. Start the sign-in again.',
+    },
     conversationRuntime: {
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
@@ -6726,6 +6732,13 @@ export const en = {
         signIn: 'Sign in',
         retry: 'Retry',
         finishSignIn: 'Finish signing in from your browser.',
+        // For a chat on another machine: the browser's last page is that machine's own, so it does not load here.
+        pasteAddress:
+          'Sign in from your browser. It ends on a page that doesn’t load. Copy that page’s address and paste it here.',
+        addressLabel: 'Address of the page that didn’t load',
+        finish: 'Finish',
+        signInTo: (server: string) => `Sign in to ${server}`,
+        couldNotOpen: 'Couldn’t open the sign-in page. Try again.',
         actionFailed: (message: string) => `That didn’t work: ${message}`,
         reading: 'Reading this chat’s MCP servers…',
         couldNotRead: (error: string) => `Couldn’t list the MCP servers: ${error}`,
@@ -7174,10 +7187,6 @@ export const en = {
         openLink: 'Open link',
         copyLink: 'Copy link',
         copyEmailAddress: 'Copy email address',
-      },
-      // src/renderer/src/components/panels/agentChat/pairedChat.ts
-      pairedChat: {
-        signInToOn: (serverId: unknown, machineName: unknown) => `Sign in to ${serverId} on ${machineName}.`,
       },
       // src/renderer/src/components/panels/agentChat/pendingDock.tsx
       pendingDock: {

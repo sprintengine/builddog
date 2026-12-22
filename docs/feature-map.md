@@ -112,6 +112,13 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**Signing in to an MCP server of a chat on another machine** (the page opens in this device's browser, which ends on an
+address that does not load here, and the person pastes that address back): the check and the request on the machine that
+runs the chat are `src/main/mcp-sign-in-return.ts`, called from `mcpServerAction` in `src/main/conversation-runtime.ts`. The
+box is `src/renderer/src/components/panels/agentChat/mcpSignIn.tsx` on the desktop and `ChatMcpSheet.tsx` on the phone.
+Tests: `src/main/mcp-sign-in-return.test.ts`, `src/main/mcp-server-status/mcp-server-actions.test.ts`,
+`src/server/core/conversation-host.mcp-server-actions.test.ts`.
+
 **An MCP server's own question** (a form that it asks the person to fill in, a yes or no, or a page to open, in the middle
 of a tool call) on the chat's question card, in Claude Code and Codex chats: `src/main/providers/mcp-elicitation.ts`, which
 reads a form as the ACP agents' forms are read (`src/main/providers/acp-questions.ts`) and cancels what the card cannot

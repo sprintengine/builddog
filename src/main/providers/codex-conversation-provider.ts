@@ -1856,18 +1856,21 @@ export function createCodexConversationProvider(
   // A sign-in finishes in the browser; Codex says so with
   // `mcpServer/oauthLogin/completed`, and until then the list is read again
   // now and then for as long as a person takes to sign in.
-  function watchSignIn(state: Session, serverId: string): void {
+  function watchSignIn(state: Session, serverId: string): Promise<void> {
     const startedAt = Date.now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       if (!state.transport || Date.now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       await refreshMcpServers(state)
       const known = state.input.workspaceRoot
         ? mcpServerStatusFor('codex', state.input.workspaceRoot).get(serverId)
         : null
-      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return
+      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   async function ensureConnected(state: Session) {
@@ -2460,9 +2463,9 @@ export function createCodexConversationProvider(
               ...(state.threadId ? { threadId: state.threadId } : {}),
             }),
           )
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl = text(answer.authorizationUrl)
-          return { ok: true, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
         } else return { ok: false, message: copy.main.providers.codexConversationProvider.codexSwitchesItsMCPServers }
       } catch (error) {
         return {

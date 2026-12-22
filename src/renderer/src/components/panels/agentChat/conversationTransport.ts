@@ -316,8 +316,9 @@ export type ConversationTransport = {
    * Reconnect, switch or sign in to one of a live chat's MCP servers, where
    * the session lists the action (`capabilities.mcpServerActions`). A paired
    * machine's chat has it too, its session listing an action only where that
-   * machine takes the command (`conversation-mcp-server-actions`), and never
-   * a sign-in, whose callback that machine's CLI waits for there.
+   * machine takes the command (`conversation-mcp-server-actions`). A sign-in
+   * there is finished with the address that the browser ended on
+   * (`callbackUrl`), since that machine's CLI waits for its callback there.
    */
   mcpServerAction?(input: ConversationMcpServerActionInput): Promise<ConversationMcpServerActionResult>
   /**

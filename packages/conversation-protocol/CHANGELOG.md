@@ -12,6 +12,12 @@
 
 ### Added
 
+- **`sign-in` among the MCP server actions, and `callbackUrl`.** A desktop that
+  can sign in to a chat's MCP server from a device lists `sign-in` in
+  `capabilities.mcpServerActions`. The command answers `authUrl`, and
+  `takesCallbackUrl` where the address that the device's browser ended on can
+  be sent back as `callbackUrl` to finish it. A reader built before it drops
+  `sign-in` from the list, and a desktop built before it never lists it.
 - **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
   stays open until the work ends, for a provider whose background command is the
   step that started it. A reader built before it ignores the member.

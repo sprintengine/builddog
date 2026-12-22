@@ -1,6 +1,8 @@
 import { testChatDatabase } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -82,5 +84,66 @@ test('an action the provider does not offer is refused without asking it', async
     assert.equal(unknown.ok, false)
   } finally {
     await f.cleanup()
+  }
+})
+
+test('a sign-in begun here is finished from the address a browser elsewhere ended on, once, and asks only its own return', async () => {
+  const asked: string[] = []
+  const cli = createServer((request, response) => {
+    asked.push(request.url ?? '')
+    response.end('Signed in')
+  })
+  await new Promise<void>((resolve) => cli.listen(0, '127.0.0.1', resolve))
+  const { port } = cli.address() as AddressInfo
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'mcp-sign-in-'))
+  const authUrl = `https://auth.example.com/authorize?state=st-1&redirect_uri=${encodeURIComponent(`http://127.0.0.1:${port}/callback`)}`
+  let starts = 0
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [
+      {
+        ...createMockConversationProvider({ mcpServerActions: ['sign-in'] }),
+        async mcpServerAction() {
+          starts++
+          return { ok: true, authUrl, signedIn: Promise.resolve() }
+        },
+      },
+    ],
+    getProviderById: () => undefined,
+  })
+  const started = await runtime.startSession({
+    workspaceRoot,
+    workspaceId: 'workspace',
+    agentId: 'agent',
+    providerId: 'mock-provider',
+    modelId: 'mock-model',
+  })
+  assert.ok(started.ok)
+  const signIn = (callbackUrl?: string, serverId = 'linear') =>
+    runtime.mcpServerAction({
+      sessionId: started.session.sessionId,
+      serverId,
+      action: 'sign-in',
+      ...(callbackUrl === undefined ? {} : { callbackUrl }),
+    })
+  const back = `http://localhost:${port}/callback?code=abc&state=st-1`
+  try {
+    // Nothing was started, so nothing is requested, whatever was pasted.
+    assert.equal((await signIn(back)).ok, false)
+    assert.deepEqual(await signIn(), { ok: true, authUrl, takesCallbackUrl: true })
+    assert.equal((await signIn(`http://localhost:${port}/other?code=abc&state=st-1`)).ok, false)
+    assert.equal((await signIn(back.replace('st-1', 'st-2'))).ok, false)
+    assert.equal((await signIn(back, 'github')).ok, false)
+    assert.deepEqual(asked, [])
+    assert.deepEqual(await signIn(back), { ok: true })
+    assert.deepEqual(asked, ['/callback?code=abc&state=st-1'])
+    // Spent: the same address again reaches nothing, and none of it started another sign-in.
+    assert.equal((await signIn(back)).ok, false)
+    assert.equal(asked.length, 1)
+    assert.equal(starts, 1)
+  } finally {
+    await runtime.shutdown()
+    await new Promise((resolve) => cli.close(resolve))
+    await rm(workspaceRoot, { recursive: true, force: true })
   }
 })

@@ -439,10 +439,14 @@ type StudioConversationMethodMap = {
   /**
    * Reconnects one of a live chat's MCP servers, or switches it on or off (the
    * conversation lane's `mcpServerAction`), where its listed
-   * `capabilities.mcpServerActions` names the action. Never a sign-in, whose
-   * callback the chat's CLI waits for on the desktop.
+   * `capabilities.mcpServerActions` names the action. A `sign-in` answers the
+   * page to sign in at (`authUrl`), and where `takesCallbackUrl` is true it is
+   * finished by sending it again with the address that the browser ended on.
    */
-  'conversation.mcpServerAction': Command<'mcpServerAction'>
+  'conversation.mcpServerAction': Command<
+    'mcpServerAction',
+    StudioCommandAnswer & { authUrl?: string; takesCallbackUrl?: true }
+  >
   /**
    * Restarts the chat's agent (the conversation lane's `restartSession`): its
    * process ends, the session keeps its place, and the next message starts it

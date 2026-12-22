@@ -340,6 +340,8 @@ export type ConversationMcpServerActionInput = {
   sessionId: string
   serverId: string
   action: ConversationMcpServerAction
+  /** With `sign-in`: the address that the browser ended on, to finish the sign-in that was started. */
+  callbackUrl?: string
 }
 
 /** One agent a chat spawned, named by the call that spawned it (its lane), to stop on its own. */

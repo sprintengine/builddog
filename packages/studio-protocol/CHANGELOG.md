@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (an MCP server's sign-in, finished from another device)
+
+- `session.mcpServerAction` and `conversation.mcpServerAction` take
+  `callbackUrl` with the action `sign-in`: the address that the browser ended
+  on. The BuildDog that runs the chat requests it itself, once it has checked
+  that it is the return of the sign-in it started. The answer to a `sign-in`
+  carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

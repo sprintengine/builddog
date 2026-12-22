@@ -32,10 +32,7 @@ import {
   mcpToolsKnown,
   type ChatMcpTool,
 } from '../../../../../../packages/conversation-timeline/src/public'
-import type {
-  ConversationMcpServerAction,
-  ConversationMcpServerActionResult,
-} from '../../../../../shared/conversation-runtime'
+import type { ConversationMcpServerAction } from '../../../../../shared/conversation-runtime'
 import type { AgentMcpServer } from '../../../../../shared/skills'
 import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
@@ -60,6 +57,7 @@ import { McpGlyph } from '../../ui/CapabilityGlyphs'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import type { ChatSkillEntry } from './chatSkills'
+import { McpSignInFinish, type ChatMcpActionResult } from './mcpSignIn'
 
 const words = copy.panels.agentChat.chatMcp
 
@@ -258,7 +256,7 @@ export type ChatMcpCardProps = {
   /** Sign in, retry or switch on a server, as far as the chat's CLI lets it. */
   actions?: {
     available: readonly ConversationMcpServerAction[]
-    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ConversationMcpServerActionResult>
+    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ChatMcpActionResult>
   }
   /** Read the servers again, after an action. */
   onChanged?: () => void
@@ -295,6 +293,8 @@ export function ChatMcpCard({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, { text: string; failed: boolean }>>({})
+  // The sign-ins that wait for the address the browser ended on, by server.
+  const [finishing, setFinishing] = useState<Record<string, NonNullable<ChatMcpActionResult['finish']>>>({})
   const inputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const ordered = useMemo(() => mcpPillOf(servers)?.servers ?? [], [servers])
@@ -322,6 +322,7 @@ export function ChatMcpCard({
     if (!actions || busy) return
     setBusy(server.id)
     setNotes(({ [server.id]: _gone, ...rest }) => rest)
+    setFinishing(({ [server.id]: _gone, ...rest }) => rest)
     try {
       const result = await actions.run(server.id, action)
       if (!result.ok) {
@@ -330,7 +331,9 @@ export function ChatMcpCard({
       }
       if (result.authUrl) {
         void window.api.openExternal(result.authUrl)
-        setNotes((current) => ({ ...current, [server.id]: { text: words.finishSignIn, failed: false } }))
+        const { finish } = result
+        if (finish) setFinishing((current) => ({ ...current, [server.id]: finish }))
+        else setNotes((current) => ({ ...current, [server.id]: { text: words.finishSignIn, failed: false } }))
       }
       onChanged?.()
     } catch (caught) {
@@ -445,6 +448,11 @@ export function ChatMcpCard({
                   action={mcpServerActionFor(selected.server, actions?.available)}
                   busy={busy === selected.server.id}
                   note={notes[selected.server.id] ?? null}
+                  finish={finishing[selected.server.id] ?? null}
+                  onFinished={() => {
+                    setFinishing(({ [selected.server.id]: _gone, ...rest }) => rest)
+                    onChanged?.()
+                  }}
                   onAction={(action) => void run(selected.server, action)}
                 />
               ) : null}
@@ -482,6 +490,8 @@ function ServerDetail({
   action,
   busy,
   note,
+  finish,
+  onFinished,
   onAction,
 }: {
   server: AgentMcpServer
@@ -494,6 +504,9 @@ function ServerDetail({
   action: CardAction | null
   busy: boolean
   note: { text: string; failed: boolean } | null
+  /** Finishes the sign-in that was started, where this computer's browser cannot. */
+  finish: ChatMcpActionResult['finish'] | null
+  onFinished: () => void
   onAction: (action: CardAction) => void
 }): JSX.Element {
   const plugin = mcpServerPlugin(server)
@@ -564,6 +577,7 @@ function ServerDetail({
           ) : null}
         </>
       )}
+      {finish && !connected ? <McpSignInFinish key={server.id} finish={finish} onFinished={onFinished} /> : null}
       {note ? (
         <p
           role={note.failed ? 'alert' : 'status'}
