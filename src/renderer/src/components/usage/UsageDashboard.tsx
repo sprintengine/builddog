@@ -58,8 +58,9 @@ import { isGlobalShortcutSuppressedTarget } from '../../utils/keyboard'
 // machine's, since a subscription's limits are read where its agent runs.
 // Opened from the account menu at the rail's foot, as a page in the main area
 // (owner, 2026-12-03): the chats stay in the sidebar beside it, the chat under
-// it stays as it was, and Back or a chat returns to work. Its bar rides the
-// window's top strip.
+// it stays as it was, and Back or a chat returns to work. Only its name rides the
+// window's top strip: the views, the filters and Refresh head the page itself
+// (owner ruling 2026-12-22), above the figures that they change.
 //
 // Cost is an API estimate: what the tokens would have cost at list price. A
 // subscription is billed by plan, so on one the figure says what the plan was
@@ -153,8 +154,8 @@ export default function UsageDashboard(): JSX.Element {
   if (report && !agent) knownAgents = report.agents.map((entry) => entry.id)
   const agents = agent && !knownAgents.includes(agent) ? [...knownAgents, agent] : knownAgents
 
-  const actions = (
-    <>
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2">
       <SegmentedControl
         ariaLabel={copy.usage.usageDashboard.usageView}
         items={VIEWS}
@@ -164,75 +165,75 @@ export default function UsageDashboard(): JSX.Element {
           setView(next)
         }}
       />
-      {/* Only with another machine to count; Limits are this machine's. */}
-      {report && usageHasPeers(report) ? (
-        <Select
-          ariaLabel={copy.usage.usageDashboard.machine}
-          size="md"
-          items={[
-            { value: ALL_MACHINES, label: copy.usage.usageDashboard.allMachines },
-            ...report.machines.map((entry) => ({
-              value: entry.id,
-              label: entry.status === 'local' ? copy.usage.usageDashboard.thisMachine(entry.label) : entry.label,
-            })),
-          ]}
-          disabled={view === 'limits'}
-          value={machine ?? ALL_MACHINES}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {/* Only with another machine to count; Limits are this machine's. */}
+        {report && usageHasPeers(report) ? (
+          <Select
+            ariaLabel={copy.usage.usageDashboard.machine}
+            size="md"
+            items={[
+              { value: ALL_MACHINES, label: copy.usage.usageDashboard.allMachines },
+              ...report.machines.map((entry) => ({
+                value: entry.id,
+                label: entry.status === 'local' ? copy.usage.usageDashboard.thisMachine(entry.label) : entry.label,
+              })),
+            ]}
+            disabled={view === 'limits'}
+            value={machine ?? ALL_MACHINES}
+            onChange={(next) => {
+              const chosen = next === ALL_MACHINES ? null : next
+              lastMachine = chosen
+              setMachine(chosen)
+            }}
+          />
+        ) : null}
+        {/* Only with more than one agent to tell apart. */}
+        {agentFilterWorks && agents.length > 1 ? (
+          <Select
+            ariaLabel={copy.usage.usageDashboard.agent}
+            size="md"
+            items={[
+              { value: ALL_AGENTS, label: copy.usage.usageDashboard.allAgents },
+              ...agents.map((id) => ({ value: id, label: usageAgentLabel(id) })),
+            ]}
+            disabled={view === 'limits'}
+            value={agent ?? ALL_AGENTS}
+            onChange={(next) => {
+              const chosen = next === ALL_AGENTS ? null : next
+              lastAgent = chosen
+              setAgent(chosen)
+            }}
+          />
+        ) : null}
+        {/* Kept in place on Limits, so switching views never moves the row. */}
+        <SegmentedControl
+          ariaLabel={copy.usage.usageDashboard.period}
+          items={USAGE_RANGES.map((item) => ({ ...item, disabled: view === 'limits' }))}
+          value={range}
           onChange={(next) => {
-            const chosen = next === ALL_MACHINES ? null : next
-            lastMachine = chosen
-            setMachine(chosen)
+            lastRange = next
+            setRange(next)
           }}
         />
-      ) : null}
-      {/* Only with more than one agent to tell apart. */}
-      {agentFilterWorks && agents.length > 1 ? (
-        <Select
-          ariaLabel={copy.usage.usageDashboard.agent}
-          size="md"
-          items={[
-            { value: ALL_AGENTS, label: copy.usage.usageDashboard.allAgents },
-            ...agents.map((id) => ({ value: id, label: usageAgentLabel(id) })),
-          ]}
-          disabled={view === 'limits'}
-          value={agent ?? ALL_AGENTS}
-          onChange={(next) => {
-            const chosen = next === ALL_AGENTS ? null : next
-            lastAgent = chosen
-            setAgent(chosen)
-          }}
-        />
-      ) : null}
-      {/* Kept in place on Limits, so switching views never moves the bar. */}
-      <SegmentedControl
-        ariaLabel={copy.usage.usageDashboard.period}
-        items={USAGE_RANGES.map((item) => ({ ...item, disabled: view === 'limits' }))}
-        value={range}
-        onChange={(next) => {
-          lastRange = next
-          setRange(next)
-        }}
-      />
-      <Tooltip content={copy.usage.usageDashboard.refreshUsage} placement="bottom">
-        <IconButton
-          size="md"
-          aria-label={copy.usage.usageDashboard.refreshUsage}
-          busy={state.loading}
-          onClick={state.refresh}
-        >
-          <RefreshIcon className="icon-md" />
-        </IconButton>
-      </Tooltip>
-    </>
+        <Tooltip content={copy.usage.usageDashboard.refreshUsage} placement="bottom">
+          <IconButton
+            size="md"
+            aria-label={copy.usage.usageDashboard.refreshUsage}
+            busy={state.loading}
+            onClick={state.refresh}
+          >
+            <RefreshIcon className="icon-md" />
+          </IconButton>
+        </Tooltip>
+      </div>
+    </div>
   )
 
   return (
-    <GlobalSurfaceShell
-      ariaLabel={copy.usage.usageDashboard.usage}
-      bar={{ title: copy.usage.usageDashboard.usage, actions }}
-    >
+    <GlobalSurfaceShell ariaLabel={copy.usage.usageDashboard.usage} bar={{ title: copy.usage.usageDashboard.usage }}>
       <div ref={rootRef} className="h-full overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-8 py-6">
+          {controls}
           {view === 'limits' ? (
             <UsageLimitsView />
           ) : (
