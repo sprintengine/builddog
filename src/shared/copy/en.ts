@@ -9087,8 +9087,8 @@ export const en = {
       buildDogMonogram: {
         buildDog: 'BuildDog',
       },
-      // mobile/src/components/BuildDogWordmark.tsx
-      buildDogWordmark: {
+      // mobile/src/components/BuildDogLogo.tsx
+      buildDogLogo: {
         buildDog: 'BuildDog',
       },
       // mobile/src/components/StaleSnapshotBanner.tsx
@@ -10350,7 +10350,6 @@ export const en = {
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        buildDog: 'BuildDog',
         pairWithStudioOnA: 'Pair with BuildDog on a desktop on your Tailscale network.',
         pairWithADesktop: 'Pair with a desktop',
       },

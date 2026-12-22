@@ -1791,7 +1791,9 @@ theme files, with the intended differences listed there. What can be pressed is 
 `floatingControl` and `raisedCard` in that file. In the BuildDog themes `mobile/src/components/Painting.tsx` draws the
 painting: a quiet copy behind the chat list, the full one behind New chat and a chat that is starting, a third behind
 welcome, pairing and a lost desktop, and one with the dog while the app opens (`mobile/src/components/OpeningScreen.tsx`).
-The files are `mobile/src/assets/paintings/`, cropped from the desktop's. The app draws behind the system bars, so
+The files are `mobile/src/assets/paintings/`, cropped from the desktop's. The welcome screen's logo is
+`mobile/src/components/BuildDogLogo.tsx`, drawn from the brand kit's paths, which
+`mobile/src/components/logoPaths.regression.test.js` holds to `resources/brand/kit/`. The app draws behind the system bars, so
 `mobile/src/components/KeyboardRoom.tsx` makes the room for the keyboard on both platforms, and gives the inset at a
 window's foot. Tests: `mobile/src/theme/tokens.regression.test.js`,
 `mobile/src/theme/sharedTokens.regression.test.js`.
