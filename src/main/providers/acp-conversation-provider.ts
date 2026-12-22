@@ -1,17 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { withPolicyAgentEnv } from '../agent-policy'
 import { Readable, Writable } from 'node:stream'
-import { lstat, mkdtemp, rm } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
-import {
-  openConfinedExistingFile,
-  readBoundedConversationFile,
-  resolveConversationPath,
-} from '../conversation-file-access'
 import { terminateCliChild } from './cli-child-process'
 import { AgentFailureError, failurePayload } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
@@ -36,14 +31,13 @@ import { compareSemver } from '../../shared/semver'
 import type {
   CancelNotification,
   ForkSessionRequest,
+  ClientCapabilities,
   InitializeRequest,
   LoadSessionRequest,
   McpCapabilities,
   McpServer,
   NewSessionRequest,
   PromptRequest,
-  ReadTextFileRequest,
-  ReadTextFileResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
   SessionNotification,
@@ -52,7 +46,6 @@ import type {
   SetSessionModeRequest,
   Stream,
   ToolKind,
-  WriteTextFileRequest,
 } from '@agentclientprotocol/sdk/unstable'
 import type {
   ConversationCapabilities,
@@ -130,10 +123,6 @@ export type AcpProfile = {
   questions?: boolean
   // Environment every launch of the child adds, whatever the preset.
   env?: Record<string, string>
-  // False for an agent that should edit files itself: told that the client
-  // writes files, it sends whole files for the client to write instead of
-  // the edits it makes, which show as changes.
-  clientWrites?: boolean
   // The oldest version of the agent its chats work with, read off the
   // `agentInfo.version` its handshake reports. An older one is refused with
   // the words `tooOld` gives; one that reports no version it can read runs.
@@ -314,7 +303,6 @@ export const ACP_PROFILES: AcpProfile[] = [
     // chat's running child would replace the program it is running, and the
     // chat has nowhere to show it.
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
-    clientWrites: false,
     // Whether `agy acp` keeps a session it opened in the person's history is
     // not documented, so a bare session is opened to read its models only
     // when it says that it can delete one.
@@ -702,12 +690,23 @@ export function cursorTransportFailure(reply: string): string | undefined {
 
 type AcpSdk = typeof import('@agentclientprotocol/sdk/unstable')
 
+// What every handshake says this client does. It reads and writes no files for
+// an agent: the client's file calls are for an editor with unsaved changes,
+// which BuildDog has none of, and every agent reads and edits through tools of
+// its own, under its own permissions. Offered the calls, OpenCode 1.x sent the
+// whole file it proposed beside making the edit itself, so one edit asked twice,
+// and answering the second card late put that older text back over a newer edit.
+// It still sends that call with nothing offered; an unknown method is refused,
+// which it takes in its stride.
+const ACP_CLIENT_CAPABILITIES: ClientCapabilities = {
+  fs: { readTextFile: false, writeTextFile: false },
+  terminal: false,
+}
+
 /** What this client answers when the agent asks it something. */
 type AcpClientHandlers = {
   requestPermission: (params: RequestPermissionRequest) => Promise<RequestPermissionResponse>
   sessionUpdate: (params: SessionNotification) => Promise<void>
-  readTextFile: (params: ReadTextFileRequest) => Promise<ReadTextFileResponse>
-  writeTextFile: (params: WriteTextFileRequest) => Promise<void>
 }
 
 /**
@@ -722,8 +721,6 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
     .client({ name: 'builddog' })
     .onRequest(sdk.methods.client.session.requestPermission, ({ params }) => handlers.requestPermission(params))
     .onNotification(sdk.methods.client.session.update, ({ params }) => handlers.sessionUpdate(params))
-    .onRequest(sdk.methods.client.fs.readTextFile, ({ params }) => handlers.readTextFile(params))
-    .onRequest(sdk.methods.client.fs.writeTextFile, ({ params }) => handlers.writeTextFile(params))
     .connect(stream)
   return {
     initialize: (params: InitializeRequest) => agent.request(methods.initialize, params),
@@ -815,9 +812,6 @@ type State = {
   // The preset changed while a turn ran; the next turn starts a new child.
   relaunch?: boolean
 }
-// A change larger than this is approved by path and size: the approval card is
-// persisted with the transcript, and a multi-megabyte diff would dominate it.
-const WRITE_PREVIEW_BYTES = 256 * 1024
 // The largest protocol line an agent may print before it is taken for broken.
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
 // How long a stopped turn waits for the agent to answer its prompt after
@@ -838,41 +832,6 @@ type Options = {
   resolveStudioMcpServer?: StudioMcpServerResolver
   // Writes a step's pictures; the app's data folder unless a test stands in.
   saveToolImages?: SaveToolResultImages
-}
-
-/** Text helpers refuse symlinks in every path component, not only the leaf.
- * The agent was started in the workspace root as configured, so it names files
- * under that spelling or under the resolved one (a root below macOS `/var` is
- * really below `/private/var`); both are the workspace. */
-/**
- * The folder a read the agent asks of the client is held to: the knowledge
- * base's folder for an absolute path inside it, else the workspace.
- */
-export function acpReadRoot(workspaceRoot: string, knowledgeFolder: string | undefined, requested: string): string {
-  if (!knowledgeFolder || !isAbsolute(requested)) return workspaceRoot
-  const inside = relative(resolve(knowledgeFolder), resolve(requested))
-  return inside && !inside.startsWith('..') && !isAbsolute(inside) ? knowledgeFolder : workspaceRoot
-}
-
-export async function confinedAcpPath(cwd: string, requested: string, writing = false): Promise<string> {
-  const { root, target, suffix } = await resolveConversationPath(cwd, requested)
-  const parts = suffix.split(sep)
-  let current = root
-  for (let index = 0; index < parts.length; index++) {
-    current = resolve(current, parts[index])
-    try {
-      const entry = await lstat(current)
-      if (entry.isSymbolicLink()) throw new Error(copy.server.acpConversationProvider.symbolicLinksAreNotAvailable)
-      if (index < parts.length - 1 && !entry.isDirectory())
-        throw new Error(copy.server.acpConversationProvider.fileParentIsNotA)
-      if (index === parts.length - 1 && !entry.isFile())
-        throw new Error(copy.server.acpConversationProvider.onlyRegularFilesAreAvailable)
-    } catch (error) {
-      if (writing && index === parts.length - 1 && (error as NodeJS.ErrnoException).code === 'ENOENT') break
-      throw error
-    }
-  }
-  return target
 }
 
 async function detectAcpCommand(profile: AcpProfile, cliRuntimes?: ConversationCliRuntimeOverrides): Promise<string> {
@@ -972,8 +931,6 @@ export async function probeAcpConversationCommands(
     {
       requestPermission: refuse,
       sessionUpdate: async () => undefined,
-      readTextFile: refuse,
-      writeTextFile: refuse,
     },
     sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
   )
@@ -983,7 +940,7 @@ export async function probeAcpConversationCommands(
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientCapabilities: ACP_CLIENT_CAPABILITIES,
       }),
       failed,
       new Promise<never>((_, reject) => {
@@ -1063,8 +1020,6 @@ export async function probeAcpModels(
           heard()
         }
       },
-      readTextFile: refuse,
-      writeTextFile: refuse,
     },
     sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
   )
@@ -1082,7 +1037,7 @@ export async function probeAcpModels(
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientCapabilities: ACP_CLIENT_CAPABILITIES,
       }),
     )
     if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
@@ -1610,91 +1565,6 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             if (state.child !== child) return
             if (params.sessionId === state.nativeId || state.loading) update(state, params.update)
           },
-          readTextFile: async (params) => {
-            if (!state.turn || params.sessionId !== state.nativeId)
-              throw new Error(copy.server.acpConversationProvider.noActiveConversationTurn)
-            // A read inside the knowledge base's folder is held to that
-            // folder, as any other is held to the workspace.
-            const root = acpReadRoot(state.input.workspaceRoot!, state.input.knowledgeBase?.folder, params.path)
-            const path = await confinedAcpPath(root, params.path)
-            const file = await openConfinedExistingFile(root, path)
-            try {
-              if ((await file.stat()).size > 2 * 1024 * 1024)
-                throw new Error(copy.server.acpConversationProvider.fileExceedsTheConversationRead)
-              const content = (await readBoundedConversationFile(file, 2 * 1024 * 1024)).toString('utf8')
-              if (content.includes('\0'))
-                throw new Error(copy.server.acpConversationProvider.binaryFilesAreNotSupported)
-              const lines = content.split('\n'),
-                start = Math.max(0, (params.line ?? 1) - 1)
-              return {
-                content:
-                  params.line || params.limit
-                    ? lines.slice(start, params.limit ? start + params.limit : undefined).join('\n')
-                    : content,
-              }
-            } finally {
-              await file.close()
-            }
-          },
-          writeTextFile: async (params) => {
-            if (!state.turn || params.sessionId !== state.nativeId)
-              throw new Error(copy.server.acpConversationProvider.noActiveConversationTurn)
-            if (state.turn.mode === 'ask' || state.turn.mode === 'plan')
-              throw new Error(copy.server.acpConversationProvider.thisConversationModeIsRead)
-            if (Buffer.byteLength(params.content) > 2 * 1024 * 1024)
-              throw new Error(copy.server.acpConversationProvider.fileExceedsTheConversationWrite)
-            const path = await confinedAcpPath(state.input.workspaceRoot!, params.path, true)
-            // Creating through an unanchored parent path can escape after a
-            // directory swap, even with O_NOFOLLOW. Native CLI tools may create
-            // files under their own policy; this callback edits existing files.
-            // That is checked before asking, so an approval is never spent on a
-            // write that cannot happen, and the current text becomes the
-            // before side of the change the person is asked to approve.
-            const openExisting = (access: 'read' | 'write') =>
-              openConfinedExistingFile(state.input.workspaceRoot!, path, access).catch((error) => {
-                if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-                  throw new Error(copy.server.acpConversationProvider.conversationFileCallbacksCanEdit)
-                throw error
-              })
-            const current = await openExisting('read')
-            let oldText: string | undefined
-            try {
-              if ((await current.stat()).size <= WRITE_PREVIEW_BYTES) {
-                const text = (await readBoundedConversationFile(current, WRITE_PREVIEW_BYTES)).toString('utf8')
-                if (!text.includes('\0')) oldText = text
-              }
-            } finally {
-              await current.close()
-            }
-            const preview =
-              oldText !== undefined && Buffer.byteLength(params.content) <= WRITE_PREVIEW_BYTES
-                ? { oldText, newText: params.content }
-                : { bytes: Buffer.byteLength(params.content) }
-            const decision = await permission(state, {
-              sessionId: params.sessionId,
-              toolCall: {
-                toolCallId: `write_${++requestSequence}`,
-                kind: 'edit',
-                // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
-                name: 'Write',
-                rawInput: { path, ...preview },
-              },
-              // not-copy: the provider asks itself, so the approval card never shows this option's name.
-              options: [{ optionId: 'once', name: 'Allow once', kind: 'allow_once' }],
-            })
-            if (decision.outcome.outcome !== 'selected')
-              throw new Error(copy.server.acpConversationProvider.fileWriteWasNotApproved)
-            // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
-            await state.input.onBeforeTool?.('Write')
-            await confinedAcpPath(state.input.workspaceRoot!, params.path, true)
-            const file = await openExisting('write')
-            try {
-              await file.truncate(0)
-              await file.writeFile(params.content, 'utf8')
-            } finally {
-              await file.close()
-            }
-          },
         },
         sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
       )
@@ -1702,10 +1572,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         const hello = await connection.initialize({
           protocolVersion: sdk.PROTOCOL_VERSION,
           clientInfo: { name: 'builddog', version: '1' },
-          clientCapabilities: {
-            fs: { readTextFile: true, writeTextFile: profile.clientWrites !== false },
-            terminal: false,
-          },
+          clientCapabilities: ACP_CLIENT_CAPABILITIES,
         })
         if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
           throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)

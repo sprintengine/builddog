@@ -1,6 +1,6 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, writeFile, readFile, rm, symlink, mkdir, realpath } from 'node:fs/promises'
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -22,9 +22,7 @@ import {
   acpSubagentLaneFields,
   acpTodoTool,
   acpToolKind,
-  acpReadRoot,
   acpSignInRequired,
-  confinedAcpPath,
   createAcpConversationProvider,
   cursorTransportFailure,
   probeAcpConversationCommands,
@@ -132,8 +130,10 @@ createInterface({input:process.stdin}).on('line',async line=>{
  update({sessionUpdate:'tool_call',toolCallId:'tool',kind:'edit',title:'Write',rawInput:{path:'result.txt'},status:'pending'});
  const permission=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'tool',kind:'edit',name:'Write'},options:[{kind:text==='broad'?'allow_always':'allow_once',optionId:'allow',name:'Allow'},{kind:'reject_once',optionId:'deny',name:'Deny'}]});
  if(permission.outcome?.outcome==='selected'&&permission.outcome.optionId==='allow'){
-  if(text==='write')await request('fs/write_text_file',{sessionId:'native',path:process.cwd()+'/result.txt',content:'approved write'});
-  if(text==='create'){const w=await request('fs/write_text_file',{sessionId:'native',path:process.cwd()+'/new.txt',content:'fresh'});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:w.error?'refused: '+w.error.message+' '+JSON.stringify(w.error.data):'created'}})}
+  // As OpenCode 1.18.32 did live on 2026-12-22: once an edit is allowed it sends the client the whole file
+  // it proposes, whatever the handshake offered, and makes the edit itself. 'write' stands in for the late
+  // answer: the file has moved on to a newer edit by the time the client's write is settled.
+  if(text==='write'){const w=await request('fs/write_text_file',{sessionId:'native',path:process.cwd()+'/result.txt',content:'older proposal'});require('node:fs').appendFileSync('client-write.log',String(w.error?.code??'written'))}
   update({sessionUpdate:'tool_call_update',toolCallId:'tool',status:'completed',content:[{type:'diff',path:'result.txt',oldText:'',newText:'approved write'}]});
  }
  update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:permission.outcome?.outcome==='selected'?'Done':'Denied'}});
@@ -284,10 +284,10 @@ async function turn(f: Awaited<ReturnType<typeof fixture>>, message: string) {
   return events
 }
 
-test('ACP streams text, reasoning, typed edits, permissions, usage and workspace writes over stdio', async () => {
+test('ACP streams text, reasoning, typed edits, permissions, and usage over stdio', async () => {
   const f = await fixture()
   try {
-    await writeFile(join(f.root, 'result.txt'), 'before edit')
+    await writeFile(join(f.root, 'result.txt'), 'newer edit')
     expect(f.provider.listModels()).toEqual(['default', 'model-one', 'model-two'])
     const events = await turn(f, 'write')
     expect(events.map((event) => event.type)).toEqual(
@@ -306,13 +306,11 @@ test('ACP streams text, reasoning, typed edits, permissions, usage and workspace
       toolUseId: 'tool',
       input: { path: 'result.txt' },
     })
-    expect(events.filter((event) => event.type === 'approval_requested')).toHaveLength(2)
-    // The write approval shows the change itself, not only where it lands.
-    expect(events.filter((event) => event.type === 'approval_requested')[1]?.payload?.input).toMatchObject({
-      oldText: 'before edit',
-      newText: 'approved write',
-    })
-    expect(await readFile(join(f.root, 'result.txt'), 'utf8')).toBe('approved write')
+    // One edit, one question: the client writes nothing for the agent, so its
+    // proposal can neither raise a second card nor land over a newer edit.
+    expect(events.filter((event) => event.type === 'approval_requested')).toHaveLength(1)
+    expect(await readFile(join(f.root, 'client-write.log'), 'utf8')).toBe('-32601')
+    expect(await readFile(join(f.root, 'result.txt'), 'utf8')).toBe('newer edit')
     // The turn's end says the agent's last message and what the turn spent.
     const completed = events.find((event) => event.type === 'turn_completed')?.payload
     expect(completed).toMatchObject({
@@ -364,23 +362,6 @@ test('ACP starts the reply again after a new tool call', async () => {
   }
 })
 
-test('ACP refuses a new-file write before asking for approval it cannot use', async () => {
-  const f = await fixture()
-  try {
-    const events = await turn(f, 'create')
-    // Only the agent's own tool permission; the callback write is refused unasked.
-    expect(events.filter((event) => event.type === 'approval_requested')).toHaveLength(1)
-    expect(
-      events
-        .filter((event) => event.type === 'content_delta')
-        .map((event) => event.payload?.text)
-        .join(''),
-    ).toContain('can edit existing files only')
-    await expect(readFile(join(f.root, 'new.txt'), 'utf8')).rejects.toThrow()
-  } finally {
-    await f.cleanup()
-  }
-})
 test('ACP idle disposal resumes its native session without replaying old text into the turn', async () => {
   const f = await fixture()
   try {
@@ -596,12 +577,6 @@ test("ACP tells a new session's agent where the knowledge base is, at the top of
     await f.cleanup()
   }
 })
-test("ACP holds a file read inside the knowledge base's folder to that folder, and any other to the workspace", () => {
-  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes/README.md')).toBe('/Users/dev/notes')
-  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes-other/a.md')).toBe('/Users/dev/app')
-  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', 'src/a.ts')).toBe('/Users/dev/app')
-  expect(acpReadRoot('/Users/dev/app', undefined, '/Users/dev/notes/a.md')).toBe('/Users/dev/app')
-})
 test('ACP shutdown during executable discovery never spawns a late child', async () => {
   let finish!: (path: string) => void
   const detection = new Promise<string>((resolve) => {
@@ -806,35 +781,9 @@ test('ACP never upgrades an allow-once decision to a persistent agent permission
     await f.cleanup()
   }
 })
-test('ACP file helpers reject traversal, absolute escapes and symlink ancestors', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'acp-files-'))
-  try {
-    await mkdir(join(root, 'workspace'))
-    await mkdir(join(root, 'outside'))
-    await writeFile(join(root, 'outside', 'secret'), 'private')
-    await symlink(join(root, 'outside'), join(root, 'workspace', 'link'))
-    const cwd = join(root, 'workspace')
-    await expect(confinedAcpPath(cwd, '../outside/secret')).rejects.toThrow('outside')
-    await expect(confinedAcpPath(cwd, join(root, 'outside', 'secret'))).rejects.toThrow('outside')
-    await expect(confinedAcpPath(cwd, 'link/secret')).rejects.toThrow('Symbolic')
-    await expect(confinedAcpPath(cwd, 'link/new', true)).rejects.toThrow('Symbolic')
-    expect(await confinedAcpPath(cwd, 'new', true)).toBe(join(await realpath(cwd), 'new'))
-    // A workspace opened through a symlinked ancestor: the agent names files
-    // under the path it was started in, which is not the resolved path.
-    await symlink(join(root, 'workspace'), join(root, 'alias'))
-    const aliased = join(root, 'alias')
-    await writeFile(join(cwd, 'file.txt'), 'inside')
-    expect(await confinedAcpPath(aliased, join(aliased, 'file.txt'))).toBe(join(await realpath(cwd), 'file.txt'))
-    expect(await confinedAcpPath(aliased, join(await realpath(cwd), 'file.txt'))).toBe(
-      join(await realpath(cwd), 'file.txt'),
-    )
-    await expect(confinedAcpPath(aliased, join(aliased, 'link', 'secret'))).rejects.toThrow('Symbolic')
-    await expect(confinedAcpPath(aliased, join(root, 'outside', 'secret'))).rejects.toThrow('outside')
-    expect(acpToolKind('execute')).toBe('command')
-    expect(acpToolKind('think')).toBe('other')
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
+test('an ACP tool kind is read as the chat reads it', () => {
+  expect(acpToolKind('execute')).toBe('command')
+  expect(acpToolKind('think')).toBe('other')
 })
 test('ACP reads a subagent spawn off its tool call and keeps it an agent after the call is retitled', async () => {
   const f = await fixture()
@@ -1299,9 +1248,9 @@ test('ACP launches Antigravity as `agy acp`, one process per session, with its o
     const none = await launched(f)
     expect(none.argv).toEqual(['acp', '--process-per-session'])
     expect(none.autoUpdateOff).toBe('true')
-    // It edits files itself, so its edits show as changes, and reads through the chat.
+    // Every agent reads and edits files itself, so its edits show as changes.
     expect(JSON.parse(await readFile(join(f.root, 'client-capabilities.json'), 'utf8'))).toEqual({
-      fs: { readTextFile: true, writeTextFile: false },
+      fs: { readTextFile: false, writeTextFile: false },
       terminal: false,
     })
     expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'bypass' })).toEqual({ ok: true })
@@ -1433,10 +1382,10 @@ test('ACP under no permission flag still turns the agent permission requests int
   const f = await presetFixture('grok-agent', 'none')
   try {
     expect((await launched(f)).argv).toEqual(['agent', '--no-leader', 'stdio'])
-    await writeFile(join(f.root, 'result.txt'), 'before edit')
+    await writeFile(join(f.root, 'result.txt'), 'newer edit')
     const approvals = (await turn(f, 'write')).filter((event) => event.type === 'approval_requested')
     expect(approvals[0]?.payload).toMatchObject({ kind: 'tool', toolKind: 'file_edit', toolUseId: 'tool' })
-    expect(await readFile(join(f.root, 'result.txt'), 'utf8')).toBe('approved write')
+    expect(await readFile(join(f.root, 'result.txt'), 'utf8')).toBe('newer edit')
   } finally {
     await f.cleanup()
   }

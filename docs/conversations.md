@@ -428,8 +428,7 @@ chat fails and says to choose No flag, which is agy's own mode, or Bypass, and i
 is never started again under No flag in place of the preset, as a Cursor chat
 asked for Manual is. The runtime already refuses
 a turn whose preset names a session mode that the agent does not offer. Its child runs with
-`AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
-chat, and is refused at the handshake when it reports a version older than
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, is refused at the handshake when it reports a version older than
 1.5.1. Signed out, it answers every request "Authentication required", and the
 chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
 of its credentials and calls no Google service itself. Container workspaces do not
@@ -464,11 +463,10 @@ app-server, and ACP agents through `session/new` (HTTP and SSE servers only
 where the agent's handshake says it takes them). A provider that cannot take
 the server fails the run and says so, rather than running without it.
 
-ACP filesystem callbacks are confined, verified existing-file operations.
-Creating a new file through those callbacks is refused on platforms without
-anchored directory operations; provider-owned native edits are a separate CLI
-capability. Post-open filesystem checks are defense in depth, not a kernel
-sandbox against a malicious process repeatedly replacing directory ancestors.
+An ACP agent reads and edits files with its own tools, under its own
+permissions. The handshake offers it no file calls of the client's: BuildDog
+has no unsaved text to hand it, and OpenCode, offered them, asked twice for one
+edit and could have the file put back to older text by the second answer.
 
 ### Chats on a WSL machine
 
