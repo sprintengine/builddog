@@ -319,9 +319,13 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
-and its row says until when it waits. Doc: `docs/conversations.md`
+and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in under its row in the chat
+that started it (`src/renderer/src/components/panels/agentChat/SubagentSignIn.tsx`; the phone's in
+`mobile/src/features/conversations/ConversationScreen.tsx`), and the server that ran the sign-in gives it its task again
+as a new round (`src/main/subagent-sign-in.ts`). Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
-`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime).
+`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime),
+`src/main/subagent-sign-in.test.ts`, `src/renderer/src/components/panels/agentChat/SubagentSignIn.test.tsx`.
 
 **Plugin offers in a chat** (`plugin.offer`): `src/main/automation/plugin-tools.ts`,
 `src/renderer/src/components/panels/agentChat/pluginOffer/PluginOfferCard.tsx`; the phone's card, which
@@ -1830,13 +1834,13 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
-`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+`unauthorized` or a connection refused with 401, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
 with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
 `src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
 failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
 `agentSignInName` in `packages/client-runtime/src/capabilities/chatCapabilities.ts`. The desktop's card is
-`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired in `AgentChatView.tsx` through the chat's
-services (`studioChat.ts`). The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
+`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired through the chat's services (`studioChat.ts`) by
+`src/renderer/src/components/panels/agentChat/useChatSignIn.ts`, for the chat and for each of its sub-agents. The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
 with `mobile/src/features/conversations/chatSignInLogic.ts`. A CLI with no such sign-in keeps the terminal or the
 command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.test.ts`,
 `src/renderer/src/components/panels/agentChat/turnErrorBlock.test.tsx`,
