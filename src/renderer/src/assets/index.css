@@ -4699,18 +4699,69 @@ body[data-selection-pane-focused]
 }
 
 /* The left side's lines: fine diagonal lines over the app rail and the chat
- * list, in the colour that a theme sets as `sideLines` (--side-lines). A theme
- * without it leaves the variable unset, so the lines are transparent and
- * nothing shows. The pattern is fixed to the window, so the rail, the sidebar
- * column and the card inside it line up as one surface instead of three tiles
- * that each start the pattern again. Under a forced palette the lines go, as
- * the tinted wash does. */
+ * list, in the colour that a theme sets as `sideLines` (--side-lines). An
+ * extension's theme may set it; no built-in theme does. A theme without it
+ * leaves the variable unset, so the lines are transparent and nothing shows.
+ * The pattern is fixed to the window, so the rail, the sidebar column and the
+ * card inside it line up as one surface instead of three tiles that each start
+ * the pattern again. Under a forced palette the lines go, as the tinted wash
+ * does. */
 .side-lines {
   background-image: repeating-linear-gradient(45deg, var(--side-lines, transparent) 0 1px, transparent 1px 12px);
   background-attachment: fixed;
 }
+
+/* BuildDog's own two themes stand on a painting: dusk under the dark one and
+ * a summer field under the light one (owner ruling 2026-12-22, in place of the
+ * diagonal lines). One picture covers the whole window. The rail and the chat
+ * list show its left edge at all times, and a new chat shows the rest of it,
+ * until the chat starts and its plain ground covers it. Every layer fixes the
+ * same picture to the window at the same size, so they line up as one.
+ *
+ * The left side draws a quiet copy of the picture, with the same shapes in the
+ * same places. Its tones are squeezed into the range that keeps every ink of
+ * the theme at 4.5:1 on it, the subtle one included. A flat wash that did the
+ * same would have to hide almost all of the painting. */
+:root[data-theme="builddog-dark"] {
+  --painting: url("./paintings/dusk.webp");
+  --painting-quiet: url("./paintings/dusk-quiet.webp");
+  --painting-shade: linear-gradient(rgba(10, 8, 7, 0.2), rgba(10, 8, 7, 0.42));
+}
+:root[data-theme="builddog-light"] {
+  --painting: url("./paintings/day.webp");
+  --painting-quiet: url("./paintings/day-quiet.webp");
+  --painting-shade: linear-gradient(rgba(249, 241, 223, 0.12), rgba(249, 241, 223, 0.3));
+}
+:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .side-lines {
+  background-image: var(--painting-quiet);
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+}
+/* The column under the card draws the picture already, under every material. */
+:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .side-lines .sidebar-card {
+  background-color: transparent;
+  background-image: none;
+}
+/* New chat's cover (CardCover) starts its panel below the window's top band, so
+ * the cover paints the same picture in the band. */
+:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
+  :is(.new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
+  background-image: var(--painting-shade), var(--painting);
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+}
+/* The greeting is set larger there, so that it carries over the picture. */
+:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .new-chat-ground .new-chat-greeting-line {
+  font-size: var(--text-size-display);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
 @media (forced-colors: active) {
-  .side-lines {
+  .side-lines,
+  :root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
+    :is(.side-lines, .new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
     background-image: none;
   }
 }

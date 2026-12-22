@@ -1769,8 +1769,10 @@ extensions, and the theme for each side of System): Dark and Light are the base 
 `src/renderer/src/assets/index.css`, keyed on `data-mode`. The other twelve are files of colours in `src/shared/themes/`,
 read by `src/shared/themes/built-in-themes.ts` and completed from their seven required colours by
 `src/shared/themes/complete-theme.ts`. The names and the colour check are in
-`packages/extension-sdk/src/content-themes.ts`. BuildDog Light and BuildDog Dark set `sideLines`, which the
-`.side-lines` rule in `index.css` draws as fine diagonal lines over the app rail and the chat list. The window sets a theme's colours as variables on the root with
+`packages/extension-sdk/src/content-themes.ts`. BuildDog Light and BuildDog Dark stand on one painting
+that covers the window (`src/renderer/src/assets/paintings/`, drawn by the `--painting` rules in `index.css`): the app
+rail and the chat list show a quiet copy of its left edge, and New chat shows the rest until the chat starts. An
+extension's theme may set `sideLines` instead, which `.side-lines` draws as fine diagonal lines there. The window sets a theme's colours as variables on the root with
 `src/renderer/src/hooks/useAppTheme.ts` and `src/renderer/src/utils/themePaint.ts`, and stores a copy that
 `src/renderer/public/boot-theme.js` paints before the first frame. An extension's themes are fetched and checked by
 `src/renderer/src/utils/servedThemes.ts`, listed by `src/renderer/src/components/settings/AppThemePicker.tsx` and

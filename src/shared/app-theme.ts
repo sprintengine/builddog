@@ -101,7 +101,7 @@ function fromFile(id: FileTheme, label: string): AppThemeDescriptor {
 export const APP_THEMES: readonly AppThemeDescriptor[] = [
   { id: 'system', label: copy.shared.appTheme.matchSystem, resolved: null },
   // BuildDog's own two, first after Match system: the brand's cream, ink and
-  // orange, with fine diagonal lines over the rail and the chat list.
+  // orange, over a painting (`--painting` in the window's stylesheet).
   fromFile('builddog-light', copy.shared.appTheme.buildDogLight),
   fromFile('builddog-dark', copy.shared.appTheme.buildDogDark),
   // Dark and Light have no file: their swatches are the design system's

@@ -65,7 +65,6 @@
     "terminalAnsiBrightMagenta": "#8f3a7c",
     "terminalAnsiBrightCyan": "#226d70",
     "terminalAnsiBrightWhite": "#190d08",
-    "shadowDrawer": "0 1px 3px rgba(25, 13, 8, 0.07), 0 8px 24px -6px rgba(25, 13, 8, 0.13)",
-    "sideLines": "rgba(25, 13, 8, 0.05)"
+    "shadowDrawer": "0 1px 3px rgba(25, 13, 8, 0.07), 0 8px 24px -6px rgba(25, 13, 8, 0.13)"
   }
 }

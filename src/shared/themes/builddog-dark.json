@@ -64,7 +64,6 @@
     "terminalAnsiBrightBlue": "#a3c8ee",
     "terminalAnsiBrightMagenta": "#e4bdea",
     "terminalAnsiBrightCyan": "#a6dcd5",
-    "terminalAnsiBrightWhite": "#f9f1df",
-    "sideLines": "rgba(249, 241, 223, 0.05)"
+    "terminalAnsiBrightWhite": "#f9f1df"
   }
 }

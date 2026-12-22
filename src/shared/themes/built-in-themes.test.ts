@@ -74,21 +74,8 @@ test("BuildDog's own themes keep their text and the text on the accent readable"
   }
 })
 
-test("only BuildDog's own themes draw lines over the rail and the chat list, in their ink at a low strength", () => {
-  for (const [id, theme] of Object.entries(BUILT_IN_THEME_FILES)) {
-    const lines = theme.colors.sideLines
-    if (!(BUILDDOG_THEMES as readonly string[]).includes(id)) {
-      assert.equal(lines, undefined, id)
-      continue
-    }
-    const match = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(lines ?? '')
-    assert.ok(match, `${id}: sideLines is an rgba() colour`)
-    const ink = theme.colors.textStrong!
-    const channels = [1, 3, 5].map((index) => parseInt(ink.slice(index, index + 2), 16))
-    assert.deepEqual(match.slice(1, 4).map(Number), channels, `${id}: the lines are the theme's ink`)
-    const alpha = Number(match[4])
-    assert.ok(alpha >= 0.04 && alpha <= 0.07, `${id}: the lines are faint`)
-  }
+test("no built-in theme draws lines over the rail and the chat list: BuildDog's own have a painting there", () => {
+  for (const [id, theme] of Object.entries(BUILT_IN_THEME_FILES)) assert.equal(theme.colors.sideLines, undefined, id)
 })
 
 test('each built-in theme paints exactly the root variables that it painted as a stylesheet block', () => {
