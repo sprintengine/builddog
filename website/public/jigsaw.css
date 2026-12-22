@@ -7,4 +7,4 @@
 .pc canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pc .sh { opacity: 0; transition: opacity .3s; transform: translate(5px, 9px); }
 .pc.loose { z-index: 40; cursor: grab; } .pc.loose.held { cursor: grabbing; }
-@media (max-width: 759px) { .jig { height: 940px; } .jig h1 em, .jig .hero p, .jig .hero .link { color: #fffaf0; } }
+@media (max-width: 759px) { .jig { height: 940px; } .jig h1 em, .jig .hero p { color: #fffaf0; } }
