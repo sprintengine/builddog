@@ -6,7 +6,7 @@ import { afterEach, expect, test } from 'vitest'
 
 import { ConversationRuntime } from './conversation-runtime'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
-import type { CodexRpcOptions } from './providers/codex-json-rpc'
+import { CodexRpcError, type CodexRpcOptions } from './providers/codex-json-rpc'
 import type { ConversationEvent } from '../shared/conversation-runtime'
 import { projectConversation } from '../../packages/conversation-timeline/src/conversationProjection'
 
@@ -27,6 +27,7 @@ afterEach(async () => {
 async function codexChat() {
   let connection: CodexRpcOptions | undefined
   const calls: Array<{ method: string; params: unknown }> = []
+  let lost = false
   const replies: Array<{ id: string | number; result: unknown }> = []
   // The commands that Codex says run on without a turn.
   const terminals: Array<{ itemId: string; processId: string; command: string }> = []
@@ -43,7 +44,13 @@ async function codexChat() {
           const asked = (params ?? {}) as { objective?: string; status?: string }
           if (method === 'account/read') return { requiresOpenaiAuth: true, account: { type: 'chatgpt' } }
           if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: 'native-thread' } }
-          if (method === 'turn/start') return { turn: { id: 'native-turn' } }
+          if (method === 'thread/fork' && lost) throw new CodexRpcError('thread not found')
+          if (method === 'thread/fork') return { thread: { id: 'forked-thread' } }
+          // The first turn's id, then one of its own for each.
+          if (method === 'turn/start') {
+            const turns = calls.filter((call) => call.method === 'turn/start').length
+            return { turn: { id: turns === 1 ? 'native-turn' : `native-turn-${turns}` } }
+          }
           if (method === 'skills/list') return { data: [] }
           if (method === 'thread/goal/get') return { goal }
           if (method === 'thread/goal/set') {
@@ -116,6 +123,10 @@ async function codexChat() {
     params: { threadId: 'native-thread', turn: { id, status: 'completed' } },
   })
   return {
+    // Codex no longer has the thread.
+    lose: () => {
+      lost = true
+    },
     runtime,
     workspaceRoot,
     start,
@@ -598,4 +609,76 @@ test('Stop ends the turn and spares a subagent, whose lane stays open', async ()
   await chat.codex(childTurn('turn/completed', 'completed'))
   await until(() => chat.events.some((event) => event.payload?.status === 'completed'))
   expect((await drawn(chat)).tool('call_spawn')).toMatchObject({ status: 'done' })
+})
+
+test('Edit from here takes Codex back to before the message, and the next one branches the thread there', async () => {
+  const chat = await codexChat()
+  expect(summary(chat).capabilities?.rewind).toBe(true)
+  const turn = async (message: string, id: string, threadId = 'native-thread') => {
+    const sending = chat.send(message)
+    await until(() => chat.events.some((event) => event.type === 'user_message' && event.payload?.text === message))
+    const count = chat.calls.length
+    await until(() => chat.calls.slice(0, count + 9).some((call) => call.method === 'turn/start'))
+    await until(() => chat.calls.at(-1)?.method === 'turn/start')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await chat.codex({
+      method: 'turn/completed',
+      params: { threadId, turn: { id, status: 'completed' } },
+    })
+    expect((await sending).ok).toBe(true)
+  }
+  const back = (message: string) =>
+    chat.runtime.rewindToTurn({
+      key: { workspaceRoot: chat.workspaceRoot, workspaceId: 'workspace', agentId: 'agent' },
+      turnSeq: chat.events.findLast((event) => event.type === 'user_message' && event.payload?.text === message)!.seq!,
+    })
+  await turn('Remember APPLE.', 'native-turn')
+  await turn('Remember BANANA.', 'native-turn-2')
+  expect(await back('Remember BANANA.')).toEqual({ ok: true })
+  await turn('Remember CHERRY.', 'native-turn-3', 'forked-thread')
+  expect(chat.calls.filter((call) => call.method === 'thread/fork').map((call) => call.params)).toMatchObject([
+    { threadId: 'native-thread', lastTurnId: 'native-turn' },
+  ])
+  // The branch keeps the conversation, so none of it is sent again as text.
+  expect(chat.calls.findLast((call) => call.method === 'turn/start')?.params).toMatchObject({
+    threadId: 'forked-thread',
+    input: [{ type: 'text', text: 'Remember CHERRY.' }],
+  })
+  const { projection } = await drawn(chat)
+  expect(projection.entries.flatMap((entry) => (entry.kind === 'user' ? [entry.text] : []))).toEqual([
+    'Remember APPLE.',
+    'Remember CHERRY.',
+  ])
+  // Before the first message there is nothing to branch: a new thread starts.
+  expect(await back('Remember APPLE.')).toEqual({ ok: true })
+  await turn('Start over.', 'native-turn-4')
+  expect(chat.calls.filter((call) => call.method === 'thread/start')).toHaveLength(2)
+  expect(chat.calls.filter((call) => call.method === 'thread/fork')).toHaveLength(1)
+})
+
+test('messages taken back do not return as text when a restarted chat has lost its Codex thread', async () => {
+  const chat = await codexChat()
+  for (const [message, id] of [
+    ['Remember APPLE.', 'native-turn'],
+    ['Remember BANANA.', 'native-turn-2'],
+  ] as const) {
+    const sending = chat.send(message)
+    const asked = id === 'native-turn' ? 1 : 2
+    await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === asked)
+    await chat.codex(chat.turnCompleted(id))
+    await sending
+  }
+  const banana = chat.events.findLast((event) => event.type === 'user_message')!
+  const key = { workspaceRoot: chat.workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
+  expect(await chat.runtime.rewindToTurn({ key, turnSeq: banana.seq! })).toEqual({ ok: true })
+  await chat.runtime.stopSession({ sessionId: chat.sessionId })
+  chat.lose()
+  const again = await chat.start()
+  const sending = chat.runtime.sendTurn({ sessionId: again.sessionId, message: 'Remember CHERRY.' })
+  await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === 3)
+  const sent = chat.calls.findLast((call) => call.method === 'turn/start')?.params as { input: { text: string }[] }
+  expect(sent.input[0]?.text).toContain('Remember APPLE.')
+  expect(sent.input[0]?.text).not.toContain('BANANA')
+  await chat.codex(chat.turnCompleted('native-turn-3'))
+  await sending
 })

@@ -475,6 +475,10 @@ for something then opens a card, as it would during the turn. **Stop this
 agent** ends one of them and the commands that it left running, and leaves the
 others alone.
 
+**Edit from here** works in a Codex chat as it does in a Claude one. The next
+message branches the Codex session at the end of the turn before, so Codex no
+longer knows what came after it. Whatever Codex still ran for the chat stops.
+
 A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
 auto`), because Codex sends none unless it is asked. Codex writes one only for
 longer thinking, so a short turn can still have none. Where the person's own

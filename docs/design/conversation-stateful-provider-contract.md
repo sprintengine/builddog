@@ -96,6 +96,10 @@ fork's own id so a later restart does not fork again. Only the child's `init`
 names its session: a fork whose point is missing fails with a fresh
 `session_id` nobody wrote under, which is ignored; the adapter drops the fork
 point and records the session as it was, so the next send resumes it whole.
+The Codex adapter rewinds by the fork path. It closes the app-server, and the
+next turn connects with `thread/fork` through the cursor's turn, or starts a new
+thread when there is no cursor. When Codex cannot branch there, the conversation
+goes over as text, as a lost fork's does, without the messages taken back.
 
 A steer (`send` with `steer: true`, for an adapter declaring
 `capabilities.steer` and implementing `steer`) hands a message to the running

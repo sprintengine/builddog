@@ -127,6 +127,18 @@ reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/
 `src/renderer/src/components/workspace/windowNavigationBoard.test.ts`,
 `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**Codex chats** (its thinking, a message into a running turn, a question that it does not wait for, commands and
+sub-agents that outlast their turn, stopping one of them, and Edit from here):
+`src/main/providers/codex-conversation-provider.ts` over `codex-json-rpc.ts`, with each step's row read by
+`codex-items.ts`. What the runtime does for every provider with a member of the same kind is in
+`src/main/conversation-runtime.ts`: `answerOpenQuestion` sends the answer to a question marked `blocking: false`, and a
+session that starts closes the commands that the one before it left open. `src/server/core/conversation-host.ts` starts
+a chat's session again for an answer from a paired machine or the phone. How each part works is in
+`docs/conversations.md` and `docs/design/conversation-stateful-provider-contract.md`. Tests:
+`src/main/providers/codex-conversation-provider.test.ts`, `src/main/conversation-runtime-codex.test.ts` (the adapter
+and the runtime together, on message shapes recorded from Codex), `src/server/core/conversation-host.test.ts`,
+`packages/conversation-timeline/test/conversationProjection.test.ts`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code

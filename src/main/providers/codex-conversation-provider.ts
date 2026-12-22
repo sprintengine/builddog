@@ -26,6 +26,7 @@ import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type {
   ConversationProviderAdapter,
   ConversationProviderSteerResult,
+  MockAdapterRewindInput,
   MockAdapterSessionInput,
   MockAdapterSteerInput,
   MockAdapterTurnInput,
@@ -250,8 +251,8 @@ type Session = {
   closed: boolean
   input: MockAdapterSessionInput
   threadId: string | null
-  // A fork's first connection branches this thread through this turn
-  // (`thread/fork`) instead of resuming one of its own.
+  // A fork's first connection, or the first after a rewind, branches this
+  // thread through this turn (`thread/fork`) instead of resuming one of its own.
   forkFrom: { threadId: string; lastTurnId: string } | null
   transport: CodexRpcTransport | null
   starting?: Promise<void>
@@ -270,6 +271,8 @@ type Session = {
   // Completed exchanges of this process, replayed with the persisted history
   // when the thread they belonged to cannot be resumed.
   history: Array<{ user: string; assistant: string }>
+  // How much of that history stood at the end of each of Codex's turns.
+  historyAt: Map<string, number>
   replayHistory: boolean
   lastActivityAt: number
   spawnedAt: number | null
@@ -524,7 +527,10 @@ export function createCodexConversationProvider(
     state.lastTurnId = state.turn.id
     // Where the thread stood once this turn was over: the turn a fork made at
     // its end branches the thread through (`thread/fork`'s `lastTurnId`).
-    if (state.turn.nativeId) state.lastNativeId = state.turn.nativeId
+    if (state.turn.nativeId) {
+      state.lastNativeId = state.turn.nativeId
+      state.historyAt.set(state.turn.nativeId, state.history.length)
+    }
     const at = carrier ? state.lastNativeId : state.turn.nativeId
     const providerCursor = state.threadId && at ? { sessionId: state.threadId, at } : null
     const reply = state.turn.reply.trim() ? state.turn.reply : ''
@@ -2035,8 +2041,41 @@ export function createCodexConversationProvider(
       liveModelSwitch: true,
       steer: true,
       stopSubagent: true,
+      rewind: true,
       mcpServerActions: ['reconnect', 'sign-in'],
       fork: true,
+    },
+    // Take an idle chat back to the end of an earlier turn, or before the
+    // first, as a fork of itself: the next message branches the thread through
+    // that turn, so what came after it is out of Codex's context and the thread
+    // it came from stays as it was. The app-server goes now, and what still
+    // ran in it with it, since that belongs to the turns being taken back.
+    async rewind(input: MockAdapterRewindInput) {
+      const words = copy.main.providers.codexConversationProvider
+      const state = sessions.get(input.sessionId)
+      if (!state) return { ok: false, message: words.codexConversationIsNotActive }
+      if (state.turn) return { ok: false, message: words.stopCodexBeforeYouEdit }
+      const cursor = input.cursor
+      if (cursor && !cursor.at) return { ok: false, message: words.codexDidNotSaveAPoint }
+      const transport = state.transport
+      state.transport = null
+      state.spawnedAt = null
+      endWork(state, words.theAgentStoppedWhenYouWentBack)
+      transport?.close()
+      state.threadId = null
+      state.forkFrom = cursor?.at ? { threadId: cursor.sessionId, lastTurnId: cursor.at } : null
+      state.lastTurnId = null
+      state.lastNativeId = cursor?.at ?? null
+      state.goal = undefined
+      // What is carried over as text if Codex cannot branch the thread must not
+      // bring the removed messages back. A point from before this session began
+      // is somewhere in what the session was given, and nothing says where.
+      const kept = cursor?.at ? state.historyAt.get(cursor.at) : 0
+      state.history.length = kept ?? 0
+      if (!cursor?.at || kept === undefined) state.input = { ...state.input, fallbackHistory: undefined }
+      state.replayHistory = false
+      state.lastActivityAt = Date.now()
+      return { ok: true }
     },
     // A fork branches the parent's thread through the turn it was made at,
     // on its first connection. Without a turn to name, the fork starts a
@@ -2045,7 +2084,8 @@ export function createCodexConversationProvider(
       return { ok: true, cursor: input.exact && input.cursor?.at ? input.cursor : null }
     },
     startSession(input) {
-      // A cursor with a point in it is a fork's: Codex never rewinds.
+      // A cursor with a point in it is a fork's, or a rewind's that no message
+      // has followed yet: either way the thread branches there.
       const forkFrom =
         input.resumeSessionId && input.resumeSessionAt
           ? { threadId: input.resumeSessionId, lastTurnId: input.resumeSessionAt }
@@ -2065,6 +2105,7 @@ export function createCodexConversationProvider(
         draining: null,
         held: [],
         history: [],
+        historyAt: new Map(),
         replayHistory: input.seedFromHistory === true,
         lastActivityAt: Date.now(),
         spawnedAt: null,

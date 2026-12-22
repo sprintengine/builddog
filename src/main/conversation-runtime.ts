@@ -6041,7 +6041,15 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined
   let assistant = ''
+  // What a rewind took out of the conversation is not part of it.
+  const hidden = events.flatMap((event) =>
+    typeof event.payload?.rewoundFromSeq === 'number'
+      ? [{ from: event.payload.rewoundFromSeq, before: event.seq ?? 0 }]
+      : [],
+  )
   for (const event of events) {
+    const seq = event.seq ?? 0
+    if (hidden.some((range) => seq >= range.from && seq < range.before)) continue
     if (event.type === 'user_message') {
       // The files a message attached ride beside its words in the transcript;
       // the history hands them back to the model as it first read them, and

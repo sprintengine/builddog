@@ -3129,3 +3129,42 @@ test('a message Codex cannot take mid-turn is refused, so it waits for the next 
   await done
   expect((await steer('Hello')).ok).toBe(false)
 })
+
+test('a rewind Codex cannot branch carries over only the messages before it', async () => {
+  const f = fixture({
+    fork: () => {
+      throw new CodexRpcError('fork turn not found: native-turn')
+    },
+  })
+  const turn = async (message: string, id: string) => {
+    f.nextTurn()
+    const done = f.send(undefined, undefined, message)
+    await f.started
+    await f.message({ method: 'turn/completed', params: { turn: { id, status: 'completed' } } })
+    await done
+  }
+  await f.adapter.startSession(f.input)
+  await turn('Remember APPLE.', 'native-turn')
+  await turn('Remember BANANA.', 'native-turn-2')
+  expect(await f.adapter.rewind!({ ...f.input, cursor: { sessionId: 'native-thread', at: 'native-turn' } })).toEqual({
+    ok: true,
+  })
+  expect(f.transports.closed).toBe(1)
+  await turn('Remember CHERRY.', 'native-turn-3')
+  const sent = f.calls.findLast((call) => call.method === 'turn/start')?.params as { input: { text: string }[] }
+  expect(sent.input[0]?.text).toContain('Remember APPLE.')
+  expect(sent.input[0]?.text).toContain('Remember CHERRY.')
+  expect(sent.input[0]?.text).not.toContain('BANANA')
+})
+
+test('Codex does not go back while a turn runs, or to a turn whose end it did not record', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  expect((await f.adapter.rewind!({ ...f.input, cursor: { sessionId: 'native-thread', at: '' } })).ok).toBe(false)
+  const done = f.send()
+  await f.started
+  expect((await f.adapter.rewind!({ ...f.input, cursor: null })).ok).toBe(false)
+  expect(f.transports.closed).toBe(0)
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+})
