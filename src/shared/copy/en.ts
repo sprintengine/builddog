@@ -14428,6 +14428,14 @@ export const en = {
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
+    // src/main/providers/mcp-elicitation.ts
+    mcpElicitation: {
+      yes: 'Yes',
+      no: 'No',
+      // The two answers to a page that a server asks the person to open. The page's address is a link above them.
+      openedThePage: 'I opened the page',
+      willNotOpenIt: 'I won’t open it',
+    },
     // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
     // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
     agentSurfaces: {
@@ -14716,6 +14724,20 @@ export const en = {
       noMethod: (method: unknown) => `No method "${method}".`,
       thisAppsGrantDoesNot3: (spec: unknown) => `This app's grant does not include "${spec}".`,
       buildDogCouldNotReadThis: 'BuildDog couldn’t read this folder.',
+    },
+    // src/main/providers/acp-questions.ts
+    acpQuestions: {
+      yes: 'Yes',
+      no: 'No',
+      // Offered as an answer to a question that the agent does not need answered.
+      skip: 'Skip this question',
+      noneOfThese: 'None of these',
+      // Added under a question that is asked again, for an answer that it could not take.
+      needsNumber: 'Enter a number.',
+      needsWholeNumber: 'Enter a whole number.',
+      needsChoice: 'Choose one of the answers.',
+      needsAtLeast: (count: number) => `Choose at least ${count}.`,
+      needsAtMost: (count: number) => `Choose at most ${count}.`,
     },
     // src/main/providers/acp-conversation-provider.ts
     acpConversationProvider: {

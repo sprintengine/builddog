@@ -635,7 +635,7 @@ test('an MCP server asking consent raises a card the person must answer, and All
       mode: 'form',
       requestedSchema: {
         type: 'object',
-        properties: { scope: { type: 'string', default: 'read' }, note: { type: 'string' } },
+        properties: { scope: { type: 'string', default: 'read' } },
         required: ['scope'],
       },
       _meta: { app_name: 'Calendar' },
@@ -668,30 +668,57 @@ test('an MCP server asking consent raises a card the person must answer, and All
   expect(raised[1]).toMatchObject({ requestId: 'turn:31', action: 'Use acme', summary: 'Post to the acme channel?' })
 })
 
-test('an MCP consent approving cannot answer is declined without a card', async () => {
+test('what an MCP server asks beyond a yes is asked on the question card, and again when an answer does not fit', async () => {
   const f = fixture()
-  await runTurn(f, [
-    {
-      id: 'url',
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  const ask = (id: string, params: Record<string, unknown>) =>
+    f.message({
+      id,
       method: 'mcpServer/elicitation/request',
-      params: { serverName: 'acme', message: 'Sign in to acme', mode: 'url', url: 'https://example.com/auth' },
-    },
-    {
-      id: 'form',
-      method: 'mcpServer/elicitation/request',
-      params: {
-        serverName: 'acme',
-        message: 'Which project?',
-        mode: 'form',
-        requestedSchema: { properties: { project: { type: 'string' } }, required: ['project'] },
-      },
-    },
-  ])
+      params: { threadId: 'native-thread', serverName: 'acme', ...params },
+    })
+  const answer = async (requestId: string, answers?: Record<string, string>) => {
+    await f.adapter.resolveApproval({ ...f.input, turnId: 'turn', requestId, approved: Boolean(answers), answers })
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  const page = 'Sign in to acme\n\nhttps://example.com/auth'
+  await ask('url', { message: 'Sign in to acme', mode: 'url', url: 'https://example.com/auth' })
+  await answer('turn:url', { [page]: 'I opened the page' })
+  await ask('form', {
+    message: 'How many seats?',
+    mode: 'form',
+    requestedSchema: { properties: { seats: { type: 'integer' } }, required: ['seats'] },
+  })
+  await answer('turn:form', { 'How many seats?': 'a few' })
+  expect(f.replies).toHaveLength(1)
+  await answer('turn:form:2', { 'How many seats?\n\nEnter a whole number.': '3' })
+  await ask('left', {
+    message: 'Which project?',
+    mode: 'form',
+    requestedSchema: { properties: { project: { type: 'string' } }, required: ['project'] },
+  })
+  await answer('turn:left')
+  // The card has no way to ask for a nested object.
+  await ask('odd', { message: 'Where?', mode: 'form', requestedSchema: { properties: { at: { type: 'object' } } } })
+  await new Promise((resolve) => setImmediate(resolve))
   expect(f.replies).toEqual([
-    { id: 'url', result: { action: 'decline' } },
-    { id: 'form', result: { action: 'decline' } },
+    { id: 'url', result: { action: 'accept' } },
+    { id: 'form', result: { action: 'accept', content: { seats: 3 } } },
+    { id: 'left', result: { action: 'cancel' } },
+    { id: 'odd', result: { action: 'cancel' } },
   ])
-  expect(payloads(f.events, 'approval_requested')).toEqual([])
+  // Codex may let a request go by itself: the card comes down, and it is told nothing.
+  await ask('gone', { message: 'Sign in to acme', mode: 'url', url: 'https://example.com/auth' })
+  await f.message({ method: 'serverRequest/resolved', params: { threadId: 'native-thread', requestId: 'gone' } })
+  await new Promise((resolve) => setImmediate(resolve))
+  expect(f.replies).toHaveLength(4)
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  const raised = payloads(f.events, 'approval_requested')
+  expect(raised).toHaveLength(5)
+  expect(raised[0]).toMatchObject({ kind: 'question', questions: [{ question: page, header: 'acme' }] })
 })
 
 test('a subagent’s MCP consent is asked in its parent’s chat', async () => {

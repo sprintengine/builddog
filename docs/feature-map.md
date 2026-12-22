@@ -112,6 +112,11 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**An MCP server's own question** (a form that it asks the person to fill in, a yes or no, or a page to open, in the middle
+of a tool call) on the chat's question card, in Claude Code and Codex chats: `src/main/providers/mcp-elicitation.ts`, which
+reads a form as the ACP agents' forms are read (`src/main/providers/acp-questions.ts`) and cancels what the card cannot
+show. Tests: `src/main/providers/mcp-elicitation.test.ts`.
+
 **A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
 project's settings left off, and a line in the chat when one was too large to include):
 `src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:

@@ -3250,7 +3250,7 @@ function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <Text style={styles.text}>{label}</Text>
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);
