@@ -89,6 +89,7 @@
     "src/features/conversations/conversationLogic.ts",
     "src/features/conversations/shownSteps.ts",
     "src/features/conversations/conversationImageLogic.ts",
+    "src/features/conversations/replyFileLogic.ts",
     "src/features/conversations/conversationListLogic.ts",
     "src/features/conversations/launchLogic.ts",
     "src/features/conversations/modelPickerLogic.ts",

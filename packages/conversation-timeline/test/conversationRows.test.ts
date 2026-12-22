@@ -294,3 +294,13 @@ test("a workflow's agents are lanes to open, not cards under its call", () => {
     [['workflow:task_1:0', 'toolu_flow', 'item-a']],
   )
 })
+
+test("a step's row carries the pictures that it returned, so each is asked for by its place", () => {
+  const projection = projectConversation([
+    event('turn_started', 1, { turnId: 't' }),
+    event('tool_started', 2, { turnId: 't', toolUseId: 'x', name: 'browser_screenshot' }),
+    event('tool_output', 3, { turnId: 't', toolUseId: 'x', status: 'ok', images: ['/a.png', '/b.png'] }),
+  ])
+  const tools = deriveConversationRows(projection).rows.flatMap((row) => (row.kind === 'tools' ? row.tools : []))
+  assert.deepEqual(tools[0]?.images, ['/a.png', '/b.png'])
+})

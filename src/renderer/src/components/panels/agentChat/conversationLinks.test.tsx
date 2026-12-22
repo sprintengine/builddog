@@ -9,7 +9,7 @@ import {
   splitProseLinkToken,
 } from './conversationLinks'
 import { classifyLinkToken } from '../../../../../shared/links/classifyLinkToken'
-import { conversationImageSource } from './ConversationImage'
+import { conversationImageSource } from '../../../../../shared/links/imageSource'
 import { resolveTerminalFileReferencePath } from '../../../utils/terminalFileLinks'
 import { setReplyStreaming } from '../../../utils/replyStreaming'
 import {

@@ -126,7 +126,7 @@ export function ConversationAgentScreen({
   const children = directLanes(live.lanes, lane.id);
   const said = (text: string, key: string | number) => (
     <View key={key} style={styles.said}>
-      <MarkdownDocument body={text} variant="chat" reply streaming={running} onLinkBlocked={onLinkBlocked} />
+      <MarkdownDocument body={text} variant="chat" reply streaming={running} onLinkBlocked={onLinkBlocked} files={live.files} />
     </View>
   );
   return (
@@ -244,7 +244,7 @@ export function ConversationAgentScreen({
           <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.report}</Text>
           <View style={styles.report}>
             {lane.report?.trim() ? (
-              <MarkdownDocument body={lane.report} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+              <MarkdownDocument body={lane.report} variant="chat" reply onLinkBlocked={onLinkBlocked} files={live.files} />
             ) : (
               <Text style={styles.meta}>
                 {lane.agent?.state === "unknown"

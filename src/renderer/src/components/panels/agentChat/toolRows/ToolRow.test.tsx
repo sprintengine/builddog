@@ -1,14 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  displayToolPath,
-  forwardRowGroundClick,
-  isPreviewableImagePath,
-  previewsAsImage,
-  toolHasBody,
-  ToolBody,
-  ToolRow,
-} from './ToolRow'
+import { displayToolPath, forwardRowGroundClick, previewsAsImage, toolHasBody, ToolBody, ToolRow } from './ToolRow'
+import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { ConversationLinkProvider } from '../conversationLinks'
 import { setConversationDisclosures } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'

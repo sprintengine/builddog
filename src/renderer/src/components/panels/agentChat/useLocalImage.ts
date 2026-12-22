@@ -10,12 +10,6 @@ import {
 } from './conversationTransport'
 import { chatMachineKey, useShellReach } from './shellReach'
 
-// The image formats main will hand back as a data URL (filesystem-image.ts).
-const PREVIEWABLE_IMAGE = /\.(apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)$/iu
-export function isPreviewableImagePath(path: string): boolean {
-  return PREVIEWABLE_IMAGE.test(path.trim())
-}
-
 export type LocalImage = {
   /**
    * Where the image is, as the chat's own machine spells it. Null when it

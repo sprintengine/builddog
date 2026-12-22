@@ -85,7 +85,9 @@ import { uploadEach } from "./photoPicks";
 import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
+import type { FileViewFile } from "./shownSteps";
 import { useChatEditorShown } from "./editorShown";
 import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
@@ -319,6 +321,7 @@ export function ConversationScreen({
   onOpenPlan,
   onOpenChanges,
   onOpenEditorShown,
+  onOpenFile,
   onOpenPullRequest,
   onOpenPanel: openPanel,
   opening,
@@ -366,6 +369,8 @@ export function ConversationScreen({
   onOpenChanges?: (turnSeq: number) => void;
   /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
+  /** Opens a file that a reply links to, to read. */
+  onOpenFile?: (file: FileViewFile) => void;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -428,6 +433,9 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  // The files and pictures that its replies name, relative ones in the chat's folder.
+  const [replyFolder, setReplyFolder] = useState<string | null>(null);
+  const files = useReplyFiles(chat.offers, chat.api, replyFolder, onOpenFile);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -439,7 +447,7 @@ export function ConversationScreen({
   // rather than opening a second socket (see liveConversation.ts).
   usePublishConversation(
     { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-    { ...chat, deviceId, images, ...(parent ? { parent } : {}) },
+    { ...chat, deviceId, images, files, ...(parent ? { parent } : {}) },
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
@@ -662,6 +670,7 @@ export function ConversationScreen({
         setDogChat(workspace?.dog === true);
         setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
         setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
+        setReplyFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -1066,6 +1075,7 @@ export function ConversationScreen({
       onNotice: chat.setNotice,
       images,
       sentImages,
+      files,
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
@@ -1078,6 +1088,7 @@ export function ConversationScreen({
       chat.setNotice,
       images,
       sentImages,
+      files,
       stepChat,
       fileViews,
       session?.desktopName,
@@ -2711,6 +2722,7 @@ const ConversationItem = memo(function ConversationItem({
           reply
           streaming={streaming}
           onLinkBlocked={onLinkBlocked}
+          files={source.files}
           marks={marks}
         />
       </View>
@@ -2724,7 +2736,7 @@ const ConversationItem = memo(function ConversationItem({
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
-          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} />
+          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} files={source.files} />
         ))}
       </View>
     );
@@ -2798,7 +2810,7 @@ const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "sideQuestion")
     return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} />
+      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} />
     );
   if (row.kind === "command")
     return row.note ? (

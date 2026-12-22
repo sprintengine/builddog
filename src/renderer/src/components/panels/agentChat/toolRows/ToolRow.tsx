@@ -41,7 +41,8 @@ import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
 import { useRemoteChat } from '../remoteChatRegistry'
 import { pairedRoute } from '../../../../studio/environmentStudio'
-import { isPreviewableImagePath, useToolImage } from '../useLocalImage'
+import { useToolImage } from '../useLocalImage'
+import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
 import { revealLabel } from '../../../../utils/revealLabel'
 import { showToast } from '../../../../store/toastStore'
@@ -223,8 +224,6 @@ function CommandPanel({
     </div>
   )
 }
-
-export { isPreviewableImagePath }
 
 // A read is shown as a picture only when what the agent read was pixels. An SVG
 // is markup the agent read as text, and that text is what it went on.

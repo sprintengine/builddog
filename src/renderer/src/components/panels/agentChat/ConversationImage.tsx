@@ -1,42 +1,11 @@
 import { useState } from 'react'
 import { LinkButton, MediaButton } from '../../ui'
 import { showToast } from '../../../store/toastStore'
-import { isHomePath, isPreviewableImagePath, useLocalImage } from './useLocalImage'
-import { namesNetworkLocation } from '../../../../../shared/network-paths'
+import { isHomePath, useLocalImage } from './useLocalImage'
+import { conversationImageSource, type ImageSource } from '../../../../../shared/links/imageSource'
 import { copy } from '../../../../../shared/copy'
 
-type ImageSource = { kind: 'web'; url: string } | { kind: 'data'; url: string } | { kind: 'path'; path: string }
-
 const DATA_IMAGE = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/iu
-
-// What an image in a reply points at. A web or data URL is shown as it is; a
-// `file:` URL or a path is a file on the agent's disk and is read by its machine.
-// Any other scheme, a path that is not a picture, and a file on another
-// machine (a UNC path, a `file:` URL with a host) is stated by its alt text.
-export function conversationImageSource(src: string): ImageSource | null {
-  const value = src.trim()
-  if (/^https?:\/\//iu.test(value)) return { kind: 'web', url: value }
-  if (DATA_IMAGE.test(value)) return { kind: 'data', url: value }
-  if (namesNetworkLocation(value)) return null
-  let path = value
-  if (/^file:/iu.test(value)) {
-    try {
-      path = decodeURIComponent(new URL(value).pathname).replace(/^\/([a-z]:\/)/iu, '$1')
-    } catch {
-      return null
-    }
-  } else if (/^[a-z][a-z0-9+.-]*:/iu.test(value) && !/^[a-z]:[\\/]/iu.test(value)) {
-    return null
-  } else {
-    // A markdown destination escapes its spaces (`My%20Shot.png`); the file does not.
-    try {
-      path = decodeURIComponent(value)
-    } catch {
-      path = value
-    }
-  }
-  return isPreviewableImagePath(path) && !namesNetworkLocation(path) ? { kind: 'path', path } : null
-}
 
 async function openImage(source: ImageSource, dataUrl: string | undefined, name: string, open?: () => boolean) {
   try {

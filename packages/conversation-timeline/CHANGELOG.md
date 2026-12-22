@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (the pictures that a step returned)
+
+- `RowTool` carries `images`, the pictures that a step returned beside its
+  words, so that a client drawing rows can ask for each by its place.
+
 ### Added (what Dog is doing in a chat)
 
 - `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,

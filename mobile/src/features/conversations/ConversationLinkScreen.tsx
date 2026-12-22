@@ -24,6 +24,7 @@ export function ConversationLinkScreen({
   | "onOpenPlan"
   | "onOpenChanges"
   | "onOpenEditorShown"
+  | "onOpenFile"
   | "onOpenChat"
   | "onOpenPanel"
 > & {

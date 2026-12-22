@@ -10,6 +10,7 @@ import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
+import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
 import { SourceBlock } from "./SourceBlock";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
@@ -44,6 +45,8 @@ interface MarkdownDocumentProps {
    * the person before a web address opens.
    */
   onLinkPress?: (url: string) => void;
+  /** Opens the files that a reply links to, and draws the pictures that it names. */
+  files?: ReplyFiles | null;
 }
 
 // Stable instance: the library's default is constructed inside a default
@@ -54,6 +57,9 @@ const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as un
 // fence's completeness besides.
 const replyParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 installReplyMarkup(replyParser as unknown as ReplyMarkdownIt);
+// A reply may name a file by its `file:` address. It is only ever read from the chat's machine (`ReplyFiles`).
+const webLinks = replyParser.validateLink;
+replyParser.validateLink = (url: string) => /^file:/iu.test(url.trim()) || webLinks(url);
 
 const openableSchemes = /^(https?|mailto):/i;
 
@@ -188,6 +194,7 @@ export function MarkdownDocument({
   tone = "default",
   marks,
   onLinkPress: takeLink,
+  files = null,
 }: MarkdownDocumentProps) {
   // They differ only in their values' literal types; all hand the same keys to the library.
   const factory = (
@@ -204,10 +211,10 @@ export function MarkdownDocument({
         takeLink(url);
         return false;
       }
-      onLinkBlocked(url);
+      if (!files?.open(url)) onLinkBlocked(url);
       return false;
     },
-    [onLinkBlocked, takeLink],
+    [onLinkBlocked, takeLink, files],
   );
 
   const renderer = useMemo(
@@ -250,7 +257,12 @@ export function MarkdownDocument({
   // The reply's state reaches its fences by context, so a reply that stops
   // streaming redraws its diagrams and formulas without reparsing the rest.
   const marked = marks?.length ? <QuoteMarksContext.Provider value={marks}>{drawn}</QuoteMarksContext.Provider> : drawn;
-  return replyState ? <ReplyContext.Provider value={replyState}>{marked}</ReplyContext.Provider> : marked;
+  const withFiles = files ? <ReplyFilesContext.Provider value={files}>{marked}</ReplyFilesContext.Provider> : marked;
+  return replyState ? <ReplyContext.Provider value={replyState}>{withFiles}</ReplyContext.Provider> : withFiles;
+}
+
+function ReplyImage({ src, alt, named }: { src: string; alt: string; named: ReactNode }) {
+  return useContext(ReplyFilesContext)?.picture(src, alt) ?? named;
 }
 
 // Everything the library hardcodes in `lib/styles.js` (#000000 rules, #CCCCCC
@@ -509,6 +521,13 @@ const createChatMarkdown = (theme: Theme) => {
       </Text>
     ),
     code_block: (node) => <SourceBlock key={node.key} content={trimTrailingNewline(node.content)} header="code" />,
+    // A picture that a reply names, where the chat can show it. Inside a link
+    // the link is the control, so the picture stays its name there.
+    image: (node, children, parent, styles, ...handlers) => {
+      const named = base.rules.image!(node, children, parent, styles, ...handlers);
+      if ((parent as ASTNode[]).some((ancestor) => ancestor.type === "link" || ancestor.type === "blocklink")) return named;
+      return <ReplyImage key={node.key} src={readAttribute(node, "src")} alt={readAttribute(node, "alt")} named={named} />;
+    },
   };
   return { markdownStyles, rules };
 };
