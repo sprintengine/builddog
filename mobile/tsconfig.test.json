@@ -63,6 +63,7 @@
     "src/components/document/tableLayout.ts",
     "src/components/document/sourceHighlight.ts",
     "src/components/document/markdownRuns.ts",
+    "src/components/document/markdownMarks.ts",
     "src/components/document/rich/replyMarkup.ts",
     "src/components/document/rich/svgSanitizer.ts",
     "src/components/document/rich/diagramSource.ts",

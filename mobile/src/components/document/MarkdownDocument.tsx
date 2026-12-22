@@ -10,8 +10,11 @@ import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
+import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
 import { SourceBlock } from "./SourceBlock";
+import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
+import type { MarkdownAlertKind } from "../../../../src/shared/conversation/markdownAlerts";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
 
@@ -57,6 +60,7 @@ const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as un
 // fence's completeness besides.
 const replyParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 installReplyMarkup(replyParser as unknown as ReplyMarkdownIt);
+for (const parser of [markdownParser, replyParser]) installMarkdownMarks(parser as unknown as CoreMarkdownIt);
 // A reply may name a file by its `file:` address. It is only ever read from the chat's machine (`ReplyFiles`).
 const webLinks = replyParser.validateLink;
 replyParser.validateLink = (url: string) => /^file:/iu.test(url.trim()) || webLinks(url);
@@ -261,6 +265,32 @@ export function MarkdownDocument({
   return replyState ? <ReplyContext.Provider value={replyState}>{withFiles}</ReplyContext.Provider> : withFiles;
 }
 
+/** The mark of a checklist's item. The document owns the list, so it is not a control. */
+function TaskBox({
+  checked,
+  styles,
+}: {
+  checked: boolean;
+  styles: Pick<ReturnType<typeof createMarkdown>["markdownStyles"], "taskBox" | "taskMark" | "taskDone">;
+}) {
+  return (
+    <View accessible accessibilityRole="checkbox" accessibilityState={{ checked, disabled: true }} style={styles.taskBox}>
+      <View style={[styles.taskMark, checked ? styles.taskDone : null]}>
+        {checked ? <CheckIcon size={iconSize.xs} tone="buttonInk" /> : null}
+      </View>
+    </View>
+  );
+}
+
+// Each kind's ink and ground, as the desktop's alerts take them (`ALERTS` in its `markdown.tsx`).
+const ALERT_TONES: Record<MarkdownAlertKind, { ink: keyof Theme["colors"]; ground: keyof Theme["colors"] }> = {
+  note: { ink: "accentPrimary", ground: "toneAccentSoft" },
+  tip: { ink: "toneGood", ground: "toneGoodSoft" },
+  important: { ink: "toneMerged", ground: "toneNeutralSoft" },
+  warning: { ink: "toneWarn", ground: "toneWarnSoft" },
+  caution: { ink: "toneError", ground: "toneErrorSoft" },
+};
+
 function ReplyImage({ src, alt, named }: { src: string; alt: string; named: ReactNode }) {
   return useContext(ReplyFilesContext)?.picture(src, alt) ?? named;
 }
@@ -357,6 +387,30 @@ const createMarkdown = (theme: Theme) => {
 
     paragraph: { marginTop: 0, marginBottom: space.lg },
 
+    // An alert: the desktop's box, with a hairline over its kind's soft tint.
+    alert: {
+      borderColor: colors.borderSubtle,
+      borderRadius: radius.control,
+      borderWidth: StyleSheet.hairlineWidth,
+      marginVertical: space.sm,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm,
+    },
+    alertHead: { alignItems: "center", flexDirection: "row", gap: space.xs, marginBottom: space["2xs"] },
+    alertTitle: { fontSize: 15, fontWeight: fontWeight.emphasis },
+    // A checklist's box stands where the bullet does, on the first line of its item.
+    taskBox: { height: 22, justifyContent: "center", marginRight: space.sm },
+    taskMark: {
+      alignItems: "center",
+      borderColor: colors.borderStrong,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      height: iconSize.sm,
+      justifyContent: "center",
+      width: iconSize.sm,
+    },
+    taskDone: { backgroundColor: colors.buttonBg, borderColor: colors.buttonBg },
+
     imageNotice: { color: colors.textMuted, fontSize: 13, lineHeight: 20, marginVertical: space["2xs"] },
   });
 
@@ -409,6 +463,26 @@ const createMarkdown = (theme: Theme) => {
       </TableCell>
     ),
 
+    blockquote: (node, children, parent, styles) => {
+      const kind = readAttribute(node, "alert") as MarkdownAlertKind | "";
+      if (!kind)
+        return (
+          <View key={node.key} style={styles._VIEW_SAFE_blockquote}>
+            {children}
+          </View>
+        );
+      const { ink, ground } = ALERT_TONES[kind];
+      return (
+        <View key={node.key} style={[markdownStyles.alert, { backgroundColor: colors[ground] }]}>
+          <View style={markdownStyles.alertHead}>
+            <AlertGlyph kind={kind} tone={ink} />
+            <Text style={[markdownStyles.alertTitle, { color: colors[ink] }]}>{copy.utils.markdown[kind]}</Text>
+          </View>
+          {children}
+        </View>
+      );
+    },
+
     // The library picks the list marker from *any* list ancestor, so an ordered
     // list nested in a bullet list renders bullets, and a `start` attribute is
     // concatenated as a string rather than added. Both are fixed here. The
@@ -417,6 +491,8 @@ const createMarkdown = (theme: Theme) => {
       const list = (parent as ASTNode[]).find(
         (ancestor) => ancestor.type === "bullet_list" || ancestor.type === "ordered_list",
       );
+      const checked = readAttribute(node, "checked");
+      const box = checked ? <TaskBox checked={checked === "true"} styles={markdownStyles} /> : null;
 
       if (list?.type === "ordered_list") {
         const start = Number(list.attributes?.start ?? 1);
@@ -426,6 +502,7 @@ const createMarkdown = (theme: Theme) => {
               {(Number.isFinite(start) ? start : 1) + node.index}
               {node.markup}
             </Text>
+            {box}
             <View style={styles._VIEW_SAFE_ordered_list_content}>{children}</View>
           </View>
         );
@@ -433,9 +510,11 @@ const createMarkdown = (theme: Theme) => {
 
       return (
         <View key={node.key} style={styles._VIEW_SAFE_list_item}>
-          <Text accessible={false} style={styles.bullet_list_icon}>
-            {"•"}
-          </Text>
+          {box ?? (
+            <Text accessible={false} style={styles.bullet_list_icon}>
+              {"•"}
+            </Text>
+          )}
           <View style={styles._VIEW_SAFE_bullet_list_content}>{children}</View>
         </View>
       );
@@ -480,6 +559,8 @@ const createChatMarkdown = (theme: Theme) => {
     heading6: { ...heading, color: colors.textMuted },
     bullet_list_icon: { ...base.markdownStyles.bullet_list_icon, ...CHAT_BODY },
     ordered_list_icon: { ...base.markdownStyles.ordered_list_icon, ...CHAT_BODY },
+    taskBox: { ...base.markdownStyles.taskBox, height: CHAT_BODY.lineHeight },
+    alertTitle: { ...base.markdownStyles.alertTitle, fontSize: CHAT_BODY.fontSize },
     code_inline: {
       ...base.markdownStyles.code_inline,
       backgroundColor: colors.bgSurfaceSelected,

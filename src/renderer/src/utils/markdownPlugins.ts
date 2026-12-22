@@ -1,6 +1,7 @@
 import type { Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { ALERT_MARKER } from '../../../shared/conversation/markdownAlerts'
 import { remarkKeepAutolinkSuffixes } from './markdownAutolinkSuffixes'
 import { remarkHeadingIds } from './markdownHeadingIds'
 import { remarkMathDelimiters } from './markdownMath'
@@ -24,8 +25,6 @@ type MarkdownSyntaxNode = {
   children?: MarkdownSyntaxNode[]
   data?: { hProperties?: Record<string, unknown> }
 }
-
-const ALERT_MARKER = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\r?\n|$)/iu
 
 /**
  * A GitHub alert — a blockquote whose first line is `[!NOTE]`, `[!TIP]`,
