@@ -201,31 +201,6 @@ export function CatalogueSurface<T>({
     setOpened(null)
   }
 
-  const bar = {
-    title,
-    actions: (
-      <div className="flex items-center gap-3">
-        {viewSwitch ? (
-          <SegmentedControl<CatalogueView>
-            ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.extensionsToShow}
-            items={[
-              {
-                value: CATALOGUE_VIEWS.plugins,
-                label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.plugins,
-              },
-              {
-                value: CATALOGUE_VIEWS.skills,
-                label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.skills,
-              },
-            ]}
-            value={viewSwitch.view}
-            onChange={viewSwitch.onChange}
-          />
-        ) : null}
-      </div>
-    ),
-  }
-
   const activeTabLabel =
     tabs.find((tab) => tab.id === activeTabId)?.label ??
     copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.thisTab
@@ -334,11 +309,28 @@ export function CatalogueSurface<T>({
   const content = body ?? (paged ? pagedBody : galleryBody)
 
   return (
-    <GlobalSurfaceShell ariaLabel={title} bar={bar} onBack={back.onBack} canGoBack={back.canGoBack}>
+    <GlobalSurfaceShell ariaLabel={title} bar={{ title }} onBack={back.onBack} canGoBack={back.canGoBack}>
       <ConnectorRowGalleryContext.Provider value={true}>
         <div className="flex h-full min-h-0 flex-col">
           <div className="shrink-0 space-y-3 px-6 pb-3 pt-5">
             <div className="flex items-center gap-2">
+              {viewSwitch ? (
+                <SegmentedControl<CatalogueView>
+                  ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.extensionsToShow}
+                  items={[
+                    {
+                      value: CATALOGUE_VIEWS.plugins,
+                      label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.plugins,
+                    },
+                    {
+                      value: CATALOGUE_VIEWS.skills,
+                      label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.skills,
+                    },
+                  ]}
+                  value={viewSwitch.view}
+                  onChange={viewSwitch.onChange}
+                />
+              ) : null}
               <div className="min-w-0 flex-1">
                 <InboxSearchInput
                   value={search.query}
