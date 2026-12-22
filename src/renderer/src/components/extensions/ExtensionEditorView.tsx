@@ -337,7 +337,7 @@ function EditorBar({
           ? t.saved
           : ''
   return (
-    <div className="flex h-control-md shrink-0 items-center gap-2 px-3 text-meta text-[color:var(--text-muted)]">
+    <div className="flex h-[36px] shrink-0 items-center gap-2 px-3 text-meta text-[color:var(--text-muted)]">
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span role="status">{word}</span>
       {!state.readOnly ? (

@@ -172,7 +172,6 @@ function FloorRow({ value, onCommit }: { value: number; onCommit: (value: number
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
         size="md"
-        variant="well"
       />
     </SettingsRow>
   )

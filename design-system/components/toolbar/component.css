@@ -11,9 +11,7 @@
  * the BAND — its height, its rhythm, its hairline, and the divider that groups
  * the items inside it.
  *
- * The count ceiling this band sits against is ruled in
- * foundations/principles.md → "Quantified restraint" (amended 2026-09-09).
- * Read that before adding a tenth item. */
+ * Think about an overflow menu before adding a tenth item. */
 
 .ds-toolbar {
   display: flex;

@@ -12,9 +12,10 @@
   display: inline-flex;
   align-items: stretch;
   height: var(--sem-size-control-sm);
-  border: 1px solid var(--sem-color-border-strong);
+  border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
-  background: transparent;
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   /* Clips each half's hover fill to the group's rounded corners. The focus ring
    * is drawn inset for the same reason — an outer ring would be clipped here. */
   overflow: hidden;
@@ -131,6 +132,7 @@
   border: none;
   border-radius: var(--sem-radius-chip);
   background: transparent;
+  box-shadow: none;
 }
 
 /* Tighter than the bordered group: with no border and no ground, the padding is

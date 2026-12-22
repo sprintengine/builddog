@@ -76,10 +76,9 @@ pointer chip exists only while the agent is pointing somewhere else.
 - It stands directly under the diff's band while a tour plays, and the branch
   step select over the files steps aside, because the tour chooses the files.
   Leaving the tour gives the select back.
-- The strip holds more than the pane-chrome ceiling of five because every
+- The strip holds many controls because every
   control on it acts on the tour and nothing else — the band is the tour's own
-  header (`principles.md` → the five-controls amendment), grouped by the
-  divider into "where in the tour" and "how the tour is shown".
+  header, grouped by the divider into "where in the tour" and "how the tour is shown".
 - **Nothing plays until Start.** An agent finishing a tour docks the Diff tab
   without selecting it; the tab wears the corner count and the owner opens it
   when they choose. The strip never appears on its own.

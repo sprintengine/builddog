@@ -56,8 +56,8 @@ export type RowButtonDensity = 'row' | 'nav' | 'bleed' | 'flush'
 export type RowButtonVariant = 'plain' | 'dashed'
 
 const DENSITY: Record<RowButtonDensity, string> = {
-  row: 'rounded-md px-2 py-1.5',
-  nav: 'rounded-md min-h-control-sm px-2 py-1',
+  row: 'rounded-sm px-2 py-1.5',
+  nav: 'rounded-sm min-h-control-sm px-2 py-1',
   bleed: 'px-2 py-1.5',
   flush: 'px-2 py-1.5',
 }

@@ -146,7 +146,7 @@ export function ConnectorRow({
   // element are resolved by stylesheet order, not by the order they are
   // written). The wrapper is what carries the fill, so the fill still runs
   // edge to edge.
-  const wrapperClass = inCard ? 'pl-2 py-1.5 pr-4' : gallery ? 'rounded-md py-1 pr-2' : 'rounded-md pr-2.5'
+  const wrapperClass = inCard ? 'pl-2 py-1.5 pr-4' : gallery ? 'rounded-sm py-1 pr-2' : 'rounded-sm pr-2.5'
   const content = (
     <>
       <ConnectorMark icon={icon} badge={badge} />

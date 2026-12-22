@@ -26,8 +26,7 @@ import { FOCUS_RING_CLASS } from './tokens'
 
 /**
  * - `accent` (default) — accent ink, deepening to `accent.hover`, underlined on
- *   hover. Accent as INK is inside the budget (`principles.md` → The accent
- *   budget); what the budget forbids is the accent as a fill, which this never
+ *   hover. Accent as INK is inside the budget (`principles.md` → Restraint); what the budget forbids is the accent as a fill, which this never
  *   takes.
  * - `quiet` — `text.muted` lifting to `text.primary`, with a PERSISTENT
  *   underline in `border.strong`. The disclosure case: "More", "Show details".

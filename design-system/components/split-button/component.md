@@ -14,8 +14,8 @@ different target*. Two unrelated actions welded together are two buttons.
   and the overflow clip; the halves own nothing structural. One object, not two
   buttons that touch. Tier 2 of
   [button → Control tiers](../button/component.md) (owner ruling 2026-10-04):
-  a `border.strong` hairline on a transparent ground, exactly the outline
-  button's edge, and no depth.
+  a `border.default` hairline over a lighter fill with `shadow.control-lift`,
+  exactly as the outline button.
 - `ds-split-button__primary` — the default-action half: optional target glyph,
   then the verb. Padding `sem.space.md`, label in `font.size.meta` at
   `font.weight.medium`.
@@ -32,7 +32,7 @@ different target*. Two unrelated actions welded together are two buttons.
 ## Variants
 
 - Default (no modifier) — the neutral outlined group at
-  `size.control.sm`: flat, on the `border.strong` hairline. This is the only
+  `size.control.sm`: raised, on the `border.default` hairline. This is the only
   tone the system offers. Until 2026-10-04 the shipped group stood on a
   `bg.surface-raised` ground with the retired `shadow.control-edge`.
 - `ds-split-button--md` — the `size.control.md` step, with the label on
@@ -41,7 +41,7 @@ different target*. Two unrelated actions welded together are two buttons.
 - `ds-split-button--quiet` — the same control with its chrome taken away: no
   outer border, and `size.hit-target-min` (24px) instead of
   the `size.control.sm` step. **For a split action on a row's meta line** — a
-  card's head line, a list row's trailing slot — where the bordered 30px group
+  card's head line, a list row's trailing slot — where the bordered 32px group
   out-weighs the line it sits on and reads as a form control dropped into a
   sentence. Its single internal hairline shows while the pair is in use —
   hovered, focused or open — and rests transparent (2026-11-04): in use, it is

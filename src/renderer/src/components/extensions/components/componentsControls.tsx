@@ -221,7 +221,7 @@ export function ListItemView({ node, path }: Props): JSX.Element {
           onContextMenu={context.onContextMenu}
           onKeyDown={context.onKeyDown}
           className={[
-            'flex w-full items-center gap-2 rounded-md px-2 py-1.5',
+            'flex w-full items-center gap-2 rounded-sm px-2 py-1.5',
             current === true ? 'bg-[color:var(--bg-selected)]' : '',
             disabled === true ? 'opacity-45' : '',
             context.offered ? FOCUS_RING_CLASS : '',

@@ -82,7 +82,7 @@ reads, and a vertical one would need its own convention for which end is more.
 
 The fill is the one place this control spends the accent, and it spends it the
 way the switch does — as the **state** of a setting, not as an action. The
-accent budget in `foundations/principles.md` governs solid accent on the
+accent budget governs solid accent on the
 primary *action*; a filled track is the same object as a thrown switch, and
 the two controls are deliberately made of the same material so a person reads
 them as one family.

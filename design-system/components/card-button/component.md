@@ -12,8 +12,8 @@ Use this when the thing is a **tile in a grid**.
 
 **Hover changes the ground, and nothing else.** No border appearing, no shadow,
 no scale, no size change of any kind. A tile lives in a grid, and a grid that
-reflows under the pointer is the defect — `principles.md` already forbids "a
-border appearing on hover and shifting the layout", and elevation in the
+reflows under the pointer is the defect — a border must
+not appear on hover and shift the layout, and elevation in the
 document flow is what the hairline clause rules out for anything that is not a
 pressable control standing on its own.
 
@@ -49,7 +49,7 @@ utility every caller had to out-specify.
 - **`--raised`** (owner rulings 2026-10-01 and 2026-10-04) — `--bordered`'s
   hairline over `bg.surface-raised`, and nothing else: tier 2 of
   [button → Control tiers](../button/component.md), a standalone control that
-  is flat on its hairline. For a **launcher** tile: one of a grid of things to
+  is raised on its hairline. For a **launcher** tile: one of a grid of things to
   open and be done with — the empty pane's Browser / Terminal / Files grid. A
   tile like that *is* a pressable control standing on its own, so it answers
   the press: the ground steps to `bg.active` and the edge to `border.strong`
@@ -76,9 +76,8 @@ below `bg.selected`, so a selected tile under the pointer would dim.
 
 ## Usage
 
-- **A grid of offers takes the accent on every card's action, not on one**
-  (`principles.md` → The storefront exception). That is about the button *inside*
-  a card; the card itself never takes the accent as a fill.
+- **A grid of offers takes the accent on every card's action, not on
+  one.** That is about the button *inside* a card; the card itself never takes the accent as a fill.
 - **A live count or no line at all.** A number nobody has measured yet is no
   line; a number that really is nothing is words ("No runs", "None installed").
 - Keep the tile's own content to a title, one supporting line, and at most one

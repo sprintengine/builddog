@@ -46,7 +46,7 @@
 .ds-button--primary {
   background: var(--sem-color-accent-primary);
   color: var(--sem-color-text-on-accent);
-  box-shadow: var(--sem-shadow-control-raised);
+  box-shadow: var(--sem-shadow-control-primary);
 }
 
 .ds-button--primary:hover:not(:disabled) {
@@ -74,8 +74,9 @@
  * holds through hover, so only the ground and the ink move; pressed steps the
  * ground once more, to bg.active, under the shared scale. */
 .ds-button--outline {
-  border: 1px solid var(--sem-color-border-strong);
-  background: transparent;
+  border: 1px solid var(--sem-color-border-default);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-default);
 }
 
