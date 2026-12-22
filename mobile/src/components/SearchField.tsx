@@ -2,7 +2,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 
 import { iconSize, SearchIcon } from "./glyphs";
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../theme/tokens";
+import { radius, raisedControl, space, typography, type Theme } from "../theme/tokens";
 
 /**
  * The thread list's search field: a raised rounded slab with the search mark
@@ -42,7 +42,7 @@ export function SearchField({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     field: {
       flexDirection: "row",
@@ -51,15 +51,13 @@ const createStyles = ({ colors }: Theme) =>
       height: 48,
       paddingHorizontal: space.xl,
       borderRadius: radius.shell,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedControl(theme),
     },
     input: {
       ...typography.body,
       flex: 1,
       minWidth: 0,
-      color: colors.textPrimary,
+      color: theme.colors.textPrimary,
       // Android's TextInput carries its own vertical padding, which pushes the
       // 15pt line off the 48pt field's centre.
       paddingVertical: 0,

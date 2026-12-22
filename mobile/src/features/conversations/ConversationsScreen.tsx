@@ -641,7 +641,7 @@ export function ConversationsScreen({
             label={appCopy.phone.conversations.conversationsScreen.new}
             onPress={onNew}
             size={60}
-            variant="inverse"
+            variant="primary"
           />
         </View>
       ) : null}

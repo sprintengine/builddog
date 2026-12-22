@@ -84,7 +84,7 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = ({ colors, depth }: Theme) =>
   StyleSheet.create({
     scrim: {
       ...StyleSheet.absoluteFillObject,
@@ -100,7 +100,11 @@ const createStyles = ({ colors }: Theme) =>
       maxHeight: "82%",
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
-      backgroundColor: colors.bgApp,
+      borderWidth: 1,
+      borderBottomWidth: 0,
+      borderColor: colors.cardRing,
+      backgroundColor: colors.bgSurfaceRaised,
+      boxShadow: depth.sheet,
       paddingHorizontal: space["2xl"],
       paddingTop: space.sm,
     },
