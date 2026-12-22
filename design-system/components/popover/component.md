@@ -196,7 +196,10 @@ shell's content is arbitrary: any children at all, at whatever role the
 consumer declares. Nothing about the scope body above needs a new shell.
 
 **Light dismiss, exactly three ways.** Escape, a pointer-down outside, or the
-consumer closing it (picking an item, toggling the trigger). No scrim: the page
+consumer closing it (picking an item, toggling the trigger). A second control
+that toggles the same surface counts as its trigger, and the consumer names it
+(`isOwnControl`). Closing on that press would let its click open the surface
+again. No scrim: the page
 stays visible and clickable-through-to — the outside click that dismisses also
 lands where it fell.
 
