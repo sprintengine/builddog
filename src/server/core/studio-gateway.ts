@@ -664,6 +664,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // An agent's models, learned by asking it for a chat that had no session,
   // are on the list's rows for a device's model picker.
   conversations.onAgentModelsChanged?.(() => conversationsChanged())
+  // Each row says whether its chat compacts by itself, which a chat that left
+  // that unset takes from this machine's settings. In a WSL distribution those
+  // arrive from the desktop, so no window there would hear of it otherwise.
+  core.agentLaunchSettings.subscribe(() => conversationsChanged())
   conversations.onEvent((event) => {
     if (conversationEventMovesList(event)) conversationsChanged()
     // An interrupted turn stops what it was waiting on in a client too.

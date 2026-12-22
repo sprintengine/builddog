@@ -489,14 +489,53 @@ Chats on an API-key provider run no tools and have no permission control. Do
 not interpret a hidden approval control as a promise that a provider will ask
 for permission.
 
-A Claude chat loads only the person's user settings, never the project's, so
-the app's MCP gateway is handed to each Claude chat directly rather than read
-from the workspace's `.mcp.json`. A scheduled agent's run that carries MCP
-servers starts its chat with them the same way: Claude through
-the SDK's `mcpServers`, Codex as `mcp_servers` config overrides for that chat's
-app-server, and ACP agents through `session/new` (HTTP and SSE servers only
-where the agent's handshake says it takes them). A provider that cannot take
-the server fails the run and says so, rather than running without it.
+A Claude chat loads only the person's user settings, never the project's, and
+Claude Code reads a project's instructions only with its settings. So BuildDog
+reads them and puts them in the system prompt: `CLAUDE.md`,
+`.claude/CLAUDE.md`, the rules in `.claude/rules` and `CLAUDE.local.md`, each
+followed by the files it imports with `@path`, in Claude Code's own order and at
+most four imports deep. An import inside code or a comment is only words. A file
+is read only where it is inside the project once its links are followed, so a
+repository cannot put another file of the machine into the prompt. A file above
+64 KB, or one that would take the total above 192 KB, is left out, and the chat
+names it once. A rule for some paths only is not read, because Claude Code loads
+one when Claude opens a matching file.
+
+Claude Code deletes the file of a session that has gone unused for a while,
+30 days unless the person set another time. A message to a chat whose file is
+gone starts a new session, which is pointed at a file of the chat's messages as
+a handoff does it, and one line in the chat says so.
+
+Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
+task. Claude Code runs those only while its process does, so BuildDog keeps an
+idle chat's process for one that is due within two hours, for up to a day after
+the last message to the chat. The Running pill lists it, the chat reads as
+resting, and Stop there ends the process, after any background agent that still
+works in it has finished and Claude has read its answer. One set for later than
+that is not waited for, and the chat says so, as it does when the day is over.
+A cron task comes back when the next message starts the session again; a wakeup
+does not. Work that has to run days ahead belongs in a scheduled agent.
+
+A message steered into a Claude chat is read when the running tool round ends.
+A shell command that the turn waits on would hold it back for as long as it
+runs, so the command goes to the background, as Ctrl+B does in a terminal, and
+Claude reports on it when it finishes. A command that is over within a few
+seconds is left alone.
+
+A chat asks Claude Code for the words of its thinking, which current models
+otherwise leave out. Whether Claude thinks, and how hard, stays with the
+person's settings and the chat's effort.
+A Claude Code older than 2.1.94 is not asked, because it exits on the flag, and
+neither is one whose version is not known yet.
+
+Because the project's settings are off, the app's MCP gateway is handed to each
+Claude chat directly rather than read from the workspace's `.mcp.json`. A
+scheduled agent's run that carries MCP servers starts its chat with them the
+same way: Claude through the SDK's `mcpServers`, Codex as `mcp_servers` config
+overrides for that chat's app-server, and ACP agents through `session/new`
+(HTTP and SSE servers only where the agent's handshake says it takes them). A
+provider that cannot take the server fails the run and says so, rather than
+running without it.
 
 ACP filesystem callbacks are confined, verified existing-file operations.
 Creating a new file through those callbacks is refused on platforms without

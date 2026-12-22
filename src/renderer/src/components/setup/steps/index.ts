@@ -19,9 +19,9 @@ import { step as done } from './done'
 // order and nothing else: a step's content is its own file, and a builder of
 // one step replaces that file and never edits this one.
 //
-// - `full` fills the window with orange: the welcome.
-// - `finale` is the last step. It fills the window with orange too, plays for
-//   a moment, and hands the window back to the app by itself.
+// - `full` is the brand's own card, with no choices: the welcome.
+// - `finale` is the last step. It is the brand's card too, plays for a moment,
+//   and hands the window back to the app by itself.
 // - `core` is one of the short steps, each with a progress mark while it shows.
 // - `hub` is Your pack, whose tiles open its sub-steps.
 // - `sub` is opened from its parent and goes back to it.

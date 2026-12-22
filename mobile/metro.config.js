@@ -11,8 +11,8 @@ const packages = path.resolve(__dirname, "../packages");
 // surface panel's agent picker reads the effort levels that each chat runs
 // from the same folder (src/shared/chat-reasoning-efforts.ts).
 const shared = path.resolve(__dirname, "../src/shared");
-// Dog's frame timings are the brand kit's own (sprites.json), read where the
-// desktop reads them.
+// Dog's drawing and his moves are the brand folder's own (dog.json), read where
+// the desktop reads them.
 const mascot = path.resolve(__dirname, "../resources/brand/mascot");
 config.watchFolders = [...(config.watchFolders ?? []), packages, shared, mascot];
 // A package's own dependencies (the surface reader's `@a2ui/web_core`) are

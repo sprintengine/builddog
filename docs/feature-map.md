@@ -112,6 +112,11 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
+project's settings left off, and a line in the chat when one was too large to include):
+`src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:
+`src/main/providers/claude-agent-provider-project-instructions.test.ts`.
+
 **Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
 place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
 queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
@@ -149,6 +154,25 @@ when picked. Which actions and which commands a chat has is
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
+**A chat whose saved session is gone** (a Claude chat whose session file was cleaned up goes on in a new session
+that is pointed at the chat's messages, with one line where that happened): found by `ensureResumableTranscript`
+(`src/main/providers/claude-transcript-integrity.ts`) as `claude-agent-provider.ts` starts the child, and handed off by
+`handOffLostSession` in `src/main/conversation-runtime.ts`, as a `context_handed_off` marked `sessionLost`. Tests:
+`src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
+`packages/conversation-timeline/test/handoff.test.ts`.
+
+**What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
+the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
+on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
+(`followSchedules`) and carried as a `scheduled` entry of `backgroundTasks`. Tests:
+`src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**A message steered in during a long command** (the shell command that a Claude chat's turn waits on goes to the
+background, so that the message is read at once): `moveWaitedOnCommandsToBackground` in
+`src/main/providers/claude-agent-provider.ts`, beside the same for a sub-agent. Tests:
+`src/main/providers/claude-agent-provider-steer-command.test.ts`, `claude-agent-provider-spare-agents.test.ts`.
 
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
@@ -1598,12 +1622,13 @@ with the transcript as the list's foot (`src/renderer/src/components/dog/ChatDog
 paired machine and the phone show the same (`dogMoodOf` in `packages/conversation-timeline/src/dogMood.ts`): reading
 is studying, writing a file is typing, searching is searching, other work is working, and between turns he waits, then
 sleeps after three quiet minutes. Clicking him pets him. Dog's own chat always has him, whatever the setting, since it
-is his. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
-(`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
-still picture stands in when the person asks for less motion. On the phone he sits at the foot of Dog's own chat, with
-the working line to his right (`mobile/src/features/dog/ChatDog.tsx`, mounted by
-`mobile/src/features/conversations/ConversationScreen.tsx`), drawn from the same sheet, which
-`mobile/scripts/generate-brand-icons.mjs` scales into `mobile/src/assets/brand/dog-sprites.png` and its `@2x` and `@3x` copies. The phone has no
+is his. He is the brand mark's own blocks, and each clip moves them: the drawing and the moves are in
+`resources/brand/mascot/dog.json` (read by `src/renderer/src/components/dog/dogDrawing.ts`, drawn by
+`src/renderer/src/components/dog/DogFigure.tsx`), and he holds a clip's first pose when the person asks for less
+motion. On the rail and in Settings he is a glyph in the rail's ink (`src/renderer/src/components/dog/DogGlyph.tsx`).
+On the phone he sits at the foot of Dog's own chat, with the working line to his right
+(`mobile/src/features/dog/ChatDog.tsx`, mounted by `mobile/src/features/conversations/ConversationScreen.tsx`), drawn
+from the same file by `mobile/src/features/dog/DogFigure.tsx`. The phone has no
 setting for him in other chats, and its New chat has no greeting.
 Tests: `packages/conversation-timeline/test/dogMood.test.ts`,
 `src/renderer/src/components/panels/agentChat/transcriptEnds.test.tsx`,
@@ -1692,7 +1717,8 @@ and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, w
 `src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
 contract (its words, its body, Continue, Skip, whether it shows, sub-steps and the state that it keeps) is
 `src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
-`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
+`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. A step is a cream card on
+a painting, and the paintings (the `setup-` files in `src/renderer/src/assets/paintings/`) go from sunset to day over the steps. Its words
 are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
 opens one new chat with the sidebar hidden until that chat's first message. Its last step is a finale with no button,

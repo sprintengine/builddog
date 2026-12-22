@@ -10,6 +10,18 @@
 - `deriveConversationRows` keeps such a question in `pending` once its turn has
   ended. Every other request is still cancelled with its turn.
 
+### Added (runs that the agent scheduled)
+
+- `readBackgroundTasks` and `describeBackgroundTasks` know the `scheduled` kind.
+  It never counts as work that wakes the agent (`backgroundTasksWakeAgent`), so
+  a chat that waits for its next run reads as resting.
+
+### Added (a handoff that nobody asked for)
+
+- `HandoffEntry` and the handoff row carry `sessionLost` where the old session
+  was gone from the machine. The entry stands before the message that found it
+  so.
+
 ### Added (what Dog is doing in a chat)
 
 - `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,

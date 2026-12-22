@@ -2,7 +2,7 @@
 // own transcript, so it reads the same for a chat on this machine, one on a
 // paired machine and one open on the phone, which all draw him by this rule.
 //
-// While subagents run, he is at his laptop (the `typing` clip): a subagent
+// While subagents run, he is busy building (the `typing` clip): a subagent
 // step that is still running in this turn, or a background subagent that
 // keeps going after the turn has ended (owner, 2026-12-18). Otherwise, while
 // a turn runs, the newest step that is still running picks the clip: reading
@@ -12,7 +12,7 @@
 
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection.js'
 
-/** The clips of the brand kit's sprite sheet (`resources/brand/mascot`) that a chat's state picks. */
+/** Dog's clips (`resources/brand/mascot/dog.json`) that a chat's state picks. */
 export type DogMood = 'waiting-for-input' | 'working' | 'studying' | 'typing' | 'searching'
 
 /** How long a quiet chat waits before Dog curls up and sleeps. */

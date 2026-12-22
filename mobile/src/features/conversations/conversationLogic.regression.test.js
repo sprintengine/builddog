@@ -826,4 +826,12 @@ test("a handoff is the desktop's divider, and Studio's own compaction says it ca
   assert.equal(compactionLabel(compaction), "Context compacted · automatically, to avoid paying full price later · 221k → 30k");
   const handoff = value.rows.find((row) => row.kind === "handoff");
   assert.equal(handoffLabel(handoff), "Handed off to a new session · 30k tokens left behind");
+  const lost = projectPhoneConversation([
+    event(1, "user_message", { text: "fix it", turnId: "t1" }),
+    event(2, "turn_started", { turnId: "t1" }),
+    event(3, "context_handed_off", { path: "/Users/dev/handoff.md", seedOwed: true, providerSessionId: null, sessionLost: true, turnId: "t1" }),
+  ]);
+  // Before the message that found the old session gone.
+  assert.equal(lost.rows[0].kind, "handoff");
+  assert.equal(handoffLabel(lost.rows[0]), "Saved session not found · messages handed to a new one");
 });

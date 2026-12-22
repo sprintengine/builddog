@@ -244,6 +244,13 @@ export type MockAdapterSessionInput = {
   // list goes on counting a process that is gone; a turn the child was running
   // fails on its own stream. Absent for stateless adapters.
   onChildExited?: () => void
+  // The provider session this one would resume is gone from the machine (its
+  // file was cleaned up or deleted). The runtime saves the conversation's
+  // messages to a file and records the handoff, and the adapter starts a new
+  // provider session pointed at that file, as `handoffPath` does. Null when
+  // there is nothing to hand over or it could not be saved; the adapter then
+  // resumes as it would have.
+  onSessionLost?: () => Promise<{ handoffPath: string } | null>
   onBeforeTool?: (name: string) => Promise<void>
   // Extensions' agent hooks on this chat's tool calls (`agent.tool.before`
   // and `.after`), for a provider whose CLI asks before each tool runs. Absent

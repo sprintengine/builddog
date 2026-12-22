@@ -1308,6 +1308,8 @@ export class ConversationRuntime {
           // A child that ends by itself (a crash, or exiting while the chat sat
           // idle) leaves the session holding no process.
           onChildExited: () => this.childExited(session),
+          // The provider session is gone from the machine: the messages go to a new one.
+          onSessionLost: () => this.handOffLostSession(session),
           onBeforeTool: (name) => this.captureBeforeTool(session, name),
           ...(this.extensionHooks ? { toolHooks: this.toolHooksFor(session) } : {}),
         }),
@@ -5405,28 +5407,8 @@ export class ConversationRuntime {
       if (cursor?.handoffPath && !cursor.sessionId)
         return { ok: false, message: copy.main.conversationRuntime.thisChatIsHandedOff }
       const at = this.now()
-      // Loaded when a chat is handed off, not with the runtime: it reads
-      // replies with the export's Markdown parser, which a server checks for
-      // only once it is serving.
-      const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
-      const written = writeHandoffMarkdown(
-        stored,
-        {
-          title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
-          project: basename(key.workspaceRoot) || null,
-          engine: adapter.displayName ?? null,
-          model: modelId || null,
-          workspaceRoot: key.workspaceRoot,
-          exportedAt: at,
-          ...handoffClock(),
-        },
-        // The tail is the newest part of a transcript longer than its budget
-        // when it does not open on the transcript's first event.
-        { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
-      )
-      if (written.messages === 0) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
-      const file = this.handoffFilePath(key, at)
-      await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+      const file = await this.writeHandoffFile(key, stored, adapter.displayName, modelId, at)
+      if (!file) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
       // Only now, with the file on disk, does the session go.
       for (const session of live) {
         const handed = await adapter.handoff({ ...session, handoffPath: file })
@@ -5472,6 +5454,73 @@ export class ConversationRuntime {
       }
     } finally {
       this.rewindingTranscripts.delete(path)
+    }
+  }
+
+  // The file of a chat's messages that a new provider session is pointed at.
+  // Null when the chat has none.
+  private async writeHandoffFile(
+    key: ConversationTranscriptInput,
+    stored: readonly ConversationEvent[],
+    engine: string | undefined,
+    modelId: string,
+    at: number,
+  ): Promise<string | null> {
+    // Loaded when a chat is handed off, not with the runtime: it reads
+    // replies with the export's Markdown parser, which a server checks for
+    // only once it is serving.
+    const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
+    const written = writeHandoffMarkdown(
+      stored,
+      {
+        title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
+        project: basename(key.workspaceRoot) || null,
+        engine: engine ?? null,
+        model: modelId || null,
+        workspaceRoot: key.workspaceRoot,
+        exportedAt: at,
+        ...handoffClock(),
+      },
+      // The tail is the newest part of a transcript longer than its budget
+      // when it does not open on the transcript's first event.
+      { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
+    )
+    if (written.messages === 0) return null
+    const file = this.handoffFilePath(key, at)
+    await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+    return file
+  }
+
+  // A provider about to resume a session found it gone from the machine. The
+  // chat's messages are saved as a handoff saves them, without the message
+  // whose turn asked (the new session is sent that one), and the same event
+  // replaces the resume cursor, so the next start resumes the new session.
+  private async handOffLostSession(session: RuntimeSession): Promise<{ handoffPath: string } | null> {
+    const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
+    const turnId = session.activeTurnId
+    try {
+      await this.eventLog.flush(path)
+      const stored = await this.transcripts.tail(session.workspaceRoot, path)
+      const earlier = turnId ? stored.filter((event) => event.payload?.turnId !== turnId) : stored
+      const adapter = this.getAdapterForProviderId(session.providerId)
+      const file = await this.writeHandoffFile(session, earlier, adapter?.displayName, session.modelId, this.now())
+      if (!file) return null
+      await this.emit(
+        session,
+        this.eventForSession(session, 'context_handed_off', {
+          path: file,
+          seedOwed: true,
+          providerSessionId: null,
+          sessionLost: true,
+          ...(turnId ? { turnId } : {}),
+        }),
+      )
+      return { handoffPath: file }
+    } catch (error) {
+      console.warn(
+        `[conversation-runtime] a lost session's messages could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      return null
     }
   }
 
