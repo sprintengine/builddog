@@ -14,8 +14,8 @@ ways, and only these:
 The first two create ordinary chats: a tab in the workspace the person can
 read, answer and stop. A extension drives only chats it created — never the
 person's own, never another extension's (`not_owned`). Reading the person's
-chats, read-only, is `getActivityService(studio)` behind the broad
-`conversation:read` (the `api-main` topic). There is no
+chats, with what the agents did in them, is `getActivityService(studio)`
+behind the broad `conversation:read` (the `api-main` topic). There is no
 terminal-agent API; do not spawn agent CLIs from the worker to work around
 that.
 

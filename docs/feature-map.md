@@ -1301,6 +1301,16 @@ Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
 `packages/extension-sdk/test/testing.test.ts`.
 
+**A chat's steps for extensions** (what the agent did and why, live and from history: `getActivityService`'s `steps`,
+`followSteps` and `stepDetail`, `conversation:read`): the service `src/main/module-host/module-activity.ts`, provided
+in `src/main/modules/host-data-services.ts`; the grouping in `src/main/module-host/module-activity-steps.ts`, over the
+timeline's own fold and its split of a turn (`packages/conversation-timeline/src/workParts.ts`, which the chat view
+draws from too); the live frames and the cursor in `src/main/module-host/module-activity-follow.ts`, over the follow
+that it shares with the conversation service (`src/main/module-host/chat-follows.ts`); the SDK side in
+`packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Usage, usage limits and
+activity"). Tests: `src/main/module-host/module-activity-steps.test.ts`,
+`src/main/module-host/module-activity-follow.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
+
 **Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
 `src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the

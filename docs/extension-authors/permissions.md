@@ -107,7 +107,7 @@ whoever set the call off must hold, in the BuildDog protocol's permission names.
 | --- | --- | --- | --- |
 | `workspace:read` | See your workspaces, their folders, branches and remotes | `WorkspaceContextToken`, `getWorkspaceGitInfo`, `getSkillStatus`; a surface's workspace reads, the workspace events (`workspace.created`, `.removed`, `.changed`) | `workspace:read` |
 | `workspace:operate` | Make workspaces and put BuildDog's skills in them | `WorkspaceServiceToken`, `ensureSkillInstalled` | `workspace:operate` |
-| `conversation:read` | Read every chat on this machine (broad) | `getActivityService`, the `agent.status.changed` event | `conversation:read` |
+| `conversation:read` | Read every chat on this machine (broad) | `getActivityService` (chats, prompts, and each step with its tools' input and output), the `agent.status.changed` event | `conversation:read` |
 | `providers:read` | See which agents a chat can run on | `listChatRuntimes` | `providers:read` |
 | `limits:read` | See the person's plans' limits and when they reset | `getUsageLimitsService`, a chat summary's `usageLimit` | `providers:read` |
 | `usage:read` | See token usage and cost of every agent session | `getUsageService`, a surface's `usage.query` | `workspace:read` |

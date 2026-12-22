@@ -215,6 +215,7 @@ its worker, in an action's handler. A frame of the frame kind asks with
 | Token usage and cost across agent sessions | worker: `getUsageService(studio)` | `usage:read` |
 | A pull request's state, checks and merge, without asking GitHub yourself | worker: `getPullRequestService(studio)` | `pull-requests:read` |
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |
+| What an agent did in any chat, live or from history (a timeline) | worker: `getActivityService(studio).followSteps` | `conversation:read` (broad) |
 | An agent doing work in a chat | worker: `getConversationService(studio)` | `conversation:own` (or `:read`) |
 | Ask a model one question (summary, digest, JSON), no chat | worker: `getTextGenerationService(studio).generate` | `agents:generate` |
 | A background agent returning validated JSON | worker: `getCompanionAgentsService(studio)`, `runStructured({ tools: 'none' })` | `agents:companion` |
