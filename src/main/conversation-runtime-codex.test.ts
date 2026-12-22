@@ -38,7 +38,7 @@ async function codexChat() {
           calls.push({ method, params })
           const asked = (params ?? {}) as { objective?: string; status?: string }
           if (method === 'account/read') return { requiresOpenaiAuth: true, account: { type: 'chatgpt' } }
-          if (method === 'thread/start') return { thread: { id: 'native-thread' } }
+          if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: 'native-thread' } }
           if (method === 'turn/start') return { turn: { id: 'native-turn' } }
           if (method === 'skills/list') return { data: [] }
           if (method === 'thread/goal/get') return { goal }
@@ -75,16 +75,19 @@ async function codexChat() {
   roots.add(workspaceRoot)
   const events: ConversationEvent[] = []
   runtime.onEvent((event) => events.push(event))
-  const started = await runtime.startSession({
-    workspaceRoot,
-    workspaceId: 'workspace',
-    agentId: 'agent',
-    providerId: 'codex-agent',
-    modelId: 'gpt-6-sol',
-  })
-  if (!started.ok) throw new Error(started.message)
-  const sessionId = started.session.sessionId
-  const send = (message: string, options: { steer?: boolean } = {}) =>
+  const start = async () => {
+    const started = await runtime.startSession({
+      workspaceRoot,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'codex-agent',
+      modelId: 'gpt-6-sol',
+    })
+    if (!started.ok) throw new Error(started.message)
+    return started.session
+  }
+  const { sessionId } = await start()
+  const send = (message: string, options: { steer?: boolean; mode?: 'ask' } = {}) =>
     runtime.sendTurn({ sessionId, message, ...options })
   const status = () => {
     const listed = runtime.listSessions()
@@ -103,7 +106,7 @@ async function codexChat() {
     method: 'turn/completed',
     params: { threadId: 'native-thread', turn: { id, status: 'completed' } },
   })
-  return { runtime, sessionId, calls, events, send, status, codex, turnStarted, said, turnCompleted }
+  return { runtime, start, sessionId, calls, events, send, status, codex, turnStarted, said, turnCompleted }
 }
 
 async function until(condition: () => boolean): Promise<void> {
@@ -198,4 +201,125 @@ test('a message steered into a Codex turn joins it, and the turn Codex starts af
   await until(() => chat.events.some((event) => event.payload?.text === 'Going on.'))
   await chat.codex(chat.turnCompleted('own-turn'))
   await until(() => chat.status() === 'ready')
+})
+
+// Codex 0.179.0's own question that it does not wait for, with the ids changed.
+const asyncQuestion = () => ({
+  method: 'item/completed',
+  params: {
+    threadId: 'native-thread',
+    turnId: 'native-turn',
+    item: {
+      type: 'agentMessage',
+      moderation: null,
+      id: 'call_1',
+      text: 'Should the page be Red or Blue?\n- Red\n- Blue',
+      phase: 'final_answer',
+      memoryCitation: null,
+      delivery: 'async',
+      questions: [{ title: 'Should the page be Red or Blue?', options: ['Red', 'Blue'] }],
+    },
+    contentTokenCount: null,
+    completedAtMs: 1797965391216,
+  },
+})
+const QUESTION = 'Should the page be Red or Blue?'
+
+async function askedWithoutWaiting() {
+  const chat = await codexChat()
+  const sending = chat.send('Build the page.', { mode: 'ask' })
+  await until(() => chat.calls.some((call) => call.method === 'turn/start'))
+  await chat.codex(chat.turnStarted('native-turn'), asyncQuestion(), chat.said('native-turn', 'Working on it.'))
+  await until(() => chat.events.some((event) => event.type === 'content_delta'))
+  const asked = chat.events.find((event) => event.type === 'approval_requested')!
+  const answer = (approved: boolean) =>
+    chat.runtime.respondToRequest({
+      sessionId: chat.sessionId,
+      requestId: asked.payload!.requestId as string,
+      approved,
+      ...(approved ? { answers: { [QUESTION]: 'Blue' } } : {}),
+    })
+  const phase = () => {
+    const listed = chat.runtime.listSessions()
+    return listed.ok ? listed.sessions[0]?.phase : undefined
+  }
+  return { ...chat, sending, asked, answer, phase }
+}
+
+test('a question Codex does not wait for shows as a card, and its answer steers the turn that is running', async () => {
+  const chat = await askedWithoutWaiting()
+  expect(chat.asked.payload).toMatchObject({
+    action: 'AskUserQuestion',
+    kind: 'question',
+    blocking: false,
+    questions: [{ question: QUESTION, multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] }],
+  })
+  // The card says it all, so the message is not written out under it as well.
+  expect(chat.events.some((event) => String(event.payload?.text ?? '').includes(QUESTION))).toBe(false)
+  // The chat waits on the person, and the turn does not.
+  expect(chat.phase()).toBe('waiting_for_input')
+  expect(chat.status()).toBe('active')
+  // Two answers at once: the second is refused rather than sent again.
+  const [first, second] = await Promise.all([chat.answer(true), chat.answer(true)])
+  expect([first.ok, second.ok]).toEqual([true, false])
+  expect(chat.calls.filter((call) => call.method === 'turn/steer').map((call) => call.params)).toMatchObject([
+    { expectedTurnId: 'native-turn', input: [{ type: 'text', text: 'Blue' }] },
+  ])
+  expect(chat.events.find((event) => event.type === 'approval_resolved')?.payload).toMatchObject({
+    requestId: chat.asked.payload?.requestId,
+    approved: true,
+    answers: { [QUESTION]: 'Blue' },
+  })
+  expect(chat.phase()).toBe('running')
+  expect((await chat.answer(true)).ok).toBe(false)
+  await chat.codex(chat.turnCompleted('native-turn'))
+  expect((await chat.sending).ok).toBe(true)
+})
+
+test('answered once the turn is over, the question goes to Codex as the next message, in the mode it was asked in', async () => {
+  const chat = await askedWithoutWaiting()
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  expect(chat.status()).toBe('ready')
+  expect(chat.phase()).toBe('waiting_for_input')
+  expect(chat.events.some((event) => event.type === 'approval_resolved')).toBe(false)
+  // Settles as the message goes in, not when the turn it opens is over.
+  expect((await chat.answer(true)).ok).toBe(true)
+  await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === 2)
+  expect(chat.calls.filter((call) => call.method === 'turn/start').at(-1)?.params).toMatchObject({
+    input: [{ type: 'text', text: 'Blue' }],
+    sandboxPolicy: { type: 'readOnly' },
+  })
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await until(() => chat.status() === 'ready')
+  expect(chat.phase()).toBe('completed')
+})
+
+test('a question that nobody waits for is dismissed without a word to Codex', async () => {
+  const chat = await askedWithoutWaiting()
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  expect((await chat.answer(false)).ok).toBe(true)
+  expect(chat.events.at(-1)).toMatchObject({ type: 'approval_resolved', payload: { approved: false } })
+  expect(chat.calls.filter((call) => call.method === 'turn/start')).toHaveLength(1)
+  expect(chat.phase()).toBe('completed')
+})
+
+test('a question still open when the session ends is answered in the next one', async () => {
+  const chat = await askedWithoutWaiting()
+  await chat.codex(chat.turnCompleted('native-turn'))
+  await chat.sending
+  await chat.runtime.stopSession({ sessionId: chat.sessionId })
+  const again = await chat.start()
+  expect(again.phase).toBe('waiting_for_input')
+  const answered = await chat.runtime.respondToRequest({
+    sessionId: again.sessionId,
+    requestId: chat.asked.payload!.requestId as string,
+    approved: true,
+    answers: { [QUESTION]: 'Red' },
+  })
+  expect(answered.ok).toBe(true)
+  await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === 2)
+  expect(chat.calls.at(-1)?.params).toMatchObject({ sandboxPolicy: { type: 'readOnly' } })
+  await chat.codex(chat.turnCompleted('native-turn'))
 })

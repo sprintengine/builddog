@@ -12,6 +12,11 @@
 
 ### Added
 
+- **`blocking` on an `approval_requested`.** It is `false` on a question that
+  the agent does not wait for: the agent works on, and the question stays open
+  after its turn has completed. It is answered as any question is, and the
+  desktop passes the answer to the agent as a message. A reader built before it
+  shows the question as one that the turn waits on.
 - **`onConversationBranch` on a listed chat's pull request.** It is present when
   the pull request is from the branch that the chat's checkout is on now. A
   chat keeps the pull requests that it opened on a branch it has since left,

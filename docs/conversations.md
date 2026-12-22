@@ -460,6 +460,11 @@ Codex that does not take that policy, or an organisation that allows `never`
 alone, gets `never`. Ask runs under `never` too, so a server's question is still
 refused there.
 
+Codex can ask a question and carry on working. The question shows on the same
+card as any other, on every client, and it holds nothing up. The answer goes to
+Codex as a message: into the turn that is running, or as the next one when Codex
+has finished. That holds after BuildDog has restarted too.
+
 A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
 auto`), because Codex sends none unless it is asked. Codex writes one only for
 longer thinking, so a short turn can still have none. Where the person's own

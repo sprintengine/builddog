@@ -118,6 +118,18 @@ the turn ends once, as before. A turn that has just ended, or a compaction,
 refuses it, and the client then holds the message as a queued one. Codex has no
 point within a turn to go back to, so a Codex steer carries no cursor.
 
+A question that the agent does not wait for is an `approval_requested` with
+`blocking: false` (Codex's `agentMessage` with `delivery: "async"`). It never
+joins the session's pending requests, so the turn, the composer's queue and the
+turn's end go on as if nothing had been asked, and the chat's phase stays
+`waiting_for_input` until the question is closed. The adapter keeps nothing for
+it and is never handed its answer. The runtime sends the answer as the person's
+message, a steer when a turn is running and an ordinary send when none is, and
+writes `approval_resolved` once that message is in the log. A message that was
+refused leaves the question open. A dismissal writes the event and tells the
+agent nothing. A failed or stopped turn takes its own open questions with it.
+The runtime reads the open ones back from the log when a session starts.
+
 "Fork from here" rides the cursor as well, into a new transcript.
 `forkAtTurn` reads the parent's visible events (turns a rewind hid stay
 behind), cuts them after a reply's turn end or before a user message, and walks

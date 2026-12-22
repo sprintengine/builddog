@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a question that the agent does not wait for)
+
+- An approval entry carries `blocking: false` for a question that the agent
+  asked and works on without an answer to. It does not count toward
+  `awaitingApproval`, and it stays open when its session ends.
+
 ### Added (what Dog is doing in a chat)
 
 - `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,

@@ -1111,6 +1111,10 @@ export function createCodexConversationProvider(
         )
         return
       }
+      if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions)) {
+        if (complete) askWithoutWaiting(state, turn, item)
+        return
+      }
       if (item.type === 'agentMessage' && complete && !turn.textItems.has(id)) {
         say(state, turn, id, text(item.text))
         return
@@ -1155,6 +1159,32 @@ export function createCodexConversationProvider(
       return
     }
     diagnostic(state, method, params)
+  }
+  // A question Codex asks and works on without an answer to. It is a message to
+  // Codex, not a request, so nothing here answers it: the runtime sends the
+  // person's answer as a message of theirs, into this turn or after it. Its
+  // text says the questions and options over again, so it is not drawn.
+  function askWithoutWaiting(state: Session, turn: ActiveTurn, item: RecordValue) {
+    const questions = (item.questions as unknown[]).map(record).filter((question) => text(question.title))
+    if (!questions.length) return say(state, turn, text(item.id), text(item.text))
+    breakText(turn)
+    emit(state, 'approval_requested', {
+      requestId: `${turn.id}:${text(item.id)}`,
+      // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+      action: 'AskUserQuestion',
+      kind: 'question',
+      blocking: false,
+      summary: text(questions[0]!.title),
+      cwd: state.input.workspaceRoot,
+      questions: questions.map((question) => ({
+        question: text(question.title),
+        multiSelect: false,
+        options: (Array.isArray(question.options) ? question.options : [])
+          .map(text)
+          .filter(Boolean)
+          .map((label) => ({ label })),
+      })),
+    })
   }
   // One of Codex's steps, drawn as a row: under the lane of the subagent that
   // took it when `parentToolUseId` names one.

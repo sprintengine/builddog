@@ -692,6 +692,12 @@ export type ConversationApprovalRequestedPayload = {
   questions?: ConversationQuestion[]
   /** Present on a `plan`: the plan the agent proposes. */
   plan?: string
+  /**
+   * False on a `question` that the agent does not wait for: it works on, and
+   * the question stays open after the turn that asked it has completed. Its
+   * answer reaches the agent as a message. Absent, the turn waits.
+   */
+  blocking?: false
 }
 
 /** Payload carried on `approval_resolved`: how a request was answered. */
