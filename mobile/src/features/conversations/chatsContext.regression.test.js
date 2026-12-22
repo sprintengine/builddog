@@ -30,8 +30,9 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
   // `threads`, when given, is what every desktop lists, read afresh each time.
   // `fail`, by desktop, is the error its next list reads throw.
   // `containers`, by desktop, is what its container list answers, or an error it throws.
+  // `held`, by desktop, is a promise its list waits for before it answers.
   // `listed`, by desktop or by `<desktop>+<machine>`, is what that list answers in place of `threads`.
-  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {} };
+  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {} };
   // The shared list of places, as the session data provider holds it, and the
   // calls made to each machine's own rest.
   const sessionDataContext = { name: "SessionDataContext" };
@@ -85,6 +86,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
     list: async () => {
       reads.list++;
       await tick();
+      if (desk.held[deviceId]) await desk.held[deviceId];
       if (desk.fail[deviceId]) throw desk.fail[deviceId];
       if (desk.listed[deviceId]) return desk.listed[deviceId].map((thread) => ({ ...thread }));
       if (desk.threads) return desk.threads.map((thread) => ({ ...thread }));
@@ -296,6 +298,20 @@ test("until the first read for the stored pairings answers, the list is still lo
   }
   assert.equal(h.value().loaded, true);
   assert.equal(h.value().chats.length, 3);
+});
+
+test("on the first read a desktop's chats show as it answers, not once the slowest one has", async () => {
+  const h = harness();
+  let answer;
+  h.desk.held.two = new Promise((resolve) => (answer = resolve));
+  h.render({ sessions: [desktop("one"), desktop("two")], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual([...new Set(h.value().chats.map((row) => row.deviceId))], ["one"]);
+  assert.equal(h.value().loaded, false, "the read is still out, so an empty list would not say that there are no chats");
+  answer();
+  await settle(h);
+  assert.equal(h.value().chats.length, 6);
+  assert.equal(h.value().loaded, true);
 });
 
 // Mark unread, against a desktop that advertises it. One chat, finished ten

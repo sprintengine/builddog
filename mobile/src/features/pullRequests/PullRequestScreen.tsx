@@ -8,7 +8,7 @@ import { formatTimestamp } from "../../components/formatTimestamp";
 import { iconSize, PullRequestStateGlyph, StatusShape } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
-import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
 import { LineCounts, StatusTile } from "../conversations/ConversationChangesScreen";
@@ -118,10 +118,7 @@ export function PullRequestScreen({
       refreshing={refreshing}
     >
       {view.status === "loading" ? (
-        <View accessibilityLiveRegion="polite" style={styles.loading}>
-          <WorkingMark label={copy.phone.pullRequests.pullRequestScreen.loadingPullRequest} />
-          <Text style={styles.meta}>{copy.phone.pullRequests.pullRequestScreen.loadingPullRequest2}</Text>
-        </View>
+        <SkeletonRows label={copy.phone.pullRequests.pullRequestScreen.loadingPullRequest} />
       ) : view.status === "error" ? (
         <View style={styles.block}>
           <Text accessibilityRole="alert" style={styles.body}>
@@ -316,7 +313,6 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     subtitle: { flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 },
     branches: { flexShrink: 1 },
-    loading: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xl },
     sections: { gap: space["2xl"], paddingTop: space.lg },
     section: { gap: space.sm },
     sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.sm },

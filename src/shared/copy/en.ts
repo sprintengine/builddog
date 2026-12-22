@@ -9416,7 +9416,6 @@ export const en = {
       conversationChangesScreen: {
         changedFiles: 'Changed files',
         loadingChanges: 'Loading changes',
-        loadingChanges2: 'Loading changes…',
         tryAgain: 'Try again',
         fileCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
         binary: 'binary',
@@ -9433,7 +9432,6 @@ export const en = {
       conversationFileDiffScreen: {
         changedFiles: 'Changed files',
         loadingDiff: 'Loading diff',
-        loadingDiff2: 'Loading diff…',
         tryAgain: 'Try again',
         previousFile: 'Previous file',
         nextFile: 'Next file',
@@ -9703,9 +9701,6 @@ export const en = {
           `Marks its latest reply as new, here and on ${desktop ?? 'the desktop'}.`,
         settleSub: (desktop: string | null | undefined) =>
           `Takes it off the list and moves it to Settled on ${desktop ?? 'the desktop'}.`,
-        connecting: 'Connecting…',
-        updating: 'Updating…',
-        openingItsContainer: "Opening this chat's container. This can take a few minutes if it was stopped.",
         startingOn: (desktopName: unknown) => `Starting on ${desktopName}`,
         offline: 'Offline',
         unavailable: 'Unavailable',
@@ -10044,7 +10039,6 @@ export const en = {
         showAllLines: (count: number) => `Show all ${count} lines`,
         couldNotLoadTheFullOutput: (message: string) => `Couldn't load the full output: ${message}`,
         showingTheOutputAsIt: 'Showing the output as it arrives. The full output loads when the step finishes.',
-        loadingTheFullOutput: 'Loading the full output…',
         theFullOutputLoadsWhen: 'The full output loads when the desktop is connected.',
         theDesktopKeptTheStart: 'This output was too long to keep in full. The middle was cut.',
         newFile: 'New file',
@@ -10429,7 +10423,6 @@ export const en = {
       pullRequestFileScreen: {
         filesChanged: 'Files changed',
         loadingDiff: 'Loading diff',
-        loadingDiff2: 'Loading diff…',
         tryAgain: 'Try again',
         loading: 'Loading…',
         showMore: 'Show more',
@@ -10446,7 +10439,6 @@ export const en = {
         pullRequest: 'Pull request',
         back: 'Back',
         loadingPullRequest: 'Loading pull request',
-        loadingPullRequest2: 'Loading pull request…',
         tryAgain: 'Try again',
         openOnGitHub: 'Open on GitHub',
         checks: 'Checks',
