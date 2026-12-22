@@ -2648,12 +2648,15 @@ function ConversationChatBodyAt({
       answers?: Record<string, string>,
       decision?: ConversationApprovalDecision,
     ) => {
-      if (!sessionId || respondingRequestId) return
+      if (respondingRequestId) return
       setActionError(null)
       setRespondingRequestId(requestId)
       try {
+        // A question that no turn waits on can outlive the session that asked it.
+        const answeringIn = sessionId ?? (await ensureSession())
+        if (!answeringIn) return
         const result = await transport.respond({
-          sessionId,
+          sessionId: answeringIn,
           requestId,
           approved,
           answers,
@@ -2674,7 +2677,7 @@ function ConversationChatBodyAt({
         setRespondingRequestId(null)
       }
     },
-    [sessionId, respondingRequestId, shapeEntries, updateBinding, transport, forgetLostSession],
+    [sessionId, ensureSession, respondingRequestId, shapeEntries, updateBinding, transport, forgetLostSession],
   )
 
   // "Allow and switch to …" on a permission card: this request is allowed

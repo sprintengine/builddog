@@ -640,6 +640,8 @@ export type ConversationBackgroundTask = {
   description?: string
   /** A monitor with no deadline: it watches until it is stopped or the process ends. */
   persistent?: boolean
+  /** The step that this is, where that step's row stays open until the work ends. */
+  toolUseId?: string
   /** When a `scheduled` one runs next, where the provider says. */
   nextRunAt?: number
 }
@@ -701,6 +703,12 @@ export type ConversationApprovalRequestedPayload = {
   questions?: ConversationQuestion[]
   /** Present on a `plan`: the plan the agent proposes. */
   plan?: string
+  /**
+   * False on a `question` that the agent does not wait for: it works on, and
+   * the question stays open after the turn that asked it has completed. Its
+   * answer reaches the agent as a message. Absent, the turn waits.
+   */
+  blocking?: false
 }
 
 /** Payload carried on `approval_resolved`: how a request was answered. */

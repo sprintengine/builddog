@@ -95,7 +95,7 @@ import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
 import { STUDIO_NAME } from "./studioNotice";
-import { questionAnswers, questionStep } from "./questionStepLogic";
+import { questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
 import {
   cliModelLabel,
   compactionLabel,
@@ -2139,6 +2139,7 @@ export function ConversationScreen({
                   pending={item}
                   command={command}
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  dismissable={questionDismissable(item, canOperate)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
@@ -3064,6 +3065,7 @@ function PendingCard({
   pending,
   command,
   enabled,
+  dismissable,
   agentName,
   error,
   plans,
@@ -3073,6 +3075,8 @@ function PendingCard({
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
+  /** A question that can be put away without an answer. */
+  dismissable: boolean;
   agentName: string;
   /** Why the desktop refused the last answer to this request. */
   error?: string;
@@ -3251,6 +3255,14 @@ function PendingCard({
                 variant="secondary"
                 disabled={!enabled}
                 onPress={() => goToPart(step.index - 1)}
+              />
+            ) : null}
+            {dismissable ? (
+              <PrimaryButton
+                label={appCopy.phone.conversations.conversationScreen.dismiss}
+                variant="ghost"
+                disabled={!enabled}
+                onPress={() => resolve("deny")}
               />
             ) : null}
             <View style={styles.grow}>
