@@ -12,6 +12,7 @@ const {
   subagentStartFacts,
   subagentThread,
   subagentsFooter,
+  subagentsToSignIn,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/subagentLogic.js");
 
 const subagent = (over = {}) => ({
@@ -112,4 +113,13 @@ test("a subagent the turn started stays in view, where it came, out of the runs 
   ]);
   const runs = rows.filter((row) => row.kind === "tools");
   assert.deepEqual(runs.map((row) => row.tools.map((tool) => tool.id)), [["r"], ["s"], ["g"]]);
+});
+
+test("a subagent whose CLI is not signed in says so, and one sign-in serves all that wait for that CLI", () => {
+  const failure = { kind: "auth_expired", retryable: false };
+  const out = (over) => subagent({ status: "failed", endedAt: 10_000, failure, ...over });
+  assert.deepEqual(chatSubagentStatus(out(), 0), { text: "Not signed in", tone: "waiting" });
+  const all = [out({ agentId: "a" }), out({ agentId: "b" }), out({ agentId: "c", providerId: "grok-agent" }), out({ agentId: "d", failure: undefined })];
+  assert.deepEqual(subagentsToSignIn(["a", "b", "c", "d", null], all).map((entry) => entry.agentId), ["a", "c"]);
+  assert.deepEqual(subagentsToSignIn(["d", "gone"], all), []);
 });

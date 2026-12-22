@@ -1045,7 +1045,7 @@ type SignInStep =
  * code that the page gives back. Once it has finished, the message that
  * failed goes again.
  */
-function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
+export function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [step, setStep] = useState<SignInStep>({ kind: "idle" });

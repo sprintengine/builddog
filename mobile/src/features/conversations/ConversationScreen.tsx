@@ -127,6 +127,7 @@ import {
   FailedTurnCard,
   type PhoneChatSignIn,
   SubagentStartRow,
+  ChatSignIn,
   ThinkingRow,
   ToolGroup,
   AgentNoticeRow,
@@ -175,6 +176,8 @@ import {
   subagentStartFacts,
   subagentThread,
   workingLabel,
+  subagentSignedOut,
+  subagentsToSignIn,
   type SubagentChatParent,
 } from "./subagentLogic";
 import {
@@ -1615,7 +1618,12 @@ export function ConversationScreen({
         ? (subagent: ConversationSubagent) =>
             onOpenSubagent({
               thread: subagentThread(subagent, activeThread),
-              parent: { agentId: thread.agentId, name: chatTitleRef.current, main: !parent },
+              parent: {
+                agentId: thread.agentId,
+                name: chatTitleRef.current,
+                main: !parent,
+                ...(subagentSignedOut(subagent) ? { signedOut: true } : {}),
+              },
             })
         : undefined,
     [onOpenSubagent, activeThread, thread.agentId, parent],
@@ -1631,6 +1639,7 @@ export function ConversationScreen({
   const signInCalls = chat.api?.signIn;
   const signInProvider = activeThread.providerId;
   const signInRowId = !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
+  const inSubagent = parent !== undefined;
   const turnBusyNow = useRef(chat.turnBusy);
   turnBusyNow.current = chat.turnBusy;
   const [resendWhenLive, setResendWhenLive] = useState<string | null>(null);
@@ -1649,13 +1658,36 @@ export function ConversationScreen({
       wait: (id) => signInCalls.wait(id),
       cancel: (id) => signInCalls.cancel(id),
       onSignedIn: () => {
-        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId);
+        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId, inSubagent);
         if (!next) return;
         if ("send" in next) setResendWhenLive(next.send);
         else setText((typed) => (typed.trim() ? typed : next.putBack));
       },
     };
-  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, thread.workspaceId, thread.agentId]);
+  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
+  // A subagent whose CLI is not signed in has that CLI's sign-in under its row.
+  // The desktop carries on with its task once the sign-in has finished, so
+  // nothing is sent from here.
+  const signInSubagent = useCallback(
+    (subagent: { providerId: string; workspaceId: string; agentId: string }): PhoneChatSignIn | undefined => {
+      const name = agentSignInName(chatThreadCli(subagent));
+      if (!chat.offers.providerSignInFlow || !canOperate || !name || !signInCalls) return undefined;
+      const { providerId, workspaceId, agentId } = subagent;
+      return {
+        name,
+        start: () => signInCalls.start({ providerId, workspaceId, agentId }),
+        paste: (id, code) => signInCalls.paste(id, code),
+        wait: (id) => signInCalls.wait(id),
+        cancel: (id) => signInCalls.cancel(id),
+        onSignedIn: () => undefined,
+      };
+    },
+    [chat.offers.providerSignInFlow, canOperate, signInCalls],
+  );
+  const neverStarted =
+    parent?.signedOut && signInProvider
+      ? signInSubagent({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId })
+      : undefined;
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.
@@ -1690,6 +1722,7 @@ export function ConversationScreen({
           }
           onOpenSubagent={openSubagent}
           onOpenAgents={onOpenAgents}
+          signInSubagent={item.kind === "tools" ? signInSubagent : undefined}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
       );
@@ -1704,7 +1737,7 @@ export function ConversationScreen({
         drawn
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, signInSubagent],
   );
   // The turn's working line at the transcript's foot; in Dog's chat it stands
   // to his right.
@@ -1882,7 +1915,9 @@ export function ConversationScreen({
           // A chat with no rows yet draws the shape of its transcript; one
           // that is live and still empty says how to begin.
           ListEmptyComponent={
-            chat.state === "live" ? (
+            neverStarted ? (
+              <ChatSignIn signIn={neverStarted} />
+            ) : chat.state === "live" ? (
               <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}</Text>
             ) : (
               <TranscriptSkeleton />
@@ -2634,7 +2669,10 @@ const ConversationItem = memo(function ConversationItem({
   onQuoteReply,
   marks,
   signIn,
+  signInSubagent,
 }: {
+  /** The sign-in of a subagent's CLI, where the phone can offer it; only a row of tools is handed it. */
+  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | undefined;
   /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
   signIn?: PhoneChatSignIn;
   /** The passages quotes mark in this reply; only an agent's reply is handed them. */
@@ -2746,6 +2784,13 @@ const ConversationItem = memo(function ConversationItem({
     if (!starts.length) return <ToolGroup tools={row.tools} source={source} />;
     const rest = row.tools.filter((tool) => !isSubagentStart(tool));
     const chatCli = cli;
+    const signIns = subagentsToSignIn(
+      starts.map((tool) => subagentStartFacts(tool, chatCli).subagentId),
+      subagents ?? [],
+    ).flatMap((subagent) => {
+      const offered = signInSubagent?.(subagent);
+      return offered ? [{ key: subagent.providerId, offered }] : [];
+    });
     return (
       <View>
         {starts.map((tool) => {
@@ -2762,6 +2807,9 @@ const ConversationItem = memo(function ConversationItem({
             />
           );
         })}
+        {signIns.map(({ key, offered }) => (
+          <ChatSignIn key={key} signIn={offered} />
+        ))}
         {rest.length ? <ToolGroup tools={rest} source={source} /> : null}
       </View>
     );
