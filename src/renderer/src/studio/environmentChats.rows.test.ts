@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { WindowActivity, WindowActivityState } from '../utils/windowActivity'
 import { createEnvironmentChatSource, followEnvironmentChats, type EnvironmentChatSource } from './environmentChats'
-import { FOCUS_REREAD_GAP_MS, REREAD_MS } from './environmentChatsFreshness'
+import { FOCUS_REREAD_GAP_MS, REREAD_MS, UNANSWERED_QUIET_MS } from './environmentChatsFreshness'
 import { fakePairedStudios } from './environmentStudio.double'
 import { holdEnvironmentStudio, pairedTarget } from './environmentStudio'
 
@@ -235,7 +235,7 @@ test('chats that did not answer are listed again as soon as the environment answ
   try {
     await settle(0)
     down = true
-    await settle(REREAD_MS)
+    await settle(REREAD_MS + UNANSWERED_QUIET_MS)
     assert.equal(mounted.rows().listFailure?.kind, 'unavailable')
     const lists = mounted.calls().list
 
@@ -251,7 +251,34 @@ test('chats that did not answer are listed again as soon as the environment answ
   }
 })
 
-test('a read that hangs says the environment is not answering, and its rows stay', async () => {
+test('a machine too busy to answer for a moment is asked again within seconds, and its rows never say so', async () => {
+  let busy = false
+  const mounted = mount({
+    list: () => (busy ? new Promise(() => undefined) : { conversations: [chat] }),
+  })
+  const said: unknown[] = []
+  mounted.source.subscribe(() => said.push(mounted.rows().listFailure ?? null))
+  try {
+    await settle(0)
+    busy = true
+    mounted.source.refresh()
+    await settle(40_000)
+    const asked = mounted.calls().list
+    assert.ok(asked >= 3, 'asked again while it does not answer')
+    busy = false
+    await settle(30_000)
+    assert.equal(mounted.rows().listedAt! > Date.now() - 30_000, true, 'and read as soon as it answers')
+    // Nothing is left waiting to be said.
+    const settled = mounted.calls().list
+    await settle(REREAD_MS - 60_000)
+    assert.equal(mounted.calls().list, settled, 'answered, it goes back to the slow clock')
+    assert.deepEqual([...new Set(said)], [null], 'the rows never said it was offline')
+  } finally {
+    mounted.source.close()
+  }
+})
+
+test('a read that hangs is not said at first, then says the environment is not answering, and its rows stay', async () => {
   let hang = false
   const mounted = mount({
     list: () => (hang ? new Promise(() => undefined) : { conversations: [chat] }),
@@ -260,15 +287,14 @@ test('a read that hangs says the environment is not answering, and its rows stay
     await settle(0)
     hang = true
     mounted.source.refresh()
-    await settle(14_000)
+    await settle(UNANSWERED_QUIET_MS)
     assert.equal(mounted.rows().listFailure, null, 'not yet')
-    await settle(2_000)
-    assert.equal(mounted.rows().listFailure?.kind, 'unavailable', 'given up on, it says why')
+    await settle(20_000)
+    assert.equal(mounted.rows().listFailure?.kind, 'unavailable', 'unanswered for that long, it says why')
     assert.equal(mounted.rows().conversations?.length, 1, 'and keeps the rows it had')
     hang = false
-    mounted.source.refresh()
-    await settle(0)
-    assert.equal(mounted.rows().listFailure, null, 'a later read is not held behind it')
+    await settle(80_000)
+    assert.equal(mounted.rows().listFailure, null, 'and it is read again by itself, not on the slow clock')
   } finally {
     mounted.source.close()
   }

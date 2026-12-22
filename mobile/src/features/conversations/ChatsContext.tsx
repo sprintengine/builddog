@@ -29,7 +29,11 @@ import {
   chatRowTitle,
   CHAT_LIST_READ_TIMEOUT_MS,
   chatListFailureKind,
+  CHAT_LIST_RETRY_MS,
+  chatListFailingQuietly,
   chatListPollDue,
+  chatListReadHistoryAfter,
+  type ChatListReadHistory,
   chatListWithin,
   chatWorkspaceKey,
   lastKnownChatRow,
@@ -391,7 +395,9 @@ export function ChatsProvider({
   // When each desktop's chats were last listed here, for how old a kept list is.
   const listedAt = useRef(new Map<string, number>());
   // When each desktop was last asked, and how many reads of it in a row failed: a poll's backoff.
-  const readHistory = useRef(new Map<string, { askedAt: number; failures: number }>());
+  const readHistory = useRef(new Map<string, ChatListReadHistory>());
+  // Counts the reads that left a desktop's chats standing though it did not answer: each asks it again soon.
+  const [quietReads, setQuietReads] = useState(0);
   // The rows as last drawn, for how many a failed desktop keeps.
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
@@ -530,7 +536,9 @@ export function ChatsProvider({
         if (rewind) noteRewind(key, rewind);
       }
     }
-    // A desktop that did not answer lists nothing until it answers again: the
+    // A desktop that did not answer keeps its chats as they are while it is
+    // asked again (`chatListFailingQuietly`): it is usually only busy. One
+    // that still does not answer then lists nothing until it does: the
     // list is the chats of the machines that are up, with no line about the
     // others (owner ruling 2026-12-21). One that refused this phone keeps the
     // chats it last listed, drawn as claiming no live work
@@ -539,11 +547,22 @@ export function ChatsProvider({
     for (const answer of answers) {
       if (!answer.failed) listedAt.current.set(answer.session.deviceId, readAt);
       const before = readHistory.current.get(answer.session.deviceId);
-      readHistory.current.set(answer.session.deviceId, {
-        askedAt: startedAt,
-        failures: answer.failed ? (before?.failures ?? 0) + 1 : 0,
-      });
+      readHistory.current.set(
+        answer.session.deviceId,
+        chatListReadHistoryAfter(before, { askedAt: startedAt, failed: answer.failed }),
+      );
     }
+    const quietly = new Set(
+      answers
+        .filter(
+          ({ session, failure }) =>
+            failure === "not-answering" &&
+            listedAt.current.has(session.deviceId) &&
+            chatListFailingQuietly(readHistory.current.get(session.deviceId), startedAt),
+        )
+        .map(({ session }) => session.deviceId),
+    );
+    if (quietly.size > 0) setQuietReads((count) => count + 1);
     // A desktop this phone knows has revoked it is not asked at all; its
     // chats are kept as last listed, and the list says it refused this phone.
     const revoked = sessions.filter((session) => session.status === "revoked");
@@ -559,7 +578,7 @@ export function ChatsProvider({
         previous,
         [
           ...chatClients.flatMap(({ session }) => {
-            if (!askedIds.has(session.deviceId))
+            if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId))
               return previous.filter((row) => chatListIdOf(row.deviceId) === session.deviceId);
             const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
             // A machine that did not answer lists nothing, whatever it said:
@@ -658,6 +677,12 @@ export function ChatsProvider({
     if (joined && joined.clients === chatClients) return joined.reading;
     return start("recent", true);
   }, [chatClients, start]);
+  // A desktop whose chats were left standing though it did not answer is asked again soon.
+  useEffect(() => {
+    if (quietReads === 0) return;
+    const timer = setTimeout(() => void poll(), CHAT_LIST_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [quietReads, poll]);
   // A read that is out may have set out before the change was said, so it is
   // waited for, and the desktops due a read are asked once more after it.
   const pollAfterChange = useCallback(async () => {
