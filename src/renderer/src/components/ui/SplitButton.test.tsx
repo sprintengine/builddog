@@ -58,17 +58,17 @@ test('SplitButton', async () => {
     }
   }
 
-  run('the default group is tier 2: flat on the strong hairline; quiet drops the border', () => {
+  run('the default group is tier 2: raised on a hairline; quiet drops the border', () => {
     const quiet = (group({ quiet: true }).getAttribute('class') ?? '').split(/\s+/)
     const bordered = (group({}).getAttribute('class') ?? '').split(/\s+/)
 
     assert.ok(bordered.includes('border'), 'the default group is the bordered one')
     assert.ok(
-      bordered.includes('border-[color:var(--border-strong)]'),
-      'on the outline button’s border.strong hairline (owner ruling 2026-10-04)',
+      bordered.includes('border-[color:var(--border-default)]'),
+      'on the outline button’s hairline (owner ruling 2026-12-22)',
     )
-    assert.ok(bordered.includes('bg-transparent'), 'over a transparent ground')
-    assert.ok(!bordered.some((c) => c.startsWith('control-') || c.includes('shadow')), 'and no depth at all')
+    assert.ok(bordered.includes('bg-[color:var(--composer-surface)]'), 'over the raised fill')
+    assert.ok(bordered.includes('control-lift'), 'with the small drop')
 
     assert.ok(!quiet.includes('border'), 'quiet has no outer border')
     assert.ok(!quiet.some((c) => c.startsWith('control-') || c.includes('shadow')), 'and no depth either')

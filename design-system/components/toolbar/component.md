@@ -16,10 +16,8 @@ groups the items inside it.
 
 ## The ruling this entry carries
 
-`principles.md` caps **controls above the first content row of a panel at
-five**, and this band has nine. That is not an exception this component grants
-itself; it is an amendment to the ceiling, dated 2026-09-09 and recorded beside
-the ceiling itself, and it is worth reading before adding a tenth item.
+This band has nine controls, because each of them acts on the list beneath it.
+Think about an overflow menu before adding a tenth.
 
 **The ceiling counts pane chrome, not a region's own header.** It exists
 because chrome stacked above a region pushes the content down and makes a

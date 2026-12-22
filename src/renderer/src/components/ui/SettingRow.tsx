@@ -73,11 +73,11 @@ export function SettingCard({
         // `overflow-hidden`: the rows are square-cornered and full-bleed, and
         // the card's radius is what clips the first and last of them. A
         // rounded row inset in a padded card is a card in a card.
-        'overflow-hidden rounded-lg border border-[color:var(--border-subtle)]',
+        'control-lift overflow-hidden rounded-lg border border-[color:var(--border-default)]',
         'bg-[color:var(--bg-surface-raised)]',
         // The divider goes BETWEEN rows and never around them, so the card's
         // own border is never doubled and a one-row card carries no rule.
-        '[&>*+*]:border-t [&>*+*]:border-[color:var(--border-subtle)]',
+        '[&>*+*]:border-t [&>*+*]:border-dashed [&>*+*]:border-[color:var(--border-subtle)]',
         // Two columns: the first ROW is two cells, so the second cell drops the
         // top rule the one-column form gave it, and every ODD cell draws a
         // right rule where the columns meet. On the left cell, not the right:

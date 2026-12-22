@@ -172,7 +172,7 @@ export function CheckboxBox({
         disabled ? 'opacity-45' : '',
         marked
           ? 'border-[color:var(--accent-primary)] bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]'
-          : 'border-[color:var(--border-default)] bg-[color:var(--bg-app)]',
+          : 'control-lift border-[color:var(--border-strong)] bg-[color:var(--composer-surface)]',
       ].join(' ')}
     >
       {indeterminate ? (
@@ -208,7 +208,7 @@ export function RadioMark({ checked, disabled = false }: { checked: boolean; dis
         disabled ? 'opacity-45' : '',
         checked
           ? 'border-[color:var(--accent-primary)] bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]'
-          : 'border-[color:var(--border-default)] bg-[color:var(--bg-app)]',
+          : 'control-lift border-[color:var(--border-strong)] bg-[color:var(--composer-surface)]',
       ].join(' ')}
     >
       {checked ? (

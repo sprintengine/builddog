@@ -203,7 +203,6 @@ export function CommitStyleRows(): JSX.Element {
             onBlur={commitGuide}
             placeholder={appCopy.settings.textGenerationSettingsSection.eGPastTenseSubject}
             size="md"
-            variant="well"
             rows={4}
           />
         </SettingsRow>

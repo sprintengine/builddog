@@ -39,14 +39,9 @@ at one pitch or the list reads as noise.
 | Scope | `.ds-check-row-scope` | `--described`, optional — the mono name of what the row grants, `font.size.micro` on `text.subtle`, beside the title |
 | Supporting | `.ds-check-row-supporting` | `--described` only — ONE line, `font.size.meta` on `text.muted` |
 
-**Five elements at rest, under a recorded amendment.** `principles.md` caps a
-repeated row at four, and this row spends five. The amendment is dated
-2026-09-09 and lives beside the ceiling itself, not here: the ceiling counts
-what a row *says*, and the fifth element here is a **control**, which answers in
-16px a question the row would otherwise need a whole second surface for. Its two
-conditions bind this row — the things it is *read* for still cap at four (glyph,
-name, directory, trailing mark), and it reveals nothing on hover, because the
-ceiling and the two-trailing-actions allowance are not additive.
+**Five elements at rest.** Four are read (glyph, name, directory, trailing mark)
+and the fifth is a **control**, which answers in 16px a question the row would
+otherwise need a whole second surface for. The row reveals nothing on hover.
 
 So nothing else goes in: no second glyph, no chip, no revealed action. The
 list's toolbar and the row's context menu are where actions live.
@@ -145,8 +140,7 @@ Two things it does NOT get, which is what keeps it a variant rather than a card:
 - **One supporting line, never two.** A second line is a card, and the system
   has `task-card` for that.
 - **No trailing slot, no glyph slot, no tree.** The described row's elements are
-  box, title, scope, supporting — four, which is the repeated-row ceiling
-  `principles.md` sets, with the box as the amendment's fifth *control*. The
+  box, title, scope, supporting. The
   base row's glyph and trailing slots are unavailable here rather than merely
   unused: filling them would put six things on a row that already wraps.
 

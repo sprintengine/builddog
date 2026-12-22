@@ -16,10 +16,11 @@
   --ref-color-paper-500: #808080;
   --ref-color-paper-600: #646464;
   --ref-color-white: #ffffff;
-  --ref-color-mist-100: #eaeef2;
-  --ref-color-mist-150: #f0f0f4;
-  --ref-color-mist-200: #e0e4e8;
-  --ref-color-mist-250: #d8dce0;
+  --ref-color-mist-50: #fafafb;
+  --ref-color-mist-100: #f0f0f4;
+  --ref-color-mist-150: #f4f4f8;
+  --ref-color-mist-200: #ececf0;
+  --ref-color-mist-250: #e4e8ec;
   --ref-color-slate-900: #1c2024;
   --ref-color-slate-700: #343c44;
   --ref-color-slate-500: #646c78;
@@ -40,8 +41,8 @@
   --ref-color-violet-300: #b49af0;
   --ref-color-violet-600: #6e3fd1;
   --ref-color-gray-500: #6b7280;
-  --ref-color-mist-225: #e4e8ec;
-  --ref-color-slate-450: #6e7682;
+  --ref-color-mist-225: #f0f0f4;
+  --ref-color-slate-450: #68707c;
   --ref-color-blue-600: #2b6cd4;
   --ref-color-blue-400: #5ea0f2;
   --ref-color-orange-700: #c2410c;
@@ -58,7 +59,7 @@
   --sem-syntax-function: var(--sem-color-mark-blue);
   --sem-syntax-type: var(--sem-color-mark-cyan);
   --sem-color-bg-app: var(--ref-color-mist-100);
-  --sem-color-bg-surface: var(--ref-color-white);
+  --sem-color-bg-surface: var(--ref-color-mist-50);
   --sem-color-bg-surface-raised: var(--ref-color-white);
   --sem-color-bg-unread: rgba(32, 36, 40, 0.04);
   --sem-color-bg-well: rgba(32, 36, 40, 0.05);
@@ -141,6 +142,8 @@
   --sem-shadow-modal: 0 2px 6px rgba(16, 20, 24, 0.08), 0 16px 48px -12px rgba(16, 20, 24, 0.18);
   --sem-shadow-toast: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 20px 50px -6px rgba(16, 20, 24, 0.28);
   --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --sem-shadow-control-primary: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(16, 20, 24, 0.18);
+  --sem-shadow-control-lift: 0 1px 2px rgba(16, 20, 24, 0.08);
   --sem-shadow-control-thumb: 0 1px 2px rgba(16, 20, 24, 0.1);
   --sem-font-family-ui: Inter, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --sem-font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
@@ -168,8 +171,8 @@
   --sem-icon-size-md: 18px;
   --sem-icon-size-lg: 22px;
   --sem-radius-chip: 4px;
-  --sem-radius-control: 6px;
-  --sem-radius-overlay: 8px;
+  --sem-radius-control: 8px;
+  --sem-radius-overlay: 12px;
   --sem-radius-shell: 12px;
   --sem-radius-shell-lg: 12px;
   --sem-radius-composer: 16px;
@@ -196,8 +199,8 @@
   --sem-space-inline-pill-inline: 0.3em;
   --sem-space-inline-pill-block: 0.05em;
   --sem-size-control-xs: 26px;
-  --sem-size-control-sm: 30px;
-  --sem-size-control-md: 34px;
+  --sem-size-control-sm: 32px;
+  --sem-size-control-md: 32px;
   --sem-size-control-lg: 40px;
   --sem-size-chat-pill: 28px;
   --sem-size-hit-target-min: 24px;
@@ -294,6 +297,8 @@
   --sem-shadow-modal: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 48px -16px rgba(0, 0, 0, 0.72);
   --sem-shadow-toast: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.6);
   --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --sem-shadow-control-primary: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --sem-shadow-control-lift: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4);
   --sem-shadow-control-thumb: 0 1px 2px rgba(0, 0, 0, 0.4);
   --sem-opacity-dimmed: 0.38;
   --sem-glass-blur: 16px;

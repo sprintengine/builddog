@@ -62,7 +62,7 @@ const SIZE: Record<TriggerSize, string> = {
 // stylesheet order rather than by what the caller wrote.
 const RESTING: Record<TriggerVariant, string> = {
   field:
-    'border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] ' +
+    'control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] ' +
     'text-[color:var(--text-default)] ' +
     'hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)] ' +
     'disabled:hover:border-[color:var(--border-default)] disabled:hover:text-[color:var(--text-default)]',

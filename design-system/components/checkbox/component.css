@@ -59,9 +59,10 @@
   height: var(--sem-icon-size-sm);
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--sem-color-border-default);
+  border: 1px solid var(--sem-color-border-strong);
   border-radius: var(--sem-radius-chip);
-  background: var(--sem-color-bg-app);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-on-accent);
   transition: background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
     border-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);
@@ -158,9 +159,10 @@
   height: var(--sem-icon-size-sm);
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--sem-color-border-default);
+  border: 1px solid var(--sem-color-border-strong);
   border-radius: var(--sem-radius-pill);
-  background: var(--sem-color-bg-app);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-on-accent);
   transition: background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
     border-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);

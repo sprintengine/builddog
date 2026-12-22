@@ -45,13 +45,13 @@ test('a button with no variant is the outline; solid is the neutral fill, the pr
   )
   const classOf = (label: string) =>
     [...drawn!.host.querySelectorAll('button')].find((each) => each.textContent === label)!.className
-  expect(classOf('plain')).toContain('border-[color:var(--border-strong)]')
-  expect(classOf('plain')).toContain('bg-transparent')
+  expect(classOf('plain')).toContain('bg-[color:var(--composer-surface)]')
+  expect(classOf('plain')).toContain('control-lift')
   expect(classOf('solid')).not.toContain('accent-primary')
   expect(classOf('solid')).not.toContain('bg-transparent')
   expect(classOf('primary')).toContain('bg-[color:var(--accent-primary)]')
   expect(classOf('danger')).toContain('bg-[color:var(--tone-error)]')
-  expect(classOf('ghost')).not.toContain('border-[color:var(--border-strong)]')
+  expect(classOf('ghost')).not.toContain('bg-[color:var(--composer-surface)]')
 })
 
 test('an icon button honours its variant, and stays borderless without one', () => {
@@ -63,8 +63,8 @@ test('an icon button honours its variant, and stays borderless without one', () 
     ]),
   )
   const classOf = (label: string) => drawn!.host.querySelector(`button[aria-label="${label}"]`)!.className
-  expect(classOf('Plain')).not.toContain('border-[color:var(--border-strong)]')
-  expect(classOf('Outlined')).toContain('border-[color:var(--border-strong)]')
+  expect(classOf('Plain')).not.toContain('bg-[color:var(--composer-surface)]')
+  expect(classOf('Outlined')).toContain('bg-[color:var(--composer-surface)]')
   expect(classOf('Outlined')).toContain('aspect-square')
   expect(classOf('Primary')).toContain('bg-[color:var(--accent-primary)]')
   click(drawn.host.querySelector('button[aria-label="Outlined"]')!)

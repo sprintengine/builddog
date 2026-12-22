@@ -26,19 +26,9 @@ import { FOCUS_RING_CLASS } from './tokens'
 export type InputSize = 'none' | 'xs' | 'sm' | 'content' | 'md'
 
 /**
- * The two grounds a field is drawn on, and there is no third.
- *
- * `default` is the field material — `--bg-field`, which is `--bg-surface-raised`
- * on an opaque window and translucent under glass, so a field sitting in the
- * chrome is made of the same stuff as the bar around it. A field READS as
- * raised: it is the thing you put something into.
- *
- * `well` is the recessed step for a control inside a settings row, where the
- * body is already `--bg-surface` and a raised field would have nothing to lift
- * away from. Its ground is `--bg-field-well`, which is `--bg-app` except in a
- * theme whose ground is another colour from its cards (assets/index.css). This
- * is the recipe that used to live twice, under one name, in two settings
- * modules with two different grounds.
+ * `default` is the field material: `--bg-field` with a hairline and a small
+ * shadow, the same as a `Select` trigger. It is used in a form, in a settings
+ * card and in the chrome, where it turns translucent under glass.
  */
 /**
  * `quiet` — transparent ground, a `border.subtle` hairline, and NO hover lift.
@@ -75,7 +65,7 @@ export type InputSize = 'none' | 'xs' | 'sm' | 'content' | 'md'
  * own element for the reason documented on it — but a caller who only wants the
  * chrome should take the variant, so the primitive is what draws it.
  */
-export type InputVariant = 'default' | 'well' | 'quiet' | 'seamless' | 'composer' | 'inline'
+export type InputVariant = 'default' | 'quiet' | 'seamless' | 'composer' | 'inline'
 
 /**
  * `xs` (26px) exists now, and the comment this replaces said it could not: "26px
@@ -123,8 +113,8 @@ const CHROME = [
 ].join(' ')
 
 // The BOXED chrome: the shape, the edge, the ink, the hover lift, the validity
-// edge and the one focus indicator. Three of the five variants take it; the two
-// that do not are the ones whose box belongs to something else.
+// edge and the one focus indicator. Two of the five variants take it; the
+// others have a box that belongs to something else.
 //
 // Focus is the ring and only the ring — a focus-scoped border recolour is the
 // second idiom `scripts/lint-design-system-conformance.mjs` rejects outright.
@@ -168,8 +158,7 @@ export const INLINE_TITLE_EDIT_CLASS =
 
 /** The five grounds-and-edges, one entry per variant. See `InputVariant`. */
 const VARIANT: Record<InputVariant, string> = {
-  default: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field)]`,
-  well: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field-well)]`,
+  default: `${BOXED} control-lift border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field)]`,
   // No hover lift: a second edge moving inside an already-bordered surface reads
   // as the surface itself changing.
   quiet: `${BOXED} border-[color:var(--border-subtle)] hover:border-[color:var(--border-subtle)] bg-transparent`,

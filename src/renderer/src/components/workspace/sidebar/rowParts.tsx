@@ -145,7 +145,7 @@ export function AttentionPulse({
     <span
       key={token}
       aria-hidden="true"
-      className={`attention-row-pulse ${tone === 'good' ? 'attention-row-pulse-good' : ''} pointer-events-none absolute inset-0 rounded-md`}
+      className={`attention-row-pulse ${tone === 'good' ? 'attention-row-pulse-good' : ''} pointer-events-none absolute inset-0 rounded-sm`}
     />
   )
 }

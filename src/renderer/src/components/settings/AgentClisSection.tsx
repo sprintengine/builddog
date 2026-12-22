@@ -665,7 +665,6 @@ export function AgentClisSection({
                         }}
                         placeholder={plugin.binary}
                         size="md"
-                        variant="well"
                         fullWidth={false}
                         className={ROW_FIELD}
                       />
@@ -765,7 +764,6 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
               value="••••••••••••"
               aria-label={appCopy.settings.agentClisSection.aPIKeyIsSaved(displayName)}
               size="md"
-              variant="well"
               fullWidth={false}
               className="min-w-0 flex-1 tracking-[0.3em] text-[color:var(--text-muted)]"
             />
@@ -797,7 +795,6 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
               autoComplete="off"
               disabled={busy}
               size="md"
-              variant="well"
               fullWidth={false}
               className={`min-w-0 flex-1 ${MONO_FIELD}`}
             />

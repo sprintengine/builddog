@@ -125,8 +125,8 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
     resolved: 'light',
     scheme: 'light',
     swatches: {
-      bgApp: '#eaeef2',
-      bgSurface: '#ffffff',
+      bgApp: '#f0f0f4',
+      bgSurface: '#fafafb',
       bgSurfaceRaised: '#ffffff',
       accent: '#2f6a4a',
       textStrong: '#1c2024',
