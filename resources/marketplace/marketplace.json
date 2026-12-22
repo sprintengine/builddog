@@ -116,7 +116,7 @@
         "name": "BuildDog Labs",
         "verified": true
       },
-      "summary": "Cursor's terminal coding agent (cursor-agent).",
+      "summary": "Cursor's terminal coding agent (cursor-agent), now part of Grok Build.",
       "category": "Agent CLI",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJ1aWxkRG9nIG1hcmtldHBsYWNlIHNlZWQgaWNvbiI+CiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIyMiIgZmlsbD0iIzEwMTgyMCIvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIxLjg5NjEgMTYpIHNjYWxlKDAuMTgwNCkiIGZpbGw9IiNlNmU5ZWUiPgogICAgPHBhdGggZD0iTTQ1Ny40MywxMjUuOTRMMjQ0LjQyLDIuOTZjLTYuODQtMy45NS0xNS4yOC0zLjk1LTIyLjEyLDBMOS4zLDEyNS45NGMtNS43NSwzLjMyLTkuMyw5LjQ2LTkuMywxNi4xMXYyNDcuOTljMCw2LjY1LDMuNTUsMTIuNzksOS4zLDE2LjExbDIxMy4wMSwxMjIuOThjNi44NCwzLjk1LDE1LjI4LDMuOTUsMjIuMTIsMGwyMTMuMDEtMTIyLjk4YzUuNzUtMy4zMiw5LjMtOS40Niw5LjMtMTYuMTF2LTI0Ny45OWMwLTYuNjUtMy41NS0xMi43OS05LjMtMTYuMTFoLS4wMVpNNDQ0LjA1LDE1MS45OWwtMjA1LjYzLDM1Ni4xNmMtMS4zOSwyLjQtNS4wNiwxLjQyLTUuMDYtMS4zNnYtMjMzLjIxYzAtNC42Ni0yLjQ5LTguOTctNi41My0xMS4zMUwyNC44NywxNDUuNjdjLTIuNC0xLjM5LTEuNDItNS4wNiwxLjM2LTUuMDZoNDExLjI2YzUuODQsMCw5LjQ5LDYuMzMsNi41NywxMS4zOWgtLjAxWiIvPgogIDwvZz4KPC9zdmc+Cg==",
       "latest": 1,

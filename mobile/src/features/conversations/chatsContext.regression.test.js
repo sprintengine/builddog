@@ -12,6 +12,7 @@ const { test } = require("node:test");
 const compiled = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features/conversations/ChatsContext.js");
 const localRequire = createRequire(compiled);
 const { createDeviceNotesStore } = localRequire("../../storage/sessionStore.js");
+const { CHAT_LIST_QUIET_MS, CHAT_LIST_RETRY_MS } = localRequire("./conversationListLogic.js");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const drain = async () => {
   for (let i = 0; i < 50; i++) await tick();
@@ -115,11 +116,38 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
     },
   };
   const module = { exports: {} };
+  // The provider's clock, which a case moves on, and the timers it has set.
+  let skew = 0;
+  const timers = new Map();
+  let timerId = 0;
+  class SkewedDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [Date.now() + skew]));
+    }
+    static now() {
+      return Date.now() + skew;
+    }
+  }
+  const later = (ms) => {
+    skew += ms;
+  };
+  const fireTimers = () => {
+    const due = [...timers.values()];
+    timers.clear();
+    for (const run of due) run();
+    return due.length;
+  };
   vm.runInNewContext(
     fs.readFileSync(compiled, "utf8"),
     {
       exports: module.exports,
       module,
+      Date: SkewedDate,
+      setTimeout: (run) => {
+        timers.set(++timerId, run);
+        return timerId;
+      },
+      clearTimeout: (id) => timers.delete(id),
       require(name) {
         if (name === "react") return react;
         if (name === "react/jsx-runtime")
@@ -209,7 +237,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
     while (effects.length) effects.shift()();
     return provided;
   };
-  return { render, reads, storage, desk, toasts, watches, sessionData, machineLifecycleCalls, value: () => provided };
+  return { later, fireTimers, render, reads, storage, desk, toasts, watches, sessionData, machineLifecycleCalls, value: () => provided };
 }
 
 /**
@@ -535,6 +563,22 @@ test("a settle the desktop took says so with Undo, which un-settles the chat and
   assert.equal(h.value().chats.length, 1, "the desktop lists it again and nothing here hides it");
 });
 
+test("a chat settled or snoozed on a desktop that then leaves a read unanswered stays as the person left it", async () => {
+  for (const act of ["settle", "snooze"]) {
+    const { h } = await lifecycleHarness();
+    const [row] = h.value().chats;
+    const until = Date.now() + 60 * MIN;
+    h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+    assert.equal(await (act === "settle" ? h.value().settleChat(row) : h.value().snoozeChat(row, until)), true);
+    await settle(h);
+    h.later(CHAT_LIST_RETRY_MS);
+    h.fireTimers();
+    await settle(h);
+    if (act === "settle") assert.equal(h.value().chats.length, 0, "the settled chat does not come back");
+    else assert.equal(h.value().chats[0].thread.snoozedUntil, until, "the snoozed chat stays on the shelf");
+  }
+});
+
 test("a snooze moves the row to the shelf at once, and Undo wakes it; a refusal puts it back and says why", async () => {
   const { h, lifecycle } = await lifecycleHarness();
   const [row] = h.value().chats;
@@ -588,6 +632,9 @@ test("a desktop that does not answer drops out of the list without a word; one t
   h.desk.fail.two = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
   await h.value().refresh();
   await settle(h);
+  h.later(CHAT_LIST_QUIET_MS);
+  await h.value().refresh();
+  await settle(h);
   assert.deepEqual(
     JSON.parse(JSON.stringify(h.value().chats.map((row) => row.deviceId))),
     ["one"],
@@ -609,6 +656,31 @@ test("a desktop that does not answer drops out of the list without a word; one t
   assert.equal(h.value().stale.length, 0);
   assert.equal(h.value().chats.length, 2);
   assert.equal(h.value().chats[0].thread.phase, "running");
+});
+
+test("a desktop too busy to answer for a moment is asked again by itself, and its chats never leave the list", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "busy", phase: "running", title: "busy" }] });
+  h.render({ sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(h.fireTimers(), 0, "a desktop that answers is not asked again");
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  await h.value().refresh();
+  await settle(h);
+  for (let asked = 0; asked < 3; asked++) {
+    assert.equal(h.value().chats.length, 1);
+    assert.equal(h.value().chats[0].thread.phase, "running", "its chats stay as they were");
+    const before = h.reads.list;
+    h.later(CHAT_LIST_RETRY_MS);
+    assert.equal(h.fireTimers(), 1);
+    await settle(h);
+    assert.equal(h.reads.list, before + 1, "it is asked again soon");
+  }
+  h.desk.fail = {};
+  h.later(CHAT_LIST_RETRY_MS);
+  h.fireTimers();
+  await settle(h);
+  assert.equal(h.value().chats.length, 1);
+  assert.equal(h.fireTimers(), 0, "answered, it is left alone");
 });
 
 test("a desktop's container chats are listed from its own list, and kept when only that read fails", async () => {
@@ -645,6 +717,9 @@ test("a desktop's container chats are listed from its own list, and kept when on
 
   // The whole desktop stops answering: every chat it listed, its container's too, leaves the list.
   h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  await h.value().refresh();
+  await settle(h);
+  h.later(CHAT_LIST_QUIET_MS);
   await h.value().refresh();
   await settle(h);
   assert.equal(h.value().chats.length, 0);
@@ -693,6 +768,10 @@ test("a poll backs off a failing desktop on its own, and keeps asking the one th
   h.desk.fail.two = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
   await h.value().refresh();
   await settle(h);
+  h.later(CHAT_LIST_QUIET_MS);
+  await h.value().refresh();
+  await settle(h);
+  h.later(CHAT_LIST_RETRY_MS);
   const before = h.reads.list;
   await h.value().poll();
   await settle(h);
@@ -822,6 +901,12 @@ test("a desktop's machines' chats are listed from each machine under its own id,
     h.desk.fail["one+env-ubuntu"] = Object.assign(new Error("No."), { code });
     await h.value().refresh();
     await settle(h);
+    if (code === "unavailable") {
+      assert.equal(ids().length, 3, "it keeps its chats while it is asked again");
+      h.later(CHAT_LIST_QUIET_MS);
+      await h.value().refresh();
+      await settle(h);
+    }
     assert.deepEqual(ids(), [
       ["one", "own"],
       ["one#m:env-box", "box-chat"],

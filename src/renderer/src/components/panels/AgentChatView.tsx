@@ -85,8 +85,14 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../..
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
-import { agentModelsEngineOption, lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
 import {
+  agentEffortsEngineOption,
+  agentModelsEngineOption,
+  lockedChatEngineOption,
+  isModelDerivedChatName,
+} from './agentChat/chatEngine'
+import {
+  isConversationReasoningEffortId,
   parseConversationWireModelOptions,
   type ConversationWireModelOption,
 } from '../../../../../packages/conversation-protocol/src/public'
@@ -1349,9 +1355,15 @@ function ConversationChatBodyAt({
     through: number
     found: { id: string; modelId: string } | null
     preset: { id: string; sessionId: string; permissionPreset: CliPermissionPreset; permissionMode?: string } | null
-    // The agent's own model list, as the session last reported it (a respawn
-    // or the agent's own update), for the picker.
-    models: { id: string; sessionId: string; models: ConversationWireModelOption[] } | null
+    // The agent's own models, and the thinking levels of the one it is on, as
+    // the session last reported them (a respawn, a new model or the agent's own
+    // update), for the picker.
+    models: {
+      id: string
+      sessionId: string
+      models: ConversationWireModelOption[]
+      reasoningEfforts?: string[] | null
+    } | null
   }
   const modelScanRef = useRef<LiveSessionScan>({ replay: -1, through: 0, found: null, preset: null, models: null })
   const liveSessionScan = useMemo(() => {
@@ -1383,10 +1395,21 @@ function ConversationChatBodyAt({
       if (!preset && permissionPreset)
         preset = { id: event.id, sessionId: event.sessionId, permissionPreset, permissionMode }
       // From another process: each row is held to the wire's bounds.
-      const reported = parseConversationWireModelOptions(
-        (event.payload?.capabilities as { models?: unknown } | undefined)?.models,
-      )
-      if (!models && reported) models = { id: event.id, sessionId: event.sessionId, models: reported }
+      const said = event.payload?.capabilities as { models?: unknown; reasoningEfforts?: unknown } | undefined
+      const reported = parseConversationWireModelOptions(said?.models)
+      if (!models && reported)
+        models = {
+          id: event.id,
+          sessionId: event.sessionId,
+          models: reported,
+          ...(said && 'reasoningEfforts' in said
+            ? {
+                reasoningEfforts: Array.isArray(said.reasoningEfforts)
+                  ? said.reasoningEfforts.filter(isConversationReasoningEffortId)
+                  : null,
+              }
+            : {}),
+        }
     }
     modelScanRef.current = {
       ...modelScanRef.current,
@@ -1406,7 +1429,16 @@ function ConversationChatBodyAt({
     appliedModelsEventRef.current = liveModelsEvent.id
     setSession((current) =>
       current && current.sessionId === liveModelsEvent.sessionId && current.capabilities
-        ? { ...current, capabilities: { ...current.capabilities, models: liveModelsEvent.models } }
+        ? {
+            ...current,
+            capabilities: {
+              ...current.capabilities,
+              models: liveModelsEvent.models,
+              ...(liveModelsEvent.reasoningEfforts !== undefined
+                ? { reasoningEfforts: liveModelsEvent.reasoningEfforts }
+                : {}),
+            },
+          }
         : current,
     )
   }, [liveModelsEvent])
@@ -3360,17 +3392,21 @@ function ConversationChatBodyAt({
   const chatModel = conversation.modelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : conversation.modelId
   // An agent that names its own models (an ACP agent) offers those instead
   // of its CLI's catalog; a chat on another machine brings that machine's list.
+  // Its thinking levels are the session's to say too, since each model has its own.
   const chatCliOption: CliRuntimeOption | null = chatCli
-    ? (hostEngine ??
-      agentModelsEngineOption(
-        cliCatalogOptions.find((option) => option.value === chatCli) ?? {
-          value: chatCli,
-          label: providerEntry?.displayName ?? chatCli,
-        },
-        capabilities?.models,
-        // Once a session has said, its list is the list, even an empty one.
-        session ? undefined : liveModels,
-      ))
+    ? agentEffortsEngineOption(
+        hostEngine ??
+          agentModelsEngineOption(
+            cliCatalogOptions.find((option) => option.value === chatCli) ?? {
+              value: chatCli,
+              label: providerEntry?.displayName ?? chatCli,
+            },
+            capabilities?.models,
+            // Once a session has said, its list is the list, even an empty one.
+            session ? undefined : liveModels,
+          ),
+        capabilities?.reasoningEfforts,
+      )
     : null
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]

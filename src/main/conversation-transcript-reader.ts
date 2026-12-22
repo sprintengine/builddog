@@ -135,6 +135,40 @@ export class ConversationTranscriptReader {
   }
 
   /**
+   * The end of the conversation as it stands, oldest first and as stored:
+   * without the turns that a rewind took out of it, which do not count toward
+   * `bytes` either. With `beforeSeq`, what stands before that message.
+   * `cut` says that more came before.
+   */
+  standing(
+    root: string,
+    path: string,
+    limit: { bytes: number; beforeSeq?: number },
+  ): Promise<{ events: ConversationEvent[]; cut: boolean }> {
+    return this.read(
+      root,
+      path,
+      async (records) => {
+        const newest: ConversationEvent[] = []
+        let hiddenFrom = Number.POSITIVE_INFINITY
+        let bytes = 0
+        for await (const record of records) {
+          // A rewind comes after all it hides, so it is met first.
+          if (record.firstSeq >= hiddenFrom) continue
+          bytes += record.bytes
+          if (bytes > limit.bytes && newest.length > 0) return { events: newest.reverse(), cut: true }
+          newest.push(compact(record))
+          const { type, payload } = record.event
+          if (type === 'session_updated' && typeof payload?.rewoundFromSeq === 'number')
+            hiddenFrom = payload.rewoundFromSeq
+        }
+        return { events: newest.reverse(), cut: false }
+      },
+      limit.beforeSeq,
+    )
+  }
+
+  /**
    * The event a page, a catch-up or the live stream gave out under `seq` and
    * `id`, as stored. Within a merged run of deltas that is the span from the
    * delta `id` names (the run's first, or where a catch-up's cursor fell)

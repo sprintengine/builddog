@@ -669,10 +669,11 @@ export function openReasoningRun(previous: string, delta: string): string {
 /** A `turn_retrying` notice, as the transcript keeps it. */
 export type TurnRetry = {
   attempt: number
-  maxAttempts: number
+  maxAttempts?: number
   retryInMs: number
   error?: string
   status?: number
+  reason?: string
   at: number
 }
 
@@ -1033,14 +1034,16 @@ export function projectConversation(
       case 'turn_retrying': {
         const attempt = readNumber(event.payload, 'attempt')
         const maxAttempts = readNumber(event.payload, 'maxAttempts')
-        if (!turnId || attempt === undefined || maxAttempts === undefined) break
+        if (!turnId || attempt === undefined) break
         const status = readNumber(event.payload, 'status')
         const error = readString(event.payload, 'error')
+        const reason = readString(event.payload, 'reason')
         ensureTurn(turnId).retry = {
           attempt,
-          maxAttempts,
+          ...(maxAttempts !== undefined ? { maxAttempts } : {}),
           retryInMs: readNumber(event.payload, 'retryInMs') ?? 0,
           ...(error ? { error } : {}),
+          ...(reason ? { reason } : {}),
           ...(status !== undefined ? { status } : {}),
           at: event.createdAt,
         }

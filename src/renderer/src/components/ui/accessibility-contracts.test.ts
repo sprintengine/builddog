@@ -601,41 +601,9 @@ test('accessibility-contracts', async () => {
       'a checked Switch pairs its accent track with the shared focus class',
     )
 
-    // The terminal variant. A terminal is the one surface the four
-    // above cannot serve — xterm's focused textarea is a descendant, so
-    // `:focus-visible` on the canvas never matches, and an outline at the panel
-    // edge is clipped by the FlexLayout tab. What makes it a variant rather than a
-    // second treatment is that its rule takes the SAME value: `var(--focus-ring)`,
-    // not a width and a colour of its own. And it is declared in tokens.ts beside
-    // the rest, because a focus class defined privately inside the panel that uses
-    // it is how the parallel idiom this sweep retired came to exist.
-    expectIncludes(
-      tokens,
-      "export const FOCUS_RING_TERMINAL_CLASS = 'terminal-focus-ring'",
-      'the terminal variant is exported from the token module, not spelled inside a panel',
-    )
-    expectMatches(
-      rendererCss,
-      /\.terminal-focus-ring::after \{[^}]*border: var\(--focus-ring\);/,
-      'the terminal ring draws the shared --focus-ring value, never one of its own',
-    )
-    expectMatches(
-      rendererCss,
-      /\.terminal-focus-ring:focus-within::after/,
-      'and lights up on :focus-within, which is what reaches xterm’s own textarea',
-    )
-    {
-      const privateTerminalRing = collectSources(join(root, 'src/renderer/src')).filter((path) => {
-        if (/\.test\.tsx?$/.test(path)) return false
-        if (/ui[\\/]tokens\.ts$/.test(path)) return false
-        return /'terminal-focus-ring'|"terminal-focus-ring"|terminal-focus-ring /.test(readSourceWithCopy(path, 'utf8'))
-      })
-      assert.deepEqual(
-        privateTerminalRing.map((path) => relative(root, path)),
-        [],
-        'every terminal reaches the variant through FOCUS_RING_TERMINAL_CLASS, never by writing the class name',
-      )
-    }
+    // A terminal draws no ring: its own cursor is solid and blinking where you
+    // type, and hollow in every other terminal (owner ruling 2026-12-22).
+    assert.doesNotMatch(rendererCss, /\.terminal-pane[^{]*:focus/, 'a focused terminal draws no ring')
 
     // And nothing hand-rolls a second treatment. This is the app-wide half of the
     // contract: a per-component ring would drift the moment the shared one moves,

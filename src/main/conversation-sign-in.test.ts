@@ -115,7 +115,7 @@ test('a missing Kimi Code CLI is named as Kimi Code', async () => {
 })
 
 test('a CLI chat Studio cannot open a sign-in for has none to run', async () => {
-  const detect = vi.fn(async () => detected('/usr/local/bin/grok'))
-  expect((await resolveConversationSignIn({ providerId: 'grok-agent' }, { detect })).ok).toBe(false)
+  const detect = vi.fn(async () => detected('/usr/local/bin/opencode'))
+  expect((await resolveConversationSignIn({ providerId: 'opencode-agent' }, { detect })).ok).toBe(false)
   expect(detect).not.toHaveBeenCalled()
 })

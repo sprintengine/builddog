@@ -8,9 +8,8 @@ import { useGlobalSurfaceBarSlot } from './surfaceBarSlot'
 import { copy } from '../../../../../shared/copy'
 
 // The shared frame for door-routed full-page surfaces (global-surfaces epic
-// 1704, mockup §1/§2 anatomy): a surface bar (title · status chip · context sub
-// · actions), an optional attention strip, and a body of an optional internal
-// list rail beside a full-width canvas. It owns only layout, the token surface,
+// 1704, mockup §1/§2 anatomy): a surface bar (the surface's name), an
+// optional attention strip, and a body of an optional internal list rail beside a full-width canvas. It owns only layout, the token surface,
 // and the region landmark — every surface (Design, Automations, Reviews)
 // supplies its own bar content, rail, and canvas. The rail belongs to the
 // surface, never the app sidebar.
@@ -25,9 +24,10 @@ import { copy } from '../../../../../shared/copy'
 // column, replacing the workspaces rail for as long as the surface is open. A
 // surface writes its bar and rail once and does not know which host it got.
 
-// The bar is the door's NAME and its controls — nothing else. It rides the app's
-// one top strip, beside the window's own controls, so everything put here is
-// taken from the width the strip has for real work. A status chip ("Draft",
+// The bar is the door's NAME and nothing else. It rides the app's one top
+// strip, beside the window's own controls, so a page's filters, switches and
+// buttons go in the page itself and have no slot here (owner ruling
+// 2026-12-22). A status chip ("Draft",
 // "In progress", "2 ready to launch") and a counts line ("318 in marketplace ·
 // 1 installed") both restate what the page under them already shows, which is
 // why neither has a slot any more: state belongs to the thing that has the
@@ -42,8 +42,6 @@ export type GlobalSurfaceBar = {
    * band, and the band is the bar.
    */
   crumb?: string
-  /** Trailing controls, right-aligned; optional. */
-  actions?: React.ReactNode
 }
 
 // Chrome signal from the modal host (doors→modals, 2026-09-01; owner ruling
@@ -95,8 +93,8 @@ function BarTitle({
 // The one modal title bar (owner, 2026-09-01): a step taller than the door bar
 // and at the title type step — a dialog names itself more loudly than a page
 // whose name rides the app strip — with the X as the one close. Rendered by
-// the shell when the body supplies a bar (its actions join the trailing
-// cluster), and by ModalSurfaceFrame as the fallback otherwise.
+// the shell when the body supplies a bar, and by ModalSurfaceFrame as the
+// fallback otherwise.
 //
 // No rule under it: a modal is an overlay, and space separates there
 // (principles.md, "Hairlines carry the structure"). A body that scrolls marks
@@ -105,19 +103,16 @@ function BarTitle({
 function ModalSurfaceBar({
   title,
   crumb,
-  actions,
   onClose,
 }: {
   title: string
   crumb?: string
-  actions?: React.ReactNode
   onClose: () => void
 }): JSX.Element {
   return (
     <div className="flex shrink-0 items-center gap-4 bg-[color:var(--bg-surface)] px-5 py-3">
       <BarTitle title={title} crumb={crumb} className="text-title font-semibold tracking-tight" />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {actions}
         <CloseIconButton
           size="md"
           aria-label={copy.workspace.globalSurface.globalSurfaceShell.close}
@@ -256,32 +251,22 @@ export function GlobalSurfaceShell({
       {bar && modalChrome ? (
         // Titled by the host's label (the surface's name), never bar.title:
         // Automations' own bar becomes the selected automation mid-visit, and
-        // the dialog must keep saying "Automations". The surface's bar actions
-        // join the trailing cluster beside the X.
-        <ModalSurfaceBar
-          title={modalChrome.label}
-          crumb={bar.crumb}
-          actions={bar.actions}
-          onClose={modalChrome.close}
-        />
+        // the dialog must keep saying "Automations".
+        <ModalSurfaceBar title={modalChrome.label} crumb={bar.crumb} onClose={modalChrome.close} />
       ) : null}
       {bar && !liftBar && !modalChrome ? (
         <div className="flex h-[36px] shrink-0 items-center gap-2.5 border-b border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)] px-3">
           {showBack && onBack ? <BarBackChevron onBack={onBack} /> : null}
           <BarTitle title={bar.title} crumb={bar.crumb} className="text-body font-semibold" />
-          {bar.actions ? <div className="ml-auto flex items-center gap-1.5">{bar.actions}</div> : null}
         </div>
       ) : null}
       {bar && liftBar && barSlot.el
         ? createPortal(
-            // Portaled through the React tree so `bar.actions` keep the surface's
-            // own handlers/context. A leading back chevron appears when the door
-            // has somewhere to go back to; the title truncates; the actions stay
-            // pinned to the right edge of the slot.
+            // A leading back chevron appears when the door has somewhere to go
+            // back to; the title truncates.
             <div className="contents">
               {showBack && onBack ? <BarBackChevron onBack={onBack} inGutter /> : null}
               <BarTitle title={bar.title} crumb={bar.crumb} className="text-body font-semibold" />
-              {bar.actions ? <div className="ml-auto flex shrink-0 items-center gap-1.5">{bar.actions}</div> : null}
             </div>,
             barSlot.el,
           )

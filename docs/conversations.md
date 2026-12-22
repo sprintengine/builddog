@@ -75,8 +75,8 @@ A choice is stored as its level and, for a mode that is not the level's own
 CLI in the launch settings, and on the agent record. A peer or a window that
 knows only levels reads the level and runs its own mode, so nothing written
 before keeps meaning anything else. A chat runs a CLI's other modes where its
-runtime maps them (Claude Code's and Grok's Accept edits and Don't ask, Codex's
-Default); a chat on a paired machine is told levels, so its menu lists each
+runtime maps them (Claude Code's Accept edits and Don't ask, Grok's Don't ask,
+Codex's Default); a chat on a paired machine is told levels, so its menu lists each
 level's own mode.
 
 Plan mode is a separate toggle, not a mode. Questions and plans are answers, not
@@ -377,7 +377,10 @@ empty report replaces it. When the agent has not said yet, opening the picker
 opened on no particular model and deleted where the agent can delete one. The
 chat's own session is never started for this: starting applies the chat's
 model, and Cursor keeps a model it is switched to as its global default. A chosen model is applied when the session opens and again
-after a reload, since Cursor reopens a session on its global default. The
+after a reload, since Cursor reopens a session on its global default. The mode
+and the model that a chat goes back to (Plan turned off, Default chosen) are
+the ones a new session in that folder starts on. A reopened session reports
+what it was left in, so it teaches neither. The
 commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,
 unless the agent advertises a `/model` of its own, which is then sent to it.
@@ -396,9 +399,15 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
-own), Grok's as `--permission-mode acceptEdits` and `dontAsk`, and Codex's
+own), Grok's Don't ask as `--permission-mode dontAsk`, and Codex's
 Default as `on-request` in the `workspaceWrite` sandbox with the person, not the
-reviewer, answering what leaves it.
+reviewer, answering what leaves it. Grok's Accept edits is for its terminal
+alone: a chat's process ends when it is started in it, so a chat does not offer
+it, and one saved on it runs as Manual.
+
+A Grok chat says in its handshake that it is a client that can ask
+(`clientType: extension`). Grok then asks about what its Auto will not run,
+where it would otherwise refuse it without a word, and only the person answers.
 
 `kimi acp` takes no permission flag, so a Kimi Code chat is told its level as
 one of Kimi's own ACP session modes. Read off Kimi Code 0.42.0's permission
@@ -406,18 +415,89 @@ policies, its `yolo` is the Ask When Needed of `kimi --yolo` and its `auto` the
 Never Ask of `kimi --auto`, the other way round from the descriptions its ACP
 server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
-names it. Kimi asks its own questions as permission requests, one option per
-answer; the chat shows them as questions, answered from the list or skipped.
+names it.
+
+A chat reopens an agent's session with `session/load`, or with `session/resume`
+for an agent that has only that. An agent with neither starts a new session,
+which is handed the conversation as text. A Plan turn runs in the agent's `plan`
+mode, or in the one it offers under another id for the same thing: `architect`,
+or an address that ends in `#plan` or `#architect`.
+
+Kimi Code, Cursor and Antigravity ask their own questions as permission
+requests, with one "allow once" option for each answer. Any request with more
+than one such option is asked as a question, whichever agent sent it, because
+Allow could not say which answer it meant. A question is answered from its list
+or skipped. No preset answers one, Bypass included.
+
+A chat also takes a form (`elicitation/create`), and says so in its handshake.
+Kimi Code then sends its questions that way, all of them together and with more
+than one answer where the question allows it. Each field is a question on the
+card that Claude Code's questions use, so it works on a paired machine and the
+phone too (`answerAcpForm` in `src/main/providers/acp-questions.ts`). A field
+that may be left out offers "Skip this question", and an answer that its field
+cannot take is asked for again. A form with a kind of field that the card does
+not have, and a link to open, are declined.
+
+OpenCode 1.x leaves some things out of ACP, so its chats have a second way in
+(`src/main/providers/opencode-side-channel.ts`). `opencode acp` runs OpenCode's
+HTTP server in the same process. A chat gives it a free port on 127.0.0.1 and a
+password made for that one child, and listens there for a subagent's permission
+request (which ACP drops, leaving the subagent waiting for ever), for the
+agent's questions, and for a rate limit that is being waited out. The model
+check uses it to delete the bare session that it opened. The password is in the
+child's environment, so a plugin that BuildDog adds to the launch takes it out
+of the commands that the agent runs. Where the channel cannot be opened, or the
+agent is 2.x, the child is started again without it and the chat runs over ACP
+alone, with the question tool off.
+
+OpenCode asks before it reads a `.env` file, by its own default. Manual and
+Auto keep that rule, and Auto leaves the question to the person even inside the
+workspace (`asksPerson` in the profile). `.env.example` is read freely.
+
+Where an agent's session has a thinking level option, its levels are the
+chat's effort levels (`capabilities.reasoningEfforts`), on the desktop and for
+a chat on a paired machine. Each model has its own, so they are read again after
+every model switch and appear once the chat's session is open: New chat does not
+offer them. The level is set before each prompt. With none picked, the session
+is on the agent's own: its `default` where it offers one, because OpenCode 1.x
+otherwise runs a model at its lowest level, else the level that the model
+started on.
+
+ACP has no way to take a session back to an earlier message. **Edit from
+here** in a chat with one of these agents therefore starts a new session, whose
+first message carries the conversation that stays as text, as a fork's does
+(`rewindsFromHistory` on the adapter). It is owed across a restart too, until a
+message has carried it (`seedFromHistory` on the event that records the
+rewind). The agent keeps the session that was left, as it was.
+
+ACP does not say what a second prompt does to a running turn. OpenCode 1.x takes
+it in at the turn's next step, so its chats can steer (`capabilities.steer`, set
+by the profile's `promptsJoin` from the version that the agent reports). The
+turn ends once every message that joined it is answered. Cursor ends the running
+turn for a new prompt, and the others are not known to take one, so a message
+sent to them while they work waits for the turn, or stops it.
+
+An Antigravity agent leaves commands and timers running after its reply, and
+carries on by itself when one is done, with no message to answer. That is a
+turn of its own in the chat, as Claude Code's is, and it may ask for
+permission. The protocol does not say where such a turn ends. It is over once
+the agent has been quiet for two seconds after it reported its usage, or for a
+minute when it reported none. A message or a Stop ends it at once. The commands
+that are still running are listed above the composer, which keeps the idle agent
+from being ended, and Stop between turns ends the agent's process with them.
+Which agents do this, and which of their calls run on, is `keepsRunning` in the
+profile (`src/main/providers/acp-conversation-provider.ts`).
 
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched
 through that option. The ACP documentation describes a thinking-level option
-beside it, which a chat leaves at the agent's own setting, since no ACP chat has
-an effort channel yet. In a terminal, `agy models` lists each reasoning level of
+beside it, which is read as any agent's is. In a terminal, `agy models` lists each reasoning level of
 a model as an id of its own, and that is the list a terminal agent picks from.
 Whether `agy acp` keeps a session in the person's history is not documented, so
 BuildDog opens no bare session to read the models unless the handshake says
-that a session can be deleted. Otherwise the list fills in from the first chat.
+that a session can be deleted. Otherwise the list is the one that a chat last
+reported on this machine, which is kept across restarts
+(`src/main/providers/acp-model-memory.ts`), and is empty before the first chat.
 It refuses the mode names other agents use for looser
 levels, so Bypass is its documented flag. Manual and Auto would be its own
 session modes, set before every turn as Kimi Code's are, but the ids that
@@ -428,8 +508,7 @@ chat fails and says to choose No flag, which is agy's own mode, or Bypass, and i
 is never started again under No flag in place of the preset, as a Cursor chat
 asked for Manual is. The runtime already refuses
 a turn whose preset names a session mode that the agent does not offer. Its child runs with
-`AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
-chat, and is refused at the handshake when it reports a version older than
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, is refused at the handshake when it reports a version older than
 1.5.1. Signed out, it answers every request "Authentication required", and the
 chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
 of its credentials and calls no Google service itself. Container workspaces do not
@@ -537,11 +616,10 @@ overrides for that chat's app-server, and ACP agents through `session/new`
 provider that cannot take the server fails the run and says so, rather than
 running without it.
 
-ACP filesystem callbacks are confined, verified existing-file operations.
-Creating a new file through those callbacks is refused on platforms without
-anchored directory operations; provider-owned native edits are a separate CLI
-capability. Post-open filesystem checks are defense in depth, not a kernel
-sandbox against a malicious process repeatedly replacing directory ancestors.
+An ACP agent reads and edits files with its own tools, under its own
+permissions. The handshake offers it no file calls of the client's: BuildDog
+has no unsaved text to hand it, and OpenCode, offered them, asked twice for one
+edit and could have the file put back to older text by the second answer.
 
 ### Chats on a WSL machine
 
@@ -573,6 +651,19 @@ A drop that lasts longer is said once in the composer tray. The composer still
 takes what is typed. A message sent then waits as a queued message and goes
 once the machine answers again. A pairing that may only read the chat is the
 exception: nothing typed there could go.
+
+The sidebar reads each machine's list of chats on its own. A machine that is
+busy, such as a WSL distribution whose agents run a test suite, can leave one
+of those reads unanswered while its connection stands and its agents work. The
+window asks it again within seconds, and then at least once a minute
+(`retryDelayMs` in `studio/environmentChatsFreshness.ts`). The rows stay as they
+were, and say Offline only once no read has been answered for two minutes
+(`UNANSWERED_QUIET_MS`). A machine that refuses this device says so at once.
+
+The phone does the same: a desktop or a machine that leaves a read unanswered
+keeps its chats in the list and is asked again every ten seconds, and its chats
+leave the list only once it has not answered for two minutes
+(`CHAT_LIST_QUIET_MS` in the phone's `conversationListLogic.ts`).
 
 ## Remote connection over the tailnet
 

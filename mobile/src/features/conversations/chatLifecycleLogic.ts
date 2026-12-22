@@ -88,12 +88,17 @@ export function failSettle(pending: PendingSettles, key: string): PendingSettles
  * The pending settles once a list read that started at `readStartedAt` has
  * landed. A confirmed settle that read already reflects is done with; one
  * still in flight, or confirmed after the read set out (whose answer may
- * still list the chat), keeps its row hidden.
+ * still list the chat), keeps its row hidden. So does one of a chat in
+ * `unread`, whose list that read did not bring.
  */
-export function settlesAfterRead(pending: PendingSettles, readStartedAt: number): PendingSettles {
+export function settlesAfterRead(
+  pending: PendingSettles,
+  readStartedAt: number,
+  unread: ReadonlySet<string> = new Set(),
+): PendingSettles {
   let next: Record<string, PendingSettle> | null = null;
   for (const [key, entry] of Object.entries(pending)) {
-    if (entry.state === "settled" && entry.confirmedAt <= readStartedAt) {
+    if (entry.state === "settled" && entry.confirmedAt <= readStartedAt && !unread.has(key)) {
       next ??= { ...pending };
       delete next[key];
     }

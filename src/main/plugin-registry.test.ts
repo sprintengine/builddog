@@ -392,11 +392,16 @@ test('plugin-registry', async () => {
     ] as const) {
       const launched = renderPluginLaunch(plugin!.manifest, { permissionPreset, prompt: 'do the thing' })
       assert.deepEqual(launched.argv, ['opencode', 'run', 'do the thing'])
-      const rules = JSON.parse(launched.env.OPENCODE_PERMISSION ?? '{}') as Record<string, string>
+      const rules = JSON.parse(launched.env.OPENCODE_PERMISSION ?? '{}') as Record<string, unknown>
       assert.equal(Object.keys(rules)[0], '*')
       assert.deepEqual(
         { '*': rules['*'], read: rules.read, edit: rules.edit, bash: rules.bash },
-        { '*': 'ask', read: 'allow', edit, bash: 'ask' },
+        {
+          '*': 'ask',
+          read: { '*': 'allow', '*.env': 'ask', '*.env.*': 'ask', '*.env.example': 'allow' },
+          edit,
+          bash: 'ask',
+        },
         permissionPreset,
       )
     }

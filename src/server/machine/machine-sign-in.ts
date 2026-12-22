@@ -100,7 +100,7 @@ export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
     elsewhereEnv: { BROWSER: 'true' },
     kind: 'paste',
   },
-  grok: { name: 'Grok', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
+  grok: { name: 'Grok Build', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
   'kimi-code': { name: 'Kimi Code', binary: 'kimi', args: ['login'], kind: 'device-code' },
   muse: { name: 'Muse', binary: 'muse', args: ['login'], kind: 'device-code' },
   [GITHUB_SIGN_IN]: {

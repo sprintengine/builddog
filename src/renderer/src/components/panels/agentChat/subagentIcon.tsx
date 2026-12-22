@@ -10,7 +10,7 @@ const CLI_NAMES: Readonly<Record<string, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   cursor: 'Cursor',
-  grok: 'Grok',
+  grok: 'Grok Build',
   opencode: 'OpenCode',
   'kimi-code': 'Kimi Code',
   'kimi-claude': 'Kimi Code',

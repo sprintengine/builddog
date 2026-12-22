@@ -102,6 +102,10 @@ export type ConversationProviderAdapter = {
   // the next turn, so the turns after the point leave the provider's context.
   // An adapter that implements this declares `capabilities.rewind`.
   rewind?(input: MockAdapterRewindInput): Promise<ConversationProviderPermissionResult>
+  // Set by an adapter whose provider keeps no point to go back to. Its rewind
+  // starts a new provider session, whose first message carries the
+  // conversation up to the point as text (`keptHistory`), as a fork's does.
+  rewindsFromHistory?: true
   // Let an idle session's provider session go, and start the next one afresh,
   // pointed at a file of the conversation's messages (`handoffPath`) by the
   // next message that is not a command: what "Handoff" does instead of a
@@ -353,6 +357,8 @@ export type MockAdapterRewindInput = MockAdapterSessionInput & {
   // The point gone back to is the start of a session a handoff began, before
   // any message carried its pointer: the next message carries it again.
   handoffPath?: string
+  // The conversation that stays, for an adapter that `rewindsFromHistory`.
+  keptHistory?: ConversationMessage[]
 }
 
 // The session context plus the file the conversation's messages were saved to.
