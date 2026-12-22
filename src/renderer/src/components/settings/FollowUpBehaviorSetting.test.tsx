@@ -39,5 +39,5 @@ test('choosing Steer stores it', () => {
 })
 
 test('the row names the chord that does the other for one message', () => {
-  expect(host.textContent).toMatch(/does the other for one message/)
+  expect(host.textContent).toMatch(/to do the other one, just this once/)
 })

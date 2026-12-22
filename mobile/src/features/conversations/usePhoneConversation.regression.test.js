@@ -631,7 +631,7 @@ test("an answer to a request whose session the desktop lost says the request end
     message: "Conversation session is invalid.",
   });
   await settle();
-  assert.match(h.render().actionErrors["req-1"], /ended with the session it belonged to/);
+  assert.match(h.render().actionErrors["req-1"], /BuildDog restarted, so this request is gone/);
   h.unmount();
 });
 
