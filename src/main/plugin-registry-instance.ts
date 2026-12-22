@@ -15,6 +15,7 @@ import {
   type PluginRegistryLoadReport,
 } from './plugin-registry'
 import { studioPlatform } from '../server/platform/platform'
+import { customAgentPlugin, customAgentProvider, customAgentStore } from '../server/custom-agents/custom-agent-store'
 
 // Lazy-initialized singleton plugin registry for the main process. The launch
 // path needs synchronous access to plugin manifests; this module loads the
@@ -56,7 +57,13 @@ function ensureRegistry(): PluginRegistry {
 export function createAppPluginRegistryOptions(
   bundledRoot: string = resolveBundledPluginRoot(),
 ): PluginRegistryOptions {
-  return { bundledRoot }
+  return {
+    bundledRoot,
+    custom: () => {
+      const agents = customAgentStore().list()
+      return { plugins: agents.map(customAgentPlugin), providers: agents.map(customAgentProvider) }
+    },
+  }
 }
 
 export function getPluginRegistry(): PluginRegistry {

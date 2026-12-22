@@ -23,6 +23,7 @@ import {
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import type { OfferedSignIn } from './custom-agent-profile'
 import { answerAcpForm, distinctNames } from './acp-questions'
 import { grokContextUsed, grokContextWindow, grokTurnUsage, readGrokToolCall } from './grok-messages'
 import {
@@ -67,6 +68,7 @@ import type {
   CreateElicitationRequest,
   CreateElicitationResponse,
   InitializeRequest,
+  InitializeResponse,
   LoadSessionRequest,
   McpCapabilities,
   McpServer,
@@ -140,12 +142,12 @@ export type AcpProfile = {
   // One marked `retired` is no longer offered, and says how a chat saved on it runs.
   ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset; retired?: true }>
   unsupported?: Partial<Record<EnforcedPreset, string>>
-  // Set when running an `unsupported` preset as anything else would be unsafe:
+  // Set for an `unsupported` preset that would be unsafe to run as anything else:
   // a chat asked for one fails with these words and is marked so that the
   // runtime never starts it again under No flag (`permissionRefusedFinal`).
-  // Without it, a refusal is marked `permissionRefused`, and the runtime may
+  // Without them, a refusal is marked `permissionRefused`, and the runtime may
   // start the chat again with no flag and say so.
-  unsupportedIsFinal?: string
+  unsupportedIsFinal?: Partial<Record<EnforcedPreset, string>>
   // Turns this agent's own names for its tools, their input and their results
   // into the shared ones, for its steps and its approvals alike.
   readTool?: (call: AcpToolCall) => AcpToolReading
@@ -168,6 +170,14 @@ export type AcpProfile = {
   // inside the conversation, where the permission picker cannot see it.
   permissionCommands?: Record<string, EnforcedPreset>
   authHint: string
+  // For an agent that BuildDog knows only by its command: it is told the ways
+  // to sign in that each handshake names, and gives back the words for a
+  // failed sign-in, and whether BuildDog can open it in a terminal. In place
+  // of `authHint`, and said only when a sign-in is what failed.
+  handshakeSignIn?: {
+    offered: (methods: readonly OfferedSignIn[]) => void
+    failure: () => { hint: string; terminal: boolean }
+  }
   authenticate?: string
   // The sign-in method to name when the agent refuses a session for want of one,
   // from those its handshake offers and what its environment holds. Only one
@@ -416,7 +426,10 @@ export const ACP_PROFILES: AcpProfile[] = [
     // No flag is agy's own startup mode, which the modes page says is auto
     // wherever auto is available, so falling back to it from Manual would
     // run looser than the person asked for.
-    unsupportedIsFinal: copy.server.acpConversationProvider.antigravityPresetRefused,
+    unsupportedIsFinal: {
+      manual: copy.server.acpConversationProvider.antigravityPresetRefused,
+      auto: copy.server.acpConversationProvider.antigravityPresetRefused,
+    },
     // Not signed in, every request fails with "Authentication required"
     // (-32000), shown with this hint. Signing in through the protocol's
     // `authenticate` would open Google's sign-in from a child nobody sees, so
@@ -510,6 +523,10 @@ function sameAcpLaunch(
     ])
   return launch(from) === launch(to)
 }
+
+/** The words for a preset that must never run as another one, or undefined when it may. */
+const finalRefusal = (profile: AcpProfile, preset: ConversationPermissionPreset | undefined): string | undefined =>
+  preset && preset !== 'none' ? profile.unsupportedIsFinal?.[preset] : undefined
 
 /** Why a CLI cannot run a preset, or null when it can. */
 function presetRefusal(profile: AcpProfile, preset: ConversationPermissionPreset): string | null {
@@ -827,6 +844,9 @@ const ACP_CLIENT_CAPABILITIES: ClientCapabilities = {
 // A chat also takes a form, which its question card asks. A check has nobody to
 // ask. A link to open is not offered: it would come from the agent alone.
 const ACP_CHAT_CAPABILITIES: ClientCapabilities = { ...ACP_CLIENT_CAPABILITIES, elicitation: { form: {} } }
+// Said to an agent whose sign-in is read off its handshake alone: it may name
+// one that runs the agent itself in a terminal, which BuildDog opens.
+const ACP_TERMINAL_SIGN_IN: ClientCapabilities = { auth: { terminal: true } }
 
 /** What this client answers when the agent asks it something. */
 type AcpClientHandlers = {
@@ -1103,7 +1123,8 @@ function withAgentConfigDir(
   return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)) }
 }
 
-async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
+/** The environment that a chat's child starts from: a terminal's, without what names the app's own chat. */
+export async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
     Object.entries(getTerminalEnv()).filter(
@@ -1185,6 +1206,12 @@ export async function probeAcpConversationCommands(
   }
 }
 
+/** An agent that said it is not signed in, as the refusal that every client offers a sign-in for. */
+const signedOutError = (profile: AcpProfile): Error =>
+  Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
+    signInRequired: true,
+  })
+
 // How long a folder whose discovery failed (the agent signed out, or not
 // answering) waits before a list read asks again.
 const DISCOVERY_RETRY_MS = 5 * 60_000
@@ -1207,6 +1234,10 @@ export async function probeAcpModels(
     spawnChild?: typeof spawn
     // The setup to ask in, which this machine's stands in for.
     setup?: AgentSetupMode
+    // Told what the agent said of itself, before a session is asked of it.
+    onHandshake?: (hello: InitializeResponse) => void
+    // Told each piece of what the process prints, on either stream.
+    onOutput?: (stream: 'stdout' | 'stderr', text: string) => void
   },
 ): Promise<ReturnType<typeof acpAgentModels> | null> {
   // An agent that cannot delete a session over ACP may over its side channel;
@@ -1238,7 +1269,7 @@ async function probeAcpModelsWith(
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: [...profile.argv, ...(side?.args ?? [])], cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
-  child.stderr.on('data', () => undefined)
+  child.stderr.on('data', (data: Buffer | string) => options.onOutput?.('stderr', data.toString()))
   child.stdin.on('error', () => undefined)
   const failed = new Promise<never>((_, reject) => {
     child.on('error', reject)
@@ -1271,6 +1302,8 @@ async function probeAcpModelsWith(
     },
     sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
   )
+  if (options.onOutput)
+    child.stdout.on('data', (data: Buffer | string) => options.onOutput?.('stdout', data.toString()))
   let channel: AcpSideChannel | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -1286,12 +1319,24 @@ async function probeAcpModelsWith(
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: ACP_CLIENT_CAPABILITIES,
+        clientCapabilities: profile.handshakeSignIn
+          ? { ...ACP_CLIENT_CAPABILITIES, ...ACP_TERMINAL_SIGN_IN }
+          : ACP_CLIENT_CAPABILITIES,
       }),
     ).catch((error: unknown) => {
       // The child may have refused the channel's own options.
       throw side ? new AcpSideChannelError() : error
     })
+    if (options.onHandshake) {
+      if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
+        throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
+      options.onHandshake(hello)
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [])
+      if (hello.agentCapabilities?.auth?.status) {
+        const status = await answer(connection.authStatus()).catch(() => null)
+        if (status?.state === 'unauthenticated') throw signedOutError(profile)
+      }
+    }
     if (side) {
       if (!profile.sideChannel?.speaks(hello.agentInfo?.version ?? undefined)) throw new AcpSideChannelError()
       // Nothing is asked of the person before a chat exists.
@@ -2072,10 +2117,19 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
     else await state.connection!.setSessionMode({ sessionId: state.nativeId!, modeId: desired })
   }
-  const signedOut = () =>
-    Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
-      signInRequired: true,
-    })
+  // A failure of the start with how to sign in added to it. An agent that
+  // BuildDog knows only by its command is given its own words for that, and
+  // only when a sign-in is what failed.
+  const withSignIn = (message: string, failure: AgentFailure | null) => {
+    if (!profile.handshakeSignIn) return { message: `${message} ${profile.authHint}`, failure }
+    if (failure?.kind !== 'auth_expired') return { message, failure }
+    const { hint, terminal } = profile.handshakeSignIn.failure()
+    return {
+      message: hint ? `${message} ${hint}` : message,
+      failure: terminal ? { ...failure, terminalSignIn: true as const } : failure,
+    }
+  }
+  const signedOut = () => signedOutError(profile)
   const environment = async (input: MockAdapterSessionInput): Promise<NodeJS.ProcessEnv> =>
     (options.buildEnv ?? acpEnvironment)(input)
   const ensure = async (state: State) => {
@@ -2231,11 +2285,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const hello = await starting.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: ACP_CHAT_CAPABILITIES,
+        clientCapabilities: profile.handshakeSignIn
+          ? { ...ACP_CHAT_CAPABILITIES, ...ACP_TERMINAL_SIGN_IN }
+          : ACP_CHAT_CAPABILITIES,
         ...(profile.handshakeMeta ? { _meta: profile.handshakeMeta } : {}),
       })
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
         throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [])
       const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
       if (tooOld) throw new AcpAgentVersionError(tooOld)
       if (profile.sideChannel && !profile.sideChannel.speaks(hello.agentInfo?.version ?? undefined)) {
@@ -2439,15 +2496,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // failure keeps the hint in its words but is marked as not a sign-in,
       // or the hint alone would read as one and send the person round a
       // sign-in that cannot help.
-      throw new AgentFailureError(
-        `${message} ${profile.authHint}`,
-        acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
-      )
+      const { message: said, failure } = withSignIn(message, acpErrorFailure(error, profile))
+      throw new AgentFailureError(said, failure ?? { kind: 'unknown', retryable: true, cli: profile.cli })
     }
   }
   return {
     id: profile.id,
-    displayName: profile.displayName,
+    // Read each time: a person can rename an agent that they added.
+    get displayName() {
+      return profile.displayName
+    },
     capabilities: baseCapabilities(profile),
     sessions: 'stateful',
     acceptsMcpServers: true,
@@ -2474,8 +2532,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
       // Manual) and may start the chat again with no flag; or, for a CLI
       // where that would be unsafe (Antigravity's Manual), that it must not.
-      if (refused && profile.unsupportedIsFinal)
-        throw Object.assign(new Error(profile.unsupportedIsFinal), { permissionRefusedFinal: true })
+      const final = finalRefusal(profile, input.permissionPreset)
+      if (refused && final) throw Object.assign(new Error(final), { permissionRefusedFinal: true })
       if (refused) throw Object.assign(new Error(refused), { permissionRefused: true })
       const state: State = {
         input,
@@ -2673,9 +2731,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 },
           )
         } catch (error) {
-          const failure = state.cancelled ? null : acpErrorFailure(error, profile)
+          // One that comes from the start of a new child already says how to sign in.
+          const told = error instanceof AgentFailureError || !profile.handshakeSignIn
+          const kind = state.cancelled ? null : acpErrorFailure(error, profile)
+          const { message, failure } = told
+            ? { message: acpErrorText(error), failure: kind }
+            : withSignIn(acpErrorText(error), kind)
           emit(state, 'turn_failed', {
-            message: state.cancelled ? 'interrupted' : acpErrorText(error),
+            message: state.cancelled ? 'interrupted' : message,
             ...(failure ? { failure } : {}),
           })
         } finally {
@@ -2810,7 +2873,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const state = sessions.get(input.sessionId)
       if (!state) return { ok: false, message: copy.server.acpConversationProvider.aCPSessionIsUnavailable }
       const refused = presetRefusal(profile, input.permissionPreset)
-      if (refused) return { ok: false, message: profile.unsupportedIsFinal ?? refused }
+      if (refused) return { ok: false, message: finalRefusal(profile, input.permissionPreset) ?? refused }
       const before = { preset: state.input.permissionPreset, mode: state.input.permissionMode }
       state.input.permissionPreset = input.permissionPreset
       if (input.permissionMode) state.input.permissionMode = input.permissionMode
@@ -2879,6 +2942,20 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (!options?.force && ((state.turn && !state.cancelled) || state.pending.size)) return false
       dispose(state)
       return true
+    },
+    // What the person saved for the agent has changed. A running turn keeps its
+    // process, and the next turn starts one from what is saved now.
+    launchChanged() {
+      knownModels.clear()
+      latestModels.clear()
+      defaultModes.clear()
+      defaultModels.clear()
+      failedDiscovery.clear()
+      void modelMemory?.write(profile.id, null)
+      for (const state of sessions.values()) {
+        if (state.turn && (state.child || state.starting)) state.relaunch = true
+        else dispose(state)
+      }
     },
     listLiveSessions() {
       return Array.from(sessions.values(), (state) => ({

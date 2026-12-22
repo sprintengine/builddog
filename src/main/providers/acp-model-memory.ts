@@ -17,7 +17,8 @@ const FILE_NAME = 'acp-agent-models.json'
 
 export type AcpModelMemory = {
   read(agent: string): Promise<ConversationWireModelOption[] | null>
-  write(agent: string, models: ConversationWireModelOption[]): Promise<void>
+  /** Keeps an agent's models, or forgets them with null. */
+  write(agent: string, models: ConversationWireModelOption[] | null): Promise<void>
 }
 
 function isModel(value: unknown): value is ConversationWireModelOption {
@@ -47,7 +48,9 @@ export function createAcpModelMemory(
     },
     write(agent, models) {
       queue = queue.then(async () => {
-        const agents = { ...(await load()), [agent]: models }
+        const { [agent]: _last, ...others } = await load()
+        if (!models && _last === undefined) return
+        const agents = models ? { ...others, [agent]: models } : others
         loaded = Promise.resolve(agents)
         try {
           const path = resolvePath()

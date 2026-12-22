@@ -12,6 +12,9 @@
 
 ### Added
 
+- **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
+  an agent that the person added, when a terminal on its machine can be opened
+  to sign in to it. A reader built before it ignores the member.
 - **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
   stays open until the work ends, for a provider whose background command is the
   step that started it. A reader built before it ignores the member.

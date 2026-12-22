@@ -19,11 +19,14 @@ import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } f
 import { copy } from '../shared/copy'
 
 // The agent CLIs and the conversation providers Studio knows. Both ship with
-// the app (`resources/plugins/<id>/plugin.json`). A conversation provider is an
+// the app (`resources/plugins/<id>/plugin.json`), beside the agents that the
+// person added (`custom`), which have no file. A conversation provider is an
 // agent runtime that runs a chat; none is a model endpoint Studio calls itself.
 
 export type PluginRegistryOptions = {
   bundledRoot: string
+  /** The agents that the person added, as they are now. They can change while the app runs. */
+  custom?: () => { plugins: LoadedPlugin[]; providers: LoadedConversationProvider[] }
 }
 
 export type PluginRegistry = {
@@ -80,6 +83,9 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     return report
   }
 
+  const allPlugins = () => [...plugins.values(), ...(options.custom?.().plugins ?? [])]
+  const allProviders = () => [...providers.values(), ...(options.custom?.().providers ?? [])]
+
   return {
     async load(): Promise<PluginRegistryLoadReport> {
       return bundledReport(await readBundledRoot(resolveRoot(options.bundledRoot)))
@@ -90,11 +96,11 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     },
 
     list(): PluginRegistryListEntry[] {
-      return Array.from(plugins.values()).map(manifestToListEntry)
+      return allPlugins().map(manifestToListEntry)
     },
 
     listConversationProviders(): ConversationProviderListEntry[] {
-      return Array.from(providers.values()).map((p) => ({
+      return allProviders().map((p) => ({
         id: p.manifest.id,
         displayName: p.manifest.displayName,
         source: p.source,
@@ -108,19 +114,19 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     },
 
     loaded(): LoadedPlugin[] {
-      return Array.from(plugins.values())
+      return allPlugins()
     },
 
     loadedConversationProviders(): LoadedConversationProvider[] {
-      return Array.from(providers.values())
+      return allProviders()
     },
 
     get(id: string): LoadedPlugin | undefined {
-      return plugins.get(id)
+      return plugins.get(id) ?? options.custom?.().plugins.find((plugin) => plugin.manifest.id === id)
     },
 
     getConversationProvider(id: string): LoadedConversationProvider | undefined {
-      return providers.get(id)
+      return providers.get(id) ?? options.custom?.().providers.find((provider) => provider.manifest.id === id)
     },
 
     validateManifestSource,
