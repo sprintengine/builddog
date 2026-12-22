@@ -139,7 +139,7 @@ test("a paired machine's server opens from here only where its address reaches h
   expect(ids(loopback)).toEqual(['open', 'copy-link'])
   expect(loopback[0]).toMatchObject({
     disabled: true,
-    reason: 'It listens on mac-mini only, so it opens there, not here.',
+    reason: 'It only opens on mac-mini, not here.',
   })
   for (const url of ['http://127.0.0.2:3000/', 'http://app.localhost:3000/'])
     expect(localServerActions(server({ url }), elsewhere)[0]?.disabled).toBe(true)
@@ -163,7 +163,7 @@ test("a paired machine's loopback server opens by having that machine share it, 
     expect(localServerActions(server({ url }), asking)[0]).toMatchObject({
       id: 'open',
       disabled: true,
-      reason: 'It listens on mac-mini only, so it opens there, not here.',
+      reason: 'It only opens on mac-mini, not here.',
     })
   const old = localServerActions(server(), {
     ...FULL,
@@ -172,7 +172,7 @@ test("a paired machine's loopback server opens by having that machine share it, 
   expect(ids(old)).toEqual(['open', 'copy-link'])
   expect(old[0]).toMatchObject({
     disabled: true,
-    reason: 'It listens on mac-mini only. Update BuildDog there to open it here.',
+    reason: 'It only opens on mac-mini. Update BuildDog there to open it here.',
   })
 })
 
@@ -467,9 +467,9 @@ test("Open on a paired machine's loopback server asks that machine to share it, 
     useToastStore.getState().toasts.map((toast) => ({ title: toast.title, description: toast.description })),
   ).toEqual([
     {
-      title: 'Web is now shared on your tailnet from mac-mini',
+      title: 'Web is now shared on your Tailscale network from mac-mini',
       description:
-        "Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on mac-mini and choose Stop sharing.",
+        "Anyone on your Tailscale network can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on mac-mini and choose Stop sharing.",
     },
   ])
 })
@@ -494,7 +494,10 @@ test('when the machine cannot share it, the click says why in its words and open
   expect(
     useToastStore.getState().toasts.map((toast) => ({ title: toast.title, description: toast.description })),
   ).toEqual([
-    { title: 'mac-mini could not share Web on the tailnet', description: 'Tailscale is not running on this machine.' },
+    {
+      title: 'mac-mini couldn’t share Web on your Tailscale network',
+      description: 'Tailscale is not running on this machine.',
+    },
   ])
 })
 
@@ -502,7 +505,7 @@ test('a reason an item is off is a line of text in the menu, not only a tooltip'
   const share = async () => ({ ok: true as const, url: 'https://example.ts.net/', shared: false })
   await openMenu([server()], { machineName: 'mac-mini', share, cannotShare: true })
   const reason = document.querySelector('[data-local-server-reason="open"]')
-  expect(reason?.textContent).toBe('It listens on mac-mini only. Update BuildDog there to open it here.')
+  expect(reason?.textContent).toBe('It only opens on mac-mini. Update BuildDog there to open it here.')
   expect(action('open')?.getAttribute('aria-describedby')).toBe(reason?.id)
   await openMenu([server({ state: 'stopped', command: undefined })])
   expect(document.querySelector('[data-local-server-reason="run"]')?.textContent).toBe(NO_COMMAND_REASON)
@@ -538,7 +541,7 @@ test('only a window that may drive the chat is offered the share; a read-only pa
   expect(reading[0]).toMatchObject({
     id: 'open',
     disabled: true,
-    reason: 'It listens on mac-mini only, so it opens there, not here.',
+    reason: 'It only opens on mac-mini, not here.',
   })
   const older = localServerActions(server(), {
     ...FULL,
@@ -550,7 +553,7 @@ test('only a window that may drive the chat is offered the share; a read-only pa
   expect(older[0]).toMatchObject({
     id: 'open',
     disabled: true,
-    reason: 'It listens on mac-mini only. Update BuildDog there to open it here.',
+    reason: 'It only opens on mac-mini. Update BuildDog there to open it here.',
   })
 })
 
@@ -575,6 +578,6 @@ test('a shared port offers Stop sharing beside its link, which takes it off the 
   for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
   expect(api.tailnetUnsharePort).toHaveBeenCalledWith(8443)
   expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual([
-    'Web is no longer shared on the tailnet',
+    'Web is no longer shared on your Tailscale network',
   ])
 })

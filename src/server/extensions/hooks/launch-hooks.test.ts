@@ -99,7 +99,7 @@ test('a refused terminal agent does not spawn, and the failure names the extensi
   assert.equal(result.ok, false)
   assert.ok(!result.ok)
   assert.equal(result.sessionId, 'term-1')
-  assert.equal(result.message, 'The extension "Guard" (acme.guard) refused this: not today')
+  assert.equal(result.message, 'The extension "Guard" (acme.guard) blocked this: not today')
 })
 
 // A terminal agent's first prompt that nobody typed (an agent's, an
@@ -192,6 +192,6 @@ test('a prompt Studio types to a terminal agent meets the prompt hooks where the
   })
   assert.deepEqual(await hookTerminalPrompt(hooks, session, 'the secret', tour, starter), {
     ok: false,
-    message: 'The extension "Guard" (acme.guard) refused this: not today',
+    message: 'The extension "Guard" (acme.guard) blocked this: not today',
   })
 })

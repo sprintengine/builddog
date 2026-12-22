@@ -159,7 +159,7 @@ test.skipIf(!DOCKER_TESTS)(
 
       password = 'wrong'
       await assert.rejects(env.connect({ interactive: true }))
-      assert.match(env.summary().stateText, /build-box turned the sign-in down/u)
+      assert.match(env.summary().stateText, /build-box didn't accept your sign-in/u)
       broker.close()
     } finally {
       sshd.stop()

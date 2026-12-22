@@ -506,7 +506,7 @@ test("a paired desktop's window buys a container's ticket by its id; an older de
   assert.ok(bought.url.includes(`${tailnetEnvironmentStudioPath(CONTAINER_ENV)}?ticket=`))
   const gone = await peerStudioTicket(target(r.port()), 'file://', SSH_MACHINE_ENV).catch((error: unknown) => error)
   assert.equal((gone as { code?: string }).code, 'not_found')
-  assert.match((gone as Error).message, /not reached through this computer any more/u)
+  assert.match((gone as Error).message, /You can’t reach that machine through this computer anymore\. It may/u)
 
   // A desktop from before carried sockets answers with a ticket to its own Studio.
   const older = createServer((_request, response) => {
@@ -600,7 +600,10 @@ test('a distribution or an SSH machine whose server is not running is not starte
     const refused = await ticketFor(r.port(), desktop.token, { environmentId: CONTAINER_ENV })
     assert.equal(refused.status, 503)
     assert.equal(refused.body.error?.code, 'unavailable')
-    assert.match(refused.body.error?.message ?? '', /not running, and it is not started from another device/u)
+    assert.match(
+      refused.body.error?.message ?? '',
+      /That machine's BuildDog server isn't running, and you can't start it/u,
+    )
     assert.deepEqual(r.seen.machinesAsked, [machine])
     assert.deepEqual(r.seen.started, [])
     assert.deepEqual(r.seen.asked, [])

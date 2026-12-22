@@ -110,7 +110,7 @@ test("only the job in flight is answered, and only with sanitised SVG", () => {
   renderer.receive(JSON.stringify(null));
   answer(renderer, { type: "result", id: "r999", svg: SVG });
   answer(renderer, { type: "result", id, svg: 5 });
-  assert.deepEqual(renderer.peek(key), { error: "The drawing could not be read" });
+  assert.deepEqual(renderer.peek(key), { error: "Couldn’t read the drawing" });
   // A hostile answer to the next job is rebuilt before it is kept.
   const next = renderer.request(job("two"));
   answer(renderer, {
@@ -123,7 +123,7 @@ test("only the job in flight is answered, and only with sanitised SVG", () => {
   // A page that is not an SVG at all is not drawn.
   const third = renderer.request(job("three"));
   answer(renderer, { type: "result", id: posted[2].id, svg: "<html><body>hello</body></html>" });
-  assert.deepEqual(renderer.peek(third), { error: "The drawing could not be read" });
+  assert.deepEqual(renderer.peek(third), { error: "Couldn’t read the drawing" });
   // Oversized answers are ignored outright.
   const fourth = renderer.request(job("four"));
   renderer.receive(JSON.stringify({ type: "result", id: posted[3].id, svg: "x".repeat(2_100_000) }));
@@ -156,14 +156,14 @@ test("a page whose process dies loses its job, not the queue", () => {
   const lost = renderer.request(job("lost"));
   renderer.request(job("next"));
   renderer.crashed();
-  assert.deepEqual(renderer.peek(lost), { error: "The renderer stopped" });
+  assert.deepEqual(renderer.peek(lost), { error: "The drawing stopped" });
   assert.equal(resets(), 1);
   answer(renderer, { type: "ready" });
   assert.equal(posted.at(-1).source, "next");
   // Detaching mid-job reports it, and a stale port's detach changes nothing.
   renderer.detach({ post() {}, reset() {} });
   renderer.detach(port);
-  assert.deepEqual(renderer.peek(renderKey(job("next"))), { error: "The renderer closed" });
+  assert.deepEqual(renderer.peek(renderKey(job("next"))), { error: "The drawing was closed" });
 });
 
 test("a diagram that would fetch is refused before it reaches the page", () => {
@@ -197,7 +197,7 @@ test("a diagram that would fetch is refused before it reaches the page", () => {
 
 test("why a diagram or a formula shows as source, in a line", () => {
   assert.equal(diagramNote("Parse error on line 3:\n...A -->\n---^\nExpecting 'AMP'"), "Shown as source: Parse error on line 3");
-  assert.equal(diagramNote(""), "Shown as source: the diagram could not be drawn");
+  assert.equal(diagramNote(""), "Shown as source: the diagram couldn’t be drawn");
   assert.equal(
     mathNote("KaTeX parse error: Expected '}', got 'EOF' at end of input: \\frac{1}{"),
     "Shown as source: Expected '}', got 'EOF' at end of input: \\frac{1}{",

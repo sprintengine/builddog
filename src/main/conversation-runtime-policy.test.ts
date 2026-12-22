@@ -37,7 +37,7 @@ test('a chat on a CLI that the managed policy does not allow is refused before a
     assert.equal(started.ok, false)
     assert.match(
       started.ok ? '' : started.message,
-      /Acme manages BuildDog on this computer, and does not allow claude-code/u,
+      /Acme manages BuildDog on this computer and doesn’t allow claude-code/u,
     )
     assert.deepEqual(prepared, [])
   } finally {

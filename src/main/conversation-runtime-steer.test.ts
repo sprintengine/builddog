@@ -310,7 +310,7 @@ test('a steer that a card overtakes on its way in waits behind the card, which s
     ok: false,
     code: 'busy',
     retryAfterMs: TURN_BUSY_RETRY,
-    message: 'Conversation turn is awaiting approval.',
+    message: 'The agent is waiting for your answer.',
   })
   assert.deepEqual(chat.provider.steers, [])
   assert.equal(chat.events.filter((next) => next.type === 'user_message').length, 1, 'nothing was written')
@@ -365,7 +365,7 @@ test('a steer is refused until the running turn has reached the provider, and af
   await until(() => chat.summary()?.status === 'ready', 'the turn to end')
   assert.deepEqual(
     await chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'late', steer: true }),
-    steerBusy('The agent has just finished; the message goes as the next turn.'),
+    steerBusy('The agent has just finished. Your message goes next.'),
   )
   chat.provider.streams.get(turnId)!.end()
   assert.equal((await first).ok, true)
@@ -542,7 +542,7 @@ test('a steer whose turn ends while it is read goes as an ordinary send: after t
   gating = false
   open()
   await until(() => chat.provider.streams.size === 2, 'the steer to go as a turn of its own')
-  assert.deepEqual(asked.slice(askedBefore), [['a turn is starting in it']], 'asked once, under the hold')
+  assert.deepEqual(asked.slice(askedBefore), [['an agent is starting work in it']], 'asked once, under the hold')
   assert.deepEqual(await leases.holders(chat.key.workspaceRoot), [], 'let go once the turn is live')
   chat.provider.finish(Array.from(chat.provider.streams.keys()).at(-1)!)
   assert.equal((await steer).ok, true)

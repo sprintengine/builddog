@@ -27,7 +27,7 @@ test('Codex offers /compact and /goal, then each enabled skill as a $name mentio
       cwd,
     ),
   ).toEqual([
-    { name: 'compact', description: 'Summarise the conversation to free context', source: 'cli' },
+    { name: 'compact', description: 'Summarise the conversation to free up space', source: 'cli' },
     {
       name: 'goal',
       description: 'Set a goal Codex keeps working toward',

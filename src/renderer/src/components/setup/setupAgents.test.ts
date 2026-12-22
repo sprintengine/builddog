@@ -130,10 +130,7 @@ test('an install that cannot run, or that fails, says why in words', async () =>
   await failing.install('codex', 'Codex')
   const failed = failing.get('codex')
   assert.equal(failed?.status, 'failed')
-  assert.match(
-    failed.status === 'failed' ? failed.message : '',
-    /Codex could not be installed: npm exited with code 1/u,
-  )
+  assert.match(failed.status === 'failed' ? failed.message : '', /Couldn’t install Codex: npm exited with code 1/u)
 
   const throwing = createAgentInstalls({
     methods: async () => {

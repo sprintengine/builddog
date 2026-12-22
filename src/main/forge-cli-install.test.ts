@@ -77,7 +77,7 @@ test('with Homebrew, Homebrew installs the tool and is asked nothing', async () 
       run: async () => ran({ code: 1, stderr: 'Error: no space' }),
     }),
   )
-  assert.deepEqual(failed, { ok: false, reason: 'failed', message: 'Homebrew could not install it: Error: no space' })
+  assert.deepEqual(failed, { ok: false, reason: 'failed', message: 'Homebrew couldn’t install it: Error: no space' })
 })
 
 test('without Homebrew, only gh is installed for the person; the others are theirs to install', async () => {

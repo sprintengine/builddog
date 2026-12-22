@@ -64,14 +64,14 @@ test('a wrong field is named, with the range it takes', () => {
   assert.equal(hour.ok, false)
   if (!hour.ok) {
     assert.equal(hour.field, 'hour')
-    assert.equal(hour.error, 'Hour 25 doesn’t exist — use 0–23.')
+    assert.equal(hour.error, 'Hour 25 doesn’t exist. Use 0–23.')
   }
   const weekday = parseCronSchedule('0 9 * * funday')
   assert.equal(weekday.ok, false)
   if (!weekday.ok) assert.equal(weekday.field, 'weekday')
   const backwards = parseCronSchedule('0 9 * * 5-1')
   assert.equal(backwards.ok, false)
-  if (!backwards.ok) assert.equal(backwards.error, 'Weekday range 5-1 runs backwards.')
+  if (!backwards.ok) assert.equal(backwards.error, 'Weekday range 5-1 is backwards.')
   const count = parseCronSchedule('0 9 * *')
   assert.equal(count.ok, false)
   if (!count.ok) {

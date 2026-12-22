@@ -682,7 +682,7 @@ test('NewAgentPanel interaction', async () => {
       })
       await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
       assert.equal(staged(), MAX_ATTACHMENTS_PER_TURN, 'the one that fits is staged, the one past it is not')
-      assert.match(view.text(), new RegExp(`at most ${MAX_ATTACHMENTS_PER_TURN} images`), 'and the box says why')
+      assert.match(view.text(), new RegExp(`up to ${MAX_ATTACHMENTS_PER_TURN} images`), 'and the box says why')
       view.unmount()
       resetNewChatDraftsForTests()
     })

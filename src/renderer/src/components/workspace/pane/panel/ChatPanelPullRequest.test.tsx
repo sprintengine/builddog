@@ -402,7 +402,7 @@ test('the confirm step says how many uncommitted changes the pull request leaves
   )
   await mounted.act(async () => button?.click())
   const note = await waitFor(() => dom.window.document.querySelector('[data-create-pull-request-uncommitted]'))
-  expect(note.textContent).toBe('3 uncommitted changes won’t be included: only the branch’s commits are pushed.')
+  expect(note.textContent).toBe('3 uncommitted changes won’t be included. Only commits are pushed.')
   const title = await waitFor(() => dom.window.document.querySelector<HTMLInputElement>('input[maxlength="300"]'))
   await waitFor(() => (title.value === 'feat: marks' ? title : null))
   const create = [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent === 'Create')
@@ -415,7 +415,7 @@ test('the confirm step says how many uncommitted changes the pull request leaves
 
 test('one uncommitted change is said in the singular', async () => {
   const { uncommittedNote } = await import('../../../panels/agentChat/createPullRequest')
-  expect(uncommittedNote(1)).toBe('1 uncommitted change won’t be included: only the branch’s commits are pushed.')
+  expect(uncommittedNote(1)).toBe('1 uncommitted change won’t be included. Only commits are pushed.')
 })
 
 async function waitFor<T>(read: () => T | null | undefined): Promise<T> {
@@ -459,7 +459,9 @@ test('a watched pull request says what it waits on, in words, and offers Stop wa
   )
   const button = strip.container.querySelector<HTMLButtonElement>('[data-panel-pull-request]')
   expect(button?.textContent).toContain('#12 · Check failed')
-  expect(button?.getAttribute('aria-label')).toMatch(/Check failed\. BuildDog is watching it: a check failed/)
+  expect(button?.getAttribute('aria-label')).toMatch(
+    /Check failed\. A check failed, so BuildDog asked the agent to fix it/,
+  )
   const chevron = strip.container.querySelector<HTMLButtonElement>('button[aria-label$="and Stop watching"]')
   expect(chevron).not.toBe(null)
   await strip.act(async () => chevron?.click())
@@ -536,7 +538,7 @@ test('on GitLab the control says merge request, and a page opened instead says w
   expect(copied).toEqual(['Body'])
   const note = await waitFor(() => container.querySelector('[data-create-pull-request-note]'))
   expect(note.textContent).toBe(
-    'GitLab’s page opened instead. Install glab and run `glab auth login` to open merge requests from here. The description is on the clipboard to paste into the page.',
+    'We opened GitLab’s page instead. Install glab and run `glab auth login` to open merge requests from here. The description is copied. Paste it into the page.',
   )
   expect(container.querySelector('[data-create-pull-request-error]')).toBe(null)
   await unmount()
@@ -614,9 +616,9 @@ test('a forge page the system would not open is not claimed opened, and the titl
   expect(asked).toEqual([page])
   expect(copied).toEqual(['feat: marks\n\nBody'])
   expect(note).toBe(
-    'GitLab’s page could not be opened, so the title and description are on the clipboard. Install glab and run `glab auth login` to open merge requests from here.',
+    'Couldn’t open GitLab’s page, so we copied the title and description for you. Install glab and run `glab auth login` to open merge requests from here.',
   )
-  expect(note).not.toContain('opened instead')
+  expect(note).not.toContain('We opened')
 })
 
 test('a merge request opened without a known address opens the list of them, and says why', async () => {
@@ -626,16 +628,16 @@ test('a merge request opened without a known address opens the list of them, and
     kind: 'list',
     url: list,
     place: 'GitLab',
-    reason: 'glab opened the merge request without saying its address.',
+    reason: "glab opened the merge request but didn't give a link to it.",
   }
   const opened = await confirmCreate(outcome, { ok: true })
   expect(opened.asked).toEqual([list])
   expect(opened.copied).toEqual([])
   expect(opened.note).toBe(
-    'glab opened the merge request without saying its address. GitLab’s merge request list opened, to look for it there.',
+    "glab opened the merge request but didn't give a link to it. We opened GitLab’s merge request list so you can look for it there.",
   )
   const unopened = await confirmCreate(outcome, { ok: false, message: 'No handler.' })
   expect(unopened.note).toBe(
-    'glab opened the merge request without saying its address. Look for it in GitLab’s merge request list.',
+    "glab opened the merge request but didn't give a link to it. Look for it in GitLab’s merge request list.",
   )
 })

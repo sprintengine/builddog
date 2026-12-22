@@ -96,7 +96,7 @@ test('a chat is read from its Studio page by page under one export id, then hand
 test('a Studio from before exports were read over the protocol is not asked, and the person is told', async () => {
   const { client, asked } = fakeStudio([], false)
   await expect(readStudioChatExport(client as never, { workspaceId: 'w1', agentId: 'agent-1' })).rejects.toThrow(
-    'older than this window',
+    'This copy of BuildDog is too old to export a chat. Update it, then try again.',
   )
   expect(asked).toEqual([])
 })
@@ -107,7 +107,7 @@ test('a Studio whose pages go nowhere is stopped, not asked forever', async () =
     { events: [], nextOffset: 1 },
   ])
   await expect(readStudioChatExport(client as never, { workspaceId: 'w1', agentId: 'agent-1' })).rejects.toThrow(
-    'could not be read',
+    'Couldn’t read the chat.',
   )
 })
 
@@ -140,7 +140,7 @@ test('a transcript that could not be read from there is said, and the shell is n
   expect(saveChatExport).not.toHaveBeenCalled()
   expect(useToastStore.getState().toasts).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ title: 'Could not export the chat', description: 'mac-mini is offline.' }),
+      expect.objectContaining({ title: 'Couldn’t export the chat', description: 'mac-mini is offline.' }),
     ]),
   )
 })

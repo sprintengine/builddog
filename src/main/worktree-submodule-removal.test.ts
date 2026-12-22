@@ -115,7 +115,7 @@ test('a submodule commit no remote holds keeps the worktree', async () => {
 
   const entry = await sweep(path)
   assert.equal(entry?.verdict, 'unmerged')
-  assert.match(entry?.detail ?? '', /no remote-tracking branch/)
+  assert.match(entry?.detail ?? '', /a submodule has commits that aren’t on any remote branch \(/)
   assert.equal(await git(lib, 'rev-parse', 'HEAD'), local)
 })
 
@@ -129,7 +129,7 @@ test('a submodule commit only its reflog still holds keeps the worktree', async 
 
   const entry = await sweep(path)
   assert.equal(entry?.verdict, 'unmerged')
-  assert.match(entry?.detail ?? '', /no remote-tracking branch/)
+  assert.match(entry?.detail ?? '', /a submodule has commits that aren’t on any remote branch \(/)
   assert.equal(await exists(path), true)
 })
 
@@ -175,7 +175,7 @@ test('a commit in a deinitialized submodule’s stored repository keeps the work
 
   const entry = await sweep(path)
   assert.equal(entry?.verdict, 'unmerged')
-  assert.match(entry?.detail ?? '', /no remote-tracking branch/)
+  assert.match(entry?.detail ?? '', /a submodule has commits that aren’t on any remote branch \(/)
   assert.equal(await exists(path), true)
 })
 

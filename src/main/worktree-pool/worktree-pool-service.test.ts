@@ -338,7 +338,7 @@ test('a prefix named after the repository’s remote refuses the lease up front,
   const harness = makeService({ branchPrefix: 'Origin' })
   const leased = await harness.service.lease({ repoRoot: repo, name: 'main', owner: 'agent-main' })
   assert.equal(leased.ok ? null : leased.reason, 'invalid-name')
-  assert.match(leased.ok ? '' : leased.message, /would hide the branches of this repository’s remote “origin”/u)
+  assert.match(leased.ok ? '' : leased.message, /would clash with this repository’s remote “origin”/u)
   assert.equal(await exists(join(container, 'app-01')), false, 'no slot was made for a lease that cannot finish')
 })
 
@@ -531,14 +531,14 @@ test('a lease given back by the window that took it is returned at once, with no
   const harness = makeService()
   const leased = await lease(harness, 'closed-chat')
   const released = await harness.service.action({ kind: 'release', leaseId: leased.leaseId })
-  assert.deepEqual(released, { ok: true, message: 'Returned to the pool.' })
+  assert.deepEqual(released, { ok: true, message: 'Done. BuildDog can use this worktree again.' })
   assert.equal((await slotAt(harness, 'app-01')).state, 'idle')
   assert.equal(await lockReason(leased.path), null, 'unlocked')
   // A plain release keeps the branch: a chat brought back later needs it.
   assert.notEqual(await git(repo, 'branch', '--list', leased.branch), '', 'its branch is kept')
   assert.deepEqual(await harness.service.action({ kind: 'release', leaseId: leased.leaseId }), {
     ok: false,
-    message: 'No such lease.',
+    message: 'BuildDog can’t find that worktree.',
   })
 })
 
@@ -546,7 +546,7 @@ test('a lease given back as unused takes its empty branch with it', async () => 
   const harness = makeService()
   const leased = await lease(harness, 'worktree-off')
   const released = await harness.service.action({ kind: 'release', leaseId: leased.leaseId, unused: true })
-  assert.deepEqual(released, { ok: true, message: 'Returned to the pool.' })
+  assert.deepEqual(released, { ok: true, message: 'Done. BuildDog can use this worktree again.' })
   assert.equal(await git(repo, 'branch', '--list', leased.branch), '', 'its unused branch is deleted')
 })
 
@@ -578,14 +578,14 @@ test('a lease someone has worked in is never moved by a catch-up', async () => {
 
   for (const leased of [edited, committed]) {
     const caught = await harness.service.action({ kind: 'catch-up', leaseId: leased.leaseId })
-    assert.deepEqual(caught, { ok: true, message: 'Left as it is: it has been worked in.' })
+    assert.deepEqual(caught, { ok: true, message: 'Left as it is, because work has started in it.' })
   }
   assert.equal(await git(edited.path, 'rev-parse', 'HEAD'), edited.baseSha, 'the edited one stays at its base')
   assert.equal(await readFile(join(edited.path, 'README.md'), 'utf8'), '# edited\n', 'with its edit')
   assert.equal(await git(committed.path, 'rev-parse', 'HEAD'), own, 'the committed one keeps its commit')
   assert.deepEqual(await harness.service.action({ kind: 'catch-up', leaseId: 'no-such-lease' }), {
     ok: false,
-    message: 'No such lease.',
+    message: 'BuildDog can’t find that worktree.',
   })
 })
 
@@ -706,7 +706,7 @@ test('a turn starting in a slot when its return begins postpones the return befo
   const harness = makeService({ git: runner, leases, failWrite: () => (writes.count++, false) })
   const leased = await lease(harness, 'starting')
   // Between its hold and its activeTurnId: on no live list yet.
-  const turn = held(await leases.acquireShared(leased.path, { reason: 'a turn is starting in it' }))
+  const turn = held(await leases.acquireShared(leased.path, { reason: 'an agent is starting work in it' }))
   calls.length = 0
   writes.count = 0
   assert.equal(await harness.service.release(leased.leaseId), 'postponed')
@@ -733,7 +733,7 @@ test('a return is held up only by holds it conflicts with, and skips a slot the 
 
   const second = await lease(harness, 'second')
   const pools = exclusive(
-    await leases.tryExclusive(second.path, 'the pool is removing this worktree', { owner: 'worktree-pool' }),
+    await leases.tryExclusive(second.path, 'BuildDog is removing this worktree', { owner: 'worktree-pool' }),
   )
   assert.equal(await harness.service.release(second.leaseId), 'busy', 'the pool’s own step decides')
   pools.release()
@@ -772,7 +772,7 @@ test('removing a slot that is not ready to reuse says so, whatever holds its pat
   const leases = createWorktreeLeases()
   const harness = makeService({ leases })
   const leased = await lease(harness, 'leased')
-  const turn = held(await leases.acquireShared(leased.path, { reason: 'a turn is starting in it' }))
+  const turn = held(await leases.acquireShared(leased.path, { reason: 'an agent is starting work in it' }))
   const refused = await harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })
   assert.deepEqual(refused, { ok: false, message: 'Only a worktree that is ready to reuse can be removed.' })
   turn.release()
@@ -784,13 +784,13 @@ test('a catch-up waits for a removal under way, then runs', async () => {
   const leased = await lease(harness, 'catching')
   const removing = exclusive(await leases.tryExclusive(leased.path, 'this worktree is being removed'))
   const catching = harness.service.catchUp(leased.leaseId)
-  await waitingAt(leases, leased.path, 'the pool is catching this worktree up')
+  await waitingAt(leases, leased.path, 'updating this worktree')
   assert.equal(await settled(catching), false, 'waits')
   assert.deepEqual(
     (await leases.holders(leased.path)).map(({ reason, waiting }) => ({ reason, waiting })),
     [
       { reason: 'this worktree is being removed', waiting: false },
-      { reason: 'the pool is catching this worktree up', waiting: true },
+      { reason: 'updating this worktree', waiting: true },
     ],
   )
   removing.release()
@@ -875,10 +875,10 @@ test('a turn or terminal starting in a slot keeps every step that would change i
 
   await writeFile(join(next.path, 'README.md'), '# edited\n')
   assert.equal((await returnAll(harness)).find((entry) => entry.path === next.path)?.verdict, 'held')
-  const stashing = held(await leases.acquireShared(next.path, { reason: 'a turn is starting in it' }))
+  const stashing = held(await leases.acquireShared(next.path, { reason: 'an agent is starting work in it' }))
   const stashed = await harness.service.action({ kind: 'held', repoRoot: repo, slotId: 'app-02', action: 'stash' })
   assert.equal(stashed.ok, false, 'a held slot’s action')
-  assert.match(stashed.message ?? '', /busy \(a turn is starting in it\)/)
+  assert.match(stashed.message ?? '', /busy \(an agent is starting work in it\)/)
   assert.equal(await readFile(join(next.path, 'README.md'), 'utf8'), '# edited\n', 'its work is untouched')
   stashing.release()
   assert.deepEqual(await leases.holders(container), [], 'every hold given up')
@@ -910,10 +910,10 @@ test('a turn or terminal starting while its slot is returned or removed waits fo
   let paused = pauseAtStatus(leased.path)
   const returning = harness.service.release(leased.leaseId)
   await paused.reached
-  const turn = leases.acquireShared(leased.path, { reason: 'a turn is starting in it' })
-  await waitingAt(leases, leased.path, 'a turn is starting in it')
+  const turn = leases.acquireShared(leased.path, { reason: 'an agent is starting work in it' })
+  await waitingAt(leases, leased.path, 'an agent is starting work in it')
   assert.equal(await settled(turn), false, 'the turn waits while the return is in git')
-  assert.ok('blockedBy' in (await leases.tryExclusive(leased.path, 'the cleanup is removing this worktree')))
+  assert.ok('blockedBy' in (await leases.tryExclusive(leased.path, 'BuildDog is cleaning up this worktree')))
   paused.resume()
   assert.equal(await returning, 'returned')
   const started = held(await turn)
@@ -1064,7 +1064,7 @@ test('removing an idle slot whose submodule holds a branch no remote has holds i
 
     const evicted = await harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })
     assert.equal(evicted.ok, false)
-    assert.match(evicted.message ?? '', /submodules hold work/)
+    assert.match(evicted.message ?? '', /submodules have work that isn’t saved anywhere else/)
     assert.equal(await git(lib, 'show', 'local-only:lib.txt'), 'work', 'the commit is still there')
     const slot = await slotAt(harness, 'app-01')
     assert.equal(slot.state, 'held')
@@ -1736,10 +1736,10 @@ test('after a failed fetch, leases fork from the ref as it stands without trying
   const first = await lease(harness, 'offline-one')
   assert.equal(fetches, 1)
   assert.equal(first.baseSha, before)
-  assert.match(first.baseNote ?? '', /could not be fetched/)
+  assert.match(first.baseNote ?? '', /\), so this starts from the last copy, which may be out of date/)
   const second = await lease(harness, 'offline-two')
   assert.equal(fetches, 1, 'no second wait on a remote that just failed')
-  assert.match(second.baseNote ?? '', /was not fetched/)
+  assert.match(second.baseNote ?? '', /failed, so this starts from the last copy, which may be out of date/)
   // Past the backoff it is tried again, and once it works the note goes.
   await git(repo, 'remote', 'set-url', 'origin', origin)
   harness.clock.offset += 2 * HOUR
@@ -2183,7 +2183,7 @@ test('worktree.cleanup takes the leased worktrees that hold nothing at once, and
     project.removed.map((entry) => [entry.path, entry.branch]),
     [[done, 'agent/done']],
   )
-  assert.match(project.removed[0].how, /given back to the worktree pool: clean, pushed and not in use/)
+  assert.match(project.removed[0].how, /ready to reuse: clean, pushed and not in use/)
   const kept = new Map(project.kept.map((entry) => [entry.path, entry.reason]))
   assert.match(kept.get(unfinished) ?? '', /1 uncommitted change/)
   assert.equal(kept.get(await realpath(byHand)) ?? kept.get(byHand), 'BuildDog did not make it')
@@ -2272,7 +2272,7 @@ test('a returned slot given to another agent since is refused to its old chat, w
   assert.equal(other.path, chat.path)
   const restored = await restoreGitWorktree({ repoRoot: repo, path: chat.path, branchName: 'agent/chat' })
   assert.equal(restored.ok, false)
-  assert.match(restored.ok ? '' : restored.message, /given to another agent/)
+  assert.match(restored.ok ? '' : restored.message, /now belongs to another agent/)
   assert.equal(await git(chat.path, 'branch', '--show-current'), 'agent/other', 'the other agent is untouched')
 
   // The branch deleted meanwhile is a refusal for good.
@@ -2317,7 +2317,7 @@ test('a slot held with its chat’s uncommitted work opens for that chat, and fo
 
   const stranger = await restoreGitWorktree({ repoRoot: repo, path: chat.path, branchName: 'agent/stranger' })
   assert.equal(stranger.ok, false)
-  assert.match(stranger.ok ? '' : stranger.message, /given to another agent/)
+  assert.match(stranger.ok ? '' : stranger.message, /now belongs to another agent/)
 
   // Returned again with the work still uncommitted, it is held again.
   await returnAll(harness)
@@ -2342,7 +2342,7 @@ test('a slot is not given back to its chat over ignored files a later agent left
 
   const restored = await restoreGitWorktree({ repoRoot: repo, path: chat.path, branchName: 'agent/chat' })
   assert.equal(restored.ok, false)
-  assert.match(restored.ok ? '' : restored.message, /ignored files its branch would overwrite \(\.env\)/)
+  assert.match(restored.ok ? '' : restored.message, /ignored files that its branch would overwrite \(\.env\)/)
   assert.equal(await readFile(join(chat.path, '.env'), 'utf8'), 'OTHER=1\n', 'the later agent’s file is untouched')
   assert.equal((await slotAt(harness, 'app-01')).state, 'idle')
 })
@@ -2649,10 +2649,10 @@ test('a full pool refuses only when no slot can be given back, naming each slot 
   const refused = await harness.service.lease({ repoRoot: repo, name: 'sixth' })
   assert.equal(refused.ok ? null : refused.reason, 'full')
   const message = refused.ok ? '' : refused.message
-  assert.match(message, /The pool already has 5 worktrees, and none can be given back now/)
+  assert.match(message, /All 5 worktrees are in use/)
   assert.match(message, /app-01 \(agent\/dirty\): 1 uncommitted change;/)
-  assert.match(message, /app-02 \(agent\/unpushed\): it has commits not pushed/)
-  assert.match(message, /app-03 \(agent\/working\): a turn or a background agent is running in it/)
+  assert.match(message, /app-02 \(agent\/unpushed\): it has commits that aren’t pushed/)
+  assert.match(message, /app-03 \(agent\/working\): an agent is working in it/)
   assert.match(message, /app-04 \(agent\/terminal\): a terminal is open in it/)
   assert.match(message, /app-05 \(agent\/on-screen\): its chat is open on screen/)
   for (const leased of [dirty, unpushed, working, terminal, onScreen]) {
@@ -2724,9 +2724,9 @@ test('the sweep keeps a slot whose chat still exists while it is dirty, unpushed
   const why = (leased: { path: string }) => swept.find((entry) => entry.path === leased.path)
   for (const leased of all) assert.equal(why(leased)?.verdict, 'in-use', leased.path)
   assert.equal(why(dirty)?.detail, '1 uncommitted change')
-  assert.match(why(hidden)?.detail ?? '', /^edits hidden from git status: README\.md$/)
-  assert.equal(why(unpushed)?.detail, 'it has commits not pushed')
-  assert.equal(why(working)?.detail, 'a turn or a background agent is running in it')
+  assert.match(why(hidden)?.detail ?? '', /^changes that git status doesn’t show: README\.md$/)
+  assert.equal(why(unpushed)?.detail, 'it has commits that aren’t pushed')
+  assert.equal(why(working)?.detail, 'an agent is working in it')
   assert.equal(why(terminal)?.detail, 'a terminal is open in it')
   assert.equal(why(onScreen)?.detail, 'its chat is open on screen')
   assert.equal(why(recent)?.detail, 'used 30 minutes ago')
@@ -2848,7 +2848,7 @@ test('a slot an agent leased for itself is taken back while its chat is idle, ne
   const agents = { agentIds: new Set(['agent-1']), agentKeys: new Set([agentLeaseKey('ws-1', 'agent-1')]) }
   let swept = await sweep(harness, [repo], 3, agents)
   assert.equal(swept[0]?.verdict, 'in-use')
-  assert.equal(swept[0]?.detail, 'its agent’s chat has a turn running')
+  assert.equal(swept[0]?.detail, 'its chat’s agent is working')
 
   harness.sessions.splice(0)
   swept = await sweep(harness, [repo], 0, agents)
@@ -2925,7 +2925,7 @@ test('a slot whose agent moved to another branch is still kept while it is dirty
   const why = (leased: { path: string }) => swept.find((entry) => entry.path === leased.path)
   assert.equal(why(dirty)?.verdict, 'in-use')
   assert.equal(why(dirty)?.detail, '1 uncommitted change')
-  assert.equal(why(unpushed)?.detail, 'it has commits not pushed')
+  assert.equal(why(unpushed)?.detail, 'it has commits that aren’t pushed')
   assert.equal(why(detached)?.detail, 'it is on a detached HEAD, not agent/scheduled-detached')
   assert.equal(await readFile(join(dirty.path, 'README.md'), 'utf8'), '# changed\n')
   assert.equal(await git(unpushed.path, 'branch', '--show-current'), 'agent/unpushed-work')
@@ -2950,7 +2950,7 @@ test('a commit cherry-picked onto the default branch and edited there since hold
   const why = (leased: { path: string }) => swept.find((entry) => entry.path === leased.path)
   assert.equal(why(picked)?.verdict, 'returned', why(picked)?.detail ?? '')
   assert.equal(why(own)?.verdict, 'in-use')
-  assert.equal(why(own)?.detail, 'it has commits not pushed')
+  assert.equal(why(own)?.detail, 'it has commits that aren’t pushed')
   assert.equal(await git(own.path, 'branch', '--show-current'), 'agent/own')
 })
 
@@ -3023,7 +3023,7 @@ test('a truly full pool says whose each slot is, why it stays, and when one may 
   assert.match(message, /app-01 \(agent\/recent, chat “Fix the login”\): used 3 minutes ago;/)
   assert.match(message, /app-02 \(agent\/dirty\): 1 uncommitted change;/)
   assert.match(message, /app-03 \(agent\/mcp, agent agent-7 in “Docs pass”\): its chat is open on screen\./)
-  assert.match(message, / app-01 may come free in 7 minutes, if nothing else holds it\. /)
+  assert.match(message, / app-01 may come free in 7 minutes, if nothing else is using it\. /)
   assert.equal(refused.ok ? null : refused.retryInMs, 7 * 60_000)
 
   const tools = createWorktreePoolTools({ pool: harness.service, findWorkspace: () => ({ folderPath: repo }) })
@@ -3031,7 +3031,7 @@ test('a truly full pool says whose each slot is, why it stays, and when one may 
   assert.equal(answer.isError, true)
   const error = (answer.structuredContent as { error: { code: string; message: string } }).error
   assert.equal(error.code, 'unavailable')
-  assert.match(error.message, /The pool already has 3 worktrees/)
+  assert.match(error.message, /All 3 worktrees are in use/)
   assert.match(
     error.message,
     /Do not clone the repository or run `git worktree add` instead: call worktree\.lease again in 7 minutes, or tell the person/,
@@ -3058,7 +3058,7 @@ test('a held slot whose work is gone is looked at again when a lease finds the p
   const since = (await slotAt(harness, 'app-01')).held?.since
   const refused = await harness.service.lease({ repoRoot: repo, name: 'refused' })
   assert.equal(refused.ok ? null : refused.reason, 'full')
-  assert.match(refused.ok ? '' : refused.message, /held with 1 changes for you to commit, stash or discard/)
+  assert.match(refused.ok ? '' : refused.message, /kept with 1 changes for you to commit, stash or discard/)
   assert.equal((await slotAt(harness, 'app-01')).held?.since, since, 'looked at, not held again')
 
   // Someone deleted the file by hand: the record still says held, the tree does not.
@@ -3440,7 +3440,7 @@ test('a full pool takes back a slot recovery adopted to an agent once no chat on
   restarted.live.push((await lease(restarted, 'busy')).path)
   const refused = await restarted.service.lease({ repoRoot: repo, name: 'refused' })
   assert.equal(refused.ok ? null : refused.reason, 'full')
-  assert.match(refused.ok ? '' : refused.message, /leased by an agent whose chat was not recorded/)
+  assert.match(refused.ok ? '' : refused.message, /in use by an agent, but BuildDog doesn’t know which chat/)
 
   // The agent is gone from it: the slot is weighed as anyone's unused lease.
   chat.agentIds = []
@@ -3616,8 +3616,8 @@ test('worktree.cleanup removes the pool’s ready spares, except one a terminal 
   assert.deepEqual(
     preview.projects[0].removed.map((entry) => [entry.path, entry.how]),
     [
-      [first.path, 'a ready spare; the pool makes another when a lease needs one'],
-      [second.path, 'a ready spare; the pool makes another when a lease needs one'],
+      [first.path, 'a spare, ready for the next chat'],
+      [second.path, 'a spare, ready for the next chat'],
     ],
   )
   assert.equal((await snapshot(harness)).slots.length, 3, 'a dry run removes nothing')
@@ -3629,7 +3629,7 @@ test('worktree.cleanup removes the pool’s ready spares, except one a terminal 
   )
   assert.deepEqual(
     answer.projects[0].kept.map((entry) => [entry.path, entry.reason]),
-    [[third.path, 'worktree pool slot: a terminal is open in it']],
+    [[third.path, 'BuildDog manages this worktree: a terminal is open in it']],
   )
   assert.equal(await exists(first.path), false)
   assert.equal(await exists(second.path), false)
@@ -3661,7 +3661,7 @@ test('worktree.cleanup keeps a ready spare that a person opened as a chat which 
   assert.deepEqual(answer.projects[0].removed, [])
   assert.deepEqual(
     answer.projects[0].kept.map((entry) => [entry.path, entry.reason]),
-    [[spare.path, 'worktree pool slot: its chat is open on screen']],
+    [[spare.path, 'BuildDog manages this worktree: its chat is open on screen']],
   )
   assert.equal(await exists(join(spare.path, 'README.md')), true, 'its folder is still there')
   assert.equal((await slotAt(harness, slotIdOf(spare.path))).state, 'idle')
@@ -3710,11 +3710,11 @@ test('worktree.cleanup removes a slot parked for a chat that is not working, kee
     project.removed.map((entry) => [entry.path, entry.branch]),
     [[parked.path, 'agent/parked']],
   )
-  assert.match(project.removed[0].how, /^parked for its chat, which is not working; its path is kept for the chat/)
+  assert.match(project.removed[0].how, /its chat isn’t running\. The worktree comes back in the same place/)
   const kept = new Map(project.kept.map((entry) => [entry.path, entry.reason]))
-  assert.equal(kept.get(changed.path), 'worktree pool slot: 1 uncommitted change')
-  assert.equal(kept.get(onScreen.path), 'worktree pool slot: its chat is open on screen')
-  assert.equal(kept.get(working.path), 'worktree pool slot: a turn or a background agent is running in it')
+  assert.equal(kept.get(changed.path), 'BuildDog manages this worktree: 1 uncommitted change')
+  assert.equal(kept.get(onScreen.path), 'BuildDog manages this worktree: its chat is open on screen')
+  assert.equal(kept.get(working.path), 'BuildDog manages this worktree: an agent is working in it')
 
   assert.equal(await exists(parked.path), false)
   assert.equal(harness.service.reservesPath(parked.path), true, 'its path is kept for its chat')
@@ -3746,12 +3746,8 @@ test('worktree.cleanup cleans the pool of a project that no chat mentions any mo
   assert.deepEqual(
     project.removed.map((entry) => [entry.path, entry.branch, entry.how]),
     [
-      [spare.path, 'agent/spare', 'a ready spare; the pool makes another when a lease needs one'],
-      [
-        orphaned.path,
-        'agent/orphaned',
-        'nobody uses it and nothing in it is only there, so it was given back and removed',
-      ],
+      [spare.path, 'agent/spare', 'a spare, ready for the next chat'],
+      [orphaned.path, 'agent/orphaned', 'nobody uses it and everything in it is saved elsewhere, so it was removed'],
     ],
   )
   assert.equal(await exists(orphaned.path), false)

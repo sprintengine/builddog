@@ -832,10 +832,10 @@ test('skillSourcesSeam', async () => {
     assert.equal(
       synced.skills.some((skill) => skill.id === RESEARCH_ID),
       false,
-      'a skill removed upstream leaves the source listing',
+      'a skill removed from the source leaves the source listing',
     )
     assert.ok(
-      markup().includes('Synced · 1 removed upstream · 1 installed skill updated'),
+      markup().includes('Synced · 1 removed from the source · 1 installed skill updated'),
       `the sync line states what changed, in counts: ${visibleText(markup())}`,
     )
 
@@ -922,7 +922,7 @@ test('skillSourcesSeam', async () => {
     }
     const install = async (sourceId: string, skillId: string): Promise<void> => {
       const result = await api.skillsInstall({ sourceId, skillId, workspaceRoot })
-      assert.ok(result.ok, `${sourceId}:${skillId} could not be installed: ${result.message ?? ''}`)
+      assert.ok(result.ok, `${sourceId}:${skillId}Couldn’t install : ${result.message ?? ''}`)
     }
     const sync = async (): Promise<{ refreshed: number; failures: { skillId: string }[] }> => {
       const result = await api.skillsSyncSource({ sourceId: 'github:mattpocock/skills', workspaceRoot })

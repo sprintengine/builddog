@@ -77,7 +77,7 @@ test('a failure is a title, one sentence and Retry, with the log folded', () => 
     () => (retried += 1),
   )
   const alert = host.querySelector('[role="alert"]')!
-  expect(alert.textContent).toContain('Codex did not update')
+  expect(alert.textContent).toContain("Codex didn't update")
   // What went wrong, in the command's own words: its most telling line.
   expect(alert.textContent).toContain('Homebrew stopped: permission denied.')
   // The log's last line is in the hint once and in the folded details once,
@@ -105,7 +105,7 @@ test('an update the app cannot run offers the exact command instead', () => {
     result: result({
       outcome: 'manual',
       manualCommand: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
-      error: 'BuildDog cannot tell how Codex at /Users/dev/.local/bin/codex was installed, so it does not update it.',
+      error: "BuildDog can't tell how Codex at /Users/dev/.local/bin/codex was installed, so it can't update it.",
     }),
     error: null,
   })
@@ -132,7 +132,7 @@ test('with nothing telling in what it printed, the sentence points at the detail
     error: null,
   })
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    'The update command stopped with an error. Show details has what it printed.',
+    'The update stopped with an error. Use Show details to see why.',
   )
 })
 
@@ -144,7 +144,7 @@ test('a Studio that sends no exit code still gets the pointer at the details', (
     error: null,
   })
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    'The update command stopped with an error. Show details has what it printed.',
+    'The update stopped with an error. Use Show details to see why.',
   )
 })
 

@@ -103,7 +103,7 @@ function fakeChat(): StudioChatBackend & { calls: ChatCalls } {
     rewind: async () => ({ ok: true }),
     handoff: async () => ({ ok: true, path: '/Users/dev/handoff.md' }),
     attachment: async () => ({ ok: false, message: 'No such picture.' }),
-    exportSource: async () => ({ ok: false, code: 'not_found', message: 'This chat could not be found.' }),
+    exportSource: async () => ({ ok: false, code: 'not_found', message: 'This chat couldn’t be found.' }),
     planDocument: async () => ({ ok: true, path: '/Users/dev/plan.md' }),
     commands: async (input) => ({ cli: input.cli, cwd: input.cwd, commands: [], fetchedAt: 1 }),
     onCommandsChanged: (listener) => {
@@ -910,7 +910,7 @@ test('a stream Studio cannot read is told to a client in stable words with an id
   owner.send({ t: 'sub', id: 'o', topic: 'conversation.session', params: { key } })
   const told = await owner.next(isT('subFailed'))
   assert.ok(told.t === 'subFailed')
-  assert.equal(told.message, 'BuildDog could not read this conversation just now.')
+  assert.equal(told.message, 'BuildDog couldn’t read this chat just now.')
   assert.equal(told.retryable, true)
   assert.ok(logs.some((line) => line.includes(`[${told.errorId}]`) && line.includes('EACCES')))
   const window = await windowClient(server)
@@ -1158,7 +1158,7 @@ function exportingChat(count: number, size = 10) {
   const reads: Array<{ workspaceId: string; agentId: string }> = []
   chat.exportSource = async (key) => {
     reads.push(key)
-    if (key.agentId !== 'agent-1') return { ok: false, code: 'not_found', message: 'This chat could not be found.' }
+    if (key.agentId !== 'agent-1') return { ok: false, code: 'not_found', message: 'This chat couldn’t be found.' }
     return {
       ok: true,
       chat: { title: 'Atlas', project: 'app', providerId: 'mock', modelId: 'mock', workspaceRoot: '/Users/dev/app' },

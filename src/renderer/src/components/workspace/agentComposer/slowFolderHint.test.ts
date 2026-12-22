@@ -48,6 +48,6 @@ test('only another distribution is refused a folder inside one', () => {
   assert.equal(hostRefusesFolder('local', UNC), null)
   assert.equal(hostRefusesFolder('wsl:Ubuntu', UNC), null)
   assert.equal(hostRefusesFolder('wsl:Ubuntu', 'C:\\Users\\dev\\repo'), null)
-  assert.equal(hostRefusesFolder('wsl:Debian', UNC), 'WSL: Debian cannot open a folder inside Ubuntu.')
+  assert.equal(hostRefusesFolder('wsl:Debian', UNC), 'WSL: Debian can’t open a folder inside Ubuntu.')
   assert.equal(hostRefusesFolder('wsl:Debian', null), null)
 })

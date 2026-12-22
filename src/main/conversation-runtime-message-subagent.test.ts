@@ -89,7 +89,7 @@ test('a chat whose provider cannot is refused in words, and nothing goes', async
       toolUseId: 'toolu_agent',
       message: 'Hi',
     })
-    assert.deepEqual(result, { ok: false, message: 'This chat cannot pass a message to one agent.' })
+    assert.deepEqual(result, { ok: false, message: 'This chat can’t send a message to just one agent.' })
     assert.equal(message, undefined)
   } finally {
     await f.cleanup()
@@ -117,7 +117,10 @@ test('a sub-agent cannot be switched past its ceiling, by any path, and may go s
   const f = await fixture({ ceiling: 'auto' })
   try {
     const refused = await f.runtime.setPermission({ sessionId: f.sessionId, permissionPreset: 'bypass' })
-    assert.deepEqual(refused, { ok: false, message: 'A subagent cannot run with more permission than its parent.' })
+    assert.deepEqual(refused, {
+      ok: false,
+      message: 'A subagent can’t have more permissions than the agent that started it.',
+    })
     const stricter = await f.runtime.setPermission({ sessionId: f.sessionId, permissionPreset: 'manual' })
     assert.equal(stricter.ok, true)
   } finally {

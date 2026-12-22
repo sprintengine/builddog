@@ -200,7 +200,7 @@ test('a failed probe returns words, writes nothing, and leaves the last good cat
   assert.deepEqual(entryFor(result, 'grok'), {
     cli: 'grok',
     catalog: null,
-    error: 'Grok models could not be listed: spawn EACCES',
+    error: "Couldn't list the models for Grok: spawn EACCES",
   })
   assert.equal(h.cache.writes, writes)
   assert.deepEqual(h.cache.data, before)
@@ -215,7 +215,7 @@ test('an absent CLI is skipped; one detection could not decide is an error; neit
   assert.deepEqual(entryFor(result, 'grok'), {
     cli: 'grok',
     catalog: null,
-    error: 'Could not tell whether Grok is installed, so its models were not checked.',
+    error: "Couldn't tell if Grok is installed, so its models weren't checked.",
   })
   assert.deepEqual(h.runs, [])
 })
@@ -227,7 +227,7 @@ test('a probe that never settles is abandoned at the guard; the service never th
   const guarded = discoverCliModels({ clis: ['grok'] }, h.deps)
   const result = await Promise.race([guarded, new Promise((resolve) => setTimeout(() => resolve('hung'), 8_000))])
   assert.notEqual(result, 'hung')
-  assert.match(String(entryFor(result as never, 'grok')?.error), /did not list its models/)
+  assert.match(String(entryFor(result as never, 'grok')?.error), /s to list its models\./)
 
   const broken = await discoverCliModels(
     { previous: { codex: { models: 'junk' } as never } },

@@ -262,7 +262,7 @@ test('a reservation that could not be made says nothing and is not asked for aga
   // Enter makes it itself, and says why when it fails.
   const made = await obtainNewChatWorktree('/Users/dev/app', '', null)
   assert.equal(made.ok, false)
-  assert.deepEqual(diagnostics, ['Worktree failed'])
+  assert.deepEqual(diagnostics, ['Couldn’t make the worktree'])
   // Turned off and on again: tried afresh.
   releaseNewChatWorktreeReservation('door')
   reserve('door', '/Users/dev/app')

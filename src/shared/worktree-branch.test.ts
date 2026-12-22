@@ -138,10 +138,13 @@ test('a leading name git keeps for itself is left out of the prefix', () => {
 })
 
 test('the field warns about a name git keeps for itself, and about a common remote’s', () => {
-  assert.match(worktreeBranchPrefixWarning('refs') ?? '', /“refs” is a name git keeps for itself/)
-  assert.match(worktreeBranchPrefixWarning('HEAD/x') ?? '', /“HEAD” is a name git keeps/)
-  assert.match(worktreeBranchPrefixWarning(' origin/ ') ?? '', /hide the branches of a remote named origin/)
-  assert.match(worktreeBranchPrefixWarning('Upstream') ?? '', /remote named Upstream/)
+  assert.match(worktreeBranchPrefixWarning('refs') ?? '', /Git uses the name “refs” itself/)
+  assert.match(worktreeBranchPrefixWarning('HEAD/x') ?? '', /Git uses the name “HEAD” itself/)
+  assert.match(
+    worktreeBranchPrefixWarning(' origin/ ') ?? '',
+    /can’t make worktrees with this prefix in a repository that has a remote called origin/,
+  )
+  assert.match(worktreeBranchPrefixWarning('Upstream') ?? '', /remote called Upstream/)
   for (const fine of ['', 'feat', 'jane/origin', 'originals'])
     assert.equal(worktreeBranchPrefixWarning(fine), null, fine)
 })

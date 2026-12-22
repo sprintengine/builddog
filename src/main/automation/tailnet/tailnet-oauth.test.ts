@@ -1173,7 +1173,7 @@ test('a sign-in whose node Tailscale cannot name is not completed, and an unname
     gateway.callFrom(null)
     const refused = await exchange(gateway, signIn, code)
     assert.equal(refused.json.error, 'invalid_grant')
-    assert.match(refused.json.error_description, /could not confirm through Tailscale/u)
+    assert.match(refused.json.error_description, /BuildDog couldn’t check with Tailscale which machine is signing in,/u)
     assert.equal(gateway.devices.listDevices().length, 0, 'no unbound grant is left behind')
     gateway.callFrom(MAC_MINI)
     const { signIn: second, refresh } = await signedIn(gateway)

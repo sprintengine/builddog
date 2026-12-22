@@ -208,7 +208,7 @@ test('terminalDrop', async () => {
       workspaceId: 'workspace-1',
     })
 
-    assert.deepEqual(sent, { ok: false, message: 'Terminal session is no longer running.' })
+    assert.deepEqual(sent, { ok: false, message: 'This terminal isn’t running any more.' })
     assert.deepEqual(writes, [])
   }
 

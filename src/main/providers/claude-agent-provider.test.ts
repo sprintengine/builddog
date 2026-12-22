@@ -3243,7 +3243,7 @@ test('a Claude turn takes no steer before its own message has reached the child'
     // The child is still being started: there is nothing yet to join.
     assert.deepEqual(await h.adapter.steer({ ...h.turn('turn_1'), message: 'too early' }), {
       ok: false,
-      message: 'The agent is not working on that turn any more.',
+      message: 'The agent isn’t working on that any more.',
     })
     await promptsRead(h.prompts, 1)
     assert.equal((await h.adapter.steer({ ...h.turn('turn_9'), message: 'another turn' })).ok, false)

@@ -156,9 +156,9 @@ test('catalogueLanding', async () => {
   run('a source no longer in the list is a notice, not a throw', () => {
     const outcome = resolve({ sourceId: 'github:gone/gone', itemId: 'read-one' }, {})
     assert.equal(outcome.status, 'missed')
-    assert.ok(outcome.status === 'missed' && outcome.notice.includes('read-one came from is not in your list'))
+    assert.ok(outcome.status === 'missed' && outcome.notice.includes('read-one came from isn’t in your list'))
     const bare = resolve({ sourceId: 'github:gone/gone', itemId: null }, {})
-    assert.deepEqual(bare, { status: 'missed', notice: 'That source is not in your list any more.' })
+    assert.deepEqual(bare, { status: 'missed', notice: 'That source isn’t in your list any more.' })
   })
 
   run('a plugin the scan does not hold, or a scan that failed, is said in the source’s name', () => {
@@ -173,7 +173,7 @@ test('catalogueLanding', async () => {
     )
     assert.deepEqual(failed, {
       status: 'missed',
-      notice: 'acme/hub could not be read, so read-one could not be opened.',
+      notice: 'Couldn’t load acme/hub, so read-one can’t be opened.',
     })
   })
 
@@ -188,7 +188,7 @@ test('catalogueLanding', async () => {
     })
     assert.deepEqual(outcome, {
       status: 'missed',
-      notice: 'Your sources could not be read, so read-one could not be opened.',
+      notice: 'Couldn’t load your sources, so read-one can’t be opened.',
     })
   })
 
@@ -203,7 +203,7 @@ test('catalogueLanding', async () => {
     // read to find out — the same rule the search box keeps.
     assert.deepEqual(resolve({ sourceId: '', itemId: 'read-one' }, {}), {
       status: 'missed',
-      notice: 'No source that has been read lists a plugin called read-one.',
+      notice: 'None of the sources loaded so far has a plugin called read-one.',
     })
     assert.equal(
       resolve({ sourceId: '', itemId: null }, {}).status,

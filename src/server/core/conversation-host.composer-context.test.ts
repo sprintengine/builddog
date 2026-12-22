@@ -190,7 +190,7 @@ test("a send's mentions are resolved against the chat's folder here, and one out
       mentions: [{ path: '../elsewhere.md', kind: 'file' }],
     })
     assert.equal(outside.ok, false)
-    assert.match(outside.message ?? '', /outside the workspace/u)
+    assert.match(outside.message ?? '', /You can only mention files inside the project folder\./u)
   } finally {
     await f.cleanup()
   }

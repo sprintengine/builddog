@@ -191,7 +191,7 @@ test("a refused pairing code names the desktop and says how to get a fresh one",
       deviceName: "Test phone",
     });
     assert.equal(result.ok, false);
-    assert.match(result.message, /generate a fresh one from the desktop|refused the pairing/u);
+    assert.match(result.message, /The desktop didn’t accept the pairing:/u);
   } finally {
     global.fetch = originalFetch;
   }
@@ -202,7 +202,7 @@ test("a 401 about the tailnet node is not an unpairing; a plain one still is", (
   assert.equal(unauthorizedResult({ error: { code: "peer_unverified", message: "x" } }).errorCode, "desktop_unavailable");
   const mismatch = unauthorizedResult({ error: { code: "peer_mismatch", message: "x" } });
   assert.equal(mismatch.errorCode, "unauthenticated");
-  assert.match(mismatch.message, /different Tailscale device/u);
+  assert.match(mismatch.message, /doesn’t recognize this phone/u);
   assert.equal(unauthorizedResult({ error: { code: "unauthorized" } }).message, "This device is no longer paired with the desktop.");
   assert.equal(unauthorizedResult(null).errorCode, "unauthenticated");
 });

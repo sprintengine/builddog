@@ -180,7 +180,7 @@ test('a Claude Code that cannot answer side questions says so rather than failin
       const answer = await h.adapter.askSideQuestion('conv_1', ask('Anything?'))
       expect(answer).toEqual({
         ok: false,
-        message: 'This version of Claude Code cannot answer side questions. Update it to ask one.',
+        message: 'This version of Claude Code can’t answer side questions. Update it to ask one.',
       })
     }
   } finally {

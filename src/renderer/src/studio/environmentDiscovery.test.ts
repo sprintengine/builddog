@@ -75,7 +75,7 @@ test('a create that is still not answered on the retry says so, and a chat with 
   await vi.advanceTimersByTimeAsync(121_000)
   const created = await started
   assert.equal(created.ok, false)
-  assert.match(created.ok ? '' : created.message, /mac-mini did not answer in time/u)
+  assert.match(created.ok ? '' : created.message, /mac-mini didn’t respond in time/u)
   assert.equal(mini.creates.length, 2)
 
   const withPicture = createEnvironmentChat(MACHINE, {
@@ -236,7 +236,10 @@ test('a machine too old to keep a file is refused before any chat is made there'
     files: ['/Users/dev/Desktop/budget.md'],
   })
   assert.equal(created.ok, false)
-  assert.match(created.ok ? '' : created.message, /cannot take files from this computer/u)
+  assert.match(
+    created.ok ? '' : created.message,
+    /BuildDog on that machine can’t take files from this computer\. Update/u,
+  )
   assert.equal(box.creates.length, 0, 'no empty chat is left there')
 })
 

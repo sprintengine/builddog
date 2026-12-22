@@ -523,7 +523,7 @@ test('turning reuse off says the ready worktrees go, and nothing changes unless 
   await click(toggle)
   let dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
   expect(dialog?.textContent).toContain('Stop reusing worktrees?')
-  expect(dialog?.textContent).toContain('The 2 ready worktrees are removed now')
+  expect(dialog?.textContent).toContain('Removes 2 spare worktrees now')
   await click(button(dialog!, 'Cancel'))
   expect(saved).toEqual([])
   await click(toggle)
@@ -537,7 +537,7 @@ test('settings that cannot be read are said so, not shown as saved defaults', as
     getWorktreePoolSettings: () => Promise.reject(new Error('settings file unreadable')),
   })
   await render()
-  expect(host.textContent).toContain("Could not read the pool's settings: settings file unreadable")
+  expect(host.textContent).toContain("Couldn't load the worktree settings: settings file unreadable")
 })
 
 test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB', async () => {

@@ -77,7 +77,7 @@ test('a missing CLI says so rather than opening a terminal that fails', async ()
     { providerId: 'claude-agent' },
     { detect: async () => detected(null), platform: 'darwin', home: () => '/Users/me' },
   )
-  expect(result).toMatchObject({ ok: false, message: expect.stringContaining('not installed') })
+  expect(result).toMatchObject({ ok: false, message: expect.stringContaining("isn't installed.") })
 })
 
 test('a provider that signs in with a stored key has no CLI sign-in', async () => {
@@ -111,7 +111,7 @@ test('a missing Kimi Code CLI is named as Kimi Code', async () => {
     { providerId: 'kimi-code-agent' },
     { detect: async () => detected(null), platform: 'darwin', home: () => '/Users/me' },
   )
-  expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/^Kimi Code CLI is not installed/) })
+  expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/^Kimi Code CLI isn't installed/) })
 })
 
 test('a CLI chat Studio cannot open a sign-in for has none to run', async () => {

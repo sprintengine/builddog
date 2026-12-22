@@ -95,13 +95,16 @@ test('PluginsSurface', async () => {
       'the command, verbatim',
     )
     assert.ok(markup.includes('Declares a hook command'), 'the warning names what the plugin carries')
-    assert.ok(markup.includes('Installing here does not copy its hooks'), 'and what an install here does with it')
+    assert.ok(
+      markup.includes('Nobody has checked them, so they won’t be installed'),
+      'and what an install here does with it',
+    )
     assert.equal(markup.includes('type="checkbox"'), false, 'no acknowledgement gate — hooks are not copied')
     assert.equal(markup.includes('Install to this workspace'), false, 'there is no all-in install')
     assert.equal(markup.includes('Enabled as security-guidance@claude-plugins-official'), false)
-    assert.ok(markup.includes('Its hooks are not installed'), 'Claude Code is told what does not land')
+    assert.ok(markup.includes('Its hooks won&#x27;t be installed'), 'Claude Code is told what does not land')
     assert.equal(markup.includes('also names security-guidance@claude-plugins-official'), false)
-    assert.ok(markup.includes('Its hooks are Claude Code-format'), 'Codex is told nothing lands')
+    assert.ok(markup.includes('Its hooks are made for Claude Code'), 'Codex is told nothing lands')
     assert.ok(markup.includes('Open on GitHub'))
   })
 
@@ -145,7 +148,7 @@ test('PluginsSurface', async () => {
     })
     assert.ok(markup.includes('Reading 42Crunch-AI/claude-plugins…'))
     assert.equal(markup.includes('>None<'), false, 'no component row claims emptiness')
-    assert.ok(markup.includes('Known once the plugin has been read'))
+    assert.ok(markup.includes('Shown once the plugin has loaded'))
   })
 
   run('each skill is its own install, and Use in agent appears only once it is in the workspace', () => {
@@ -240,7 +243,7 @@ test('PluginsSurface', async () => {
     })
     assert.ok(markup.includes('>Remove plugin<'))
     assert.ok(markup.includes('Update installed'))
-    assert.ok(markup.includes('Installed from this source at 1111111'))
+    assert.ok(markup.includes('You installed 1111111 from this source'))
   })
 
   console.log('plugin detail pane: ok')

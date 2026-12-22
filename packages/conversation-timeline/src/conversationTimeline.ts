@@ -321,7 +321,7 @@ function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): st
   if (status === 403) return 'Access refused'
   switch (error) {
     case 'authentication_failed':
-      return 'Couldn’t authenticate'
+      return 'Couldn’t sign in'
     case 'rate_limit':
       return 'Rate limited'
     case 'overloaded':
@@ -331,7 +331,7 @@ function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): st
     case 'billing_error':
       return 'Billing problem'
   }
-  if (status === 401) return 'Couldn’t authenticate'
+  if (status === 401) return 'Couldn’t sign in'
   if (status === 429) return 'Rate limited'
   if (status === 529) return 'Service overloaded'
   // No status at all: the service sent nothing back in time, or the connection

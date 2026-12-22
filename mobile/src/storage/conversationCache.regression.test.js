@@ -129,15 +129,15 @@ test("unknown corrupt copies are protected from eviction and replacement", async
   for (let i = 1; i <= 20; i++)
     files.set(`${i.toString(16)}-0.json`, "{unreadable");
   const before = [...files];
-  await assert.rejects(store.save("ff", value("new")), /queue is full/);
-  await assert.rejects(store.save("1", value("replacement")), /unreadable/);
+  await assert.rejects(store.save("ff", value("new")), /This phone can’t hold any more unsent messages\. Reconnect before/);
+  await assert.rejects(store.save("1", value("replacement")), /Couldn’t read this chat’s saved copy/);
   assert.deepEqual([...files], before);
 });
 test("eviction never removes pending sends and refuses overflow before accepting it", async () => {
   const { store, files } = fixture();
   for (let i = 1; i <= 20; i++)
     await store.save(i.toString(16), value(`send-${i}`));
-  await assert.rejects(store.save("ff", value("overflow")), /queue is full/);
+  await assert.rejects(store.save("ff", value("overflow")), /This phone can’t hold any more unsent messages\. Reconnect before/);
   await store.save("ff", { ...value(), pending: [] });
   assert.equal(files.size, 20);
   for (let i = 1; i <= 20; i++)

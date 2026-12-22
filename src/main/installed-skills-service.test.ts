@@ -379,5 +379,5 @@ test('an unreadable WSL home is reported instead of reading as no skills', async
     result.skills.map((skill) => skill.name),
     ['local'],
   )
-  assert.match(result.diagnostics.join('\n'), /WSL home/)
+  assert.match(result.diagnostics.join('\n'), /Couldn’t read your home folder in WSL, so skills installed there/)
 })

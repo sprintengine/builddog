@@ -50,7 +50,7 @@ test('update-detection', async () => {
     state: 'fetch-error',
     registryUrl: 'https://registry.test/marketplace.json',
     stale: false,
-    message: 'Marketplace registry fetch failed with HTTP 503.',
+    message: 'The marketplace answered with an error (HTTP 503).',
   }
 
   async function writeReceiptStore(path: string, receipts: Array<{ id: string; version: number }>): Promise<void> {
@@ -175,7 +175,7 @@ test('update-detection', async () => {
       const result = await readMarketplaceUpdateStates(svc)
       assert.equal(result.ok, false)
       if (result.ok) return
-      assert.match(result.message, /install receipt store is invalid/)
+      assert.match(result.message, /BuildDog can't read its record of installed plugins:/)
     })
   }
 

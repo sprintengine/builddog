@@ -286,7 +286,7 @@ test('a send the runtime turns away behind a running turn reaches the phone as b
       ok: false,
       code: 'busy',
       retryAfterMs: 1_000,
-      message: 'Conversation turn is already in progress.',
+      message: 'The agent is still working.',
     })
     const sent = await f.host.command(f.key, 'phone', 'during-a-turn', { kind: 'send', message: 'two' })
     assert.equal(sent.ok, false)
@@ -313,7 +313,7 @@ function memoryHeld() {
     heldBefore: (source) => holds.some((hold) => hold.source === source),
     cancel: (_chat, id) => {
       cancels.push(id)
-      return id === 'sm-1' ? { ok: true } : { ok: false, message: 'That message is already on its way into the chat.' }
+      return id === 'sm-1' ? { ok: true } : { ok: false, message: 'That message is already being sent.' }
     },
     list: (chat) => lists.get(chatOf(chat)) ?? [],
     onChanged: (listener) => {
@@ -439,7 +439,7 @@ test('a host that holds nothing takes a queued send as an ordinary one, and refu
       ok: false,
       code: 'busy',
       retryAfterMs: 1_000,
-      message: 'Conversation turn is already in progress.',
+      message: 'The agent is still working.',
     })
     const sent = await f.host.command(f.key, 'laptop', 'queued-1', { kind: 'send', message: 'two', queue: true })
     assert.equal(sent.code, 'busy', 'refused busy behind the turn, as before the member')
@@ -460,7 +460,7 @@ test('a held message is taken back through the held messages, refused once it is
     })
     const late = await f.host.command(f.key, 'laptop', 'cancel-2', { kind: 'cancelQueued', queuedId: 'sm-2' })
     assert.equal(late.ok, false)
-    assert.match(late.message ?? '', /on its way/)
+    assert.match(late.message ?? '', /That message is already being sent\./)
     assert.deepEqual(memory.cancels, ['sm-1', 'sm-2'])
   } finally {
     await f.cleanup()
@@ -681,7 +681,7 @@ test("a command held to its caller's limit is refused by a chat that runs looser
       limit: 'auto',
     })
     assert.notEqual(interrupted.code, 'ceiling_exceeded')
-    assert.match(interrupted.message ?? '', /no active turn/u)
+    assert.match(interrupted.message ?? '', /The agent isn’t working right now\./u)
     // At the caller's level, it goes.
     const lowered = await f.host.command(f.key, 'phone', 'lower', { kind: 'setPermissionPreset', preset: 'auto' })
     assert.equal(lowered.ok, true, lowered.message ?? '')
@@ -1071,7 +1071,7 @@ test("a remote model switch outside the chat's CLI catalog is refused before the
       assert.deepEqual(await f.host.command(f.key, 'phone', `m-${modelId}`, { kind: 'setModel', modelId }), {
         ok: false,
         code: 'unsupported_model',
-        message: 'Mock CLI does not offer that model.',
+        message: "Mock CLI doesn't have that model.",
       })
     assert.equal(setModel.mock.calls.length, 0)
     assert.deepEqual(switched, [])
@@ -1106,7 +1106,7 @@ test("an agent that names its own models offers those, not its CLI's catalog, an
     })
     assert.deepEqual(
       await f.host.command(f.key, 'phone', 'm-catalog', { kind: 'setModel', modelId: 'mock-large' }),
-      { ok: false, code: 'unsupported_model', message: 'Mock CLI does not offer that model.' },
+      { ok: false, code: 'unsupported_model', message: "Mock CLI doesn't have that model." },
       "the CLI catalog's ids are not ones the agent takes",
     )
     assert.equal(
@@ -1244,7 +1244,7 @@ test('a provider that binds a session to its model refuses a remote switch witho
     const start = vi.spyOn(f.runtime, 'startSession')
     assert.deepEqual(await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'mock-large' }), {
       ok: false,
-      message: 'This conversation provider cannot change models mid-conversation.',
+      message: 'This agent can’t change models in the middle of a chat.',
     })
     assert.equal(start.mock.calls.length, 0)
   } finally {

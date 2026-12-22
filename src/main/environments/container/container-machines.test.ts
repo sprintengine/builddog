@@ -141,7 +141,7 @@ test("an install that did not work says Homebrew's last line", async () => {
   const host = installHost(() => '@@os Darwin\n@@brew yes\n@@docker missing\n', { out: '', code: 1 })
   const after = await host.containers.installDocker({ kind: 'local' })
   expect(after.state).toBe('missing')
-  expect(after.words).toMatch(/^Homebrew did not install Colima/u)
+  expect(after.words).toMatch(/See the log in Settings › Advanced for more\./u)
   expect(host.logged.some((line) => line.startsWith('brew install colima docker'))).toBe(true)
 })
 
@@ -149,7 +149,7 @@ test('a Start that did not work says so, where Colima is still not running', asy
   const host = installHost(() => '@@os Darwin\n@@docker stopped colima\n', { out: '', code: 1 })
   const after = await host.containers.startDocker({ kind: 'local' })
   expect(after.state).toBe('stopped')
-  expect(after.words).toMatch(/^Colima did not start/u)
+  expect(after.words).toMatch(/See the log in Settings › Advanced for more\./u)
   expect(host.logged.some((line) => line.startsWith('colima start'))).toBe(true)
 })
 
@@ -328,7 +328,7 @@ test('on Windows, Start opens Docker Desktop where nothing answers, and says so 
   const after = await containers.startDocker({ kind: 'local' })
   expect(opened).toEqual(['docker.exe'])
   expect(after.state).toBe('stopped')
-  expect(after.words).toBe('Docker Desktop did not start: error during connect')
+  expect(after.words).toBe("Docker Desktop didn't start: error during connect")
 })
 
 test('a managed policy that turns containers off makes no container, and says who turned them off', async () => {

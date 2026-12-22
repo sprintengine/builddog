@@ -390,7 +390,10 @@ test("a call's limit and the connection's ceiling ride with the command as the t
   // A paired app held to its own ceiling hears it in an app's words.
   const app2 = await request(app, 's7', 'conversation.send', { key, commandId: 'send-7', message: 'go' })
   assert.equal(!app2.ok && app2.error.code, 'ceiling_exceeded')
-  assert.match(!app2.ok ? app2.error.message : '', /"auto" this app is allowed.*pair the app again/u)
+  assert.match(
+    !app2.ok ? app2.error.message : '',
+    /more permissions than this app is allowed \("auto"\).*pair the app again/u,
+  )
   // The limit is no member of the command the chat is given.
   assert.deepEqual(backend.commands.at(-1)?.command, { kind: 'send', message: 'go' })
   // It lowers a preset and a create as the ceiling does.
@@ -902,13 +905,13 @@ test('a refusal from below is answered in stable words, never the runtime’s ow
   const c = await open(path, pairFakeClient(auth, 'app', ['conversation:operate', 'conversation:create']))
   const sent = await request(c, 's1', 'conversation.send', { key, commandId: 'boom', message: 'explode' })
   const { errorId, ...said } = (!sent.ok && sent.error) || { errorId: undefined }
-  assert.deepEqual(said, { code: 'unavailable', message: 'BuildDog could not carry that out.' })
+  assert.deepEqual(said, { code: 'unavailable', message: 'BuildDog couldn’t do that.' })
   assert.match(errorId ?? '', /^[0-9a-f]{12}$/)
   // The log has the real cause, under the id the client was given.
   assert.ok(logs.some((line) => line.includes(`[${errorId}]`) && line.includes('ENOENT')))
   const created = await request(c, 'c1', 'conversation.create', { workspaceId: 'ws-9', commandId: 'nowhere' })
   assert.equal(!created.ok && created.error.code, 'unknown_workspace')
-  assert.equal(!created.ok && created.error.message, 'There is no workspace with that id here.')
+  assert.equal(!created.ok && created.error.message, 'That workspace isn’t here.')
   const otherId = !created.ok && created.error.errorId
   assert.ok(otherId && otherId !== errorId, 'each refusal has an id of its own')
 })

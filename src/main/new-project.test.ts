@@ -159,7 +159,7 @@ describe('new project', () => {
       fakeDeps({ fetch: github.fetch }),
     )
     expect(result).toMatchObject({ ok: true, repository: null })
-    expect(result.ok && result.warning).toMatch(/not confirmed/u)
+    expect(result.ok && result.warning).toMatch(/Not published, because you didn’t confirm the GitHub repository\./u)
     expect(github.calls).toEqual([])
   })
 

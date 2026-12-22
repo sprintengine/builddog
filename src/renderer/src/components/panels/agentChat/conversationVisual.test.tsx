@@ -142,7 +142,7 @@ test('a sanitizer that did not load says so, and Retry asks for it again', async
   act(() => root.render(<fresh.ConversationMarkdown text={visual('Offline')} />))
   await settleUntil(() => container.querySelector('.ds-code-block__note') !== null)
   const note = container.querySelector('.ds-code-block__note')
-  expect(note?.textContent).toBe('Shown as source: the visual renderer could not be loaded · Retry')
+  expect(note?.textContent).toBe('Shown as source: the viewer couldn’t be loaded · Retry')
 
   vi.doMock('dompurify', () => vi.importActual('dompurify'))
   const retry = [...(note?.querySelectorAll('button') ?? [])].find((button) => button.textContent === 'Retry')

@@ -75,7 +75,9 @@ describe.skipIf(process.platform === 'win32')('an editor save stays in the proje
   test('a link opened from outside the project is not written through', async () => {
     const link = join(outside, 'link.txt')
     await symlink(join(outside, 'secret.txt'), link)
-    await expect(writefileHandler()(null, link, 'changed', { roots: [project] })).rejects.toThrow(/a link/)
+    await expect(writefileHandler()(null, link, 'changed', { roots: [project] })).rejects.toThrow(
+      /That file links to another file\. Open that one and save it there\./,
+    )
     expect(await readFile(join(outside, 'secret.txt'), 'utf8')).toBe('original')
   })
 })

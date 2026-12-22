@@ -270,9 +270,7 @@ test('the environment is edited as NAME=value lines', () => {
 
 test('a machine state reads in words', () => {
   const base = { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl' } as const
-  expect(executionHostStateWords({ ...base, state: 'stopped' })).toBe(
-    'Stopped — starts when a workspace on it needs it',
-  )
+  expect(executionHostStateWords({ ...base, state: 'stopped' })).toBe('Stopped — starts when a workspace needs it')
   expect(
     executionHostStateWords({ ...base, state: 'unavailable', reason: 'This distribution is not installed.' }),
   ).toBe('This distribution is not installed.')
@@ -292,7 +290,7 @@ test('a distribution’s server connection is on Advanced, not in its detail on 
 
   await act(async () => root.render(<WslServerConnectionRows />))
   expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeTruthy()
-  expect(host.textContent).toContain('Running, reached through the stdio bridge. (loopback did not work)')
+  expect(host.textContent).toContain('Running, connected through the bridge. (loopback did not work)')
 })
 
 test('a distribution that is turned off has no server connection row', async () => {
@@ -304,7 +302,7 @@ test('a distribution that is turned off has no server connection row', async () 
 
 test('the server state is said in words, whatever it is', () => {
   expect(serverWords({ state: 'stopped' })).toMatch(/Starts with the first chat/u)
-  expect(serverWords({ state: 'ready', transport: 'loopback' })).toBe('Running, reached over loopback.')
+  expect(serverWords({ state: 'ready', transport: 'loopback' })).toBe('Running, connected directly.')
   expect(serverWords({ state: 'shut-down', reason: 'WSL was shut down.' })).toBe('WSL was shut down.')
   expect(serverWords({ state: 'unavailable' })).toBe('Not running.')
 })
@@ -342,7 +340,7 @@ test('where containers can be made and adding an SSH machine both show in the de
   await again()
   expect(host.textContent).toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('New container')
-  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
+  expect(host.textContent).toContain('Colima is installed but not running. Start it to make containers.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
 })
 
@@ -399,7 +397,7 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
       routes: [{ kind: 'tailnet', connection: 'tnc_2' }],
       machine: { kind: 'paired', name: 'old-box' },
       descriptor: null,
-      connection: { state: 'signed-out', detail: 'Revoked this device', lastReachedAt: null, remedy: 'Pair again' },
+      connection: { state: 'signed-out', detail: 'Access removed', lastReachedAt: null, remedy: 'Pair again' },
       compatibility: 'unknown',
     },
   ]
@@ -413,7 +411,7 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
   expect(names[0]).toContain('Always available')
   expect(names[1]).toContain('Running · WSL 2')
   expect(names[2]).toContain('Not answering')
-  expect(names[3]).toContain('Revoked this device')
+  expect(names[3]).toContain('Access removed')
   // Retry asks the owner of that machine's best route; Pair again goes where pairings are made.
   await act(async () => host.querySelector<HTMLElement>('[aria-label="Retry, mac-mini"]')!.click())
   expect(retries).toEqual(['tailnet:tnc_1'])
@@ -550,7 +548,7 @@ test("the places that another machine shares follow this device's machines, and 
   api.containerDockerStatus = async () => ({ state: 'missing', words: '', imageReady: false, canStart: null })
   api.sshEnvironmentOpenLearned = async (place: unknown) => {
     opened.push(place)
-    return { ok: false, reason: 'build-box did not open with this computer’s SSH: Permission denied.' }
+    return { ok: false, reason: 'Couldn’t connect to build-box with this computer’s SSH: Permission denied.' }
   }
   others = [
     {

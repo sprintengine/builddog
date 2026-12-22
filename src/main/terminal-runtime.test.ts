@@ -4182,7 +4182,7 @@ test('terminal-runtime', async () => {
         'live by then',
       )
 
-      const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'the pool is returning this worktree'))
+      const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'BuildDog is putting this worktree away'))
       let done = false
       const waiting = spawn('session_folder_wait').then((result) => {
         done = true
@@ -4790,7 +4790,7 @@ test('terminal-runtime', async () => {
       assert.equal(result.ok, false, 'a hook-incapable CLI must not spawn as an agent')
       assert.match(
         !result.ok ? (result.message ?? '') : '',
-        /cannot report agent status/,
+        /" can’t tell BuildDog what its agent is doing, so you can’t use it as an agent/,
         'the refusal names the reason, never silently substitutes',
       )
       assert.equal(mockPty.spawnCalls.length, 0, 'nothing is spawned for a refused CLI')

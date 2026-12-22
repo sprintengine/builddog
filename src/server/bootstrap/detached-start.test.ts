@@ -219,6 +219,6 @@ test('a run lock that names another machine is refused in words, its pid never s
   })
   assert.match(
     result.stdout,
-    /@@BUILDDOG_FAIL other-host A BuildDog server is already running for this home on build-box-2/u,
+    /@@BUILDDOG_FAIL other-host A BuildDog server on build-box-2 is already using this home folder/u,
   )
 })

@@ -66,7 +66,10 @@ test('a headless server says how it is updated: by the desktop that installed it
     /Windows PC that started it/,
   )
   assert.equal(updates(detached('bootstrap')).method, 'bootstrap')
-  assert.match(updates(detached('bootstrap')).manual ?? '', /when it next connects/)
+  assert.match(
+    updates(detached('bootstrap')).manual ?? '',
+    /A desktop installed this BuildDog server over SSH\. Update the app on/,
+  )
   assert.equal(updates(detached('systemd')).method, 'manual')
   assert.match(updates(detached('systemd')).manual ?? '', /started by systemd/)
   assert.equal(updates({}).method, 'manual')

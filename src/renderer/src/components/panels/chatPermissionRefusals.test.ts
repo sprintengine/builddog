@@ -11,7 +11,7 @@ test('Cursor cannot be held to Manual, and the row says why', () => {
   assert.deepEqual(
     chatPermissionRefusals({ cli: 'cursor', allowed: ['none', 'auto', 'bypass'], permissionModes: true }),
     {
-      manual: 'Cursor edits files without asking, so it cannot ask before every change.',
+      manual: 'Cursor edits files without asking, so it can’t ask before every change.',
     },
   )
 })
@@ -19,15 +19,15 @@ test('Cursor cannot be held to Manual, and the row says why', () => {
 // The new-chat picker dims the same rows: both read conversationPermissionPresetRefusals.
 test('Antigravity is not offered Manual or Auto, and each row says why', () => {
   assert.deepEqual(chatPermissionRefusals({ cli: 'antigravity', allowed: ['none', 'bypass'], permissionModes: true }), {
-    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
-    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+    manual: 'BuildDog can’t confirm yet that Antigravity asks before every change in a chat.',
+    auto: "BuildDog can’t confirm yet which of Antigravity's own modes matches Auto in a chat.",
   })
 })
 
 test('a preset the provider does not list is dimmed', () => {
   assert.deepEqual(chatPermissionRefusals({ cli: 'grok', allowed: ['none', 'bypass'], permissionModes: true }), {
-    manual: 'This agent cannot run with this preset.',
-    auto: 'This agent cannot run with this preset.',
+    manual: 'This agent can’t use these permissions.',
+    auto: 'This agent can’t use these permissions.',
   })
 })
 

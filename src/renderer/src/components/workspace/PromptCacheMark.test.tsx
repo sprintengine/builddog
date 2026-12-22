@@ -43,7 +43,7 @@ test('Auto compact off: the yellow warning, unchanged', () => {
   const drawn = mark(expiring(), false)
   expect(drawn?.dataset.tone).toBe('warn')
   expect(drawn?.className).toContain('--tone-warn')
-  expect(drawn?.getAttribute('aria-label')).toMatch(/^Cache expires in 8m\. Then the next message re-sends/)
+  expect(drawn?.getAttribute('aria-label')).toMatch(/^Cache expires in 8m\. After that, your next message re-reads/)
 })
 
 test('Auto compact on: blue, saying it compacts by itself and when the cache goes', () => {
@@ -51,10 +51,10 @@ test('Auto compact on: blue, saying it compacts by itself and when the cache goe
   expect(drawn?.dataset.tone).toBe('auto')
   expect(drawn?.className).toContain('--tone-info')
   expect(drawn?.getAttribute('aria-label')).toBe(
-    'Auto-compacts before prompt cache expires. Cache expires in 8m. Auto compact is on for this chat.',
+    'Auto-compacts before prompt cache expires. Auto compact is on. It will run in 8m at most.',
   )
   expect(drawn?.getAttribute('title')).toBe(
-    'Auto-compacts before prompt cache expires\nCache expires in 8m. Auto compact is on for this chat.',
+    'Auto-compacts before prompt cache expires\nAuto compact is on. It will run in 8m at most.',
   )
 })
 

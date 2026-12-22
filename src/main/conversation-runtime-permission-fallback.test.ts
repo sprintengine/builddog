@@ -191,7 +191,10 @@ test('a turn whose child will not start under the mode is sent again with no fla
   assert.equal(chat.events.filter((next) => next.type === 'content_delta').length, 1)
   const [notice] = notices(chat.events)
   assert.equal(notice?.payload?.permissionPreset, 'none')
-  assert.match(String(notice?.payload?.notice), /^Refusing CLI would not start with Manual, so this chat runs with no/)
+  assert.match(
+    String(notice?.payload?.notice),
+    /^Refusing CLI wouldn’t start in Manual\. For now, Refusing CLI’s own settings decide/,
+  )
   assert.match(String(notice?.payload?.notice), /argument 'acceptEdits' is invalid/)
 })
 
@@ -379,7 +382,7 @@ test('a session that will not start under the mode starts with no flag, and the 
   assert.deepEqual(chat.provider.starts, ['auto', 'none'])
   const [notice] = notices(chat.events)
   assert.equal(notice?.payload?.permissionPreset, 'none')
-  assert.match(String(notice?.payload?.notice), /^Refusing CLI would not start with Auto/)
+  assert.match(String(notice?.payload?.notice), /^Refusing CLI wouldn’t start in Auto\./)
   assert.match(String(notice?.payload?.notice), /unknown option '--permission-mode'/)
 })
 

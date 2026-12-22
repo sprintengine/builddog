@@ -161,7 +161,7 @@ test('each owner reports how its machines stand, and Retry asks the owner of the
       .map((entry) => [formatEnvironmentRoute(entry.routes[0]!), entry.connection.state, entry.connection.detail])
   assert.deepEqual(states(), [
     ['local', 'up', 'Always available'],
-    ['wsl:Ubuntu', 'unknown', 'Stopped — starts when a workspace on it needs it · WSL 2'],
+    ['wsl:Ubuntu', 'unknown', 'Stopped — starts when a workspace needs it · WSL 2'],
     ['tailnet:tnc_1', 'offline', 'Offline'],
     ['ssh:m_box', 'connecting', 'Installing Studio server 0.4.0 (34 MB)'],
   ])

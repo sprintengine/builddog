@@ -379,7 +379,7 @@ test('studio-plugin', async () => {
     assert.ok(result.ok, result.ok ? '' : result.message)
     assert.equal(result.claudePluginKey, '')
     assert.equal(
-      result.warnings.some((warning) => /not valid JSON/.test(warning)),
+      result.warnings.some((warning) => /isn't valid JSON/.test(warning)),
       true,
     )
     assert.equal(await readFile(path, 'utf8'), '{ "permissions": ', 'the half-typed file is untouched')
@@ -604,7 +604,7 @@ test('studio-plugin', async () => {
       hooksAcknowledgedAt: '',
     })
     assert.deepEqual(noWorkspace?.chips, ['Plugin', 'Built in'])
-    assert.match(noWorkspace?.summary ?? '', /Open a workspace/)
+    assert.match(noWorkspace?.summary ?? '', /installed when you open a workspace/)
 
     const installed = deriveStudioPluginRow({
       bundledVersion: '1.0.0',

@@ -564,7 +564,7 @@ test('a server that is not the build this app ships is refused before it is hand
     treeBuild: { builtAt: '2026-01-01T00:00:00.000Z' },
     maxAttempts: 1,
   })
-  await assert.rejects(wsl.connect('Ubuntu'), /another build of version/u)
+  await assert.rejects(wsl.connect('Ubuntu'), /Another copy of the app installed a different build of BuildDog/u)
   assert.equal(wsl.status('Ubuntu').state, 'unavailable')
   assert.ok(
     !existsSync(join(home, WSL_DATA_REL, 'data-0123456789ab', 'run', 'studio.lock')),
@@ -835,7 +835,7 @@ test("a WSL terminal holds its server: its agent's reports reach this PC through
   // behind when it fires does not turn the restart away.
   behind = 1_000
   await waitFor(() => since().slice(since().indexOf('unavailable')).includes('ready'), 30_000).catch(() =>
-    assert.fail(`the held server was not started again: ${since().join(', ')}`),
+    assert.fail(`the held server wasn’t started again: ${since().join(', ')}`),
   )
   // Let go: idle again, and stopped.
   wsl.release('Ubuntu', 'sid-1')
@@ -1040,7 +1040,7 @@ test('a server killed under a running distribution is a crash; under a stopped o
   await waitFor(() => wsl.status('Ubuntu').state === 'unavailable')
   assert.match(wsl.status('Ubuntu').reason ?? '', /stopped unexpectedly/u)
   await waitFor(() => first.owner.state === 'closed')
-  await assert.rejects(wsl.connect('Ubuntu'), /tried again in \d+ s/u, 'a crash is not restarted at once')
+  await assert.rejects(wsl.connect('Ubuntu'), /try it again in \d+ s/u, 'a crash is not restarted at once')
 
   const { manager: shutDown } = manager({
     homes: { Ubuntu: fakeHome('lifetime-2') },
@@ -1063,18 +1063,18 @@ test('crashes in a row wait longer each time, and one after a healthy run starts
   }
   await wsl.connect('Ubuntu')
   await crash()
-  await assert.rejects(wsl.connect('Ubuntu'), /tried again in 2 s/u)
+  await assert.rejects(wsl.connect('Ubuntu'), /try it again in 2 s/u)
   clock += 2_000
   await wsl.connect('Ubuntu')
   // Started, and down again at once: the next crash in a row.
   await crash()
-  await assert.rejects(wsl.connect('Ubuntu'), /tried again in 4 s/u)
+  await assert.rejects(wsl.connect('Ubuntu'), /try it again in 4 s/u)
   clock += 4_000
   await wsl.connect('Ubuntu')
   // A run long enough to call healthy.
   clock += 10 * 60_000
   await crash()
-  await assert.rejects(wsl.connect('Ubuntu'), /tried again in 2 s/u)
+  await assert.rejects(wsl.connect('Ubuntu'), /try it again in 2 s/u)
 }, 60_000)
 
 test('a server started again while a crash is being looked into is not then said to have stopped', async () => {

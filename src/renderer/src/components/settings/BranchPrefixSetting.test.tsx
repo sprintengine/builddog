@@ -84,10 +84,10 @@ test('the branch prefix warns, as it is typed, about a remote’s name or one gi
   const warning = () => host.querySelector('[role="status"]')?.textContent ?? null
   expect(warning()).toBeNull()
   await type('origin')
-  expect(warning()).toContain('would hide the branches of a remote named origin')
+  expect(warning()).toContain('“origin” is a common name for a git remote. You can’t make worktrees with this prefix')
   expect(input.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2)
   await type('refs/feat')
-  expect(warning()).toContain('“refs” is a name git keeps for itself')
+  expect(warning()).toContain('Git uses the name “refs” itself')
   expect(host.textContent).toContain('New worktrees are named feat/fix-login')
   await type('feat')
   expect(warning()).toBeNull()

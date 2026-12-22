@@ -294,7 +294,7 @@ test('a CLI that opened the request without a readable address says the address 
   const glab = glabSignedIn({ create: { stdout: 'Done.\n' } })
   assert.deepEqual(await createForgePullRequests({ glab }).create(target('git@gitlab.com:acme/app.git'), TEXT), {
     kind: 'address-unknown',
-    reason: 'glab opened the merge request without saying its address.',
+    reason: "glab opened the merge request but didn't give a link to it.",
   })
 })
 
@@ -302,7 +302,7 @@ test('a creation that ran out of time asks the list once, and says the address i
   const slow = glabSignedIn({ create: { found: true, code: -1, timedOut: true } })
   assert.deepEqual(await createForgePullRequests({ glab: slow }).create(target('git@gitlab.com:acme/app.git'), TEXT), {
     kind: 'address-unknown',
-    reason: 'glab did not answer in time, so the merge request may or may not be open.',
+    reason: "glab didn't answer in time. Check whether the merge request was opened.",
   })
   assert.deepEqual(
     slow.calls.map((call) => call.args.slice(0, 2)),
@@ -338,7 +338,7 @@ test('a Gitea served under a path lists addresses this cannot read, so its looku
   // Created, but neither the list nor tea's output gives an address to record.
   assert.deepEqual(await forges.create(onSubpath, TEXT), {
     kind: 'address-unknown',
-    reason: 'tea opened the pull request without saying its address.',
+    reason: "tea opened the pull request but didn't give a link to it.",
   })
   // A readable list with no row from the branch is still a settled "none".
   const other = teaSignedIn({ list: { stdout: CODEBERG_ROW('open', 'feature/other') } })

@@ -84,7 +84,7 @@ test('an agent that is not running is refused in words', async () => {
   try {
     const stopped = await f.host.command(f.key, 'phone', 'stop-1', { kind: 'stopSubagent', toolUseId: 'toolu_gone' })
     assert.equal(stopped.ok, false)
-    assert.match(stopped.message ?? '', /not running any more|cannot stop one agent/)
+    assert.match(stopped.message ?? '', /This chat can’t stop just one agent\./)
   } finally {
     await f.cleanup()
   }

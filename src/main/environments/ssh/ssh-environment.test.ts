@@ -144,7 +144,7 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   const beforeDrop = first.spawned.length
   first.spawned.at(-1)!.child.kill()
   assert.ok(await until(() => first.env.summary().state === 'reconnecting', 5_000))
-  assert.match(first.env.summary().stateText, /Reconnecting to build-box — last reached/u)
+  assert.match(first.env.summary().stateText, /Reconnecting to build-box, last reached/u)
   // A chat asking meanwhile joins the reconnect rather than starting its own.
   const joined = await Promise.all([
     first.env.connect({ interactive: false }),
@@ -220,7 +220,7 @@ test("an SSH machine's server runs under the desktop's managed policy: none deli
     const managed = harness(home)
     const governed = await managed.env.connect({ interactive: true })
     assert.ok(
-      managed.changes.some((line) => line.includes('so that it runs under your organisation')),
+      managed.changes.some((line) => line.includes("to use your organisation's policy…")),
       managed.changes.join('\n'),
     )
     assert.equal(governed.owner.welcome.policy?.fingerprint, fingerprint)
@@ -255,7 +255,7 @@ test("two desktops with different policies on one machine do not keep replacing 
   const a = harness(home, { policy: () => first })
   const b = harness(home, { policy: () => second })
   const restarts = () =>
-    [...a.changes, ...b.changes].filter((line) => line.includes('so that it runs under your organisation')).length
+    [...a.changes, ...b.changes].filter((line) => line.includes("to use your organisation's policy…")).length
 
   // Each desktop's reconnect is played in turn (`rest` lets a session go with
   // no reconnect of its own), so that one desktop's restart never races the
@@ -277,7 +277,10 @@ test("two desktops with different policies on one machine do not keep replacing 
 
   // B, which has replaced it once already, does not replace it again on its
   // own: it stops, says why, and waits for the person.
-  await assert.rejects(b.env.connect({ interactive: false }), /runs under a different policy/u)
+  await assert.rejects(
+    b.env.connect({ interactive: false }),
+    /doesn't use the policy that your organisation set for this desktop/u,
+  )
   assert.equal(b.env.summary().state, 'failed')
   assert.equal(b.env.summary().action, 'connect')
   assert.equal(readRecord().pid, settled.pid, 'the server that A uses is left alone')
@@ -289,7 +292,10 @@ test("two desktops with different policies on one machine do not keep replacing 
   await b.env.connect({ interactive: true })
   pids.add(readRecord().pid)
   assert.equal(readRecord().policy, second.fingerprint)
-  await assert.rejects(a.env.connect({ interactive: false }), /runs under a different policy/u)
+  await assert.rejects(
+    a.env.connect({ interactive: false }),
+    /doesn't use the policy that your organisation set for this desktop/u,
+  )
   assert.equal(restarts(), 3)
   a.env.disconnect()
   b.env.disconnect()
@@ -560,7 +566,7 @@ test("ssh's failures become the machine's state in words; a reconnect that needs
   })
   await assert.rejects(refused.env.connect({ interactive: true }))
   assert.equal(refused.env.summary().state, 'failed')
-  assert.match(refused.env.summary().stateText, /build-box refused the connection/u)
+  assert.match(refused.env.summary().stateText, /build-box didn't accept the connection/u)
   assert.equal(refused.env.summary().action, 'connect')
 
   const changed = harness(scratch, {
@@ -583,7 +589,7 @@ test("ssh's failures become the machine's state in words; a reconnect that needs
   // A failure the person saw is not retried by every background caller (a view polling git).
   const refusedBefore = refused.spawned.length
   for (let poll = 0; poll < 3; poll++)
-    await assert.rejects(refused.env.connect({ interactive: false }), /build-box refused the connection/u)
+    await assert.rejects(refused.env.connect({ interactive: false }), /build-box didn't accept the connection/u)
   assert.equal(refused.spawned.length, refusedBefore, 'no ssh ran for them')
   await assert.rejects(refused.env.connect({ interactive: true }))
   assert.equal(refused.spawned.length, refusedBefore + 1, 'Connect in Settings still tries')
@@ -771,7 +777,7 @@ test('a bootstrap that outlives its backstop is given up on in words, and its ss
   assert.equal(machine.env.summary().state, 'failed')
   assert.equal(
     machine.env.summary().stateText,
-    'build-box did not finish connecting in 2 seconds; see its diagnostics.',
+    "build-box didn't finish connecting in 2 seconds. Check its diagnostics.",
   )
   assert.ok(await until(() => killed(machine.spawned[0]!.child), 5_000), 'its ssh was killed')
   // The real one is the 45 minutes the words name.
@@ -780,10 +786,16 @@ test('a bootstrap that outlives its backstop is given up on in words, and its ss
 
 test('install failures read as sentences', () => {
   assert.match(installFailureWords('unpack tar: Disk quota exceeded', 'build-box'), /your disk quota is full/u)
-  assert.match(installFailureWords('node-run sh: Permission denied', 'build-box'), /mounted noexec/u)
+  assert.match(
+    installFailureWords('node-run sh: Permission denied', 'build-box'),
+    /\)\. Its home folder may not allow programs to run \(noexec\), or its/u,
+  )
   assert.match(
     installFailureWords(`digest ${'a'.repeat(64)} ${'b'.repeat(64)}`, 'build-box'),
-    /did not match its checksum/u,
+    /downloaded isn't the file we expected \(its checksum doesn't match:/u,
   )
-  assert.match(installFailureWords('fetch-tool', 'build-box'), /neither curl nor wget/u)
+  assert.match(
+    installFailureWords('fetch-tool', 'build-box'),
+    /needs curl or wget to download Node\.js, and has neither\. Turn off/u,
+  )
 })

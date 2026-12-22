@@ -101,8 +101,11 @@ test('a Studio whose socket is not the live one neither pairs nor revokes', asyn
   cleanups.push(() => second.stop())
   assert.equal(second.getStatus().running, false)
   assert.match(second.getStatus().lastError ?? '', /Another BuildDog is already serving/)
-  assert.throws(() => second.offer({ name: 'x', scopes: ['conversation:read'], ceiling: 'manual' }), /not serving/)
-  assert.throws(() => second.revoke('sla_1'), /not serving/)
+  assert.throws(
+    () => second.offer({ name: 'x', scopes: ['conversation:read'], ceiling: 'manual' }),
+    /This copy of BuildDog can’t connect to local apps, so it can’t pair/,
+  )
+  assert.throws(() => second.revoke('sla_1'), /This copy of BuildDog can’t connect to local apps, so it can’t pair/)
 })
 
 test('revoking an app that gave agents tools releases its names and forgets the approvals for them', async () => {

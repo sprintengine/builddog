@@ -118,7 +118,7 @@ test('tailnetPanelModel', async () => {
       { scopes: ['workspace:read', 'conversation:read'], expiresAt: '2026-08-07T12:07:00Z' },
       now,
     )
-    assert.match(note, /already active/u)
+    assert.match(note, /\)\. Create a new one if you’ve lost it\./u)
     assert.match(note, /expires in 7 min/u)
     assert.ok(!/scopes/u.test(note), 'the pills carry the scopes; the note does not repeat them')
   })
@@ -137,7 +137,7 @@ test('tailnetPanelModel', async () => {
     const after = Date.parse('2026-09-02T21:05:01.000Z')
     assert.deepEqual(pairRequestAnswerable(request, before), { canAnswer: true, note: null })
     assert.equal(pairRequestAnswerable(request, after).canAnswer, false)
-    assert.match(String(pairRequestAnswerable(request, after).note), /lapsed/u)
+    assert.match(String(pairRequestAnswerable(request, after).note), /This request ran out of time\./u)
   })
 
   if (failures > 0) {

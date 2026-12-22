@@ -143,7 +143,10 @@ test('a desktop with a managed policy uses only a server that runs under it, and
   for (const [name, record, expected] of rows)
     assert.equal(kind(locateServer(probe(record), managed, 'build-box')), expected, name)
   const refused = locateServer(probe(server('1.5.0', [3, 2], { origin: 'cli' })), managed, 'build-box')
-  assert.match(refused.action === 'blocked' ? refused.reason : '', /does not run under the policy/u)
+  assert.match(
+    refused.action === 'blocked' ? refused.reason : '',
+    /doesn't use the policy that your organisation set for this desktop,/u,
+  )
   // A desktop with no policy uses whatever runs, under whatever policy it has.
   assert.equal(
     kind(locateServer(probe(server('1.5.0', [3, 2], { policy: 'bbbbbbbbbbbbbbbb' })), APP, 'build-box')),

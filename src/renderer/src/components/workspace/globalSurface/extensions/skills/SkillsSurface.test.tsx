@@ -310,7 +310,7 @@ test('SkillsSurface', async () => {
         onClose={() => {}}
       />,
     )
-    assert.ok(markup.includes('is not its directory name'), 'the mismatch is stated')
+    assert.ok(markup.includes('must match its folder name'), 'the mismatch is stated')
     assert.ok(
       /<button(?:(?!<\/button>)[\s\S])*?>Install skill<\/button>/.test(markup),
       'and it is a warning, never a refusal — Install is still a live control',
@@ -330,7 +330,7 @@ test('SkillsSurface', async () => {
         onClose={() => {}}
       />,
     )
-    assert.equal(conformant.includes('is not its directory name'), false)
+    assert.equal(conformant.includes('must match its folder name'), false)
   })
 
   run('a non-markdown file is shown as its own text, not rendered as markdown', () => {
@@ -350,7 +350,7 @@ test('SkillsSurface', async () => {
         onRetry={() => {}}
       />,
     )
-    assert.ok(markup.includes('SKILL.md could not be read.'))
+    assert.ok(markup.includes('Couldn’t read SKILL.md.'))
     assert.ok(markup.includes('GitHub rate limit reached.'), 'the real reason, not a generic failure')
     assert.ok(markup.includes('Try again'))
   })
@@ -517,10 +517,10 @@ test('SkillsSurface', async () => {
       result: {
         results: [],
         rateLimit: { limit: 10, remaining: 0, resetAt: '' },
-        degraded: condition('rate_limited', "GitHub's search limit is used up. It resets in about 1 min."),
+        degraded: condition('rate_limited', "You've hit GitHub's search limit. Try again in about 1 min."),
       },
     })
-    assert.ok(markup.includes('GitHub&#x27;s search limit is used up. It resets in about 1 min.'))
+    assert.ok(markup.includes('You&#x27;ve hit GitHub&#x27;s search limit. Try again in about 1 min.'))
     assert.ok(markup.includes('No searches left in this minute.'))
     assert.equal(markup.includes('no repositories tagged'), false, 'an exhausted budget is not "no match"')
   })

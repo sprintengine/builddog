@@ -21,7 +21,7 @@ test('a provider that takes a message mid-turn is steered; any other is stopped,
 test('a card the agent is blocked on holds the queued message, with the reason on the action', () => {
   const held = queuedTurnSendNow({ ...running, canSteer: true, awaitingApproval: true })
   assert.equal(held.disabled, true)
-  assert.match(held.reason ?? '', /open request/)
+  assert.match(held.reason ?? '', /Answer the agent’s request first\. It’s waiting on you\./)
   assert.equal(queuedTurnSendNow({ ...running, canSteer: false, awaitingApproval: true }).disabled, true)
 })
 

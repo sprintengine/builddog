@@ -51,7 +51,7 @@ test('git-stash', async () => {
       // A stale expected hash (the stack changed under the panel) is refused.
       const stale = await applyGitStash(repo, 0, 'f'.repeat(40), false)
       assert.equal(stale.ok, false)
-      assert.match(stale.message ?? '', /stash list changed/)
+      assert.match(stale.message ?? '', /The stash list has changed, so we refreshed it\. Try again\./)
 
       // Apply restores the changes and keeps the entry.
       const applied = await applyGitStash(repo, 0, stashHash, false)

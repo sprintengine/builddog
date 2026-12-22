@@ -413,7 +413,9 @@ test('review says the code runs with full access, and approves the fingerprint i
   const dialog = modal()!
   expect(dialog.textContent).toContain('Approve Insights?')
   expect(dialog.textContent).toContain('on this computer with full access')
-  expect(dialog.textContent).toContain('its own code is not limited')
+  expect(dialog.textContent).toContain(
+    'with full access: your files, your programs, your network and your accounts. What you allow below limits only what it can do through BuildDog. It doesn’t limit what its own code does.',
+  )
   expect(dialog.textContent).toContain('Needs care')
   expect(dialog.textContent).toContain('Runs chats with your agents')
   expect(dialog.textContent).toContain('Starts, messages and stops chats')
@@ -618,11 +620,11 @@ test('a catalogue that could not be read says so in one line of the list', async
     { id: 'community', kind: 'community', name: 'Community', entries: [NOTES_LISTING] },
   ]
   await mount()
-  expect(rowNames()).toContain('Official could not be read: the network is down')
+  expect(rowNames()).toContain("Couldn't load Official: the network is down")
   expect(rowNames()).toContain('Notes')
   // Turned off, it has nothing to say.
   await toggleFilter('Official')
-  expect(rowNames().some((name) => name?.includes('could not be read'))).toBe(false)
+  expect(rowNames().some((name) => name?.includes("Couldn't load"))).toBe(false)
 })
 
 test('the More menu removes the community catalogue after asking', async () => {
@@ -634,7 +636,7 @@ test('the More menu removes the community catalogue after asking', async () => {
     ),
   )
   expect(modal()?.textContent).toContain('Remove the community catalogue?')
-  expect(modal()?.textContent).toContain('What you installed from it stays')
+  expect(modal()?.textContent).toContain('Extensions you installed from it stay, but they won’t update anymore.')
 })
 
 test('built-in modules are folded away until asked for', async () => {
@@ -663,7 +665,7 @@ test('a built-in row shows what the Studio runs, and a switch the Studio refused
       source: 'bundled',
       enabled: true,
       running: false,
-      blocked: 'A module it needs is switched off.',
+      blocked: 'It needs another extension that’s switched off.',
       methods: [],
     },
   ]
@@ -674,14 +676,14 @@ test('a built-in row shows what the Studio runs, and a switch the Studio refused
   )!
   expect(row.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
   expect(row.querySelector('[data-testid="module-not-running"]')?.textContent).toBe(
-    'A module it needs is switched off.',
+    'It needs another extension that’s switched off.',
   )
   expect(useWorkspaceStore.getState().appSettings.modules?.[manifest.id]).toBe(true)
 
-  setEnabledAnswer = { ok: false, message: 'The choice could not be saved.' }
+  setEnabledAnswer = { ok: false, message: 'Couldn’t save your choice.' }
   await click(row.querySelector('[role="switch"]'))
   expect(enableCalls).toContainEqual([manifest.id, false])
-  expect(panel().textContent).toContain('The choice could not be saved.')
+  expect(panel().textContent).toContain('Couldn’t save your choice.')
   expect(useWorkspaceStore.getState().appSettings.modules?.[manifest.id]).toBe(true)
 })
 
@@ -690,7 +692,7 @@ test('a module added from a folder is uninstalled by the Studio, and forgotten h
   await click(button('More for Decision Log'))
   await click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === 'Uninstall'))
   const confirm = buttons(modal()!).find((candidate) => candidate.textContent?.trim() === 'Uninstall')
-  expect(document.body.textContent).toContain('Work it saved in your projects stays')
+  expect(document.body.textContent).toContain('Anything it saved in your projects stays')
   await click(confirm)
 
   expect(uninstallCalls).toEqual(['local.decision-log'])
@@ -727,10 +729,10 @@ test('a browser tab installs, approves, switches and uninstalls on the Studio, a
   expect(useWorkspaceStore.getState().appSettings.modules['acme.insights']).toBe(true)
 
   // A row's switch reaches the Studio too; one it refused changes nothing here.
-  setEnabledAnswer = { ok: false, message: 'The choice could not be saved.' }
+  setEnabledAnswer = { ok: false, message: 'Couldn’t save your choice.' }
   await click(rowOf('Decision Log').querySelector('[role="switch"]'))
   expect(enableCalls.at(-1)).toEqual(['local.decision-log', false])
-  expect(panel().textContent).toContain('The choice could not be saved.')
+  expect(panel().textContent).toContain('Couldn’t save your choice.')
   expect(useWorkspaceStore.getState().appSettings.modules['local.decision-log']).toBe(true)
   setEnabledAnswer = { ok: true, module: null }
   await click(rowOf('Decision Log').querySelector('[role="switch"]'))
@@ -756,7 +758,9 @@ test('a folder install that left symbolic links out says which', async () => {
   await click(
     [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'From a folder'),
   )
-  expect(panel().textContent).toContain('Symbolic links were left out: dist/shared.js.')
+  expect(panel().textContent).toContain(
+    'Some files were left out because they are only links to other files: dist/shared.js.',
+  )
 })
 
 test('a folder install that waits for approval opens its review at once', async () => {
@@ -894,7 +898,7 @@ test('an update held for review says why, and reviewing it closes the details fo
   installed = [{ ...DECISION_LOG, update: { version: '1.1.0', held: 'access', growth: ['the "network" permission'] } }]
   await mount()
   expect(rowOf('Decision Log').textContent).toContain(
-    'Version 1.1.0 waits for your review: it asks for the "network" permission.',
+    'Version 1.1.0 needs your review. It asks for the "network" permission.',
   )
   await click(button('Decision Log'))
   const details = document.querySelector('[role="dialog"][aria-label="Decision Log details"]')!

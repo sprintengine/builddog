@@ -249,7 +249,7 @@ test("a desktop's state reads in the words every machine list uses, with its one
   assert.deepEqual([revoked.kind, revoked.tone, revoked.words, revoked.actionLabel], [
     "signed-out",
     "danger",
-    "Revoked this device",
+    "Access removed",
     "Pair again",
   ]);
   assert.equal(at({ status: "stale" }).words, "Session expired");

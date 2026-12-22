@@ -114,7 +114,7 @@ test('a module is listed with its switch, whether it runs, why not, and what it 
       source: 'third-party',
       enabled: true,
       running: false,
-      blocked: 'It waits for your approval.',
+      blocked: 'It needs your approval.',
       methods: [],
     },
     { id: 'off', name: 'off', version: 1, source: 'bundled', enabled: false, running: false, methods: [] },
@@ -157,13 +157,13 @@ test('a switch that cannot be applied now is still kept for the next start, and 
     dataDir,
     moduleRoot: () => join(dataDir, 'modules'),
     view: () => null,
-    applyEnablement: async () => ({ ok: false, message: 'Scheduled agents could not start.' }),
+    applyEnablement: async () => ({ ok: false, message: 'Scheduled agents couldn’t start.' }),
     changed: () => undefined,
     ...quiet(),
   })
   assert.deepEqual(await lifecycle.setEnabled('scheduled-agents', true), {
     ok: false,
-    message: 'Scheduled agents could not start.',
+    message: 'Scheduled agents couldn’t start.',
   })
   assert.deepEqual(readModuleOverridesSync(dataDir), { 'scheduled-agents': true })
 })
@@ -509,7 +509,7 @@ test('an uninstall whose Settings values cannot be forgotten says so, and forget
   mkdirSync(tmp)
   const answer = await lifecycle.uninstall('local.notes')
   assert.equal(answer.ok, false)
-  assert.match(answer.ok ? '' : answer.message, /^Removed "local\.notes" but could not forget its Settings values/)
+  assert.match(answer.ok ? '' : answer.message, /^Removed "local\.notes", but couldn't clear its saved settings/)
   assert.equal(existsSync(join(root, 'local.notes')), false, 'its folder is gone all the same')
   assert.deepEqual(settings.get('local.notes'), { folder: 'inbox' }, 'what is still on disk is what is shown')
 })

@@ -423,7 +423,7 @@ test('a merge request glab opened without saying where opens the list of them, n
     kind: 'list',
     url: 'https://gitlab.com/acme/app/-/merge_requests',
     place: 'GitLab',
-    reason: 'glab opened the merge request without saying its address.',
+    reason: "glab opened the merge request but didn't give a link to it.",
   })
 })
 
@@ -568,7 +568,10 @@ test('the push and the creation are for the branch and commit confirmed, and ref
   await commit(clone, 'later.ts', 'export const later = 1\n', 'feat: later')
   const pushed = await creator.push(clone, pin)
   assert.equal(pushed.ok, false)
-  assert.match(!pushed.ok ? pushed.message : '', /moved after the pull request was confirmed/u)
+  assert.match(
+    !pushed.ok ? pushed.message : '',
+    /\), so nothing was pushed or opened\. Press Create PR again to use what/u,
+  )
   await assert.rejects(git(origin, 'rev-parse', '--verify', 'refs/heads/feature/marks'), 'nothing was pushed')
   const created = await creator.create(clone, { title: 'feat: marks', body: '' }, pin)
   assert.equal(created.ok, false)

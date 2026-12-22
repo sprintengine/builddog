@@ -66,7 +66,7 @@ test('an agent that is not running any more is said so', async () => {
   try {
     assert.deepEqual(await f.runtime.stopSubagent({ sessionId: f.sessionId, toolUseId: 'toolu_gone' }), {
       ok: false,
-      message: 'That agent is not running any more.',
+      message: 'That agent is no longer running.',
     })
   } finally {
     await f.cleanup()

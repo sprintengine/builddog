@@ -492,7 +492,7 @@ test('tailnet', async () => {
       assert.equal(status.enabled, true)
       assert.equal(status.running, false)
       assert.equal(status.endpoint, null)
-      assert.match(status.lastError ?? '', /no Tailscale interface was found/u)
+      assert.match(status.lastError ?? '', /Remote control is on, but Tailscale isn’t running on this machine\./u)
       await service.shutdown()
     } finally {
       await removeTestFolder(userDataDir)
@@ -532,7 +532,7 @@ test('tailnet', async () => {
 
       const refused = await service.setEnabled(true)
       assert.equal(refused.running, false, 'nothing binds while there is no interface')
-      assert.match(refused.lastError ?? '', /no Tailscale interface was found/u)
+      assert.match(refused.lastError ?? '', /Remote control is on, but Tailscale isn’t running on this machine\./u)
 
       tailscaleIsUp = true
       await waitFor(() => service.getStatus().running, 'the listener to bind once an interface appears')
@@ -587,9 +587,17 @@ test('tailnet', async () => {
       const down = service.getStatus()
       assert.equal(down.running, false, 'not serving, because nothing can reach it')
       assert.equal(down.endpoint, null, 'and no endpoint is claimed')
-      assert.match(down.lastError ?? '', /Tailscale is no longer up/u, 'the reason is said, not left blank')
+      assert.match(
+        down.lastError ?? '',
+        /Remote control stopped because Tailscale is no longer running on this/u,
+        'the reason is said, not left blank',
+      )
       assert.ok(
-        events.some((event) => !event.running && /no longer up/u.test(event.error ?? '')),
+        events.some(
+          (event) =>
+            !event.running &&
+            /Remote control stopped because Tailscale is no longer running on this/u.test(event.error ?? ''),
+        ),
         'every window is told over the push channel, not on next open',
       )
 

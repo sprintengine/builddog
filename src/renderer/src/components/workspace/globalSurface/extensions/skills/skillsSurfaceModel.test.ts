@@ -122,7 +122,7 @@ test('skillsSurfaceModel', async () => {
     assert.equal(summarizeSyncRun({ added: 0, removed: 0, refreshed: 0, failures: [] }), 'Synced · no new skills')
     assert.equal(
       summarizeSyncRun({ added: 2, removed: 1, refreshed: 4, failures: [] }),
-      'Synced · 2 new skills · 1 removed upstream · 4 installed skills updated',
+      'Synced · 2 new skills · 1 removed from the source · 4 installed skills updated',
     )
   })
 
@@ -355,7 +355,7 @@ test('skillsSurfaceModel', async () => {
     const items = groups.flatMap((group) => group.items)
     assert.equal(items.length, 2, 'a name the specification would reject is never a missing row')
     const template = items.find((item) => item.skillId === 'template')
-    assert.match(template?.nameWarning ?? '', /is not its directory name “template”/)
+    assert.match(template?.nameWarning ?? '', /must match its folder name, “template”/)
     assert.equal(items.find((item) => item.skillId === 'skills/tdd')?.nameWarning, '')
   })
 

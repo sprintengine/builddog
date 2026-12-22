@@ -541,7 +541,7 @@ test('terminalLines', async () => {
     const branch = diffScopeCopy({ diffScope: 'branch', branch: 'feat/y', files, pullRequests: [] })
     assert.equal(
       branch.tooltip,
-      '2 files added, 1 updated, 1 removed \u2014 changed on feat/y; this terminal shares the checkout, so a person or another terminal may have made some of it',
+      '2 files added, 1 updated, 1 removed \u2014 changed on feat/y; some of it may be from you or another terminal',
     )
     assert.equal(branch.srText, branch.tooltip)
     const branchless = diffScopeCopy({
@@ -558,10 +558,7 @@ test('terminalLines', async () => {
       files: { added: 0, updated: 4, removed: 0 },
       pullRequests: [],
     })
-    assert.equal(
-      folder.tooltip,
-      '4 files updated \u2014 uncommitted in this folder; this terminal has no branch of its own',
-    )
+    assert.equal(folder.tooltip, '4 files updated — uncommitted in this folder, which this terminal shares')
     assert.equal(folder.dim, true, 'the repo\u2019s state is nobody\u2019s work, so it steps back')
 
     // The landed line says WHY it shrank, and says it to a screen reader too —

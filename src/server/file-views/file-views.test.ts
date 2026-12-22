@@ -68,8 +68,8 @@ test('a missing, binary or oversized file is named with why, and the rest are sh
     ['missing.md', 'logo.png', 'big.log'],
   )
   assert.match(shown.failed[0]!.reason, /There is no file at/)
-  assert.match(shown.failed[1]!.reason, /not text/)
-  assert.match(shown.failed[2]!.reason, /up to 2 MB/)
+  assert.match(shown.failed[1]!.reason, /This file isn’t text\./)
+  assert.match(shown.failed[2]!.reason, /The limit is 2 MB/)
   await removeTestFolder(f.root)
 })
 

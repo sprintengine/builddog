@@ -213,7 +213,7 @@ test('a desktop built without usage limits watches none and refuses the command 
       action: 'schedule',
     })
     assert.equal(refused.ok, false)
-    assert.match(refused.message ?? '', /does not resume chats/)
+    assert.match(refused.message ?? '', /You can’t resume chats on this desktop from another device\./)
   } finally {
     await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })

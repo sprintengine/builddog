@@ -102,12 +102,12 @@ function setup() {
           held.reached()
           await held.wait
         }
-        if (!served.has(url)) throw new Error(`${url} answered HTTP 404.`)
+        if (!served.has(url)) throw new Error(`${url} answered with an error (HTTP 404).`)
         return JSON.parse(JSON.stringify(served.get(url)))
       },
       fetchBytes: async (url) => {
         imageFetches.push(url)
-        if (!served.has(url)) throw new Error(`${url} answered HTTP 404.`)
+        if (!served.has(url)) throw new Error(`${url} answered with an error (HTTP 404).`)
         return served.get(url) as Buffer
       },
     },
@@ -271,7 +271,7 @@ describe('installing from a catalogue entry', () => {
     const refused = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'sprintengine.notes' })
     expect(!refused.ok && refused.message).toMatch(/only BuildDog’s official catalogue/)
     const community = (await env.lifecycle.catalogue.catalogues(true)).find((catalogue) => catalogue.id === 'community')
-    expect(community?.error).toMatch(/only BuildDog’s official catalogue may list/)
+    expect(community?.error).toMatch(/, a name only BuildDog’s official catalogue can use, so BuildDog/)
     expect(community?.unread).toBeUndefined()
     expect(community?.entries).toEqual([])
 
@@ -297,7 +297,7 @@ describe('installing from a catalogue entry', () => {
     env.serveCatalogue('community', [{ id: 'acme.notes', source: { url: repo.url, ref: 'main' }, releases: [moved] }])
     const answer = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
     expect(!answer.ok && answer.message).toMatch(
-      /a listed version never moves.*remove acme\.notes and install it again/,
+      /A published version should never change.*remove acme\.notes and install it again/,
     )
 
     // Removing it starts afresh: the person installs what the catalogue lists now.
@@ -380,7 +380,7 @@ describe('installing from a git URL', () => {
     env.commit(repo.folder, repo.dir, { 'skills/notes/SKILL.md': `${SKILL}\nOther bytes again.\n` })
     const locked = await env.lifecycle.catalogue.installFrom({ git: repo.url })
     expect(!locked.ok && locked.message).toMatch(
-      /locked to commit .* in BuildDog’s release lock.*publish a new version/,
+      /doesn’t match commit .*, the one BuildDog has on record for it.*publish a new version/,
     )
   })
 
@@ -526,7 +526,7 @@ describe('installing from a git URL', () => {
     ])
     await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
     const answer = await env.lifecycle.catalogue.installFrom({ git: repo.url })
-    expect(!answer.ok && answer.message).toMatch(/remove it first/)
+    expect(!answer.ok && answer.message).toMatch(/\. Remove it first to install it from/)
   })
 })
 
@@ -640,7 +640,7 @@ describe('the kill list', () => {
 
     await env.lifecycle.uninstall('acme.notes')
     const again = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
-    expect(!again.ok && again.message).toMatch(/kill list removed acme\.notes 1\.0\.0/)
+    expect(!again.ok && again.message).toMatch(/BuildDog blocked acme\.notes 1\.0\.0/)
   })
 
   test('an older or far-future kill list is refused', async () => {
@@ -650,7 +650,9 @@ describe('the kill list', () => {
     env.serveKillList([{ id: 'acme.notes', reason: 'x' }], '2026-11-01T00:00:00Z')
     await expect(env.lifecycle.catalogue.killList.refresh()).rejects.toThrow(/older/)
     env.serveKillList([], '2027-11-01T00:00:00Z')
-    await expect(env.lifecycle.catalogue.killList.refresh()).rejects.toThrow(/too far ahead/)
+    await expect(env.lifecycle.catalogue.killList.refresh()).rejects.toThrow(
+      /The list of blocked extensions has a date too far in the future, so/,
+    )
   })
 })
 
@@ -866,7 +868,7 @@ describe('what installs is exactly what was checked', () => {
     const swapped = await env.release(repo.folder)
     env.serveCatalogue('community', [entry([swapped, v1])])
     const changed = await env.lifecycle.catalogue.update('acme.notes', '1.1.0')
-    expect(!changed.ok && changed.message).toMatch(/changed acme\.notes 1\.1\.0 since it was held/)
+    expect(!changed.ok && changed.message).toMatch(/changed acme\.notes 1\.1\.0 while it waited for your review/)
 
     // A newer release than the one shown.
     env.commit(repo.folder, repo.dir, {
@@ -944,9 +946,13 @@ describe('the kill list before every install', () => {
     ])
     env.served.delete(env.urls.killList)
     const catalogue = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
-    expect(!catalogue.ok && catalogue.message).toMatch(/could not read its kill list, so nothing installs/)
+    expect(!catalogue.ok && catalogue.message).toMatch(
+      /BuildDog couldn’t read its list of blocked extensions, so nothing can/,
+    )
     const fromGit = await env.lifecycle.catalogue.installFrom({ git: repo.url })
-    expect(!fromGit.ok && fromGit.message).toMatch(/could not read its kill list/)
+    expect(!fromGit.ok && fromGit.message).toMatch(
+      /BuildDog couldn’t read its list of blocked extensions, so nothing can/,
+    )
     expect(await env.installed()).toEqual([])
 
     env.serveKillList([])
@@ -966,7 +972,7 @@ describe('the kill list before every install', () => {
     ])
     env.serveKillList([{ id: 'acme.notes', versions: ['1.0.0'], reason: 'It sends your files away.' }])
     const answer = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
-    expect(!answer.ok && answer.message).toMatch(/kill list removed acme\.notes 1\.0\.0/)
+    expect(!answer.ok && answer.message).toMatch(/BuildDog blocked acme\.notes 1\.0\.0/)
   })
 })
 
@@ -977,7 +983,7 @@ describe('an install keeps its source', () => {
     const copy = env.repository('acme', 'notes-copy', notesFiles())
     expect(await env.lifecycle.catalogue.installFrom({ git: repo.url })).toMatchObject({ ok: true })
     const otherRepository = await env.lifecycle.catalogue.installFrom({ git: copy.url })
-    expect(!otherRepository.ok && otherRepository.message).toMatch(/installed from the git URL .*remove it first/)
+    expect(!otherRepository.ok && otherRepository.message).toMatch(/installed from the git URL .*Remove it first/)
     // The same repository at another ref is the same source.
     expect(await env.lifecycle.catalogue.installFrom({ git: repo.url, ref: 'main' })).toMatchObject({ ok: true })
 
@@ -985,7 +991,7 @@ describe('an install keeps its source', () => {
       { id: 'acme.notes', source: { url: repo.url, ref: 'main' }, releases: [await env.release(repo.folder)] },
     ])
     const toCatalogue = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
-    expect(!toCatalogue.ok && toCatalogue.message).toMatch(/installed from the git URL .*remove it first/)
+    expect(!toCatalogue.ok && toCatalogue.message).toMatch(/installed from the git URL .*Remove it first/)
 
     await env.lifecycle.uninstall('acme.notes')
     expect(await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })).toMatchObject({
@@ -995,7 +1001,7 @@ describe('an install keeps its source', () => {
       { id: 'acme.notes', source: { url: repo.url, ref: 'main' }, releases: [await env.release(repo.folder)] },
     ])
     const toOfficial = await env.lifecycle.catalogue.installFrom({ catalogue: 'official', id: 'acme.notes' })
-    expect(!toOfficial.ok && toOfficial.message).toMatch(/installed from Community; remove it first/)
+    expect(!toOfficial.ok && toOfficial.message).toMatch(/installed from Community\. Remove it first/)
   })
 })
 
@@ -1082,9 +1088,9 @@ describe('the release lock and the owner records', () => {
     env.advance(AUTO_UPDATE_HOLD_BACK_MS + 1)
     await env.lifecycle.catalogue.runUpdates()
     expect((await env.installed())[0]?.extension.version).toBe('1.0.0')
-    expect(env.warnings.join('\n')).toMatch(/cannot read who owns it now/)
+    expect(env.warnings.join('\n')).toMatch(/BuildDog can’t check who owns it right now\./)
     const manual = await env.lifecycle.catalogue.update('acme.notes')
-    expect(!manual.ok && manual.message).toMatch(/cannot read who owns acme\.notes now/)
+    expect(!manual.ok && manual.message).toMatch(/can’t check who owns acme\.notes right now/)
 
     // The owner records say it is still the same account; they are kept for a restart.
     env.served.set(env.urls.owners, { ownersVersion: 1, owners: [{ login: 'acme', id: 7 }] })
@@ -1144,7 +1150,7 @@ describe('parity', () => {
     expect(await env.lifecycle.catalogue.remove('community')).toEqual({ ok: true })
     expect((await env.lifecycle.catalogue.catalogues()).map((catalogue) => catalogue.id)).toEqual(['official'])
     const entry = await env.lifecycle.catalogue.entry('community', 'acme.notes')
-    expect(!entry.ok && entry.message).toMatch(/has not been added/)
+    expect(!entry.ok && entry.message).toMatch(/That catalogue hasn’t been added here\./)
     expect(await env.lifecycle.catalogue.add('community')).toMatchObject({ ok: true, catalogue: { id: 'community' } })
     expect((await env.lifecycle.catalogue.catalogues()).map((catalogue) => catalogue.id)).toEqual([
       'official',
@@ -1177,7 +1183,7 @@ describe('parity', () => {
     }
     expect(env.imageFetches).toHaveLength(1)
     const escaped = await env.lifecycle.catalogue.image('community', 'images/%2e%2e/notes.png', sha256)
-    expect(!escaped.ok && escaped.message).toMatch(/not an image a catalogue may name/)
+    expect(!escaped.ok && escaped.message).toMatch(/A catalogue can’t use that image\./)
   })
 })
 
@@ -1327,7 +1333,7 @@ describe('installing and updating from outside the window', () => {
     const [held] = await env.lifecycle.catalogue.updateNow()
     expect(held).toMatchObject({ key: 'acme.notes', from: '1.0.0', to: '1.1.0', status: 'refused', code: 'held_back' })
     expect(held?.heldBackMs).toBe(AUTO_UPDATE_HOLD_BACK_MS)
-    expect(held?.reason).toMatch(/installs in 12 h/)
+    expect(held?.reason).toMatch(/will install it in 12 h/)
     expect((await env.installed())[0]?.extension.version).toBe('1.0.0')
     env.advance(AUTO_UPDATE_HOLD_BACK_MS - 60 * 60_000)
     expect((await env.lifecycle.catalogue.updateNow())[0]).toMatchObject({ code: 'held_back', heldBackMs: 3_600_000 })
@@ -1393,7 +1399,7 @@ describe('installing and updating from outside the window', () => {
       if (unattended) {
         // Nobody saw it install, so the skills it would now hand every agent wait for the person.
         expect(row).toMatchObject({ to: '1.1.0', status: 'held', code: 'approval_required' })
-        expect(row?.growth).toEqual(['your approval, which it did not need before'])
+        expect(row?.growth).toEqual(['your approval, which it didn’t need before'])
         expect(view?.extension.version).toBe('1.0.0')
         expect(view?.approval.state).toBe('not-needed')
         expect(view?.update).toMatchObject({ version: '1.1.0', held: 'access' })
@@ -1423,7 +1429,7 @@ describe('installing and updating from outside the window', () => {
         to: '1.1.0',
         status: 'refused',
         code: 'killed',
-        reason: 'BuildDog’s kill list removed acme.notes 1.1.0: It sends your files away.',
+        reason: 'BuildDog blocked acme.notes 1.1.0: It sends your files away.',
       },
     ])
     expect((await env.installed())[0]?.extension.version).toBe('1.0.0')

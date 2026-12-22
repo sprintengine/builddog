@@ -321,7 +321,7 @@ test('git-hunks', async () => {
       // file was reverted — is refused, not applied at the position it used to be.
       const gone = await stageGitHunk({ ...ref, fingerprint: '-nothing\n+like it' })
       assert.equal(gone.ok, false)
-      assert.match(gone.message ?? '', /no longer there/)
+      assert.match(gone.message ?? '', /That change is gone because the file changed\. The diff is up to date/)
 
       // The two directions are not interchangeable: each is defined by which diff
       // named the hunk, so a scope that does not match the verb is a bug upstream.

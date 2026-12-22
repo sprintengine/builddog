@@ -92,7 +92,7 @@ test('pending requests keep FIFO within kind and show truthful origin/path warni
     />,
   )
   expect(html).toContain('Requested by subagent')
-  expect(html).toContain('outside this workspace')
+  expect(html).toContain('This uses a file or folder outside this chat’s folder.')
   const blocked = renderToStaticMarkup(
     <ConversationPermissionCard
       entry={request('r', { suppressAlwaysAllowRule: true })}
@@ -462,7 +462,7 @@ test('a question covers the composer while a permission stays in the tray', () =
         pendingApprovals={[request('tool'), question]}
         onApprove={() => undefined}
         busy={false}
-        footnote="Your draft is kept for after you answer"
+        footnote={'Your draft will still be here after you answer'}
       />,
     )
   const tray = render('tray')
@@ -473,7 +473,7 @@ test('a question covers the composer while a permission stays in the tray', () =
   const composer = render('composer')
   expect(composer).toContain('Question from the agent')
   expect(composer).not.toContain('Permission request')
-  expect(composer).toContain('Your draft is kept for after you answer')
+  expect(composer).toContain('Your draft will still be here after you answer')
 })
 
 test('a question covering the composer takes focus mid-sentence, and lets the keys in flight fall on nothing', async () => {

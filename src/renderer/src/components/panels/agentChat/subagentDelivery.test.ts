@@ -28,8 +28,8 @@ test.each([
   ['a stopped agent, which the CLI refuses', lane({ outputStatus: 'stopped' }, { state: 'stopped' }), 'stopped'],
   ['a failed agent, which nothing proved', lane({ outputStatus: 'error' }, { state: 'failed' }), 'failed'],
   ['one whose end was never recorded', lane({}, { state: 'unknown' }), 'doesn’t know how this ended'],
-  ['one the harness says cannot go on', lane({}, { canContinue: false }), 'cannot be continued'],
-  ['one with no address', lane({}, { taskId: undefined }), 'no way to reach'],
+  ['one the harness says cannot go on', lane({}, { canContinue: false }), 'says this subagent can’t be continued.'],
+  ['one with no address', lane({}, { taskId: undefined }), 'can’t send messages to this subagent.'],
   ['a declined one', lane({ outputStatus: 'declined' }), 'declined'],
 ])('%s gets the bar', (_name, entry, words) => {
   const delivery = laneDelivery(entry, facts)
@@ -40,22 +40,22 @@ test.each([
 test('an agent still waiting to start gets the bar, and says that is why', () => {
   const waiting = lane({ status: 'running' }, { state: 'running', taskId: undefined })
   const delivery = laneDelivery(waiting, facts)
-  expect(delivery.kind === 'bar' && delivery.why).toContain('has not started yet')
+  expect(delivery.kind === 'bar' && delivery.why).toContain('It hasn’t started yet, so you can’t message it.')
 })
 
 test('a harness with no relay gets the bar, in its own name', () => {
   const delivery = laneDelivery(lane(), { ...facts, providerRelays: false, harnessName: 'Codex' })
-  expect(delivery).toEqual({ kind: 'bar', why: 'Codex has no way to pass a message to a subagent.' })
+  expect(delivery).toEqual({ kind: 'bar', why: 'Codex can’t pass messages to a subagent.' })
 })
 
 test('a paired machine without the capability gets the bar, and it is named', () => {
   const delivery = laneDelivery(lane(), { ...facts, transportRelays: false, machineName: 'mac-mini' })
-  expect(delivery.kind === 'bar' && delivery.why).toContain('mac-mini needs updating')
+  expect(delivery.kind === 'bar' && delivery.why).toContain('Update BuildDog on mac-mini')
 })
 
 test('a chat that has not said what it can do gets the bar, and is not called incapable', () => {
   const delivery = laneDelivery(lane(), { ...facts, providerRelays: undefined })
-  expect(delivery.kind === 'bar' && delivery.why).toContain('at rest')
+  expect(delivery.kind === 'bar' && delivery.why).toContain('The main chat isn’t running, so BuildDog can’t tell')
 })
 
 test('a pairing that may only follow gets the bar', () => {

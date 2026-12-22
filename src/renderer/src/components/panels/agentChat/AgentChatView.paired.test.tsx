@@ -228,7 +228,7 @@ function farMethods(
     'conversation.restartSession': typed('conversation.restartSession', () => ({})),
     'conversation.mcpServerAction': typed('conversation.mcpServerAction', () => ({})),
     'conversation.setReasoningEffort': typed('conversation.setReasoningEffort', () => ({
-      notice: 'Reasoning effort applies from the next turn.',
+      notice: 'The new reasoning effort starts with your next message.',
     })),
     'conversation.setModel': typed('conversation.setModel', (asked) => ({
       modelId: asked.modelId,
@@ -1006,14 +1006,14 @@ test('a steer that machine refuses busy is sent again quietly, never told as a l
     await chat.act(async () => chat.type('Keep the print styles square'))
     await chat.act(async () => chat.enter())
     chat.far['conversation.send'].mockImplementationOnce(() => {
-      throw new StudioError('busy', 'A conversation send is already in progress.', 10)
+      throw new StudioError('busy', 'Another message is already being sent.', 10)
     })
     await chat.act(async () => chat.button('Send now')!.click())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
     const steers = chat.far['conversation.send'].mock.calls.filter(([asked]) => (asked as { steer?: boolean }).steer)
     expect(steers, 'refused once, then taken').toHaveLength(2)
     expect(chat.host.textContent).not.toContain('lost its connection')
-    expect(chat.host.textContent).not.toContain('A conversation send is already in progress.')
+    expect(chat.host.textContent).not.toContain('Another message is already being sent.')
     expect(chat.host.querySelector('[aria-label="Queued message"]')).toBeNull()
   } finally {
     await chat.unmount()
@@ -1049,13 +1049,13 @@ test('Primary+Enter with nothing typed steers in the message the machine holds',
 test('a held message that could not be taken back is left to that machine, and the turn is not stopped', async () => {
   const chat = await holdingMessage({ steerSends: true })
   chat.far['conversation.cancelQueued'].mockImplementationOnce(() =>
-    refused('conflict', 'That message is already on its way into the chat.'),
+    refused('conflict', 'That message is already being sent.'),
   )
   try {
     await chat.act(async () => chat.button('Send now')!.click())
     expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
     expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
-    expect(chat.host.textContent).toContain('That message is already on its way into the chat.')
+    expect(chat.host.textContent).toContain('That message is already being sent.')
   } finally {
     await chat.unmount()
   }
@@ -1309,7 +1309,7 @@ test('a message an agent over there did not take is said in the warning area abo
     await until(chat, () => chat.host.querySelector('[data-tray-warning-area]') !== null)
     const area = chat.host.querySelector('[data-tray-warning-area]')!
     expect(area.closest('[data-composer-tray]')).not.toBeNull()
-    expect(area.textContent).toContain('Could not send your message. Try again.')
+    expect(area.textContent).toContain('Couldn’t send your message. Try again.')
     expect(area.textContent).toContain('mac-mini is offline.')
     // One warning area, and no notice card of its own beside the box.
     expect(chat.host.querySelectorAll('[data-tray-warning-area]')).toHaveLength(1)
@@ -1323,8 +1323,12 @@ test('a message an agent over there did not take is said in the warning area abo
 })
 
 test.each([
-  ['a machine without the capability', { messageSubagents: false }, 'needs updating'],
-  ['a chat whose provider cannot', { messageSubagents: true, messageSubagent: false }, 'no way to pass a message'],
+  ['a machine without the capability', { messageSubagents: false }, 'to message a subagent from here.'],
+  [
+    'a chat whose provider cannot',
+    { messageSubagents: true, messageSubagent: false },
+    'can’t pass messages to a subagent.',
+  ],
 ])('%s gets the bar and no box, and it leads back to the chat', async (_name, facts, words) => {
   const { messageSubagent, ...rest } = facts as { messageSubagents: boolean; messageSubagent?: boolean }
   const { resetSubagentViews } = await import('./subagentViewStack')
@@ -1963,7 +1967,7 @@ test('a turn over there is reverted by that machine, and files that moved are sh
       }))
       .mockImplementationOnce(() => ({
         ok: false,
-        message: 'The files to restore changed since they were shown. Review the new list and confirm again.',
+        message: 'The files changed since you saw this list. Check the new list and confirm again.',
         changed: true,
       }))
       .mockImplementationOnce(() => ({
@@ -1982,7 +1986,9 @@ test('a turn over there is reverted by that machine, and files that moved are sh
     await chat.act(async () => dialogButton(chat, 'Revert files')!.click())
     await settle(chat)
     // The list moved over there: the new one is shown, with why.
-    expect(dialog(chat)!.textContent).toContain('changed since they were shown')
+    expect(dialog(chat)!.textContent).toContain(
+      'The files changed since you saw this list. Check the new list and confirm again.',
+    )
     expect(dialog(chat)!.textContent).toContain('src/retry.ts')
     await chat.act(async () => dialogButton(chat, 'Revert files')!.click())
     await settle(chat)
@@ -2160,9 +2166,7 @@ test('Send now on a held message carrying a picture stops the turn there, rather
 test('a message the machine could not hold waits here without a word above the composer, and goes from here when the turn ends', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
-    chat.far['conversation.send'].mockImplementationOnce(() =>
-      refused('unavailable', 'This chat already holds as many queued messages as it can.'),
-    )
+    chat.far['conversation.send'].mockImplementationOnce(() => refused('unavailable', 'This chat’s queue is full.'))
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Try it with --runInBand')
@@ -2599,7 +2603,7 @@ test('a machine that had no agent running, or cannot restart one from here, says
     )
     await restartSession(chat)
     expect(useToastStore.getState().toasts.map((toast) => [toast.title, toast.description])).toEqual([
-      ['The session was not restarted', "mac-mini cannot restart a chat's agent from here yet."],
+      ['Couldn’t restart the agent session', "mac-mini cannot restart a chat's agent from here yet."],
     ])
   } finally {
     await chat.unmount()
@@ -2615,7 +2619,7 @@ test('a machine that does not restart sessions is not asked, and the toast says 
     await restartSession(chat)
     expect(chat.far['conversation.restartSession']).not.toHaveBeenCalled()
     expect(useToastStore.getState().toasts.map((toast) => [toast.title, toast.description])).toEqual([
-      ['This chat cannot be restarted from here', 'Update BuildDog on mac-mini to restart its chats.'],
+      ['This chat can’t be restarted from here', 'Update BuildDog on mac-mini to restart its chats.'],
     ])
   } finally {
     await chat.unmount()
@@ -2717,7 +2721,7 @@ test('a chat over there runs at the effort it lists, and /effort sets another th
     await chat.act(async () => chat.enter())
     expect(chat.far['conversation.setReasoningEffort']).toHaveBeenCalledExactlyOnceWith({ key: ref, effort: 'high' })
     expect(chat.far['conversation.send']).not.toHaveBeenCalled()
-    expect(chat.host.textContent).toContain('Reasoning effort applies from the next turn.')
+    expect(chat.host.textContent).toContain('The new reasoning effort starts with your next message.')
   } finally {
     await chat.unmount()
   }
@@ -2826,7 +2830,7 @@ test('a link that drops does not list the machine; one that comes back live does
     // sent meanwhile, and the box still takes what is typed.
     await chat.act(async () => vi.advanceTimersByTime(CONNECTION_QUIET_MS))
     expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
-    expect(tray.textContent).toContain('Messages you send will queue')
+    expect(tray.textContent).toContain('… Your messages will send once it connects.')
     expect(chat.host.textContent).toContain('Let me run it.')
     expect(chat.composer().getAttribute('contenteditable')).toBe('true')
     await chat.act(async () => chat.studio.setState(key.connectionId, 'open'))
@@ -2870,7 +2874,7 @@ test('a message queued while the machine is away is back in the composer when th
     expect(again.draft()).toBe('Try it with --runInBand')
     expect(again.host.querySelector('[aria-label="Queued message"]')).toBeNull()
     expect(again.far['conversation.send']).not.toHaveBeenCalled()
-    expect(await toastTitles()).toContain('Your queued message was not sent')
+    expect(await toastTitles()).toContain('Your queued message wasn’t sent')
   } finally {
     resetPendingChatChanges()
     await again.unmount()
@@ -2925,7 +2929,7 @@ test('a paired desktop on a build that speaks only the older lane is told to upd
     refused: new StudioError('outdated', 'mac-mini runs a copy of BuildDog from before this one.'),
   })
   try {
-    expect(chat.host.textContent).toContain('Update BuildDog on mac-mini to drive its chats.')
+    expect(chat.host.textContent).toContain('Update BuildDog on mac-mini to use its chats from here.')
     expect(chat.host.textContent).not.toContain('Connecting to mac-mini.')
     expect(chat.composer().getAttribute('contenteditable')).toBe('false')
     // Nothing is asked of it, and no chat is followed there.
@@ -2992,7 +2996,7 @@ test('a steer to a chat over there clears once its message is in, and a failure 
       localTurnId: expect.any(String),
     })
     // The turn it opened fails: the words are in the chat, not back in the composer.
-    await chat.act(async () => failFirst(new StudioError('unavailable', 'The turn failed.')))
+    await chat.act(async () => failFirst(new StudioError('unavailable', 'The agent’s reply failed.')))
     expect(chat.draft()).toBe('')
   } finally {
     useWorkspaceStore.getState().setFollowUpBehavior('queue')
@@ -3173,7 +3177,7 @@ test('a scheduled message the machine could not keep stays in the composer, and 
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(chat.draft()).toBe('Later, the docs.')
     expect(chat.host.textContent).toContain(
-      'mac-mini could not schedule the message: The chat is not on this machine any more.',
+      'mac-mini couldn’t schedule the message: The chat is not on this machine any more.',
     )
   } finally {
     await chat.unmount()
@@ -3502,7 +3506,7 @@ test('a machine that does not search its chats offers no @, and nothing is asked
     await chat.act(async () => chat.type('@release'))
     await settleSearch(chat)
     expect(chat.far['conversation.searchFiles']).not.toHaveBeenCalled()
-    expect(chat.document.querySelector('[aria-label="Mention a workspace file"]')).toBeNull()
+    expect(chat.document.querySelector('[aria-label="Mention a project file"]')).toBeNull()
   } finally {
     await chat.unmount()
   }
@@ -3781,7 +3785,7 @@ test('a chat whose machine is not connected shows what it last said, read only, 
   })
   try {
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
-    expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
+    expect(chat.host.textContent).toContain('mac-mini isn’t connected. Showing the conversation as of')
     expect(chat.host.textContent).not.toContain('Connecting to mac-mini.')
     // Read only: the composer takes nothing, and nothing goes.
     expect(chat.composer().getAttribute('contenteditable')).toBe('false')
@@ -3870,7 +3874,7 @@ test('a chat restored before the window knows its machine shows what it last sai
       { environmentId: 'env-connection', routes: ['tailnet:connection'] },
     ])
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
-    expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
+    expect(chat.host.textContent).toContain('mac-mini isn’t connected. Showing the conversation as of')
   } finally {
     keptChats.current = null
     await chat.unmount()
@@ -4050,7 +4054,7 @@ test('multiple active warnings in a paired chat unify into a single warning area
     const toggle = tray.querySelector<HTMLButtonElement>('[data-tray-warning-switcher]')!
     expect(toggle).not.toBeNull()
     expect(toggle.textContent).toContain('2/2')
-    expect(tray.textContent).toContain('Messages you send will queue')
+    expect(tray.textContent).toContain('… Your messages will send once it connects.')
 
     // Opening the dropdown lists the other warning, not the one already shown, and lets the user switch to it.
     await chat.act(async () => toggle.click())

@@ -96,7 +96,7 @@ test('the sample guard refuses rm -rf, naming itself, and lets anything else thr
     assert.equal(outcome.failed, false)
     assert.match(
       extensionHookRefusal(outcome),
-      /^The extension "Tool guard" \(local\.tool-guard\) refused this: it deletes files recursively and by force/u,
+      /^The extension "Tool guard" \(local\.tool-guard\) blocked this: it deletes files recursively and by force/u,
     )
   }
   for (const command of ['rm build/out.txt', 'ls -rf', 'git rm -r src', 'bash -c "rm build/out.txt"']) {
@@ -241,7 +241,7 @@ for (const onError of ['pass', 'deny'] as const) {
       assert.equal(outcome.kind === 'deny' && outcome.failed, true)
       assert.match(
         outcome.kind === 'deny' ? outcome.reason : '',
-        /^its hook failed, and it refuses when it fails: .*did not answer within 2s/u,
+        /^its check failed, and it blocks the action when that happens: .*did not answer within 2s/u,
       )
     }
   })
@@ -437,7 +437,10 @@ test('a tool decision has six seconds in all: once spent, each extension not yet
     if (onError === 'pass') assert.deepEqual(outcome, { kind: 'continue', event: call('ls') })
     else {
       assert.equal(outcome.kind, 'deny')
-      assert.match(outcome.kind === 'deny' ? outcome.reason : '', /ran out first|did not answer/u)
+      assert.match(
+        outcome.kind === 'deny' ? outcome.reason : '',
+        /for all its extensions, and that time ran out|did not answer/u,
+      )
     }
   }
 })

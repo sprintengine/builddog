@@ -207,8 +207,8 @@ test("a turn's answer is read field by field, and a refusal throws the desktop's
   ]);
   assert.equal(read.patch, "diff --git a/src/a.ts b/src/a.ts");
   assert.equal(readTurnDiff({ ok: true, diff: { files: [] } }).patch, null);
-  assert.throws(() => readTurnDiff({ ok: false, message: "File is not part of this turn." }), /File is not part of this turn\./);
-  assert.throws(() => readTurnDiff(null), /could not read this turn's changes/);
+  assert.throws(() => readTurnDiff({ ok: false, message: "That file isn’t part of this turn." }), /That file isn’t part of this turn\./);
+  assert.throws(() => readTurnDiff(null), /The desktop couldn't load this turn's changes\./);
 });
 
 test("a path splits into its folder and its name", () => {

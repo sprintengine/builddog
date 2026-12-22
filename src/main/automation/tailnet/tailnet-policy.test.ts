@@ -67,7 +67,7 @@ test('with remote control switched off, the listener stays down and the paired d
     assert.equal(status.running, false)
     assert.equal(status.enabled, false)
     assert.equal(status.devices.length, 0)
-    await assert.rejects(after.setEnabled(true), /Acme has switched remote control off/u)
+    await assert.rejects(after.setEnabled(true), /Acme has turned off remote control/u)
     await assert.rejects(after.setHttps(true), /Acme/u)
     assert.throws(() => after.offerPairing(), /Acme/u)
     // Turning things off is always allowed.
@@ -89,7 +89,7 @@ test('with remote control switched off, no port is shared on the tailnet', async
   })
   const answer = await shares.share(5173)
   assert.equal(answer.ok, false)
-  assert.match(!answer.ok ? answer.message : '', /Acme has switched remote control off/u)
+  assert.match(!answer.ok ? answer.message : '', /Acme has turned off remote control/u)
   assert.equal(asked, true, 'the status is still read, so that the caller sees what is shared')
 })
 

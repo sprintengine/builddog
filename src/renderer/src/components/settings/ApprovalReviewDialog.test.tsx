@@ -107,7 +107,7 @@ test('a local MCP server is approved with its whole command line and environment
   expect(text).toContain('Runs node ${extensionPath}/dist/server.js --root "a b"')
   expect(text).toContain('${extensionPath} is the extension’s own folder')
   expect(text).toContain('With LOG_LEVEL=info')
-  expect(text).toContain('Reaches https://mcp.example.com/mcp')
+  expect(text).toContain('Connects to https://mcp.example.com/mcp')
   expect(text).toContain('Skill “review”')
 })
 
@@ -115,7 +115,7 @@ test('hooks are approved as applying to chats on the machine that it is installe
   const module = view('worker', [])
   ;(module.extension.contributes as Record<string, unknown>).hooks = [{ point: 'agent.tool.before', onError: 'deny' }]
   const text = shown(module)
-  expect(text).toContain('Hooks into what your agents and BuildDog do')
+  expect(text).toContain('Can step in on what your agents and BuildDog do')
   expect(text).toContain('Applies only to chats on build-box')
   // On the window's own server, the machine is this computer.
   expect(shown(module, '')).toContain('Applies only to chats on this computer, not to chats on your other machines')
@@ -139,7 +139,7 @@ test('a command that takes over one of Studio’s actions is named beside the ac
   const text = shown(module)
   expect(text).toContain('Takes over')
   expect(text).toContain('Back through notes runs in place of Go back (recent workspace)')
-  expect(text).toContain('If it fails or is slow, BuildDog runs its own')
+  expect(text).toContain('If it fails or is slow, BuildDog uses its own instead')
   expect(text).not.toContain('Clear notes runs in place of')
 })
 

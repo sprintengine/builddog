@@ -392,7 +392,7 @@ test('security', async () => {
     const truncated: SkillFetch = async () => jsonResponse(JSON.stringify({ tree: [], truncated: true }))
     await assert.rejects(
       () => fetchSkillRepoTree(REF, COMMIT, { fetcher: truncated }),
-      /too large for GitHub to list/,
+      /is too big for GitHub to list in one go, so BuildDog can't scan all/,
       'a truncated tree is refused rather than partially scanned',
     )
 
@@ -403,7 +403,7 @@ test('security', async () => {
     const huge: SkillFetch = async () => jsonResponse(body)
     await assert.rejects(
       () => fetchSkillRepoTree(REF, COMMIT, { fetcher: huge }),
-      new RegExp(`lists more than ${DEFAULT_SKILL_MAX_TREE_ENTRIES} files`),
+      new RegExp(`has more than ${DEFAULT_SKILL_MAX_TREE_ENTRIES} files`),
       `${DEFAULT_SKILL_MAX_TREE_ENTRIES + 1} entries is refused`,
     )
     console.log(

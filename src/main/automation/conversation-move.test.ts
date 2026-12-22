@@ -229,7 +229,7 @@ test('a history that cannot be moved leaves the record as it was', async () => {
     isWorking: () => false,
     stopChats: async () => undefined,
     moveStorage: async () => {
-      throw new Error('the new project already holds a history for this chat')
+      throw new Error('the new project already has a history for this chat')
     },
   })
   const result = await mover.move('ws-1', PROJECT, 'gateway')
@@ -293,7 +293,10 @@ test("the chat's store folder goes from the no-project store to the new project'
 
   // A store already holding the chat's history is not written over.
   mkdirSync(from, { recursive: true })
-  await assert.rejects(moveConversationStorage('ws-1', chatFolder, project), /already holds a history/u)
+  await assert.rejects(
+    moveConversationStorage('ws-1', chatFolder, project),
+    /the new project already has a history for this chat/u,
+  )
   // A chat with no history yet has nothing to move.
   await moveConversationStorage('ws-3', chatFolder, project)
 })

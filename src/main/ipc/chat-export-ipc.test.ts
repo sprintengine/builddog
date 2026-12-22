@@ -75,11 +75,11 @@ test('every action the menu offers is accepted', async () => {
 
 test('a malformed request is answered in words and runs nothing', async () => {
   const { invoke, runs } = setup()
-  const unread = { ok: false, message: "That chat's transcript could not be read." }
-  assert.deepEqual(await invoke(null), { ok: false, message: 'That is not a format a chat exports as.' })
+  const unread = { ok: false, message: "Couldn't read that chat's messages." }
+  assert.deepEqual(await invoke(null), { ok: false, message: 'Chats can’t be exported in that format.' })
   assert.deepEqual(await invoke({ action: 'exe', source }), {
     ok: false,
-    message: 'That is not a format a chat exports as.',
+    message: 'Chats can’t be exported in that format.',
   })
   // The request a window from before sent: the chat by its ids, for main to read.
   assert.deepEqual(await invoke({ workspaceId: 'workspace-1', agentId: 'agent-1', action: 'pdf' }), unread)
@@ -113,12 +113,12 @@ test('an export that throws is an answer, not a dropped request', async () => {
   const handlers = new Map<string, Handler>()
   registerChatExportIpc({ handle: (channel: string, handler: Handler) => handlers.set(channel, handler) } as never, {
     run: async () => {
-      throw new Error('The page for the PDF did not load.')
+      throw new Error('Couldn’t prepare the page for the PDF.')
     },
     assertSender: () => undefined,
   })
   assert.deepEqual(await handlers.get(CHAT_EXPORT_CHANNEL)!({ sender: {} }, { action: 'pdf', source }), {
     ok: false,
-    message: 'The page for the PDF did not load.',
+    message: 'Couldn’t prepare the page for the PDF.',
   })
 })

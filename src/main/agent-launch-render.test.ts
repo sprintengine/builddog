@@ -773,7 +773,7 @@ test('agent-launch-render', async () => {
     })
     assert.equal(
       out,
-      `if ! command -v claude >/dev/null 2>&1; then echo 'Claude CLI was not found. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --permission-mode bypassPermissions --session-id sid_42 -- 'hello there'`,
+      `if ! command -v claude >/dev/null 2>&1; then echo 'Couldn’t find the Claude CLI. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --permission-mode bypassPermissions --session-id sid_42 -- 'hello there'`,
     )
 
     const resumeOut = buildAgentShellCommand({
@@ -783,14 +783,14 @@ test('agent-launch-render', async () => {
     })
     assert.equal(
       resumeOut,
-      `if ! command -v claude >/dev/null 2>&1; then echo 'Claude CLI was not found. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --resume sid_42`,
+      `if ! command -v claude >/dev/null 2>&1; then echo 'Couldn’t find the Claude CLI. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --resume sid_42`,
     )
 
     // The level survives quoting into the shell command every posix/WSL launch
     // runs — the layer between the rendered argv and the spawned process.
     assert.equal(
       buildAgentShellCommand({ cli: 'claude-code', sessionId: 'sid_43', cliReasoning: 'xhigh' }),
-      `if ! command -v claude >/dev/null 2>&1; then echo 'Claude CLI was not found. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --effort xhigh --session-id sid_43`,
+      `if ! command -v claude >/dev/null 2>&1; then echo 'Couldn’t find the Claude CLI. Check the claude-code command in Settings.' >&2; exit 127; fi; claude --effort xhigh --session-id sid_43`,
     )
     assert.equal(
       buildAgentShellCommand({ cli: 'claude-code', sessionId: 'sid_43', resume: true, cliReasoning: 'xhigh' }),
@@ -838,7 +838,7 @@ test('agent-launch-render', async () => {
     })
     assert.equal(
       out,
-      `if ! command -v codex >/dev/null 2>&1; then echo 'Codex CLI was not found. Check the codex command in Settings.' >&2; exit 127; fi; codex --dangerously-bypass-approvals-and-sandbox -- 'fix it'`,
+      `if ! command -v codex >/dev/null 2>&1; then echo 'Couldn’t find the Codex CLI. Check the codex command in Settings.' >&2; exit 127; fi; codex --dangerously-bypass-approvals-and-sandbox -- 'fix it'`,
     )
 
     const resumeOut = buildAgentShellCommand({
@@ -848,7 +848,7 @@ test('agent-launch-render', async () => {
     })
     assert.equal(
       resumeOut,
-      `if ! command -v codex >/dev/null 2>&1; then echo 'Codex CLI was not found. Check the codex command in Settings.' >&2; exit 127; fi; codex resume sid_y`,
+      `if ! command -v codex >/dev/null 2>&1; then echo 'Couldn’t find the Codex CLI. Check the codex command in Settings.' >&2; exit 127; fi; codex resume sid_y`,
     )
   }
 
@@ -869,7 +869,7 @@ test('agent-launch-render', async () => {
     assert.equal(
       resolved,
       `if ! command -v /Users/dev/.nvm/versions/node/v22.3.0/bin/claude >/dev/null 2>&1; then ` +
-        `echo 'Claude CLI was not found. Check the claude-code command in Settings.' >&2; exit 127; fi; ` +
+        `echo 'Couldn’t find the Claude CLI. Check the claude-code command in Settings.' >&2; exit 127; fi; ` +
         `/Users/dev/.nvm/versions/node/v22.3.0/bin/claude --session-id sid_probed`,
       'both the guard and the invocation use the probed absolute path',
     )

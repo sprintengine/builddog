@@ -74,7 +74,7 @@ test('a send refused as busy writes no receipt, and the same id runs once the tu
   // it, and its refusal ran nothing either, so it is busy and kept nowhere.
   const steered = await runtime.sendTurn({ sessionId, message: 'steer', commandId: 'phone-steer', steer: true })
   assert.equal(steered.ok, false)
-  assert.match(steered.ok ? '' : steered.message, /cannot take a message while it is working/)
+  assert.match(steered.ok ? '' : steered.message, /This agent can’t take a message while it’s working\./)
   assert.equal(steered.ok ? undefined : steered.code, 'busy')
 
   assert.ok((await runtime.respondToRequest({ sessionId, requestId, approved: true })).ok)

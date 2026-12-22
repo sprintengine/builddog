@@ -142,7 +142,7 @@ test('a steer to a provider that cannot take one is held for the turn, and nothi
       steer: true,
     })
     assert.equal(answer.ok, true)
-    assert.match(answer.notice ?? '', /queued and goes when this turn ends/)
+    assert.match(answer.notice ?? '', /, so your message is queued\. It will be sent when this turn ends\./)
     assert.deepEqual(f.holds, [{ text: 'Keep it to one file', source: JSON.stringify(['phone', 'steer-1']) }])
     assert.equal(send.mock.calls.length, 0)
   } finally {
@@ -156,7 +156,7 @@ test('a steer the turn refuses on the way is held instead, with the reason', asy
     f.running('awaiting_approval')
     vi.spyOn(f.runtime, 'sendTurn').mockResolvedValue({
       ok: false,
-      message: 'Conversation turn is awaiting approval.',
+      message: 'The agent is waiting for your answer.',
     })
     const answer = await f.host.command(f.key, 'phone', 'steer-1', {
       kind: 'send',
@@ -165,7 +165,7 @@ test('a steer the turn refuses on the way is held instead, with the reason', asy
     })
     assert.deepEqual(answer, {
       ok: true,
-      notice: 'Conversation turn is awaiting approval, so it is queued and goes when this turn ends.',
+      notice: 'The agent is waiting for your answer, so your message is queued. It will be sent when this turn ends.',
     })
     assert.equal(f.holds.length, 1)
   } finally {
@@ -197,7 +197,7 @@ test('a steer whose turn failed after it landed is answered as taken, and not he
           createdAt: 1_700_000_000_000,
           payload: { text: input.message, commandId: input.commandId },
         })
-      return { ok: false, message: 'The turn failed.' }
+      return { ok: false, message: 'The agent’s reply failed.' }
     })
     const answer = await f.host.command(f.key, 'phone', 'steer-1', {
       kind: 'send',
@@ -206,7 +206,10 @@ test('a steer whose turn failed after it landed is answered as taken, and not he
     })
     // Taken, so answered as taken: a refusal would have the device send the
     // same words again, after they are already in the chat.
-    assert.deepEqual(answer, { ok: true, notice: 'It reached the agent, and then: The turn failed.' })
+    assert.deepEqual(answer, {
+      ok: true,
+      notice: 'Your message reached the agent, but then something went wrong: The agent’s reply failed.',
+    })
     assert.deepEqual(f.holds, [])
   } finally {
     await f.cleanup()

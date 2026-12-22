@@ -177,12 +177,12 @@ test('adding a host with a user name and a port, and the arrow keys pick from th
 
 test('a host that cannot be added says why in the dialog, which stays open', async () => {
   let closed = 0
-  addAnswer = { ok: false, message: "nowhere.example.com's address could not be found." }
+  addAnswer = { ok: false, message: "nowhere.example.com's address couldn’t be found." }
   await render(<AddSshMachineDialog api={api as never} open onClose={() => (closed += 1)} />)
   await type(field('SSH host or alias'), 'nowhere.example.com')
   await submit()
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-    "nowhere.example.com's address could not be found.",
+    "nowhere.example.com's address couldn’t be found.",
   )
   expect(closed).toBe(0)
   expect(calls.some(([name]) => name === 'connect')).toBe(false)
@@ -190,7 +190,7 @@ test('a host that cannot be added says why in the dialog, which stays open', asy
   calls.length = 0
   await type(field('Port'), 'twenty')
   await submit()
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain('The port is a number')
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('The port must be a number, such as 22.')
   expect(calls).toEqual([])
 })
 

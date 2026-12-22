@@ -198,10 +198,10 @@ test('what a pairing was not granted is refused in words that say whose grant it
   assert.equal(refused.code, 'scope_required')
   assert.match(
     refused.message ?? '',
-    /^mac-mini has not granted this computer that\..*conversation:operate.*Settings › Remote on mac-mini/u,
+    /^mac-mini doesn't let this computer do that\..*conversation:operate.*Settings › Remote on mac-mini/u,
   )
   const unread = await environmentPage(clients, PAIRED, key, { turns: 5 })
-  assert.ok(!unread.ok && /mac-mini has not granted this computer that/u.test(unread.message))
+  assert.ok(!unread.ok && /mac-mini doesn't let this computer do that/u.test(unread.message))
   // The same refusal from an SSH machine, which holds no grant, is left in that machine's words.
   const { clients: ssh } = machine(() => {
     throw new StudioError('scope_required', 'Refused.')

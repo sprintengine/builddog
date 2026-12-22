@@ -81,7 +81,7 @@ test('verify resolves the entry here, and issues no approval for what it cannot 
   const { studio } = marketplace()
   const unbundled = await studio.verify(CLAUDE_ENTRY.id)
   assert.equal(unbundled.classification, 'invalid')
-  assert.match(unbundled.message ?? '', /isn’t installable offline yet/)
+  assert.match(unbundled.message ?? '', /This plugin can’t be installed yet, because its skills don’t come/)
   assert.equal(unbundled.trustToken, undefined)
   assert.equal(unbundled.pin, undefined)
 
@@ -96,7 +96,7 @@ test('an install needs the approval its review issued, spends it once, and write
 
   const noToken = await studio.install({ id: CLAUDE_ENTRY.id, workspaceRoot: openWorkspace })
   assert.equal(noToken.ok, false)
-  if (!noToken.ok) assert.match(noToken.message, /requires trust approval/)
+  if (!noToken.ok) assert.match(noToken.message, /Review and trust this plugin before you install it\./)
 
   const forged = await studio.install({ id: CLAUDE_ENTRY.id, workspaceRoot: openWorkspace, trustToken: 'forged' })
   assert.equal(forged.ok, false)
@@ -121,7 +121,8 @@ test('an install needs the approval its review issued, spends it once, and write
   const token = issueTrustToken({ entryId: CLAUDE_ENTRY.id, pin: PIN, entry: CLAUDE_ENTRY })
   const attempted = await studio.install({ id: CLAUDE_ENTRY.id, workspaceRoot: openWorkspace, trustToken: token })
   assert.equal(attempted.ok, false)
-  if (!attempted.ok) assert.match(attempted.message, /isn’t installable offline yet/)
+  if (!attempted.ok)
+    assert.match(attempted.message, /This plugin can’t be installed yet, because its skills don’t come/)
   assert.equal(existsSync(join(openWorkspace, '.claude')), false, 'nothing was written for any refusal')
   assert.equal(changed(), 0)
 
@@ -134,7 +135,7 @@ test('uninstall delegates to the lifecycle, and says so in words when there is n
   const { studio, changed } = marketplace()
   const missing = await studio.uninstall({ pluginId: 'never-installed' })
   assert.equal(missing.ok, false)
-  if (!missing.ok) assert.match(missing.message, /never-installed is not installed/)
+  if (!missing.ok) assert.match(missing.message, /never-installed isn't installed/)
 
   // A receipt the lifecycle wrote, and the skill copy it records.
   const skillDir = join(openWorkspace, '.claude', 'skills', 'review')

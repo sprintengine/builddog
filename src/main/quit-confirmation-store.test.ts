@@ -58,6 +58,6 @@ test('a write that fails still applies for the session, and says so', async () =
     })
     store.set(false)
     assert.equal(store.isEnabled(), false)
-    assert.deepEqual(warnings, ['Quit confirmation setting not persisted'])
+    assert.deepEqual(warnings, ['Quit confirmation setting not saved'])
   })
 })

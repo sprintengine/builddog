@@ -298,7 +298,7 @@ test('turns a rewind hid stay out of the fork', async () => {
     side: 'user',
     turnSeq: (await t.userMessage('three')).seq,
   })
-  assert.deepEqual(hidden, { ok: false, message: 'That message is no longer in this conversation.' })
+  assert.deepEqual(hidden, { ok: false, message: 'That message is no longer in this chat.' })
 })
 
 test('a fork is refused while the chat is working, without the capability, or into a chat that has one', async () => {
@@ -312,7 +312,7 @@ test('a fork is refused while the chat is working, without the capability, or in
   const one = await busy.userMessage('one')
   assert.deepEqual(
     await busy.chat.runtime.forkAtTurn({ key: busy.key, newAgentId: 'fork', side: 'user', turnSeq: one.seq }),
-    { ok: false, message: 'Stop the running turn before forking from an earlier message.' },
+    { ok: false, message: 'Stop the agent before you fork from an earlier message.' },
   )
   open()
   assert.ok((await running).ok)
@@ -329,7 +329,7 @@ test('a fork is refused while the chat is working, without the capability, or in
       side: 'assistant',
       turnId: first.turnId,
     }),
-    { ok: false, message: 'This agent cannot be forked.' },
+    { ok: false, message: 'This agent’s chats can’t be forked.' },
   )
   assert.deepEqual(await incapable.texts(), [], 'a refused fork writes nothing')
 
@@ -341,7 +341,7 @@ test('a fork is refused while the chat is working, without the capability, or in
   assert.ok((await taken.chat.runtime.forkAtTurn(fork)).ok)
   assert.deepEqual(await taken.chat.runtime.forkAtTurn(fork), {
     ok: false,
-    message: 'The chat to fork into already has a conversation.',
+    message: 'The chat you’re forking into already has messages.',
   })
 })
 

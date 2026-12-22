@@ -739,7 +739,7 @@ test('an answer past the size a device is sent is refused under its id, on the M
   assert.ok(text.length < 1024, `the answer was sent: ${text.length} bytes`)
   const posted = JSON.parse(text) as { id: number; error?: { message: string } }
   assert.equal(posted.id, 5)
-  assert.match(posted.error?.message ?? '', /over the 8 MB a device is sent/)
+  assert.match(posted.error?.message ?? '', /over 8 MB, too much to send to a device/)
 
   const { socket } = await toolStream(r.port(), phone.token)
   const streamed = new Promise<string>((resolve) =>

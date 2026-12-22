@@ -137,7 +137,9 @@ test('a displaced server that does not exit is waited for, then refused, the loc
         },
         log: () => undefined,
       }),
-    (error: unknown) => error instanceof StudioDataDirUnusableError && /pid 4242\) still has/u.test(error.message),
+    (error: unknown) =>
+      error instanceof StudioDataDirUnusableError &&
+      /pid 4242\) was asked to stop but is still using/u.test(error.message),
   )
   assert.equal(migrated, false)
   assert.equal(existsSync(join(dir, 'run', 'studio.lock')), false)
@@ -160,7 +162,8 @@ test('a displaced server outlasting the wait is remembered: every later start wa
       log: () => undefined,
     })
   const refusal = (error: unknown) =>
-    error instanceof StudioDataDirUnusableError && /pid 4242\) still has/u.test(error.message)
+    error instanceof StudioDataDirUnusableError &&
+    /pid 4242\) was asked to stop but is still using/u.test(error.message)
   assert.throws(desktop, refusal)
   assert.ok(existsSync(join(dir, DISPLACED_SERVER_FILE)), 'its record outlives the refusal')
   // The lock this start took is gone with it: the next start finds no holder, and waits for the record all the same.
@@ -282,7 +285,8 @@ test("a database that cannot be opened stops a server's start in its own words a
   assert.throws(
     () => openDataDirDatabase(dir, taken.lock),
     (error: unknown) =>
-      error instanceof StudioDataDirUnusableError && /damaged or is not a SQLite database/u.test(error.message),
+      error instanceof StudioDataDirUnusableError &&
+      /is damaged or isn't a SQLite database, so BuildDog can't start\. To/u.test(error.message),
   )
   assert.equal(taken.lock?.isHeld(), false, 'the lock is let go on refusal')
 })
@@ -308,7 +312,7 @@ test('a fresh data folder is taken and its id made; one whose id file does not r
       (error: unknown) =>
         error instanceof StudioDataDirUnusableError &&
         error.message.includes(join(dir, STUDIO_ENVIRONMENT_FILENAME)) &&
-        /not known for good/u.test(error.message),
+        /, so BuildDog can't be sure of its own id\. Nothing was changed\. Make/u.test(error.message),
       role,
     )
     assert.equal(existsSync(join(dir, 'run', 'studio.lock')), false, `${role}: the lock is let go`)

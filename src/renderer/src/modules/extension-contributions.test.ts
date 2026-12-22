@@ -360,7 +360,7 @@ test('a served extension whose manifest names another key is refused', async () 
   assert.deepEqual(loaded, [])
   const state = getThirdPartyRendererLoadState('acme.mismatch')
   assert.equal(state?.status, 'error')
-  assert.match(state.status === 'error' ? state.message : '', /does not match its install key/)
+  assert.match(state.status === 'error' ? state.message : '', /This extension doesn’t match the one you installed\./)
 })
 
 test('a registration that fails halfway keeps the extension out of the enablement universe', async () => {

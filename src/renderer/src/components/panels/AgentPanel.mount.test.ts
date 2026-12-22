@@ -149,7 +149,7 @@ test('AgentPanel.mount', async () => {
         `a new agent must not park on the missing-CLI pane (rendered: ${JSON.stringify(labels)})`,
       )
       assert.equal(
-        labels.includes('Resume paused agent — click or type to resume'),
+        labels.includes('Click or type to resume this agent'),
         true,
         `the terminal branch (and its paused footer) is mounted (rendered: ${JSON.stringify(labels)})`,
       )
@@ -173,7 +173,7 @@ test('AgentPanel.mount', async () => {
         false,
         'no Spawn button remains',
       )
-      assert.equal(labels.includes('Resume paused agent — click or type to resume'), false)
+      assert.equal(labels.includes('Click or type to resume this agent'), false)
       assert.match(missing.container.textContent ?? '', /isn't installed/)
     } finally {
       missing.unmount()

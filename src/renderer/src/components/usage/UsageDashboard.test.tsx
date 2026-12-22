@@ -104,7 +104,7 @@ test('opens on the last 30 days of cost: the total, each agent, and every model'
   const rows = [...view.querySelectorAll('table[aria-label="Usage by model"] tbody tr')].map((row) => row.textContent)
   expect(rows[0]).toContain('claude-opus-5-5')
   expect(rows[1]).toContain('mimo-free')
-  expect(rows[1]).toContain('Unpriced')
+  expect(rows[1]).toContain('No price')
   expect(text).toContain('Cache savings')
   expect(text).toContain('$99.00')
 })
@@ -112,7 +112,7 @@ test('opens on the last 30 days of cost: the total, each agent, and every model'
 test('a failed read says so and offers to try again', async () => {
   answer = { ok: false, message: 'could not read the logs' }
   const view = await mount()
-  expect(view.textContent).toContain('Usage could not be read')
+  expect(view.textContent).toContain('Couldn’t load usage')
   const retry = [...view.querySelectorAll('button')].find((button) => button.textContent === 'Try again')!
   await act(async () => retry.click())
   expect(requests.at(-1)?.refresh).toBe(true)
@@ -219,7 +219,7 @@ test('a read that is never heard back from says so, and does not leave the old f
   }
   const view = await mount()
   expect(requests).toHaveLength(2)
-  expect(view.textContent).toContain('Usage could not be read')
+  expect(view.textContent).toContain('Couldn’t load usage')
   expect([...view.querySelectorAll('button')].some((button) => button.textContent === 'Try again')).toBe(true)
 })
 

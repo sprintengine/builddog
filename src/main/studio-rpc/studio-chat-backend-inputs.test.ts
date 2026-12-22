@@ -636,13 +636,13 @@ test('a stop for one agent reaches the runtime by its lane, and one that names n
   const ipc = registerWithRuntimeListeners({
     stopSubagent: async (input) => {
       asked.push(input)
-      return { ok: false, message: 'That agent is not running any more.' }
+      return { ok: false, message: 'That agent is no longer running.' }
     },
   })
   const stop = ipc.handlers.get('conversation:sessions:stop-subagent')!
   assert.deepEqual(await stop(null, { sessionId: 'conv_1', toolUseId: ' toolu_agent ' }), {
     ok: false,
-    message: 'That agent is not running any more.',
+    message: 'That agent is no longer running.',
   })
   assert.deepEqual(asked, [{ sessionId: 'conv_1', toolUseId: 'toolu_agent' }])
   assert.deepEqual(await stop(null, { sessionId: 'conv_1' }), { ok: false, message: 'toolUseId is required.' })
@@ -654,7 +654,7 @@ test('a backend that cannot stop one agent says so', async () => {
   const ipc = registerWithRuntimeListeners()
   assert.deepEqual(
     await ipc.handlers.get('conversation:sessions:stop-subagent')!(null, { sessionId: 'conv_1', toolUseId: 'toolu_a' }),
-    { ok: false, message: 'Stopping an agent a chat spawned is unavailable here.' },
+    { ok: false, message: 'You can’t stop one of a chat’s agents here.' },
   )
 })
 
@@ -686,7 +686,7 @@ test('a side question reaches the runtime with its question and history, bounded
   ])
   assert.deepEqual(await ask(null, { sessionId: 'conv_1', requestId: 'side-2', question: '   ' }), {
     ok: false,
-    message: 'A side question needs a question.',
+    message: 'Type a question first.',
   })
   assert.deepEqual(await ask(null, { sessionId: 'conv_1', question: 'Q' }), {
     ok: false,
@@ -720,6 +720,6 @@ test('a side question is called off by its id, and a backend without side questi
       requestId: 'side-1',
       question: 'Q',
     }),
-    { ok: false, message: 'Asking a side question is unavailable here.' },
+    { ok: false, message: 'You can’t ask a side question here.' },
   )
 })

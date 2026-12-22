@@ -564,7 +564,10 @@ test('a launch skill copy another Studio sharing the home has since made its own
 
     const report = await removeIntegrations({ ledger, scan: false }, { kinds: SESSION_INTEGRATION_KINDS })
     assert.equal(existsSync(join(copy!, 'SKILL.md')), true)
-    assert.match(report.outcomes.find((outcome) => outcome.path === copy)?.reason ?? '', /another BuildDog/u)
+    assert.match(
+      report.outcomes.find((outcome) => outcome.path === copy)?.reason ?? '',
+      /It belongs to another copy of BuildDog now, so it was left alone\./u,
+    )
   } finally {
     installIntegrationLedger(null)
   }

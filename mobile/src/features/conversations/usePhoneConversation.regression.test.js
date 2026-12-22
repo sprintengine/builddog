@@ -376,7 +376,7 @@ test("a message the desktop refuses after its chat closed waits in the cache for
   h.render(thread("b"));
   await settle();
   const [, carried] = streamsFor(h, "a");
-  carried.handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "Conversation session is stopped." });
+  carried.handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "This chat has stopped." });
   await settle();
   assert.equal(carried.closed, true);
   assert.deepEqual((await h.store.load("a")).pending.map((item) => item.commandId), [id]);
@@ -436,10 +436,10 @@ test("an unavailable conversation keeps the desktop's reason and retries on requ
   const h = fixture();
   h.render();
   await settle();
-  h.connections[0].handlers.onState("unavailable", "Conversation is unavailable.");
+  h.connections[0].handlers.onState("unavailable", "Can’t open this chat right now.");
   let view = h.render();
   assert.equal(view.state, "unavailable");
-  assert.equal(view.notice, "Conversation is unavailable.");
+  assert.equal(view.notice, "Can’t open this chat right now.");
   view.retry();
   assert.equal(h.connections[0].retried, 1);
   assert.equal(h.render().notice, "");
@@ -449,7 +449,7 @@ test("an oversized message is refused before it is persisted or queued", async (
   const h = fixture();
   h.render();
   await settle();
-  await assert.rejects(h.render().queueSend("x".repeat(200_001)), /at most 200,000/);
+  await assert.rejects(h.render().queueSend("x".repeat(200_001)), /most you can send is 200,000/);
   assert.equal(h.commands.length, 0);
   assert.equal(await h.store.load("a"), null);
   assert.equal(h.render().optimistic.length, 0);
@@ -578,7 +578,7 @@ test("a refused model switch says why and leaves the model where it was", async 
   });
   const result = await switching;
   assert.equal(result.ok, false);
-  assert.match(result.message, /not in this chat's list/);
+  assert.match(result.message, /That model isn't available for this chat on the desktop\./);
   assert.equal(h.render().effectiveThread.modelId, "model-a");
   assert.equal(h.render().notice, "", "the refusal belongs to the model control, not the banner");
   h.unmount();
@@ -591,7 +591,7 @@ test("a model switch still unanswered when the link drops settles as unconfirmed
   h.connections[0].handlers.onState("offline", "Desktop is unavailable.");
   const result = await switching;
   assert.equal(result.ok, false);
-  assert.match(result.message, /before confirming/);
+  assert.match(result.message, /The desktop disconnected, so the model may not have changed\./);
   h.unmount();
 });
 test("a permission change goes out as setPermissionPreset, and the thread takes it only once the desktop accepts it", async () => {
@@ -609,11 +609,11 @@ test("a permission change goes out as setPermissionPreset, and the thread takes 
   h.connections[0].handlers.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: false });
   const result = await refused;
   assert.equal(result.ok, false);
-  assert.match(result.message, /refused the permission change/);
+  assert.match(result.message, /The desktop didn’t accept the permission change\./);
   assert.equal(h.render().effectiveThread.permissionPreset, "bypass");
   const lost = h.render().setPermissionPreset("none");
   h.connections[0].handlers.onState("offline", "Desktop is unavailable.");
-  assert.match((await lost).message, /before confirming the permission change/);
+  assert.match((await lost).message, /permissions may not have changed/);
   h.unmount();
 });
 
@@ -649,7 +649,7 @@ test("a refused request says the desktop's words, or what its code means", async
   connection.reads = () => Promise.reject(refused("busy"));
   await assert.rejects(chat.request({ type: "getTurnDiff", turnSeq: 4 }), { message: "The desktop is busy. Try again in a moment." });
   connection.reads = () => Promise.reject(refused("unavailable"));
-  await assert.rejects(chat.request({ type: "getTurnDiff", turnSeq: 4 }), { message: "The desktop could not answer that. Try again." });
+  await assert.rejects(chat.request({ type: "getTurnDiff", turnSeq: 4 }), { message: "The desktop couldn’t do that. Try again." });
   h.unmount();
 });
 test("a message with line or paragraph separators goes as one send with plain line breaks", async () => {
@@ -879,8 +879,8 @@ test("taking a held message back sends cancelQueued and says the desktop's reaso
   assert.deepEqual(plain(await given), { ok: true });
   const refused = h.render().cancelHeld("q2");
   const second = h.commands.at(-1);
-  frames.onFrame({ type: "commandResult", commandId: second.id, ok: false, message: "That message is already on its way into the chat." });
-  assert.deepEqual(plain(await refused), { ok: false, message: "That message is already on its way into the chat." });
+  frames.onFrame({ type: "commandResult", commandId: second.id, ok: false, message: "That message is already being sent." });
+  assert.deepEqual(plain(await refused), { ok: false, message: "That message is already being sent." });
   assert.equal(h.render().notice, "", "said where the person asked, not as the chat's notice");
   h.unmount();
 });
@@ -952,8 +952,8 @@ test("a Stop the desktop refuses says why and offers the agent's Stop again", as
   await runAgent(h, frames);
   const asked = h.render().stopAgent("toolu_agent");
   const sent = h.commands.at(-1);
-  frames.onFrame({ type: "commandResult", commandId: sent.id, ok: false, message: "That agent is not running any more." });
-  assert.deepEqual(plain(await asked), { ok: false, message: "That agent is not running any more." });
+  frames.onFrame({ type: "commandResult", commandId: sent.id, ok: false, message: "That agent is no longer running." });
+  assert.deepEqual(plain(await asked), { ok: false, message: "That agent is no longer running." });
   assert.deepEqual([...h.render().stoppingAgentIds], []);
   h.unmount();
 });
@@ -965,7 +965,7 @@ test("a Stop still unanswered when the chat closes settles, and leaves nothing s
   await runAgent(h, frames);
   const asked = h.render().stopAgent("toolu_agent");
   h.unmount();
-  assert.deepEqual(plain(await asked), { ok: false, message: "Conversation closed." });
+  assert.deepEqual(plain(await asked), { ok: false, message: "Chat closed." });
 });
 test("no agent's Stop from a desktop without the capability, or a pairing that may only follow", async () => {
   const older = fixture({ capabilities: ["conversations"], scopes: ["conversation:read", "conversation:operate"] });
@@ -981,11 +981,11 @@ test("a hand-over the desktop refuses shows as not sent, with its reason", async
   await settle();
   const frames = await runTurn(h);
   const id = await h.render().queueSend("one too many");
-  frames.onFrame({ type: "commandResult", commandId: id, ok: false, message: "This chat already holds as many queued messages as it can." });
+  frames.onFrame({ type: "commandResult", commandId: id, ok: false, message: "This chat’s queue is full." });
   await settle();
   const chat = h.render();
   assert.deepEqual(plain(chat.handing), []);
-  assert.deepEqual(plain(chat.optimistic.map((item) => item.failed)), ["This chat already holds as many queued messages as it can."]);
+  assert.deepEqual(plain(chat.optimistic.map((item) => item.failed)), ["This chat’s queue is full."]);
   h.unmount();
 });
 // ── A message that waited while the phone was away ───────────────────────────
@@ -1194,12 +1194,12 @@ test("a cache write that fails now and then is never shown; writes that keep fai
   assert.equal(await step(), "");
   assert.equal(await step(), "");
   assert.equal(await step(), "");
-  assert.equal(await step(3), "This chat could not be saved on the phone. Opening it again loads it from the desktop.");
+  assert.equal(await step(3), "Couldn’t save this chat on the phone. It will load from the desktop next time you open it.");
   // Dismissed while they still fail, it does not come back.
   h.render().setNotice("");
   assert.equal(await step(), "");
   // The next write that lands puts the chat right, and the line goes.
-  h.render().setNotice("This chat could not be saved on the phone. Opening it again loads it from the desktop.");
+  h.render().setNotice("Couldn’t save this chat on the phone. It will load from the desktop next time you open it.");
   refusing = false;
   assert.equal(await step(), "");
   // Another notice is never taken away by a write landing.

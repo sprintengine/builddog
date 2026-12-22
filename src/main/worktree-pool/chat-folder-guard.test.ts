@@ -69,7 +69,10 @@ test('a worktree that cannot come back refuses the turn with the reason', async 
   })
   const answer = await guard({ workspaceId: 'ws-1', workspaceRoot: SLOT })
   assert.equal(answer.ok, false)
-  assert.match(answer.ok ? '' : answer.message, /could not be brought back: The worktree this chat used has since/)
+  assert.match(
+    answer.ok ? '' : answer.message,
+    /Couldn’t bring back this chat’s worktree: The worktree this chat used has since/,
+  )
   const thrown = createChatFolderGuard({
     pool: () => ({ load: async () => {}, awaitsChat: () => true }),
     chat: () => ({ folderPath: SLOT, worktree: { branch: 'agent/chat' } }),

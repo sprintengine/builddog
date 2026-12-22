@@ -382,7 +382,7 @@ test('registry-client', async () => {
       assert.equal(result.fetchedAt, '2026-06-16T00:00:00.000Z')
       assert.equal(result.marketplace.plugins.length, 4)
       assert.match(result.message, /HTTP 404/)
-      assert.match(result.message, /packaged marketplace registry seed/i)
+      assert.match(result.message, /Showing the list that came with BuildDog\./i)
       await assert.rejects(readFile(cachePath, 'utf8'), /ENOENT/)
     })
   }
@@ -603,7 +603,7 @@ test('registry-client', async () => {
       assert.equal(result.stale, false)
       assert.equal(result.registryUrl, catalogueUrl)
       assert.equal(result.marketplace.plugins[0].id, 'seed-helper')
-      assert.match(result.message, /packaged marketplace registry seed/i)
+      assert.match(result.message, /Showing the list that came with BuildDog\./i)
     })
   }
 

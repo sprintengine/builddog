@@ -49,7 +49,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: true,
         mainLoaded: true,
         rendererEntry: { availability: 'none' },
-        message: 'Its worker runs.',
+        message: 'It’s running in the background.',
       },
     )
     assert.deepEqual(
@@ -60,7 +60,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'It has no worker; nothing runs in the background.',
+        message: 'Nothing runs in the background.',
       },
     )
     assert.deepEqual(
@@ -72,7 +72,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'It waits for your approval before it runs.',
+        message: 'It won’t run until you approve it.',
       },
     )
     assert.deepEqual(
@@ -83,7 +83,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'It waits for your approval before it runs.',
+        message: 'It won’t run until you approve it.',
       },
     )
     assert.deepEqual(
@@ -95,7 +95,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'Its signature is invalid, so it will not run.',
+        message: 'Its signature isn’t valid, so it won’t run.',
       },
     )
     assert.equal(
@@ -103,7 +103,7 @@ test('third-party-module-view', async () => {
         installedModule({ id: 'tampered', standing: 'invalid', main: 'main.cjs', tampered: true }),
         snapshot,
       ).launch.message,
-      'Its files do not match the digests extension.sig signs (tampered), so it will not run.',
+      'Its files don’t match its signature, so someone may have changed them. It won’t run.',
     )
     assert.deepEqual(
       toThirdPartyModuleView(installedModule({ id: 'broken-main', standing: 'approved', main: 'main.cjs' }), snapshot)
@@ -134,7 +134,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: true,
         rendererEntry: { availability: 'none' },
-        message: 'Its worker is switched off until you switch it on.',
+        message: 'It won’t run in the background until you switch it on.',
       },
     )
     assert.deepEqual(
@@ -147,7 +147,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: true,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'Its worker starts when something uses it.',
+        message: 'It starts in the background when something uses it.',
       },
     )
   }
@@ -164,7 +164,7 @@ test('third-party-module-view', async () => {
         expectedToLoad: false,
         mainLoaded: false,
         rendererEntry: { availability: 'none' },
-        message: 'It waits for your approval before it runs.',
+        message: 'It won’t run until you approve it.',
       },
     )
   }
@@ -194,7 +194,7 @@ test('third-party-module-view', async () => {
           expectedToLoad: false,
           mainLoaded: false,
           rendererEntry: { availability: 'none' },
-          message: 'The extension’s worker failed during startup.',
+          message: 'The extension couldn’t start.',
         },
         message,
       )
@@ -275,7 +275,7 @@ test('the view carries the approval, the signature, and the tools it serves', ()
 
 test('a worker that crashed past its restarts reads as failed, with why', () => {
   const module = installedModule({ id: 'm', standing: 'approved', main: 'dist/main.cjs' })
-  const message = 'Extension "m"\'s worker stopped after it crashed 4 times; it exited unexpectedly (SIGKILL).'
+  const message = 'Extension "m"\'s worker stopped after it crashed 4 times; it stopped unexpectedly (SIGKILL).'
   assert.deepEqual(
     toThirdPartyModuleView(module, runView({ attached: ['m'], workers: { m: { state: 'errored', message } } })).launch,
     {
