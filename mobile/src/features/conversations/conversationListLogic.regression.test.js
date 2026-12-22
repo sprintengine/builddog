@@ -4,6 +4,9 @@ const {
   CHAT_LIST_CHANGE_SETTLE_MS,
   CHAT_LIST_SLOW_POLL_MAX_MS,
   CHAT_LIST_SLOW_POLL_MS,
+  CHAT_LIST_QUIET_MS,
+  CHAT_LIST_RETRY_MS,
+  chatListReadHistoryAfter,
   createChatListFollow,
   chatListFailureKind,
   chatListPollDue,
@@ -634,8 +637,14 @@ test("a desktop's chats as a last-known list: why, how old, and polled further a
   assert.equal(chatListSlowPollMs(99), CHAT_LIST_SLOW_POLL_MAX_MS);
   assert.equal(chatListPollDue(undefined, 0), true);
   assert.equal(chatListPollDue({ askedAt: 0, failures: 0 }, 1), true, "a desktop that answers is asked on every poll");
-  assert.equal(chatListPollDue({ askedAt: 0, failures: 1 }, CHAT_LIST_SLOW_POLL_MS), false);
-  assert.equal(chatListPollDue({ askedAt: 0, failures: 1 }, CHAT_LIST_SLOW_POLL_MS * 2), true);
+  const justFailed = chatListReadHistoryAfter(undefined, { askedAt: 0, failed: true });
+  assert.equal(chatListPollDue(justFailed, CHAT_LIST_RETRY_MS - 1), false);
+  assert.equal(chatListPollDue(justFailed, CHAT_LIST_RETRY_MS), true, "one that has just failed is asked again soon");
+  const away = chatListReadHistoryAfter(justFailed, { askedAt: CHAT_LIST_QUIET_MS, failed: true });
+  assert.deepEqual(away, { askedAt: CHAT_LIST_QUIET_MS, failures: 2, failingSince: 0 });
+  assert.equal(chatListPollDue(away, CHAT_LIST_QUIET_MS + CHAT_LIST_SLOW_POLL_MS * 4 - 1), false, "one away for longer backs off");
+  assert.equal(chatListPollDue(away, CHAT_LIST_QUIET_MS + CHAT_LIST_SLOW_POLL_MS * 4), true);
+  assert.equal(chatListReadHistoryAfter(away, { askedAt: 9, failed: false }).failingSince, null, "an answer starts afresh");
 });
 
 test("a list read that never answers lands as not answering once its bound passes", async () => {
