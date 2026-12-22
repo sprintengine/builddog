@@ -1504,7 +1504,11 @@ export function createCodexConversationProvider(
         transport.notify('initialized', {})
         const account = record(await transport.request('account/read', { refreshToken: false }))
         if (account.requiresOpenaiAuth === true && !account.account)
-          throw new Error(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn)
+          throw new AgentFailureError(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn, {
+            kind: 'auth_expired',
+            retryable: false,
+            cli: 'codex',
+          })
         noteCodexAccount(state, transport, account)
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
         const threadParams = {

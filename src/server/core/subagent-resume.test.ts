@@ -21,6 +21,8 @@ import type {
   MockAdapterTurnInput,
 } from '../../main/providers/conversation-provider-adapter'
 import { MOCK_CONVERSATION_CAPABILITIES } from '../../main/providers/mock-conversation-provider'
+import { createCodexConversationProvider } from '../../main/providers/codex-conversation-provider'
+import type { CodexRpcOptions } from '../../main/providers/codex-json-rpc'
 import { createSubagentLifecycle } from '../../main/subagent-lifecycle'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { createConversationGatewayHost, type ConversationListWorkspace } from './conversation-host'
@@ -128,8 +130,12 @@ function reviewerRecords(): Record<string, AgentState> {
 }
 
 /** This machine's chats over one folder and one set of records: booted again, it is the app after a restart. */
-function boot(workspaceRoot: string, agents: Record<string, AgentState>, extensionHooks?: ExtensionHooks) {
-  const provider = recordingProvider()
+function boot(
+  workspaceRoot: string,
+  agents: Record<string, AgentState>,
+  extensionHooks?: ExtensionHooks,
+  provider = recordingProvider(),
+) {
   const record = { name: 'Project', createdAt: 1, agents } as unknown as ConversationListWorkspace
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
@@ -407,5 +413,87 @@ test('a round that failed on a missing sign-in runs again once the CLI is signed
     assert.equal(f.app.provider.turns.length, 3, 'its first task, the round that failed, and that round once more')
   } finally {
     await f.close()
+  }
+})
+
+/**
+ * The app's own Codex adapter over a stand-in for the app-server. Signed out,
+ * it answers `account/read` as Codex 0.179.0 did with an empty config folder.
+ */
+function codexProvider() {
+  const login = { signedIn: false }
+  const tasks: string[] = []
+  const adapter = createCodexConversationProvider({
+    resolveExecutable: async () => '/usr/bin/codex',
+    buildEnv: async () => ({}),
+    createTransport(options: CodexRpcOptions) {
+      return {
+        pid: 123,
+        async request(method, params) {
+          if (method === 'account/read')
+            return { account: login.signedIn ? { type: 'chatgpt' } : null, requiresOpenaiAuth: true }
+          if (method === 'thread/start') return { thread: { id: 'thread-1' } }
+          if (method === 'skills/list') return { data: [] }
+          if (method === 'turn/start') {
+            tasks.push((params as { input: { text: string }[] }).input[0]!.text)
+            const about = { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } }
+            setTimeout(() => void options.onMessage({ method: 'turn/completed', params: about }), 0)
+            return { turn: { id: 'turn-1' } }
+          }
+          return {}
+        },
+        notify: () => undefined,
+        respond: () => undefined,
+        reject: () => undefined,
+        close: () => undefined,
+      }
+    },
+  })
+  return { ...recordingProvider(), adapter, login, tasks }
+}
+
+test('a signed-out Codex sub-agent carries that to its parent, and has its task again once after the sign-in', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'subagent-codex-'))
+  const agents = reviewerRecords()
+  const conversation = { providerId: 'codex-agent', modelId: 'gpt-6-sol' }
+  agents[REVIEWER] = { ...agents[REVIEWER]!, conversation }
+  const codex = codexProvider()
+  const app = boot(workspaceRoot, agents, undefined, codex)
+  const rows = () => {
+    let told: ConversationSubagent[] = []
+    app.listHost.watchSubagents!({ workspaceId: WORKSPACE, agentId: PARENT }, (now) => (told = now))()
+    return told
+  }
+  try {
+    const reviewer = { workspaceId: WORKSPACE, agentId: REVIEWER }
+    const started = await app.runtime.startSession({
+      workspaceRoot,
+      ...reviewer,
+      ...conversation,
+      permissionPreset: 'manual',
+    })
+    assert.ok(started.ok)
+    await app.runtime.sendTurn({
+      sessionId: started.session.sessionId,
+      message: 'Review the change',
+      origin: SUBAGENT_TASK_ORIGIN,
+    })
+
+    const signedOut = { kind: 'auth_expired', retryable: false, cli: 'codex' }
+    assert.equal(agents[REVIEWER]?.subagentEnd?.status, 'failed')
+    assert.deepEqual(agents[REVIEWER]?.subagentEnd?.failure, signedOut)
+    assert.deepEqual(rows()[0]?.failure, signedOut, 'the row that the parent draws its button from')
+    assert.deepEqual(codex.tasks, [], 'Codex was never given the task')
+
+    codex.login.signedIn = true
+    await Promise.all([app.signIns.signedIn(reviewer), app.signIns.signedIn(reviewer)])
+    assert.equal(codex.tasks.length, 1)
+    assert.match(codex.tasks[0]!, /Review the change/)
+    assert.equal(agents[REVIEWER]?.subagentEnd?.status, 'completed')
+    assert.equal(agents[REVIEWER]?.subagentRound?.n, 2)
+    assert.equal(rows()[0]?.failure, undefined)
+  } finally {
+    await app.runtime.shutdown()
+    await rm(workspaceRoot, { recursive: true, force: true })
   }
 })

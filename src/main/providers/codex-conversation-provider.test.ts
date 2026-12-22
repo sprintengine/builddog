@@ -1058,6 +1058,8 @@ test('OpenAI API keys never reach the Codex child, so a chat cannot bill API usa
   expect(String(signedOut.events.at(-1)?.payload?.message)).toContain(
     'Codex isn’t signed in. Run codex login in a terminal, then try again.',
   )
+  // Marked as a missing sign-in, so that the chat offers one.
+  expect(signedOut.events.at(-1)?.payload?.failure).toEqual({ kind: 'auth_expired', retryable: false, cli: 'codex' })
 })
 
 test('a thread Codex no longer has continues in a new thread with the conversation replayed', async () => {
