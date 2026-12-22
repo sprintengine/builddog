@@ -1328,8 +1328,9 @@ each is reached only from the desktop that holds it.
   A machine without the capability, or one that refuses to hold a
   message, leaves it queued in this pane, which sends its messages one at a
   time, each when the turn before it ends, only while this machine is awake.
-  They go after what that machine holds. When one is refused, it comes back to
-  the composer and the rest stand still until the person sends a message or
+  They go after what that machine holds, except for one that the person sends
+  now, which goes first. A command among them says Stop and send too. When one
+  is refused, it comes back to the composer and the rest stand still until the person sends a message or
   presses Send now. Several left behind by a pane that closed come back as
   rows that stand still in the same way; one alone comes back to the composer.
   Where the machine also advertises `conversation-queued-attachments`

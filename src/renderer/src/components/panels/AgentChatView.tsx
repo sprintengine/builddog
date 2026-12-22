@@ -318,7 +318,7 @@ import {
   type ChatPillScheduled,
 } from './agentChat/chatPills'
 import { ChatActionsCard, chatActionsMenuSection, type ChatActionsModel } from './agentChat/chatActions'
-import type { ConversationCommand } from '../../../../shared/conversation/commands'
+import { leadingSlashCommand, type ConversationCommand } from '../../../../shared/conversation/commands'
 import {
   ChatSkillsCard,
   chatSkillEntries,
@@ -2429,6 +2429,8 @@ function ConversationChatBodyAt({
   const [queuedRetryWaiting, setQueuedRetryWaiting] = useState(false)
   const queuedRetryTimerRef = useRef<number | null>(null)
   const queuedBusyRefusalsRef = useRef(0)
+  // The message whose Send now stopped the turn: it is the next one to go.
+  const sentNowIdRef = useRef<string | null>(null)
   useEffect(
     () => () => {
       if (queuedRetryTimerRef.current !== null) window.clearTimeout(queuedRetryTimerRef.current)
@@ -2443,8 +2445,9 @@ function ConversationChatBodyAt({
   useEffect(() => {
     const turn = queuedTurns[0]
     if (!turn || queueHeld || readiness.kind !== 'ready') return
-    // What the server holds, or is being handed, was written before it.
-    if (hostHasWaiting) return
+    // What the server holds, or is being handed, was written before it, and
+    // goes first unless the person asked for this one now.
+    if (hostHasWaiting && sentNowIdRef.current !== turn.id) return
     // New chat's first message goes first; what was queued behind it waits for its turn.
     if (startupPending) return
     if (isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending)) return
@@ -2967,11 +2970,18 @@ function ConversationChatBodyAt({
     }
   }
 
-  // What Send now does for a message its server holds, and for one held here
-  // while nothing runs (`queueHeld`).
+  // What Send now does for a message its server holds, and for one held here,
+  // also while nothing runs (`queueHeld`). A command never goes into a turn; the
+  // server says which of its messages is one, and one here is judged as the
+  // runtime will judge it.
   const hostSendNow = (message: MeshQueuedMessage) =>
     queuedTurnSendNow({ ...turnTakes, canSteer: canSteer && !message.command })
-  const heldSendNow = queuedTurnSendNow({ ...turnTakes, canSteer, held: queueHeld })
+  const heldSendNow = (turn: QueuedTurn) =>
+    queuedTurnSendNow({
+      ...turnTakes,
+      canSteer: canSteer && leadingSlashCommand(turn.text, commandCatalog?.commands) === null,
+      held: queueHeld,
+    })
 
   // The first message to go, sent now as its row's Send now sends it: ⌘↵
   // with nothing typed, and `chat.queued.sendNow`.
@@ -2987,16 +2997,18 @@ function ConversationChatBodyAt({
   // written; the others keep their places.
   const sendQueuedNow = (turn: QueuedTurn) => {
     const others = (current: QueuedTurn[]) => current.filter((entry) => entry.id !== turn.id)
-    if (heldSendNow.disabled || !operate) {
+    const sendNow = heldSendNow(turn)
+    if (sendNow.disabled || !operate) {
       setQueuedTurns((current) => (current.includes(turn) ? current : [...current, turn]))
       return
     }
     setQueueHeld(false)
-    if (projection.activeTurn && heldSendNow.kind === 'steer') {
+    if (projection.activeTurn && sendNow.kind === 'steer') {
       setQueuedTurns(others)
       void steerTurn(turn)
       return
     }
+    sentNowIdRef.current = turn.id
     setQueuedTurns((current) => [turn, ...others(current)])
     if (projection.activeTurn) void interrupt()
   }
@@ -6103,7 +6115,7 @@ function ConversationChatBodyAt({
                       // has no room for their cards.
                       text: [turn.text, ...turn.metadata.files.map(attachedFileName)].filter(Boolean).join(' '),
                       attachments: turn.attachments,
-                      sendNow: operate ? heldSendNow : { ...heldSendNow, disabled: true },
+                      sendNow: operate ? heldSendNow(turn) : { ...heldSendNow(turn), disabled: true },
                       onSendNow: () => sendQueuedNow(turn),
                       onEdit: () => editQueuedTurn(turn),
                       onRemove: () => removeQueuedTurn(turn),

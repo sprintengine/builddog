@@ -1571,6 +1571,9 @@ function heldStudio(answer: (command: Record<string, unknown>) => { ok: boolean;
   return {
     api,
     commands,
+    sayQueued: (messages: unknown[]) => {
+      for (const listener of queued) listener(messages)
+    },
     sayScheduled: (messages: unknown[]) => {
       for (const listener of scheduled) listener(messages)
     },
@@ -1859,6 +1862,87 @@ test('a command sent into the turn waits in the queue at once, with no error', a
     expect(sendTurn, 'not asked again while the turn runs').toHaveBeenCalledTimes(2)
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
     expect(chat.host.textContent).not.toContain('A command can’t join')
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a command waiting in the view says Stop and send, and stops the turn to go next; a path is steered', async () => {
+  const turn = runningTurnSend()
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({
+    capabilities: { steer: true },
+    sendTurn: turn.sendTurn,
+    api: { conversationSessionInterrupt: interrupt },
+  })
+  const rows = () =>
+    Array.from(chat.host.querySelectorAll('[aria-label="Queued message"]')).map((row) => row.textContent ?? '')
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    for (const text of ['/tmp/build is full', '/tmp is full', '/compact']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(rows().map((text) => (text.includes('Stop and send') ? 'stop' : 'steer'))).toEqual([
+      'steer',
+      'steer',
+      'steer',
+      'stop',
+    ])
+    await chat.act(async () => chat.button('Stop and send')!.click())
+    expect(interrupt).toHaveBeenCalledOnce()
+    expect(turn.sendTurn, 'never offered to the running turn').toHaveBeenCalledOnce()
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+      turn.release()
+    })
+    expect(turn.calls[1]).toMatchObject({ message: '/compact' })
+    expect(turn.calls[1]).not.toHaveProperty('steer', true)
+    expect(rows()).toHaveLength(3)
+    // Rows left behind would come back in the next chat that is mounted.
+    while (rows().length > 0)
+      await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[aria-label="Remove"]')!.click())
+    expect(rows()).toHaveLength(0)
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a command sent now with ⌘↵ stops the turn and goes ahead of what the Studio holds', async () => {
+  const turn = runningTurnSend()
+  const studio = heldStudio(() => ({ ok: true }))
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({
+    capabilities: { steer: true },
+    sendTurn: turn.sendTurn,
+    api: { ...studio.api, conversationSessionInterrupt: interrupt },
+  })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await settleStudio(chat.act)
+    await chat.act(async () =>
+      studio.sayQueued([{ id: 'sm-1', text: 'Use the staging config', createdAt: 1_700_000_000_000 }]),
+    )
+    await chat.act(async () => chat.type('/compact'))
+    await chat.act(async () => {
+      chat.field().dispatchEvent(
+        new chat.dom.window.KeyboardEvent('keydown', {
+          key: 'Enter',
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+    expect(interrupt).toHaveBeenCalledOnce()
+    expect(turn.sendTurn, 'never offered to the running turn').toHaveBeenCalledOnce()
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+      turn.release()
+    })
+    expect(turn.calls[1]).toMatchObject({ message: '/compact' })
   } finally {
     turn.release()
     await chat.unmount()
