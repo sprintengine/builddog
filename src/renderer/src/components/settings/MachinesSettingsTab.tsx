@@ -547,7 +547,6 @@ function MachineDetail({
             onChange={(event) => onChange({ shell: event.target.value.trim() ? event.target.value : undefined })}
             placeholder={copy.settings.machinesSettingsTab.bashLi}
             size="md"
-            variant="well"
             fullWidth={false}
             className={ROW_FIELD}
           />
@@ -567,7 +566,6 @@ function MachineDetail({
             onBlur={commitEnv}
             placeholder={copy.settings.machinesSettingsTab.nAMEValue}
             size="md"
-            variant="well"
             rows={3}
             className="font-mono"
           />

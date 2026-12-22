@@ -264,7 +264,7 @@ export function FileTreeRow({
       // VERTICAL PADDING — the 16px glyph slot is untouched, so the chevron, the
       // folder mark and the file mark still line up with every other rail in the
       // app. Exactly 24px, never taller, is also what a windowed list counts on.
-      className={`group flex min-h-[var(--hit-target-min)] cursor-pointer select-none items-center gap-2 rounded-md px-2 py-0.5 text-meta transition-colors ${tone} ${className}`}
+      className={`group flex min-h-[var(--hit-target-min)] cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-0.5 text-meta transition-colors ${tone} ${className}`}
       // The indent, said out loud rather than left as arithmetic (principles.md:
       // an indent that aligns to a reserved glyph slot is structure, not rhythm —
       // it keeps its computed value, off the space scale, with a line saying what
@@ -409,7 +409,7 @@ export function FileTreeRootRow({
       aria-level={1}
       aria-label={name}
       onClick={onToggle}
-      className="group flex min-h-[var(--hit-target-min)] cursor-pointer select-none items-center gap-2 rounded-md px-2 py-0.5 text-meta text-[color:var(--text-default)] transition-colors hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]"
+      className="group flex min-h-[var(--hit-target-min)] cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-0.5 text-meta text-[color:var(--text-default)] transition-colors hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]"
     >
       <FileTreeChevron
         expanded={expanded}
@@ -471,7 +471,7 @@ export function FileTreePinnedRow({
         {label}
       </p>
       <div
-        className="group flex min-h-[var(--hit-target-min)] cursor-default select-none items-center gap-2 rounded-md bg-[color:var(--bg-selected-resting)] px-2 py-0.5 text-meta text-[color:var(--text-strong)]"
+        className="group flex min-h-[var(--hit-target-min)] cursor-default select-none items-center gap-2 rounded-sm bg-[color:var(--bg-selected-resting)] px-2 py-0.5 text-meta text-[color:var(--text-strong)]"
         {...rest}
       >
         <FileTreeFileIcon name={fileName} />

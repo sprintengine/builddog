@@ -210,7 +210,7 @@
      The resting tier rebinds it to `transparent` near the end of this file,
      exactly as it rebinds the fill and the ink — so a pane that is not holding
      focus keeps its remembered choice and gives up the edge. */
-  --selection-edge: var(--border-subtle);
+  --selection-edge: transparent;
   /* Agent conversation panel canvas — and the new chat page, so starting a chat
      does not change the ground under the composer. The brightest paper the
      theme has: the conversation is the thing being read, so it is the one
@@ -237,6 +237,11 @@
      paints: the ground at the top, settling a little toward the conversation
      at the bottom, the way the old raised → surface wash did. */
   --composer-surface: var(--bg-hover);
+  /* A segmented control's selected thumb. On a dark theme the composer's step
+     is too close to the track to see, so the thumb takes the selection
+     fill with some of the ink mixed in; the light-theme block below makes it
+     white. */
+  --bg-thumb: color-mix(in srgb, var(--bg-selected) 93%, var(--text-strong));
   --composer-fill: linear-gradient(
     var(--composer-surface),
     color-mix(in oklab, var(--composer-surface) 55%, var(--agent-surface))
@@ -314,12 +319,7 @@
      block below re-points this at a translucent tint inside the see-through
      columns, and only there. Normal windows are
      untouched — this token resolves to exactly what the field painted before. */
-  --bg-field: var(--bg-surface-raised);
-  /* Fill for a field recessed into a settings row (the kit's `well` input): the
-     app's own ground, a step under the card the row is on. A theme whose ground
-     is another colour from its cards names a step of the card's own colour
-     instead, below. */
-  --bg-field-well: var(--bg-app);
+  --bg-field: var(--composer-surface);
   /* The neutral fills a ROW in the chrome wears — the pointer's hover, the
      press, the selection and its resting rung, and the raised tone the
      sidebar's chat rows hover to — each captured under a second name. Same
@@ -623,6 +623,8 @@
      `.interactive` scale: a highlight that inverted under the finger was a
      second press metaphor for the same click. */
   --shadow-control-raised: var(--sem-shadow-control-raised);
+  --shadow-control-primary: var(--sem-shadow-control-primary);
+  --shadow-control-lift: var(--sem-shadow-control-lift);
   --shadow-control-thumb: var(--sem-shadow-control-thumb);
 
   /* The overlay stacking ladder, aliased from the bundle so there is ONE ladder
@@ -1076,14 +1078,6 @@ samp,
   --agent-surface: #1c1c1c;
 }
 
-/* Herbarium's ground is sage and its cards are cream, so a well in the app's
- * ground read as a green slab in a cream row (owner, 2026-12-21). Its well is
- * the cream ramp's next step down instead, as every other light theme's well
- * already is. */
-:root[data-theme="herbarium"] {
-  --bg-field-well: var(--bg-hover);
-}
-
 /* Dark keeps the conversation on its black: --bg-app, the window frame's own
  * ground, so the frame, the conversation and the tab strip over it (which
  * follows --agent-surface, see the tab strip rules) are one black and only the
@@ -1115,6 +1109,7 @@ samp,
      exempts. Light's raised paper is already white, so there the composer is
      told apart by its hairline and lit edge alone. */
   --composer-surface: #ffffff;
+  --bg-thumb: var(--composer-surface);
   /* And the floating pill's hover, one shade under the white rather than over
      it (see --composer-surface-hover in :root). */
   --composer-surface-hover: var(--bg-hover);
@@ -1613,16 +1608,24 @@ samp,
  * scale above), and a disabled control drops it: a control that cannot be
  * pressed does not catch the light. */
 .control-raised {
-  box-shadow: var(--shadow-control-raised);
+  box-shadow: var(--shadow-control-primary);
 }
 
 .control-raised:disabled,
-.control-raised[aria-disabled="true"] {
+.control-raised[aria-disabled="true"],
+.control-lift:disabled,
+.control-lift[aria-disabled="true"] {
   box-shadow: none;
 }
 
-/* A segmented control's selected thumb: a small drop under the `bg.selected`
- * fill, so the chosen segment sits on the track rather than being a tint of
+/* The small drop under a secondary button, a field, a checkbox or a card,
+ * over `--composer-surface` and a hairline. */
+.control-lift {
+  box-shadow: var(--shadow-control-lift);
+}
+
+/* A segmented control's selected thumb: a small drop under `--bg-thumb`,
+ * so the chosen segment sits on the track rather than being a tint of
  * it. The track itself is a plain well with no edge and no inset shadow. */
 .control-thumb {
   box-shadow: var(--shadow-control-thumb);
@@ -3025,14 +3028,14 @@ body[data-selection-pane-focused]
 
   .tab-pill--selected {
     border-color: var(--border-subtle);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-popover);
+    background: var(--composer-surface);
+    box-shadow: var(--shadow-control-lift);
     color: var(--text-strong);
     font-weight: 500;
   }
 
   .tab-pill--selected:hover {
-    background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface);
+    background: var(--composer-surface-hover);
   }
 }
 

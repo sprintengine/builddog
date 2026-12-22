@@ -1484,6 +1484,8 @@ const APP_TO_BUNDLE = new Map(
     '--shadow-modal': '--sem-shadow-modal',
     '--shadow-toast': '--sem-shadow-toast',
     '--shadow-control-raised': '--sem-shadow-control-raised',
+    '--shadow-control-primary': '--sem-shadow-control-primary',
+    '--shadow-control-lift': '--sem-shadow-control-lift',
     '--shadow-control-thumb': '--sem-shadow-control-thumb',
     '--text-size-2xs': '--sem-font-size-micro',
     '--text-size-xs': '--sem-font-size-meta',

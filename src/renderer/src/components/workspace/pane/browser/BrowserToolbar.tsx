@@ -80,7 +80,7 @@ export const BrowserToolbar = forwardRef<BrowserToolbarHandle, BrowserToolbarPro
   const hasPage = Boolean(currentUrl)
 
   return (
-    <div className="relative flex h-control-md shrink-0 items-center gap-0.5 border-b border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-1.5">
+    <div className="relative flex h-[36px] shrink-0 items-center gap-0.5 border-b border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-1.5">
       <Tooltip content={copy.workspace.pane.browser.browserToolbar.back} placement="bottom">
         <IconButton
           onClick={onBack}

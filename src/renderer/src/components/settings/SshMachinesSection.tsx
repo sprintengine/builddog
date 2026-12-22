@@ -353,7 +353,6 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
               onBlur={() => write({ installDir: installDir.trim() || null })}
               placeholder={words.localShareBuilddogStudio}
               size="md"
-              variant="well"
               fullWidth={false}
               className={ROW_FIELD}
             />

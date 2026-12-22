@@ -15,7 +15,7 @@ font.weight.medium` against `font.size.meta`, `justify-content: center` against
 
 **Why it is not a button variant.** [button](../button/component.md)'s outline
 variant is the nearest member and is deliberately not this. An outline button is
-a control that *does* something, so it stands on the transparent `border.strong`
+a control that *does* something, so it stands on the raised `border.default`
 hairline of a tier 2 action and centres its label. A trigger is a **field**: it
 states what the value is, on the field's own ground, the same one a select and
 an input take. That is the whole distinction. It never carried the control
@@ -45,7 +45,7 @@ difference from the select trigger and the reason this entry exists.
   thing that does not exist yet, and a solid edge would claim it already does.
 - **`--xs`** (`size.control.xs`, 26px, added 2026-12-07) — the trigger in a
   row of 26px controls: the agent and model picker's trigger, a dense toolbar's
-  value, a detail row beside a 26px icon button. At the default 30px a trigger
+  value, a detail row beside a 26px icon button. At the default 32px a trigger
   was the tallest thing in such a row and could not sit level with the controls
   beside it. It is a ramp step being *used*, not a height being invented, and
   the type drops with it to `font.size.meta`, as [input](../input/component.md)'s

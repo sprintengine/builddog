@@ -26,6 +26,7 @@
   border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-default);
   font-family: inherit;
   font-size: var(--sem-font-size-body);
@@ -84,16 +85,9 @@
 }
 
 /* ── Grounds and hosts (2026-09-08) ──────────────────────────────────────
- * The field's box is not always the field's to draw. Three variants below
+ * The field's box is not always the field's to draw. Some variants below
  * quiet it or hand it away, and each answers a case where the default box was
  * the wrong object rather than the wrong colour. */
-
-/* well — the recessed step for a control inside a settings row, where the body
- * is already bg.surface and a raised field would have nothing to lift away
- * from. */
-.ds-input--well {
-  background: var(--sem-color-bg-app);
-}
 
 /* quiet — transparent ground, a border.subtle hairline, and NO hover lift. For
  * a field inside an already-grounded floating surface: a filter box at the head
@@ -104,6 +98,7 @@
 .ds-input--quiet {
   border-color: var(--sem-color-border-subtle);
   background: transparent;
+  box-shadow: none;
 }
 
 .ds-input--quiet:hover:not(:disabled) {
@@ -128,6 +123,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--sem-color-text-primary);
   outline: none;
 }
@@ -149,6 +145,7 @@
   border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
 }
 
 .ds-field-box:hover {
