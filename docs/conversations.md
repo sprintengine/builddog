@@ -417,6 +417,18 @@ than one such option is asked as a question, whichever agent sent it, because
 Allow could not say which answer it meant. A question is answered from its list
 or skipped. No preset answers one, Bypass included.
 
+OpenCode 1.x leaves some things out of ACP, so its chats have a second way in
+(`src/main/providers/opencode-side-channel.ts`). `opencode acp` runs OpenCode's
+HTTP server in the same process. A chat gives it a free port on 127.0.0.1 and a
+password made for that one child, and listens there for a subagent's permission
+request (which ACP drops, leaving the subagent waiting for ever), for the
+agent's questions, and for a rate limit that is being waited out. The model
+check uses it to delete the bare session that it opened. The password is in the
+child's environment, so a plugin that BuildDog adds to the launch takes it out
+of the commands that the agent runs. Where the channel cannot be opened, or the
+agent is 2.x, the child is started again without it and the chat runs over ACP
+alone, with the question tool off.
+
 OpenCode asks before it reads a `.env` file, by its own default. Manual and
 Auto keep that rule, and Auto leaves the question to the person even inside the
 workspace (`asksPerson` in the profile). `.env.example` is read freely.

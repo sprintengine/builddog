@@ -260,11 +260,14 @@ export type ConversationTurnRetryingPayload = {
   turnId?: string
   /** The attempt about to run, counting from 1 for the first retry. */
   attempt: number
-  maxAttempts: number
+  /** Absent where the provider does not say how often it tries. */
+  maxAttempts?: number
   /** How long the provider waits before that attempt. */
   retryInMs: number
   error?: string
   status?: number
+  /** Why, in the provider's own words, where it names no category. */
+  reason?: string
 }
 
 /**

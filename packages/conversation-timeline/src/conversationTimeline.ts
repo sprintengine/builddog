@@ -311,11 +311,12 @@ export function latestTurnThought(
 // and which retry it is on ("retry 1 of 1", not "retrying", since the retry is
 // usually already sent and is waiting for its answer). The reason is the one thing a
 // person can act on (an expired sign-in, a limit), so it leads.
-export function retryLabel(retry: Pick<TurnRetry, 'attempt' | 'maxAttempts' | 'error' | 'status'>): string {
-  return `${retryReason(retry)} · retry ${retry.attempt} of ${retry.maxAttempts}…`
+export function retryLabel(retry: Pick<TurnRetry, 'attempt' | 'maxAttempts' | 'error' | 'status' | 'reason'>): string {
+  const of = retry.maxAttempts === undefined ? '' : ` of ${retry.maxAttempts}`
+  return `${retryReason(retry)} · retry ${retry.attempt}${of}…`
 }
 
-function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): string {
+function retryReason({ error, status, reason }: Pick<TurnRetry, 'error' | 'status' | 'reason'>): string {
   // A 403 is a refusal, not a lapsed sign-in, though a provider may file it
   // under authentication_failed: signing in again would not change it.
   if (status === 403) return 'Access refused'
@@ -334,6 +335,7 @@ function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): st
   if (status === 401) return 'Couldn’t sign in'
   if (status === 429) return 'Rate limited'
   if (status === 529) return 'Service overloaded'
+  if (reason) return reason
   // No status at all: the service sent nothing back in time, or the connection
   // dropped or timed out. It is usually reached first, so "couldn't connect"
   // would say the wrong thing.

@@ -23,10 +23,18 @@ import {
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { distinctNames } from './acp-questions'
+import {
+  openOpencodeSideChannel,
+  type AcpSideChannel,
+  type AcpSideChannelHandlers,
+  type AcpSideChannelLaunch,
+} from './opencode-side-channel'
 import { createAcpModelMemory, type AcpModelMemory } from './acp-model-memory'
 import {
   acpErrorFailure,
   acpErrorText,
+  acpRetryReason,
   acpUnfinishedReply,
   cursorReplyFailure,
   isMissingSessionError,
@@ -136,6 +144,13 @@ export type AcpProfile = {
   // The kind of failure behind an error code of the agent's own, beside the
   // sign-in error that the protocol itself names.
   errorKinds?: Record<number, AgentFailure['kind']>
+  // A second way to reach this agent, for what it does not say over ACP. A chat
+  // whose channel cannot be opened runs without it.
+  sideChannel?: {
+    open: () => Promise<AcpSideChannelLaunch | null>
+    // Whether the version that the handshake reports has one.
+    speaks: (version: string | undefined) => boolean
+  }
   // Reads a reply that is no answer but the CLI saying the turn failed, for an
   // agent that reports failures as text and ends the turn normally.
   replyFailure?: (reply: string) => AcpReplyFailure | undefined
@@ -267,6 +282,10 @@ export const ACP_PROFILES: AcpProfile[] = [
     // The rules let it read anything but a file of secrets, so a read that it
     // does ask about is one of those.
     asksPerson: (call) => call.kind === 'read',
+    sideChannel: {
+      open: () => openOpencodeSideChannel(),
+      speaks: (version) => version?.startsWith('1.') === true,
+    },
     authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
@@ -683,12 +702,13 @@ class Queue implements AsyncIterable<ConversationEvent> {
     }
   }
 }
+// What the person decided about a request.
+type Decision = { approved: boolean; answers?: Record<string, string> }
 type Pending = {
-  options: RequestPermissionRequest['options']
-  resolve: (value: RequestPermissionResponse) => void
-  // A question asked as a permission request: its text, which the answer is
-  // keyed by, and the option behind each answer as it was shown.
-  question?: { text: string; answers: ReadonlyMap<string, string> }
+  // Tells the agent, and says what the chat records of it.
+  decide: (decision: Decision) => Decision
+  // The turn is over, or stopping: the agent is told that nobody answered.
+  cancel: () => void
 }
 
 /**
@@ -714,14 +734,9 @@ export function acpQuestionRequest(
     .join('\n')
     .trim()
   const title = params.toolCall.title?.trim()
-  const answers = new Map<string, string>()
-  for (const option of offered) {
-    const name = option.name.trim() || option.optionId
-    // Two answers worded alike are still two answers.
-    let label = name
-    for (let copyOf = 2; answers.has(label); copyOf++) label = `${name} (${copyOf})`
-    answers.set(label, option.optionId)
-  }
+  // Two answers worded alike are still two answers.
+  const labels = distinctNames(offered.map((option) => option.name.trim() || option.optionId))
+  const answers = new Map(offered.map((option, index) => [labels[index]!, option.optionId]))
   return {
     question: {
       question:
@@ -806,6 +821,8 @@ type AcpConnection = ReturnType<typeof acpConnection>
 
 /** The agent did not answer a request of its start in time. */
 class AcpRequestTimeoutError extends Error {}
+/** The child's side channel could not be opened, so it is started again without one. */
+class AcpSideChannelError extends Error {}
 
 /** The same connection, with each request given up on after `ms`. */
 function timedAcpConnection(connection: AcpConnection, ms: number): AcpConnection {
@@ -844,6 +861,8 @@ type State = {
   mcpCapabilities?: McpCapabilities
   child?: ChildProcessWithoutNullStreams
   connection?: AcpConnection
+  // The child's second channel, while it is open (`AcpProfile.sideChannel`).
+  side?: AcpSideChannel
   starting?: Promise<void>
   nativeId?: string
   closed: boolean
@@ -1098,6 +1117,24 @@ export async function probeAcpModels(
     setup?: AgentSetupMode
   },
 ): Promise<ReturnType<typeof acpAgentModels> | null> {
+  // An agent that cannot delete a session over ACP may over its side channel;
+  // without either, the bare session stays in the person's history.
+  const side = await profile.sideChannel?.open()
+  if (!side) return probeAcpModelsWith(profile, cwd, options, null)
+  try {
+    return await probeAcpModelsWith(profile, cwd, options, side)
+  } catch (error) {
+    if (!(error instanceof AcpSideChannelError)) throw error
+    return probeAcpModelsWith(profile, cwd, options, null)
+  }
+}
+
+async function probeAcpModelsWith(
+  profile: AcpProfile,
+  cwd: string,
+  options: Parameters<typeof probeAcpModels>[2],
+  side: AcpSideChannelLaunch | null,
+): Promise<ReturnType<typeof acpAgentModels> | null> {
   const command = await options.detect()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
   const env = withAgentConfigDir(
@@ -1105,8 +1142,9 @@ export async function probeAcpModels(
     { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) },
     options.setup,
   )
+  for (const [key, value] of Object.entries(side?.env ?? {})) env[key] = mergeJsonEnvValue(env[key], value)
   const sdk = await import('@agentclientprotocol/sdk/unstable')
-  const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
+  const target = cliHostSpawn({ command, args: [...profile.argv, ...(side?.args ?? [])], cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
   child.stderr.on('data', () => undefined)
   child.stdin.on('error', () => undefined)
@@ -1141,6 +1179,7 @@ export async function probeAcpModels(
     },
     sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
   )
+  let channel: AcpSideChannel | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -1157,7 +1196,19 @@ export async function probeAcpModels(
         clientInfo: { name: 'builddog', version: '1' },
         clientCapabilities: ACP_CLIENT_CAPABILITIES,
       }),
-    )
+    ).catch((error: unknown) => {
+      // The child may have refused the channel's own options.
+      throw side ? new AcpSideChannelError() : error
+    })
+    if (side) {
+      if (!profile.sideChannel?.speaks(hello.agentInfo?.version ?? undefined)) throw new AcpSideChannelError()
+      // Nothing is asked of the person before a chat exists.
+      channel = await answer(
+        side.connect({ permission: async () => false, questions: async () => null, retrying: () => undefined }),
+      ).catch(() => {
+        throw new AcpSideChannelError()
+      })
+    }
     if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
       await answer(connection.authenticate({ methodId: profile.authenticate }))
     const deletes = Boolean(hello.agentCapabilities?.sessionCapabilities?.delete)
@@ -1174,9 +1225,11 @@ export async function probeAcpModels(
       models = updated
     } else if (updated) models = updated
     if (deletes) await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
+    else await channel?.deleteSession(session.sessionId).catch(() => undefined)
     return models ?? null
   } finally {
     if (timer) clearTimeout(timer)
+    channel?.close()
     child.stdin.end()
     terminateCliChild(child)
   }
@@ -1235,7 +1288,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (!state.loading) state.queue?.push(event(state, type, payload), ready)
   }
   const cancelPermissions = (state: State) => {
-    for (const pending of state.pending.values()) pending.resolve({ outcome: { outcome: 'cancelled' } })
+    for (const pending of state.pending.values()) pending.cancel()
     state.pending.clear()
   }
   // Ends whichever turn is open: nothing said from here on belongs to it.
@@ -1348,6 +1401,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     const child = state.child
     state.child = undefined
     state.connection = undefined
+    state.side?.close()
+    state.side = undefined
     if (child && child.exitCode === null) {
       child.stdin.end()
       terminateCliChild(child)
@@ -1376,27 +1431,79 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (!state.nativeId || !state.connection) return
     await state.connection.cancel({ sessionId: state.nativeId }).catch(() => dispose(state))
   }
-  const permission = (state: State, params: RequestPermissionRequest): Promise<RequestPermissionResponse> => {
-    if (
-      state.cancelled ||
-      state.closed ||
-      params.sessionId !== state.nativeId ||
-      !(state.turn || openContinuation(state))
-    )
-      return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+  // Whether the person can be asked now. A request that arrives with no turn
+  // open opens one, where the agent carries on by itself.
+  const canAsk = (state: State): boolean => {
+    if (state.cancelled || state.closed || !(state.turn || openContinuation(state))) return false
     if (state.continuation) {
       state.continuation.replied = false
       clearTimeout(state.continuation.quiet)
     }
+    return true
+  }
+  // Asks the person an agent's questions: the answers by the question's words,
+  // or null when they were skipped. No permission mode answers them.
+  const askQuestions = (
+    state: State,
+    questions: ConversationQuestion[],
+    from: { toolUseId?: string; originAgentId?: string } = {},
+  ): Promise<Record<string, string> | null> => {
+    if (!canAsk(state)) return Promise.resolve(null)
+    const requestId = `acp_permission_${++requestSequence}`
+    const answered = new Promise<Record<string, string> | null>((resolve) =>
+      state.pending.set(requestId, {
+        decide: ({ approved, answers }) => {
+          const given = approved && answers ? answers : null
+          resolve(given)
+          return given ? { approved: true, answers: given } : { approved: false }
+        },
+        cancel: () => resolve(null),
+      }),
+    )
+    emit(state, 'approval_requested', {
+      requestId,
+      kind: 'question',
+      action: 'AskUserQuestion',
+      input: { questions },
+      ...from,
+      summary: questions[0]?.question,
+      questions,
+      cwd: state.input.workspaceRoot,
+    })
+    return answered
+  }
+  const permission = (
+    state: State,
+    params: RequestPermissionRequest,
+    originAgentId?: string,
+  ): Promise<RequestPermissionResponse> => {
+    const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
+    if (params.sessionId !== state.nativeId || !canAsk(state)) return Promise.resolve(cancelled)
+    const answerWith = (option: RequestPermissionRequest['options'][number] | undefined): RequestPermissionResponse =>
+      option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : cancelled
     const asked = acpQuestionRequest(params, profile.asksQuestion)
+    const requestId = `acp_permission_${++requestSequence}`
     if (asked) {
       const { question, answers } = asked
-      const requestId = `acp_permission_${++requestSequence}`
       const answered = new Promise<RequestPermissionResponse>((resolve) =>
         state.pending.set(requestId, {
-          options: params.options,
-          resolve,
-          question: { text: question.question, answers },
+          // Answered with the option its answer names, and skipped (its reject
+          // option) when declined or answered with anything else.
+          decide: (decision) => {
+            const given = decision.approved ? decision.answers?.[question.question] : undefined
+            const chosen = given === undefined ? undefined : answers.get(given)
+            resolve(
+              answerWith(
+                params.options.find((option) =>
+                  chosen === undefined ? option.kind === 'reject_once' : option.optionId === chosen,
+                ),
+              ),
+            )
+            return chosen === undefined
+              ? { approved: false }
+              : { approved: true, answers: { [question.question]: given! } }
+          },
+          cancel: () => resolve(cancelled),
         }),
       )
       // A question, never a tool: no permission mode answers it for the person.
@@ -1415,11 +1522,18 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     const call = readTool(acpRequestedToolCall(state.toolCalls.get(params.toolCall.toolCallId), params.toolCall))
     if (state.turn?.mode === 'ask' && !['read', 'search', 'fetch'].includes(call.kind ?? 'other')) {
       waitForQuiet(state)
-      return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+      return Promise.resolve(cancelled)
     }
-    const requestId = `acp_permission_${++requestSequence}`
     const result = new Promise<RequestPermissionResponse>((resolve) =>
-      state.pending.set(requestId, { options: params.options, resolve }),
+      state.pending.set(requestId, {
+        // Never convert a once-only approval into an agent-wide persistent grant.
+        decide: ({ approved }) => {
+          const option = params.options.find((entry) => entry.kind === (approved ? 'allow_once' : 'reject_once'))
+          resolve(answerWith(option))
+          return { approved: approved && option !== undefined }
+        },
+        cancel: () => resolve(cancelled),
+      }),
     )
     emit(state, 'approval_requested', {
       requestId,
@@ -1430,10 +1544,39 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       toolKind: acpToolKind(call.kind),
       ...(profile.asksPerson?.(call) ? { suppressAlwaysAllowRule: true } : {}),
       toolUseId: params.toolCall.toolCallId,
+      ...(originAgentId ? { originAgentId } : {}),
       cwd: state.input.workspaceRoot,
     })
     return result
   }
+  // What the side channel brings. The agent asks over ACP for the chat's own
+  // session, and only the channel hears of its subagents'.
+  const sideHandlers = (state: State): AcpSideChannelHandlers => ({
+    permission: async ({ sessionId, toolCall }) => {
+      if (sessionId === state.nativeId) return undefined
+      const { outcome } = await permission(
+        state,
+        {
+          sessionId: state.nativeId!,
+          toolCall,
+          options: [
+            { optionId: 'once', kind: 'allow_once', name: 'once' },
+            { optionId: 'reject', kind: 'reject_once', name: 'reject' },
+          ],
+        },
+        sessionId,
+      )
+      return outcome.outcome === 'selected' && outcome.optionId === 'once'
+    },
+    questions: ({ sessionId, toolCallId, questions }) =>
+      askQuestions(state, questions, {
+        ...(toolCallId ? { toolUseId: toolCallId } : {}),
+        ...(sessionId === state.nativeId ? {} : { originAgentId: sessionId }),
+      }),
+    retrying: ({ attempt, message, retryInMs }) => {
+      if (state.turn) emit(state, 'turn_retrying', { attempt, retryInMs, ...acpRetryReason(message) })
+    },
+  })
   // The agent's model list, as a session opened or an update changed it: the
   // session's own, and the folder's for a chat there with no live session.
   // An empty report is the agent offering none, and replaces the last list.
@@ -1792,300 +1935,346 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.setup = chatAgentSetup(state.input)
     state.starting = (async () => {
-      const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
-      // The managed policy's variables go last, over the person's own and the preset's (agent-policy.ts).
-      const env = withAgentConfigDir(
-        profile.cli,
-        withPolicyAgentEnv(profile.cli, { ...(await environment(state.input)), ...profile.env }),
-        state.setup,
-      )
-      // A JSON document the preset sets (OpenCode's config content) joins the
-      // person's own rather than replacing it.
-      for (const [key, value] of Object.entries(
-        acpLaunchEnv(profile, state.input.permissionPreset, state.input.permissionMode),
-      ))
-        env[key] = mergeJsonEnvValue(env[key], value)
-      const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
-      if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
-      const sdk = await import('@agentclientprotocol/sdk/unstable')
-      if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
-      // The child is issued its own gateway token, bound to this chat, in its
-      // environment, and taken back when it ends. The gateway entry the
-      // session is opened with carries the same value (openSession).
-      const launch = acpLaunchToken(state.input, profile.cli)
-      const child = spawnCliHostChild(
-        {
-          command,
-          args: acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
-          cwd: state.input.workspaceRoot ?? '',
-          env,
-          launch,
-        },
-        { spawn: options.spawnChild ?? spawn },
-      )
-      state.child = child
-      state.spawnedAt = Date.now()
-      // The end of what the CLI printed, kept for the message of a start or a
-      // turn it ends: a build that refuses a permission flag says so here and
-      // only here, and that sentence is what lets the runtime start the chat
-      // again with no flag (`looksLikePermissionSettingRefusal`).
-      let stderrTail = ''
-      child.stderr.on('data', (data: Buffer | string) => {
-        stderrTail = `${stderrTail}${data.toString()}`.slice(-STDERR_TAIL_CHARS)
-      })
-      const childClosed = new Promise<void>((resolve) => child.once('close', () => resolve()))
-      // A CLI that cannot be started is reported as that, not as a protocol
-      // failure followed by a sign-in hint that would send the person the
-      // wrong way. Later errors close the stream, which rejects what is pending.
-      let spawnError: Error | undefined
-      const spawnFailed = new Promise<never>((_, reject) =>
-        child.on('error', (error) => {
-          if (child.pid !== undefined) return
-          spawnError = error
-          reject(error)
-        }),
-      )
-      spawnFailed.catch(() => undefined)
-      child.stdin.on('error', () => undefined)
-      child.on('close', () => {
-        if (state.child !== child) return
-        state.child = undefined
-        state.connection = undefined
-        state.prompted = undefined
-        // The runtime clears the list of what was running with the child.
-        state.leftRunning.clear()
-        const exited = {
-          message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
-        }
-        endContinuation(state, 'turn_failed', exited)
-        cancelPermissions(state)
-        if (state.queue) {
-          emit(state, 'turn_failed', exited)
-          state.queue.end()
-        }
-        state.input.onChildExited?.()
-      })
-      // The bytes since the last newline: only the chunk's first and last
-      // newline matter, found natively rather than by walking every byte.
-      let frameBytes = 0
-      const boundedInput = (Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>).pipeThrough(
-        new TransformStream<Uint8Array, Uint8Array>({
-          transform(chunk, controller) {
-            const first = chunk.indexOf(10)
-            const oversized =
-              first < 0 ? frameBytes + chunk.length > MAX_FRAME_BYTES : frameBytes + first > MAX_FRAME_BYTES
-            frameBytes = first < 0 ? frameBytes + chunk.length : chunk.length - chunk.lastIndexOf(10) - 1
-            if (oversized) {
-              dispose(state)
-              throw new Error(copy.server.acpConversationProvider.aCPProtocolFrameExceedsThe)
-            }
-            controller.enqueue(chunk)
-          },
-        }),
-      )
-      const connection = acpConnection(
-        sdk,
-        {
-          // A child that has been replaced (a permission change relaunches it)
-          // can still be flushing what it said last; none of it belongs to the
-          // turn its replacement is running.
-          requestPermission: (params) =>
-            state.child === child ? permission(state, params) : Promise.resolve({ outcome: { outcome: 'cancelled' } }),
-          sessionUpdate: async (params) => {
-            if (state.child !== child) return
-            if (params.sessionId === state.nativeId || state.loading) update(state, params.update)
-          },
-        },
-        sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
-      )
-      // Each request of the start is timed by itself, so a long conversation
-      // being reopened is not cut short by what came before it.
-      const starting = timedAcpConnection(connection, options.startupTimeoutMs ?? ACP_STARTUP_REQUEST_MS)
-      const initialize = async () => {
-        const hello = await starting.initialize({
-          protocolVersion: sdk.PROTOCOL_VERSION,
-          clientInfo: { name: 'builddog', version: '1' },
-          clientCapabilities: ACP_CLIENT_CAPABILITIES,
-        })
-        if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
-          throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
-        const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
-        if (tooOld) throw new AcpAgentVersionError(tooOld)
-        // Grok lists its commands in the handshake, before any session.
-        const advertised = hello._meta?.availableCommands
-        if (Array.isArray(advertised)) publishCommands(state, advertised)
-        state.handshakeModels = hello._meta?.modelState
-        state.loadSupported = hello.agentCapabilities?.loadSession === true
-        state.forkSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.fork)
-        state.mcpCapabilities = hello.agentCapabilities?.mcpCapabilities ?? undefined
-        state.capabilities = {
-          ...baseCapabilities(profile),
-          resume: state.loadSupported,
-          images: hello.agentCapabilities?.promptCapabilities?.image === true,
-        }
-        if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
-          await starting.authenticate({ methodId: profile.authenticate }).catch((error) => {
-            // Signed in, it answers at once. Cursor signed out opens its sign-in
-            // in a browser and waits for the person.
-            throw error instanceof AcpRequestTimeoutError ? signedOut() : error
-          })
-        // An agent that can say whether it is signed in is asked before a
-        // session opens, so a signed-out one fails here with how to sign in
-        // (the hint added below) rather than part way into the first turn.
-        // Any other state, or no answer, goes on as before.
-        if (hello.agentCapabilities?.auth?.status) {
-          const status = await starting.authStatus().catch(() => null)
-          if (status?.state === 'unauthenticated') throw signedOut()
-        }
-        // Replayed history is suppressed while loading. The flag must drop on
-        // every exit, or the failure this startup reports is suppressed too
-        // and the turn that triggered a reload never receives a terminal event.
-        state.loading = true
+      const side = await openSideChannel()
+      if (side)
         try {
-          await openSession(starting)
-        } finally {
-          state.loading = false
+          return await startChild(state, side)
+        } catch (error) {
+          if (!(error instanceof AcpSideChannelError)) throw error
         }
-        if (state.closed || state.child !== child || child.exitCode !== null)
-          throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
-        state.connection = connection
-      }
-      const openSession = async (connection: AcpConnection) => {
-        const resumeId = state.nativeId ?? state.input.resumeSessionId
-        state.replayHistory = Boolean(resumeId && !state.loadSupported) || state.seedPending
-        // The app's gateway and the session's own servers, on a new session
-        // and a reopened one alike. ACP names a server's environment outright,
-        // so the gateway's entry carries this child's token itself: it travels
-        // in the request, on the child's stdin, and is never on a command line
-        // or in a file. Under the name a terminal launch pins the gateway into
-        // the workspace's config with, so an agent that also reads that file
-        // runs the session's in its place.
-        const servers = withStudioGateway(
-          gateway
-            ? studioGatewayForChat(
-                gateway,
-                { workspaceId: state.input.workspaceId, agentId: state.input.agentId, cli: profile.cli },
-                launch ? { value: launch.token } : null,
-              )
-            : null,
-          state.input.mcpServers ?? [],
-        )
-        const mcpServers = acpMcpServers(
-          servers,
-          { ...state.mcpCapabilities, ...(profile.acceptsHttpMcp ? { http: true } : {}) },
-          profile.displayName,
-        )
-        const cwd = state.input.workspaceRoot!
-        state.opened = { cwd, mcpServers }
-        let began = false
-        const fresh = () => {
-          began = true
-          return connection.newSession({ cwd, mcpServers })
-        }
-        let session: Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession']>>
-        if (resumeId && state.loadSupported) {
-          try {
-            session = await connection.loadSession({ sessionId: resumeId, cwd, mcpServers })
-          } catch (error) {
-            // The agent answered that it cannot load this session (it was
-            // deleted, or the cursor came from another machine). Asking again
-            // would fail on every turn, so continue in a new session, carry the
-            // conversation over as context, and say so. Any other answer (the
-            // session is busy, a rate limit, an internal error) and a request
-            // that was never answered fail this turn and keep the id, since
-            // the session may still be there to reopen next time.
-            if (!isMissingSessionError(error)) throw error
-            session = await fresh()
-            state.replayHistory = true
-            state.resumeNotice = copy.server.acpConversationProvider.couldNotReopenItsPrevious(profile.displayName)
-          }
-        } else session = await fresh()
-        // An agent with no channel for standing instructions is told where
-        // the knowledge base is at the top of the first message its session
-        // is sent; a session reopened was told when it began.
-        state.knowledgeOwed = Boolean(state.input.knowledgeBase) && began
-        state.nativeId = 'sessionId' in session ? String(session.sessionId) : resumeId
-        state.modes = session.modes?.availableModes.map((mode) => mode.id) ?? []
-        let currentMode = session.modes?.currentModeId
-        const modeConfig = session.configOptions?.find((option) => option.category === 'mode')
-        state.modeConfigId = modeConfig?.id
-        if (!state.modes.length && modeConfig && 'options' in modeConfig) {
-          state.modes = modeConfig.options.flatMap((option) =>
-            'value' in option ? [option.value] : option.options.map((entry) => entry.value),
-          )
-          currentMode = modeConfig.currentValue
-        }
-        const modeKey = JSON.stringify([
-          placeOf(state),
-          acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
-        ])
-        if (began && currentMode) defaultModes.set(modeKey, currentMode)
-        const knownMode = defaultModes.get(modeKey)
-        state.defaultMode =
-          knownMode && state.modes.includes(knownMode) ? knownMode : reopenedMode(state.modes, currentMode)
-        state.capabilities.planMode = state.modes.includes('plan')
-        // The agent's models, and the chat's applied to it. Applied after a
-        // load too: Cursor reopens a session on its global default, not on the
-        // model the session last ran.
-        const models = acpAgentModels(session, state.handshakeModels)
-        state.modelSwitch = models?.via
-        if (began && models?.current) defaultModels.set(placeOf(state), models.current)
-        state.appliedModelId = state.input.modelId
-        noteModels(state, models?.options ?? [])
-        if (models) void modelMemory?.write(profile.id, models.options)
-        // A chat moved to Default while its child was away reopens on the model
-        // it left.
-        const defaultModel = defaultModels.get(placeOf(state))
-        const leftBehind =
-          !began &&
-          !profile.loadsOnDefaultModel &&
-          defaultModel !== undefined &&
-          models?.current !== undefined &&
-          models.current !== defaultModel
-        if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
-        else await useDefaultEffort(state, connection, session.configOptions)
-      }
-      try {
-        await Promise.race([initialize(), spawnFailed])
-      } catch (error) {
-        dispose(state)
-        if (child.pid === undefined) {
-          if (!options.detect) forgetAcpCommand(profile)
-          throw new Error(
-            copy.server.acpConversationProvider.couldNotBeStartedFrom(
-              profile.displayName,
-              command,
-              spawnError?.message,
-            ),
-          )
-        }
-        // Not a sign-in problem, so without the sign-in hint.
-        if (
-          error instanceof AcpMcpServerUnsupportedError ||
-          error instanceof AcpModelSelectionError ||
-          error instanceof AcpAgentVersionError
-        )
-          throw error
-        // What it printed as it went is all read once it has closed.
-        await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
-        const message = withStderrTail(acpErrorText(error), stderrTail)
-        // Nor is an agent that took too long.
-        if (error instanceof AcpRequestTimeoutError)
-          throw new AgentFailureError(message, { kind: 'unknown', retryable: true, cli: profile.cli })
-        // The agent's own word that it is not signed in is marked as a
-        // sign-in, so that every client offers one in the chat. Any other
-        // failure keeps the hint in its words but is marked as not a sign-in,
-        // or the hint alone would read as one and send the person round a
-        // sign-in that cannot help.
-        throw new AgentFailureError(
-          `${message} ${profile.authHint}`,
-          acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
-        )
-      }
+      await startChild(state, null)
     })().finally(() => {
       state.starting = undefined
     })
     return state.starting
+  }
+  // An agent found to have no side channel (another major version) is not
+  // offered one again until the app restarts.
+  let sideChannelMissing = false
+  const openSideChannel = async (): Promise<AcpSideChannelLaunch | null> =>
+    profile.sideChannel && !sideChannelMissing ? profile.sideChannel.open() : null
+  const startChild = async (state: State, side: AcpSideChannelLaunch | null): Promise<void> => {
+    const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
+    // The managed policy's variables go last, over the person's own and the preset's (agent-policy.ts).
+    const env = withAgentConfigDir(
+      profile.cli,
+      withPolicyAgentEnv(profile.cli, { ...(await environment(state.input)), ...profile.env }),
+      state.setup,
+    )
+    // A JSON document the preset sets (OpenCode's config content) joins the
+    // person's own rather than replacing it.
+    for (const [key, value] of Object.entries(
+      acpLaunchEnv(profile, state.input.permissionPreset, state.input.permissionMode),
+    ))
+      env[key] = mergeJsonEnvValue(env[key], value)
+    for (const [key, value] of Object.entries(side?.env ?? {})) env[key] = mergeJsonEnvValue(env[key], value)
+    const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
+    if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
+    const sdk = await import('@agentclientprotocol/sdk/unstable')
+    if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
+    // The child is issued its own gateway token, bound to this chat, in its
+    // environment, and taken back when it ends. The gateway entry the
+    // session is opened with carries the same value (openSession).
+    const launch = acpLaunchToken(state.input, profile.cli)
+    const child = spawnCliHostChild(
+      {
+        command,
+        args: [
+          ...acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
+          ...(side?.args ?? []),
+        ],
+        cwd: state.input.workspaceRoot ?? '',
+        env,
+        launch,
+      },
+      { spawn: options.spawnChild ?? spawn },
+    )
+    state.child = child
+    state.spawnedAt = Date.now()
+    // The end of what the CLI printed, kept for the message of a start or a
+    // turn it ends: a build that refuses a permission flag says so here and
+    // only here, and that sentence is what lets the runtime start the chat
+    // again with no flag (`looksLikePermissionSettingRefusal`).
+    let stderrTail = ''
+    child.stderr.on('data', (data: Buffer | string) => {
+      stderrTail = `${stderrTail}${data.toString()}`.slice(-STDERR_TAIL_CHARS)
+    })
+    const childClosed = new Promise<void>((resolve) => child.once('close', () => resolve()))
+    // A CLI that cannot be started is reported as that, not as a protocol
+    // failure followed by a sign-in hint that would send the person the
+    // wrong way. Later errors close the stream, which rejects what is pending.
+    let spawnError: Error | undefined
+    const spawnFailed = new Promise<never>((_, reject) =>
+      child.on('error', (error) => {
+        if (child.pid !== undefined) return
+        spawnError = error
+        reject(error)
+      }),
+    )
+    spawnFailed.catch(() => undefined)
+    child.stdin.on('error', () => undefined)
+    child.on('close', () => {
+      if (state.child !== child) return
+      state.child = undefined
+      state.connection = undefined
+      // It never answered with the channel's options, and is started again without them.
+      if (side && !state.side) return
+      state.side?.close()
+      state.side = undefined
+      state.prompted = undefined
+      // The runtime clears the list of what was running with the child.
+      state.leftRunning.clear()
+      const exited = {
+        message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
+      }
+      endContinuation(state, 'turn_failed', exited)
+      cancelPermissions(state)
+      if (state.queue) {
+        emit(state, 'turn_failed', exited)
+        state.queue.end()
+      }
+      state.input.onChildExited?.()
+    })
+    // The bytes since the last newline: only the chunk's first and last
+    // newline matter, found natively rather than by walking every byte.
+    let frameBytes = 0
+    const boundedInput = (Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>).pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          const first = chunk.indexOf(10)
+          const oversized =
+            first < 0 ? frameBytes + chunk.length > MAX_FRAME_BYTES : frameBytes + first > MAX_FRAME_BYTES
+          frameBytes = first < 0 ? frameBytes + chunk.length : chunk.length - chunk.lastIndexOf(10) - 1
+          if (oversized) {
+            dispose(state)
+            throw new Error(copy.server.acpConversationProvider.aCPProtocolFrameExceedsThe)
+          }
+          controller.enqueue(chunk)
+        },
+      }),
+    )
+    const connection = acpConnection(
+      sdk,
+      {
+        // A child that has been replaced (a permission change relaunches it)
+        // can still be flushing what it said last; none of it belongs to the
+        // turn its replacement is running.
+        requestPermission: (params) =>
+          state.child === child ? permission(state, params) : Promise.resolve({ outcome: { outcome: 'cancelled' } }),
+        sessionUpdate: async (params) => {
+          if (state.child !== child) return
+          if (params.sessionId === state.nativeId || state.loading) update(state, params.update)
+        },
+      },
+      sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
+    )
+    // Each request of the start is timed by itself, so a long conversation
+    // being reopened is not cut short by what came before it.
+    const starting = timedAcpConnection(connection, options.startupTimeoutMs ?? ACP_STARTUP_REQUEST_MS)
+    const initialize = async () => {
+      const hello = await starting.initialize({
+        protocolVersion: sdk.PROTOCOL_VERSION,
+        clientInfo: { name: 'builddog', version: '1' },
+        clientCapabilities: ACP_CLIENT_CAPABILITIES,
+      })
+      if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
+        throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
+      const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
+      if (tooOld) throw new AcpAgentVersionError(tooOld)
+      if (profile.sideChannel && !profile.sideChannel.speaks(hello.agentInfo?.version ?? undefined)) {
+        sideChannelMissing = true
+        if (side) throw new AcpSideChannelError()
+      }
+      if (side) {
+        const channel = await side.connect(sideHandlers(state)).catch(() => {
+          throw new AcpSideChannelError()
+        })
+        if (state.closed || state.child !== child) {
+          channel.close()
+          throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
+        }
+        state.side = channel
+      }
+      // Grok lists its commands in the handshake, before any session.
+      const advertised = hello._meta?.availableCommands
+      if (Array.isArray(advertised)) publishCommands(state, advertised)
+      state.handshakeModels = hello._meta?.modelState
+      state.loadSupported = hello.agentCapabilities?.loadSession === true
+      state.forkSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.fork)
+      state.mcpCapabilities = hello.agentCapabilities?.mcpCapabilities ?? undefined
+      state.capabilities = {
+        ...baseCapabilities(profile),
+        resume: state.loadSupported,
+        ...(state.side ? { questions: true } : {}),
+        images: hello.agentCapabilities?.promptCapabilities?.image === true,
+      }
+      if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
+        await starting.authenticate({ methodId: profile.authenticate }).catch((error) => {
+          // Signed in, it answers at once. Cursor signed out opens its sign-in
+          // in a browser and waits for the person.
+          throw error instanceof AcpRequestTimeoutError ? signedOut() : error
+        })
+      // An agent that can say whether it is signed in is asked before a
+      // session opens, so a signed-out one fails here with how to sign in
+      // (the hint added below) rather than part way into the first turn.
+      // Any other state, or no answer, goes on as before.
+      if (hello.agentCapabilities?.auth?.status) {
+        const status = await starting.authStatus().catch(() => null)
+        if (status?.state === 'unauthenticated') throw signedOut()
+      }
+      // Replayed history is suppressed while loading. The flag must drop on
+      // every exit, or the failure this startup reports is suppressed too
+      // and the turn that triggered a reload never receives a terminal event.
+      state.loading = true
+      try {
+        await openSession(starting)
+      } finally {
+        state.loading = false
+      }
+      if (state.closed || state.child !== child || child.exitCode !== null)
+        throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
+      state.connection = connection
+    }
+    const openSession = async (connection: AcpConnection) => {
+      const resumeId = state.nativeId ?? state.input.resumeSessionId
+      state.replayHistory = Boolean(resumeId && !state.loadSupported) || state.seedPending
+      // The app's gateway and the session's own servers, on a new session
+      // and a reopened one alike. ACP names a server's environment outright,
+      // so the gateway's entry carries this child's token itself: it travels
+      // in the request, on the child's stdin, and is never on a command line
+      // or in a file. Under the name a terminal launch pins the gateway into
+      // the workspace's config with, so an agent that also reads that file
+      // runs the session's in its place.
+      const servers = withStudioGateway(
+        gateway
+          ? studioGatewayForChat(
+              gateway,
+              { workspaceId: state.input.workspaceId, agentId: state.input.agentId, cli: profile.cli },
+              launch ? { value: launch.token } : null,
+            )
+          : null,
+        state.input.mcpServers ?? [],
+      )
+      const mcpServers = acpMcpServers(
+        servers,
+        { ...state.mcpCapabilities, ...(profile.acceptsHttpMcp ? { http: true } : {}) },
+        profile.displayName,
+      )
+      const cwd = state.input.workspaceRoot!
+      state.opened = { cwd, mcpServers }
+      let began = false
+      const fresh = () => {
+        began = true
+        return connection.newSession({ cwd, mcpServers })
+      }
+      let session: Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession']>>
+      if (resumeId && state.loadSupported) {
+        try {
+          session = await connection.loadSession({ sessionId: resumeId, cwd, mcpServers })
+        } catch (error) {
+          // The agent answered that it cannot load this session (it was
+          // deleted, or the cursor came from another machine). Asking again
+          // would fail on every turn, so continue in a new session, carry the
+          // conversation over as context, and say so. Any other answer (the
+          // session is busy, a rate limit, an internal error) and a request
+          // that was never answered fail this turn and keep the id, since
+          // the session may still be there to reopen next time.
+          if (!isMissingSessionError(error)) throw error
+          session = await fresh()
+          state.replayHistory = true
+          state.resumeNotice = copy.server.acpConversationProvider.couldNotReopenItsPrevious(profile.displayName)
+        }
+      } else session = await fresh()
+      // An agent with no channel for standing instructions is told where
+      // the knowledge base is at the top of the first message its session
+      // is sent; a session reopened was told when it began.
+      state.knowledgeOwed = Boolean(state.input.knowledgeBase) && began
+      state.nativeId = 'sessionId' in session ? String(session.sessionId) : resumeId
+      state.modes = session.modes?.availableModes.map((mode) => mode.id) ?? []
+      let currentMode = session.modes?.currentModeId
+      const modeConfig = session.configOptions?.find((option) => option.category === 'mode')
+      state.modeConfigId = modeConfig?.id
+      if (!state.modes.length && modeConfig && 'options' in modeConfig) {
+        state.modes = modeConfig.options.flatMap((option) =>
+          'value' in option ? [option.value] : option.options.map((entry) => entry.value),
+        )
+        currentMode = modeConfig.currentValue
+      }
+      const modeKey = JSON.stringify([
+        placeOf(state),
+        acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
+      ])
+      if (began && currentMode) defaultModes.set(modeKey, currentMode)
+      const knownMode = defaultModes.get(modeKey)
+      state.defaultMode =
+        knownMode && state.modes.includes(knownMode) ? knownMode : reopenedMode(state.modes, currentMode)
+      state.capabilities.planMode = state.modes.includes('plan')
+      // The agent's models, and the chat's applied to it. Applied after a
+      // load too: Cursor reopens a session on its global default, not on the
+      // model the session last ran.
+      const models = acpAgentModels(session, state.handshakeModels)
+      state.modelSwitch = models?.via
+      if (began && models?.current) defaultModels.set(placeOf(state), models.current)
+      state.appliedModelId = state.input.modelId
+      noteModels(state, models?.options ?? [])
+      if (models) void modelMemory?.write(profile.id, models.options)
+      // A chat moved to Default while its child was away reopens on the model
+      // it left.
+      const defaultModel = defaultModels.get(placeOf(state))
+      const leftBehind =
+        !began &&
+        !profile.loadsOnDefaultModel &&
+        defaultModel !== undefined &&
+        models?.current !== undefined &&
+        models.current !== defaultModel
+      if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
+      else await useDefaultEffort(state, connection, session.configOptions)
+    }
+    try {
+      await Promise.race([initialize(), spawnFailed])
+    } catch (error) {
+      const sideOpened = state.side !== undefined
+      dispose(state)
+      // Whatever stopped it before the channel was open may be the channel's
+      // own options, so it is tried without them, which says any other reason.
+      if (
+        side &&
+        !sideOpened &&
+        child.pid !== undefined &&
+        !state.closed &&
+        !(error instanceof AcpRequestTimeoutError) &&
+        !(error instanceof AcpAgentVersionError)
+      )
+        throw new AcpSideChannelError()
+      if (child.pid === undefined) {
+        if (!options.detect) forgetAcpCommand(profile)
+        throw new Error(
+          copy.server.acpConversationProvider.couldNotBeStartedFrom(profile.displayName, command, spawnError?.message),
+        )
+      }
+      // Not a sign-in problem, so without the sign-in hint.
+      if (
+        error instanceof AcpMcpServerUnsupportedError ||
+        error instanceof AcpModelSelectionError ||
+        error instanceof AcpAgentVersionError
+      )
+        throw error
+      // What it printed as it went is all read once it has closed.
+      await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
+      const message = withStderrTail(acpErrorText(error), stderrTail)
+      // Nor is an agent that took too long.
+      if (error instanceof AcpRequestTimeoutError)
+        throw new AgentFailureError(message, { kind: 'unknown', retryable: true, cli: profile.cli })
+      // The agent's own word that it is not signed in is marked as a
+      // sign-in, so that every client offers one in the chat. Any other
+      // failure keeps the hint in its words but is marked as not a sign-in,
+      // or the hint alone would read as one and send the person round a
+      // sign-in that cannot help.
+      throw new AgentFailureError(
+        `${message} ${profile.authHint}`,
+        acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
+      )
+    }
   }
   return {
     id: profile.id,
@@ -2322,32 +2511,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const state = sessions.get(input.sessionId),
         pending = state?.pending.get(input.requestId)
       if (!state || !pending) return []
-      // A question is answered with the option its answer names, and skipped
-      // (its reject option) when declined or answered with anything else.
-      const question = pending.question
-      const given = question && input.approved ? input.answers?.[question.text] : undefined
-      const answer = question && typeof given === 'string' && question.answers.has(given) ? given : undefined
-      const selected =
-        question === undefined
-          ? pending.options.find((option) => option.kind === (input.approved ? 'allow_once' : 'reject_once'))
-          : answer === undefined
-            ? pending.options.find((option) => option.kind === 'reject_once')
-            : pending.options.find((option) => option.optionId === question.answers.get(answer))
-      // Never convert a once-only approval into an agent-wide persistent grant.
-      pending.resolve(
-        selected
-          ? { outcome: { outcome: 'selected', optionId: selected.optionId } }
-          : { outcome: { outcome: 'cancelled' } },
-      )
+      const decided = pending.decide({ approved: input.approved, answers: input.answers })
       state.pending.delete(input.requestId)
       waitForQuiet(state)
-      return [
-        event(state, 'approval_resolved', {
-          requestId: input.requestId,
-          approved: question === undefined ? input.approved && Boolean(selected) : answer !== undefined,
-          ...(question && answer !== undefined ? { answers: { [question.text]: answer } } : {}),
-        }),
-      ]
+      return [event(state, 'approval_resolved', { requestId: input.requestId, ...decided })]
     },
     // ACP's `session/fork` branches a session as it stands now and names no
     // point inside it, so it is used only for a fork made at the newest reply,

@@ -129,3 +129,14 @@ export function cursorReplyFailure(reply: string): AcpReplyFailure | undefined {
   const message = cursorTransportFailure(reply)
   return message ? { message } : undefined
 }
+
+/**
+ * Why an agent is waiting to try a request again, for `turn_retrying`: the kind
+ * where its own words name one that the chat has words for, else its words.
+ */
+export function acpRetryReason(message: string): { error?: string; reason?: string } {
+  if (/rate.?limit|too many requests/iu.test(message)) return { error: 'rate_limit' }
+  if (/overloaded/iu.test(message)) return { error: 'overloaded' }
+  const said = message.trim().split('\n', 1)[0]!.slice(0, 200)
+  return said ? { reason: said } : {}
+}
