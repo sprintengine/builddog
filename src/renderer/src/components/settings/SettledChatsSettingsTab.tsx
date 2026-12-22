@@ -79,7 +79,6 @@ function AutoSettleDaysRow() {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
         size="md"
-        variant="well"
         fullWidth={false}
         className="w-20 text-right tabular-nums"
       />

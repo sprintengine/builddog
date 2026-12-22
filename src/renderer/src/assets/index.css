@@ -237,6 +237,11 @@
      paints: the ground at the top, settling a little toward the conversation
      at the bottom, the way the old raised → surface wash did. */
   --composer-surface: var(--bg-hover);
+  /* A segmented control's selected thumb. On a dark theme the composer's step
+     is too close to the track to see, so the thumb takes the selection
+     fill with some of the ink mixed in; the light-theme block below makes it
+     white. */
+  --bg-thumb: color-mix(in srgb, var(--bg-selected) 93%, var(--text-strong));
   --composer-fill: linear-gradient(
     var(--composer-surface),
     color-mix(in oklab, var(--composer-surface) 55%, var(--agent-surface))
@@ -315,11 +320,6 @@
      columns, and only there. Normal windows are
      untouched — this token resolves to exactly what the field painted before. */
   --bg-field: var(--composer-surface);
-  /* Fill for a field recessed into a settings row (the kit's `well` input): the
-     app's own ground, a step under the card the row is on. A theme whose ground
-     is another colour from its cards names a step of the card's own colour
-     instead, below. */
-  --bg-field-well: var(--bg-app);
   /* The neutral fills a ROW in the chrome wears — the pointer's hover, the
      press, the selection and its resting rung, and the raised tone the
      sidebar's chat rows hover to — each captured under a second name. Same
@@ -1078,14 +1078,6 @@ samp,
   --agent-surface: #1c1c1c;
 }
 
-/* Herbarium's ground is sage and its cards are cream, so a well in the app's
- * ground read as a green slab in a cream row (owner, 2026-12-21). Its well is
- * the cream ramp's next step down instead, as every other light theme's well
- * already is. */
-:root[data-theme="herbarium"] {
-  --bg-field-well: var(--bg-hover);
-}
-
 /* Dark keeps the conversation on its black: --bg-app, the window frame's own
  * ground, so the frame, the conversation and the tab strip over it (which
  * follows --agent-surface, see the tab strip rules) are one black and only the
@@ -1117,6 +1109,7 @@ samp,
      exempts. Light's raised paper is already white, so there the composer is
      told apart by its hairline and lit edge alone. */
   --composer-surface: #ffffff;
+  --bg-thumb: var(--composer-surface);
   /* And the floating pill's hover, one shade under the white rather than over
      it (see --composer-surface-hover in :root). */
   --composer-surface-hover: var(--bg-hover);
@@ -1631,8 +1624,8 @@ samp,
   box-shadow: var(--shadow-control-lift);
 }
 
-/* A segmented control's selected thumb: a small drop under the `bg.selected`
- * fill, so the chosen segment sits on the track rather than being a tint of
+/* A segmented control's selected thumb: a small drop under `--bg-thumb`,
+ * so the chosen segment sits on the track rather than being a tint of
  * it. The track itself is a plain well with no edge and no inset shadow. */
 .control-thumb {
   box-shadow: var(--shadow-control-thumb);

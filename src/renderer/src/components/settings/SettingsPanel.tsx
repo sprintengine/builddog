@@ -280,9 +280,8 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
 // This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
 // the Providers page that stood here (a copy of the first) and `ProjectKnowledgeList` (a
 // DIFFERENT field under the second's name: `--bg-surface` and full-width against
-// this one's `--bg-app` and content-sized). All four are `ui/Input` now: the
-// well recipe is the kit's `variant="well"`, and the settings inset is its `md`
-// step.
+// this one's `--bg-app` and content-sized). All four are `ui/Input` now,
+// in its default material, and the settings inset is its `md` step.
 //
 // What stays here is per-field CONTENT, not chrome. `font-mono` because a row
 // input holds an identifier (a command, a model id, a token) rather than prose,
@@ -364,7 +363,6 @@ function CommittedNumberInput({
         if (event.key === 'Enter') event.currentTarget.blur()
       }}
       size="md"
-      variant="well"
       fullWidth={false}
       className={`w-20 text-right ${MONO_FIELD}`}
     />
@@ -1460,7 +1458,6 @@ export default function SettingsPanel({
                         placeholder={appCopy.settings.settingsPanel.fineGrainedGitHubToken}
                         autoComplete="off"
                         size="md"
-                        variant="well"
                         fullWidth={false}
                         className={ROW_FIELD}
                       />

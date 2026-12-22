@@ -3798,13 +3798,13 @@ code {
  * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
  * (src/renderer/src/components/ui/CliModelPicker.tsx).
  *
- * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * Two pieces: a trigger, which is a trigger button at the 32px step with the
  * runtime's mark before the model's name, and the surface it opens inside a
  * popover: a rail of runtime marks down the left, and beside it a search row,
  * the list of models and one trailing row for the effort control. */
 
 /* ── Trigger ───────────────────────────────────────────────────────────────
- * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * The chrome is .ds-trigger (components/trigger-button). These
  * are only the parts inside it. */
 .ds-cli-model-trigger {
   max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */
@@ -6190,17 +6190,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 
 /* ── Grounds and hosts (2026-09-08) ──────────────────────────────────────
- * The field's box is not always the field's to draw. Three variants below
+ * The field's box is not always the field's to draw. Some variants below
  * quiet it or hand it away, and each answers a case where the default box was
  * the wrong object rather than the wrong colour. */
-
-/* well — the recessed step for a control inside a settings row, where the body
- * is already bg.surface and a raised field would have nothing to lift away
- * from. */
-.ds-input--well {
-  background: var(--sem-color-bg-app);
-  box-shadow: none;
-}
 
 /* quiet — transparent ground, a border.subtle hairline, and NO hover lift. For
  * a field inside an already-grounded floating surface: a filter box at the head
@@ -9358,7 +9350,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
  *
  * A TRACK and a THUMB (owner ruling 2026-10-04). The group is a plain well —
  * bg.well, no hairline, no inset shadow — and owns the ramp height. The
- * selected segment is a thumb on it: the bg.selected fill over
+ * selected segment is a thumb on it: raised white in a light theme and the
+ * bg.selected fill in a dark one, over
  * shadow.control-thumb, a small drop with no lip and no sheen. Unselected
  * segments are bare ink on the well.
  *
@@ -9402,7 +9395,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   color: var(--sem-color-text-primary);
 }
 
-/* The thumb: the selection fill over a small drop. A luminance step AND a
+/* The thumb: a brighter fill over a small drop. A luminance step AND a
  * lift, which is why the checked segment survives grayscale. */
 .ds-segmented-control-segment[aria-checked='true'] {
   background: var(--sem-color-bg-surface-raised);
@@ -9418,6 +9411,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-segmented-control-segment:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* The raised surface is darker than the track on a dark theme, so the thumb
+ * takes the selection fill there, with some of the ink mixed in. */
+[data-mode='dark'] .ds-segmented-control-segment[aria-checked='true'] {
+  background: color-mix(in srgb, var(--sem-color-bg-selected) 93%, var(--sem-color-text-primary)); /* ds-lint-allow: a mix of two tokens, a step brighter than any one of them */
 }
 
 /* Dense variant for inline sub-controls inside compact popovers. */
@@ -14121,6 +14120,10 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   --agent-surface: var(--bg-surface-raised);
   --agent-inset: var(--bg-hover);
   --composer-surface: var(--bg-hover);
+  --bg-thumb: var(--bg-selected);
+  @supports (color: color-mix(in lab, red, red)) {
+    --bg-thumb: color-mix(in srgb, var(--bg-selected) 93%, var(--text-strong));
+  }
   --composer-fill: linear-gradient(
     var(--composer-surface),
     var(--composer-surface)
@@ -14138,7 +14141,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   --shell-card-gap: var(--sem-space-2xs);
   --shell-card-radius: var(--sem-radius-shell-lg);
   --bg-field: var(--composer-surface);
-  --bg-field-well: var(--bg-app);
   --bg-chrome-raised: var(--bg-surface-raised);
   --bg-chrome-hover: var(--bg-hover);
   --bg-chrome-active: var(--bg-active);
@@ -14669,9 +14671,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage[data-theme="slate"] {
   --agent-surface: #1c1c1c;
 }
-.ds-surface-stage[data-theme="herbarium"] {
-  --bg-field-well: var(--bg-hover);
-}
 .ds-surface-stage:not([data-theme]), .ds-surface-stage[data-theme="dark"] {
   --agent-surface: var(--bg-app);
   --terminal-bg: #000000;
@@ -14681,6 +14680,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage[data-mode="light"] {
   --composer-surface: #ffffff;
+  --bg-thumb: var(--composer-surface);
   --composer-surface-hover: var(--bg-hover);
   --agent-inset: var(--bg-hover);
   @supports (color: color-mix(in lab, red, red)) {
@@ -29209,8 +29209,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="demo-stage" data-mode="light">
   <p class="demo-label">Trigger, at rest and open</p>
   <div class="demo-row">
-    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
-    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
   <div class="demo-popover" role="dialog" aria-label="Agent">
@@ -29242,8 +29242,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="demo-stage" data-mode="dark">
   <p class="demo-label">Trigger, at rest and open</p>
   <div class="demo-row">
-    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
-    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
   <div class="demo-popover" role="dialog" aria-label="Agent">
@@ -29278,9 +29278,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <p><strong>Why it is in the system now.</strong> From 2026-08-05 this picker was on the list of primitives the system deliberately left out, because it encodes a product decision: which runtimes exist and how their models are grouped. The owner reversed that on 2026-12-06. An extension that asks a person to choose an agent must use the app's real picker, never a native select or a list of its own, so the picker has to be a published, specified surface. The product decisions stay where they were: the list of runtimes, their models, the grouping of a model's context-window variants into one row, and what an effort level means all come from the app's runtime catalogue. This entry specifies the surface that shows them.</p>
 <p>A runtime is <strong>one control, everywhere</strong> (owner, 2026-07-30). The effort and the context window are properties of the model just picked, so they live on the surface's foot, not on a second control beside the trigger.</p>
 <h4>Anatomy</h4>
-<p>| Part | Class | Required | |---|---|---| | Trigger | <code>.ds-trigger.ds-trigger--xs.ds-cli-model-trigger</code> | yes — a [trigger button](../trigger-button/component.md) at the 26px step | | Trigger mark | <code>.ds-cli-model-trigger-mark</code> | yes — the runtime's mark, <code>icon.size.sm</code>, <code>text.muted</code> | | Trigger value | <code>.ds-trigger-value</code> | yes — the model's name, else the runtime's; truncates | | Trigger chevron | <code>.ds-trigger-chevron</code> | yes — <code>text.disabled</code>, <code>aria-hidden</code> | | Surface | <code>.ds-cli-model-picker</code> | yes — inside a [popover](../popover/component.md) with <code>role=&quot;dialog&quot;</code> | | Rail | <code>.ds-cli-model-rail</code> | yes — <code>role=&quot;radiogroup&quot;</code>, vertical, a <code>border.subtle</code> hairline on its right | | Rail button | <code>.ds-cli-model-rail-button</code> | yes — one per runtime, <code>role=&quot;radio&quot;</code>; a starred entry leads when anything is starred | | Search row | <code>.ds-cli-model-search</code> | yes — a glyph and the search field | | Search field | <code>.ds-cli-model-search-input</code> | yes — <code>role=&quot;combobox&quot;</code>, the surface's one focus home | | Group note | <code>.ds-cli-model-note</code> | no — a host's quiet line over one runtime's rows | | List | <code>.ds-cli-model-list</code> | yes — <code>role=&quot;listbox&quot;</code>, a [scroll area](../scroll-area/component.md) | | Model row | <code>.ds-cli-model-row</code> | yes — <code>role=&quot;option&quot;</code> | | Row mark | <code>.ds-cli-model-row-mark</code> | yes — the row's runtime mark | | Row name | <code>.ds-cli-model-row-name</code> | yes — <code>--mono</code> for a model nothing labelled | | Row id | <code>.ds-cli-model-row-id</code> | no — the mono second line | | Row note | <code>.ds-cli-model-row-note</code> | no — &quot;Not listed&quot; for a remembered model the catalogue dropped | | Key hint | <code>.ds-cli-model-key</code> | no — on the first nine rows | | Star button | <code>.ds-cli-model-star</code> | yes — the row's one control | | Foot | <code>.ds-cli-model-foot</code> | when the model has an axis — the context window, the effort, a host's permission control |</p>
+<p>| Part | Class | Required | |---|---|---| | Trigger | <code>.ds-trigger.ds-cli-model-trigger</code> | yes — a [trigger button](../trigger-button/component.md) at the 32px step | | Trigger mark | <code>.ds-cli-model-trigger-mark</code> | yes — the runtime's mark, <code>icon.size.sm</code>, <code>text.muted</code> | | Trigger value | <code>.ds-trigger-value</code> | yes — the model's name, else the runtime's; truncates | | Trigger chevron | <code>.ds-trigger-chevron</code> | yes — <code>text.disabled</code>, <code>aria-hidden</code> | | Surface | <code>.ds-cli-model-picker</code> | yes — inside a [popover](../popover/component.md) with <code>role=&quot;dialog&quot;</code> | | Rail | <code>.ds-cli-model-rail</code> | yes — <code>role=&quot;radiogroup&quot;</code>, vertical, a <code>border.subtle</code> hairline on its right | | Rail button | <code>.ds-cli-model-rail-button</code> | yes — one per runtime, <code>role=&quot;radio&quot;</code>; a starred entry leads when anything is starred | | Search row | <code>.ds-cli-model-search</code> | yes — a glyph and the search field | | Search field | <code>.ds-cli-model-search-input</code> | yes — <code>role=&quot;combobox&quot;</code>, the surface's one focus home | | Group note | <code>.ds-cli-model-note</code> | no — a host's quiet line over one runtime's rows | | List | <code>.ds-cli-model-list</code> | yes — <code>role=&quot;listbox&quot;</code>, a [scroll area](../scroll-area/component.md) | | Model row | <code>.ds-cli-model-row</code> | yes — <code>role=&quot;option&quot;</code> | | Row mark | <code>.ds-cli-model-row-mark</code> | yes — the row's runtime mark | | Row name | <code>.ds-cli-model-row-name</code> | yes — <code>--mono</code> for a model nothing labelled | | Row id | <code>.ds-cli-model-row-id</code> | no — the mono second line | | Row note | <code>.ds-cli-model-row-note</code> | no — &quot;Not listed&quot; for a remembered model the catalogue dropped | | Key hint | <code>.ds-cli-model-key</code> | no — on the first nine rows | | Star button | <code>.ds-cli-model-star</code> | yes — the row's one control | | Foot | <code>.ds-cli-model-foot</code> | when the model has an axis — the context window, the effort, a host's permission control |</p>
 <h5>Trigger</h5>
-<p>A trigger button at the <code>xs</code> step (26px), so it sits level with the other 26px controls in a row. Its face is the runtime's mark, then the model's name, then the chevron. The name is the model's, not the runtime's: the mark already says which runtime it is, and repeating &quot;Claude Code ·&quot; would spend the row's width on a fact the mark states. A runtime with no model choice shows its own name. A remembered model the catalogue no longer lists shows its raw id rather than vanishing. The value truncates inside a 220px measure.</p>
+<p>A trigger button at the 32px step, so it sits level with the fields and buttons around it in a form. Its face is the runtime's mark, then the model's name, then the chevron. The name is the model's, not the runtime's: the mark already says which runtime it is, and repeating &quot;Claude Code ·&quot; would spend the row's width on a fact the mark states. A runtime with no model choice shows its own name. A remembered model the catalogue no longer lists shows its raw id rather than vanishing. The value truncates inside a 220px measure.</p>
 <p>Its accessible name is the host's label followed by the whole runtime: the runtime, the model and the axes in force (&quot;Agent: Claude Code · Opus 5.5 · High&quot;). Its tooltip says the same.</p>
 <h5>Rail button</h5>
 <p>A 28px square on <code>radius.control</code>, holding the runtime's mark at <code>icon.size.sm</code>. At rest it is <code>text.muted</code> on no ground. Under the pointer it takes <code>bg.hover</code> and <code>text.default</code>. The selected one takes <code>bg.selected</code> and <code>text.primary</code>, and keeps it under the pointer. Its tooltip names the runtime. The starred entry is the filled star, and it is there only while the person has starred a model that this machine still offers.</p>
@@ -29310,13 +29310,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
  * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
  * (src/renderer/src/components/ui/CliModelPicker.tsx).
  *
- * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * Two pieces: a trigger, which is a trigger button at the 32px step with the
  * runtime's mark before the model's name, and the surface it opens inside a
  * popover: a rail of runtime marks down the left, and beside it a search row,
  * the list of models and one trailing row for the effort control. */
 
 /* ── Trigger ───────────────────────────────────────────────────────────────
- * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * The chrome is .ds-trigger (components/trigger-button). These
  * are only the parts inside it. */
 .ds-cli-model-trigger {
   max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */
@@ -29654,8 +29654,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 &lt;div class=&quot;demo-stage&quot; data-mode=&quot;light&quot;&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Trigger, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot;&gt;
-    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
-    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one&lt;/p&gt;
   &lt;div class=&quot;demo-popover&quot; role=&quot;dialog&quot; aria-label=&quot;Agent&quot;&gt;
@@ -29687,8 +29687,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 &lt;div class=&quot;demo-stage&quot; data-mode=&quot;dark&quot;&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Trigger, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot;&gt;
-    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
-    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one&lt;/p&gt;
   &lt;div class=&quot;demo-popover&quot; role=&quot;dialog&quot; aria-label=&quot;Agent&quot;&gt;
@@ -40584,7 +40584,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
 <h4>Anatomy</h4>
 <ul><li><code>ds-field</code> — vertical stack, 6px gap: label, control, one supporting message.</li><li><code>ds-field-label</code> — <code>font.size.body</code> at <code>font.weight.medium</code> in <code>text.default</code>; a required mark (<code>*</code>) in <code>text.subtle</code> — neutral, because an untouched required field is empty, not invalid (see <code>field</code>) — is <code>aria-hidden</code> and mirrored by <code>aria-required</code> on the control.</li><li><code>ds-input</code> — a <code>size.control.sm</code> control on <code>bg.surface-raised</code> with a <code>border.default</code> hairline and <code>radius.control</code>.</li><li><code>ds-field-help</code> / <code>ds-field-error</code> — <code>font.size.meta</code>; help in <code>text.subtle</code>, error in <code>status.danger</code>.</li></ul>
 <h4>Variants</h4>
-<ul><li><strong>Default</strong> — the field material: <code>bg.field</code> (the raised surface on an opaque window, translucent under glass), a <code>border.default</code> hairline, <code>radius.control</code>. A field READS as raised: it is the thing you put something into. The same chrome serves search inputs (add a leading <code>search</code> glyph) and other single-line controls.</li><li><strong><code>--well</code></strong> — the recessed step, on <code>bg.app</code>, for a control inside a settings row where the body is already <code>bg.surface</code> and a raised field would have nothing to lift away from.</li></ul>
+<ul><li><strong>Default</strong> — the field material: <code>bg.field</code> (the raised surface on an opaque window, translucent under glass), a <code>border.default</code> hairline, <code>radius.control</code>. A field READS as raised: it is the thing you put something into. The same chrome serves search inputs (add a leading <code>search</code> glyph) and other single-line controls.</li></ul>
 <h5>Variants whose box belongs to something else (2026-09-08)</h5>
 <p>Three cases where the default box was the wrong <strong>object</strong>, not the wrong colour. Each existed as a hand-roll in the consuming product, and each hand-roll began by cancelling four things the field chrome had decided.</p>
 <ul><li><strong><code>--quiet</code></strong> — transparent ground, a <code>border.subtle</code> hairline, and <strong>no hover lift</strong>. For a field inside an already-grounded floating surface: a filter box at the head of a popover, a search inside a menu. There the field ground reads as a second panel nested in the first — the card-in-a-card *Hairlines carry the structure* rejects — and a border moving on hover inside a surface that already has one reads as the surface itself changing.</li><li><strong><code>--seamless</code></strong> — <strong>no box at all</strong>: no border, no ground, no radius, and no focus indicator of its own. The visible box is the <strong>wrapper</strong> (<code>ds-field-box</code>), which draws the border and takes the ring keyed to the field's own focus. The system already shipped the wrapper half of this pattern and had no field to put inside it.</li></ul>
@@ -40701,17 +40701,9 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
 }
 
 /* ── Grounds and hosts (2026-09-08) ──────────────────────────────────────
- * The field's box is not always the field's to draw. Three variants below
+ * The field's box is not always the field's to draw. Some variants below
  * quiet it or hand it away, and each answers a case where the default box was
  * the wrong object rather than the wrong colour. */
-
-/* well — the recessed step for a control inside a settings row, where the body
- * is already bg.surface and a raised field would have nothing to lift away
- * from. */
-.ds-input--well {
-  background: var(--sem-color-bg-app);
-  box-shadow: none;
-}
 
 /* quiet — transparent ground, a border.subtle hairline, and NO hover lift. For
  * a field inside an already-grounded floating surface: a filter box at the head
@@ -50305,7 +50297,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 <p>| Part | Class | Required | |---|---|---| | Group (the track) | <code>.ds-segmented-control</code> | yes — <code>role=&quot;radiogroup&quot;</code> with an accessible name; owns the height, the well and the radius | | Segment | <code>.ds-segmented-control-segment</code> | 2–4 — real <code>&lt;button&gt;</code>s with <code>role=&quot;radio&quot;</code> | | Count | the [badge](../badge/component.md) count species, inside a segment after its label | no — see &quot;Badged segment&quot; |</p>
 <h5>Track and thumb (owner ruling 2026-10-04)</h5>
 <p>The group is a <strong>well</strong>: <code>bg.well</code> (a tint of the ink, so it reads on a panel, a card or a popover alike) and nothing else — no hairline, no inset shadow. It owns the ramp height and a <code>space.3xs</code> inset.</p>
-<p>The selected segment is a <strong>thumb</strong> on that well: the <code>bg.selected</code> fill — the same neutral every other selection in the system takes — over <code>shadow.control-thumb</code>, a small drop with no lit lip and no sheen. The drop is what makes the chosen segment read as a piece set on the track rather than as a tint of it. The thumb takes a corner 2px under the track, concentric inside the track's <code>radius.control</code>. Unselected segments are bare ink on the well, with no separators: the thumb is what divides the strip.</p>
+<p>The selected segment is a <strong>thumb</strong> on that well: the raised white in a light theme and the <code>bg.selected</code> fill in a dark one, over <code>shadow.control-thumb</code>, a small drop with no lit lip and no sheen. The drop is what makes the chosen segment read as a piece set on the track rather than as a tint of it. The thumb takes a corner 2px under the track, concentric inside the track's <code>radius.control</code>. Unselected segments are bare ink on the well, with no separators: the thumb is what divides the strip.</p>
 <p>This is the one control lift besides the primary action's highlight ([button → Control tiers](../button/component.md)), and it is a lift, not an invitation to press: the thumb marks a selection.</p>
 <p>*History.* The 2026-10-01 ruling made the track a groove — a <code>border.subtle</code> hairline and the inset <code>shadow.control-track</code> — and the thumb a raised piece on <code>bg.surface-raised</code>, <code>shadow.control-edge</code> and <code>gradient.control-sheen</code>. That replaced a strip of hairline-separated cells over one flat fill, where the chosen cell was a luminance step away from the rest and the whole thing read as a row of table cells rather than as a switch. The 2026-10-04 ruling kept the track-and-thumb shape and took the bevel off both halves; the three tokens are retired.</p>
 <h4>Variants</h4>
@@ -50333,7 +50325,8 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
  *
  * A TRACK and a THUMB (owner ruling 2026-10-04). The group is a plain well —
  * bg.well, no hairline, no inset shadow — and owns the ramp height. The
- * selected segment is a thumb on it: the bg.selected fill over
+ * selected segment is a thumb on it: raised white in a light theme and the
+ * bg.selected fill in a dark one, over
  * shadow.control-thumb, a small drop with no lip and no sheen. Unselected
  * segments are bare ink on the well.
  *
@@ -50377,7 +50370,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
   color: var(--sem-color-text-primary);
 }
 
-/* The thumb: the selection fill over a small drop. A luminance step AND a
+/* The thumb: a brighter fill over a small drop. A luminance step AND a
  * lift, which is why the checked segment survives grayscale. */
 .ds-segmented-control-segment[aria-checked='true'] {
   background: var(--sem-color-bg-surface-raised);
@@ -50393,6 +50386,12 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 .ds-segmented-control-segment:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* The raised surface is darker than the track on a dark theme, so the thumb
+ * takes the selection fill there, with some of the ink mixed in. */
+[data-mode='dark'] .ds-segmented-control-segment[aria-checked='true'] {
+  background: color-mix(in srgb, var(--sem-color-bg-selected) 93%, var(--sem-color-text-primary)); /* ds-lint-allow: a mix of two tokens, a step brighter than any one of them */
 }
 
 /* Dense variant for inline sub-controls inside compact popovers. */
@@ -64009,10 +64008,10 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 <p class="catalog-surface-since">In the catalogue since version 6.</p>
 <div class="catalog-surface-pair">
 <div class="ds-surface-stage" data-mode="light" data-theme="light">
-<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><span class="inline-flex min-w-0" data-agent-picker=""><span class="inline-flex min-w-0 shrink-0 items-center gap-0.5"><div class="relative inline-flex min-w-0 shrink-0"><span class="relative inline-flex min-w-0"><button type="button" aria-label="Agent for new tasks: Choose an agent" data-cli-model-trigger="true" aria-haspopup="dialog" aria-expanded="false" class="interactive inline-flex w-full items-center justify-between gap-2 rounded-sm text-left transition-colors text-meta h-control-xs px-2 control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)] disabled:hover:border-[color:var(--border-default)] disabled:hover:text-[color:var(--text-default)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:focus-ring max-w-[220px]"><span class="min-w-0 flex-1 truncate">Choose an agent</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="size-icon-xs shrink-0 text-[color:var(--text-disabled)]"><path d="M4.5 6.5L8 10l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></div></span></span></div></div><div class="contents"></div></div>
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><span class="inline-flex min-w-0" data-agent-picker=""><span class="inline-flex min-w-0 shrink-0 items-center gap-0.5"><div class="relative inline-flex min-w-0 shrink-0"><span class="relative inline-flex min-w-0"><button type="button" aria-label="Agent for new tasks: Choose an agent" data-cli-model-trigger="true" aria-haspopup="dialog" aria-expanded="false" class="interactive inline-flex w-full items-center justify-between gap-2 rounded-sm text-left transition-colors text-body h-control-sm px-2 control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)] disabled:hover:border-[color:var(--border-default)] disabled:hover:text-[color:var(--text-default)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:focus-ring max-w-[220px]"><span class="min-w-0 flex-1 truncate">Choose an agent</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="size-icon-xs shrink-0 text-[color:var(--text-disabled)]"><path d="M4.5 6.5L8 10l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></div></span></span></div></div><div class="contents"></div></div>
 </div>
 <div class="ds-surface-stage" data-mode="dark" data-theme="dark">
-<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><span class="inline-flex min-w-0" data-agent-picker=""><span class="inline-flex min-w-0 shrink-0 items-center gap-0.5"><div class="relative inline-flex min-w-0 shrink-0"><span class="relative inline-flex min-w-0"><button type="button" aria-label="Agent for new tasks: Choose an agent" data-cli-model-trigger="true" aria-haspopup="dialog" aria-expanded="false" class="interactive inline-flex w-full items-center justify-between gap-2 rounded-sm text-left transition-colors text-meta h-control-xs px-2 control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)] disabled:hover:border-[color:var(--border-default)] disabled:hover:text-[color:var(--text-default)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:focus-ring max-w-[220px]"><span class="min-w-0 flex-1 truncate">Choose an agent</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="size-icon-xs shrink-0 text-[color:var(--text-disabled)]"><path d="M4.5 6.5L8 10l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></div></span></span></div></div><div class="contents"></div></div>
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><span class="inline-flex min-w-0" data-agent-picker=""><span class="inline-flex min-w-0 shrink-0 items-center gap-0.5"><div class="relative inline-flex min-w-0 shrink-0"><span class="relative inline-flex min-w-0"><button type="button" aria-label="Agent for new tasks: Choose an agent" data-cli-model-trigger="true" aria-haspopup="dialog" aria-expanded="false" class="interactive inline-flex w-full items-center justify-between gap-2 rounded-sm text-left transition-colors text-body h-control-sm px-2 control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)] disabled:hover:border-[color:var(--border-default)] disabled:hover:text-[color:var(--text-default)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:focus-ring max-w-[220px]"><span class="min-w-0 flex-1 truncate">Choose an agent</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="size-icon-xs shrink-0 text-[color:var(--text-disabled)]"><path d="M4.5 6.5L8 10l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></div></span></span></div></div><div class="contents"></div></div>
 </div>
 </div>
 <table class="catalog-surface-props"><tbody>

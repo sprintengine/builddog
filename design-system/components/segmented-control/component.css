@@ -3,7 +3,8 @@
  *
  * A TRACK and a THUMB (owner ruling 2026-10-04). The group is a plain well —
  * bg.well, no hairline, no inset shadow — and owns the ramp height. The
- * selected segment is a thumb on it: the bg.selected fill over
+ * selected segment is a thumb on it: raised white in a light theme and the
+ * bg.selected fill in a dark one, over
  * shadow.control-thumb, a small drop with no lip and no sheen. Unselected
  * segments are bare ink on the well.
  *
@@ -47,7 +48,7 @@
   color: var(--sem-color-text-primary);
 }
 
-/* The thumb: the selection fill over a small drop. A luminance step AND a
+/* The thumb: a brighter fill over a small drop. A luminance step AND a
  * lift, which is why the checked segment survives grayscale. */
 .ds-segmented-control-segment[aria-checked='true'] {
   background: var(--sem-color-bg-surface-raised);
@@ -63,6 +64,12 @@
 .ds-segmented-control-segment:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* The raised surface is darker than the track on a dark theme, so the thumb
+ * takes the selection fill there, with some of the ink mixed in. */
+[data-mode='dark'] .ds-segmented-control-segment[aria-checked='true'] {
+  background: color-mix(in srgb, var(--sem-color-bg-selected) 93%, var(--sem-color-text-primary)); /* ds-lint-allow: a mix of two tokens, a step brighter than any one of them */
 }
 
 /* Dense variant for inline sub-controls inside compact popovers. */

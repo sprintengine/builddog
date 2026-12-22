@@ -728,7 +728,7 @@ test('buttonSpecies', async () => {
     })
 
     run('every input variant declares one ground, one edge and one ink', () => {
-      for (const variant of ['default', 'well', 'quiet', 'seamless', 'composer', 'inline'] as const) {
+      for (const variant of ['default', 'quiet', 'seamless', 'composer', 'inline'] as const) {
         assert.deepEqual(
           duplicateUtilities(classesOf(<Input variant={variant} />)),
           [],

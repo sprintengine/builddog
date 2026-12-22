@@ -1816,12 +1816,12 @@ test('designSystemConformance', async () => {
     })
     const surface = pickerContainer.querySelector('[data-seam-picker-surface]') as Element
 
-    await run('the picker’s trigger is the kit trigger button at the 26px step', () => {
+    await run('the picker’s trigger is the kit trigger button at the form height', () => {
       const trigger = pickerContainer.querySelector('[data-cli-model-trigger="true"]')
       assert.ok(trigger, 'the trigger mounted')
       const classes = classesOf(trigger)
-      assert.ok(classes.includes('h-control-xs'), 'the ramp’s 26px step')
-      assert.ok(classes.includes('text-meta'), 'and the type that drops with it')
+      assert.ok(classes.includes('h-control-sm'), 'the ramp’s 32px step')
+      assert.ok(classes.includes('text-body'), 'and the type that goes with it')
       assert.ok(classes.includes('bg-[color:var(--composer-surface)]'), 'on the field’s own ground')
       assert.ok(
         !classes.some((token) => token.startsWith('hover:bg-')),

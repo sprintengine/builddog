@@ -23,9 +23,6 @@ supporting message) and its raised input chrome at `size.control.sm`.
   `radius.control`. A field READS as raised: it is the thing you put something
   into. The same chrome serves search inputs (add a leading `search` glyph) and
   other single-line controls.
-- **`--well`** — the recessed step, on `bg.app`, for a control inside a settings
-  row where the body is already `bg.surface` and a raised field would have
-  nothing to lift away from.
 
 ### Variants whose box belongs to something else (2026-09-08)
 

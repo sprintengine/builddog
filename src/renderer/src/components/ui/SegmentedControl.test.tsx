@@ -160,7 +160,7 @@ test('SegmentedControl', async () => {
       const checked = radios[1].getAttribute('class') ?? ''
       // The thumb (owner ruling 2026-12-22): the raised controls' own fill over
       // a small drop, so the chosen segment stands off its track.
-      assert.match(checked, /bg-\[color:var\(--composer-surface\)\]/)
+      assert.match(checked, /bg-\[color:var\(--bg-thumb\)\]/)
       assert.match(checked, /(?:^|\s)control-thumb(?:\s|$)/)
       assert.ok(!/bg-surface-raised|control-raised/.test(checked), 'the thumb carries no bevel')
       const track = view.container.querySelector('[role="radiogroup"]')?.getAttribute('class') ?? ''

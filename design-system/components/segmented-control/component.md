@@ -29,8 +29,8 @@ The group is a **well**: `bg.well` (a tint of the ink, so it reads on a panel,
 a card or a popover alike) and nothing else — no hairline, no inset shadow. It
 owns the ramp height and a `space.3xs` inset.
 
-The selected segment is a **thumb** on that well: the `bg.selected` fill — the
-same neutral every other selection in the system takes — over
+The selected segment is a **thumb** on that well: the raised white in a light
+theme and the `bg.selected` fill in a dark one, over
 `shadow.control-thumb`, a small drop with no lit lip and no sheen. The drop is
 what makes the chosen segment read as a piece set on the track rather than as a
 tint of it. The thumb takes a corner 2px under the track, concentric inside the track's

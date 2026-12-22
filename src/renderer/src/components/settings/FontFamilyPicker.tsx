@@ -199,7 +199,7 @@ export function FontFamilyPicker({
               {shownFamily}
             </span>
             {stored.length === 0 ? (
-              <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
+              <span className="shrink-0 text-micro text-[color:var(--text-muted)]">
                 {copy.settings.fontFamilyPicker.default2}
               </span>
             ) : null}

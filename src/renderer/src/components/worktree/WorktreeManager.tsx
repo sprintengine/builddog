@@ -737,7 +737,6 @@ export default function WorktreeManager({
             <div className="mb-3 space-y-3 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3">
               <Field label={appCopy.worktree.worktreeManager.name} htmlFor="worktree-name">
                 <Input
-                  variant="well"
                   value={worktreeName}
                   onChange={(event) => setWorktreeName(event.target.value)}
                   disabled={formDisabled}
@@ -747,7 +746,6 @@ export default function WorktreeManager({
               </Field>
               <Field label={appCopy.worktree.worktreeManager.branch} htmlFor="worktree-branch">
                 <Input
-                  variant="well"
                   value={branchName}
                   onChange={(event) => setBranchName(event.target.value)}
                   disabled={formDisabled}

@@ -49,7 +49,7 @@ test('the trigger is the app’s picker, naming the model the panel gave', () =>
   drawn = draw(picker({ cli: 'claude-code', model: 'opus', $edit: 0 }), { agentRuntimes: RUNTIMES })
   expect(trigger().textContent).toBe('Opus 5.5')
   expect(trigger().getAttribute('aria-label')).toMatch(/^Agent for this task: Claude Code · Opus 5\.5/)
-  expect(trigger().className).toContain('h-control-xs')
+  expect(trigger().className).toContain('h-control-sm')
 })
 
 test('a choice goes to the panel numbered, and stays drawn until a render has handled it', async () => {

@@ -85,17 +85,9 @@
 }
 
 /* ── Grounds and hosts (2026-09-08) ──────────────────────────────────────
- * The field's box is not always the field's to draw. Three variants below
+ * The field's box is not always the field's to draw. Some variants below
  * quiet it or hand it away, and each answers a case where the default box was
  * the wrong object rather than the wrong colour. */
-
-/* well — the recessed step for a control inside a settings row, where the body
- * is already bg.surface and a raised field would have nothing to lift away
- * from. */
-.ds-input--well {
-  background: var(--sem-color-bg-app);
-  box-shadow: none;
-}
 
 /* quiet — transparent ground, a border.subtle hairline, and NO hover lift. For
  * a field inside an already-grounded floating surface: a filter box at the head
