@@ -539,6 +539,21 @@ test("a picture that a reply names is read from the chat's machine, and again on
   closeDesktopStudios();
 });
 
+test("the same path on two machines is two files on the phone, though both are as large and as old", async () => {
+  const read = async (words) => {
+    const f = fixture({
+      answer: (method) =>
+        method === "files.stat"
+          ? { stat: { isFile: true, isDirectory: false, sizeBytes: 3, modifiedAt: "", modifiedAtMs: 1 } }
+          : { dataUrl: `data:image/png;base64,${Buffer.from(words).toString("base64")}` },
+    });
+    const { uri } = await f.api.linkedPicture("/work/same.png");
+    return Buffer.from(files.get(uri), "base64").toString();
+  };
+  assert.deepEqual([await read("one"), await read("two")], ["one", "two"]);
+  closeDesktopStudios();
+});
+
 test("a file that a reply links to is read by its path, or says why it was not", async () => {
   const f = fixture({
     answer: (_method, params) =>

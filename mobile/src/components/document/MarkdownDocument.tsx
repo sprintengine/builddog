@@ -52,6 +52,8 @@ interface MarkdownDocumentProps {
   onLinkPress?: (url: string) => void;
   /** Opens the files that a reply links to, and draws the pictures that it names. */
   files?: ReplyFiles | null;
+  /** What tells the reply that `files` is for from the chat's others, the same each time that the reply is drawn. */
+  message?: string;
 }
 
 // Stable instance: the library's default is constructed inside a default
@@ -202,6 +204,7 @@ export function MarkdownDocument({
   marks,
   onLinkPress: takeLink,
   files = null,
+  message = "",
 }: MarkdownDocumentProps) {
   // They differ only in their values' literal types; all hand the same keys to the library.
   const factory = (
@@ -266,7 +269,8 @@ export function MarkdownDocument({
   const marked = marks?.length ? <QuoteMarksContext.Provider value={marks}>{drawn}</QuoteMarksContext.Provider> : drawn;
   // Which folds are open. A reply still arriving is drawn afresh as it grows, and an open fold stays open.
   const openFolds = useRef(new Set<string>()).current;
-  const withFiles = files ? <ReplyFilesContext.Provider value={files}>{marked}</ReplyFilesContext.Provider> : marked;
+  const pictures = useMemo(() => (files ? { files, message } : null), [files, message]);
+  const withFiles = pictures ? <ReplyFilesContext.Provider value={pictures}>{marked}</ReplyFilesContext.Provider> : marked;
   return replyState ? <ReplyContext.Provider value={replyState}><OpenFoldsContext.Provider value={openFolds}>{withFiles}</OpenFoldsContext.Provider></ReplyContext.Provider> : withFiles;
 }
 
@@ -297,7 +301,8 @@ const ALERT_TONES: Record<MarkdownAlertKind, { ink: keyof Theme["colors"]; groun
 };
 
 function ReplyImage({ src, alt, named }: { src: string; alt: string; named: ReactNode }) {
-  return useContext(ReplyFilesContext)?.picture(src, alt) ?? named;
+  const reply = useContext(ReplyFilesContext);
+  return reply?.files.picture(src, alt, reply.message) ?? named;
 }
 
 // Everything the library hardcodes in `lib/styles.js` (#000000 rules, #CCCCCC

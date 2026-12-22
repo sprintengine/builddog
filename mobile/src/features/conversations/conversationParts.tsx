@@ -482,12 +482,15 @@ export function SideQuestionRow({
   truncated = false,
   onNotice,
   files,
+  message,
 }: {
   question: string;
   answer: string;
   truncated?: boolean;
   onNotice: (message: string) => void;
   files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -517,7 +520,7 @@ export function SideQuestionRow({
             {question}
           </Text>
           <View style={styles.prose}>
-            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} />
+            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
           {truncated ? (
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.answerTooLongToKeep}</Text>
@@ -541,11 +544,14 @@ export function AgentNoticeRow({
   at,
   onNotice,
   files,
+  message,
 }: {
   notice: ConversationAgentNotice;
   at: number;
   onNotice: (message: string) => void;
   files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -596,7 +602,7 @@ export function AgentNoticeRow({
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.itsStartWasCutTo}</Text>
           ) : null}
           <View style={styles.prose}>
-            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} />
+            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
         </View>
       ) : null}

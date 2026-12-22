@@ -435,7 +435,7 @@ export function ConversationScreen({
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
   // The files and pictures that its replies name, relative ones in the chat's folder.
   const [replyFolder, setReplyFolder] = useState<string | null>(null);
-  const files = useReplyFiles(chat.offers, chat.api, replyFolder, onOpenFile);
+  const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -2723,6 +2723,7 @@ const ConversationItem = memo(function ConversationItem({
           streaming={streaming}
           onLinkBlocked={onLinkBlocked}
           files={source.files}
+          message={row.id}
           marks={marks}
         />
       </View>
@@ -2736,7 +2737,7 @@ const ConversationItem = memo(function ConversationItem({
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
-          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} files={source.files} />
+          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
         ))}
       </View>
     );
@@ -2810,7 +2811,7 @@ const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "sideQuestion")
     return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} />
+      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
     );
   if (row.kind === "command")
     return row.note ? (

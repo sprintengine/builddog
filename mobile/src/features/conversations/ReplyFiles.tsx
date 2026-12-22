@@ -15,10 +15,12 @@ import type { FileViewFile } from "./shownSteps";
  * The files and pictures that a chat's replies name. A file and a picture on
  * the chat's machine are read from there, where it serves them to this pairing
  * (`linkedFiles`); `folder` is the chat's folder, which a relative path is in.
+ * `chat` tells the chat from every other, on this machine and the rest.
  */
 export function useReplyFiles(
   offers: Pick<PhoneChatOffers, "linkedFiles">,
   api: ConversationApi | null | undefined,
+  chat: string,
   folder: string | null,
   onOpenFile: ((file: FileViewFile) => void) | undefined,
 ): ReplyFiles {
@@ -33,13 +35,13 @@ export function useReplyFiles(
         if (file) openRef.current?.(file);
         return file !== null;
       },
-      picture(src, alt) {
+      picture(src, alt, message) {
         const source = replyPictureSource(src, folder);
         if (!source || (source.kind === "path" && !served)) return null;
-        return <ReplyPicture source={source} alt={alt} api={served} />;
+        return <ReplyPicture source={source} alt={alt} api={served} reply={`${chat}\n${message}`} />;
       },
     }),
-    [served, folder],
+    [served, chat, folder],
   );
 }
 
@@ -47,7 +49,18 @@ export function useReplyFiles(
 // mounts its last blocks again as it grows, and what was shown stays shown.
 const askedFor = new Set<string>();
 
-function ReplyPicture({ source, alt, api }: { source: ReplyPictureSource; alt: string; api: ConversationApi | null }) {
+function ReplyPicture({
+  source,
+  alt,
+  api,
+  reply,
+}: {
+  source: ReplyPictureSource;
+  alt: string;
+  api: ConversationApi | null;
+  /** The chat and the message that name it. */
+  reply: string;
+}) {
   const styles = useThemedStyles(createStyles);
   const [, setAsked] = useState(0);
   if (source.kind === "web" && !askedFor.has(source.url))
@@ -67,7 +80,9 @@ function ReplyPicture({ source, alt, api }: { source: ReplyPictureSource; alt: s
   const label = alt || (source.kind === "path" ? source.path.split(/[\\/]/u).at(-1)! : copy.phone.conversations.conversationImageLogic.image);
   return source.kind === "path" ? (
     <LoadedPicture
-      id={`file\n${source.path}`}
+      // The same path is another file on another machine, and may be a new one in
+      // a later message. A row that scrolls back finds what it already read.
+      id={`file\n${reply}\n${source.path}`}
       load={() => (api ? api.linkedPicture(source.path) : Promise.resolve({ ok: false, problem: "unavailable" }))}
       picture={{ label }}
     />

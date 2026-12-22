@@ -9,6 +9,9 @@ import { useLiveConversation, type LiveConversationKey } from "./liveConversatio
 import { toolDetailChat } from "./toolOutput";
 import { copy } from "../../../../src/shared/copy";
 
+// How many times a linked file was opened, which tells each opening from the last.
+let openings = 0;
+
 /**
  * The files that the chat's editor shows (`editor.open`), read from the
  * desktop when they are drawn, in the file view that a chat draws them in.
@@ -40,15 +43,16 @@ export function ConversationEditorFilesScreen({
     }),
     [api, workspaceId, agentId, linked],
   );
-  // A file's text is kept by chat and path. A linked file is read each time it
-  // is opened, since the agent may have changed it since.
-  const [opened] = useState(() => (linked ? `\0${Date.now()}` : ""));
+  // A file is kept by chat and path. A linked file is read each time it is
+  // opened, since the agent may have changed it since.
+  const [opened] = useState(() => (linked ? `\0${++openings}` : ""));
+  const chat = toolDetailChat(conversation.deviceId, workspaceId, agentId) + opened;
   const picture = linked && api && isConversationImagePath(files[0].path) ? files[0] : null;
   return (
     <Screen title={files[0]?.name ?? copy.phone.conversations.conversationEditorFilesScreen.files} onBack={onBack}>
       {picture ? (
         <LoadedPicture
-          id={`file\n${picture.path}`}
+          id={`file\n${chat}\n${picture.path}`}
           load={() => api!.linkedPicture(picture.path)}
           picture={{ label: picture.name }}
         />
@@ -56,7 +60,7 @@ export function ConversationEditorFilesScreen({
         <FileViewCard
           files={files}
           reader={reader}
-          chat={toolDetailChat(conversation.deviceId, workspaceId, agentId) + opened}
+          chat={chat}
           desktopName={null}
         />
       )}

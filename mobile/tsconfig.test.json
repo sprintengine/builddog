@@ -23,6 +23,7 @@
     "rootDir": ".."
   },
   "include": [
+    "src/assets/images.d.ts",
     "src/api/tailnetControlClient.ts",
     "src/features/settings/browserTabsLogic.ts",
     "src/features/conversations/chatActivity.ts",
@@ -92,6 +93,8 @@
     "src/features/conversations/shownSteps.ts",
     "src/features/conversations/conversationImageLogic.ts",
     "src/features/conversations/replyFileLogic.ts",
+    "src/features/conversations/ReplyFiles.tsx",
+    "src/features/conversations/ConversationEditorFilesScreen.tsx",
     "src/features/conversations/conversationListLogic.ts",
     "src/features/conversations/launchLogic.ts",
     "src/features/conversations/modelPickerLogic.ts",
