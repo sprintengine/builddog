@@ -157,7 +157,12 @@ import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { ChatSignIn } from './agentChat/ChatSignIn'
-import { SignInOffer, subagentSignInPlaces, ChatSubagentsProvider } from './agentChat/SubagentSignIn'
+import {
+  SignInOffer,
+  subagentSignInOffer,
+  subagentSignInPlaces,
+  ChatSubagentsProvider,
+} from './agentChat/SubagentSignIn'
 import { useChatSignIn } from './agentChat/useChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
@@ -403,6 +408,7 @@ import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
+import { customAgentCli } from '../../../../shared/custom-agents'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -638,7 +644,7 @@ function LocalSubagentChat({
   const local = useLocalChatBinding(workspaceId, agentId)
   const subagents = useStudioSubagents(workspaceId, parentAgentId)
   const row = subagents.find((candidate) => candidate.id === agentId)
-  const signedOut = row?.failure?.kind === 'auth_expired'
+  const signedOut = row?.failure?.kind === 'auth_expired' ? row : undefined
   const binding = useMemo(
     () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut } } : null),
     [local, parentAgentId, parentName, onBack, signedOut],
@@ -1055,6 +1061,12 @@ function ConversationChatBodyAt({
   // it in the transcript, so a page of older replies loaded above is not news.
   const replySeenRef = useRef<{ turnId: string | null } | null>(null)
 
+  // An agent that the person added can be removed and added again while its chat is open.
+  const addedAgent = customAgentCli(conversation?.providerId)
+  const addedAgentHere = useWorkspaceStore(
+    (s) => addedAgent !== null && s.pluginCatalogEntries.some((entry) => entry.id === addedAgent),
+  )
+
   // Resolve provider/model/key readiness from the window's Studio.
   useEffect(() => {
     let cancelled = false
@@ -1140,7 +1152,7 @@ function ConversationChatBodyAt({
     return () => {
       cancelled = true
     }
-  }, [conversation, hasRoot, cliRuntimes, overridingReadiness, transport])
+  }, [conversation, hasRoot, cliRuntimes, overridingReadiness, transport, addedAgentHere])
 
   // Fetch one provider's live catalog on demand, and cache it. Called for the
   // active provider on mount and for whichever provider the user filters to in
@@ -3294,7 +3306,7 @@ function ConversationChatBodyAt({
   const onSignIn = openSignIn ? signIn : undefined
   // A sub-agent whose CLI was not signed in is given its task again by the
   // server that ran the sign-in, so this view sends nothing itself.
-  const signedOutSubagent = binding.subagent?.signedOut === true
+  const signedOutSubagent = binding.subagent?.signedOut
   const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
   const onSshMachine = chatRoute?.kind === 'ssh' // chat-locality-allow: this Mac's own settings are not an SSH machine's
 
@@ -5566,7 +5578,7 @@ function ConversationChatBodyAt({
             {signedOutSubagent && !latestTurnFailed && (hydrated || sessionId === null) ? (
               <div className="mx-3 mt-2 shrink-0">
                 <SignInOffer
-                  ways={{ flow: signInFlow, open: openSignIn, name: signInName }}
+                  {...subagentSignInOffer({ flow: signInFlow, open: openSignIn, name: signInName }, signedOutSubagent)}
                   cli={chatCli}
                   name={assistantName}
                 />

@@ -380,6 +380,10 @@ test('AgentChatView', async () => {
 
   assert.equal(readinessLabel({ kind: 'ready' }), 'Ready')
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
+  assert.match(
+    readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
+    /Tiny was removed from this computer.*Settings, under Agents/,
+  )
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
 

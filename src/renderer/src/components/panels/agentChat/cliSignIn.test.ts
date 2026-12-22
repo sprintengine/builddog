@@ -11,7 +11,7 @@ vi.mock('../../../utils/modelRegistry', () => ({
   },
 }))
 
-import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './cliSignIn'
+import { chatSignInProviderId, failureSignsIn, openCliSignInTerminal, wslSignInRuntimes } from './cliSignIn'
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
 
 type Calls = { spawns: unknown[][]; writes: Array<{ sessionId: string; data: string }>; signIns: unknown[] }
@@ -123,6 +123,27 @@ test("this machine's chat signs in where its transport serves it, for a CLI Stud
   expect(offered('claude-agent', true)).toBe('claude-agent')
   expect(offered('claude-agent', false)).toBeUndefined()
   expect(offered('mock-provider', true)).toBeUndefined()
+})
+
+test('an agent that the person added signs in on this computer alone, and only where it said it has a terminal sign-in', () => {
+  const offered = (where: { machineId?: string; wslHostId?: 'wsl:Ubuntu'; providerSignIn?: boolean }) =>
+    chatSignInProviderId({
+      providerId: 'acp-tiny-agent',
+      machineId: where.machineId ?? null,
+      machinesOn: true,
+      providerSignIn: where.providerSignIn ?? true,
+      wslHostId: where.wslHostId,
+      localSignIn: true,
+    })
+  expect(offered({})).toBe('acp-tiny-agent')
+  expect(offered({ providerSignIn: false })).toBeUndefined()
+  expect(offered({ machineId: 'c1' })).toBeUndefined()
+  expect(offered({ wslHostId: 'wsl:Ubuntu' })).toBeUndefined()
+
+  const failure = { kind: 'auth_expired', retryable: false } as const
+  expect(failureSignsIn('acp-tiny', failure)).toBe(false)
+  expect(failureSignsIn('acp-tiny', { ...failure, terminalSignIn: true })).toBe(true)
+  expect(failureSignsIn('claude-code', failure)).toBe(true)
 })
 
 test("a chat in a WSL distribution signs in where this PC's Studio can, whatever the distribution's serves", () => {

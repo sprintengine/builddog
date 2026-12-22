@@ -21,6 +21,7 @@ import {
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import type { ForkOpener } from './forkFromHere'
 import type { ChatReadiness } from './chatStates'
+import type { StudioSubagent } from './chatSubagents'
 import { useStudioChatHeld } from './chatServerHeld'
 import { usePullRequestsOfConversation } from '../../workspace/useConversationPullRequests'
 import { useLocalServersOfConversation } from '../../workspace/useLocalServers'
@@ -133,8 +134,8 @@ export type ChatBinding = {
     onGoToParent: () => void
     /** Why it cannot take a message from this view, where it cannot: the bar is drawn for the box. */
     blocked?: string
-    /** Its task waits for its CLI to be signed in, and its server carries on with it once it is. */
-    signedOut?: boolean
+    /** Set while its task waits for its CLI to be signed in; its server carries on with it once it is. */
+    signedOut?: Pick<StudioSubagent, 'cli' | 'failure' | 'error'>
   }
   listed?: {
     branch: string | null
