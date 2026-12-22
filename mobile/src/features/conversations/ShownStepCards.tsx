@@ -7,7 +7,7 @@ import { SourceBlock } from "../../components/document/SourceBlock";
 import { FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
 import type { ConversationWorkflow } from "../../../../packages/conversation-protocol/src/public";
 import { attachedFileType } from "./attachedFiles";
@@ -344,17 +344,15 @@ function PluginOfferCard({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     workflowRow: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xs },
     workflowName: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textMuted, flexShrink: 1 },
     workflowMeta: { ...typography.meta, color: colors.textSubtle },
     card: {
       marginVertical: space.xs,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedCard(theme),
       overflow: "hidden",
     },
     plugin: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
@@ -366,9 +364,8 @@ const createStyles = ({ colors }: Theme) =>
       paddingTop: space.md,
     },
     tab: {
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderSubtle,
       paddingHorizontal: space.sm,
       paddingVertical: space["2xs"],
       maxWidth: "100%",
@@ -387,8 +384,8 @@ const createStyles = ({ colors }: Theme) =>
     pluginIcon: {
       width: iconSize.lg + space.md,
       height: iconSize.lg + space.md,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      backgroundColor: colors.bgHover,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -405,3 +402,4 @@ const createStyles = ({ colors }: Theme) =>
     toggleText: { ...typography.meta, color: colors.accentPrimary, fontWeight: fontWeight.medium },
     pressed: { opacity: 0.6 },
   });
+};

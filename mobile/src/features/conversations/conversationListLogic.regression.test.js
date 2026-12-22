@@ -4,6 +4,9 @@ const {
   CHAT_LIST_CHANGE_SETTLE_MS,
   CHAT_LIST_SLOW_POLL_MAX_MS,
   CHAT_LIST_SLOW_POLL_MS,
+  CHAT_LIST_QUIET_MS,
+  CHAT_LIST_RETRY_MS,
+  chatListReadHistoryAfter,
   createChatListFollow,
   chatListFailureKind,
   chatListPollDue,
@@ -40,6 +43,10 @@ const {
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
+  startedProjectKey,
+  projectFolderKey,
+  recordProjectPick,
+  latestProjectPick,
   pickableProjects,
   projectNewChatStart,
   resolveChatLink,
@@ -577,6 +584,40 @@ test("an old link opens the one desktop that lists its workspace, offers several
   assert.deepEqual(resolveChatLink(link(null, "ws-docs"), [mine, other, twin]), { kind: "several", rows: [mine, twin] });
 });
 
+test("the + opens on the project chosen last, on a desktop that may start a chat", () => {
+  const picks = { studio: { "/a": 10, "/b": 30 }, laptop: { "/c": 40 } };
+  assert.deepEqual(latestProjectPick(picks, ["studio", "laptop"]), { deviceId: "laptop", projectKey: "/c" });
+  assert.deepEqual(latestProjectPick(picks, ["studio"]), { deviceId: "studio", projectKey: "/b" });
+  assert.equal(latestProjectPick(picks, ["other"]), null);
+  assert.equal(latestProjectPick({}, ["studio"]), null);
+});
+
+test("a chat started outside New's project list makes its project the one the + opens on", () => {
+  const workspace = (workspaceId, projectName, folderPath, extra = {}) => ({ workspaceId, projectName, folderPath, ...extra });
+  const opensOn = (picks, workspaces) => {
+    const pick = latestProjectPick(picks, ["studio"]);
+    return pickableProjects(workspaces, picks.studio).find((project) => project.key === pick.projectKey)?.projectName;
+  };
+  const picked = recordProjectPick({}, "studio", projectFolderKey("/code/bar"), 10);
+  const started = (start, movedTo) => recordProjectPick(picked, "studio", startedProjectKey(start, movedTo), 20);
+  const bar = workspace("ws-bar", "bar", "/code/bar");
+  // Its first chat runs in a worktree, which the list files under the project.
+  const foo = workspace("ws-foo", "foo", "/code/.builddog-worktrees/foo/pool-01", { projectFolder: "/code/Foo", worktree: "pool-01" });
+
+  // New project, Import from Git and Open a folder all start in a folder.
+  assert.equal(opensOn(started({ kind: "folder", folder: "/code/Foo/", repository: true }), [bar, foo]), "foo");
+  assert.equal(
+    opensOn(started({ kind: "folder", folder: "/code/.builddog-worktrees/Foo/pool-01", repository: true }), [bar, foo]),
+    "foo",
+    "a worktree opened as a folder is its project's",
+  );
+  // "Run on" found the project on this machine.
+  assert.equal(opensOn(started({ kind: "project", workspaceId: "ws-foo" }, "/code/Foo"), [bar, foo]), "foo");
+  // A project picked from the list was remembered then, and no project is none.
+  assert.equal(startedProjectKey({ kind: "project", workspaceId: "ws-bar" }), null);
+  assert.equal(startedProjectKey({ kind: "none" }), null);
+});
+
 test("a chat link's agent picks its chat in the workspace, else the chat last written in", () => {
   const older = row({ workspaceId: "ws", agentId: "agent-old", lastUserMessageAt: NOW - 3 * HOUR }, { lifecycle: true });
   const newer = row({ workspaceId: "ws", agentId: "agent-new", lastUserMessageAt: NOW - HOUR }, { lifecycle: true });
@@ -634,8 +675,14 @@ test("a desktop's chats as a last-known list: why, how old, and polled further a
   assert.equal(chatListSlowPollMs(99), CHAT_LIST_SLOW_POLL_MAX_MS);
   assert.equal(chatListPollDue(undefined, 0), true);
   assert.equal(chatListPollDue({ askedAt: 0, failures: 0 }, 1), true, "a desktop that answers is asked on every poll");
-  assert.equal(chatListPollDue({ askedAt: 0, failures: 1 }, CHAT_LIST_SLOW_POLL_MS), false);
-  assert.equal(chatListPollDue({ askedAt: 0, failures: 1 }, CHAT_LIST_SLOW_POLL_MS * 2), true);
+  const justFailed = chatListReadHistoryAfter(undefined, { askedAt: 0, failed: true });
+  assert.equal(chatListPollDue(justFailed, CHAT_LIST_RETRY_MS - 1), false);
+  assert.equal(chatListPollDue(justFailed, CHAT_LIST_RETRY_MS), true, "one that has just failed is asked again soon");
+  const away = chatListReadHistoryAfter(justFailed, { askedAt: CHAT_LIST_QUIET_MS, failed: true });
+  assert.deepEqual(away, { askedAt: CHAT_LIST_QUIET_MS, failures: 2, failingSince: 0 });
+  assert.equal(chatListPollDue(away, CHAT_LIST_QUIET_MS + CHAT_LIST_SLOW_POLL_MS * 4 - 1), false, "one away for longer backs off");
+  assert.equal(chatListPollDue(away, CHAT_LIST_QUIET_MS + CHAT_LIST_SLOW_POLL_MS * 4), true);
+  assert.equal(chatListReadHistoryAfter(away, { askedAt: 9, failed: false }).failingSince, null, "an answer starts afresh");
 });
 
 test("a list read that never answers lands as not answering once its bound passes", async () => {

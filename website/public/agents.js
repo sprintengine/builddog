@@ -4,7 +4,7 @@
 // pointer, is pushed aside by it, and can be picked up and thrown.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js'
-import { painter, renderer } from './paint.js'
+import { pace, painter, renderer } from './paint.js'
 {
   const field = document.getElementById('ag-field')
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -57,11 +57,14 @@ import { painter, renderer } from './paint.js'
     P.paint(now / 1000); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); canvas.style.opacity = 1
   }
 
-  function build() {
+  async function build() {
     // Without WebGL each cube is a flat tile, which moves in the same way.
     field.innerHTML = TOKENS.map(([name, mark], i) => `<button class="tk" type="button" aria-label="${name}">${gl ? '' : `<span class="tk-flat" style="background:${LOOK[i][0]};color:${LOOK[i][1] || '#190d08'}">${mark}</span>`}<span class="tk-n">${name}</span></button>`).join('')
-    toks = [...field.children].map((el, i) => ({ el, cube: gl && cube(i), i, x: 0, y: 0, vx: 0, vy: 0, rx: 0, ry: 0, ph: i * 1.7 }))
-    place(true)
+    // One cube at a time, so that scrolling stays smooth meanwhile.
+    const cubes = []
+    if (gl) for (let i = 0; i < TOKENS.length; i++) { cubes.push(cube(i)); await new Promise((r) => setTimeout(r)) }
+    toks = [...field.children].map((el, i) => ({ el, cube: cubes[i], i, x: 0, y: 0, vx: 0, vy: 0, rx: 0, ry: 0, ph: i * 1.7 }))
+    place(true); await new Promise((r) => setTimeout(r))
     P?.start()
     toks.forEach((t) => {
       t.el.addEventListener('pointerdown', (e) => { grabbed = t; t.el.setPointerCapture(e.pointerId); t.el.classList.add('held'); track(e); wake() })
@@ -105,16 +108,19 @@ import { painter, renderer } from './paint.js'
   }
   const clamp = (v, m) => Math.max(-m, Math.min(m, v))
 
+  const due = pace()
   function frame(now) {
     if (!seen || document.hidden || reduce.matches) { ticking = false; return }
-    const dt = Math.min(32, now - last)
+    // A cube in the hand follows it on every frame.
+    if (!due(now) && !grabbed) { requestAnimationFrame(frame); return }
+    const dt = Math.min(34, now - last), ease = (k) => 1 - Math.pow(1 - k, dt / 16.7)
     last = now
     for (const t of toks) {
       // The place that the token drifts round, which moves slowly by itself.
       const tx = t.hx + Math.sin(now * 0.00042 + t.ph) * (tall ? 7 : 16)
       const ty = t.hy + Math.cos(now * 0.00051 + t.ph * 2) * (tall ? 8 : 14)
       if (t === grabbed && pointer) {
-        const nx = t.x + (pointer.x - t.x) * 0.3, ny = t.y + (pointer.y - t.y) * 0.3
+        const nx = t.x + (pointer.x - t.x) * ease(0.3), ny = t.y + (pointer.y - t.y) * ease(0.3)
         t.vx = (nx - t.x) / dt; t.vy = (ny - t.y) / dt
         t.x = nx; t.y = ny
       } else {
@@ -147,7 +153,7 @@ import { painter, renderer } from './paint.js'
       let wantX = Math.sin(now * 0.0007 + t.ph) * 9, wantY = Math.cos(now * 0.0006 + t.ph) * 12
       if (pointer) { wantY = clamp((pointer.x - t.x) / 9, 30); wantX = clamp(-(pointer.y - t.y) / 9, 30) }
       wantY += clamp(t.vx * 34, 26); wantX -= clamp(t.vy * 34, 26)
-      t.rx += (wantX - t.rx) * 0.1; t.ry += (wantY - t.ry) * 0.1
+      t.rx += (wantX - t.rx) * ease(0.1); t.ry += (wantY - t.ry) * ease(0.1)
       draw(t)
     }
     paint(now)
@@ -159,14 +165,14 @@ import { painter, renderer } from './paint.js'
     requestAnimationFrame(frame)
   }
 
-  new IntersectionObserver((entries, io) => {
+  new IntersectionObserver(async (entries, io) => {
     if (!entries.some((e) => e.isIntersecting)) return
     io.disconnect()
-    build()
+    await build()
     new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; wake() }).observe(field)
     document.addEventListener('visibilitychange', wake)
     addEventListener('resize', () => { place(true); paint(performance.now()) })
     if (reduce.matches) { const wait = setInterval(() => { if (!P || P.ready) { clearInterval(wait); paint(0) } }, 100) }
     reduce.addEventListener('change', () => { toks.forEach((t) => { t.rx = t.ry = 0; t.x = t.hx; t.y = t.hy; draw(t) }); paint(0); wake() })
-  }, { rootMargin: '400px 0px' }).observe(field)
+  }, { rootMargin: '1200px 0px' }).observe(field)
 }

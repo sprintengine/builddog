@@ -227,8 +227,10 @@ Its box sits at the foot of the pane, where an open chat's composer sits, under 
 (`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`). While the box is empty, the suggested
 tasks in `src/renderer/src/components/workspace/agentComposer/suggestionBank.ts` type themselves into it in grey, drawn
 over the field and never in it, and Tab puts the one showing in the box as its whole prompt
-(`src/renderer/src/components/workspace/agentComposer/typedSuggestion.ts`). The phone's New chat is a box that fills
-the screen, with no greeting and no suggestions. Tests:
+(`src/renderer/src/components/workspace/agentComposer/typedSuggestion.ts`). The phone's New chat has the same page, with
+no suggestions: the painting, the hound or Dog and the line
+(`mobile/src/features/conversations/NewChatGreeting.tsx`), and the open chat's composer at the foot. The phone's +
+opens it on the project last picked or started in there (`mobile/src/features/conversations/useLastProject.ts`). Tests:
 `src/renderer/src/components/workspace/agentComposer/typedSuggestion.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/suggestionBank.test.ts`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
@@ -1784,6 +1786,20 @@ extension's theme may set `sideLines` instead, which `.side-lines` draws as fine
 `src/renderer/src/components/settings/SystemThemeRows.tsx`. Tests: `src/shared/themes/built-in-themes.test.ts`,
 `src/renderer/src/hooks/useAppTheme.test.tsx`, `src/renderer/src/utils/servedThemes.test.ts`,
 `src/renderer/src/components/settings/AppThemePicker.test.tsx`.
+
+**The phone's look** (Settings ▸ Appearance on the phone: System, Light, Dark, BuildDog Light and BuildDog Dark; System
+is the BuildDog pair): the colours, steps and shadows are `mobile/src/theme/tokens.ts`, whose shared values
+`mobile/src/theme/sharedTokens.regression.test.js` holds to the design system's tokens and the desktop's two BuildDog
+theme files, with the intended differences listed there. What can be pressed is raised by `raisedControl`,
+`floatingControl` and `raisedCard` in that file. In the BuildDog themes `mobile/src/components/Painting.tsx` draws the
+painting: a quiet copy behind the chat list, the full one behind New chat and a chat that is starting, a third behind
+welcome, pairing and a lost desktop, and one with the dog while the app opens (`mobile/src/components/OpeningScreen.tsx`).
+The files are `mobile/src/assets/paintings/`, cropped from the desktop's. The welcome screen's logo is
+`mobile/src/components/BuildDogLogo.tsx`, drawn from the brand kit's paths, which
+`mobile/src/components/logoPaths.regression.test.js` holds to `resources/brand/kit/`. The app draws behind the system bars, so
+`mobile/src/components/KeyboardRoom.tsx` makes the room for the keyboard on both platforms, and gives the inset at a
+window's foot. Tests: `mobile/src/theme/tokens.regression.test.js`,
+`mobile/src/theme/sharedTokens.regression.test.js`.
 
 **Log and failure toasts** (Settings ▸ Advanced, its last part: the errors and warnings this window keeps, newest
 first; the bell they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by

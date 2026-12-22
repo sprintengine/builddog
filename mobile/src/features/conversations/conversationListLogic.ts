@@ -8,6 +8,7 @@ import { cliForChatProvider } from "./launchLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { projectFolderOf } from "../projects/worktreeProjectLogic";
 
 // Where it lived first; the launch rules need it too, without importing this file.
 export { cliForChatProvider };
@@ -466,6 +467,36 @@ export function recordProjectPick(picks: ProjectPicks, deviceId: string, project
     .sort((a, b) => b[1] - a[1])
     .slice(0, PROJECT_PICKS_LIMIT);
   return { ...picks, [deviceId]: Object.fromEntries(entries) };
+}
+
+/**
+ * The project this phone chose last, on any of `deviceIds`: the one that the
+ * chat list's + opens New on. Null when it has chosen none there. Pure.
+ */
+export function latestProjectPick(
+  picks: ProjectPicks,
+  deviceIds: readonly string[],
+): { deviceId: string; projectKey: string } | null {
+  let latest: { deviceId: string; projectKey: string; at: number } | null = null;
+  for (const deviceId of deviceIds) {
+    for (const [projectKey, at] of Object.entries(picks[deviceId] ?? {})) {
+      if (!latest || at > latest.at) latest = { deviceId, projectKey, at };
+    }
+  }
+  return latest && { deviceId: latest.deviceId, projectKey: latest.projectKey };
+}
+
+/**
+ * The key that a start is remembered under, the one its project has on New's
+ * list (`PickableProject.key`), or null where there is nothing to add: no
+ * project, or a project picked from the list, which was remembered then.
+ * `movedTo` is the project's folder on the machine that "Run on" moved New to.
+ * A folder that is a worktree is its project's.
+ */
+export function startedProjectKey(start: NewChatStart, movedTo?: string | null): string | null {
+  if (start.kind === "none") return null;
+  const folder = projectFolderOf(movedTo ?? start.folder ?? null);
+  return folder ? projectFolderKey(folder) : null;
 }
 
 /** Stored picks, fail-soft: anything that is not a device's map of folder to time is dropped. */
@@ -1021,16 +1052,49 @@ export function chatListSlowPollMs(failures: number): number {
   return Math.min(CHAT_LIST_SLOW_POLL_MS * 2 ** failures, CHAT_LIST_SLOW_POLL_MAX_MS);
 }
 
+/** One desktop's list reads: when it was last asked, how many in a row failed, and when the first of those was asked. */
+export type ChatListReadHistory = { askedAt: number; failures: number; failingSince: number | null };
+
+/** The history after a read asked at `askedAt`. */
+export function chatListReadHistoryAfter(
+  before: ChatListReadHistory | undefined,
+  read: { askedAt: number; failed: boolean },
+): ChatListReadHistory {
+  if (!read.failed) return { askedAt: read.askedAt, failures: 0, failingSince: null };
+  return {
+    askedAt: read.askedAt,
+    failures: (before?.failures ?? 0) + 1,
+    failingSince: before?.failingSince ?? read.askedAt,
+  };
+}
+
+/**
+ * How long a desktop that listed its chats may leave reads unanswered before
+ * its chats leave the list. One that is busy for a moment, or a connection
+ * that blips, is asked again meanwhile, and the person sees nothing of it.
+ */
+export const CHAT_LIST_QUIET_MS = 2 * 60_000;
+/** How soon a desktop is asked again in that time. */
+export const CHAT_LIST_RETRY_MS = 10_000;
+
+/** Whether a desktop's unanswered reads are still too recent to act on. */
+export function chatListFailingQuietly(history: ChatListReadHistory | undefined, now: number): boolean {
+  return history?.failingSince != null && now - history.failingSince < CHAT_LIST_QUIET_MS;
+}
+
 /**
  * Whether a poll asks this desktop now. One that answered last time is asked
- * on every poll; one that keeps failing waits out its own backoff, so a quiet
+ * on every poll. One that has just stopped answering is asked again within
+ * seconds, and one that keeps failing waits out its own backoff, so a quiet
  * desktop does not slow the others and is not asked every few seconds while
  * another desktop's chat works. A person's own asking (focus, foreground,
  * pull to refresh) asks every desktop.
  */
-export function chatListPollDue(history: { askedAt: number; failures: number } | undefined, now: number): boolean {
+export function chatListPollDue(history: ChatListReadHistory | undefined, now: number): boolean {
   if (!history || history.failures <= 0) return true;
-  return now - history.askedAt >= chatListSlowPollMs(history.failures);
+  // The last quick ask falls just after the quiet time, and settles what the list shows.
+  const quickly = history.failingSince !== null && history.askedAt - history.failingSince < CHAT_LIST_QUIET_MS;
+  return now - history.askedAt >= (quickly ? CHAT_LIST_RETRY_MS : chatListSlowPollMs(history.failures));
 }
 
 /** How long a desktop's chat list may take before the read lands without it, as not answering. */

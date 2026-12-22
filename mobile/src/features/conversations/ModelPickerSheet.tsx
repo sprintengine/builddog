@@ -6,7 +6,7 @@ import { CheckIcon, ChevronIcon, CliLogo, iconSize } from "../../components/glyp
 import { SearchField } from "../../components/SearchField";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import {
   choosePickerRow,
   costliestEffort,
@@ -263,7 +263,7 @@ function ModelRow({
         <View style={styles.nameLine}>
           <Text
             numberOfLines={1}
-            style={[styles.name, row.mono ? styles.mono : null, selected ? styles.onSlab : null, locked && !selected ? styles.off : null]}
+            style={[styles.name, row.mono ? styles.mono : null, locked && !selected ? styles.off : null]}
           >
             {row.name}
           </Text>
@@ -275,13 +275,13 @@ function ModelRow({
           ) : null}
         </View>
         {detail ? (
-          <Text numberOfLines={1} style={[styles.detail, styles.mono, selected ? styles.onSlabQuiet : null]}>
+          <Text numberOfLines={1} style={[styles.detail, styles.mono]}>
             {detail}
           </Text>
         ) : null}
       </View>
-      {row.note ? <Text style={[styles.note, selected ? styles.onSlabQuiet : null]}>{row.note}</Text> : null}
-      {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
+      {row.note ? <Text style={[styles.note]}>{row.note}</Text> : null}
+      {selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
     </Pressable>
   );
 }
@@ -362,8 +362,9 @@ function EffortRamp({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     rail: {
       gap: space.xs,
       paddingBottom: space["2xs"],
@@ -374,9 +375,8 @@ const createStyles = ({ colors }: Theme) =>
       gap: space.xs,
       height: CHIP_HEIGHT,
       paddingHorizontal: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
     },
     chipOn: {
       backgroundColor: colors.bgSelected,
@@ -391,7 +391,7 @@ const createStyles = ({ colors }: Theme) =>
       fontWeight: fontWeight.medium,
     },
     pressed: {
-      backgroundColor: colors.bgHover,
+      backgroundColor: colors.controlFillPressed,
     },
     providerLine: {
       ...typography.micro,
@@ -420,15 +420,13 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.md,
     },
     rowOn: {
-      backgroundColor: colors.buttonBg,
+      backgroundColor: colors.bgSelected,
     },
     tile: {
       width: TILE_SIZE,
       height: TILE_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -451,13 +449,6 @@ const createStyles = ({ colors }: Theme) =>
     },
     mono: {
       fontFamily: monoFontFamily,
-    },
-    onSlab: {
-      color: colors.buttonInk,
-    },
-    onSlabQuiet: {
-      color: colors.buttonInk,
-      opacity: 0.7,
     },
     off: {
       color: colors.textMuted,
@@ -498,9 +489,8 @@ const createStyles = ({ colors }: Theme) =>
     segments: {
       flexDirection: "row",
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      overflow: "hidden",
+      padding: space["3xs"],
+      backgroundColor: colors.bgWell,
     },
     segment: {
       flexDirection: "row",
@@ -508,9 +498,11 @@ const createStyles = ({ colors }: Theme) =>
       gap: space["2xs"],
       height: SEGMENT_HEIGHT,
       paddingHorizontal: space.lg,
+      borderRadius: radius.chip,
     },
     segmentOn: {
-      backgroundColor: colors.bgSelected,
+      backgroundColor: colors.thumbFill,
+      boxShadow: depth.thumb,
     },
     segmentText: {
       ...typography.meta,
@@ -610,3 +602,4 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textMuted,
     },
   });
+};

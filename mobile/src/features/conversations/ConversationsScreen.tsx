@@ -23,15 +23,16 @@ import {
   WorktreeGlyph,
 } from "../../components/glyphs";
 import { motionDurations, useReducedMotion } from "../../components/motion";
-import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
+import { ScreenFrame, useListContentStyle, useRefreshControl, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
+import { SkeletonBlock, SkeletonRows } from "../../components/Skeleton";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
 import { useNow } from "../../components/useNow";
 import { REAL_BACKGROUND_MS, watchForeground } from "../../components/appForeground";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, hitTargetMin, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
+import { fontWeight, hitTargetMin, radius, raisedControl, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
 import { DogButton } from "../dog/DogButton";
@@ -154,7 +155,6 @@ export function ConversationsScreen({
     pollAfterChange,
     followChanges,
     loaded,
-    refreshing,
     refresh,
     revalidate,
     openedAt,
@@ -175,6 +175,7 @@ export function ConversationsScreen({
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
+  const footInset = useScreenBottomInset();
   const [query, setQuery] = useState("");
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
@@ -235,7 +236,13 @@ export function ConversationsScreen({
       void revalidate();
     }, [markChatOpened, revalidate]),
   );
-  const refreshControl = useRefreshControl(() => void refresh(), refreshing);
+  // The pull's own spinner, only for a pull: a read the list makes by itself
+  // shows nothing over the chats, and the first one has the skeleton.
+  const [pulled, setPulled] = useState(false);
+  const refreshControl = useRefreshControl(() => {
+    setPulled(true);
+    void refresh().finally(() => setPulled(false));
+  }, pulled);
 
   // A desktop whose chats are last-known is not polled every few seconds for
   // them: its rows claim no live work, and its reads back off on the slow poll.
@@ -468,6 +475,7 @@ export function ConversationsScreen({
   const trimmed = deferredQuery.trim();
   return (
     <ScreenFrame
+      ground="quiet"
       overlay={
         <ExpandingSearch
           accessibilityLabel={appCopy.phone.conversations.conversationsScreen.searchChatsByTitleProject}
@@ -524,11 +532,12 @@ export function ConversationsScreen({
         scrollEnabled={!swiping}
         keyExtractor={(item) => JSON.stringify([item.deviceId, item.thread.workspaceId, item.thread.agentId])}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {!streamingDesktops
-              ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
-              : !loaded
-                ? appCopy.phone.conversations.conversationsScreen.loadingChats
+          streamingDesktops && !loaded ? (
+            <ChatListSkeleton line={chatRowStyle === "line"} />
+          ) : (
+            <Text style={styles.empty}>
+              {!streamingDesktops
+                ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
                 : trimmed
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
@@ -540,7 +549,8 @@ export function ConversationsScreen({
                       : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
-          </Text>
+            </Text>
+          )
         }
         ListHeaderComponent={
           // Only a desktop that no longer accepts this phone is named, beside
@@ -627,13 +637,13 @@ export function ConversationsScreen({
         style={styles.list}
       />
       {canStart ? (
-        <View pointerEvents="box-none" style={styles.fab}>
+        <View pointerEvents="box-none" style={[styles.fab, { bottom: footInset + space["2xl"] }]}>
           <CircleButton
             icon={<PlusIcon size={iconSize.lg} tone="buttonInk" />}
             label={appCopy.phone.conversations.conversationsScreen.new}
             onPress={onNew}
             size={60}
-            variant="inverse"
+            variant="primary"
           />
         </View>
       ) : null}
@@ -775,7 +785,7 @@ export function ConversationsScreen({
         visible={moveRow !== null}
       >
         {moveRow && moveTo === null ? (
-          <Text style={styles.empty}>{appCopy.phone.conversations.conversationsScreen.readingProjects}</Text>
+          <View style={styles.sheetLoading}><SkeletonRows label={appCopy.phone.conversations.conversationsScreen.readingProjects} /></View>
         ) : null}
         {moveRow && moveTo && "failed" in moveTo ? <Text style={styles.empty}>{moveTo.failed}</Text> : null}
         {moveRow && moveTo && "projects" in moveTo
@@ -825,7 +835,7 @@ function HighlightSwatches({
   onPick: (color: ConversationHighlightColor | null) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { name } = useTheme();
+  const { isDark } = useTheme();
   const words = appCopy.phone.conversations.conversationsScreen;
   return (
     <View style={styles.swatches}>
@@ -843,7 +853,7 @@ function HighlightSwatches({
             <View
               style={[
                 styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[name][color] } : styles.swatchNone,
+                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
               ]}
             />
           </Pressable>
@@ -1251,6 +1261,57 @@ const ChatRow = memo(function ChatRow({
   );
 });
 
+// How wide each placeholder row's project, title and model are. Fixed, so a
+// redraw never reshuffles them, and uneven, as real chats are.
+const SKELETON_CHATS: { project: `${number}%`; title: `${number}%`; model: `${number}%` }[] = [
+  { project: "28%", title: "72%", model: "24%" },
+  { project: "22%", title: "54%", model: "30%" },
+  { project: "34%", title: "83%", model: "24%" },
+  { project: "22%", title: "61%", model: "20%" },
+  { project: "28%", title: "46%", model: "30%" },
+  { project: "34%", title: "76%", model: "24%" },
+  { project: "22%", title: "58%", model: "20%" },
+];
+
+/**
+ * The chat list's shape while its first read is out: each row's project,
+ * title and model where a chat's will be, at a chat row's own height, in
+ * whichever row style Settings has. It carries no words on screen; a screen
+ * reader hears that the chats are loading.
+ */
+function ChatListSkeleton({ line }: { line: boolean }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View
+      accessible
+      accessibilityLabel={appCopy.phone.conversations.conversationsScreen.loadingChats}
+      accessibilityRole="progressbar"
+      pointerEvents="none"
+      style={styles.skeleton}
+    >
+      {SKELETON_CHATS.map((widths, index) => (
+        // A fixed placeholder that never reorders, so the index is its identity.
+        <View key={index} style={[styles.row, line ? styles.rowLine : null]}>
+          {line ? null : (
+            <View style={styles.skeletonMeta}>
+              <SkeletonBlock style={[styles.skeletonBar, { width: widths.project }]} />
+            </View>
+          )}
+          <View style={styles.skeletonTitle}>
+            <SkeletonBlock style={[styles.skeletonTitleBar, { width: widths.title }]} />
+          </View>
+          {line ? null : (
+            <View style={styles.detail}>
+              <SkeletonBlock style={styles.skeletonMark} />
+              <SkeletonBlock style={[styles.skeletonBar, { width: widths.model }]} />
+            </View>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The Snoozed shelf's fold: its name and how many sleep on it, opening and
  * closing the rows under it, as the desktop sidebar's fold row does.
@@ -1325,8 +1386,9 @@ const ACCESSIBILITY_HINT: Record<ChatRowState, string> = {
   idle: appCopy.phone.conversations.conversationsScreen.opensTheChat,
 };
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, painting } = theme;
+  return StyleSheet.create({
     list: {
       flex: 1,
     },
@@ -1358,12 +1420,12 @@ const createStyles = ({ colors }: Theme) =>
     },
     // The attention surface, ring and all.
     needsInput: {
-      backgroundColor: colors.toneWarnSoft,
+      backgroundColor: painting?.needsInput ?? colors.toneWarnSoft,
       borderColor: colors.toneWarn,
     },
     // The finished surface: one notch under the gold by construction.
     finished: {
-      backgroundColor: withAlpha(colors.toneGood, 0.1),
+      backgroundColor: painting?.finished ?? withAlpha(colors.toneGood, 0.1),
       borderColor: withAlpha(colors.toneGood, 0.55),
     },
     line: {
@@ -1405,7 +1467,7 @@ const createStyles = ({ colors }: Theme) =>
       borderRadius: radius.chip,
       borderWidth: 1,
       borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
       justifyContent: "center",
       flexShrink: 1,
       minWidth: 0,
@@ -1420,7 +1482,7 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textSubtle,
     },
     activityWorking: {
-      color: colors.accentPrimary,
+      color: colors.toneGood,
     },
     activityWarn: {
       color: colors.toneWarn,
@@ -1458,7 +1520,7 @@ const createStyles = ({ colors }: Theme) =>
       width: 20,
       height: 20,
       borderRadius: radius.chip,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
       borderWidth: 1,
       borderColor: colors.cardRing,
       alignItems: "center",
@@ -1525,9 +1587,8 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.body,
       fontSize: 16,
       color: colors.textPrimary,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      borderRadius: radius.overlay,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
       paddingHorizontal: space.lg,
       paddingVertical: space.md,
       marginBottom: space.md,
@@ -1560,6 +1621,35 @@ const createStyles = ({ colors }: Theme) =>
       borderWidth: 1.5,
       borderColor: colors.textSubtle,
     },
+    // The placeholder rows, as far apart as the list sets its chats.
+    skeleton: {
+      gap: space["2xs"],
+    },
+    // Each bar sits in a box as tall as the words it stands in for.
+    skeletonMeta: {
+      height: typography.meta.lineHeight,
+      justifyContent: "center",
+    },
+    skeletonTitle: {
+      height: 21,
+      justifyContent: "center",
+    },
+    skeletonBar: {
+      height: 10,
+      borderRadius: radius.control,
+    },
+    skeletonTitleBar: {
+      height: 14,
+      borderRadius: radius.control,
+    },
+    skeletonMark: {
+      width: 20,
+      height: 20,
+      borderRadius: radius.chip,
+    },
+    sheetLoading: {
+      paddingHorizontal: space.lg,
+    },
     empty: {
       ...typography.meta,
       color: colors.textMuted,
@@ -1569,6 +1659,6 @@ const createStyles = ({ colors }: Theme) =>
     fab: {
       position: "absolute",
       right: space.xl,
-      bottom: space["2xl"],
     },
   });
+};

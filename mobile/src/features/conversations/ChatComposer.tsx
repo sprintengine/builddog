@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -14,11 +14,12 @@ import {
   iconSize,
 } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
+import { KeyboardRoom, useFootInset } from "../../components/KeyboardRoom";
 import { useReducedMotion } from "../../components/motion";
 import { SendButton } from "../../components/SendButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
@@ -38,7 +39,7 @@ const TAG_REMOVE_SIZE = 22;
 // A picture waiting to be sent, drawn as itself: the sent bubble's 64-point
 // square, a little smaller in the box so the words keep the room.
 const THUMB_SIZE = 56;
-// A chat's box grows with its words to this height, then scrolls inside.
+// The box grows with its words to this height, then scrolls inside.
 const INPUT_MAX_HEIGHT = 140;
 
 type ComposerAction = {
@@ -58,7 +59,6 @@ type ComposerInput = {
   placeholder: string;
   editable: boolean;
   accessibilityLabel: string;
-  autoFocus?: boolean;
 };
 
 /**
@@ -70,22 +70,20 @@ type ComposerInput = {
  * not the default, New's model picker
  * (the access lives in its sheet, as the desktop's engine picker keeps it; an
  * open chat's model is on its page), the microphone, and a small round send in the accent, or stop while a reply
- * runs. Every control but the send is ghost. While a reply runs and words
- * are in the box, the send queues or steers them (drawn as which) and a ghost
+ * runs. Every control but the send is a raised neutral one. While a reply runs and words
+ * are in the box, the send queues or steers them (drawn as which) and a neutral
  * stop sits beside it, so the reply can still be stopped without emptying the
  * box first.
  *
- * The box wears `composerSurface`, one step above the conversation's ground,
- * washing 55% toward it at the bottom. `strip`, New's, is drawn tucked under
- * the box.
+ * The box is a raised card on the conversation's ground, or on New's painting.
+ * `strip`, New's, is the row of pills above it that say where the chat runs.
  *
- * A chat's box stops growing at five or six lines and scrolls inside. Once
- * the words pass that, an expand control sits in the box's top corner and
- * opens the draft full screen (`ComposerEditor`), with the same send and a
- * collapse back; New's box already takes the screen, so it has none.
+ * The box stops growing at five or six lines and scrolls inside. Once the
+ * words pass that, an expand control sits in the box's top corner and opens
+ * the draft full screen (`ComposerEditor`), with the same send and a collapse
+ * back.
  */
 export function ChatComposer({
-  fill = false,
   input,
   attachments = [],
   attachmentsLocked = false,
@@ -99,8 +97,6 @@ export function ChatComposer({
   strip,
   stop,
 }: {
-  /** New: the box takes the screen's height. A chat's grows with its words to a ceiling. */
-  fill?: boolean;
   input: ComposerInput;
   /**
    * The pictures and files the next message carries, inside the box above its
@@ -174,23 +170,21 @@ export function ChatComposer({
   // Whether the words have outgrown the box, and whether they are open full screen.
   const [overflowing, setOverflowing] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const expandable = !fill && overflowing && input.value.length > 0;
+  const expandable = overflowing && input.value.length > 0;
   return (
-    <View style={fill ? styles.fillWrap : null}>
-      <View style={[styles.box, fill ? styles.boxFill : null]}>
+    <View style={styles.wrap}>
+      {strip}
+      <View style={styles.box}>
         <TextInput
           accessibilityLabel={input.accessibilityLabel}
-          autoFocus={input.autoFocus}
           editable={input.editable}
           multiline
           onChangeText={input.onChangeText}
-          onContentSizeChange={
-            fill ? undefined : (event) => setOverflowing(event.nativeEvent.contentSize.height > INPUT_MAX_HEIGHT)
-          }
+          onContentSizeChange={(event) => setOverflowing(event.nativeEvent.contentSize.height > INPUT_MAX_HEIGHT)}
           placeholder={input.placeholder}
           placeholderTextColor={colors.textSubtle}
           scrollEnabled
-          style={[styles.input, fill ? styles.inputFill : styles.inputGrow, expandable ? styles.inputBesideExpand : null]}
+          style={[styles.input, styles.inputGrow, expandable ? styles.inputBesideExpand : null]}
           value={input.value}
         />
         {expandable ? (
@@ -327,10 +321,7 @@ export function ChatComposer({
           />
         </View>
       </View>
-      {strip}
-      {fill ? null : (
-        <ComposerEditor action={action} input={input} onCollapse={() => setExpanded(false)} visible={expanded} />
-      )}
+      <ComposerEditor action={action} input={input} onCollapse={() => setExpanded(false)} visible={expanded} />
       {options ? (
         <ComposerOptionsSheet
           onAttach={(source) => {
@@ -386,17 +377,18 @@ function ComposerEditor({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const footInset = useFootInset();
   const reducedMotion = useReducedMotion();
   return (
     <Modal animationType={reducedMotion ? "none" : "slide"} onRequestClose={onCollapse} visible={visible}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.editorWrap}>
+      <KeyboardRoom ownWindow style={styles.editorWrap}>
         <View
           accessibilityViewIsModal
           style={[
             styles.editor,
             {
               paddingTop: insets.top,
-              paddingBottom: insets.bottom + space.sm,
+              paddingBottom: footInset + space.sm,
               paddingLeft: insets.left,
               paddingRight: insets.right,
             },
@@ -442,32 +434,26 @@ function ComposerEditor({
             value={input.value}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
-    fillWrap: { flex: 1, minHeight: 0 },
-    // Above the strip, which runs up under its lower edge. The wash is drawn
-    // where the platform draws gradients; the flat ground under it is the
-    // wash's top stop, so a platform without them shows the composer's step.
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
+    // The gap that an open chat keeps between its own pills and the box.
+    wrap: { gap: space.sm },
     box: {
-      zIndex: 1,
       borderRadius: radius.composer,
       borderWidth: 1,
-      borderColor: colors.borderDefault,
+      borderColor: colors.cardRing,
       backgroundColor: colors.composerSurface,
-      experimental_backgroundImage: `linear-gradient(${colors.composerSurface}, ${colors.composerSurfaceEnd})`,
+      boxShadow: depth.float,
       paddingTop: space.lg,
       paddingBottom: space.sm,
       gap: space.sm,
     },
-    // No floor on a filling box's height: a floor taller than what the
-    // keyboard leaves pushed the box past its wrap, and the controls were
-    // drawn over the last lines.
-    boxFill: { flex: 1, minHeight: 0 },
     input: {
       ...typography.body,
       fontSize: 16,
@@ -476,7 +462,6 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: 0,
       textAlignVertical: "top",
     },
-    inputFill: { flex: 1, minHeight: 0, paddingTop: space["2xs"] },
     // An explicit line height and top alignment keep the box as tall as the
     // lines it draws: measured against the body style's line height with the
     // size raised to 16, a long message spilled past the box and the row
@@ -508,17 +493,15 @@ const createStyles = ({ colors }: Theme) =>
       maxWidth: 200,
       paddingLeft: space.sm,
       paddingRight: space["3xs"],
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      backgroundColor: colors.agentInset,
     },
     tagText: { ...typography.meta, color: colors.textDefault, flexShrink: 1 },
     thumb: {
       width: THUMB_SIZE,
       height: THUMB_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurfaceRaised,
       overflow: "hidden",
     },
     thumbImage: { width: "100%", height: "100%" },
@@ -561,22 +544,24 @@ const createStyles = ({ colors }: Theme) =>
       flexShrink: 1,
       minWidth: CONTROL_SIZE,
     },
-    // Ghost: no edge and no ground until pressed. The send is the one fill.
+    // Raised off the composer's paper. The send is the one accent fill.
     round: {
       width: CONTROL_SIZE,
       height: CONTROL_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       alignItems: "center",
       justifyContent: "center",
     },
-    pressed: { backgroundColor: colors.bgHover },
+    pressed: { backgroundColor: colors.controlFillPressed },
     // Gives way before the send does: a long model name ellipsizes.
     picker: {
       flexDirection: "row",
       alignItems: "center",
       gap: space.xs,
       height: CONTROL_SIZE,
-      paddingHorizontal: space.sm,
+      paddingHorizontal: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       flexShrink: 1,
       minWidth: 0,
@@ -594,3 +579,4 @@ const createStyles = ({ colors }: Theme) =>
     },
     pickerOff: { color: colors.textSubtle },
   });
+};

@@ -3,10 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { Card, CardRow } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
-import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { diffTotals, splitPath, type ChangedFile } from "../diff/unifiedDiff";
 import { useTurnFiles } from "../diff/useTurnDiff";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
@@ -53,10 +53,7 @@ export function ConversationChangesScreen({
       onBack={onBack}
     >
       {view.status === "loading" ? (
-        <View style={styles.loading} accessibilityLiveRegion="polite">
-          <WorkingMark label={copy.phone.conversations.conversationChangesScreen.loadingChanges} />
-          <Text style={styles.meta}>{copy.phone.conversations.conversationChangesScreen.loadingChanges2}</Text>
-        </View>
+        <SkeletonRows label={copy.phone.conversations.conversationChangesScreen.loadingChanges} />
       ) : view.status === "offline" ? (
         <Text style={styles.meta}>
           {view.closed
@@ -140,7 +137,7 @@ export function StatusTile({ status }: { status: ChangedFile["status"] }) {
       <Text
         style={[
           styles.tileLetter,
-          status === "added" ? styles.goodInk : status === "deleted" ? styles.errorInk : styles.accentInk,
+          status === "added" ? styles.goodInk : status === "deleted" ? styles.errorInk : styles.changedInk,
         ]}
       >
         {STATUS_LETTER[status]}
@@ -165,14 +162,13 @@ const createStyles = ({ colors }: Theme) =>
     body: { ...typography.body, color: colors.textPrimary },
     summary: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
     block: { gap: space.sm, paddingTop: space.xl },
-    loading: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xl },
     emptyTitle: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
     name: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
     dir: { ...typography.meta, color: colors.textMuted },
     counts: { ...typography.meta, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     goodInk: { color: colors.toneGood },
     errorInk: { color: colors.toneError },
-    accentInk: { color: colors.accentPrimary },
+    changedInk: { color: colors.markBlue },
     tile: {
       width: 26,
       height: 26,
@@ -181,7 +177,7 @@ const createStyles = ({ colors }: Theme) =>
       justifyContent: "center",
     },
     tileAdded: { backgroundColor: colors.toneGoodSoft },
-    tileModified: { backgroundColor: colors.accentPrimarySoft },
+    tileModified: { backgroundColor: withAlpha(colors.markBlue, 0.14) },
     tileDeleted: { backgroundColor: colors.toneErrorSoft },
     tileLetter: { fontFamily: monoFontFamily, fontSize: 13, fontWeight: fontWeight.emphasis },
   });

@@ -16,7 +16,7 @@ test('GlobalSurfaceShell', async () => {
   }
 
   // The mockup §1/§2 anatomy: a labelled surface region → surface bar (the door's
-  // NAME and its actions, nothing else) → optional attention strip → body of an
+  // NAME, nothing else) → optional attention strip → body of an
   // optional internal rail beside the canvas. Each slot is proven present when
   // supplied and absent when omitted. The bar carries no status chip and no counts
   // line: state belongs to the thing that has it, not to the title of the room.
@@ -26,7 +26,6 @@ test('GlobalSurfaceShell', async () => {
         ariaLabel="Roadmap"
         bar={{
           title: 'summer26',
-          actions: <button type="button">Edit plan</button>,
         }}
         attention={<div data-testid="wait">Approve &amp; merge</div>}
         rail={
@@ -45,9 +44,8 @@ test('GlobalSurfaceShell', async () => {
     // home tile — can take the focus that click dropped on the floor.
     assert.match(html, /<section tabindex="-1" aria-label="Roadmap"/, 'the surface is a labelled region landmark')
     assert.doesNotMatch(html, /role="dialog"|aria-modal/, 'the surface is a page, never a dialog')
-    // Surface bar: heading + every optional bit.
+    // Surface bar: the name as the heading.
     assert.match(html, /<h2[^>]*>summer26<\/h2>/, 'the bar renders the title as the region heading')
-    assert.match(html, /Edit plan/, 'the actions slot renders')
     assert.doesNotMatch(html, /Active|2 tracks/, 'the bar carries no status chip and no counts line')
     // Attention strip, rail (a labelled list aside), and canvas.
     assert.match(html, /data-testid="wait"/, 'the attention strip renders')

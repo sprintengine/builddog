@@ -74,11 +74,11 @@ export function desktopMachineMark(
 
 /**
  * The tone each pull request state inks its glyph with, the desktop's map:
- * open is the accent (the one you can still act on), merged the violet a landed
+ * open is green (the one you can still act on), merged the violet a landed
  * branch wears, closed the error red. The shape says the state first.
  */
 export const PULL_REQUEST_TONE: Record<ConversationPullRequestState, keyof ThemeColors> = {
-  open: "accentPrimary",
+  open: "toneGood",
   merged: "toneMerged",
   closed: "toneError",
 };

@@ -21,7 +21,7 @@ import { ChevronIcon, CliLogo, iconSize, WorkflowGlyph } from "../../components/
 import { useReducedMotion } from "../../components/motion";
 import { useNow } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import { chatThreadCli } from "./launchLogic";
@@ -337,12 +337,9 @@ function createStyles(theme: Theme) {
     card: {
       gap: space["2xs"],
       padding: space.md,
-      borderRadius: radius.overlay,
-      borderWidth: StyleSheet.hairlineWidth * 2,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedCard(theme),
     },
-    cardQueued: { backgroundColor: "transparent" },
+    cardQueued: { backgroundColor: "transparent", boxShadow: "none" },
     cardTitle: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary },
     cardLine: { ...typography.meta, color: colors.textDefault },
     failed: { color: colors.toneError },

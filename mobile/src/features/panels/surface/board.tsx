@@ -108,7 +108,7 @@ const measure = (view: Measurable): Promise<{ x: number; y: number; width: numbe
 /** A Board: its lanes side by side, in a row that scrolls sideways. */
 export function BoardView({ node, path }: Props) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const { depth } = useTheme();
   const lanes = useMemo(() => lanesOf(node), [node]);
   const onMove = callbackOf(node.props.onMove);
   const list = node.props.layout === "list";
@@ -324,7 +324,7 @@ export function BoardView({ node, path }: Props) {
             pointerEvents="none"
             style={[
               styles.floating,
-              { width: floatCard.width, shadowColor: colors.cardShadowColor, transform: floating.getTranslateTransform() },
+              { width: floatCard.width, boxShadow: depth.float, transform: floating.getTranslateTransform() },
             ]}
           >
             <CardFace node={floatCardNode} path={`${path}/floating`} lifted />
@@ -437,7 +437,7 @@ function LaneView({ node, path }: Props) {
 /** What a card shows: its title, the line under it, and its footer of marks and text. */
 function CardFace({ node, path, lifted = false, row = false, icon }: Props & { lifted?: boolean; row?: boolean; icon?: unknown }) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const { colors, depth } = useTheme();
   const shown = withoutContextMenu(node);
   const description = typeof node.props.description === "string" && node.props.description ? node.props.description : null;
   if (row)
@@ -465,7 +465,7 @@ function CardFace({ node, path, lifted = false, row = false, icon }: Props & { l
     <View
       style={[
         styles.card,
-        { backgroundColor: node.props.selected === true ? colors.bgSelected : colors.bgSurface, borderColor: colors.cardRing },
+        { backgroundColor: node.props.selected === true ? colors.bgSelected : colors.bgSurfaceRaised, borderColor: colors.cardRing, boxShadow: depth.lift },
         lifted ? { borderColor: colors.borderStrong } : null,
       ]}
     >
@@ -657,9 +657,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     opacity: 0.95,
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    borderRadius: radius.overlay,
   },
 });

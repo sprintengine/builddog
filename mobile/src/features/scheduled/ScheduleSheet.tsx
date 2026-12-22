@@ -7,7 +7,16 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useNow } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, hitTargetMin, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import {
+  fontWeight,
+  hitTargetMin,
+  radius,
+  raisedControl,
+  space,
+  touchSlop,
+  typography,
+  type Theme,
+} from "../../theme/tokens";
 import { CRON_FIELD_NAMES, parseCronSchedule } from "../../../../src/shared/cron";
 import {
   cronFromEditorState,
@@ -596,8 +605,9 @@ function ZoneLine({ timezone, cron = null }: { timezone: string; cron?: string |
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     editor: {
       gap: space.lg,
     },
@@ -607,18 +617,19 @@ const createStyles = ({ colors }: Theme) =>
     tabs: {
       flexDirection: "row",
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
-      overflow: "hidden",
+      padding: space["3xs"],
+      backgroundColor: colors.bgWell,
     },
     tab: {
       flex: 1,
       minHeight: 40,
       alignItems: "center",
       justifyContent: "center",
+      borderRadius: radius.chip,
     },
     tabOn: {
-      backgroundColor: colors.bgSelected,
+      backgroundColor: colors.thumbFill,
+      boxShadow: depth.thumb,
     },
     tabText: {
       ...typography.meta,
@@ -656,13 +667,12 @@ const createStyles = ({ colors }: Theme) =>
     chip: {
       minHeight: 36,
       justifyContent: "center",
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
       paddingHorizontal: space.lg,
     },
     chipOn: {
-      borderColor: "transparent",
+      borderColor: colors.borderStrong,
       backgroundColor: colors.bgSelected,
     },
     chipText: {
@@ -685,9 +695,8 @@ const createStyles = ({ colors }: Theme) =>
       minHeight: 36,
       alignItems: "center",
       justifyContent: "center",
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
     },
     monthDays: {
       flexDirection: "row",
@@ -727,10 +736,8 @@ const createStyles = ({ colors }: Theme) =>
       fontVariant: ["tabular-nums"],
       minHeight: 40,
       minWidth: 96,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
-      backgroundColor: colors.bgSurface,
       paddingHorizontal: space.md,
       color: colors.textPrimary,
     },
@@ -746,10 +753,8 @@ const createStyles = ({ colors }: Theme) =>
       fontFamily: monoFontFamily,
       letterSpacing: 0.6,
       minHeight: hitTargetMin,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
-      backgroundColor: colors.bgSurface,
       paddingHorizontal: space.lg,
       color: colors.textPrimary,
     },
@@ -768,7 +773,7 @@ const createStyles = ({ colors }: Theme) =>
     readout: {
       gap: space["3xs"],
       borderRadius: radius.control,
-      backgroundColor: colors.bgSurface,
+      backgroundColor: colors.bgWell,
       paddingHorizontal: space.lg,
       paddingVertical: space.sm,
     },
@@ -799,7 +804,7 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.micro,
       fontFamily: monoFontFamily,
       color: colors.textMuted,
-      backgroundColor: colors.bgSurface,
+      backgroundColor: colors.bgWell,
       borderRadius: radius.control,
       paddingHorizontal: space["2xs"],
     },
@@ -809,8 +814,8 @@ const createStyles = ({ colors }: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       height: TAG_HEIGHT,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      backgroundColor: colors.bgSelected,
       flexShrink: 1,
       minWidth: 0,
     },
@@ -842,3 +847,4 @@ const createStyles = ({ colors }: Theme) =>
       borderRadius: radius.chip,
     },
   });
+};

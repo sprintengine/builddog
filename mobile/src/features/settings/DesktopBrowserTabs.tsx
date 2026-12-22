@@ -4,10 +4,9 @@ import { AppState, StyleSheet, Text, View } from "react-native";
 import { closeDesktopBrowserTab, readDesktopBrowserTabs } from "../../api/desktopReads";
 import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
-import { Card } from "../../components/Card";
 import { CloseIcon } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
-import { SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsRow } from "../../components/SettingsRow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import type { StudioBrowserTab } from "../../../../packages/studio-protocol/src/public";
@@ -51,7 +50,7 @@ export function DesktopBrowserTabs({ session }: { session: MobileSession }) {
       <Text accessibilityRole="header" style={styles.heading}>
         {words.browserTabs}
       </Text>
-      <Card variant="list">
+      <SettingsCard>
         {answer.tabs.length === 0 ? (
           <Text style={styles.none}>{words.none}</Text>
         ) : (
@@ -78,7 +77,7 @@ export function DesktopBrowserTabs({ session }: { session: MobileSession }) {
             />
           ))
         )}
-      </Card>
+      </SettingsCard>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     </View>
   );

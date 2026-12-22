@@ -4,7 +4,7 @@ import { AppState, StyleSheet, Text, View } from "react-native";
 import { chooseDesktopAgentSetup, readDesktopAgentSetup } from "../../api/desktopReads";
 import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
-import { SettingsChoice } from "../../components/SettingsRow";
+import { SettingsCard, SettingsChoice } from "../../components/SettingsRow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { AGENT_SETUP_MODES, type AgentSetupMode } from "../../../../packages/studio-protocol/src/public";
@@ -54,17 +54,19 @@ export function DesktopAgentSetup({ session }: { session: MobileSession }) {
   };
   return (
     <View accessibilityLabel={copy.settings.agentSetupChoice.whichSetup} accessibilityRole="radiogroup" style={styles.section}>
-      {AGENT_SETUP_MODES.map((setup) => (
-        <SettingsChoice
-          accessibilityLabel={WORDS[setup].label}
-          disabled={!answer.canChoose}
-          key={setup}
-          label={WORDS[setup].label}
-          onPress={() => choose(setup)}
-          selected={answer.setup === setup}
-          sub={WORDS[setup].sub}
-        />
-      ))}
+      <SettingsCard>
+        {AGENT_SETUP_MODES.map((setup) => (
+          <SettingsChoice
+            accessibilityLabel={WORDS[setup].label}
+            disabled={!answer.canChoose}
+            key={setup}
+            label={WORDS[setup].label}
+            onPress={() => choose(setup)}
+            selected={answer.setup === setup}
+            sub={WORDS[setup].sub}
+          />
+        ))}
+      </SettingsCard>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     </View>
   );
@@ -73,7 +75,7 @@ export function DesktopAgentSetup({ session }: { session: MobileSession }) {
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     section: {
-      gap: space["3xs"],
+      gap: space.sm,
       paddingTop: space.lg,
     },
     notice: {

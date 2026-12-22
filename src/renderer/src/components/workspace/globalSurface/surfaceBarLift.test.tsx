@@ -58,7 +58,7 @@ test('surfaceBarLift', async () => {
           { value: { el: strip } },
           React.createElement(GlobalSurfaceShell, {
             ariaLabel: 'Changelog',
-            bar: { title: 'Changelog', actions: React.createElement('button', { type: 'button' }, 'New item') },
+            bar: { title: 'Changelog' },
             children: React.createElement('div', { 'data-testid': 'canvas' }, 'rows'),
           }),
         ),
@@ -67,8 +67,7 @@ test('surfaceBarLift', async () => {
 
     const section = container.querySelector('section[aria-label="Changelog"]')
     assert.ok(section, 'the door renders its region')
-    assert.equal(strip.textContent?.includes('Changelog'), true, 'the door name rides the app top strip')
-    assert.equal(strip.textContent?.includes('New item'), true, 'the door actions ride the strip beside it')
+    assert.equal(strip.textContent, 'Changelog', 'the door name, and only it, rides the app top strip')
     assert.equal(
       section?.querySelector('h2'),
       null,

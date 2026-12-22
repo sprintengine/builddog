@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "
 import { SvgXml } from "react-native-svg";
 
 import { useTheme, useThemedStyles } from "../../../theme/ThemeProvider";
-import { radius, space, type Theme } from "../../../theme/tokens";
+import { radius, raisedControl, space, type Theme } from "../../../theme/tokens";
 import { SourceBlock, WellHeader, WellPlaceholder } from "../SourceBlock";
 import { diagramNote, diagramRefusal, diagramTheme, drawnFenceView, mathNote } from "./diagramSource";
 import { fenceKind, replyBlockReady } from "./replyMarkup";
@@ -187,14 +187,12 @@ function DisplayMath({ tex, ready }: { tex: string; ready: boolean }) {
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  return StyleSheet.create({
     // SourceBlock's chat well, so a diagram and its source are the same block.
     well: {
-      backgroundColor: colors.bgHover,
-      borderColor: colors.borderSubtle,
+      ...raisedControl(theme),
       borderRadius: radius.overlay,
-      borderWidth: StyleSheet.hairlineWidth,
       marginTop: space["2xs"],
       marginBottom: space.sm,
       overflow: "hidden",
@@ -209,3 +207,4 @@ const createStyles = ({ colors }: Theme) =>
       marginBottom: space.sm,
     },
   });
+};

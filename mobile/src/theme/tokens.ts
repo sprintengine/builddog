@@ -1,20 +1,21 @@
+import builddogDarkFile from "../../../src/shared/themes/builddog-dark.json";
+import builddogLightFile from "../../../src/shared/themes/builddog-light.json";
+
 // Token names mirror the design system's `--sem-*` names so a surface is
-// portable between the two apps by name. Values are the sprintengine.ai site's:
-// the phone wears the site's
-// white page in Light and its neutral-950 page in Dark — Tailwind's neutral
-// scale, one green that is brand rather than accent, and an inverse-ink primary
-// button. Every deviation from the site is a contrast floor and is called out
-// inline: the site sets 13–15px marketing copy in neutral-400/500, which is
-// below AA for the 11–13px identifiers and meta the phone sets, so the muted and
-// subtle tiers here are one or two steps darker (lighter, in Dark) than the site's.
+// portable between the two apps by name, and the values are the desktop's.
+// BuildDog Dark and BuildDog Light read their colours from the desktop's own
+// theme files. Dark and Light carry the values of
+// design-system/foundations/tokens.tokens.json. `sharedTokens.regression.test.js`
+// compares both pairs with their sources and lists every place where the phone
+// differs on purpose, with the reason. Most of those are contrast floors: the
+// phone sets 11 to 13px words where the desktop sets larger ones, so a few of
+// its inks are a step stronger.
 //
-// Green is brand, not accent. `accentPrimary` keeps its name for
-// the focus ring and the working mark; the primary action is `buttonBg`/`buttonInk`,
-// exactly the site's "Download now". Green fills only a control whose whole
-// point is "on" or "go": the composer's round send, which wears the accent on
-// both apps with `textOnAccent` for its arrow, a
-// switch's track while it is on, and the microphone while it listens. The
-// token lint (`accent-fill`) holds it to those three.
+// The accent fills only a control whose whole point is "on" or "go": the
+// composer's round send, a switch's track while it is on, and the microphone
+// while it listens. The token lint (`accent-fill`) holds `accentFill` to those
+// three. The primary action is `buttonBg` with `buttonInk`: the accent in the
+// BuildDog themes, as on the desktop, and the inverse ink in Dark and Light.
 export interface ThemeColors {
   bgApp: string;
   bgSurface: string;
@@ -42,31 +43,22 @@ export interface ThemeColors {
 
   /**
    * `--agent-surface`: the conversation's ground, and New's, so starting a
-   * chat does not change the ground under the composer. The theme's brightest
-   * paper (`bgSurfaceRaised`): the conversation is the thing being read, so it
-   * is the one surface lifted above the canvas, as on the desktop. It was `bgApp`,
-   * which in Dark read as a hole cut down to the window behind.
+   * chat does not change the ground under the composer. It is the app's own
+   * (`bgApp`), as on the desktop, so that every card, bubble and control in
+   * the conversation stands above it.
    */
   agentSurface: string;
   /**
    * `--agent-inset`: what sits IN the conversation and has to read as a shape
-   * on it, the person's message bubble and a command's plain output. The
-   * ramp's next step off the paper (`bgHover`): a shade under it in Light, so
-   * the bubble reads as pressed into the page, a shade over it in Dark.
+   * on it, the person's message bubble and a command's plain output. It is the
+   * raised control's fill (`controlFill`).
    */
   agentInset: string;
   /**
-   * `--composer-surface`: the composer's ground, one step above
-   * `agentSurface`. `bgHover` in Dark; Light has no tone brighter than its
-   * raised paper, so it is pure white there and the hairline is the edge.
+   * `--composer-surface`: the composer's ground, the raised paper
+   * (`bgSurfaceRaised`) under its raised buttons.
    */
   composerSurface: string;
-  /**
-   * The bottom stop of the composer's wash (`--composer-fill`): the ground
-   * settled 55% of the way toward `agentSurface`, pre-mixed because React
-   * Native has no `color-mix`.
-   */
-  composerSurfaceEnd: string;
 
   borderSubtle: string;
   borderDefault: string;
@@ -84,7 +76,10 @@ export interface ThemeColors {
   textDisabled: string;
   textOnAccent: string;
 
+  /** The accent as ink: a live mark, a link, the working line. It clears 4.5:1 on the page. */
   accentPrimary: string;
+  /** The accent as a fill under `textOnAccent`: the send, a switch that is on, the listening microphone. */
+  accentFill: string;
   accentPrimaryHover: string;
   accentPrimarySoft: string;
   /** `--sem-color-accent-soft-strong`: the stronger accent wash, for a pressed or
@@ -130,21 +125,26 @@ export interface ThemeColors {
   quoteTint: string;
   quoteTintSent: string;
 
-  /** The inverse-ink primary button: the site's "Download now" (neutral-900 on white, neutral-100 on black). */
+  /** The primary button's fill and ink: the accent in the BuildDog themes, the inverse ink in Dark and Light. */
   buttonBg: string;
   buttonInk: string;
-  /** The outlined secondary button's border (the site's neutral-300 / neutral-700). */
+  /** The inverse-ink fill: the control that stops a running turn, which must not look like the send. */
+  inverseBg: string;
+  inverseInk: string;
+  /** The edge of an outlined control that has no fill of its own. */
   buttonOutline: string;
-  /** A card's 1px ring — the site's `ring-neutral-800` in Dark, a faint ink ring in Light. */
-  cardRing: string;
-  /** A card's shadow colour; `Theme.cardShadowOpacity` is 0 in Dark, where the ring alone lifts the card. */
-  cardShadowColor: string;
+
   /**
-   * The toast's lit top edge: the desktop's `inset 0 1px 0` highlight, drawn
-   * as a 1px top border. White at 70% on the white Light card; at 9% in Dark,
-   * where anything brighter reads as a stray line rather than light.
+   * The ground of a raised control: a secondary button, a round button, a
+   * field, a pill. The desktop sets these on `--composer-surface`, one step
+   * above the card under them, and so does the phone.
    */
-  toastEdge: string;
+  controlFill: string;
+  controlFillPressed: string;
+  /** `--bg-thumb`: the chosen segment of a segmented control, on a `bgWell` track. */
+  thumbFill: string;
+  /** The hairline around a card or a raised control: `--border-default`, which can be seen on every ground. */
+  cardRing: string;
 
   /**
    * `--sem-color-mark-*`: the seven hues a machine's glyph wears. The desktop's own values, Light and Dark, so a machine is the
@@ -213,7 +213,7 @@ export interface ThemeColors {
   iconChipInk: string;
 }
 
-// Dark — near black, every grey neutral (R = G = B), matched to the desktop's
+// Dark: near black, every grey neutral (R = G = B), matched to the desktop's
 // dark theme: the hierarchy is tiny neutral steps and hairline borders, and
 // the ink does the work. Primary ink near white for what matters, muted ink
 // clearly quieter for what describes it.
@@ -227,15 +227,14 @@ const darkColors: ThemeColors = {
   bgSelectedResting: "#181818",
   bgSurfaceSelected: "#181818",
 
-  agentSurface: "#0c0c0c",
-  agentInset: "#141414",
-  composerSurface: "#141414",
+  agentSurface: "#040404",
+  agentInset: "#1c1c1c",
+  composerSurface: "#0c0c0c",
   // #141414 at 55% over #0c0c0c.
-  composerSurfaceEnd: "#101010",
 
-  borderSubtle: "rgba(255,255,255,0.11)",
-  borderDefault: "rgba(255,255,255,0.14)",
-  borderStrong: "rgba(255,255,255,0.18)",
+  borderSubtle: "rgba(252,252,252,0.11)",
+  borderDefault: "rgba(252,252,252,0.14)",
+  borderStrong: "rgba(252,252,252,0.18)",
   borderFocus: "rgba(63,148,104,0.6)",
   overlayScrim: "rgba(0,0,0,0.7)",
 
@@ -248,12 +247,13 @@ const darkColors: ThemeColors = {
   // Inks the idea, canceled and archived glyphs: the desktop's #646464 is
   // ~2.9:1 on bgSelected, under the 3:1 non-text floor; this clears it.
   textDisabled: "#686868",
-  textOnAccent: "#0a0a0a",
+  textOnAccent: "#040404",
 
   accentPrimary: "#3f9468",
+  accentFill: "#3f9468",
   accentPrimaryHover: "#4daf7d",
   accentPrimarySoft: "rgba(63,148,104,0.14)",
-  accentPrimarySoftStrong: "rgba(63,148,104,0.24)",
+  accentPrimarySoftStrong: "rgba(63,148,104,0.22)",
 
   toneNeutral: "#a3a3a3",
   toneAccent: "#3f9468",
@@ -277,11 +277,15 @@ const darkColors: ThemeColors = {
 
   buttonBg: "#f5f5f5",
   buttonInk: "#171717",
+  inverseBg: "#f5f5f5",
+  inverseInk: "#171717",
   buttonOutline: "#404040",
-  // White at 0.11 over the page, as the desktop's subtle border lands.
-  cardRing: "#1d1d1d",
-  cardShadowColor: "#000000",
-  toastEdge: "rgba(255,255,255,0.09)",
+
+  controlFill: "#1c1c1c",
+  controlFillPressed: "#262626",
+  // bgSelected at 93% with textPrimary.
+  thumbFill: "#2b2b2b",
+  cardRing: "rgba(252,252,252,0.14)",
 
   // The desktop declares violet once for both themes, as it does merged-purple:
   // ~3.7:1 on bgSelected, the same pair toneMerged sits on.
@@ -318,46 +322,40 @@ const darkColors: ThemeColors = {
   iconChipInk: "#3c3c44",
 };
 
-// Light — the site's white page. Cards are white on white and lift on a faint
-// ring plus the site's `0 18px 40px -16px rgba(15,18,24,.18)` shadow; text is
-// neutral-900/700; hover/active/selected are neutral-100/150/200.
+// Light: off-white panels, as on the desktop, with white cards and white
+// controls raised off them by a hairline and a small shadow.
 const lightColors: ThemeColors = {
-  bgApp: "#ffffff",
-  bgSurface: "#ffffff",
+  bgApp: "#f0f0f4",
+  bgSurface: "#fafafb",
   bgSurfaceRaised: "#ffffff",
-  bgHover: "#f5f5f5",
-  bgActive: "#ebebeb",
-  bgSelected: "#e5e5e5",
-  bgSelectedResting: "#efefef",
-  bgSurfaceSelected: "#f0f0f0",
+  bgHover: "#f4f4f8",
+  bgActive: "#ececf0",
+  bgSelected: "#e4e8ec",
+  bgSelectedResting: "#f0f0f4",
+  bgSurfaceSelected: "#ececf0",
 
-  agentSurface: "#ffffff",
-  agentInset: "#f5f5f5",
+  agentSurface: "#f0f0f4",
+  agentInset: "#ffffff",
   composerSurface: "#ffffff",
-  composerSurfaceEnd: "#ffffff",
 
-  borderSubtle: "rgba(23,23,23,0.08)",
-  borderDefault: "rgba(23,23,23,0.16)",
-  borderStrong: "rgba(23,23,23,0.28)",
+  borderSubtle: "rgba(32,36,40,0.10)",
+  borderDefault: "rgba(32,36,40,0.20)",
+  borderStrong: "rgba(32,36,40,0.30)",
   borderFocus: "rgba(47,106,74,0.6)",
-  overlayScrim: "rgba(10,10,10,0.35)",
+  overlayScrim: "rgba(20,24,28,0.42)",
 
-  textPrimary: "#171717",
-  textDefault: "#404040",
-  // The site's neutral-500 (#737373) is 3.8:1 as 13px meta on a selected row;
-  // two steps darker clears 4.5:1 there with a little room.
-  textMuted: "#5f5f5f",
-  // The site's neutral-400 (#a3a3a3) is 2.5:1 on white — fine for its 14px
-  // marketing captions, not for 11px ids. The lightest grey clearing 4.5:1 on
-  // bgSelected, one step above textMuted so the tiers still read in order.
-  textSubtle: "#666666",
-  // Inks the idea/archived glyphs: 3:1 on bgSelected.
-  textDisabled: "#808080",
+  textPrimary: "#1c2024",
+  textDefault: "#343c44",
+  // The desktop's muted and subtle inks sit near 4.3:1 as 11 to 13px words on
+  // a selected row. Each is darkened along its own hue to clear 4.5:1 there.
+  textMuted: "#565e6a",
+  textSubtle: "#626a75",
+  // Inks the idea and archived glyphs: 3:1 on bgSelected.
+  textDisabled: "#7a828e",
   textOnAccent: "#ffffff",
 
-  // The site's --brand-green. Wordmark, focus ring, a live mark, and the three
-  // fills the note at the top names.
   accentPrimary: "#2f6a4a",
+  accentFill: "#2f6a4a",
   accentPrimaryHover: "#275842",
   accentPrimarySoft: "rgba(47,106,74,0.10)",
   accentPrimarySoftStrong: "rgba(47,106,74,0.18)",
@@ -386,12 +384,16 @@ const lightColors: ThemeColors = {
   quoteTint: "rgba(252,192,48,0.3)",
   quoteTintSent: "rgba(252,192,48,0.14)",
 
-  buttonBg: "#171717",
+  buttonBg: "#1c2024",
   buttonInk: "#ffffff",
-  buttonOutline: "#d4d4d4",
-  cardRing: "rgba(15,18,24,0.08)",
-  cardShadowColor: "#0f1218",
-  toastEdge: "rgba(255,255,255,0.7)",
+  inverseBg: "#1c2024",
+  inverseInk: "#ffffff",
+  buttonOutline: "#c8ccd2",
+
+  controlFill: "#ffffff",
+  controlFillPressed: "#ececf0",
+  thumbFill: "#ffffff",
+  cardRing: "rgba(32,36,40,0.20)",
 
   markBlue: "#2b6cd4",
   markTeal: "#0f766e",
@@ -426,28 +428,219 @@ const lightColors: ThemeColors = {
   iconChipInk: "#3c3c44",
 };
 
-export type ThemeName = "light" | "dark";
+type DesktopThemeColors = typeof builddogDarkFile.colors;
+
+/** The part of a desktop theme file that the phone draws with, under the phone's names. */
+function fromDesktopTheme(file: DesktopThemeColors, isDark: boolean) {
+  return {
+    bgApp: file.bgApp,
+    bgSurface: file.bgSurface,
+    bgSurfaceRaised: file.bgSurfaceRaised,
+    bgHover: file.bgHover,
+    bgActive: file.bgActive,
+    bgSelected: file.bgSelected,
+    bgSelectedResting: file.bgSelectedResting,
+    bgSurfaceSelected: file.bgActive,
+
+    agentSurface: file.bgApp,
+    agentInset: isDark ? file.bgHover : "#ffffff",
+    composerSurface: file.bgSurfaceRaised,
+    controlFill: isDark ? file.bgHover : "#ffffff",
+    controlFillPressed: file.bgActive,
+
+    borderSubtle: file.borderSubtle,
+    borderDefault: file.borderDefault,
+    borderStrong: file.borderStrong,
+    borderFocus: file.borderFocus,
+    cardRing: file.borderDefault,
+    buttonOutline: file.borderStrong,
+    overlayScrim: file.overlay,
+
+    textPrimary: file.textStrong,
+    textDefault: file.textDefault,
+    textMuted: file.textMuted,
+    textSubtle: file.textSubtle,
+    textDisabled: file.textDisabled,
+    textOnAccent: file.textOnAccent,
+
+    accentPrimary: file.accent,
+    accentFill: file.accent,
+    accentPrimaryHover: file.accentHover,
+    accentPrimarySoft: file.accentSoft,
+    accentPrimarySoftStrong: file.accentSoftStrong,
+    buttonBg: file.accent,
+    buttonInk: file.textOnAccent,
+    inverseBg: file.textStrong,
+    inverseInk: file.bgSurfaceRaised,
+
+    toneNeutral: file.toneNeutral,
+    toneAccent: file.toneAccent,
+    toneGood: file.toneGood,
+    toneWarn: file.toneWarn,
+    toneError: file.toneError,
+    toneNeutralSoft: file.toneNeutralSoft,
+    toneAccentSoft: file.toneAccentSoft,
+    toneGoodSoft: file.toneGoodSoft,
+    toneWarnSoft: file.toneWarnSoft,
+    toneErrorSoft: file.toneErrorSoft,
+  } satisfies Partial<ThemeColors>;
+}
+
+// BuildDog Dark: warm brown-black, cream ink and orange. What the file does
+// not name (the marks, the pills, the charts) is Dark's.
+const builddogDarkColors: ThemeColors = {
+  ...darkColors,
+  ...fromDesktopTheme(builddogDarkFile.colors, true),
+  // bgSelected at 93% with textPrimary.
+  thumbFill: "#4b4139",
+  // The file's own subtle and disabled inks are 3.7:1 and 2.5:1 on a selected
+  // row. These are the same hues at 4.5:1 and 3:1.
+  textSubtle: "#ab9d88",
+  textDisabled: "#8c7f6e",
+  textMuted: "#b8ab97",
+  // Dark's violet is 2.6:1 on this theme's selected row.
+  toneMerged: "#9b70ee",
+  markViolet: "#9b70ee",
+};
+
+// BuildDog Light: cream paper, brown ink and red, with white controls.
+const builddogLightColors: ThemeColors = {
+  ...lightColors,
+  ...fromDesktopTheme(builddogLightFile.colors, false),
+  thumbFill: "#ffffff",
+  textSubtle: "#655343",
+  // The accent is 3.7:1 as small words on the page, so as ink it takes the
+  // file's darker accent tone. The fills keep the accent itself.
+  accentPrimary: builddogLightFile.colors.toneAccent,
+  // Darkened along their own hues to clear 4.5:1 on their own washes.
+  toneGood: "#30613a",
+  toneWarn: "#704700",
+  quoteInk: "#704700",
+  // Darkened to clear 3:1 on this theme's selected row.
+  toneMerged: "#7d4bd8",
+  markViolet: "#7d4bd8",
+  markRed: "#c92626",
+  pillSkills: "#a82f6a",
+};
+
+export type ThemeName = "builddog-light" | "builddog-dark" | "light" | "dark";
+
+/**
+ * How a surface is lifted, as React Native `boxShadow` values. In a dark theme
+ * the fill, the hairline and the lit top edge do the lifting; the drop only
+ * grounds the shape. Android draws a drop from version 9 and an inset from
+ * version 10, and an older one shows the fill and the hairline alone.
+ *
+ * A row of a long list never wears one: each shadow is a blur to draw, and a
+ * list redraws them as it scrolls.
+ */
+export interface ThemeDepth {
+  /** `--sem-shadow-control-lift`: a secondary button, a field, a pill, a card. */
+  lift: string;
+  /** `--sem-shadow-control-primary`: the filled primary button and the send. */
+  primary: string;
+  /** `--sem-shadow-control-thumb`: the chosen segment and a switch's knob. */
+  thumb: string;
+  /** `--sem-shadow-popover` with the lift's lit edge: a control that floats over content. */
+  float: string;
+  /** `--sem-shadow-toast`. */
+  toast: string;
+  /** `--sem-shadow-modal`, turned upwards for a sheet that stands on the bottom edge. */
+  sheet: string;
+}
+
+// not-copy: these are shadows, which no person reads.
+const darkDepth: ThemeDepth = {
+  lift: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 5px rgba(0, 0, 0, 0.45)",
+  primary:
+    "inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5)",
+  thumb: "0 1px 2px rgba(0, 0, 0, 0.4)",
+  float: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px -6px rgba(0, 0, 0, 0.6)",
+  toast: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.6)",
+  sheet: "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 -8px 32px -8px rgba(0, 0, 0, 0.6)",
+};
+
+// not-copy: these are shadows, which no person reads.
+const lightDepth: ThemeDepth = {
+  lift: "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 3px rgba(16, 20, 24, 0.16)",
+  primary:
+    "inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(16, 20, 24, 0.18)",
+  thumb: "0 1px 2px rgba(16, 20, 24, 0.1)",
+  float: "0 1px 2px rgba(16, 20, 24, 0.1), 0 8px 20px -6px rgba(16, 20, 24, 0.24)",
+  toast: "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 20px 50px -6px rgba(16, 20, 24, 0.28)",
+  sheet: "0 -8px 32px -8px rgba(16, 20, 24, 0.24)",
+};
+
+/** The two paintings that a BuildDog theme stands on, by the name of their files. */
+export interface ThemePainting {
+  scene: "dusk" | "day";
+  /** A shade over the full painting, top and bottom, so that what is raised on it reads. */
+  shade: readonly [string, string];
+  /** The grounds of a chat row that needs a person, and of one that finished, over the quiet painting. */
+  needsInput: string;
+  finished: string;
+}
 
 export interface Theme {
   name: ThemeName;
   colors: ThemeColors;
+  depth: ThemeDepth;
   /** Drives status-bar style and native appearance. */
   isDark: boolean;
-  /** The card shadow's opacity: the site's 0.18 in Light, none in Dark (the ring lifts the card). */
-  cardShadowOpacity: number;
+  /** Absent in Dark and Light, which stand on their plain ground. */
+  painting?: ThemePainting;
 }
 
 export const themes: Record<ThemeName, Theme> = {
-  light: { name: "light", colors: lightColors, isDark: false, cardShadowOpacity: 0.18 },
-  dark: { name: "dark", colors: darkColors, isDark: true, cardShadowOpacity: 0 },
+  "builddog-light": {
+    name: "builddog-light",
+    colors: builddogLightColors,
+    depth: lightDepth,
+    isDark: false,
+    painting: {
+      scene: "day",
+      shade: ["rgba(249, 241, 223, 0.12)", "rgba(249, 241, 223, 0.3)"],
+      // Mostly opaque: a thin wash went muddy over the sky and the grass.
+      needsInput: "rgba(255, 218, 142, 0.82)",
+      finished: "rgba(196, 226, 187, 0.82)",
+    },
+  },
+  "builddog-dark": {
+    name: "builddog-dark",
+    colors: builddogDarkColors,
+    depth: darkDepth,
+    isDark: true,
+    painting: {
+      scene: "dusk",
+      shade: ["rgba(10, 8, 7, 0.2)", "rgba(10, 8, 7, 0.42)"],
+      needsInput: "rgba(240, 192, 96, 0.16)",
+      finished: "rgba(143, 199, 154, 0.16)",
+    },
+  },
+  light: { name: "light", colors: lightColors, depth: lightDepth, isDark: false },
+  dark: { name: "dark", colors: darkColors, depth: darkDepth, isDark: true },
 };
 
-/**
- * The card's lift, as React Native shadow props. The site's
- * `shadow-[0_18px_40px_-16px_rgba(15,18,24,.18)]` in Light; nothing in Dark,
- * where `cardRing` alone separates the card from the canvas.
- */
-export const cardShadow = { offset: { width: 0, height: 10 }, radius: 20 } as const;
+/** A raised control: the fill one step above its card, the hairline, and the lift. */
+export function raisedControl({ colors, depth }: Theme) {
+  return { backgroundColor: colors.controlFill, borderWidth: 1, borderColor: colors.cardRing, boxShadow: depth.lift } as const;
+}
+
+/** A raised control that floats over what scrolls under it. */
+export function floatingControl(theme: Theme) {
+  return { ...raisedControl(theme), boxShadow: theme.depth.float } as const;
+}
+
+/** A raised card: the brightest paper, the hairline and the lift. */
+export function raisedCard({ colors, depth }: Theme) {
+  return {
+    backgroundColor: colors.bgSurfaceRaised,
+    borderRadius: radius.overlay,
+    borderWidth: 1,
+    borderColor: colors.cardRing,
+    boxShadow: depth.lift,
+  } as const;
+}
 
 // --- The scale exports, named for their `--sem-*` counterparts ----------------
 //
@@ -483,23 +676,20 @@ export const space = {
 } as const;
 
 /**
- * `--sem-radius-*`. At most two per view. The site's values: controls are
- * `rounded-md` (6), cards and sheets `rounded-xl` (12), the hero card
- * `rounded-2xl` (16), and chips are pills.
+ * `--sem-radius-*`. At most two per view. Controls are 8 and cards are 12, as
+ * on the desktop. `shell` is the message bubble, and chips are pills.
  */
 export const radius = {
   chip: 999,
-  control: 6,
+  control: 8,
   overlay: 12,
   shell: 16,
   /**
-   * `--sem-radius-composer`: the message box, New's and the chat's alike
-   *. Rounder than a card, so the one place you
-   * write reads as its own thing.
+   * `--sem-radius-composer`: the message box, New's and the chat's
+   * alike. Rounder than a card, so the one place you write reads as its own
+   * thing.
    */
   composer: 22,
-  /** `--sem-radius-composer-strip`: the context strip tucked under New's box, rounded at the bottom only. */
-  composerStrip: 16,
 } as const;
 
 /**
