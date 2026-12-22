@@ -2330,6 +2330,10 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
   if (usageLimited) return { kind: 'usage_limit', retryable: false, cli }
   const info = record(error).codexErrorInfo
   const code = typeof info === 'string' ? info : info && typeof info === 'object' ? Object.keys(info)[0] : undefined
+  // A Codex that was never signed in reports the service's 401 as a connection
+  // that failed (`{"httpConnectionFailed":{"httpStatusCode":401}}`), and not
+  // as `unauthorized`: it is the sign-in that is missing, not the network.
+  if (code && record(record(info)[code]).httpStatusCode === 401) return { kind: 'auth_expired', retryable: false, cli }
   switch (code) {
     case 'usageLimitExceeded':
       return { kind: 'usage_limit', retryable: false, cli }
