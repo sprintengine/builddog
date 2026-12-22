@@ -10805,6 +10805,8 @@ export const en = {
       // mobile/src/theme/ThemeProvider.tsx
       themeProvider: {
         system: 'System',
+        buildDogLight: 'BuildDog Light',
+        buildDogDark: 'BuildDog Dark',
         light: 'Light',
         dark: 'Dark',
       },

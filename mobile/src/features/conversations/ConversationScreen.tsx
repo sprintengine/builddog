@@ -48,10 +48,12 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import {
-  cardShadow,
   controlSize,
+  floatingControl,
   fontWeight,
   radius,
+  raisedCard,
+  raisedControl,
   space,
   touchSlop,
   typography,
@@ -3273,8 +3275,9 @@ function PendingCard({
     </ScrollView>
   );
 }
-const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     warnInk: { color: colors.toneWarn },
     stage: { flex: 1 },
     // The back button and the title, over the transcript's top.
@@ -3439,14 +3442,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       height: JUMP_HEIGHT,
       paddingHorizontal: space.lg,
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.composerSurface,
-      shadowColor: colors.cardShadowColor,
-      shadowOpacity: cardShadowOpacity,
-      shadowRadius: cardShadow.radius,
-      shadowOffset: cardShadow.offset,
-      elevation: 3,
+      ...floatingControl(theme),
     },
     jumpPressed: { backgroundColor: colors.bgActive },
     jumpText: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textPrimary },
@@ -3461,11 +3457,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       borderStyle: "dashed",
       borderColor: colors.buttonOutline,
       backgroundColor: colors.agentSurface,
-      shadowColor: colors.cardShadowColor,
-      shadowOpacity: 0.25,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 4,
+      boxShadow: depth.float,
     },
     queuedText: { ...typography.body, fontSize: 14.5, color: colors.textMuted },
     queuedMeta: { flexShrink: 1 },
@@ -3596,6 +3588,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       paddingBottom: space.lg,
     },
   });
+};
 
 /** "· 4m 12s" beside the working line, ticking on its own. */
 function WorkingElapsed({ since, style }: { since: number; style: object }) {

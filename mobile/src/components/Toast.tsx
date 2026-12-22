@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseIcon, iconSize, StatusShape, type StatusShapeTone } from "./glyphs";
 import { motionDurations, useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { cardShadow, radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
+import { radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 
 export type ToastTone = "neutral" | "success" | "warn" | "error";
@@ -175,7 +175,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPressOut={() => startClock(message)}
             style={styles.toast}
           >
-            <View pointerEvents="none" style={styles.edge} />
             <View style={styles.shape}>
               <StatusShape size={iconSize.sm} tone={SHAPE_TONE[message.tone ?? "neutral"]} />
             </View>
@@ -233,8 +232,8 @@ const createStyles = (theme: Theme) => {
     // The studio's glass card. It floats over content, so like the popover it
     // keeps a shadow in both themes — the ring alone cannot lift it off a list.
     // The top edge is lit, the desktop's inset highlight: a card held up to
-    // the light rather than a box drawn on the page. It sits inside the ring
-    // (see `edge`), so the card keeps its outline along the top on a light list.
+    // the light rather than a box drawn on the page. It is an inset shadow, so
+    // it sits inside the ring and the card keeps its outline on a light list.
     toast: {
       flexDirection: "row",
       alignItems: "flex-start",
@@ -245,19 +244,7 @@ const createStyles = (theme: Theme) => {
       backgroundColor: colors.bgSurfaceRaised,
       paddingHorizontal: space.lg,
       paddingVertical: space.lg,
-      shadowColor: colors.cardShadowColor,
-      shadowOpacity: theme.isDark ? 0.5 : 0.2,
-      shadowOffset: cardShadow.offset,
-      shadowRadius: cardShadow.radius,
-      elevation: 8,
-    },
-    edge: {
-      position: "absolute",
-      top: 0,
-      left: radius.overlay,
-      right: radius.overlay,
-      height: StyleSheet.hairlineWidth * 2,
-      backgroundColor: colors.toastEdge,
+      boxShadow: theme.depth.toast,
     },
     // Centres the 16pt shape on the title's 21pt first line.
     shape: {

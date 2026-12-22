@@ -833,7 +833,7 @@ function HighlightSwatches({
   onPick: (color: ConversationHighlightColor | null) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { name } = useTheme();
+  const { isDark } = useTheme();
   const words = appCopy.phone.conversations.conversationsScreen;
   return (
     <View style={styles.swatches}>
@@ -851,7 +851,7 @@ function HighlightSwatches({
             <View
               style={[
                 styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[name][color] } : styles.swatchNone,
+                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
               ]}
             />
           </Pressable>

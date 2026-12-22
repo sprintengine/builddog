@@ -8,8 +8,8 @@ const test = require("node:test");
 // desktop sends and never decided here. This pins the kind and colour readers
 // (an unknown kind still draws, as a desktop; an unknown colour is the
 // neutral, never a guessed hue), the drawings against the desktop's
-// design-system/glyphs, and every ink against its contrast floor in both
-// themes.
+// design-system/glyphs, and every ink against its contrast floor in every
+// theme.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
 const {
@@ -105,6 +105,10 @@ test("the palette is the desktop's mark hues in each theme, and the neutral is m
     light: { blue: "#2b6cd4", teal: "#0f766e", cyan: "#0e7490", orange: "#c2410c", yellow: "#9a6000", violet: "#8957e5", red: "#d92d2d" },
     dark: { blue: "#5ea0f2", teal: "#2dd4bf", cyan: "#22d3ee", orange: "#fb923c", yellow: "#fcc030", violet: "#8957e5", red: "#fc787c" },
   };
+  // On BuildDog Light's warm paper two hues are a step deeper, for the 3:1 floor.
+  expected["builddog-light"] = { ...expected.light, violet: "#7d4bd8", red: "#c92626" };
+  // On BuildDog Dark's warm ground the violet is a step lighter, for the same floor.
+  expected["builddog-dark"] = { ...expected.dark, violet: "#9b70ee" };
   for (const [name, theme] of Object.entries(themes)) {
     for (const colour of MACHINE_COLOURS) {
       const ink = machineMarkInk(theme.colors, colour);
@@ -115,7 +119,7 @@ test("the palette is the desktop's mark hues in each theme, and the neutral is m
   }
 });
 
-test("every machine colour clears the 3:1 glyph floor on every surface, in both themes", () => {
+test("every machine colour clears the 3:1 glyph floor on every surface, in every theme", () => {
   const failures = [];
   for (const [name, theme] of Object.entries(themes)) {
     for (const colour of MACHINE_COLOURS) {
@@ -137,7 +141,7 @@ test("the pull request tones clear the glyph floor, and the send's arrow clears 
         if (ratio < nonTextContrastFloor) failures.push(`${name} ${state} (${tone}) on ${surface} = ${ratio.toFixed(2)}:1`);
       }
     }
-    const send = contrast(theme.colors.textOnAccent, theme.colors.accentPrimary);
+    const send = contrast(theme.colors.textOnAccent, theme.colors.accentFill);
     if (send < 4.5) failures.push(`${name} send arrow on the accent = ${send.toFixed(2)}:1`);
     const off = contrast(theme.colors.textSubtle, theme.colors.bgSelected);
     if (off < nonTextContrastFloor) failures.push(`${name} send arrow, off = ${off.toFixed(2)}:1`);

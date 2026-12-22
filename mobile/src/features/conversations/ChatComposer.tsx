@@ -459,7 +459,6 @@ const createStyles = ({ colors }: Theme) =>
       borderWidth: 1,
       borderColor: colors.borderDefault,
       backgroundColor: colors.composerSurface,
-      experimental_backgroundImage: `linear-gradient(${colors.composerSurface}, ${colors.composerSurfaceEnd})`,
       paddingTop: space.lg,
       paddingBottom: space.sm,
       gap: space.sm,

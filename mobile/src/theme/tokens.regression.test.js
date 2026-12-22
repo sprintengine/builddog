@@ -15,6 +15,9 @@ const {
   fontWeight,
   typography,
   themes,
+  raisedControl,
+  floatingControl,
+  raisedCard,
 } = require(path.join(buildRoot, "src/theme/tokens.js"));
 
 // A rename moved every scale export onto its `--sem-*` counterpart and codemodded
@@ -42,7 +45,7 @@ test("radius carries the system's four semantic names, at the site's values, and
   // rounded-full chips, rounded-md controls, rounded-xl cards/sheets, rounded-2xl hero;
   // then the message box and the context strip under it, the desktop's
   // `--sem-radius-composer` and `--sem-radius-composer-strip`.
-  assert.deepEqual(radius, { chip: 999, control: 6, overlay: 12, shell: 16, composer: 22, composerStrip: 16 });
+  assert.deepEqual(radius, { chip: 999, control: 8, overlay: 12, shell: 16, composer: 22, composerStrip: 16 });
 });
 
 // The pointer scale's control heights are mouse targets. Every touch control must
@@ -73,11 +76,13 @@ test("the font weights stay within the system's three", () => {
   assert.equal(Object.keys(fontWeight).length, 3);
 });
 
-test("both themes define every colour token, including the design-system ones", () => {
+test("all four themes define every colour token, including the design-system ones", () => {
+  assert.deepEqual(Object.keys(themes).sort(), ["builddog-dark", "builddog-light", "dark", "light"]);
+  const names = Object.keys(themes.dark.colors).sort();
   for (const [name, theme] of Object.entries(themes)) {
-    for (const token of ["bgSelectedResting", "accentPrimarySoftStrong", "textPrimary", "buttonBg", "buttonInk", "cardRing", "iconChipBg", "iconChipBorder", "iconChipInk"]) {
-      assert.ok(theme.colors[token], `${name} is missing ${token}`);
-    }
+    assert.equal(theme.name, name);
+    assert.deepEqual(Object.keys(theme.colors).sort(), names, `${name} names the same tokens as Dark`);
+    for (const token of names) assert.ok(theme.colors[token], `${name} is missing ${token}`);
   }
 });
 
@@ -101,23 +106,59 @@ test("a control drawn under the hit-target floor pads out to it, and only where 
   assert.deepEqual(touchSlop(hitTargetMin, 120), { top: 0, bottom: 0, left: 0, right: 0 });
 });
 
-// Option D of the desktop's conversation colours:
-// the conversation, and New, sit on the theme's raised paper; the bubble and a
-// command's output on the hover rung; the composer one step above the paper,
-// white in Light and the hover rung in Dark, washing 55% toward the paper.
-test("the conversation sits on the raised paper and the composer one step above it", () => {
-  const hex = (value) => [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
-  for (const [name, theme] of Object.entries(themes)) {
-    const { colors } = theme;
-    assert.equal(colors.agentSurface, colors.bgSurfaceRaised, `${name}: the ground is the raised paper`);
-    assert.equal(colors.agentInset, colors.bgHover, `${name}: the bubble is the hover rung`);
-    assert.equal(colors.composerSurface, theme.isDark ? colors.bgHover : "#ffffff", `${name}: the composer's ground`);
-    const top = hex(colors.composerSurface);
-    const ground = hex(colors.agentSurface);
-    const end = hex(colors.composerSurfaceEnd);
-    top.forEach((channel, index) => {
-      const mixed = channel * 0.55 + ground[index] * 0.45;
-      assert.ok(Math.abs(end[index] - mixed) <= 1, `${name}: the wash settles 55% toward the conversation`);
-    });
+// The conversation, and New, sit on the app's own ground, as on the desktop;
+// the composer on the raised paper; the bubble and a command's output on the
+// raised control's fill.
+test("the conversation sits on the app's ground, with the composer and the bubble above it", () => {
+  for (const [name, { colors }] of Object.entries(themes)) {
+    assert.equal(colors.agentSurface, colors.bgApp, `${name}: the ground`);
+    assert.equal(colors.composerSurface, colors.bgSurfaceRaised, `${name}: the composer`);
+    assert.equal(colors.agentInset, colors.controlFill, `${name}: the bubble`);
+    assert.notEqual(colors.controlFill, colors.agentSurface, `${name}: a control stands off the ground`);
   }
+});
+
+test("the raised helpers give a control a fill, a hairline and the theme's lift", () => {
+  for (const [name, theme] of Object.entries(themes)) {
+    for (const [helper, shadow] of [[raisedControl, "lift"], [floatingControl, "float"], [raisedCard, "lift"]]) {
+      const style = helper(theme);
+      assert.equal(style.borderWidth, 1, name);
+      assert.equal(style.borderColor, theme.colors.cardRing, name);
+      assert.equal(style.boxShadow, theme.depth[shadow], name);
+    }
+    // The lit top edge does the lifting in a dark theme, where a black shadow is lost.
+    assert.match(theme.depth.lift, /^inset 0 1px 0 rgba\(255, 255, 255/u, name);
+  }
+});
+
+test("only the BuildDog themes carry paintings", () => {
+  for (const [name, theme] of Object.entries(themes)) {
+    assert.equal(Boolean(theme.painting), name.startsWith("builddog-"), name);
+  }
+});
+
+const channel = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+function luminance(hex) {
+  assert.match(hex, /^#[0-9a-f]{6}$/iu);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("words clear 4.5:1 on every ground they are set on, in all four themes", () => {
+  const failures = [];
+  for (const [name, { colors }] of Object.entries(themes)) {
+    const pairs = [["buttonInk", "buttonBg"], ["textOnAccent", "accentFill"], ["inverseInk", "inverseBg"]];
+    for (const ink of ["textPrimary", "textDefault", "textMuted", "textSubtle"]) {
+      for (const ground of ["bgApp", "bgSurface", "bgSurfaceRaised", "bgHover", "controlFill"]) pairs.push([ink, ground]);
+    }
+    for (const [ink, ground] of pairs) {
+      const ratio = contrast(colors[ink], colors[ground]);
+      if (ratio < 4.5) failures.push(`${name} ${ink} on ${ground} = ${ratio.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(failures, []);
 });

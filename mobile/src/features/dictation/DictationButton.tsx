@@ -160,8 +160,8 @@ const createStyles = ({ colors }: Theme) =>
       flexShrink: 0,
     },
     live: {
-      backgroundColor: colors.accentPrimary,
-      borderColor: colors.accentPrimary,
+      backgroundColor: colors.accentFill,
+      borderColor: colors.accentFill,
     },
     wide: {
       paddingHorizontal: space.sm,

@@ -1,6 +1,5 @@
 /* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -10,9 +9,7 @@ const test = require("node:test");
 // dropping the idea/archived/merged glyphs below the floor.
 //
 // The tone map and surface list come from the built lifecycleTone module (the
-// same one LifecycleGlyph renders from). The colours are parsed out of
-// src/theme/tokens.ts, which cannot be required here because it imports
-// react-native.
+// same one LifecycleGlyph renders from), and the colours from the built tokens.
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build/mobile");
@@ -23,16 +20,8 @@ const {
   nonTextContrastFloor,
 } = require(path.join(buildRoot, "src/components/glyphs/lifecycleTone.js"));
 
-function themeTokens(constName) {
-  const src = fs.readFileSync(path.join(repoRoot, "src/theme/tokens.ts"), "utf8");
-  const match = new RegExp(`const ${constName}: ThemeColors = \\{([\\s\\S]*?)\\n\\};`).exec(src);
-  assert.ok(match, `could not find ${constName} in src/theme/tokens.ts`);
-  const out = {};
-  for (const m of match[1].matchAll(/^ {2}(\w+):\s*"([^"]+)"/gm)) out[m[1]] = m[2];
-  return out;
-}
-
-const THEMES = { dark: themeTokens("darkColors"), light: themeTokens("lightColors") };
+const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
+const THEMES = Object.fromEntries(Object.entries(themes).map(([name, theme]) => [name, theme.colors]));
 
 const channel = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
@@ -47,7 +36,7 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("both themes define every token the lifecycle glyphs ink from", () => {
+test("every theme define every token the lifecycle glyphs ink from", () => {
   for (const [themeName, colors] of Object.entries(THEMES)) {
     for (const state of lifecycleStates) {
       const tone = LIFECYCLE_TONE[state];
@@ -59,7 +48,7 @@ test("both themes define every token the lifecycle glyphs ink from", () => {
   }
 });
 
-test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in both themes", () => {
+test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in every theme", () => {
   const failures = [];
 
   for (const [themeName, colors] of Object.entries(THEMES)) {
