@@ -128,7 +128,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { useChatEditorShown } from './agentChat/chatEditorShown'
-import { SubagentStopProvider } from './agentChat/subagentStatus'
+import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
@@ -151,7 +151,7 @@ import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { ChatSignIn } from './agentChat/ChatSignIn'
-import { SignInOffer, subagentSignInPlaces, TranscriptSubagentsProvider } from './agentChat/SubagentSignIn'
+import { SignInOffer, subagentSignInPlaces, ChatSubagentsProvider } from './agentChat/SubagentSignIn'
 import { useChatSignIn } from './agentChat/useChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
@@ -5509,7 +5509,7 @@ function ConversationChatBodyAt({
     permissions: panelPermissions,
     permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
-  return (
+  const view = (
     // Everything in the view reads the chat through the transport it holds:
     // read only while a last-known conversation is drawn.
     <ConversationTransportProvider value={transport}>
@@ -5521,7 +5521,7 @@ function ConversationChatBodyAt({
         workspaceRoot={workspaceRoot ?? ''}
         providerId={agent.conversation.providerId}
       >
-        <TranscriptSubagentsProvider types={projection.agentTypes} chat={turnSubagents}>
+        <SubagentTypesProvider value={projection.agentTypes}>
           <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
             {/* A sub-agent whose CLI never started has no failed turn to carry its sign-in. */}
             {signedOutSubagent && !latestTurnFailed && (hydrated || sessionId === null) ? (
@@ -6517,11 +6517,12 @@ function ConversationChatBodyAt({
               />
             ) : null}
           </ChatShell>
-        </TranscriptSubagentsProvider>
+        </SubagentTypesProvider>
         {skillReader.reader}
       </ConversationLinkProvider>
     </ConversationTransportProvider>
   )
+  return <ChatSubagentsProvider value={turnSubagents}>{view}</ChatSubagentsProvider>
 }
 
 // The chat panel is header-less by design: the tab already names the agent, and

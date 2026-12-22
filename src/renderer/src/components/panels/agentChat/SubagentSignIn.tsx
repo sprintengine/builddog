@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ComponentProps, type JSX, type ReactNode } from 'react'
+import { createContext, useContext, useState, type JSX } from 'react'
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { copy } from '../../../../../shared/copy'
@@ -10,7 +10,6 @@ import type { StudioSubagent } from './chatSubagents'
 import type { TranscriptEntry } from './conversationProjection'
 import { SignInWords } from './signInWords'
 import { harnessName } from './subagentIcon'
-import { SubagentTypesProvider } from './subagentStatus'
 import { subagentTasked } from './subagentStartRow'
 import { useChatSignIn, type ChatSignInWays } from './useChatSignIn'
 
@@ -32,22 +31,9 @@ type ChatSubagents = {
 
 const ChatSubagentsContext = createContext<ChatSubagents | null>(null)
 
-/** What the transcript's rows read of the sub-agents: the CLI's own by their types, and Studio's with where they run. */
-export function TranscriptSubagentsProvider({
-  types,
-  chat,
-  children,
-}: {
-  types: ComponentProps<typeof SubagentTypesProvider>['value']
-  chat: ChatSubagents
-  children: ReactNode
-}): JSX.Element {
-  return (
-    <SubagentTypesProvider value={types}>
-      <ChatSubagentsContext.Provider value={chat}>{children}</ChatSubagentsContext.Provider>
-    </SubagentTypesProvider>
-  )
-}
+// The bare context rather than a component around it: the chat's body draws it
+// on every key press, and a context whose value stays the same costs no render.
+export const ChatSubagentsProvider = ChatSubagentsContext.Provider
 
 /** Where the chat shows each sign-in that its sub-agents wait for (`placeSubagentSignIns`). */
 export function subagentSignInPlaces(

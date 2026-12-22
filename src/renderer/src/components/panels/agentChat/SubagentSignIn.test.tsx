@@ -16,7 +16,7 @@ vi.mock('./useChatSignIn', () => ({
 import type { StudioSubagent } from './chatSubagents'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { AgentNoticeRows } from './agentNoticeRow'
-import { subagentSignInPlaces, TranscriptSubagentsProvider } from './SubagentSignIn'
+import { subagentSignInPlaces, ChatSubagentsProvider } from './SubagentSignIn'
 import { SubagentEndNotice } from './SubagentChatHost'
 import { AssistantTurnBlock, type TimelineChrome } from './timelineRows'
 
@@ -65,9 +65,8 @@ const failed = (id: string, ...names: string[]): Extract<TranscriptEntry, { kind
 const chat = (subagents: StudioSubagent[], entries: (TranscriptToolEntry | ReturnType<typeof failed>)[]) => {
   asked.of = []
   return renderToStaticMarkup(
-    <TranscriptSubagentsProvider
-      types={undefined as never}
-      chat={{
+    <ChatSubagentsProvider
+      value={{
         signInPlaces: subagentSignInPlaces(entries, subagents),
         workspaceId: 'ws',
         chatId: 'ws',
@@ -85,7 +84,7 @@ const chat = (subagents: StudioSubagent[], entries: (TranscriptToolEntry | Retur
           )}
         </section>
       ))}
-    </TranscriptSubagentsProvider>,
+    </ChatSubagentsProvider>,
   )
 }
 /** The entries that a button is drawn in. */
