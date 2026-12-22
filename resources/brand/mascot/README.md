@@ -1,28 +1,21 @@
-# Build Dog mascot
+# Dog
 
-The pixel mascot uses the swept-back ear and short muzzle of the
-[BuildDog mark](https://builddog.dev/brand/lockup-mono-on-light.svg). It was
-drawn on a 20 × 20 pixel grid.
+Dog is the BuildDog mark (`resources/brand/kit/hound-color.svg`) taken apart:
+two ears, a head, a jaw, a nose and a pair of eyes. He has no other drawing.
+What he is doing shows in how the blocks move.
 
-## What is here
+`dog.json` holds the drawing and every move, and the desktop and the phone both
+read it, so he looks and moves the same on each:
 
-- `sprites.png` holds every animation as 20 × 20 cells, one row for each clip.
-  In `sprites.json`, each clip has a zero-based row, one duration in
-  milliseconds for each frame, and a flag that says whether it loops. Read the
-  columns from zero, and stop after the last duration in that row.
-- A 20 × 20 still PNG stands in for each clip that the app plays, for when the
-  person asks for less motion: `waiting-for-input`, `working`, `studying`,
-  `typing`, `searching`, `sleep` and `pet-reaction`. A looping clip's still is
-  its first frame, and a one-shot clip's still is the frame that shows the
-  reaction most clearly.
-- `portrait.png` (20 px) and `portrait-16.png` (16 px) open the dog's chat.
-  Both are the sitting dog of `waiting-for-input`, so the button and the dog in
-  the chat are the same character: `portrait.png` is that still as it is, and
-  `portrait-16.png` is its middle 16 × 16, which holds the whole dog. Redraw
-  them from that still if it changes. The phone's icon generator also reads
-  `portrait.png`.
+- `blocks` and `eyes` are SVG paths in the box that `viewBox` names. The open
+  eyes are filled, and the others are lines `eyeLineWidth` wide.
+- `pivots` is the point that each part turns and stretches about.
+- `clips` has one entry for each thing he does. In `moves`, a part has a list
+  of poses. `at` is how far through the clip the pose is, from 0 to 1, `x` and
+  `y` are in the drawing's own units, `rotate` is in degrees, and anything left
+  out is at rest. `restMs` is how long he holds still before a clip that loops
+  plays again, so that a quiet chat is not always animating.
 
-The desktop reads the sheet and the stills in
-`src/renderer/src/components/dog/dogSprites.ts`. Scale them with
-nearest-neighbour sampling, and keep the display bounds steady when the clip
-changes.
+The desktop draws him in `src/renderer/src/components/dog/DogFigure.tsx` and the
+phone in `mobile/src/features/dog/DogFigure.tsx`. When the person asks for less
+motion, he holds each clip's first pose.
