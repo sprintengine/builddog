@@ -322,6 +322,7 @@ document.querySelectorAll('.mb-track').forEach((track) => {
       clone.querySelector('.mb-rail-new').classList.add('on')
       openTool()
     } else {
+      sceneEl.querySelectorAll('.tl').forEach((l) => { l.hidden = false })
       sceneEl.querySelectorAll('.t-type').forEach((t) => { t.textContent = t.dataset.text; t.classList.add('done') })
       sceneEl.querySelectorAll('.until-4').forEach((u) => { u.hidden = true })
     }

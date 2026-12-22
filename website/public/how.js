@@ -57,7 +57,7 @@ function tick(dt) {
   pack.forEach((d, i) => { d.go(dt, d.home2[0] + Math.sin(now * 0.22 + i * 2) * 0.7, d.home2[1], 0.8, i === 2 ? Math.PI : 0); d.gait(dt, now); d.root.updateMatrixWorld(); d.look(V(d.root.position.x + Math.sin(now * 0.5 + i) * 4, 1.5, 6), dt, 0.8) })
   const p = V(0, 0, 0); for (const l of LAB) { const on = l.on(stepN) && l.g.visible && (still || age > 0.4 || stepN < 3); l.el.classList.toggle('on', on); if (on) { p.set(0, l.y() * l.g.scale.y, 0).applyMatrix4(l.g.matrixWorld); p.y = l.g.position.y + l.y(); p.project(cam); const w = l.w ||= l.el.offsetWidth; l.el.style.transform = `translate(${clamp((p.x + 1) / 2 * P.W - w / 2, 6, P.W - w - 6).toFixed(1)}px,${((1 - p.y) / 2 * P.H - 30).toFixed(1)}px)` } }
 }
-layout(); addEventListener('resize', layout); P.start()
+layout(); addEventListener('resize', () => { layout(); drawn = -1 }); P.start()
 let last = performance.now(), seen = true, drawn = -1; new IntersectionObserver((e) => { seen = e[0].isIntersecting }).observe(host)
 const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!seen || !P.ready || document.hidden) return; if (still) { if (drawn !== stepN) { drawn = stepN; for (let i = 0; i < 3; i++) tick(0.001); P.paint(1) } return } tick(dt); P.paint(now) }
 requestAnimationFrame(loop)
