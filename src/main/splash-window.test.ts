@@ -25,8 +25,8 @@ test('a stable build loads the splash exactly as before, with no query', () => {
 // The document half of the contract. splash.html has no module graph to test
 // through, so this reads it. The channel must be applied by a script that runs
 // before <body> is parsed, so that the first paint is already the right plate.
-// Each plate is the website's own ground, and each hound is a CSS background
-// that only its own channel selects, so a launch never fetches the other.
+// Each painting is a CSS background that only its own channel selects, so a
+// launch never fetches the other.
 test('splash.html picks its plate before the first paint', () => {
   const html = readFileSync(join(process.cwd(), 'src/renderer/splash.html'), 'utf8')
   const bodyAt = html.lastIndexOf('<body>')
@@ -41,34 +41,29 @@ test('splash.html picks its plate before the first paint', () => {
   const scriptTags = html.toLowerCase().split('<script').slice(1)
   assert.equal(scriptTags.length, 2)
   for (const tag of scriptTags) assert.ok(tag.startsWith(' src="./splash-'), 'each script is a file of its own')
-  assert.match(html, /--hero: radial-gradient\(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219\)/)
+  assert.match(html, /\n {6}body\s*\{[^}]*url\('\.\/src\/assets\/paintings\/splash\.webp'\)/)
   assert.match(
     html,
-    /--paper: repeating-linear-gradient\(45deg, rgba\(25, 13, 8, 0\.04\) 0 1px, transparent 1px 12px\) #f5eddc/,
-  )
-  assert.match(html, /:root\[data-channel='nightly'\] body\s*\{[^}]*background: var\(--paper\)/)
-  assert.match(html, /url\('\.\.\/\.\.\/resources\/brand\/hound-pressed-on-orange\.svg'\)/)
-  // The nightly plate is the nightly icon: the same black hound pressed into the cream.
-  assert.match(
-    html,
-    /:root\[data-channel='nightly'\] \.mark\s*\{[^}]*url\('\.\.\/\.\.\/resources\/brand\/hound-pressed-on-cream\.svg'\)/,
+    /:root\[data-channel='nightly'\] body\s*\{[^}]*url\('\.\/src\/assets\/paintings\/splash-nightly\.webp'\)/,
   )
   assert.doesNotMatch(html, /<img /)
 })
 
-// The plate's grounds are copied from the website rather than imported, so
-// this keeps the copy honest: if the website's hero or its cream changes,
-// this fails until the plate follows.
-test("the plate's grounds are the website's", () => {
-  const site = (file: string) => readFileSync(join(process.cwd(), 'website/public', file), 'utf8')
-  assert.ok(site('index.html').includes('radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219)'))
-  assert.ok(
-    site('arch.css').includes('repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px)'),
-  )
-  assert.match(site('index.html'), /--paper: #f5eddc;/)
+// The mark is written into the page, so that each block can move on its own.
+// This keeps the copy honest: if Dog's blocks change, this fails until the
+// plate follows.
+test("the plate's mark is built from Dog's own blocks", () => {
+  const html = readFileSync(join(process.cwd(), 'src/renderer/splash.html'), 'utf8')
+  const dog = JSON.parse(readFileSync(join(process.cwd(), 'resources/brand/mascot/dog.json'), 'utf8')) as {
+    blocks: Record<string, string>
+    eyes: { open: { path: string } }
+  }
+  for (const path of [...Object.values(dog.blocks), dog.eyes.open.path]) assert.ok(html.includes(`d="${path}"`))
 })
 
 test("the window paints the plate's ground from its first frame", () => {
-  assert.equal(splashBackgroundColor('stable'), '#f84924')
-  assert.equal(splashBackgroundColor('nightly'), '#f5eddc')
+  const html = readFileSync(join(process.cwd(), 'src/renderer/splash.html'), 'utf8')
+  for (const channel of ['stable', 'nightly'] as const) {
+    assert.ok(html.includes(`--ground: ${splashBackgroundColor(channel)};`), channel)
+  }
 })

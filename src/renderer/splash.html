@@ -14,36 +14,26 @@
       It does NOT itemise what boot discovery found — variant B's ledger was
       rejected — so the status line is the only read-out.
 
-      The plate wears the website's brand (owner ruling 2026-12-08), and it is
-      the same in the light and the dark system theme, so index.html's theme
-      pre-paint is deliberately NOT ported here. A stable build opens on the
-      orange gradient of the homepage's hero, with the brand kit's black hound
-      in the middle. A nightly build opens on the website's cream with its
-      faint diagonal lines and the kit's black hound, as the nightly app icon
-      is, with a "Nightly" word under the wordmark. The wordmark is the
-      brand's own BUILDDOG, from the kit's outlines. Both grounds are CSS gradients, so they paint
-      with the first frame and stay crisp at any pixel density. Main says which
-      build this is in the URL (`?channel=nightly`, splash-window.ts
-      splashQuery), and the script below reads it before <body> is parsed, so
-      the first paint is already the right plate. Stable loads with no query
-      and none of the nightly rules match it.
+      The plate wears the brand, and it is the same in the light and the dark
+      system theme, so index.html's theme pre-paint is deliberately NOT ported
+      here. A painting fills the window and the mark is built on it: the head,
+      the jaw and the nose click into place one after the other, over the
+      wordmark. A stable build opens on a sunset with the mark in ink. A
+      nightly opens on a night sky with the mark in cream, and a "Nightly" word
+      under the wordmark. Main says which build this is in the URL
+      (`?channel=nightly`, splash-window.ts splashQuery), and the script below
+      reads it before <body> is parsed, so the first paint is already the right
+      plate. Stable loads with no query and none of the nightly rules match it.
     -->
     <script src="./splash-channel.js"></script>
     <style>
       :root {
-        /* The website's colours, copied from website/public rather than
-           imported (see above). The hero's ground is `.top` in index.html.
-           The cream with its lines is `.arch` in arch.css and `.mb-track` in
-           mb-scene.css. The inks are index.html's --ink and the softer ink of
-           the hero's paragraph. splash-window.ts paints the window's first
-           frame in the hero's middle stop or in the cream, so that nothing
-           shows between the frame that the OS paints and this document's. */
-        --hero: radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219);
-        /* The cream's diagonal lines, drawn in white over the orange. */
-        --hero-lines: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px);
-        --paper: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) #f5eddc;
+        /* The brand's inks. `--ground` is the painting's own average colour:
+           splash-window.ts paints the window's first frame in it, so that the
+           painting arrives over its own tone. */
+        --ground: #e89b5f;
         --ink: #190d08;
-        --ink-soft: rgba(25, 13, 8, 0.82);
+        --eye: #ffd9a0;
         --ink-line: rgba(25, 13, 8, 0.18);
         /* Inter is a Google Fonts import in index.css, which this document
            deliberately does not load — so in practice the splash sets in the
@@ -55,6 +45,13 @@
         --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         --space-sm: 8px; /* --sem-space-sm */
         --space-xl: 16px; /* --sem-space-xl */
+      }
+
+      :root[data-channel='nightly'] {
+        --ground: #224268;
+        --ink: #f9f1df;
+        --eye: #224268;
+        --ink-line: rgba(249, 241, 223, 0.22);
       }
 
       * {
@@ -69,10 +66,8 @@
       }
 
       body {
-        /* The ground fills the whole window, so the rounded corners of a
-           frameless window clip the gradient itself and show no seam. */
-        background: var(--hero-lines), var(--hero);
-        color: var(--ink-soft);
+        background: var(--ground) url('./src/assets/paintings/splash.webp') center / cover no-repeat;
+        color: var(--ink);
         font-family: var(--ui);
         font-size: 13px;
         line-height: 1.5;
@@ -85,7 +80,7 @@
       }
 
       :root[data-channel='nightly'] body {
-        background: var(--paper);
+        background-image: url('./src/assets/paintings/splash-nightly.webp');
       }
 
       .body {
@@ -98,40 +93,63 @@
         text-align: center;
       }
 
-      /* The hound, drawn from the brand's own vectors, so it stays crisp at
-         any pixel density. Both builds show the kit's black hound pressed into
-         the ground: the stable into the orange, as the website's closing
-         section does, and the nightly into the cream, as its app icon does.
-         Faint lines run along the floor of the cut, a little to one side of
-         the ground's, because the floor is lower. They are fixed to the
-         window, as the ground's own lines are, so the shift is always the same. */
+      /* The mark, written into the page from the same blocks as Dog's
+         (resources/brand/mascot/dog.json, which splash-window.test.ts holds
+         this copy to), so that each block can move and nothing is fetched. */
       .mark {
-        position: relative;
-        width: 88px;
-        aspect-ratio: 1700 / 1098;
+        width: 112px;
         margin-bottom: var(--space-xl);
-        background: url('../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
+        overflow: visible;
+        fill: var(--ink);
       }
 
-      :root[data-channel='nightly'] .mark {
-        background-image: url('../../resources/brand/hound-pressed-on-cream.svg');
+      .mark .eyes {
+        fill: var(--eye);
       }
 
-      .mark::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: var(--hero-lines) 5px 0 fixed;
-        -webkit-mask: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
-        mask: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+      .mark g {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: click 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+      }
+
+      .mark .head {
+        --from: translate(-420px, -260px) rotate(-24deg);
+        animation-delay: 80ms;
+      }
+
+      .mark .jaw {
+        --from: translate(300px, 460px) rotate(30deg);
+        animation-delay: 340ms;
+      }
+
+      .mark .nose {
+        --from: translate(560px, -200px) rotate(40deg);
+        animation-delay: 600ms;
+      }
+
+      @keyframes click {
+        from {
+          opacity: 0;
+          transform: var(--from);
+        }
+        45% {
+          opacity: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .mark g {
+          animation: none;
+        }
       }
 
       /* The brand's wordmark: the kit's outlines of BUILDDOG, heavy and
          leaning forward 12 degrees, the same as the website's. It is drawn
          as a mask over the ink, so it is the same ink as the status line and
-         the progress line on both grounds. Like the hounds, the build inlines
-         it, so it loads nothing. The width keeps it a caption under the
-         hound rather than a rival to it. */
+         the progress line on both grounds. The build inlines it,
+         so it loads nothing. The width keeps it a caption under the mark
+         rather than a rival to it. */
       .wordmark {
         width: 128px;
         aspect-ratio: 5718.72 / 728;
@@ -141,7 +159,7 @@
       }
 
       /* The wordmark and, on a nightly, the channel word under it, both
-         centred under the hound. */
+         centred under the mark. */
       .lockup {
         display: flex;
         flex-direction: column;
@@ -178,7 +196,7 @@
       /* One hairline, pinned to the very bottom edge of the window. It advances
          on leg COMPLETION, so it is a count of finished work rather than an
          invented estimate. It is drawn in the ink, because the app's green
-         accent all but disappears on the orange. */
+         accent all but disappears on the painting. */
       .rail {
         position: absolute;
         left: 0;
@@ -198,7 +216,29 @@
   </head>
   <body>
     <div class="body">
-      <div class="mark" aria-hidden="true"></div>
+      <svg class="mark" viewBox="195 -20 1294 1134" aria-hidden="true">
+        <g class="head">
+          <path d="M341 302L413 62Q443 -4 491 56L659 284L659 420L341 420Z" />
+          <path d="M725 284L791 50Q821 -16 869 44L1043 284L1043 420L725 420Z" />
+          <path
+            d="M215 464Q215 320 341 302L1043 284Q1175 290 1175 428L1175 566L1151 566Q1097 572 1091 644L929 644Q785 644 785 788L785 1064L371 1064Q215 1064 215 908Z"
+          />
+          <path
+            class="eyes"
+            d="M689 410 L713 410 Q761 410 761 458 L761 548 Q761 596 713 596 L689 596 Q641 596 641 548 L641 458 Q641 410 689 410 Z M989 410 L1001 410 Q1049 410 1049 458 L1049 512 Q1049 560 1001 560 L989 560 Q941 560 941 512 L941 458 Q941 410 989 410 Z"
+          />
+        </g>
+        <g class="jaw">
+          <path
+            d="M839 800 Q839 698 941 698 L1103 698 Q1121 812 1223 812 L1451 812 L1451 968 Q1451 1094 1325 1094 L965 1094 Q839 1094 839 968 Z"
+          />
+        </g>
+        <g class="nose">
+          <path
+            d="M1223 572 L1397 572 Q1469 572 1469 644 L1469 686 Q1469 758 1397 758 L1223 758 Q1151 758 1151 686 L1151 644 Q1151 572 1223 572 Z"
+          />
+        </g>
+      </svg>
       <div class="lockup">
         <div class="wordmark" role="img" aria-label="BuildDog"></div>
         <div class="channel">Nightly</div>
