@@ -4,8 +4,13 @@ import type { StudioCore } from './studio-core'
 
 // The work a Studio server does on its own, with no client and no chat
 // working: schedules with a run to come, pull request watches, messages kept
-// to send later, resumes after a usage limit, and shells open in its
-// terminals. A server that stops ends it.
+// to send later, resumes after a usage limit, compactions due before a chat's
+// prompt cache expires, and shells open in its terminals. A server that stops
+// ends it.
+//
+// A compaction due holds a server for at most the hour that the cache lives.
+// Its timer lives in memory, and a server started again holds no session to
+// set it for, so a server stopped before then never compacts the chat.
 //
 // A shell counts while it is open, whether or not a command runs in it: the
 // terminal runtime cannot tell a shell at its prompt from one running a quiet
@@ -24,7 +29,7 @@ export type BackgroundWork = Omit<StudioEnvironmentWork, 'working'>
 
 type BackgroundWorkCore = Pick<
   StudioCore,
-  'scheduledAgents' | 'pullRequests' | 'scheduledMessages' | 'usageLimitResumes' | 'agentTerminals'
+  'scheduledAgents' | 'pullRequests' | 'scheduledMessages' | 'usageLimitResumes' | 'autoCompact' | 'agentTerminals'
 >
 
 export function backgroundWorkOf(core: BackgroundWorkCore): BackgroundWork {
@@ -44,12 +49,17 @@ export function backgroundWorkOf(core: BackgroundWorkCore): BackgroundWork {
   const terminals = (core.agentTerminals?.list() ?? []).filter(
     (session) => session.kind === 'terminal' && session.processAlive,
   ).length
-  return { schedules, watches, messages, resumes, terminals }
+  return { schedules, watches, messages, resumes, compactions: core.autoCompact.armed(), terminals }
 }
 
 export function hasBackgroundWork(work: BackgroundWork): boolean {
   return (
-    work.schedules.length > 0 || work.watches.length > 0 || work.messages > 0 || work.resumes > 0 || work.terminals > 0
+    work.schedules.length > 0 ||
+    work.watches.length > 0 ||
+    work.messages > 0 ||
+    work.resumes > 0 ||
+    work.compactions > 0 ||
+    work.terminals > 0
   )
 }
 
@@ -75,6 +85,7 @@ export function parseBackgroundWork(value: unknown): BackgroundWork | null {
     ),
     messages: count(raw.messages),
     resumes: count(raw.resumes),
+    compactions: count(raw.compactions),
     terminals: count(raw.terminals),
   }
 }

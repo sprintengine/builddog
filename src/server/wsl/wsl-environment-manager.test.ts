@@ -53,6 +53,9 @@ import type { ManagedPolicy } from '../../shared/policy/policy-schema'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { createWslEnvironmentClients } from './wsl-environment-clients'
+import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
+import { personSettingsFor } from '../../shared/person-settings'
+import { defaultAgent } from '../../shared/agent-state'
 
 // The WSL server end to end, with a plain `sh` standing in for `wsl.exe` and
 // a temporary home for each distribution: the real server tree is built the
@@ -600,7 +603,15 @@ test("the desktop's owner connection is the server's Studio, and its end is the 
   const pid = readServerPid(home)
   assert.ok(first.owner.supports('environment-work'), 'the owner connection reaches the Studio a desktop holds')
   const work = await first.owner.request('environment.work', {})
-  assert.deepEqual(work, { working: false, schedules: [], watches: [], messages: 0, resumes: 0, terminals: 0 })
+  assert.deepEqual(work, {
+    working: false,
+    schedules: [],
+    watches: [],
+    messages: 0,
+    resumes: 0,
+    compactions: 0,
+    terminals: 0,
+  })
   first.owner.close()
   const second = await wsl.connect('Ubuntu')
   assert.notEqual(second, first)
@@ -1336,4 +1347,97 @@ test('WSL shut down under a chat: nothing starts it again until the next message
   const again = await chat.send(restarted.session.sessionId)
   assert.ok(again.ok, again.ok ? '' : again.message)
   assert.equal(wsl.status('Ubuntu').state, 'ready')
+}, 60_000)
+
+// Claude Code as far as a turn needs it, in a distribution with no agent of
+// its own: it answers the SDK's control requests, and each message with one
+// request that wrote a large conversation to an hour's cache, as a
+// subscription's does.
+const FAKE_CLAUDE = `#!/usr/bin/env node
+if (process.argv.includes('--version')) { console.log('2.1.0 (Claude Code)'); process.exit(0) }
+const say = (message) => process.stdout.write(JSON.stringify(message) + '\\n')
+const session_id = '11111111-1111-4111-8111-111111111111'
+let n = 0
+const uuid = () => '22222222-2222-4222-8222-' + String(++n).padStart(12, '0')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line)
+  if (message.type === 'control_request')
+    return say({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { commands: [], models: [], agents: [], mcp_servers_applied: true, disallowed_tools_applied: true, additional_directories_applied: true } } })
+  if (message.type !== 'user') return
+  const usage = { input_tokens: 5, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 200000, cache_creation: { ephemeral_1h_input_tokens: 200000, ephemeral_5m_input_tokens: 0 } }
+  const content = [{ type: 'text', text: 'Done.' }]
+  const reply = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude', usage }
+  say({ type: 'system', subtype: 'init', session_id, uuid: uuid(), tools: [], mcp_servers: [], slash_commands: [], skills: [], plugins: [], model: 'claude', cwd: process.cwd(), permissionMode: 'default', apiKeySource: 'none' })
+  say({ type: 'stream_event', session_id, uuid: uuid(), parent_tool_use_id: null, event: { type: 'message_start', message: { ...reply, content: [] } } })
+  say({ type: 'assistant', session_id, uuid: uuid(), parent_tool_use_id: null, message: { ...reply, content, stop_reason: 'end_turn' } })
+  say({ type: 'result', subtype: 'success', is_error: false, result: 'Done.', session_id, uuid: uuid(), num_turns: 1, duration_ms: 1, duration_api_ms: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
+})
+`
+
+test('a server with a chat to compact before its cache expires is not stopped for being idle', async () => {
+  const home = fakeHome('idle-compact')
+  const claude = join(home, 'claude')
+  writeFileSync(claude, FAKE_CLAUDE, { mode: 0o755 })
+  const { manager: wsl } = manager({ homes: { Ubuntu: home }, idleMs: 1_500 })
+  const { owner } = await wsl.connect('Ubuntu')
+  // The person's choice, as their desktop hands it to the server.
+  const autoCompact = (autoCompactChats: boolean) =>
+    owner.request('personSettings.apply', {
+      commandId: `auto-compact-${autoCompactChats}`,
+      settings: personSettingsFor(
+        {
+          launch: { ...emptyAgentLaunchSettings(), autoCompactChats },
+          textGeneration: { enabled: false, engine: null, writingStyle: { mode: 'repository', instructions: '' } },
+          settledChats: null,
+          usageLimitAutoResume: false,
+          agentSetup: 'builddog',
+        },
+        'wsl:Ubuntu',
+      ),
+    })
+  await autoCompact(true)
+  const key = { workspaceRoot: join(home, 'repo'), workspaceId: 'ws-1', agentId: 'agent' }
+  const conversation = { providerId: 'claude-agent', modelId: 'default' }
+  const { state } = await owner.request('workspaceSync.snapshot', {})
+  const windowId = String(state.primaryWorkspaceWindowId)
+  const workspace = {
+    id: key.workspaceId,
+    name: 'repo',
+    mode: 'standard',
+    folderPath: key.workspaceRoot,
+    templateId: 'standard',
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+    agents: { agent: { ...defaultAgent('agent', 'agent'), runtimeKind: 'conversation', conversation } },
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    editorState: { openFiles: [], activeFilePath: null },
+    createdAt: Date.now(),
+  }
+  await owner.request('workspaceSync.dispatch', {
+    commandId: 'new-chat',
+    windowId,
+    command: {
+      type: 'workspace.created',
+      payload: { workspace, windowId, insert: { kind: 'folder_head', folderPath: key.workspaceRoot } },
+    },
+  } as never)
+  const started = await owner.request('session.start', {
+    commandId: 'start',
+    ...key,
+    ...conversation,
+    cliRuntimes: { 'claude-code': { command: claude } },
+  })
+  assert.ok(started.ok, started.ok ? '' : started.message)
+  const sent = await owner.request('session.send', {
+    commandId: 'send',
+    sessionId: started.session.sessionId,
+    message: 'hello',
+  })
+  assert.ok(sent.ok, sent.ok ? '' : sent.message)
+
+  // Its compaction is due in most of an hour, well past the idle bound.
+  await new Promise((resolve) => setTimeout(resolve, 4_000))
+  assert.equal(wsl.status('Ubuntu').state, 'ready')
+  // Nothing is due once Auto compact is off, so the server is idle again.
+  await autoCompact(false)
+  await waitFor(() => wsl.status('Ubuntu').state === 'stopped')
 }, 60_000)

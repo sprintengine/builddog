@@ -1275,7 +1275,7 @@ list `device-tickets`, as a container's does. A WSL distribution's id is still
 reached only through the desktop that runs it, since each Windows desktop runs
 its own distributions. One that ignores `environmentId` answers with its own
 `studioPath`, which a client refuses as outdated. `environment-work` (2026-11-13) adds `environment.work`
-(`{}` → `{ working, schedules, watches, messages, resumes }`, the shell's):
+(`{}` → `{ working, schedules, watches, messages, resumes, compactions }`, the shell's):
 whether a chat works on this BuildDog and what it does on its own, which a
 desktop asks over its owner connection to a WSL distribution's server before
 stopping it for being idle and for its quit question. Served by a WSL

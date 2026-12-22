@@ -50,7 +50,7 @@ import {
 //   stopped with what it runs; a PC waking from sleep gets a minute first.
 // - After `idleMs` (ten minutes) with no call, no chat working there and no
 //   work of its own (a schedule to run, a pull request watch, a message kept
-//   to send: core/background-work.ts), the server is drained and stopped, so
+//   to send, a chat to compact: core/background-work.ts), the server is drained and stopped, so
 //   the VM can idle (decision R36).
 // - The desktop holds one owner connection to each server, on its `studio`
 //   door, as it does to an SSH machine's: it

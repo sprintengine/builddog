@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { ExtensionContributionsResult } from '../../../../../../packages/studio-protocol/src/extensions-types'
 import { extensionGlyph } from '../../../modules/extension-glyphs'
+import { backoffDelayMs } from '../../../../../shared/exponentialBackoff'
 import { clientSupports } from '../../../clientCapabilities'
-import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
+import { environmentRefusal, holdEnvironmentStudio, type EnvironmentHold } from '../../../studio/environmentStudio'
 import type { ExtensionPanelRow } from '../../workspace/pane/paneKinds'
 
 // The panels that a pane's "+" menu offers when the pane's chat is on another
@@ -33,6 +34,11 @@ export function surfacePanelRowsOf(result: ExtensionContributionsResult, frames 
  * contribute, less those switched off there. `deliver` hears it at once and
  * again whenever what is installed or switched on there changes, and nothing
  * while that machine cannot be reached. Returns what stops following it.
+ *
+ * A connection that was open once is made again by its own client. One that
+ * never opened is over for good, so it is taken again here, after a wait: the
+ * first start after an update puts the new server into a WSL distribution, and
+ * that can take longer than the window's first ask waits.
  */
 export function followMachineContributions(
   environment: { route: string; name: string },
@@ -40,8 +46,36 @@ export function followMachineContributions(
   hold: typeof holdEnvironmentStudio = holdEnvironmentStudio,
 ): () => void {
   let ended = false
+  let letGo: () => void = () => undefined
+  let retry: ReturnType<typeof setTimeout> | null = null
+  let failures = 0
+  const take = (): void => {
+    const held = hold(environment)
+    letGo = followHold(held, deliver)
+    held.client.catch((error: unknown) => {
+      if (ended) return
+      letGo()
+      letGo = () => undefined
+      // A machine that refuses this window or speaks another protocol would only refuse it again.
+      if (environmentRefusal(environment, error).kind !== 'unavailable') return
+      retry = setTimeout(take, backoffDelayMs(failures++, RETRY_BACKOFF) ?? RETRY_BACKOFF.maxMs)
+    })
+  }
+  take()
+  return () => {
+    ended = true
+    if (retry) clearTimeout(retry)
+    letGo()
+  }
+}
+
+/** The waits before a connection that never opened is taken again. */
+const RETRY_BACKOFF = { baseMs: 1_000, maxMs: 30_000 }
+
+/** Follow a machine's contributions over one connection to it, until released. */
+function followHold(held: EnvironmentHold, deliver: (contributions: ExtensionContributionsResult) => void): () => void {
+  let ended = false
   let stop: (() => void) | null = null
-  const held = hold(environment)
   const read = (): void => {
     held.client
       .then((studio) =>

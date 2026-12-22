@@ -2398,6 +2398,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     localServers,
     processes,
     usageLimitResumes,
+    /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
+    autoCompact,
     scheduledMessages,
     /** This server's scheduled agents (studio-scheduled-agents.ts). */
     scheduledAgents,
