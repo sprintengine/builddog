@@ -91,11 +91,10 @@ export const en = {
       allChanges: 'All changes',
       allCommits: 'All commits',
       thisChatSharesItsCheckout: (branch: string | null | undefined) =>
-        `This chat shares its checkout, so these are ${branch ?? 'the branch'}’s changes — a person or another chat may have made some of them.`,
+        `These are all the changes on ${branch ?? 'the branch'}. Some may be from you or another chat.`,
       workingOnThereIsNo: (branch: unknown) =>
-        `Working on ${branch}. There is no branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.`,
-      noBranchToMeasureSo:
-        'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
+        `Working on ${branch}. These are all the uncommitted changes in this folder. Some may not be from this chat.`,
+      noBranchToMeasureSo: 'These are all the uncommitted changes in this folder. Some may not be from this chat.',
     },
     // src/renderer/src/components/auxWindows/turnScopes.ts
     turnScopes: {
@@ -732,7 +731,7 @@ export const en = {
       verifiedExtensionReviewWhatIt: 'Verified extension — review what it adds',
       signedByATrustedPublisher: 'Signed by a trusted publisher. It installs with the access below.',
       communityExtensionReviewItsAccess: 'Community extension — review its access',
-      unverifiedPublisherItsCodeRuns: 'Unverified publisher. Its code runs with the app’s access, not in a sandbox.',
+      unverifiedPublisherItsCodeRuns: 'We can’t confirm who made this. Its code can reach everything BuildDog can.',
       signingKey: 'Signing key',
       accessItRequests: 'Access it requests',
       adds: (count: number) => `Adds ${count} skill${count === 1 ? '' : 's'} to the workspace`,
@@ -5274,7 +5273,7 @@ export const en = {
         foundWhileEvicting: 'found while evicting',
         itChangedSinceItCame: 'It changed since it came back to the pool, and is held there now.',
         foundWhileEvictingCommitsNo: 'found while evicting: commits no branch has',
-        itHoldsCommitsNoBranch: 'It holds commits no branch has, and is held in the pool now.',
+        itHoldsCommitsNoBranch: 'It has commits that aren’t on any branch, so BuildDog kept it.',
         editsHiddenFromGitStatus: (paths: unknown) => `edits hidden from git status: ${paths}`,
         itHasEditsGitStatus: 'It has edits git status does not show, and is held in the pool now.',
         couldNotCheckItsIgnored: 'could not check its ignored files',
@@ -6989,7 +6988,7 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/ConversationCodeBlock.tsx
       conversationCodeBlock: {
         copiedTheCommandInstead: 'Copied the command instead',
-        thisShellWouldRunA: 'This shell would run a multi-line paste line by line. Paste it yourself.',
+        thisShellWouldRunA: 'This terminal would run each line separately. Paste it in yourself.',
         openTheWorkspaceToRun: 'Open the workspace to run this in a terminal',
         couldntStartATerminal: "Couldn't start a terminal",
       },
@@ -7344,7 +7343,7 @@ export const en = {
         wholeConversation: 'the whole conversation',
         tokensEstimate: (count: unknown) => `~${count} tokens`,
         handoffTooltip: (tokens: unknown) =>
-          `Start a fresh session instead of re-sending ${tokens} uncached. The conversation's text (your messages and the agent's replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.`,
+          `Start fresh instead of paying to re-read ${tokens}. The agent gets your messages and its replies, but the oldest may be left out if the chat is very long. You can still see everything here.`,
       },
       // src/renderer/src/components/panels/agentChat/promptStashPicker.tsx
       promptStashPicker: {
@@ -7848,8 +7847,7 @@ export const en = {
       composerAppCommands: {
         effortIsOneOf: (efforts: unknown) => `Effort is one of ${efforts}.`,
         aSideQuestionTakesWords: 'A side question takes words only. Remove the attachments to ask it.',
-        isntSentThisChatWould: (name: unknown) =>
-          `/${name} isn’t sent: this chat would keep showing messages the agent no longer has. Start a new chat for a fresh conversation.`,
+        isntSentThisChatWould: (name: unknown) => `/${name} doesn’t work here. To start over, open a new chat.`,
         codexsCompactTakesNoInstructions: 'Codex’s /compact takes no instructions or images. Send /compact on its own.',
       },
       // src/renderer/src/components/panels/agentChat/contextBreakdownShape.ts
@@ -7871,8 +7869,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/sessionRecovery.ts
       sessionRecovery: {
-        thisRequestEndedWithThe:
-          'This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.',
+        thisRequestEndedWithThe: 'BuildDog restarted, so this request is gone. Send a message to carry on.',
       },
       // src/renderer/src/components/panels/agentChat/subagentDelivery.ts
       subagentDelivery: {
@@ -7888,7 +7885,7 @@ export const en = {
         itWasDeclinedBeforeIt: 'It was declined before it ran.',
         itWasStoppedAndA: 'It was stopped, and a stopped agent cannot be continued.',
         itFailedAndNothingSays: 'It failed, and nothing says it can be continued.',
-        howItEndedWasNever: 'How it ended was never recorded, so nothing says it can be continued.',
+        howItEndedWasNever: 'BuildDog doesn’t know how this ended, so it can’t continue it.',
         theAgentCouldNotBe: 'The agent could not be reached.',
       },
       // src/renderer/src/components/panels/agentChat/subagentFamily.tsx
@@ -8056,7 +8053,7 @@ export const en = {
       theChatCouldNotBe2: 'The chat could not be continued in a terminal.',
       couldNotChangeTheModel: 'Could not change the model.',
       aSideQuestionAsksAbout: 'A side question asks about the chat so far. Send the chat a message first.',
-      thisWindowCannotAskThe: 'This window cannot ask the agent what fills the window, only how full it is.',
+      thisWindowCannotAskThe: 'You can see how full this chat is, but not what is filling it.',
       respondToThePlanAbove: 'Respond to the plan above to continue',
       respondToTheRequestAbove: 'Respond to the request above to continue',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
@@ -8278,8 +8275,7 @@ export const en = {
       openFolder: 'Open folder',
       collapse: 'Collapse',
       expand: 'Expand',
-      deleteSupportIsNotLoaded:
-        'Delete support is not loaded yet. Restart the app so Electron reloads the preload script.',
+      deleteSupportIsNotLoaded: 'Delete isn’t ready yet. Restart BuildDog and try again.',
       cannotMoveIntoItself: (name: unknown) => `Cannot move "${name}" into itself.`,
       couldNotMoveTheSelected: 'Could not move the selected file.',
       copyingFilesIntoTheExplorer: 'Copying files into the explorer is not supported in this build.',
@@ -8538,13 +8534,13 @@ export const en = {
       deleteBranch: (branchName: unknown) => `Delete branch ${branchName}?`,
       deleteBranch2: 'Delete branch',
       isNotFullyMerged: (branchName: unknown) => `${branchName} is not fully merged`,
-      hasCommitsNotMergedAnywhere: ' has commits not merged anywhere else. Force-deleting makes them unreachable.',
+      hasCommitsNotMergedAnywhere: ' has commits that aren’t on any other branch. If you delete it, you’ll lose them.',
       forceDelete: 'Force delete',
       rename: (branchName: unknown) => `Rename ${branchName}`,
       newBranchName: 'New branch name',
       rename2: 'Rename',
       abortThe: (label: unknown) => `Abort the ${label}?`,
-      rollsTheWorkingTreeBack: (label: string) => `Rolls the working tree back to before the ${label}.`,
+      rollsTheWorkingTreeBack: (label: string) => `Puts your files back to how they were before the ${label}.`,
       abort: 'Abort',
       stashChanges: 'Stash changes',
       setsAsideAllLocalChanges: 'Sets aside all local changes, including untracked files.',
@@ -10062,7 +10058,7 @@ export const en = {
         itWasDeclinedBeforeIt: 'It was declined before it ran.',
         itWasStoppedAndA: 'It was stopped, and a stopped agent cannot be continued.',
         itFailedAndNothingSays: 'It failed, and nothing says it can be continued.',
-        howItEndedWasNever: 'How it ended was never recorded, so nothing says it can be continued.',
+        howItEndedWasNever: 'BuildDog doesn’t know how this ended, so it can’t continue it.',
         typedAgent: (type: string) => `${type} agent`,
         subagentsWorking: (running: number) => `${running} ${running === 1 ? 'subagent' : 'subagents'} working`,
         subagentsWorkingInBackground: (running: number) =>
@@ -10228,8 +10224,7 @@ export const en = {
       },
       // mobile/src/features/conversations/sendRules.ts
       sendRules: {
-        thisRequestEndedWithThe:
-          'This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.',
+        thisRequestEndedWithThe: 'BuildDog restarted, so this request is gone. Send a message to carry on.',
         aMessageSteeredIntoThe: 'A message is either steered into the turn or queued, not both.',
         thisMessageIsTooLarge: 'This message is too large to send to the desktop.',
         thisMessageIsCharacters: (length: string, limit: string) =>
@@ -10849,8 +10844,8 @@ export const en = {
       },
       // mobile/src/storage/sessionStore.ts
       sessionStore: {
-        themeNotPersisted: 'Secure storage is unavailable; the theme preference was not persisted.',
-        agentCharactersNotPersisted: 'Secure storage is unavailable; the agent characters setting was not persisted.',
+        themeNotPersisted: 'Couldn’t save your theme on this phone.',
+        agentCharactersNotPersisted: 'Couldn’t save the agent characters setting on this phone.',
       },
     },
     theme: {
@@ -11014,7 +11009,7 @@ export const en = {
       itCantSeeChatsHere: "It can't see chats here.",
       operateThisMachine: 'Operate this machine',
       runCommandsAndChangeFiles:
-        'Run commands and change files on this machine, as its own window does. The pairing controls are not offered to this device.',
+        'Run commands and change files, just as you can on this machine. This device can’t manage pairing.',
     },
   },
   settings: {
@@ -11401,7 +11396,7 @@ export const en = {
       inItsRepositoriesInThe:
         'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
       whatStaysIsOnThis:
-        "What stays is on this machine's logins volume, which every container here shares: each agent's sign-in, history, sessions and settings, and git's and the GitHub CLI's configuration.",
+        "Your agents' sign-ins, history, sessions and settings stay, and so do your git and GitHub settings. All containers on this machine share them.",
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
@@ -11588,7 +11583,7 @@ export const en = {
       queue: 'Queue',
       steer: 'Steer',
       queueSendsYourMessage: (chord: string) =>
-        `Queue sends your message when the agent's turn ends. Steer gives it to the agent while it works. ${chord} does the other for one message.`,
+        `Queue waits until the agent finishes. Steer tells it while it works. Press ${chord} to do the other one, just this once.`,
     },
     // src/renderer/src/components/settings/FontAppearanceRows.tsx
     fontAppearanceRows: {
@@ -12078,7 +12073,7 @@ export const en = {
       reCheckEveryCLINow: 'Re-check every CLI now',
       checking: 'Checking…',
       available: 'Available',
-      availabilityUnknownTheCheckDid: 'Availability unknown — the check did not complete',
+      availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       reCheckNow: 'Re-check now',
       versionControlCouldNotBe: 'Version control could not be checked.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
@@ -12183,9 +12178,9 @@ export const en = {
       deleteChats: (count: number) => (count === 1 ? 'Delete 1 chat' : `Delete ${count} chats`),
       projectSettledAgo: (project: string, ago: string) => `${project} · Settled ${ago}`,
       deletesThisChatAndIts: (machineName: unknown) =>
-        `Deletes this chat and its history on ${machineName}, for every device that follows it. Its worktree there is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.`,
+        `Deletes this chat and its history on ${machineName}, for every device that follows it. Its branch and any uncommitted work are kept. You’ll be asked first.`,
       deletesThisChatAndIts2:
-        'Deletes this chat and its history for good. Its worktree is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.',
+        'Deletes this chat and its history for good. Its branch and any uncommitted work are kept. You’ll be asked first.',
     },
     // src/renderer/src/components/settings/SshMachinesSection.tsx
     sshMachinesSection: {
@@ -12382,7 +12377,7 @@ export const en = {
       cancel: 'Cancel',
       approveAndTurnOn: 'Approve and turn on',
       aDevelopmentFolder: (folder: unknown, waiting: unknown, overrides: unknown) =>
-        `A development folder, ${folder}${waiting ? '. Approving it replaces the installed extension with its id, which runs until then' : overrides ? ', in place of the installed extension with its id' : ''}. BuildDog runs its code as it is on disk and again after every save, so you approve what it may do, not one version of its code. A save that asks for more asks you again.`,
+        `A development folder, ${folder}${waiting ? '. Approving it replaces the installed extension with its id, which runs until then' : overrides ? ', in place of the installed extension with its id' : ''}. BuildDog runs the code in this folder, and runs it again each time you save. You’re approving what it can do, even if the code changes. If it wants to do more, you’ll be asked again.`,
     },
     // src/renderer/src/components/settings/UpdateChannelSettings.tsx
     updateChannelSettings: {
@@ -12412,7 +12407,7 @@ export const en = {
     autoCompactChatsSetting: {
       autoCompactChatsByDefault: 'Auto compact chats by default',
       compactsAnIdleClaudeChat:
-        'Compacts an idle Claude chat just before its prompt cache expires, so the next message doesn’t pay to re-read the whole conversation. A chat’s own menu can switch it for that chat.',
+        'Shortens a Claude chat you’ve stopped using for a while, so your next message costs less. You can change this for each chat in its menu.',
     },
     // src/renderer/src/components/settings/UsageLimitResumeSettings.tsx
     usageLimitResumeSettings: {
@@ -12464,7 +12459,7 @@ export const en = {
       checking: 'Checking…',
       available: 'Available',
       notInstalledNoOnPATH: (binary: unknown) => `Not installed — no ${binary} on PATH`,
-      availabilityUnknownTheCheckDid: 'Availability unknown — the check did not complete',
+      availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
     },
     // src/renderer/src/components/settings/WorktreesFreeSpaceDialog.tsx
     worktreesFreeSpaceDialog: {
@@ -12624,7 +12619,7 @@ export const en = {
       branchPrefix: 'Branch prefix',
       noPrefix: 'No prefix',
       returnsToThePoolWhen: (leasedAgo: string, byAgent: boolean) =>
-        `${leasedAgo}${byAgent ? ', leased by an agent' : ''}. Returns to the pool when its chat is done, or once idle, clean and pushed.`,
+        `${leasedAgo}.${byAgent ? ' An agent is using this.' : ''} It’s freed when the chat is done, or when it’s idle and all its work is pushed.`,
       staysOnDiskUntilIts: (toUpperCase: unknown, slice: unknown) =>
         `${toUpperCase}${slice}. Stays on disk until its ignored files are cleared.`,
       stashAndReuse: 'Stash and reuse',
@@ -16998,13 +16993,12 @@ export const en = {
     },
     // src/renderer/src/components/ui/cliProviderState.ts
     cliProviderState: {
-      availabilityUnknownBecause: (reason: string) => `Availability unknown — ${reason}`,
+      availabilityUnknownBecause: (reason: string) => `Couldn’t check if this is available: ${reason}`,
       checking: 'Checking…',
       ready: 'Ready',
       notInstalledNoOnPATH: (binary: unknown) => `Not installed — no ${binary} on PATH`,
-      availabilityUnknownTheCheckDid: 'Availability unknown — the check did not complete',
-      availabilityUnknownTheCheckDid2: (binary: unknown) =>
-        `Availability unknown — the ${binary} check did not complete`,
+      availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
+      availabilityUnknownTheCheckDid2: (binary: unknown) => `Couldn’t check if ${binary} is available`,
     },
     // src/renderer/src/components/ui/ContextRing.tsx
     contextRing: {

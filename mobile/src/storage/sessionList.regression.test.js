@@ -180,7 +180,7 @@ test("theme preference reports a failed write instead of a fake success when sto
 
   // The write must reject: ThemeProvider turns that rejection into the
   // session-only warning in Settings. Resolving here would hide it.
-  await assert.rejects(() => store.savePreference("dark"), /not persisted/);
+  await assert.rejects(() => store.savePreference("dark"), /Couldn’t save/);
 
   // ...and the choice still applies for the rest of this session.
   assert.equal(await store.getPreference(), "dark");
@@ -209,7 +209,7 @@ test("the agent characters switch round-trips beside the theme, and reads unset 
 
   // Unavailable storage rejects the write but keeps the choice for the session.
   const offline = createThemePreferenceStore({ ...adapter, isAvailable: async () => false });
-  await assert.rejects(() => offline.saveAgentCharacters(false), /not persisted/);
+  await assert.rejects(() => offline.saveAgentCharacters(false), /Couldn’t save/);
   assert.equal(await offline.getAgentCharacters(), false);
 });
 

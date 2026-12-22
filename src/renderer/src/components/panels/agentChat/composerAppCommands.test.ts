@@ -56,7 +56,7 @@ test('/clear, /reset and /new are not sent, and say where a fresh conversation s
   for (const text of ['/clear', '/reset', '/new now']) {
     const action = composerAppCommand(text, chat)
     expect(action?.kind, text).toBe('refuse')
-    expect(action && 'notice' in action ? action.notice : '').toMatch(/Start a new chat/)
+    expect(action && 'notice' in action ? action.notice : '').toMatch(/open a new chat/)
   }
 })
 

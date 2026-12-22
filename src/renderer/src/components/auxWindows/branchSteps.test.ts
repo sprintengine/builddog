@@ -171,11 +171,11 @@ test('branchSteps', async () => {
   run('the scope note claims only what the checkout supports', () => {
     assert.equal(scopeNote(snapshot({ scope: 'worktree' })), null, 'nothing to qualify')
     const shared = scopeNote(snapshot({ scope: 'branch', branch: 'feat/x' }))
-    assert.match(String(shared), /shares its checkout/)
+    assert.match(String(shared), /may be from you or another chat/)
     assert.match(String(shared), /feat\/x/)
     const folder = scopeNote(snapshot({ scope: 'folder', branch: 'main' }))
     assert.match(String(folder), /Working on main/)
-    assert.match(String(folder), /not this chat’s work alone/)
+    assert.match(String(folder), /may not be from this chat/)
     assert.equal(scopeNote(null), null)
   })
 
