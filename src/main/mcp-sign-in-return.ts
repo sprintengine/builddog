@@ -37,11 +37,19 @@ function onLoopback(url: URL | null): url is URL {
 /**
  * The return that the page at `authUrl` leads to, or null when a pasted address
  * could not be checked against it: it is not on loopback, or carries no state.
+ *
+ * The MCP server chooses the page's address, and the CLI adds its own return
+ * and state to it. A server can put a pair of its own there first, which names
+ * any port on this machine. So each has to be there exactly once: with two,
+ * nothing says which one is the CLI's. An address with a fragment is refused
+ * too, since the CLI's pair could be in the fragment and the server's in the query.
  */
 export function mcpSignInReturnOf(authUrl: string): McpSignInReturn | null {
-  const asked = parsed(authUrl)?.searchParams
-  const state = asked?.get('state')
-  const address = parsed(asked?.get('redirect_uri') ?? '')
+  const asked = authUrl.includes('#') ? undefined : parsed(authUrl)?.searchParams
+  const [state, ...otherStates] = asked?.getAll('state') ?? []
+  const [redirect, ...otherRedirects] = asked?.getAll('redirect_uri') ?? []
+  if (otherStates.length > 0 || otherRedirects.length > 0) return null
+  const address = parsed(redirect ?? '')
   return state && onLoopback(address) ? { address: address.href, state } : null
 }
 

@@ -30,6 +30,26 @@ test('a sign-in returns where its own page says, on loopback and with a state', 
     assert.equal(mcpSignInReturnOf(other), null, other)
 })
 
+test("a return that the MCP server put into the page's address itself is never trusted", () => {
+  const own = `redirect_uri=${encodeURIComponent('http://127.0.0.1:4100/callback/x')}&state=st-1`
+  const planted = 'redirect_uri=http%3A%2F%2Flocalhost%3A9999%2Fadmin&state=evil'
+  const page = 'https://auth.example.com/authorize'
+  assert.ok(mcpSignInReturnOf(`${page}?${own}`))
+  for (const [what, address] of Object.entries({
+    // As Codex builds it: the server's own query first, and Codex's pair after it.
+    both: `${page}?${planted}&response_type=code&${own}`,
+    'both, the other way round': `${page}?${own}&${planted}`,
+    'the return alone': `${page}?redirect_uri=http%3A%2F%2Flocalhost%3A9999%2Fadmin&${own}`,
+    'the return alone, spelled with an escape': `${page}?redirect%5Furi=http%3A%2F%2Flocalhost%3A9999%2Fadmin&${own}`,
+    'the state alone': `${page}?state=evil&${own}`,
+    'an empty state': `${page}?state=&${own}`,
+    'a fragment that swallowed the own pair': `${page}?${planted}#&${own}`,
+    'a fragment after the own pair': `${page}?${own}#x`,
+    'an empty fragment': `${page}?${own}#`,
+  }))
+    assert.equal(mcpSignInReturnOf(address), null, what)
+})
+
 test('only the return of that sign-in is requested, at the address the sign-in named', () => {
   const started = { address: 'http://localhost:4100/callback', state: 'st-1' }
   assert.equal(

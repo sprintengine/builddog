@@ -335,7 +335,7 @@ export function SkillsAndMcpsPicker({
         else
           setServerNotes((current) => ({
             ...current,
-            [row.key]: copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
+            [row.key]: result.note ?? copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
           }))
       }
       setServersRead((count) => count + 1)

@@ -2571,6 +2571,32 @@ test('a server over there is signed in to from here, and the address the browser
   }
 })
 
+test('a sign-in over there that no pasted address can finish says so, and offers no box', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['sign-in'] },
+    extensions: { skills: [], servers: [{ ...failedServer, status: 'needs-auth', error: undefined }] },
+  })
+  chat.far['conversation.mcpServerAction'].mockImplementation(async () => ({
+    authUrl: 'https://auth.example.com/authorize',
+  }))
+  Object.assign((chat.document.defaultView as unknown as { api: object }).api, { openExternal: vi.fn() })
+  try {
+    expect(await openExtensions(chat, true)).toBe(true)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click(),
+    )
+    expect(chat.document.querySelector('[data-mcp-sign-in-finish]')).toBeNull()
+    expect(chat.document.body.textContent).toContain('sign in on the machine that runs this chat instead')
+    expect(chat.document.body.textContent).not.toContain('Finish signing in from your browser.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('no server action where the machine does not take one, or lists the chat as taking none', async () => {
   for (const options of [
     { mcpServerActions: false, capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect' as const] } },

@@ -20,6 +20,8 @@ const words = copy.panels.agentChat.chatMcp
 /** What an action answered, with the way to finish a sign-in whose return this computer's browser cannot reach. */
 export type ChatMcpActionResult = ConversationMcpServerActionResult & {
   finish?: (callbackUrl: string) => Promise<ConversationMcpServerActionResult>
+  /** What to say of a sign-in elsewhere that no pasted address can finish. */
+  note?: string
 }
 
 /** The chat's hand on its MCP servers (`transport.mcpServerAction`), or undefined where it has none. */
@@ -34,7 +36,8 @@ export function useChatMcpAction():
       act
         ? async (input) => {
             const result = await act(input)
-            if (!result.ok || !result.takesCallbackUrl || sameDisk) return result
+            if (!result.ok || !result.authUrl || sameDisk) return result
+            if (!result.takesCallbackUrl) return { ...result, note: words.finishOnItsMachine }
             return { ...result, finish: (callbackUrl) => act({ ...input, callbackUrl }) }
           }
         : undefined,

@@ -375,7 +375,11 @@ function useMcpRows(): PageRow[] {
           void window.api.openExternal(result.authUrl)
           const { finish } = result
           if (finish) setFinishing((current) => ({ ...current, [row.id]: finish }))
-          else setNotes((current) => ({ ...current, [row.id]: { tone: 'note', text: copy.finishSigningIn } }))
+          else
+            setNotes((current) => ({
+              ...current,
+              [row.id]: { tone: 'note', text: result.note ?? copy.finishSigningIn },
+            }))
         }
         setRead((count) => count + 1)
       } catch (error) {

@@ -214,6 +214,8 @@ function SignInToServer({
   const { colors } = useTheme();
   const [address, setAddress] = useState("");
   const [asksAddress, setAsksAddress] = useState(false);
+  // Its page opened, and the desktop takes no address back for it.
+  const [endsElsewhere, setEndsElsewhere] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const start = async () => {
@@ -227,6 +229,7 @@ function SignInToServer({
     }
     setAddress("");
     setAsksAddress(answer.takesAddress);
+    setEndsElsewhere(answer.page !== null && !answer.takesAddress);
     if (answer.page) void Linking.openURL(answer.page).catch(() => setError(words.couldNotOpen));
     else onSignedIn();
   };
@@ -272,6 +275,7 @@ function SignInToServer({
           <PrimaryButton label={words.finish} disabled={busy || !address.trim()} onPress={() => void finish()} />
         </>
       ) : null}
+      {endsElsewhere ? <Text style={styles.meta}>{words.finishOnItsMachine}</Text> : null}
       {error ? (
         <Text accessibilityRole="alert" style={styles.signInError}>
           {error}

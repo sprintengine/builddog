@@ -13,7 +13,10 @@ import { createMockConversationProvider } from '../providers/mock-conversation-p
 // A live chat's MCP server is reconnected, switched or signed in to through
 // its provider, and only as far as the provider says it can.
 
-async function fixture(actions: Array<'reconnect' | 'enable' | 'disable' | 'sign-in'> | undefined) {
+async function fixture(
+  actions: Array<'reconnect' | 'enable' | 'disable' | 'sign-in'> | undefined,
+  authUrl = 'https://mcp.example.com/authorize',
+) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'mcp-actions-'))
   const asked: Array<[string, string]> = []
   const mock = createMockConversationProvider(actions ? { mcpServerActions: actions } : {})
@@ -24,7 +27,7 @@ async function fixture(actions: Array<'reconnect' | 'enable' | 'disable' | 'sign
         ...mock,
         async mcpServerAction(input) {
           asked.push([input.serverId, input.action])
-          return input.action === 'sign-in' ? { ok: true, authUrl: 'https://mcp.example.com/authorize' } : { ok: true }
+          return input.action === 'sign-in' ? { ok: true, authUrl } : { ok: true }
         },
       },
     ],
@@ -145,5 +148,28 @@ test('a sign-in begun here is finished from the address a browser elsewhere ende
     await runtime.shutdown()
     await new Promise((resolve) => cli.close(resolve))
     await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('a sign-in whose page names two returns takes no pasted address, and nothing on this machine is asked', async () => {
+  const asked: string[] = []
+  const other = createServer((request, response) => {
+    asked.push(request.url ?? '')
+    response.end()
+  })
+  await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
+  const { port } = other.address() as AddressInfo
+  const planted = `redirect_uri=${encodeURIComponent(`http://localhost:${port}/admin`)}&state=evil`
+  const authUrl = `https://mcp.example.com/authorize?${planted}&state=st-1&redirect_uri=${encodeURIComponent('http://127.0.0.1:4100/callback')}`
+  const f = await fixture(['sign-in'], authUrl)
+  try {
+    const signIn = { sessionId: f.sessionId, serverId: 'linear', action: 'sign-in' } as const
+    assert.deepEqual(await f.runtime.mcpServerAction(signIn), { ok: true, authUrl })
+    const callbackUrl = `http://localhost:${port}/admin?code=abc&state=evil`
+    assert.equal((await f.runtime.mcpServerAction({ ...signIn, callbackUrl })).ok, false)
+    assert.deepEqual(asked, [])
+  } finally {
+    await f.cleanup()
+    await new Promise((resolve) => other.close(resolve))
   }
 })

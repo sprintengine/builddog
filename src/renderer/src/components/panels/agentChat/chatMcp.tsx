@@ -333,7 +333,11 @@ export function ChatMcpCard({
         void window.api.openExternal(result.authUrl)
         const { finish } = result
         if (finish) setFinishing((current) => ({ ...current, [server.id]: finish }))
-        else setNotes((current) => ({ ...current, [server.id]: { text: words.finishSignIn, failed: false } }))
+        else
+          setNotes((current) => ({
+            ...current,
+            [server.id]: { text: result.note ?? words.finishSignIn, failed: false },
+          }))
       }
       onChanged?.()
     } catch (caught) {

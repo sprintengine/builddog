@@ -6735,6 +6735,9 @@ export const en = {
         // For a chat on another machine: the browser's last page is that machine's own, so it does not load here.
         pasteAddress:
           'Sign in from your browser. It ends on a page that doesn’t load. Copy that page’s address and paste it here.',
+        // The machine cannot check an address for this one, so no box is offered. Some sign-ins end on a page of their own.
+        finishOnItsMachine:
+          'If your browser ends on a page that doesn’t load, sign in on the machine that runs this chat instead.',
         addressLabel: 'Address of the page that didn’t load',
         finish: 'Finish',
         signInTo: (server: string) => `Sign in to ${server}`,
