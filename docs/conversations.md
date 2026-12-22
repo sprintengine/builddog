@@ -463,6 +463,13 @@ is on the agent's own: its `default` where it offers one, because OpenCode 1.x
 otherwise runs a model at its lowest level, else the level that the model
 started on.
 
+ACP has no way to take a session back to an earlier message. **Edit from
+here** in a chat with one of these agents therefore starts a new session, whose
+first message carries the conversation that stays as text, as a fork's does
+(`rewindsFromHistory` on the adapter). It is owed across a restart too, until a
+message has carried it (`seedFromHistory` on the event that records the
+rewind). The agent keeps the session that was left, as it was.
+
 An Antigravity agent leaves commands and timers running after its reply, and
 carries on by itself when one is done, with no message to answer. That is a
 turn of its own in the chat, as Claude Code's is, and it may ask for

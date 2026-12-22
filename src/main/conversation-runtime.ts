@@ -5130,6 +5130,12 @@ export class ConversationRuntime {
       if (!target.ok) return target
       const providerId = live[0]?.providerId ?? target.event.providerId
       const adapter = this.getAdapterForProviderId(providerId)
+      const history = adapter?.rewindsFromHistory
+        ? completedHistory(
+            ((await this.readRecentTranscript(key)) ?? []).filter((event) => event.seq! < target.fromSeq),
+          )
+        : undefined
+      if (target.uncharted && !history) return { ok: false, message: copy.main.conversationRuntime.thereIsNoRecordOf }
       if (!adapter?.rewind || adapter.capabilities?.rewind !== true)
         return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
       // A live session drops its child now; without one, the next session
@@ -5139,6 +5145,7 @@ export class ConversationRuntime {
           ...session,
           cursor: target.cursor,
           ...(target.handoffPath ? { handoffPath: target.handoffPath } : {}),
+          ...(history ? { keptHistory: history } : {}),
         })
         if (!rewound.ok) return rewound
       }
@@ -5164,6 +5171,8 @@ export class ConversationRuntime {
               // Back to the start of a handed-off session: its next message
               // points it at the file again.
               ...(target.handoffPath ? { handoffSeedOwed: target.handoffPath } : {}),
+              // A new session that is owed the conversation, as a fork's is.
+              ...(history?.length ? { seedFromHistory: true } : {}),
             },
           }
           this.sequences.set(path, event.seq!)
@@ -5349,6 +5358,8 @@ export class ConversationRuntime {
         cursor: ConversationProviderCursor | null
         fromSeq: number
         handoffPath?: string
+        // The message comes after others, and the provider left no point between them.
+        uncharted?: true
       }
     | { ok: false; message: string }
   > {
@@ -5438,12 +5449,14 @@ export class ConversationRuntime {
     const { target, cursor, uncharted, fromSeq, handoff } = walk
     if (target?.type !== 'user_message')
       return { ok: false, message: copy.main.conversationRuntime.thatMessageIsNoLonger }
-    if (!cursor && uncharted)
-      return {
-        ok: false,
-        message: copy.main.conversationRuntime.thereIsNoRecordOf,
-      }
-    return { ok: true, event: target, cursor, fromSeq, ...(handoff ? { handoffPath: handoff } : {}) }
+    return {
+      ok: true,
+      event: target,
+      cursor,
+      fromSeq,
+      ...(handoff ? { handoffPath: handoff } : {}),
+      ...(!cursor && uncharted ? { uncharted: true as const } : {}),
+    }
   }
 
   /**
@@ -5698,7 +5711,8 @@ export class ConversationRuntime {
   // start) owes it still. A handoff is a cursor to no session as well, owing
   // its file's pointer (`handoffPath`) the same way: until a message carries
   // it, which a completed message that was a command does not, and never once
-  // a rewind took the conversation back before it.
+  // a rewind took the conversation back before it. A rewind to where no session
+  // ends (`rewindsFromHistory`) owes the conversation as a fork does.
   /**
    * The provider session that a chat's next start would resume, read from its
    * transcript, or null for a chat with none. For the one-time import, which
@@ -5758,6 +5772,12 @@ export class ConversationRuntime {
           if (event.type === 'turn_completed' && turnId) walk.completed.add(turnId)
           const completedMessage = event.type === 'user_message' && turnId !== undefined && walk.completed.has(turnId)
           if (completedMessage || event.payload?.historySeeded === true) walk.settled = true
+          // Gone back to a message that no provider session ends before: owed
+          // the conversation, unless a message sent since has carried it.
+          if (typeof event.payload?.rewoundFromSeq === 'number' && event.payload.seedFromHistory && !walk.settled) {
+            walk.seed = true
+            walk.settled = true
+          }
           if (!walk.found && isCursor(event)) walk.found = event
           // A rewind takes the turns from its message on out of the
           // conversation, and a handoff among them with them.
@@ -5862,7 +5882,19 @@ function thePersonsWords(value: unknown): boolean {
   return !origin || (origin.reason !== undefined && ORIGINS_WITH_THE_PERSONS_WORDS.has(origin.reason))
 }
 
-function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
+/** The events of the conversation as it stands: without the turns that a rewind took out of it. */
+function withoutRewound(events: ConversationEvent[]): ConversationEvent[] {
+  const hidden = events.flatMap(({ type, seq, payload }) =>
+    type === 'session_updated' && typeof payload?.rewoundFromSeq === 'number'
+      ? [{ from: payload.rewoundFromSeq, before: seq ?? 0 }]
+      : [],
+  )
+  if (!hidden.length) return events
+  return events.filter(({ seq = 0 }) => !hidden.some((range) => seq >= range.from && seq < range.before))
+}
+
+function completedHistory(stored: ConversationEvent[]): ConversationMessage[] {
+  const events = withoutRewound(stored)
   const history: ConversationMessage[] = []
   let user: string | undefined
   let assistant = ''
@@ -6181,14 +6213,7 @@ function planFork(
   input: ConversationForkInput,
   providerId: string,
 ): ForkPlan | { ok: false; message: string } {
-  const hidden: Array<{ from: number; before: number }> = []
-  for (const event of stored) {
-    const from = event.type === 'session_updated' ? event.payload?.rewoundFromSeq : undefined
-    if (typeof from === 'number') hidden.push({ from, before: event.seq ?? 0 })
-  }
-  const visible = stored.filter((event) => {
-    const seq = event.seq ?? 0
-    if (hidden.some((range) => seq >= range.from && seq < range.before)) return false
+  const visible = withoutRewound(stored).filter((event) => {
     const payload = event.payload ?? {}
     return !(
       event.type === 'session_updated' &&

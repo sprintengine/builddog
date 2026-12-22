@@ -43,6 +43,8 @@ const CAPABILITIES: ConversationCapabilities = {
 type Calls = {
   starts: Array<{ resumeSessionId?: string; resumeSessionAt?: string }>
   rewinds: Array<ConversationProviderCursor | null>
+  // What a provider that starts afresh on the conversation's text was handed.
+  handed: Array<{ seed?: boolean; words?: string[] }>
 }
 
 function event(input: MockAdapterSessionInput, type: ConversationEventType, payload?: object): ConversationEvent {
@@ -61,7 +63,8 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 
 // A stateful provider whose every turn ends where a real one would say its
 // session stood: the next entry of one provider session.
-function rewindingProvider(record: Calls, options: { rewind?: boolean; cursors?: boolean } = {}) {
+type ProviderOptions = { rewind?: boolean; cursors?: boolean; fromHistory?: boolean }
+function rewindingProvider(record: Calls, options: ProviderOptions = {}) {
   let entries = 0
   const adapter: ConversationProviderAdapter = {
     id: 'rewinding',
@@ -70,6 +73,11 @@ function rewindingProvider(record: Calls, options: { rewind?: boolean; cursors?:
     listModels: () => ['model'],
     startSession: (input) => {
       record.starts.push({ resumeSessionId: input.resumeSessionId, resumeSessionAt: input.resumeSessionAt })
+      if (options.fromHistory)
+        record.handed.push({
+          seed: input.seedFromHistory,
+          words: input.fallbackHistory?.map((message) => message.content),
+        })
       return [event(input, 'session_started', { providerSessionId: input.resumeSessionId ?? null })]
     },
     async *sendTurn(input) {
@@ -87,15 +95,17 @@ function rewindingProvider(record: Calls, options: { rewind?: boolean; cursors?:
   if (options.rewind !== false)
     adapter.rewind = async (input) => {
       record.rewinds.push(input.cursor)
+      if (options.fromHistory) record.handed.push({ words: input.keptHistory?.map((message) => message.content) })
       return { ok: true }
     }
+  if (options.fromHistory) adapter.rewindsFromHistory = true
   return adapter
 }
 
-async function setup(options: { rewind?: boolean; cursors?: boolean } = {}) {
+async function setup(options: ProviderOptions = {}) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-rewind-'))
   roots.add(workspaceRoot)
-  const record: Calls = { starts: [], rewinds: [] }
+  const record: Calls = { starts: [], rewinds: [], handed: [] }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const open = async () => {
     const runtime = new ConversationRuntime({
@@ -202,4 +212,25 @@ test('a rewind names a user message', async () => {
   const reply = (await chat.events()).find((entry) => entry.type === 'turn_completed')?.seq ?? 0
   assert.equal((await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: reply })).ok, false)
   assert.equal((await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: 0 })).ok, false)
+})
+
+test('a provider that keeps no point to go back to starts afresh on the conversation that stays', async () => {
+  const chat = await setup({ cursors: false, fromHistory: true })
+  for (const message of ['one', 'two', 'three']) await chat.send(message)
+  const kept = ['one', 'reply to one']
+  assert.deepEqual(await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: await chat.seqOf('two') }), { ok: true })
+  assert.deepEqual(chat.record.handed.at(-1), { words: kept })
+  // Not sent anything since, a chat reopened later is owed the same.
+  await chat.runtime.shutdown()
+  const later = await chat.open()
+  assert.deepEqual(chat.record.handed.at(-1), { seed: true, words: kept })
+  assert.equal(chat.record.starts.at(-1)?.resumeSessionId, undefined)
+  // Once a message has gone, its session has the conversation.
+  assert.ok((await later.runtime.sendTurn({ sessionId: later.sessionId, message: 'two again' })).ok)
+  await later.runtime.shutdown()
+  await chat.open()
+  assert.deepEqual(chat.record.handed.at(-1), {
+    seed: undefined,
+    words: [...kept, 'two again', 'reply to two again'],
+  })
 })

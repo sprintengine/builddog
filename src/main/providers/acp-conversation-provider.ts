@@ -544,6 +544,7 @@ const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   models: [],
   // ACP defines an advertised command as prompt text the agent runs.
   agentCommands: true,
+  rewind: true,
   fork: true,
   forkFromLiveSession: true,
 })
@@ -2714,6 +2715,25 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       } catch {
         return { ok: true, cursor: null }
       }
+    },
+    // ACP has no way to take a session back, so the chat goes on in a new one,
+    // and its next message carries the conversation that stays. The session it
+    // leaves is kept by the agent as it was.
+    rewindsFromHistory: true,
+    async rewind(input) {
+      const state = sessions.get(input.sessionId)
+      if (!state) return { ok: false, message: copy.server.acpConversationProvider.aCPSessionIsUnavailable }
+      completeContinuation(state)
+      if (state.turn) return { ok: false, message: copy.main.conversationRuntime.stopTheRunningTurnBefore2 }
+      dispose(state)
+      const history = input.keptHistory ?? []
+      state.nativeId = undefined
+      state.input = { ...state.input, resumeSessionId: undefined, fallbackHistory: history }
+      state.history = []
+      state.replayHistory = false
+      state.seedPending = history.length > 0
+      state.reportedContext = undefined
+      return { ok: true }
     },
     // The model is the agent's session config option. It is recorded here and
     // applied at the start of the next turn (sendTurn), so a turn already

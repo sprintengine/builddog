@@ -465,6 +465,33 @@ test('a chat that planned before it was reopened runs its next ordinary turn out
   }
 })
 
+test('a chat taken back goes on in a new session, whose first message carries the conversation that stays', async () => {
+  const f = await fixture()
+  const history = [
+    { role: 'user' as const, content: 'the first question' },
+    { role: 'assistant' as const, content: 'the first answer' },
+  ]
+  try {
+    expect(f.started[0]?.payload?.capabilities).toMatchObject({ rewind: true })
+    await turn(f, 'say later words')
+    expect(await f.provider.rewind?.({ ...f.input, cursor: null, keptHistory: history } as never)).toEqual({ ok: true })
+    const events = await turn(f, 'inspect history')
+    const text = String(payloads(events, 'content_delta')[0]?.text)
+    expect(text).toContain('the first answer')
+    expect(text).not.toContain('later words')
+    expect(payloads(events, 'session_updated')).toContainEqual(expect.objectContaining({ historySeeded: true }))
+    expect(await f.provider.rewind?.({ ...f.input, cursor: null, keptHistory: [] } as never)).toEqual({ ok: true })
+    expect(payloads(await turn(f, 'inspect history'), 'content_delta')[0]?.text).toBe('inspect history')
+    expect((await readFile(join(f.root, 'sessions.log'), 'utf8')).trim().split('\n')).toEqual([
+      'session/new',
+      'session/new',
+      'session/new',
+    ])
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test("a Plan turn runs in the agent's own plan mode, whatever that is called", async () => {
   // The address is the one that the protocol's session-modes page gives its plan mode.
   for (const id of ['https://agentclientprotocol.com/protocol/session-modes#plan', 'architect']) {
