@@ -163,6 +163,13 @@ test("a door's navigation is read row by row, and a row without an id or a label
   assert.equal(readDoorNav(null), null);
 });
 
+test("a row keeps its progress when it counts something", () => {
+  const read = (progress) => readDoorNav({ items: [{ id: "a", label: "A", progress }] }).items[0].progress;
+  assert.deepEqual(read({ done: 5, inReview: 1, remaining: 3 }), { done: 5, inReview: 1, inProgress: 0, remaining: 3 });
+  assert.equal(read({ done: 0 }), undefined);
+  assert.equal(read("half"), undefined);
+});
+
 test("rows with no section come first, then each heading in the order it first comes", () => {
   const groups = doorNavGroups([
     { id: "1", label: "One", section: "b" },

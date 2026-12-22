@@ -148,8 +148,11 @@ export const mount: ExtensionMount = async (root, studio) => {
 ```
 
 - `nav.set({ items, selected?, create? })` replaces the whole list. Each row
-  is `{ id, label, detail?, section?, menu? }`. `detail` is a second, quieter
-  line. Rows that share a `section` are drawn together under its name, each
+  is `{ id, label, detail?, progress?, section?, menu? }`. `detail` is a
+  second, quieter line. `progress` is `{ done, inReview?, inProgress?,
+  remaining? }`, whole counts of the work behind the row, drawn as a bar with
+  the share that is done, in place of `detail`. A row that counts nothing yet
+  shows its `detail`. Rows that share a `section` are drawn together under its name, each
   section where its first row stands, and rows without one come first.
   `menu` is the row's right-click menu, of `{ id, label, danger? }`, where
   `danger` draws a destructive item. `create` is a row at the top of the list,

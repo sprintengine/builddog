@@ -28,7 +28,7 @@ const words = copy.ui.stackedProgress
 const TONE: Record<Stage, string> = {
   done: 'var(--tone-good)',
   review: 'var(--tone-warn)',
-  progress: 'var(--accent-primary)',
+  progress: 'var(--tone-info)',
   remaining: 'var(--border-default)',
 }
 

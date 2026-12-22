@@ -58,6 +58,20 @@ test('a list is rows with an id and a label, each id once, and a create row with
   assert.match(doorNavProblem({ items: [], selected: 7 }) ?? '', /selected/)
 })
 
+test("a row's progress is whole counts, and only the named ones are kept", () => {
+  const row = (progress: unknown) => ({ items: [{ id: 'a', label: 'A', progress }] })
+  assert.equal(doorNavProblem(row({ done: 5, inReview: 1, inProgress: 0, remaining: 3 })), null)
+  assert.match(doorNavProblem(row({ remaining: 3 })) ?? '', /progress\.done/)
+  assert.match(doorNavProblem(row({ done: -1 })) ?? '', /progress\.done/)
+  assert.match(doorNavProblem(row({ done: 1, inReview: 0.5 })) ?? '', /progress\.inReview/)
+  assert.match(doorNavProblem(row('half')) ?? '', /progress is/)
+  assert.deepEqual(normalizeDoorNav(row({ done: 1, remaining: 2, blocked: 4 }) as never).items[0], {
+    id: 'a',
+    label: 'A',
+    progress: { done: 1, remaining: 2 },
+  })
+})
+
 test('a select names a row or none', () => {
   assert.equal(doorNavSelectProblem({ id: 'a' }), null)
   assert.equal(doorNavSelectProblem({ id: null }), null)

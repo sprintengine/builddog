@@ -486,6 +486,7 @@ export type StudioExtensionDoorNav = {
       id: string
       label: string
       detail?: string
+      progress?: { done: number; inReview?: number; inProgress?: number; remaining?: number }
       section?: string
       menu?: Array<{ id: string; label: string; danger?: boolean }>
     }>
