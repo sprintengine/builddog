@@ -230,7 +230,7 @@ over the field and never in it, and Tab puts the one showing in the box as its w
 (`src/renderer/src/components/workspace/agentComposer/typedSuggestion.ts`). The phone's New chat has the same page, with
 no suggestions: the painting, the hound or Dog and the line
 (`mobile/src/features/conversations/NewChatGreeting.tsx`), and the open chat's composer at the foot. The phone's +
-opens it on the project last chosen there (`mobile/src/features/conversations/useLastProject.ts`). Tests:
+opens it on the project last picked or started in there (`mobile/src/features/conversations/useLastProject.ts`). Tests:
 `src/renderer/src/components/workspace/agentComposer/typedSuggestion.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/suggestionBank.test.ts`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings

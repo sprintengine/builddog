@@ -172,8 +172,9 @@ project, Worktree, and the branch (`ComposerStrip.tsx`). It is one line. What
 does not fit goes into a "⋮" at its end: the branch first, then the machine,
 then Worktree, and the project last (`composerStripLogic.ts`).
 
-The chat list's + opens New on the project that this phone chose last, while
-its desktop still offers it (`useLastProject.ts`, read ahead so that the tap
+The chat list's + opens New on the project that this phone last picked from
+Choose project or started a chat in, by whichever way New came to it, while its
+desktop still offers it (`useLastProject.ts`, read ahead so that the tap
 waits on nothing), and otherwise opens Choose project. The project pill opens
 Choose project over New, and a place chosen there comes back to the same New
 with its words kept.

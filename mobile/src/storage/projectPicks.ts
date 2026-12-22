@@ -13,7 +13,10 @@ import {
 
 const file = () => new File(Paths.document, "project-picks.json");
 
-export async function loadProjectPicks(): Promise<ProjectPicks> {
+// Writes are chained, so that two quick picks are both kept.
+let writing: Promise<ProjectPicks> | null = null;
+
+async function read(): Promise<ProjectPicks> {
   try {
     const stored = file();
     if (!stored.exists) return {};
@@ -23,13 +26,22 @@ export async function loadProjectPicks(): Promise<ProjectPicks> {
   }
 }
 
+/** The picks as they stand, with any that is still being written. */
+export function loadProjectPicks(): Promise<ProjectPicks> {
+  return writing ?? read();
+}
+
 /** Remember that `projectKey` was chosen on `deviceId` now; answers the picks as they now stand. */
-export async function rememberProjectPick(deviceId: string, projectKey: string): Promise<ProjectPicks> {
-  const next = recordProjectPick(await loadProjectPicks(), deviceId, projectKey, Date.now());
-  try {
-    file().write(JSON.stringify(next));
-  } catch {
-    // The order is a convenience; a full disk must not stop the chat.
-  }
-  return next;
+export function rememberProjectPick(deviceId: string, projectKey: string): Promise<ProjectPicks> {
+  const at = Date.now();
+  writing = loadProjectPicks().then((picks) => {
+    const next = recordProjectPick(picks, deviceId, projectKey, at);
+    try {
+      file().write(JSON.stringify(next));
+    } catch {
+      // The order is a convenience; a full disk must not stop the chat.
+    }
+    return next;
+  });
+  return writing;
 }

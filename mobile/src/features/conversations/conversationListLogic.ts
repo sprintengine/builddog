@@ -8,6 +8,7 @@ import { cliForChatProvider } from "./launchLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { projectFolderOf } from "../projects/worktreeProjectLogic";
 
 // Where it lived first; the launch rules need it too, without importing this file.
 export { cliForChatProvider };
@@ -483,6 +484,19 @@ export function latestProjectPick(
     }
   }
   return latest && { deviceId: latest.deviceId, projectKey: latest.projectKey };
+}
+
+/**
+ * The key that a start is remembered under, the one its project has on New's
+ * list (`PickableProject.key`), or null where there is nothing to add: no
+ * project, or a project picked from the list, which was remembered then.
+ * `movedTo` is the project's folder on the machine that "Run on" moved New to.
+ * A folder that is a worktree is its project's.
+ */
+export function startedProjectKey(start: NewChatStart, movedTo?: string | null): string | null {
+  if (start.kind === "none") return null;
+  const folder = projectFolderOf(movedTo ?? start.folder ?? null);
+  return folder ? projectFolderKey(folder) : null;
 }
 
 /** Stored picks, fail-soft: anything that is not a device's map of folder to time is dropped. */

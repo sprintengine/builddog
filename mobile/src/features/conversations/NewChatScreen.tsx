@@ -56,7 +56,7 @@ import {
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
-import { chatLaunchAvailability, chatOpenedKey, projectNewChatStart } from "./conversationListLogic";
+import { chatLaunchAvailability, chatOpenedKey, projectNewChatStart, startedProjectKey } from "./conversationListLogic";
 import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
@@ -83,6 +83,7 @@ import {
   type PickerSelection,
 } from "./modelPickerLogic";
 import { knownModelPicks, loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
+import { rememberProjectPick } from "../../storage/projectPicks";
 import {
   keepNewChatPlacesFor,
   rememberNewChatPlace,
@@ -206,7 +207,14 @@ export function NewChatScreen({
 
   // Where it runs. Starts as the place the person chose; "Run on" may move
   // it to the same project on another machine, or under no project there.
-  const [target, setTarget] = useState({ deviceId, desktopName, start: initialStart, projectName });
+  const [target, setTarget] = useState<{
+    deviceId: string;
+    desktopName: string;
+    start: NewChatStart;
+    projectName: string;
+    /** The project's own folder on a machine that "Run on" moved to. */
+    movedTo?: string;
+  }>({ deviceId, desktopName, start: initialStart, projectName });
   const startIn = target.start;
   const workspaceId = startIn.kind === "project" ? startIn.workspaceId : "";
   // The folder a chat or a schedule starts in, in place of the workspace: a
@@ -589,6 +597,9 @@ export function NewChatScreen({
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
+    // The chat list's + opens New here next, however New came to this place.
+    const startedKey = startedProjectKey(startIn, target.movedTo);
+    if (startedKey) void rememberProjectPick(target.deviceId, startedKey);
     if (inContainer) {
       await startInContainer(paired, text);
       return;
@@ -823,10 +834,11 @@ export function NewChatScreen({
     }
     // A project open there only through worktree chats is asked for by its
     // folder, never by one of those chats (`projectNewChatStart`).
+    const movedTo = match.projectFolder?.trim() || match.folderPath?.trim() || "";
     const start = projectNewChatStart(
       {
         workspaceId: match.workspaceId,
-        folderPath: match.projectFolder?.trim() || match.folderPath?.trim() || "",
+        folderPath: movedTo,
         worktree: match.worktree ?? null,
       },
       desktops.find((entry) => entry.deviceId === next.deviceId)?.startsIn.folder ?? false,
@@ -836,6 +848,7 @@ export function NewChatScreen({
       desktopName: next.name,
       start,
       projectName: match.projectName,
+      movedTo,
     });
     movedMachine();
   };

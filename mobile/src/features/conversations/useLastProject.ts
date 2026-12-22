@@ -6,14 +6,14 @@ import type { ProjectChoice } from "./ChooseProjectScreen";
 import { latestProjectPick, pickableProjects, projectNewChatStart } from "./conversationListLogic";
 
 /**
- * The project this phone last chose for a new chat, while its desktop still
+ * The project this phone last chose or started a chat in, while its desktop still
  * offers it; null until that is known, and when there is none. It is read
  * ahead, so that the chat list's + never waits on a desktop. `refresh` reads
  * it again, for the chat list coming back to the front.
  */
 export function useLastProject(): { lastProject: ProjectChoice | null; refresh: () => void } {
   const { desktops, apiFor } = useChats();
-  const [lastProject, setLastProject] = useState<ProjectChoice | null>(null);
+  const [lastProject, setLastProject] = useState<{ projectKey: string; choice: ProjectChoice } | null>(null);
   const latest = useRef({ desktops, apiFor });
   latest.current = { desktops, apiFor };
   const reads = useRef(0);
@@ -24,6 +24,11 @@ export function useLastProject(): { lastProject: ProjectChoice | null; refresh: 
       const startable = latest.current.desktops.filter((desktop) => desktop.canStart);
       const picks = await loadProjectPicks();
       const pick = latestProjectPick(picks, startable.map((desktop) => desktop.deviceId));
+      if (read !== reads.current) return;
+      // Another project was chosen since: the one held is not offered while the new one is looked up.
+      setLastProject((held) =>
+        held && held.projectKey === pick?.projectKey && held.choice.deviceId === pick.deviceId ? held : null,
+      );
       const desktop = startable.find((candidate) => candidate.deviceId === pick?.deviceId);
       const listed = pick ? await latest.current.apiFor(pick.deviceId)?.listWorkspaces().catch(() => null) : null;
       if (read !== reads.current) return;
@@ -34,10 +39,13 @@ export function useLastProject(): { lastProject: ProjectChoice | null; refresh: 
       setLastProject(
         project && desktop
           ? {
-              deviceId: desktop.deviceId,
-              desktopName: desktop.name,
-              projectName: project.projectName,
-              start: projectNewChatStart(project, desktop.startsIn.folder),
+              projectKey: project.key,
+              choice: {
+                deviceId: desktop.deviceId,
+                desktopName: desktop.name,
+                projectName: project.projectName,
+                start: projectNewChatStart(project, desktop.startsIn.folder),
+              },
             }
           : null,
       );
@@ -50,5 +58,5 @@ export function useLastProject(): { lastProject: ProjectChoice | null; refresh: 
     .map((desktop) => desktop.deviceId)
     .join("\n");
   useEffect(refresh, [refresh, startable]);
-  return { lastProject, refresh };
+  return { lastProject: lastProject?.choice ?? null, refresh };
 }
