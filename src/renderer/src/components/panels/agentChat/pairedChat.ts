@@ -138,7 +138,7 @@ export function createPairedChatTransport(input: {
       | 'composedAt'
       | 'confirmedStale'
       | 'commandId'
-    > & { queue?: boolean },
+    > & { queue?: boolean; leaves?: () => boolean },
   ): Promise<Result> => {
     let uploadIds: string[] = []
     try {
@@ -147,6 +147,10 @@ export function createPairedChatTransport(input: {
       uploadIds = await staged(turn.attachments, turn.files)
     } catch (error) {
       return failed(error)
+    }
+    if (turn.leaves?.() === false) {
+      giveBack(uploadIds)
+      return { ok: false, message: copy.panels.agentChatView.stoppedBeforeItWent }
     }
     const params = {
       key: ref,

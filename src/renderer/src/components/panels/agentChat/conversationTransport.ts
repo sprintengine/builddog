@@ -174,10 +174,12 @@ export type ConversationTransport = {
    * Hand a message to the server the chat runs on, to hold until the turn
    * ends and send then; answered once it holds it. Used where
    * `capabilities.hostQueue` is, with what it carries beside its words only
-   * where `capabilities.hostQueueAttachments` is.
+   * where `capabilities.hostQueueAttachments` is. `leaves` is asked once, when
+   * what it carries is uploaded and the message is about to go: on false it is
+   * not sent, its uploads are given back, and the answer is a refusal.
    */
   queue?(
-    input: { key: ConversationKey } & Pick<
+    input: { key: ConversationKey; leaves?: () => boolean } & Pick<
       ConversationSendRequest<ConversationImageAttachment>,
       'message' | 'attachments' | 'skills' | 'mentions' | 'files'
     >,

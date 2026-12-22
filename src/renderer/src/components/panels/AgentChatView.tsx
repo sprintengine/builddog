@@ -2181,6 +2181,10 @@ function ConversationChatBodyAt({
   // written however long the pictures of one take. Answers whether the last
   // one was held: once one was not, those behind it stay here with it.
   const handOffsRef = useRef<{ last: Promise<boolean>; left: number }>({ last: Promise.resolve(true), left: 0 })
+  // Those that have not left yet, as their pictures and files are still going
+  // up. A Stop takes them back, since a message that reaches the server after
+  // it would start the agent again.
+  const notLeftRef = useRef(new Set<QueuedTurn>())
   // The held messages that a click is acting on, so a second click asks once.
   const takingBackRef = useRef(new Set<string>())
   const handToHost = useCallback(
@@ -2188,11 +2192,15 @@ function ConversationChatBodyAt({
       const queue = transport.queue
       if (!queue) return false
       setHandingOff((current) => [...current, turn])
+      notLeftRef.current.add(turn)
+      let left = false
       const handOffs = handOffsRef.current
       const before = handOffs.left > 0 ? handOffs.last : Promise.resolve(true)
       handOffs.left += 1
       const held = before.then(async (inOrder): Promise<{ ok: true } | { ok: false; message: string }> => {
         if (!inOrder) return { ok: false, message: appCopy.panels.agentChatView.oneAheadOfItWaits }
+        if (!notLeftRef.current.has(turn))
+          return { ok: false, message: appCopy.panels.agentChatView.stoppedBeforeItWent }
         const files = attachedFilesOf(turn.metadata.files)
         try {
           return await queue({
@@ -2202,6 +2210,7 @@ function ConversationChatBodyAt({
             ...(turn.metadata.skillIds.length ? { skills: turn.metadata.skillIds.map((id) => ({ id })) } : {}),
             ...(turn.metadata.mentions.length ? { mentions: turn.metadata.mentions } : {}),
             ...(files.length ? { files } : {}),
+            leaves: () => (left = notLeftRef.current.delete(turn)),
           })
         } catch (err) {
           return {
@@ -2214,7 +2223,12 @@ function ConversationChatBodyAt({
       const result = await held
       handOffs.left -= 1
       setHandingOff((current) => current.filter((entry) => entry !== turn))
-      if (result.ok) return true
+      if (result.ok) {
+        notLeftRef.current.delete(turn)
+        return true
+      }
+      // A Stop took it back: it is in the queue here already.
+      if (!left && !notLeftRef.current.delete(turn)) return false
       // Not held there: it waits here, whole, ahead of anything written since,
       // and is never lost. Nothing is said above the composer: its row already
       // shows it waiting. Why it stayed is for the diagnostics log.
@@ -2774,9 +2788,16 @@ function ConversationChatBodyAt({
     }
   }, [sessionId, pending, transport, forgetLostSession])
   // The person's Stop, which also holds what waits in the queue: the server
-  // holds its own part. "Stop and send" is `interrupt` alone.
+  // holds its own part, and one still on its way there comes back to the queue
+  // here. "Stop and send" is `interrupt` alone.
   const stopResponding = () => {
-    if (queuedTurns.length) setQueueHeld(true)
+    const takenBack = [...notLeftRef.current]
+    notLeftRef.current.clear()
+    if (takenBack.length) {
+      setHandingOff((current) => current.filter((turn) => !takenBack.includes(turn)))
+      setQueuedTurns((current) => [...takenBack, ...current])
+    }
+    if (takenBack.length || queuedTurns.length) setQueueHeld(true)
     void interrupt()
   }
 

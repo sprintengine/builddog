@@ -630,6 +630,28 @@ test('a queued message is held by its Studio whole: its picture and its file go 
   expect(discarded).toEqual(['up-3'])
 })
 
+test('a queued message that is stopped while its picture goes up is not sent, and gives the picture back', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const asked: string[] = []
+  const client = {
+    request: async (method: string) => {
+      asked.push(method)
+      if (method === 'uploads.begin') return { uploadId: 'up-1', chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') return { received: 0 }
+      return {}
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never)
+  const stopped = await parts.queue!({
+    key: { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' },
+    message: 'with a picture',
+    attachments: [{ id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }],
+    leaves: () => false,
+  })
+  expect(stopped.ok).toBe(false)
+  expect(asked).toEqual(['uploads.begin', 'uploads.append', 'uploads.discard'])
+})
+
 test('where the chat says its Studio holds a queued message whole, its transport carries the pictures; where not, the view is told so', async () => {
   const { createStudioConversationParts } = await import('./studioChat')
   const { negotiateChatCapabilities } = await import('../../../../../../packages/client-runtime/src/public')

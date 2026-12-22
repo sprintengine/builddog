@@ -1424,7 +1424,10 @@ each is reached only from the desktop that holds it.
   (`holdBack` in `scheduled-messages.ts`, `onHold` on each message in the frame),
   in the file with the messages, so every window and phone shows it and a
   restart keeps it. Stop and send is not a plain Stop: its message goes next and
-  the ones behind it follow as before, unless they were held already. A turn that
+  the ones behind it follow as before, unless they were held already. A message
+  whose pictures or files are still going up when Stop is pressed is not sent: it
+  waits in the pane, and Resume sends it after the ones the machine holds. What
+  another agent queues goes ahead of the held messages and leaves them held. A turn that
   ends, fails or meets a usage limit holds nothing, nor does an agent's
   interrupt, and a message scheduled for a time goes at its time. A Stop between
   turns, which ends background work, finds nothing waiting and so holds nothing.

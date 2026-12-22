@@ -2166,6 +2166,53 @@ test('an image dropped on a chat over there that takes images is attached, and g
   }
 })
 
+test('a Stop takes back a message whose picture is still going up, and Resume sends it after the held ones', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
+  const held = { id: 'sm-1', text: 'First', createdAt: 1_700_000_000_000 }
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
+      chat.emit({ type: 'queued', messages: [held] })
+    })
+    let uploaded = () => undefined as void
+    chat.far['uploads.append'].mockImplementationOnce(
+      () => new Promise((resolve) => (uploaded = () => resolve({ received: 8 }))) as never,
+    )
+    await chat.act(async () => {
+      dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
+    })
+    await chat.act(async () => chat.type('With a picture'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('button[aria-label="Stop responding"]')!.click(),
+    )
+    expect(chat.far['conversation.interrupt']).toHaveBeenCalledTimes(1)
+    await chat.act(async () => {
+      chat.emit({ type: 'queued', messages: [{ ...held, onHold: true }] })
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+    })
+    await chat.act(async () => uploaded())
+    expect(chat.far['conversation.send'], 'nothing goes after the Stop').not.toHaveBeenCalled()
+    expect(chat.far['uploads.discard']).toHaveBeenCalledExactlyOnceWith({ uploadIds: ['upload-1'] })
+    const rows = [...chat.host.querySelectorAll('[aria-label="Queued message"]')].map((row) => row.textContent)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('First')
+    expect(rows[1]).toContain('With a picture')
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(chat.far['conversation.resumeQueued']).toHaveBeenCalledTimes(1)
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [held] }))
+    expect(chat.far['conversation.send'], 'behind the one written before it').not.toHaveBeenCalled()
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [] }))
+    expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
+    expect(chat.far['conversation.send'].mock.lastCall![0]).toMatchObject({
+      message: 'With a picture',
+      uploadIds: ['upload-2'],
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a message with a picture queued for a machine that holds it whole goes over at once, and nothing waits here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
   try {

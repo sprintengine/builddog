@@ -840,6 +840,7 @@ export function createStudioConversationParts(
             )
           })
           const uploadIds = [...pictures, ...files]
+          if (input.leaves?.() === false) throw new Error(copy.panels.agentChatView.stoppedBeforeItWent)
           return await askUntilAnswered(client, 'conversation.send', {
             key: refOf(input.key),
             message: input.message,

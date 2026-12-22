@@ -7967,6 +7967,7 @@ export const en = {
       theyWaitAboveThe: (picturesNotKept: number) =>
         `They’ll go after your next message, or press Send now on one.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'One picture was' : `${picturesNotKept} pictures were`} too big to keep.` : ''}`,
       oneAheadOfItWaits: 'A message ahead of this one is waiting here.',
+      stoppedBeforeItWent: 'The turn was stopped before this message was sent.',
       theMessageDidNotReach: 'Couldn’t deliver your message to the agent. Try again.',
       queuedMessageKeptHere: (serverName: unknown) =>
         `${serverName} couldn’t keep a queued message, so it’s waiting in this window`,
