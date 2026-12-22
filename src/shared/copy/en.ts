@@ -1389,7 +1389,7 @@ export const en = {
         workspaceHasNoProjectFolder: (workspaceId: unknown) => `Workspace "${workspaceId}" has no project folder.`,
         thisConversationIsNoLonger: 'This conversation is no longer readable by this module.',
         commandIdMustBeAString: (limit: unknown) => `"commandId" must be a string of 1 to ${limit} characters.`,
-        followTakesAnObjectOf: 'follow takes an object of options, or none.',
+        optionsMustBeAnObject: 'The options must be an object, or left out.',
         afterSeqMustBeASequence: '"afterSeq" must be a sequence number.',
         generationMustBeTheGeneration: '"generation" must be the generation a snapshot or fence named.',
         turnLimitMustBeBetween1: '"turnLimit" must be between 1 and 100.',
@@ -1579,6 +1579,14 @@ export const en = {
         toMustBeAfterFrom: '"to" must be after "from".',
         workspaceIdMustBeAWorkspace: '"workspaceId" must be a workspace id.',
         limitMustBeAWhole: (max: number) => `"limit" must be a whole number from 1 to ${max}.`,
+        aChatRefNamesIts: 'A chat ref names its workspaceId and agentId.',
+        noChatInWorkspace: (agentId: unknown, workspaceId: unknown) =>
+          `No chat "${agentId}" in an open workspace "${workspaceId}".`,
+        thisChatIsNoLonger: 'This chat is no longer open on this server.',
+        beforeMustBeA: '"before" must be the "before" of a page.',
+        callIdIsRequired: '"callId" must be the id of a call.',
+        noDetailOfCall: (callId: unknown) => `Nothing was kept of a call "${callId}" in this chat.`,
+        theAgent: 'The agent',
       },
     },
     modules: {
