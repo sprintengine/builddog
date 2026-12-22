@@ -1,9 +1,11 @@
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE, launchPromptReadsAsOption } from '../../shared/agent-launch'
 import type { AgentStarter, AgentState } from '../../shared/agent-state'
 import { parseCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import {
+  subagentAwaitsSignIn,
   subagentEnded,
   subagentLiveStatusOf,
   subagentStatusOf,
@@ -33,6 +35,7 @@ import {
   type AgentStarterResolver,
 } from './launch-permission-cap'
 import { copy } from '../../shared/copy'
+import { conversationSignInName } from '../conversation-sign-in-name'
 
 /**
  * Sub-agents: a chat starts another chat that belongs to it, on any CLI that
@@ -128,7 +131,13 @@ export type SubagentToolsDeps = {
     message: string,
     /** Who sends it, for the extensions' prompt hooks it meets. */
     starter: AgentStarter,
-  ) => Promise<{ ok: true } | { ok: false; message: string }>
+  ) => Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }>
+  /**
+   * Whether the person is offered this sub-agent's CLI's sign-in in the
+   * parent's chat, and its task carries on by itself once they have signed in
+   * (subagent-sign-in.ts). Absent, nobody is.
+   */
+  signInOffered?: (chat: { workspaceId: string; agentId: string }) => boolean
   /** Whether a provider's chats pick up their CLI session again, for a sub-agent with no session listed now. */
   providerResumes?: (providerId: string) => boolean
   /** Absent where this process has no chats to drive. */
@@ -199,11 +208,20 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
       ? await deps.subagents?.result({ workspaceId, agentId }).catch(() => null)
       : null
     const startedAt = agent?.subagentOf?.startedAt ?? null
+    const cli = cliForConversationProvider(providerId) ?? agent?.cli ?? null
+    const words = copy.main.automation.subagentTools
+    // Not signed in is neither a crash nor a reason to start it over.
+    const signInName = conversationSignInName(cli ?? '')
+    const next = !subagentAwaitsSignIn(agent, summary)
+      ? extra.next
+      : deps.signInOffered?.({ workspaceId, agentId })
+        ? words.notSignedInAndAsked(signInName)
+        : words.notSignedIn(signInName)
     return {
       ok: true,
       subagentId: agentId,
       workspaceId,
-      cli: cliForConversationProvider(providerId) ?? agent?.cli ?? null,
+      cli,
       model: agent?.conversation?.modelId ?? null,
       readOnly: agent?.subagentReadOnly === true,
       mode: agent?.conversationMode ?? 'default',
@@ -219,7 +237,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
       round: agent?.subagentRound?.n ?? 1,
       roundStartedAt: agent?.subagentRound?.startedAt ?? startedAt,
       endedAt: agent?.subagentEnd?.at ?? (subagentEnded(status) ? (summary?.lastTurnEndedAt ?? null) : null),
-      ...(extra.next ? { next: extra.next } : {}),
+      ...(next ? { next } : {}),
     }
   }
 
@@ -471,7 +489,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         const startedAt = (chats.now ?? Date.now)()
         // The first send can fail before the launch has answered with the id.
         let childId: string | undefined
-        let firstSendFailed: string | undefined
+        let firstSendFailed: { message: string; failure?: AgentFailure } | undefined
         let launched: Awaited<ReturnType<SubagentToolsDeps['launch']>>
         starting.set(startKey, (starting.get(startKey) ?? 0) + 1)
         try {
@@ -491,9 +509,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             ...(readOnlyRun?.mode ? { mode: readOnlyRun.mode } : {}),
             subagentOf: { agentId: parent.agentId, startedAt, task: taskLine(args.task) },
             ...(readOnly ? { subagentReadOnly: true } : {}),
-            onFirstSendFailed: (message) => {
-              if (childId) deps.subagents?.fail({ workspaceId: parent.workspaceId, agentId: childId }, message)
-              else firstSendFailed = message
+            onFirstSendFailed: (message, failure) => {
+              const refused = { ...(failure ? { failure } : {}), task: prompt }
+              if (childId) deps.subagents?.fail({ workspaceId: parent.workspaceId, agentId: childId }, message, refused)
+              else firstSendFailed = { message, ...(failure ? { failure } : {}) }
             },
           } satisfies ConversationLaunchRequest)
         } catch (error) {
@@ -506,35 +525,41 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           if (left > 0) starting.set(startKey, left)
           else starting.delete(startKey)
         }
-        if (!launched.ok) {
+        // Its CLI is not signed in, so it never started. It stays a sub-agent of
+        // this chat, ended, for the person to sign in beside it.
+        const signedOut = !launched.ok && deps.subagents ? launched.signedOut : undefined
+        if (!launched.ok && !signedOut) {
           // A refusal the caller can act on stays itself; a start that failed
           // has already taken its record back out.
           const named = launched.code === 'unsupported_effort' || launched.code === 'cli_not_conversational'
           return toolError(named ? launched.code : 'launch_failed', launched.message)
         }
-        childId = launched.agentId
-        if (firstSendFailed) {
-          deps.subagents?.fail({ workspaceId: parent.workspaceId, agentId: launched.agentId }, firstSendFailed)
-        }
+        const started = launched.ok
+          ? { agentId: launched.agentId, sessionId: launched.sessionId, name: launched.name }
+          : { agentId: signedOut!.agentId, sessionId: signedOut!.agentId, name: signedOut!.name }
+        const child = { workspaceId: parent.workspaceId, agentId: started.agentId }
+        childId = started.agentId
+        if (!launched.ok) deps.subagents?.fail(child, launched.message, signedOut)
+        else if (firstSendFailed)
+          deps.subagents?.fail(child, firstSendFailed.message, { ...firstSendFailed, task: prompt })
 
         const linked: LaunchLinkResult = deps.linkLaunchedAgent
           ? deps.linkLaunchedAgent({
               parent,
               child: {
-                workspaceId: launched.workspaceId,
-                agentId: launched.agentId,
-                sessionId: launched.sessionId,
+                ...child,
+                sessionId: started.sessionId,
                 transport: 'conversation',
-                name: launched.name,
+                name: started.name,
                 subagent: true,
                 cli,
               },
             })
           : { linked: false, reason: NOT_TOLD_UNAVAILABLE }
 
-        if (args.wait === true) return toolSuccess(await waited(chats, parent.workspaceId, launched.agentId, timeoutMs))
+        if (args.wait === true) return toolSuccess(await waited(chats, parent.workspaceId, started.agentId, timeoutMs))
         return toolSuccess(
-          await answer(chats, parent.workspaceId, launched.agentId, {
+          await answer(chats, parent.workspaceId, started.agentId, {
             next: linked.linked
               ? copy.main.automation.subagentTools.itsResultReachesYouAs
               : copy.main.automation.subagentTools.callSubagentStatusWithWait,
@@ -706,7 +731,11 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           gatewayCallerStarter(context, deps.resolveAgentPermissionPreset, deps.agentStarterOf),
         ).then(
           (sent) => {
-            if (!sent.ok) lifecycle.fail(chat, sent.message)
+            if (!sent.ok)
+              lifecycle.fail(chat, sent.message, {
+                ...(sent.failure ? { failure: sent.failure } : {}),
+                task: String(args.task),
+              })
           },
           (error: unknown) =>
             lifecycle.fail(

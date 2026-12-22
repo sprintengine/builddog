@@ -43,6 +43,25 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 `src/server/conversation-stream-shaping.test.ts`,
 `mobile/src/features/conversations/conversationLogic.regression.test.js`.
 
+**Files, pictures and Markdown in a reply**: a file link and its menu in
+`src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
+`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`; a step's screenshots and a running
+command's output, which follows its newest line, in
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. What a link or a picture names is read by
+`src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
+`ReplyFiles.tsx`; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
+`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
+an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
+(`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
+`mobile/src/components/document/rich/replyFolds.ts`).
+Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`. Doc: `docs/conversations.md`. Tests:
+`src/renderer/src/components/panels/agentChat/conversationLinksElsewhere.test.tsx`,
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.test.tsx`,
+`src/main/automation/tailnet/tailnet-studio-chat-host.test.ts`, `src/renderer/src/utils/markdownReplyTags.test.tsx`,
+`mobile/src/features/conversations/replyFileLogic.regression.test.js`,
+`mobile/src/components/document/markdownMarks.regression.test.js` and
+`mobile/src/components/document/rich/replyFolds.regression.test.js`.
+
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
@@ -119,6 +138,11 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
+project's settings left off, and a line in the chat when one was too large to include):
+`src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:
+`src/main/providers/claude-agent-provider-project-instructions.test.ts`.
+
 **Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
 place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
 queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
@@ -134,6 +158,18 @@ reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/
 `src/renderer/src/components/workspace/windowNavigationBoard.test.ts`,
 `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**Codex chats** (its thinking, a message into a running turn, a question that it does not wait for, commands and
+sub-agents that outlast their turn, stopping one of them, and Edit from here):
+`src/main/providers/codex-conversation-provider.ts` over `codex-json-rpc.ts`, with each step's row read by
+`codex-items.ts`. What the runtime does for every provider with a member of the same kind is in
+`src/main/conversation-runtime.ts`: `answerOpenQuestion` sends the answer to a question marked `blocking: false`, and a
+session that starts closes the commands that the one before it left open. `src/server/core/conversation-host.ts` starts
+a chat's session again for an answer from a paired machine or the phone. How each part works is in
+`docs/conversations.md` and `docs/design/conversation-stateful-provider-contract.md`. Tests:
+`src/main/providers/codex-conversation-provider.test.ts`, `src/main/conversation-runtime-codex.test.ts` (the adapter
+and the runtime together, on message shapes recorded from Codex), `src/server/core/conversation-host.test.ts`,
+`packages/conversation-timeline/test/conversationProjection.test.ts`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
@@ -144,6 +180,25 @@ when picked. Which actions and which commands a chat has is
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
+**A chat whose saved session is gone** (a Claude chat whose session file was cleaned up goes on in a new session
+that is pointed at the chat's messages, with one line where that happened): found by `ensureResumableTranscript`
+(`src/main/providers/claude-transcript-integrity.ts`) as `claude-agent-provider.ts` starts the child, and handed off by
+`handOffLostSession` in `src/main/conversation-runtime.ts`, as a `context_handed_off` marked `sessionLost`. Tests:
+`src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
+`packages/conversation-timeline/test/handoff.test.ts`.
+
+**What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
+the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
+on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
+(`followSchedules`) and carried as a `scheduled` entry of `backgroundTasks`. Tests:
+`src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**A message steered in during a long command** (the shell command that a Claude chat's turn waits on goes to the
+background, so that the message is read at once): `moveWaitedOnCommandsToBackground` in
+`src/main/providers/claude-agent-provider.ts`, beside the same for a sub-agent. Tests:
+`src/main/providers/claude-agent-provider-steer-command.test.ts`, `claude-agent-provider-spare-agents.test.ts`.
 
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
@@ -326,9 +381,14 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
-and its row says until when it waits. Doc: `docs/conversations.md`
+and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in in the chat that started
+it, under the row that says it failed (placed by `src/shared/subagent-sign-in-place.ts`, drawn by
+`src/renderer/src/components/panels/agentChat/SubagentSignIn.tsx`; the phone's in
+`mobile/src/features/conversations/ConversationScreen.tsx`), and the server that ran the sign-in gives it its task again
+as a new round (`src/main/subagent-sign-in.ts`). Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
-`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime).
+`src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime),
+`src/main/subagent-sign-in.test.ts`, `src/renderer/src/components/panels/agentChat/SubagentSignIn.test.tsx`.
 
 **Plugin offers in a chat** (`plugin.offer`): `src/main/automation/plugin-tools.ts`,
 `src/renderer/src/components/panels/agentChat/pluginOffer/PluginOfferCard.tsx`; the phone's card, which
@@ -1839,13 +1899,13 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
-`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+account read that names no account, its `unauthorized` or a connection refused with 401, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
 with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
 `src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
 failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
 `agentSignInName` in `packages/client-runtime/src/capabilities/chatCapabilities.ts`. The desktop's card is
-`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired in `AgentChatView.tsx` through the chat's
-services (`studioChat.ts`). The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
+`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired through the chat's services (`studioChat.ts`) by
+`src/renderer/src/components/panels/agentChat/useChatSignIn.ts`, for the chat and for each of its sub-agents. The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
 with `mobile/src/features/conversations/chatSignInLogic.ts`. A CLI with no such sign-in keeps the terminal or the
 command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.test.ts`,
 `src/renderer/src/components/panels/agentChat/turnErrorBlock.test.tsx`,

@@ -1,0 +1,23 @@
+/* What every page shares: the brand's colours, the bar at the top, the buttons
+   and the cards. The page is cream. Each painting is a card with soft round
+   corners that stands a little in from the edges, and the quiet sections
+   stand straight on the cream. All type is Inter, as in the app. */
+:root { --orange: #f84924; --ink: #190d08; --cream: #f9f1df; --inset: clamp(8px, 1.6vw, 24px); --round: clamp(22px, 2.8vw, 40px); }
+body { background: var(--cream); color: var(--ink); }
+.card { margin: 0 var(--inset) var(--inset); border-radius: var(--round); overflow: clip; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px); }
+h1, h2 { font-weight: 800; letter-spacing: -0.045em; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: clamp(14px, 1.6vw, 22px) clamp(20px, 5vw, 56px); max-width: 1312px; margin: 0 auto; }
+.brand { display: flex; } .brand img { height: 34px; width: auto; }
+.nav nav { display: flex; gap: clamp(14px, 3vw, 28px); align-items: center; font-size: 0.95rem; font-weight: 500; }
+.nav nav a { text-decoration: none; white-space: nowrap; }
+@media (max-width: 759px) { .brand img { height: 23px; } }
+@media (max-width: 480px) { .nav nav { font-size: 0.88rem; } }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 0.8em 1.35em; border-radius: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; background: var(--ink); color: var(--cream); box-shadow: 0 10px 24px -10px rgba(60, 8, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -12px rgba(60, 8, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.btn:active { transform: translateY(1px); }
+.link { font-size: 0.98rem; font-weight: 500; text-underline-offset: 4px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+.dark a:focus-visible, .dark button:focus-visible { outline-color: var(--cream); }
+.nav nav a:hover, .link:hover, .foot a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }

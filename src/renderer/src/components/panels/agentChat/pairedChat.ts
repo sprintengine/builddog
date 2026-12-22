@@ -358,9 +358,13 @@ export function createPairedChatTransport(input: {
       }
     },
     // By the step's id, never its path, which names a file over there.
-    toolImage: async ({ toolUseId }) => {
+    toolImage: async ({ toolUseId, image }) => {
       try {
-        const picture = await ask(client, 'conversation.picture', { key: ref, toolUseId })
+        const picture = await ask(client, 'conversation.picture', {
+          key: ref,
+          toolUseId,
+          ...(image === undefined ? {} : { image }),
+        })
         return { ok: true, src: `data:${picture.mediaType};base64,${picture.dataBase64}` }
       } catch (error) {
         const unsupported = error instanceof StudioError && ['unknown_method', 'outdated'].includes(error.code)

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Alert,
   AppState,
@@ -85,7 +85,9 @@ import { uploadEach } from "./photoPicks";
 import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
+import type { FileViewFile } from "./shownSteps";
 import { useChatEditorShown } from "./editorShown";
 import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
@@ -95,7 +97,7 @@ import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
 import { STUDIO_NAME } from "./studioNotice";
-import { questionAnswers, questionStep } from "./questionStepLogic";
+import { questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
 import {
   cliModelLabel,
   compactionLabel,
@@ -127,6 +129,7 @@ import {
   FailedTurnCard,
   type PhoneChatSignIn,
   SubagentStartRow,
+  ChatSignIn,
   ThinkingRow,
   ToolGroup,
   AgentNoticeRow,
@@ -175,6 +178,8 @@ import {
   subagentStartFacts,
   subagentThread,
   workingLabel,
+  subagentSignedOut,
+  subagentSignInPlaces,
   type SubagentChatParent,
 } from "./subagentLogic";
 import {
@@ -199,6 +204,7 @@ import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
@@ -218,11 +224,11 @@ import { useSurfacePanels } from "../panels/useSurfacePanels";
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 
-// What the header says about the link while it is not live. Live says nothing:
-// the chat's own content is the evidence.
+// What the header says about a link that is down or refused. A chat that is
+// live, or on its way there, says nothing.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
-  connecting: appCopy.phone.conversations.conversationScreen.connecting,
-  synchronizing: appCopy.phone.conversations.conversationScreen.updating,
+  connecting: "",
+  synchronizing: "",
   live: "",
   offline: appCopy.phone.conversations.conversationScreen.offline,
   unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
@@ -241,34 +247,6 @@ const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
 // that gap, with two frames to spare. It holds for rows that arrive after the
 // chat opened too, which reach the list the same way. It was 180 ms.
 const LAND_QUIET_MS = 80;
-
-// Connecting and catching up are how every chat opens, so they are said only
-// when they take long enough to notice, and then held long enough to read.
-const SETTLING_NOTE_AFTER_MS = 200;
-const SETTLING_NOTE_HELD_MS = 400;
-
-/**
- * Whether the quiet note about a chat that is still connecting is shown. It
- * shows only once `settling` has lasted SETTLING_NOTE_AFTER_MS, so a chat that
- * goes live quickly never shows it, and once shown it stays for at least
- * SETTLING_NOTE_HELD_MS, so it never flickers. What it holds is tied to the
- * chat it was shown for, so one chat's note never shows on another.
- */
-function useSettlingNote(settling: boolean, chatKey: string): boolean {
-  const [shown, setShown] = useState<{ chatKey: string; at: number } | null>(null);
-  const shownHere = shown?.chatKey === chatKey ? shown : null;
-  useEffect(() => {
-    if (settling) {
-      if (shownHere) return;
-      const timer = setTimeout(() => setShown({ chatKey, at: Date.now() }), SETTLING_NOTE_AFTER_MS);
-      return () => clearTimeout(timer);
-    }
-    if (!shownHere) return;
-    const timer = setTimeout(() => setShown(null), Math.max(0, shownHere.at + SETTLING_NOTE_HELD_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [settling, chatKey, shownHere]);
-  return shownHere !== null;
-}
 
 // The skeleton's two exchanges: how wide the person's bubble is, then how
 // wide each line of the reply under it is.
@@ -320,6 +298,7 @@ export function ConversationScreen({
   onOpenPlan,
   onOpenChanges,
   onOpenEditorShown,
+  onOpenFile,
   onOpenPullRequest,
   onOpenPanel: openPanel,
   opening,
@@ -367,6 +346,8 @@ export function ConversationScreen({
   onOpenChanges?: (turnSeq: number) => void;
   /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
+  /** Opens a file that a reply links to, to read. */
+  onOpenFile?: (file: FileViewFile) => void;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -429,6 +410,9 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  // The files and pictures that its replies name, relative ones in the chat's folder.
+  const [replyFolder, setReplyFolder] = useState<string | null>(null);
+  const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -440,7 +424,7 @@ export function ConversationScreen({
   // rather than opening a second socket (see liveConversation.ts).
   usePublishConversation(
     { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-    { ...chat, deviceId, images, ...(parent ? { parent } : {}) },
+    { ...chat, deviceId, images, files, ...(parent ? { parent } : {}) },
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
@@ -663,6 +647,7 @@ export function ConversationScreen({
         setDogChat(workspace?.dog === true);
         setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
         setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
+        setReplyFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -1094,6 +1079,7 @@ export function ConversationScreen({
       onNotice: chat.setNotice,
       images,
       sentImages,
+      files,
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
@@ -1106,6 +1092,7 @@ export function ConversationScreen({
       chat.setNotice,
       images,
       sentImages,
+      files,
       stepChat,
       fileViews,
       session?.desktopName,
@@ -1158,21 +1145,10 @@ export function ConversationScreen({
   // The header says how the link is and nothing else. What went wrong with
   // an action is said where it happened: on its request's card, or in the
   // composer's tray, where it can be dismissed.
-  // Connecting and catching up are normal, so they are said quietly and only
-  // when they last (`useSettlingNote`). The words stay as they were while the
-  // note is held after the chat goes live. Only a link that is down or
-  // refused is said in the warning's ink, and at once.
-  const settling = chat.state === "connecting" || chat.state === "synchronizing";
-  const settlingWords = useRef("");
-  // A container that is stopped is started by the desktop first, which can take minutes.
-  if (settling)
-    settlingWords.current =
-      container && chat.state === "connecting"
-        ? appCopy.phone.conversations.conversationScreen.openingItsContainer
-        : CONNECTION_WORDS[chat.state];
-  const settlingNoteShown = useSettlingNote(settling, JSON.stringify([deviceId, thread.workspaceId, thread.agentId]));
-  const linkTrouble = !settling && chat.state !== "live";
-  const status = linkTrouble ? CONNECTION_WORDS[chat.state] : settlingNoteShown ? settlingWords.current : "";
+  // Connecting and catching up are how every chat opens, so they say nothing:
+  // the transcript, or its skeleton, is on screen meanwhile. Only a link that
+  // is down or refused is said, in the warning's ink.
+  const status = CONNECTION_WORDS[chat.state];
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
@@ -1644,7 +1620,12 @@ export function ConversationScreen({
         ? (subagent: ConversationSubagent) =>
             onOpenSubagent({
               thread: subagentThread(subagent, activeThread),
-              parent: { agentId: thread.agentId, name: chatTitleRef.current, main: !parent },
+              parent: {
+                agentId: thread.agentId,
+                name: chatTitleRef.current,
+                main: !parent,
+                ...(subagentSignedOut(subagent) ? { signedOut: true } : {}),
+              },
             })
         : undefined,
     [onOpenSubagent, activeThread, thread.agentId, parent],
@@ -1660,6 +1641,7 @@ export function ConversationScreen({
   const signInCalls = chat.api?.signIn;
   const signInProvider = activeThread.providerId;
   const signInRowId = !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
+  const inSubagent = parent !== undefined;
   const turnBusyNow = useRef(chat.turnBusy);
   turnBusyNow.current = chat.turnBusy;
   const [resendWhenLive, setResendWhenLive] = useState<string | null>(null);
@@ -1678,13 +1660,38 @@ export function ConversationScreen({
       wait: (id) => signInCalls.wait(id),
       cancel: (id) => signInCalls.cancel(id),
       onSignedIn: () => {
-        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId);
+        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId, inSubagent);
         if (!next) return;
         if ("send" in next) setResendWhenLive(next.send);
         else setText((typed) => (typed.trim() ? typed : next.putBack));
       },
     };
-  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, thread.workspaceId, thread.agentId]);
+  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
+  // A subagent whose CLI is not signed in has that CLI's sign-in under the row
+  // that says it failed, or under its start until that row is there.
+  // The desktop carries on with its task once the sign-in has finished, so
+  // nothing is sent from here.
+  const signInSubagent = useCallback(
+    (subagent: { providerId: string; workspaceId: string; agentId: string }): PhoneChatSignIn | undefined => {
+      const name = agentSignInName(chatThreadCli(subagent));
+      if (!chat.offers.providerSignInFlow || !canOperate || !name || !signInCalls) return undefined;
+      const { providerId, workspaceId, agentId } = subagent;
+      return {
+        name,
+        start: () => signInCalls.start({ providerId, workspaceId, agentId }),
+        paste: (id, code) => signInCalls.paste(id, code),
+        wait: (id) => signInCalls.wait(id),
+        cancel: (id) => signInCalls.cancel(id),
+        onSignedIn: () => undefined,
+      };
+    },
+    [chat.offers.providerSignInFlow, canOperate, signInCalls],
+  );
+  const signInPlaces = useMemo(() => subagentSignInPlaces(chat.rows, chat.subagents), [chat.rows, chat.subagents]);
+  const neverStarted =
+    parent?.signedOut && signInProvider
+      ? signInSubagent({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId })
+      : undefined;
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.
@@ -1719,6 +1726,8 @@ export function ConversationScreen({
           }
           onOpenSubagent={openSubagent}
           onOpenAgents={onOpenAgents}
+          signInSubagent={drawsSubagentSignIn(item, signInPlaces) ? signInSubagent : undefined}
+          signInPlaces={drawsSubagentSignIn(item, signInPlaces) ? signInPlaces : undefined}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
       );
@@ -1733,7 +1742,7 @@ export function ConversationScreen({
         drawn
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, signInSubagent, signInPlaces],
   );
   // The turn's working line at the transcript's foot; in Dog's chat it stands
   // to his right.
@@ -1769,7 +1778,7 @@ export function ConversationScreen({
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
             and where the chat is, what its agent touched, and what the More
-            menu held. The link's state, when it is not live, says itself
+            menu held. A link that is down or refused says so
             under the title. */}
         <View pointerEvents="box-none" style={styles.float}>
           <CircleButton
@@ -1791,7 +1800,7 @@ export function ConversationScreen({
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
             {status ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, linkTrouble ? styles.warnInk : null]}>
+              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
                 {status}
               </Text>
             ) : parent && onOpenParent ? (
@@ -1911,7 +1920,9 @@ export function ConversationScreen({
           // A chat with no rows yet draws the shape of its transcript; one
           // that is live and still empty says how to begin.
           ListEmptyComponent={
-            chat.state === "live" ? (
+            neverStarted ? (
+              <ChatSignIn signIn={neverStarted} />
+            ) : chat.state === "live" ? (
               <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}</Text>
             ) : (
               <TranscriptSkeleton />
@@ -2199,6 +2210,7 @@ export function ConversationScreen({
                   pending={item}
                   command={command}
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  dismissable={questionDismissable(item, canOperate)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
@@ -2664,17 +2676,22 @@ export function StartingChatScreen({
                 {title}
               </Text>
             </View>
-            <Text accessibilityLiveRegion="polite" style={styles.floatStatus}>
-              {appCopy.phone.conversations.conversationScreen.startingOn(desktopName)}
-            </Text>
           </View>
         </View>
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
+          <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
         </ScrollView>
       </View>
     </ScreenFrame>
   );
+}
+
+/** Whether a subagent's sign-in is drawn in this row. */
+function drawsSubagentSignIn(row: ConversationRow, places: ReadonlyMap<string, ConversationSubagent>): boolean {
+  if (places.size === 0) return false;
+  if (row.kind === "tools") return row.tools.some((tool) => places.has(tool.id));
+  return row.kind === "studio" && Boolean(row.notices?.some((_, index) => places.has(noticePlace(row.id, index))));
 }
 
 /**
@@ -2700,7 +2717,13 @@ const ConversationItem = memo(function ConversationItem({
   onQuoteReply,
   marks,
   signIn,
+  signInSubagent,
+  signInPlaces,
 }: {
+  /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
+  signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
+  /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
+  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | undefined;
   /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
   signIn?: PhoneChatSignIn;
   /** The passages quotes mark in this reply; only an agent's reply is handed them. */
@@ -2777,11 +2800,19 @@ const ConversationItem = memo(function ConversationItem({
           reply
           streaming={streaming}
           onLinkBlocked={onLinkBlocked}
+          files={source.files}
+          message={row.id}
           marks={marks}
         />
       </View>
     );
   }
+  const signInsAt = (places: readonly string[]) =>
+    places.flatMap((place) => {
+      const subagent = signInPlaces?.get(place);
+      const offered = subagent && signInSubagent?.(subagent);
+      return offered ? [<ChatSignIn key={subagent.providerId} signIn={offered} />] : [];
+    });
   // A message Studio sent the chat itself: its quiet line under Studio's name,
   // as the desktop draws it, never the person's bubble and nothing to act on.
   // News about agents the chat launched: a step per agent, its reply behind
@@ -2790,7 +2821,10 @@ const ConversationItem = memo(function ConversationItem({
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
-          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} />
+          <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
+            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
+            {signInsAt([noticePlace(row.id, index)])}
+          </Fragment>
         ))}
       </View>
     );
@@ -2828,6 +2862,7 @@ const ConversationItem = memo(function ConversationItem({
             />
           );
         })}
+        {signInsAt(starts.map((tool) => tool.id))}
         {rest.length ? <ToolGroup tools={rest} source={source} /> : null}
       </View>
     );
@@ -2864,7 +2899,7 @@ const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "sideQuestion")
     return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} />
+      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
     );
   if (row.kind === "command")
     return row.note ? (
@@ -3162,6 +3197,7 @@ function PendingCard({
   pending,
   command,
   enabled,
+  dismissable,
   agentName,
   error,
   plans,
@@ -3171,6 +3207,8 @@ function PendingCard({
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
+  /** A question that can be put away without an answer. */
+  dismissable: boolean;
   agentName: string;
   /** Why the desktop refused the last answer to this request. */
   error?: string;
@@ -3349,6 +3387,14 @@ function PendingCard({
                 variant="secondary"
                 disabled={!enabled}
                 onPress={() => goToPart(step.index - 1)}
+              />
+            ) : null}
+            {dismissable ? (
+              <PrimaryButton
+                label={appCopy.phone.conversations.conversationScreen.dismiss}
+                variant="ghost"
+                disabled={!enabled}
+                onPress={() => resolve("deny")}
               />
             ) : null}
             <View style={styles.grow}>

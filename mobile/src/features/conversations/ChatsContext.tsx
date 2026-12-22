@@ -144,7 +144,6 @@ export interface ChatsValue {
   followChanges: (onChanged: () => void) => () => void;
   /** False until the first read has answered. */
   loaded: boolean;
-  refreshing: boolean;
   /** Read every desktop's chats and workspaces afresh: start, pairings, pull to refresh. */
   refresh: () => Promise<void>;
   /**
@@ -396,7 +395,6 @@ export function ChatsProvider({
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
   const [loaded, setLoaded] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const generation = useRef(0);
   // Settles this phone has asked for and the list has not yet caught up with;
   // their rows stay hidden meanwhile (see `PendingSettles`).
@@ -435,7 +433,11 @@ export function ChatsProvider({
     if (asked.length === 0 && chatClients.length > 0) return;
     const request = ++generation.current;
     const askedIds = new Set(asked.map(({ session }) => session.deviceId));
-    setRefreshing(true);
+    // Until some desktop has been listed, each one's chats are drawn as it
+    // answers, so a desktop that is asleep does not hold up the others' for
+    // as long as its read may take. Later reads land whole, as the list has
+    // chats to show meanwhile.
+    const first = listedAt.current.size === 0;
     const answers = await Promise.all(
       asked.map(async ({ session, api, machine }) => {
         // The project pill comes from the desktop's workspace list. A pairing
@@ -472,7 +474,7 @@ export function ChatsProvider({
         // What the desktop offers, from the welcome the list was read on.
         const offers = offersOverride ?? chatOffersNow(session);
         if (threads && !offers.follow) threads = [];
-        return {
+        const answer = {
           session,
           rows: [
             ...buildChatRows({
@@ -499,6 +501,15 @@ export function ChatsProvider({
           failed: threads === null,
           failure: threads === null ? chatListFailureKind(listError) : null,
         };
+        if (first && !answer.failed && request === generation.current)
+          setChats((previous) =>
+            keepUnchanged(
+              previous,
+              [...previous.filter((row) => chatListIdOf(row.deviceId) !== session.deviceId), ...answer.rows],
+              chatKey,
+            ),
+          );
+        return answer;
       }),
     );
     if (request !== generation.current) return;
@@ -615,7 +626,6 @@ export function ChatsProvider({
     // the provider reads once before the stored pairings arrive, and that
     // empty answer drew "No chats yet" over a cold start's first real read.
     setLoaded(chatClients.length > 0);
-    setRefreshing(false);
   }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, sessions]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
@@ -1095,7 +1105,6 @@ export function ChatsProvider({
       pollAfterChange,
       followChanges,
       loaded,
-      refreshing,
       refresh,
       revalidate,
       openedAt,
@@ -1132,7 +1141,6 @@ export function ChatsProvider({
       openedAt,
       recentWorkspaces,
       refresh,
-      refreshing,
       revalidate,
       settleChat,
       snoozeChat,

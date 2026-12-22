@@ -1,14 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  displayToolPath,
-  forwardRowGroundClick,
-  isPreviewableImagePath,
-  previewsAsImage,
-  toolHasBody,
-  ToolBody,
-  ToolRow,
-} from './ToolRow'
+import { displayToolPath, forwardRowGroundClick, previewsAsImage, toolHasBody, ToolBody, ToolRow } from './ToolRow'
+import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { ConversationLinkProvider } from '../conversationLinks'
 import { setConversationDisclosures } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'
@@ -140,7 +133,9 @@ test('a press on the row ground goes through the label button, and a portalled c
 test('collapsed file subtitles are independent links, never nested inside the disclosure button', async () => {
   const html = await onWindowStudio(() =>
     renderToStaticMarkup(
-      <ToolRow tool={tool({ name: 'Read', toolKind: 'file_read', input: { path: 'src/app.ts' } })} />,
+      <ConversationLinkProvider viewKey="view" workspaceId="w" workspaceRoot="/repo" cwd="/repo">
+        <ToolRow tool={tool({ name: 'Read', toolKind: 'file_read', input: { path: 'src/app.ts' } })} />
+      </ConversationLinkProvider>,
     ),
   )
   const document = new JSDOM(html).window.document
@@ -605,26 +600,68 @@ test('fetched output is kept per environment: the same ids in another Studio are
   )
 })
 
-test('output fetched while the tool runs is not cached and can be fetched again once it finishes', async () => {
+test('a running command draws its newest output, and offers the whole of it once it has finished', async () => {
+  await withToolDetailDom(
+    () => ({ output: 'the whole output' }),
+    async ({ calls, show, click, expand, text }) => {
+      await show(truncatedCommand('live', { status: 'running', output: 'line 1' }))
+      await expand()
+      expect(text()).not.toContain('Show full output')
+      await show(truncatedCommand('live', { status: 'running', output: 'line 2' }))
+      expect(text()).toContain('line 2')
+      await show(truncatedCommand('live', { output: 'line 3' }))
+      await click('Show full output')
+      expect(text()).toContain('the whole output')
+      expect(calls).toHaveLength(1)
+    },
+  )
+})
+
+test('what was fetched while a step ran stands in for neither its newest output nor its last', async () => {
   let version = 0
   await withToolDetailDom(
-    () => ({ output: `output v${++version}` }),
-    async ({ calls, show, hide, click, expand, text }) => {
-      await show(truncatedCommand('live', { status: 'running' }))
+    () => ({ output: `fetched ${++version}` }),
+    async ({ show, click, expand, text }) => {
+      const cut = { inputTruncated: true }
+      await show(truncatedCommand('cut', { ...cut, status: 'running', output: 'line 1' }))
       await expand()
       await click('Show full output')
-      expect(text()).toContain('output v1')
-      await click('Refresh output')
-      expect(text()).toContain('output v2')
-      await show(truncatedCommand('live'))
-      await click('Show final output')
-      expect(text()).toContain('output v3')
-      expect(calls).toHaveLength(3)
-      // Only the finished output is kept for the row's next mount.
-      await hide()
-      await show(truncatedCommand('live'))
-      expect(text()).toContain('output v3')
-      expect(calls).toHaveLength(3)
+      await show(truncatedCommand('cut', { ...cut, status: 'running', output: 'line 2' }))
+      expect(text()).toContain('line 2')
+      expect(text()).not.toContain('fetched')
+      // Finished, it reads its whole detail again by itself, as a cut input does.
+      await show(truncatedCommand('cut', { ...cut, output: 'line 3' }))
+      expect(text()).toContain('fetched 2')
+    },
+  )
+})
+
+test('a running command keeps its newest line in view until the reader scrolls up, and again once they are back', async () => {
+  await withToolDetailDom(
+    () => ({ output: '' }),
+    async ({ show, expand }) => {
+      const run = (output: string, values: Partial<TranscriptToolEntry> = {}) =>
+        show(truncatedCommand('follow', { status: 'running', truncated: false, output, ...values }))
+      await run('line 1')
+      await expand()
+      const scroller = document.querySelector<HTMLElement>('[data-command-output]')!
+      let height = 500
+      Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => height })
+      Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 288 })
+      const scrollTo = (top: number) => {
+        scroller.scrollTop = top
+        scroller.dispatchEvent(new window.Event('scroll'))
+      }
+      await run('line 1\nline 2')
+      expect(scroller.scrollTop).toBe(500)
+      scrollTo(100)
+      height = 600
+      await run('line 1\nline 2\nline 3')
+      expect(scroller.scrollTop).toBe(100)
+      scrollTo(312)
+      height = 700
+      await run('line 1\nline 2\nline 3\nline 4')
+      expect(scroller.scrollTop).toBe(700)
     },
   )
 })
@@ -1040,8 +1077,10 @@ test('a remote chat asks its machine for a step’s picture by the step, and say
   const transport = Object.defineProperties(
     {
       ...localConversationTransport,
-      toolImage: async (input: { toolUseId: string }) => {
+      toolImage: async (input: { toolUseId: string; image?: number }) => {
         asked.push(input)
+        if (input.image !== undefined)
+          return { ok: true as const, src: `data:image/png;base64,${input.toolUseId}${input.image}` }
         return input.toolUseId === 'old-machine'
           ? { ok: false as const, unsupported: true, message: 'This picture is on mac-mini.' }
           : { ok: true as const, src: `data:image/png;base64,${input.toolUseId}` }
@@ -1097,6 +1136,27 @@ test('a remote chat asks its machine for a step’s picture by the step, and say
     await openRead('old-machine')
     expect(host.textContent).toContain('This image is on another machine.')
     expect(asked).toEqual([{ toolUseId: 'ig_2' }, { toolUseId: 'read-shot' }, { toolUseId: 'old-machine' }])
+    // A step's screenshots show one by one, each asked for by its place.
+    asked.length = 0
+    await render(
+      tool({
+        id: 'shot',
+        name: 'mcp__browser__screenshot',
+        toolKind: 'mcp',
+        input: {},
+        images: ['[home]/one.png', '[home]/two.png'],
+      }),
+    )
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click())
+    await settleStudio(act)
+    expect(asked).toEqual([
+      { toolUseId: 'shot', image: 0 },
+      { toolUseId: 'shot', image: 1 },
+    ])
+    expect([...host.querySelectorAll('[data-tool-images] img')].map((image) => image.getAttribute('src'))).toEqual([
+      'data:image/png;base64,shot0',
+      'data:image/png;base64,shot1',
+    ])
     expect(local, 'a remote path is never read off this disk').toEqual([])
   } finally {
     await act(async () => root.unmount())

@@ -1,4 +1,5 @@
 import { basename } from './paths'
+import { isMachinePath } from '../../../shared/machine-paths'
 import { copy as appCopy } from '../../../shared/copy'
 
 // What a clicked terminal link offers, as pure data.
@@ -87,7 +88,8 @@ export function terminalLinkActions(
     { id: 'open-popout', label: appCopy.utils.terminalLinkActions.openInPopOutWindow },
   ]
 
-  if (isHtmlPath(target.resolvedPath)) {
+  // The system browser reads this computer's files, not another machine's.
+  if (isHtmlPath(target.resolvedPath) && !isMachinePath(target.resolvedPath)) {
     return [{ id: 'open-browser', label: appCopy.utils.terminalLinkActions.openInBrowser }, ...open, ...locate]
   }
   return [...open, ...locate]

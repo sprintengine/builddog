@@ -2775,6 +2775,42 @@ test('a Claude agent resumed by SendMessage in a later child reports to the lane
   assert.equal(finished[1]?.payload?.status, 'completed')
 })
 
+// `run_id` as Claude Code 2.1.354 writes it: the resumed run's sorts after the
+// one before it, whose last notice can still be on its way.
+test('a late notice from the run before leaves a resumed agent, or a task of the same id, running', () => {
+  for (const taskType of ['local_agent', 'local_bash']) {
+    const state = {
+      ...mapperState(),
+      subagents: new Map(),
+      agentLanes: new Map<string, string>(),
+      tasks: new Map(),
+      taskRuns: new Map<string, string>(),
+    }
+    const map = (subtype: string, runId: string | undefined, rest: Record<string, unknown> = {}) =>
+      mapSdkMessage(state, {
+        type: 'system',
+        subtype,
+        session_id: 'native',
+        task_id: 'task_1',
+        ...(runId ? { run_id: runId } : {}),
+        tool_use_id: 'toolu_1',
+        ...rest,
+      })
+    const begin = { task_type: taskType, is_backgrounded: true, description: 'Look into it' }
+    const running = () => state.subagents.size + state.tasks.size
+    map('task_started', '0mxz16i4x-0585cc94', begin)
+    map('task_started', '0mxz19k2c-11fe03b7', begin)
+    assert.deepEqual(map('task_notification', '0mxz16i4x-0585cc94', { status: 'stopped' }), [])
+    assert.equal(running(), 1, `${taskType} works on`)
+    assert.ok(map('task_notification', '0mxz19k2c-11fe03b7', { status: 'completed' }).length > 0)
+    assert.equal(running(), 0)
+    // A Claude Code that names no runs is read as before.
+    map('task_started', undefined, begin)
+    map('task_notification', undefined, { status: 'completed' })
+    assert.equal(running(), 0)
+  }
+})
+
 // The same agent after the app restarted: the session that spawned it is gone,
 // and only the lane the runtime read back from the transcript says where it ran.
 test('a Claude agent resumed by SendMessage after a restart reports to the lane the runtime knew it by', async () => {

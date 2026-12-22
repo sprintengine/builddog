@@ -8,6 +8,7 @@ import {
   type ConversationWirePhase,
   type ConversationWireThread,
 } from './index.js'
+import { readAgentFailure, type AgentFailure } from './failure.js'
 import {
   CONVERSATION_MAX_QUEUED_MESSAGES,
   CONVERSATION_MAX_REVERT_PATH_CHARS,
@@ -807,6 +808,13 @@ export type ConversationSubagent = ConversationWireKey &
     /** Why it failed, when it says. */
     error?: string
     /**
+     * What kind of failure `error` is, where its CLI said. `auth_expired` is a
+     * CLI that is not signed in: a client offers its sign-in
+     * (`providers.signInStart`, naming this sub-agent), and the server carries
+     * the task on once that has finished.
+     */
+    failure?: AgentFailure
+    /**
      * When the desktop resumes it, for one that a usage limit stopped and
      * whose resume is scheduled. Absent when none is.
      */
@@ -882,6 +890,7 @@ function subagent(value: unknown): ConversationSubagent | null {
   )
     return null
   const capabilities = threadCapabilities(value.capabilities)
+  const failure = readAgentFailure(value.failure)
   return {
     ...named,
     title: value.title,
@@ -902,6 +911,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     ...(capabilities ? { capabilities } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
+    ...(failure ? { failure } : {}),
     ...(clock(value.resumeAt) ? { resumeAt: value.resumeAt } : {}),
     ...(typeof value.round === 'number' &&
     Number.isInteger(value.round) &&

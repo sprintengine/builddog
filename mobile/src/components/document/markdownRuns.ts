@@ -11,11 +11,14 @@
 //
 // Each run parses alone as it did inside the whole: block parsing reads line
 // by line and nothing at the top level looks back past a block's start. The
-// exception is a reference definition (`[label]: url`), which defines links
-// for every block, so a reply that holds one is not cut.
+// exceptions are a reference definition (`[label]: url`), which defines links
+// for every block, and a fold (`<details>`), which holds the blocks between its
+// tags. A reply that has either is not cut.
+
+import { FOLD_LINES } from "./rich/replyFolds";
 
 /** The block tokens markdown-it's block parser emits: enough to find the top level. */
-type BlockToken = { level: number; nesting: number; map: [number, number] | null };
+type BlockToken = { type: string; level: number; nesting: number; map: [number, number] | null };
 /** A markdown-it instance, as far as its block parser goes. */
 export type BlockParser = {
   block: { parse(source: string, md: unknown, env: Record<string, unknown>, out: BlockToken[]): void };
@@ -31,7 +34,7 @@ const normalize = (source: string) => source.replace(/\r\n?|\n/g, "\n").replace(
 
 /**
  * The source of each run of top-level blocks, in order. A short body, one
- * with a reference definition, or one with no blocks is one run: the body.
+ * with a reference definition or a fold, or one with no blocks is one run: the body.
  */
 export function markdownRuns(
   body: string,
@@ -43,7 +46,7 @@ export function markdownRuns(
   const env: Record<string, unknown> = {};
   const tokens: BlockToken[] = [];
   parser.block.parse(source, parser, env, tokens);
-  if (env.references !== undefined) return [body];
+  if (env.references !== undefined || tokens.some((token) => token.type === FOLD_LINES)) return [body];
   const spans: [number, number][] = [];
   for (const token of tokens) if (token.level === 0 && token.nesting !== -1 && token.map) spans.push(token.map);
   if (!spans.length) return [body];

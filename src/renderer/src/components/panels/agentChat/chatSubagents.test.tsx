@@ -31,3 +31,10 @@ test('a failed sub-agent with no resume scheduled says that it failed', () => {
   const text = renderToStaticMarkup(<SubagentStatusWords subagent={subagent()} />)
   expect(text).toContain('Failed after 9s')
 })
+
+test('a sub-agent whose CLI is not signed in says that, not that it failed', () => {
+  const failure = { kind: 'auth_expired' as const, retryable: false }
+  const text = renderToStaticMarkup(<SubagentStatusWords subagent={subagent({ failure })} />)
+  expect(text).toContain('Not signed in')
+  expect(text).not.toContain('Failed')
+})

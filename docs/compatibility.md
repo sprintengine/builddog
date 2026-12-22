@@ -71,8 +71,10 @@ these clocks and lists, each of which a reader takes as the summary states it:
 - `fileActivity`, the files the chat's tool calls are reading and editing, and
   the ones they finished with in the last minute, which the Files tree marks.
 - `backgroundTasks`, the shells, monitors and workflows the chat's process still
-  runs after its turn ended. A `session_updated` event carries it as the whole
-  list each time it changes.
+  runs after its turn ended, and the runs that its agent scheduled for later
+  (`scheduled`, with `nextRunAt`), which the process waits for. A
+  `session_updated` event carries it as the whole list each time it changes, and
+  a reader leaves out a kind that it does not know.
 - `goal`, the goal a Codex chat keeps working toward by itself, carried when it
   changes and as null once there is none. The turns that Codex starts toward the
   goal reach a client as `turn_started` with no `user_message` before them. That

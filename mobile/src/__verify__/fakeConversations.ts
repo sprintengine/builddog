@@ -1448,6 +1448,13 @@ export const fakeConversationsApi: ConversationApi = {
       ? { ok: true, text: file.text }
       : { ok: false, problem: "gone", message: "This chat showed no such file." };
   },
+  async linkedFile(path) {
+    const file = FAKE_SHOWN_FILES.find((candidate) => candidate.path === path);
+    return file ? { ok: true, text: file.text } : { ok: false, problem: "gone", message: "" };
+  },
+  async linkedPicture() {
+    return { ok: true, uri: fixturePicture };
+  },
   async editorShown() {
     return null;
   },

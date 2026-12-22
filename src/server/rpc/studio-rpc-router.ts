@@ -1128,6 +1128,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     runtimeId,
   })
   const keptId = (method: StudioMethod, grant: StudioGrant, id: string) => `${method}:${runtimeId(grant, id)}`
+  /**
+   * Whether the person who asks is known to be at another machine: on a paired
+   * device, or at the desktop that manages this SSH machine. A browser may be
+   * on either machine, so it is not known.
+   */
+  const askedFromElsewhere = ({ clientId }: StudioGrant): boolean =>
+    /^(?:tailnet|carried):/u.test(clientId) ||
+    (options.info().environment.hostKind === 'ssh' && !clientId.startsWith('web:'))
   /** A step of a sign-in, answered once per command id: a retried start is the same login, not a second. */
   const signInOnce = <R>(
     method: 'providers.signInStart' | 'providers.signInPaste' | 'providers.signInWait' | 'providers.signInCancel',
@@ -1493,7 +1501,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!key) return notFound(wire)
       const picture = await read(
         key,
-        which.toolUseId !== undefined ? { toolUseId: which.toolUseId } : { attachment: which.attachment! },
+        which.toolUseId !== undefined
+          ? { toolUseId: which.toolUseId, ...(which.image === undefined ? {} : { image: which.image }) }
+          : { attachment: which.attachment! },
       )
       if (!picture.ok) return refuse(picture.code, picture.message)
       return { ok: true, result: { mediaType: picture.mediaType, dataBase64: picture.bytes.toString('base64') } }
@@ -2431,7 +2441,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
         if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
-        return table.start(cli, workspaceId && agentId ? chatAgentSetup({ workspaceId, agentId }) : undefined)
+        const chat = workspaceId && agentId ? { workspaceId, agentId } : undefined
+        return table.start(cli, chat && chatAgentSetup(chat), chat, askedFromElsewhere(grant))
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),

@@ -36,6 +36,17 @@ import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 import { permissionModeAllows } from '../../shared/conversation/permissionModes'
 import { approvalRuleCandidate } from '../../shared/conversation/approvalRules'
 
+// Codex's YOLO: it asks about nothing but what an MCP server asks the person.
+const NEVER_ASK = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+}
+
 function fixture(
   setup: {
     env?: NodeJS.ProcessEnv
@@ -47,6 +58,8 @@ function fixture(
     refuseTurn?: () => boolean
     // Codex refuses `turn/start` with these words.
     turnStartError?: string
+    // Codex refuses these requests as the function says, by throwing.
+    refuse?: (method: string, params: unknown) => void
     probeCodexConfig?: CodexConversationProviderOptions['probeCodexConfig']
     skills?: unknown
     saveGeneratedImage?: (input: { sessionId: string; itemId: string; base64: string }) => Promise<string>
@@ -99,6 +112,7 @@ function fixture(
         pid: 123,
         async request(method, params) {
           calls.push({ method, params })
+          setup.refuse?.(method, params)
           if (method === 'initialize' && setup.initializeTimesOut) throw new CodexRpcTimeoutError('initialize')
           if (method === 'initialize' && setup.initializeError) throw new Error(setup.initializeError)
           if (method === 'account/read')
@@ -710,7 +724,7 @@ test('a subagent’s MCP consent is asked in its parent’s chat', async () => {
 
 test('bypass is YOLO, auto is the workspace sandbox with auto-review past it, manual asks in a read-only sandbox, none sends nothing', () => {
   expect(codexPermissionPolicy('bypass')).toEqual({
-    approvalPolicy: 'never',
+    approvalPolicy: NEVER_ASK,
     approvalsReviewer: 'user',
     sandbox: 'danger-full-access',
     sandboxPolicy: { type: 'dangerFullAccess' },
@@ -802,17 +816,17 @@ test('each preset rides thread start and every turn', async () => {
   }
 })
 
-test('a bypass session sends never and full access on thread start and every turn', async () => {
+test('a bypass session never asks about commands or files, takes questions from MCP servers, and has full access', async () => {
   const f = fixture()
   await f.adapter.startSession({ ...f.input, permissionPreset: 'bypass' })
   const done = f.send()
   await f.started
   expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
-    approvalPolicy: 'never',
+    approvalPolicy: NEVER_ASK,
     sandbox: 'danger-full-access',
   })
   expect(f.calls.find((call) => call.method === 'turn/start')?.params).toMatchObject({
-    approvalPolicy: 'never',
+    approvalPolicy: NEVER_ASK,
     sandboxPolicy: { type: 'dangerFullAccess' },
   })
   await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
@@ -1058,6 +1072,8 @@ test('OpenAI API keys never reach the Codex child, so a chat cannot bill API usa
   expect(String(signedOut.events.at(-1)?.payload?.message)).toContain(
     'Codex isn’t signed in. Run codex login in a terminal, then try again.',
   )
+  // Marked as a missing sign-in, so that the chat offers one.
+  expect(signedOut.events.at(-1)?.payload?.failure).toEqual({ kind: 'auth_expired', retryable: false, cli: 'codex' })
 })
 
 test('a thread Codex no longer has continues in a new thread with the conversation replayed', async () => {
@@ -1906,7 +1922,11 @@ test('a stopped turn Codex never confirms ends the lanes of the subagents its pr
     await stopping
     await done
     expect(f.transports.closed).toBe(1)
-    expect(payloads(f.events, 'subagent_status').map((payload) => payload.status)).toEqual(['running', 'stopped'])
+    // What a stopped turn says is dropped, so its agent's end goes around it.
+    expect(payloads(f.sessionEvents, 'subagent_status')).toMatchObject([
+      { status: 'running', background: true },
+      { status: 'stopped' },
+    ])
     expect(f.adapter.listLiveSessions?.()[0]).toMatchObject({ turnActive: false, hasChildProcess: false })
   } finally {
     vi.useRealTimers()
@@ -1929,7 +1949,11 @@ test('Settle ends a Codex process with a subagent still working, and its lane wi
   expect(f.adapter.disposeChildProcess?.('session')).toBe(false)
   expect(f.adapter.disposeChildProcess?.('session', { force: true })).toBe(true)
   expect(f.transports.closed).toBe(1)
-  expect(payloads(f.events, 'subagent_status').map((payload) => payload.status)).toEqual(['running'])
+  // Told as its turn ended that it works on without it.
+  expect(payloads(f.events, 'subagent_status')).toMatchObject([
+    { status: 'running' },
+    { status: 'running', background: true },
+  ])
   expect(payloads(between, 'subagent_status')).toMatchObject([{ toolUseId: 'call_spawn', status: 'stopped' }])
   expect(f.adapter.listLiveSessions?.()[0]?.hasChildProcess).toBe(false)
   expect(f.adapter.disposeChildProcess?.('session', { force: true })).toBe(false)
@@ -2922,4 +2946,227 @@ test("a Codex server's tools carry the hints their server set, and a missing des
     { name: 'delete_issue', description: '', readOnly: false, destructive: true },
     { name: 'create_issue', description: 'Create an issue', readOnly: false, destructive: false },
   ])
+})
+
+// Codex 0.179.0's own shape for a piece of its thinking, with the ids changed.
+const thought = (itemId: string, summaryIndex: number, delta: string): RpcMessage => ({
+  method: 'item/reasoning/summaryTextDelta',
+  params: { threadId: 'native-thread', turnId: 'native-turn', itemId, delta, summaryIndex },
+})
+
+test('each part of the thinking Codex summarises starts a paragraph', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  await runTurn(f, [
+    thought('rs_1', 0, '**Enumerating valid'),
+    thought('rs_1', 0, ' arrangements**'),
+    thought('rs_1', 1, '**Counting them**'),
+    thought('rs_2', 0, '**Checking the count**'),
+    {
+      method: 'item/started',
+      params: { threadId: 'native-thread', item: { type: 'commandExecution', id: 'exec-1', command: 'ls' } },
+    },
+    thought('rs_3', 0, '**Reading the list**'),
+  ])
+  expect(payloads(f.events, 'reasoning_delta').map((payload) => payload.text)).toEqual([
+    '**Enumerating valid',
+    ' arrangements**',
+    '\n\n**Counting them**',
+    '\n\n**Checking the count**',
+    '**Reading the list**',
+  ])
+})
+
+test("a turn asks Codex to summarise its thinking, unless the person's own config says how", async () => {
+  for (const [config, summary] of [
+    [{}, 'auto'],
+    [{ model_reasoning_summary: 'none' }, undefined],
+  ] as const) {
+    const f = fixture({ configRead: () => ({ config }) })
+    await f.adapter.startSession(f.input)
+    await runTurn(f, [])
+    expect((f.calls.find((call) => call.method === 'turn/start')?.params as { summary?: string }).summary).toBe(summary)
+  }
+})
+
+// Codex 0.179.0's own request for a command that its rules hold back, asked
+// under the bypass policy, with the ids and folder changed.
+const heldBackCommand = (id: number, threadId = 'native-thread', kind = 'command'): RpcMessage => ({
+  id,
+  method: 'item/commandExecution/requestApproval',
+  params: {
+    kind,
+    threadId,
+    turnId: 'native-turn',
+    itemId: `exec-${id}`,
+    startedAtMs: 1797965172905,
+    environmentId: 'local',
+    command: "/bin/zsh -lc 'rm -rf d'",
+    cwd: '/workspace/app',
+    commandActions: [{ type: 'unknown', command: 'rm -rf d' }],
+    availableDecisions: ['accept', 'cancel'],
+  },
+})
+
+test('bypass refuses what Codex would have refused under never, and still asks what an MCP server asks', async () => {
+  const f = fixture()
+  await f.adapter.startSession({ ...f.input, permissionPreset: 'bypass' })
+  const done = f.send()
+  await f.started
+  await f.message(heldBackCommand(1))
+  await f.message({
+    method: 'item/started',
+    params: {
+      threadId: 'native-thread',
+      item: { type: 'subAgentActivity', id: 'spawn', kind: 'started', agentThreadId: 'child', agentPath: '/root/a' },
+    },
+  })
+  await f.message(heldBackCommand(2, 'child'))
+  await f.message({
+    id: 3,
+    method: 'item/fileChange/requestApproval',
+    params: { threadId: 'native-thread', turnId: 'native-turn', itemId: 'patch' },
+  })
+  expect(f.replies).toEqual([1, 2, 3].map((id) => ({ id, result: { decision: 'decline' } })))
+  // A command only a person may approve, and a question, go to the person.
+  await f.message(heldBackCommand(4, 'native-thread', 'humanCommand'))
+  await f.message({
+    id: 5,
+    method: 'mcpServer/elicitation/request',
+    params: {
+      threadId: 'native-thread',
+      serverName: 'acme',
+      message: 'Read the wiki?',
+      mode: 'form',
+      requestedSchema: {},
+    },
+  })
+  expect(f.replies).toHaveLength(3)
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect(payloads(f.events, 'approval_requested').map((payload) => payload.requestId)).toEqual(['turn:4', 'turn:5'])
+})
+
+test('a request asked under another policy is still raised after a switch to bypass mid-turn', async () => {
+  const f = fixture()
+  await f.adapter.startSession({ ...f.input, permissionPreset: 'manual' })
+  const done = f.send()
+  await f.started
+  await f.adapter.setPermissionPreset!({ ...f.input, permissionPreset: 'bypass' })
+  await f.message(heldBackCommand(1))
+  expect(f.replies).toEqual([])
+  await f.adapter.resolveApproval({ ...f.input, turnId: 'turn', requestId: 'turn:1', approved: true })
+  expect(f.replies).toEqual([{ id: 1, result: { decision: 'accept' } }])
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+})
+
+test('a Codex that will not take the bypass policy is given never', async () => {
+  for (const words of [
+    'Invalid request: unknown variant `granular`, expected one of `untrusted`, `on-failure`, `on-request`, `never`',
+    'invalid value for `approval_policy`: `Granular` is not in the allowed set [Never] (set by /etc/codex/requirements.toml)',
+  ]) {
+    const f = fixture({
+      refuse: (_method, params) => {
+        if (typeof (params as { approvalPolicy?: unknown } | undefined)?.approvalPolicy === 'object')
+          throw new CodexRpcError(words)
+      },
+    })
+    f.input.permissionPreset = 'bypass'
+    await runTurn(f, [])
+    for (const method of ['thread/start', 'turn/start'])
+      expect(f.calls.filter((call) => call.method === method).at(-1)?.params).toMatchObject({ approvalPolicy: 'never' })
+    expect(f.events.at(-1)?.type).toBe('turn_completed')
+  }
+})
+
+test('a message steers the turn that is running, with its skills and pictures', async () => {
+  const f = fixture()
+  expect(f.adapter.capabilities?.steer).toBe(true)
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({ method: 'turn/started', params: { threadId: 'native-thread', turn: { id: 'native-turn' } } })
+  expect(
+    await f.adapter.steer!({
+      ...f.input,
+      turnId: 'turn',
+      message: 'Use blue instead.',
+      attachments: [{ mediaType: 'image/png', dataBase64: 'AAAA' }],
+    } as Parameters<NonNullable<typeof f.adapter.steer>>[0]),
+  ).toEqual({ ok: true })
+  expect(f.calls.find((call) => call.method === 'turn/steer')?.params).toEqual({
+    threadId: 'native-thread',
+    expectedTurnId: 'native-turn',
+    input: [
+      { type: 'text', text: 'Use blue instead.', text_elements: [] },
+      { type: 'image', url: 'data:image/png;base64,AAAA' },
+    ],
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  // One turn, however many messages it took.
+  expect(f.events.filter((event) => event.type === 'turn_completed')).toHaveLength(1)
+})
+
+test('a message Codex cannot take mid-turn is refused, so it waits for the next turn', async () => {
+  const f = fixture({
+    refuse: (method) => {
+      if (method === 'turn/steer') throw new CodexRpcError('no active turn to steer')
+    },
+  })
+  const steer = (message: string, turnId = 'turn') => f.adapter.steer!({ ...f.input, turnId, message })
+  await f.adapter.startSession(f.input)
+  expect((await steer('Hello')).ok).toBe(false)
+  const done = f.send()
+  await f.started
+  await f.message({ method: 'turn/started', params: { threadId: 'native-thread', turn: { id: 'native-turn' } } })
+  expect((await steer('Hello', 'another-turn')).ok).toBe(false)
+  expect((await steer('/compact')).ok).toBe(false)
+  expect((await steer('/goal ship it')).ok).toBe(false)
+  expect(f.calls.some((call) => call.method === 'turn/steer')).toBe(false)
+  // The turn ended on Codex's side a moment before.
+  expect(await steer('Hello')).toEqual({ ok: false, message: 'no active turn to steer' })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect((await steer('Hello')).ok).toBe(false)
+})
+
+test('a rewind Codex cannot branch carries over only the messages before it', async () => {
+  const f = fixture({
+    fork: () => {
+      throw new CodexRpcError('fork turn not found: native-turn')
+    },
+  })
+  const turn = async (message: string, id: string) => {
+    f.nextTurn()
+    const done = f.send(undefined, undefined, message)
+    await f.started
+    await f.message({ method: 'turn/completed', params: { turn: { id, status: 'completed' } } })
+    await done
+  }
+  await f.adapter.startSession(f.input)
+  await turn('Remember APPLE.', 'native-turn')
+  await turn('Remember BANANA.', 'native-turn-2')
+  expect(await f.adapter.rewind!({ ...f.input, cursor: { sessionId: 'native-thread', at: 'native-turn' } })).toEqual({
+    ok: true,
+  })
+  expect(f.transports.closed).toBe(1)
+  await turn('Remember CHERRY.', 'native-turn-3')
+  const sent = f.calls.findLast((call) => call.method === 'turn/start')?.params as { input: { text: string }[] }
+  expect(sent.input[0]?.text).toContain('Remember APPLE.')
+  expect(sent.input[0]?.text).toContain('Remember CHERRY.')
+  expect(sent.input[0]?.text).not.toContain('BANANA')
+})
+
+test('Codex does not go back while a turn runs, or to a turn whose end it did not record', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  expect((await f.adapter.rewind!({ ...f.input, cursor: { sessionId: 'native-thread', at: '' } })).ok).toBe(false)
+  const done = f.send()
+  await f.started
+  expect((await f.adapter.rewind!({ ...f.input, cursor: null })).ok).toBe(false)
+  expect(f.transports.closed).toBe(0)
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
 })

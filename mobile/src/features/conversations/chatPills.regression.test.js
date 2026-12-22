@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { phonePillFacts } = require(path.join(buildRoot, "src/features/conversations/chatPillsLogic.js"));
+const { backgroundTaskWord, phonePillFacts, runningPillWords } = require(path.join(buildRoot, "src/features/conversations/chatPillsLogic.js"));
 
 const QUIET = {
   entries: [],
@@ -186,4 +186,14 @@ test("a pill is calm until its state needs the person, as on the desktop", () =>
   });
   assert.deepEqual(phonePillAttention("workflow", failing), { tone: "error", why: "1 agent failed" });
   assert.deepEqual(phonePillAttention("scheduled", failing), { tone: "error", why: "1 didn’t send" });
+});
+
+test("a run that the agent scheduled is in the Running pill, with when it runs", () => {
+  const run = { taskId: "a9bf32ce", kind: "scheduled", description: "Check the build", nextRunAt: 1797968460000 };
+  const command = { taskId: "b8ij3xh8f", kind: "command", description: "npm run dev" };
+  const { running } = phonePillFacts({ ...QUIET, backgroundTasks: [run] });
+  assert.equal(runningPillWords(running), "1 scheduled run");
+  assert.equal(runningPillWords({ servers: [], tasks: [command, run] }), "1 background task running, 1 scheduled run");
+  assert.match(backgroundTaskWord(run), /^Runs at \d/u);
+  assert.equal(backgroundTaskWord(command), "Command");
 });

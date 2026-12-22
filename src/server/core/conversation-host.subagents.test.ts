@@ -14,6 +14,7 @@ import { createConversationGatewayHost, type ConversationListWorkspace } from '.
 // own panel does (`conversation-subagents`), and the list a device's
 // sidebar reads goes on leaving them out.
 
+const SIGNED_OUT = { kind: 'auth_expired' as const, retryable: false }
 const PARENT = { workspaceId: 'workspace', agentId: 'parent' }
 
 async function fixture() {
@@ -40,7 +41,7 @@ async function fixture() {
         conversation,
         subagentOf: { agentId: 'parent', startedAt: 2_000, task: 'Review the calendar' },
         subagentReadOnly: true,
-        subagentEnd: { at: 2_500, status: 'failed', error: 'The model is unavailable.' },
+        subagentEnd: { at: 2_500, status: 'failed', error: '401 Unauthorized', failure: SIGNED_OUT },
       },
       'not-this-chats': {
         name: 'Another chat’s',
@@ -107,7 +108,8 @@ test('a chat’s own sub-agents are said, oldest first, and no other chat’s', 
     const done = told[0][0]
     assert.equal(done.readOnly, true)
     assert.equal(done.endedAt, 2_500)
-    assert.equal(done.error, 'The model is unavailable.')
+    assert.equal(done.error, '401 Unauthorized')
+    assert.deepEqual(done.failure, SIGNED_OUT, 'what kind it was, for the sign-in that a device offers')
     assert.equal(done.providerId, 'mock-provider')
     assert.equal(done.modelId, 'mock-model')
     assert.equal(done.capabilities?.approvals, true, 'what it can do, as a listed chat says it')
