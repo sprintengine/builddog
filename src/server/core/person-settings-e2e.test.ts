@@ -63,7 +63,8 @@ async function until<T>(read: () => T | null | undefined | false, what: string, 
 test('what the person sets on the desktop reaches a server that it owns, and Always resume comes back', async () => {
   const desktop = core('desktop', 'desktop')
   const server = core('server', 'server')
-  const rpc = createStudioRpc(server, createStudioGateway(server))
+  const gateway = createStudioGateway(server)
+  const rpc = createStudioRpc(server, gateway)
   stops.unshift(() => rpc.stop())
   const owner: StudioClient = await connect({
     transport: rpc.shellTransport(),
@@ -87,6 +88,8 @@ test('what the person sets on the desktop reaches a server that it owns, and Alw
     },
     'ui',
   )
+  const listsChanged: string[] = []
+  stops.push(gateway.onListChanged(({ what }) => listsChanged.push(what)))
   // The server's rest sweep is told which of its chats the desktop's windows have in front.
   const shown: Array<readonly string[]> = []
   const setShownElsewhere = server.settlement.setShownElsewhere
@@ -100,6 +103,8 @@ test('what the person sets on the desktop reaches a server that it owns, and Alw
   assert.deepEqual(shown, [[]])
 
   await until(() => server.agentLaunchSettings.get().autoCompactChats === true, 'auto compact on the server')
+  // Its chats' rows say whether each compacts by itself, so a window is told to read them again.
+  await until(() => listsChanged.includes('conversations'), 'the chat list to be read again')
   const settings = server.agentLaunchSettings.get()
   assert.equal(settings.cliRuntimes['claude-code']?.command, '/home/dev/.local/bin/claude')
   assert.equal(getTerminalEnv()['EXAMPLE_PROXY'], 'http://proxy.example.com:8080')

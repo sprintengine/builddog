@@ -103,8 +103,8 @@ test('the finale has nothing to press, and fades to the app by itself after a mo
   const surface = () => host.querySelector<HTMLElement>('.setup-surface')!
   expect(surface().hasAttribute('data-finale')).toBe(true)
   // The window's own caption buttons aside, there is nothing to press.
-  expect(host.querySelectorAll('.setup-side button')).toHaveLength(0)
-  expect(host.querySelector('.setup-main')).toBeNull()
+  expect(host.querySelectorAll('.setup-sheet button')).toHaveLength(0)
+  expect(host.querySelector('.setup-foot')).toBeNull()
   expect(host.querySelector('.setup-finale-tick')).not.toBeNull()
 
   await act(async () => vi.advanceTimersByTime(2000))

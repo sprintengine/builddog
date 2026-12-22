@@ -77,6 +77,29 @@ test('the incremental projection draws the same divider', () => {
   )
 })
 
+test('a handoff made because the session was gone stands before the message that found it so', () => {
+  const lost = [
+    ...handedOff.slice(0, 5),
+    event('user_message', 6, { turnId: 't2', text: 'Where were we?' }),
+    event('turn_started', 7, { turnId: 't2' }),
+    event('context_handed_off', 8, {
+      path: FILE,
+      seedOwed: true,
+      providerSessionId: null,
+      sessionLost: true,
+      turnId: 't2',
+    }),
+    event('content_delta', 9, { turnId: 't2', text: 'Reading the file.' }),
+    event('turn_completed', 10, { turnId: 't2' }),
+  ]
+  const { entries } = projectConversation(lost)
+  expect(entries.map((entry) => entry.kind)).toEqual(['user', 'assistant', 'handoff', 'user', 'assistant'])
+  expect(entries[2]).toEqual({ kind: 'handoff', id: 'event-8', path: FILE, sessionLost: true, createdAt: 8 })
+  let state = createConversationProjectionState()
+  for (const each of lost) state = applyEvent(state, each)
+  expect(state.projection.entries).toEqual(entries)
+})
+
 test('a handoff taken back by Edit from here before it leaves the view with its turn', () => {
   const rewound = [...handedOff, event('session_updated', 12, { rewoundFromSeq: 1, providerSessionId: null })]
   expect(projectConversation(rewound).entries).toEqual([])

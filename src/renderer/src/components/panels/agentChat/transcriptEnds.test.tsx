@@ -5,12 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test } from 'vitest'
 import type { LegendListRef } from '@legendapp/list/react'
 import { ChatDog } from '../../dog/ChatDog'
-import { DOG_CELL } from '../../dog/dogSprites'
+import { DOG_ASPECT } from '../../dog/dogDrawing'
 import {
   END_FOLLOW_TRIGGERS,
   rowsBesideDog,
   sentMessageRestOffset,
-  TRANSCRIPT_DOG_SCALE,
+  TRANSCRIPT_DOG_SIZE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
   TranscriptDogFoot,
@@ -312,14 +312,13 @@ test('with Dog off, the rows go to the list exactly as they come, status line an
 })
 
 test('Dog at the foot fits the box that his row keeps, so his row is as tall with a status line as without', () => {
-  // The row's box is `size-10`, 40px, and his sprite is drawn at a whole
-  // multiple of its cell.
-  expect(DOG_CELL * TRANSCRIPT_DOG_SCALE).toBeLessThanOrEqual(40)
+  // The row's box is `size-10`, 40px.
+  expect(TRANSCRIPT_DOG_SIZE).toBeLessThanOrEqual(40)
+  expect(DOG_ASPECT).toBeLessThanOrEqual(1)
   const markup = renderToStaticMarkup(
-    <ChatDog activeTurn={false} awaitingApproval={false} entries={[]} scale={TRANSCRIPT_DOG_SCALE} />,
+    <ChatDog activeTurn={false} awaitingApproval={false} entries={[]} size={TRANSCRIPT_DOG_SIZE} />,
   )
-  const side = DOG_CELL * TRANSCRIPT_DOG_SCALE
-  expect(markup).toContain(`width:${side}px;height:${side}px`)
+  expect(markup).toContain(`width:${TRANSCRIPT_DOG_SIZE}px;height:`)
 })
 
 test('his row keeps his place while he is not drawn, and puts the status line to his right', () => {

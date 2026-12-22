@@ -132,7 +132,7 @@ import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
 import { DogSettingsTab } from './DogSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
-import { DogSettingsIcon } from '../dog/DogSettingsIcon'
+import { DogGlyph } from '../dog/DogGlyph'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -223,7 +223,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // settings that are about the agents themselves.
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
   // Dog, the app's orchestrator: whether he shows, his model and his compaction.
-  { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogSettingsIcon },
+  { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogGlyph },
   // The built-in browser that agents use.
   { id: 'browser', label: appCopy.settings.settingsPanel.browser, icon: BrowserSettingsIcon },
   // Every worktree the agents work in and the pool they come from (owner,

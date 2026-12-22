@@ -44,6 +44,7 @@ import {
 } from '../../shared/conversation/phase'
 import { isSettledWorkspace, workspaceLastActiveAt, workspaceLastUserMessageAt } from '../../shared/workspace-lifecycle'
 import type {
+  ConversationCliRuntimeOverrides,
   ConversationContextBreakdownResult,
   ConversationKey,
   ConversationImageAttachment,
@@ -705,6 +706,12 @@ export type ConversationListWorkspace = {
 export type ConversationRegistryLink = {
   /** The record a workspace's chats belong to; null when the desktop has none for it. */
   workspaceOf?: (workspaceId: string) => ConversationListWorkspace | null
+  /**
+   * The CLI commands set for this machine, which a chat resumed from here
+   * runs with, as one that a window starts does. Absent, a resume finds each
+   * CLI on the PATH.
+   */
+  cliRuntimes?: () => ConversationCliRuntimeOverrides | undefined
   /** A person sent one of the workspace's chats a message from a paired device. */
   noteUserMessage?: (workspaceId: string, at: number) => void
   /**
@@ -1373,10 +1380,12 @@ export function createConversationGatewayHost(
         const thread = await threadFor(key)
         if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
         const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
+        const cliRuntimes = registry.cliRuntimes?.()
         return runtime.startSession({
           ...key,
           providerId: thread.providerId,
           modelId: modelId ?? thread.model,
+          ...(cliRuntimes ? { cliRuntimes } : {}),
           ...permissionFor(key, listed.ok ? listed.sessions : []),
         })
       })()

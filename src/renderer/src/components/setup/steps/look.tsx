@@ -2,7 +2,6 @@ import type React from 'react'
 
 import type { ThemeSwatches } from '../../../../../shared/app-theme'
 import { copy } from '../../../../../shared/copy'
-import { useResolvedTheme } from '../../../hooks/useAppTheme'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { SetupPick } from '../parts'
 import { useSetupThemes, type SetupTheme } from '../setupThemes'
@@ -11,17 +10,14 @@ import './look.css'
 
 // The look step: every theme as a small picture of itself, in its own
 // colours, over its name. A pick applies at once, as it does in Settings ▸
-// Appearance, and the orange side shows a small window of the app in the
-// theme that is picked. Setup itself keeps the brand's colours whatever the
-// theme is, so the small window is where the change shows.
+// Appearance. Setup itself keeps the brand's colours whatever the theme is.
 
 const words = copy.setup.look
 
-/** A theme's own colours as variables, for the swatch and the small window to paint with. */
+/** A theme's own colours as variables, for the swatch to paint with. */
 function swatchStyle(swatches: ThemeSwatches): React.CSSProperties {
   return {
     '--look-bg': swatches.bgApp,
-    '--look-surface': swatches.bgSurface,
     '--look-ink': swatches.textStrong,
     '--look-accent': swatches.accent,
   } as React.CSSProperties
@@ -84,28 +80,4 @@ function LookBody() {
   )
 }
 
-/** The small window on the orange side: a rail, a chat with one message of yours, and a composer. */
-function LookPreview() {
-  const resolved = useResolvedTheme()
-  const themes = useSetupThemes()
-  const swatches = swatchesOf(themes, resolved)
-  return (
-    <div aria-hidden="true" className="setup-look-preview" style={swatches ? swatchStyle(swatches) : undefined}>
-      <span className="setup-look-preview-rail">
-        <i />
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="setup-look-preview-chat">
-        <b />
-        <i />
-        <i />
-        <i />
-        <em />
-      </span>
-    </div>
-  )
-}
-
-export const step: SetupStep = { words: copy.setup.look, Body: LookBody, Aside: LookPreview }
+export const step: SetupStep = { words: copy.setup.look, Body: LookBody }

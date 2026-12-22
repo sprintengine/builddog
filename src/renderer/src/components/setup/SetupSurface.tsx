@@ -9,14 +9,14 @@ import { leaveFirstRunSetup } from './firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler, type SetupStepId } from './setupStep'
 import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
 
-// First-run setup's frame (owner's design, 2026-12-09). The left third is the
-// brand's orange with its fine white diagonal lines, and holds the hound, the
-// step's two-line headline, its one sentence and, at its foot, a slanted mark
-// for each of the short steps that shows. The right side is plain cream and holds the
-// step's choices over a footer of Back, Skip and a dark Continue. The welcome
-// and the last step fill the whole window with orange. The last step is the
-// finale: a tick draws itself under the hound, the headline rises, and after
-// a couple of seconds setup fades away to the app on its own.
+// First-run setup's frame. A painting fills the window, and a cream card on
+// top of it holds the step: its headline, its one sentence, its choices, and a
+// footer of Back, Skip and a dark Continue. The painting changes as the person
+// goes on, from sunset through the night to day, so a day goes by while they
+// set up. A block at the foot of the window stands for each of the short steps
+// that shows. The last step is the finale: a tick draws itself under the mark,
+// the headline rises, and after a couple of seconds setup fades away to the app
+// on its own.
 //
 // The frame knows the order of the steps (steps/index.ts) and nothing about
 // what is in them. A step draws its own body, and talks to the frame through
@@ -32,6 +32,15 @@ const words = copy.setup.frame
 // fade is the same length in setup.css (`.setup-surface[data-leaving]`).
 const FINALE_HOLD_MS = 2400
 const FINALE_FADE_MS = 350
+
+/** The paintings in the order that a day goes by (setup.css, `.setup-scene`). */
+const SCENES = ['field', 'dusk', 'night', 'dawn', 'day'] as const
+
+/** The painting behind a step: how far through setup it is, as a time of day. A sub-step keeps its parent's. */
+function sceneOf(id: SetupStepId): number {
+  const through = SETUP_ORDER.indexOf(id) / (SETUP_ORDER.length - 1)
+  return Math.round(through * (SCENES.length - 1))
+}
 
 /** The ring and the tick that draw themselves in the finale. Only a picture: the headline says it. */
 function FinaleTick() {
@@ -240,7 +249,8 @@ export default function SetupSurface() {
     }
   }
 
-  const { Body, Aside } = entry
+  const { Body } = entry
+  const scene = sceneOf(parent ?? current)
   const [firstLine, secondLine] = entry.words.headline
   const coreSteps = SETUP_CORE_STEPS.filter((id) => !hidden.has(id))
   const coreAt = coreSteps.indexOf(parent ?? current)
@@ -264,78 +274,78 @@ export default function SetupSurface() {
           </div>
         ) : null}
 
-        <section className="setup-side">
-          <span className="setup-hound" aria-hidden="true" />
-          {full && !finale ? <span className="setup-wordmark" aria-hidden="true" /> : null}
+        {SCENES.map((name, index) => (
+          <div key={name} className="setup-scene" data-scene={name} data-on={index === scene ? '' : undefined} />
+        ))}
+
+        <section key={current} className="setup-sheet">
+          {full ? <span className="setup-lockup" aria-hidden="true" /> : null}
           {finale ? <FinaleTick /> : null}
-          <div key={current} className="setup-head">
+          {parent ? (
+            <p className="setup-crumb">
+              <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => go(parent)}>
+                {SETUP_STEPS[parent].words.name}
+              </LinkButton>
+              <i aria-hidden="true" />
+              <span>{entry.words.name}</span>
+            </p>
+          ) : null}
+          <div className="setup-head">
             <h1 className="setup-headline">
-              {firstLine}
-              <span className="setup-headline-second">{secondLine}</span>
+              {firstLine} {secondLine}
             </h1>
             {entry.words.sentence ? <p className="setup-sentence">{entry.words.sentence}</p> : null}
-            {Aside ? (
-              <div className="setup-aside">
-                <Aside />
-              </div>
-            ) : null}
-            {full && entry.words.action ? (
-              <PrimaryButton size="md" className="setup-ink setup-big" onClick={() => void forward()}>
-                {entry.words.action}
-                <kbd aria-hidden="true">↵</kbd>
-              </PrimaryButton>
-            ) : null}
           </div>
+          {full && entry.words.action ? (
+            <PrimaryButton size="md" className="setup-ink setup-continue" onClick={() => void forward()}>
+              {entry.words.action}
+              <kbd aria-hidden="true">↵</kbd>
+            </PrimaryButton>
+          ) : null}
           {full ? null : (
-            <div
-              className="setup-marks"
-              role="img"
-              aria-label={coreAt >= 0 ? words.progress(coreAt + 1, coreSteps.length) : undefined}
-              aria-hidden={coreAt >= 0 ? undefined : true}
-            >
-              {coreSteps.map((id, index) => (
-                <i key={id} data-state={coreAt < 0 || index < coreAt ? 'done' : index === coreAt ? 'now' : 'ahead'} />
-              ))}
-            </div>
+            <>
+              <div className="setup-body">{Body ? <Body /> : null}</div>
+              <footer className="setup-foot">
+                {parent ? null : (
+                  <LinkButton ink="quiet" underline="never" size="inherit" onClick={back}>
+                    {words.back}
+                  </LinkButton>
+                )}
+                <span className="setup-foot-gap" />
+                {parent ? (
+                  <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => go(parent)}>
+                    {words.notNow}
+                  </LinkButton>
+                ) : coreAt >= 0 ? (
+                  <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => void skip()}>
+                    {words.skip}
+                  </LinkButton>
+                ) : null}
+                <PrimaryButton
+                  size="md"
+                  className="setup-ink setup-continue"
+                  busy={busy}
+                  onClick={() => void forward()}
+                >
+                  {parent ? words.done : place.kind === 'hub' ? words.finish : words.continue}
+                  <kbd aria-hidden="true">↵</kbd>
+                </PrimaryButton>
+              </footer>
+            </>
           )}
         </section>
 
         {full ? null : (
-          <section className="setup-main">
-            <div key={current} className="setup-body">
-              {parent ? (
-                <p className="setup-crumb">
-                  <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => go(parent)}>
-                    {SETUP_STEPS[parent].words.name}
-                  </LinkButton>
-                  <i aria-hidden="true" />
-                  <span>{entry.words.name}</span>
-                </p>
-              ) : null}
-              {Body ? <Body /> : null}
-            </div>
-            <footer className="setup-foot">
-              {parent ? null : (
-                <LinkButton ink="quiet" underline="never" size="inherit" onClick={back}>
-                  {words.back}
-                </LinkButton>
-              )}
-              <span className="setup-foot-gap" />
-              {parent ? (
-                <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => go(parent)}>
-                  {words.notNow}
-                </LinkButton>
-              ) : coreAt >= 0 ? (
-                <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => void skip()}>
-                  {words.skip}
-                </LinkButton>
-              ) : null}
-              <PrimaryButton size="md" className="setup-ink setup-continue" busy={busy} onClick={() => void forward()}>
-                {parent ? words.done : place.kind === 'hub' ? words.finish : words.continue}
-                <kbd aria-hidden="true">↵</kbd>
-              </PrimaryButton>
-            </footer>
-          </section>
+          <div
+            className="setup-marks"
+            role="img"
+            aria-label={coreAt >= 0 ? words.progress(coreAt + 1, coreSteps.length) : undefined}
+            aria-hidden={coreAt >= 0 ? undefined : true}
+          >
+            {coreSteps.map((id, index) => (
+              <i key={id} data-state={coreAt < 0 || index < coreAt ? 'done' : index === coreAt ? 'now' : 'ahead'} />
+            ))}
+          </div>
         )}
       </div>
     </SetupFrameContext.Provider>

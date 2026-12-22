@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-import portrait from '../../../../../resources/brand/mascot/portrait-16.png'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
 import { openDogChat, tellStudioDogIs, windowOpensDog } from '../../studio/dogChat'
 import { IconButton, Tooltip } from '../ui'
 import { copy } from '../../../../shared/copy'
+import { DogGlyph } from './DogGlyph'
 
 // Dog's face on the app rail, under Extensions, while Dog is on (Settings ▸
 // Appearance): the way into his chat. It stands on the rail rather than in the
@@ -74,7 +74,7 @@ export function DogSidebarButton({ onSelect }: { onSelect: (layerId: string) => 
         onClick={() => void open()}
         className="app-no-drag"
       >
-        <img src={portrait} alt="" draggable={false} className="icon-lg [image-rendering:pixelated]" />
+        <DogGlyph className="icon-lg" />
       </IconButton>
     </Tooltip>
   )

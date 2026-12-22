@@ -89,6 +89,7 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { formatTimeOfDay } from '../../../utils/clockFormat'
 
 const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
@@ -517,6 +518,17 @@ function StopBackground({ facts }: { facts: ChatPillFacts }): JSX.Element | null
   )
 }
 
+function runningPillWords({
+  servers,
+  tasks,
+}: {
+  servers: readonly unknown[]
+  tasks: readonly ConversationBackgroundTask[]
+}): string {
+  const scheduled = tasks.filter((task) => task.kind === 'scheduled').length
+  return words.runningPill(servers.length, tasks.length - scheduled, scheduled)
+}
+
 function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
   const { running } = facts
   const { workspaceId, serversElsewhere } = facts.input
@@ -563,6 +575,8 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
                   <span className="flex w-4 shrink-0 justify-center">
                     {wakes ? (
                       <WorkingMark label={words.wakesTheAgent} />
+                    ) : task.kind === 'scheduled' ? (
+                      <ScheduleGlyph className="icon-sm text-[color:var(--text-subtle)]" />
                     ) : (
                       <ToolKindGlyph kind="command" className="icon-sm text-[color:var(--text-subtle)]" />
                     )}
@@ -571,7 +585,11 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
                     {task.description ?? words.taskKind[task.kind]}
                   </span>
                   <span className="shrink-0 text-[color:var(--text-subtle)]">
-                    {wakes ? words.wakesTheAgent : words.taskKind[task.kind]}
+                    {wakes
+                      ? words.wakesTheAgent
+                      : task.nextRunAt !== undefined
+                        ? words.runsAt(formatTimeOfDay(task.nextRunAt))
+                        : words.taskKind[task.kind]}
                   </span>
                 </li>
               )
@@ -732,8 +750,8 @@ function calmPillFace(
           ? { body: <span className="font-mono tabular-nums">:{running.port}</span> }
           : { label: words.running }),
         ...(running.more > 0 ? { count: running.port !== null ? `+${running.more}` : running.more } : {}),
-        name: words.runningPill(running.servers.length, running.tasks.length),
-        tip: words.runningPill(running.servers.length, running.tasks.length),
+        name: runningPillWords(running),
+        tip: runningPillWords(running),
       }
     }
     case 'scheduled': {

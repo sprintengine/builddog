@@ -27,6 +27,8 @@ type Options = {
   // How the child answers a live permission-mode change: refuses-once turns
   // the first request down and takes the rest.
   modes?: 'applies' | 'refuses' | 'refuses-once'
+  // What detection knows of the installed Claude Code; by default nothing.
+  installed?: { resolvedPath: string; version: string | null }
 }
 
 function harness(options: Options = {}) {
@@ -107,6 +109,7 @@ function harness(options: Options = {}) {
   const adapter = createClaudeAgentProvider({
     loadQuery: (async () => query) as never,
     resolveExecutable: async () => '/fake/bin/claude',
+    installedCli: async () => options.installed ?? null,
     buildEnv: () => ({ PATH: '/usr/bin' }),
     childAnswerTimeoutMs: 20,
   })
@@ -138,6 +141,35 @@ function harness(options: Options = {}) {
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 10))
 }
+
+test('a chat asks for the words of the thinking, and leaves whether Claude thinks to the settings', async () => {
+  const chat = harness({ installed: { resolvedPath: '/fake/bin/claude', version: '2.1.354' } })
+  await chat.adapter.startSession(TURN)
+  await chat.run({ reasoningEffort: 'high' })
+  expect(chat.spawned[0]).toMatchObject({ effort: 'high', extraArgs: { 'thinking-display': 'summarized' } })
+  // Either would turn thinking on for a person who turned it off.
+  expect(chat.spawned[0]).not.toHaveProperty('thinking')
+  expect(chat.spawned[0]).not.toHaveProperty('maxThinkingTokens')
+})
+
+test('only a Claude Code known to take the thinking flag is given it, since an older one exits on it', async () => {
+  const at = (version: string | null, resolvedPath = '/fake/bin/claude') => ({ resolvedPath, version })
+  const cases: Array<[Options['installed'], boolean]> = [
+    [at('2.1.92'), false],
+    [at('2.1.94'), true],
+    [at('2.2.0'), true],
+    // Found, but its version was not read; not detected yet; another binary's.
+    [at(null), false],
+    [undefined, false],
+    [at('2.1.354', '/other/bin/claude'), false],
+  ]
+  for (const [installed, given] of cases) {
+    const chat = harness({ installed })
+    await chat.adapter.startSession(TURN)
+    await chat.run({})
+    expect('extraArgs' in chat.spawned[0]!, JSON.stringify(installed)).toBe(given)
+  }
+})
 
 test('a new effort goes to the running child, and the background agent goes on', async () => {
   const chat = harness({ effort: 'applies' })

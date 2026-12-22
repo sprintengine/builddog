@@ -6,7 +6,7 @@
 import type { ConversationBackgroundTask, ConversationBackgroundTaskKind } from './protocol.js'
 import { asRecord } from './records.js'
 
-const KINDS = new Set<ConversationBackgroundTaskKind>(['command', 'monitor', 'task'])
+const KINDS = new Set<ConversationBackgroundTaskKind>(['command', 'monitor', 'task', 'scheduled'])
 
 /**
  * The list a `session_updated` payload carries, or undefined when it carries
@@ -28,6 +28,9 @@ export function readBackgroundTasks(payload: unknown): ConversationBackgroundTas
         ? { description: record.description.trim() }
         : {}),
       ...(record.persistent === true ? { persistent: true } : {}),
+      ...(typeof record.nextRunAt === 'number' && Number.isFinite(record.nextRunAt)
+        ? { nextRunAt: record.nextRunAt }
+        : {}),
     })
   }
   return tasks
@@ -38,7 +41,8 @@ export function readBackgroundTasks(payload: unknown): ConversationBackgroundTas
  * monitor with a deadline, or a task the agent is told about when it ends. A
  * command does not (the agent left a dev server running and finished), and
  * neither does a monitor with no deadline, which would hold the chat working
- * for as long as the process lived.
+ * for as long as the process lived. A scheduled run opens a turn when its time
+ * comes, and until then the chat rests.
  */
 export function backgroundTasksWakeAgent(tasks: readonly ConversationBackgroundTask[] | undefined): boolean {
   return (tasks ?? []).some((task) => task.kind === 'task' || (task.kind === 'monitor' && !task.persistent))
@@ -48,6 +52,7 @@ const NOUNS: Record<ConversationBackgroundTaskKind, { order: number; one: string
   monitor: { order: 0, one: 'monitor', many: 'monitors' },
   task: { order: 1, one: 'background task', many: 'background tasks' },
   command: { order: 2, one: 'command', many: 'commands' },
+  scheduled: { order: 3, one: 'scheduled run', many: 'scheduled runs' },
 }
 
 /**
@@ -63,6 +68,7 @@ export function describeBackgroundTasks(tasks: readonly ConversationBackgroundTa
   if (tasks.length === 1) {
     const [only] = tasks
     const noun = NOUNS[only.kind].one
+    if (only.kind === 'scheduled') return only.description ? `Scheduled: ${only.description}` : '1 scheduled run'
     if (waiting) return only.description ? `Waiting on ${noun}: ${only.description}` : `Waiting on a ${noun}`
     return only.description ? `Running: ${only.description}` : `Running a ${noun}`
   }
