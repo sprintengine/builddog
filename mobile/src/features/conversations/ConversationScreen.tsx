@@ -221,11 +221,11 @@ import { useSurfacePanels } from "../panels/useSurfacePanels";
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 
-// What the header says about the link while it is not live. Live says nothing:
-// the chat's own content is the evidence.
+// What the header says about a link that is down or refused. A chat that is
+// live, or on its way there, says nothing.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
-  connecting: appCopy.phone.conversations.conversationScreen.connecting,
-  synchronizing: appCopy.phone.conversations.conversationScreen.updating,
+  connecting: "",
+  synchronizing: "",
   live: "",
   offline: appCopy.phone.conversations.conversationScreen.offline,
   unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
@@ -244,34 +244,6 @@ const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
 // that gap, with two frames to spare. It holds for rows that arrive after the
 // chat opened too, which reach the list the same way. It was 180 ms.
 const LAND_QUIET_MS = 80;
-
-// Connecting and catching up are how every chat opens, so they are said only
-// when they take long enough to notice, and then held long enough to read.
-const SETTLING_NOTE_AFTER_MS = 200;
-const SETTLING_NOTE_HELD_MS = 400;
-
-/**
- * Whether the quiet note about a chat that is still connecting is shown. It
- * shows only once `settling` has lasted SETTLING_NOTE_AFTER_MS, so a chat that
- * goes live quickly never shows it, and once shown it stays for at least
- * SETTLING_NOTE_HELD_MS, so it never flickers. What it holds is tied to the
- * chat it was shown for, so one chat's note never shows on another.
- */
-function useSettlingNote(settling: boolean, chatKey: string): boolean {
-  const [shown, setShown] = useState<{ chatKey: string; at: number } | null>(null);
-  const shownHere = shown?.chatKey === chatKey ? shown : null;
-  useEffect(() => {
-    if (settling) {
-      if (shownHere) return;
-      const timer = setTimeout(() => setShown({ chatKey, at: Date.now() }), SETTLING_NOTE_AFTER_MS);
-      return () => clearTimeout(timer);
-    }
-    if (!shownHere) return;
-    const timer = setTimeout(() => setShown(null), Math.max(0, shownHere.at + SETTLING_NOTE_HELD_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [settling, chatKey, shownHere]);
-  return shownHere !== null;
-}
 
 // The skeleton's two exchanges: how wide the person's bubble is, then how
 // wide each line of the reply under it is.
@@ -1134,21 +1106,10 @@ export function ConversationScreen({
   // The header says how the link is and nothing else. What went wrong with
   // an action is said where it happened: on its request's card, or in the
   // composer's tray, where it can be dismissed.
-  // Connecting and catching up are normal, so they are said quietly and only
-  // when they last (`useSettlingNote`). The words stay as they were while the
-  // note is held after the chat goes live. Only a link that is down or
-  // refused is said in the warning's ink, and at once.
-  const settling = chat.state === "connecting" || chat.state === "synchronizing";
-  const settlingWords = useRef("");
-  // A container that is stopped is started by the desktop first, which can take minutes.
-  if (settling)
-    settlingWords.current =
-      container && chat.state === "connecting"
-        ? appCopy.phone.conversations.conversationScreen.openingItsContainer
-        : CONNECTION_WORDS[chat.state];
-  const settlingNoteShown = useSettlingNote(settling, JSON.stringify([deviceId, thread.workspaceId, thread.agentId]));
-  const linkTrouble = !settling && chat.state !== "live";
-  const status = linkTrouble ? CONNECTION_WORDS[chat.state] : settlingNoteShown ? settlingWords.current : "";
+  // Connecting and catching up are how every chat opens, so they say nothing:
+  // the transcript, or its skeleton, is on screen meanwhile. Only a link that
+  // is down or refused is said, in the warning's ink.
+  const status = CONNECTION_WORDS[chat.state];
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
@@ -1777,7 +1738,7 @@ export function ConversationScreen({
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
             and where the chat is, what its agent touched, and what the More
-            menu held. The link's state, when it is not live, says itself
+            menu held. A link that is down or refused says so
             under the title. */}
         <View pointerEvents="box-none" style={styles.float}>
           <CircleButton
@@ -1799,7 +1760,7 @@ export function ConversationScreen({
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
             {status ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, linkTrouble ? styles.warnInk : null]}>
+              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
                 {status}
               </Text>
             ) : parent && onOpenParent ? (
@@ -2638,13 +2599,11 @@ export function StartingChatScreen({
                 {title}
               </Text>
             </View>
-            <Text accessibilityLiveRegion="polite" style={styles.floatStatus}>
-              {appCopy.phone.conversations.conversationScreen.startingOn(desktopName)}
-            </Text>
           </View>
         </View>
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
+          <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
         </ScrollView>
       </View>
     </ScreenFrame>

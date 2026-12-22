@@ -23,6 +23,7 @@ import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SheetOption } from "../../components/SheetOption";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { canOperateSchedules, createScheduledAgentsApi } from "../../api/scheduledAgents";
@@ -1264,7 +1265,7 @@ export function NewChatScreen({
           );
         })}
         {machineState.status === "finding" ? (
-          <Text style={styles.kvNote}>{appCopy.phone.conversations.newChatScreen.lookingFor(target.projectName)}</Text>
+          <SkeletonRows count={1} label={appCopy.phone.conversations.newChatScreen.lookingFor(target.projectName)} />
         ) : machineState.status === "error" ? (
           <Text accessibilityRole="alert" style={styles.sheetError}>
             {machineState.message}

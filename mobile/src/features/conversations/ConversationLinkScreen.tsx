@@ -4,6 +4,7 @@ import { createDesktopConversationsApi, type ConversationThread } from "../../ap
 import { holdCarriedWhileInFront, studioTargetOf } from "../../api/desktopStudio";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme } from "../../theme/ThemeProvider";
 import { chatSessionOf } from "./containerChats";
@@ -98,15 +99,16 @@ export function ConversationLinkScreen({
     );
   return (
     <Screen title={copy.phone.conversations.conversationLinkScreen.conversation} onBack={onBack}>
-      <Text
-        accessibilityRole={error ? "alert" : undefined}
-        style={{ color: theme.colors.textPrimary }}
-      >
-        {error || copy.phone.conversations.conversationLinkScreen.openingConversation}
-      </Text>
       {error ? (
-        <PrimaryButton label={copy.phone.conversations.conversationLinkScreen.tryAgain} onPress={() => setAttempt((value) => value + 1)} />
-      ) : null}
+        <>
+          <Text accessibilityRole="alert" style={{ color: theme.colors.textPrimary }}>
+            {error}
+          </Text>
+          <PrimaryButton label={copy.phone.conversations.conversationLinkScreen.tryAgain} onPress={() => setAttempt((value) => value + 1)} />
+        </>
+      ) : (
+        <SkeletonRows label={copy.phone.conversations.conversationLinkScreen.openingConversation} />
+      )}
     </Screen>
   );
 }

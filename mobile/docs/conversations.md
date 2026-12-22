@@ -25,6 +25,12 @@ grant there (`src/api/chatOffers.ts`), never from what it said at pairing.
 
 ## The list
 
+Until the first read answers, the list draws the shape of its rows, and each
+desktop's chats appear as that desktop answers, so one that is asleep does not
+hold up the others. The spinner is only for a pull. Loading is never said in
+words on screen, here or in a chat, where only a link that is down or refused
+is named under the title; a screen reader hears what is loading.
+
 Chats are in the order you last wrote in each, newest first, in Recent and in
 each By project group alike, and the groups themselves go by their most
 recently written chat. A chat's state tints its row and never moves it: one
