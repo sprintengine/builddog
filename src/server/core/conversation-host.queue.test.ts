@@ -6,11 +6,16 @@ import { join } from 'node:path'
 import { test, vi } from 'vitest'
 
 import type { ConversationCommand, ConversationQueuedMessage } from '../../../packages/conversation-protocol/src/public'
+import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import { createMockConversationProvider } from '../../main/providers/mock-conversation-provider'
 import type { ConversationProviderAdapter } from '../../main/providers/conversation-provider-adapter'
 import type { ScheduledMessages } from '../../main/scheduled-messages/scheduled-messages'
-import type { ConversationEventType, ConversationMessageOrigin } from '../../shared/conversation-runtime'
+import type {
+  ConversationEvent,
+  ConversationEventType,
+  ConversationMessageOrigin,
+} from '../../shared/conversation-runtime'
 import { createStudioScheduledMessages, studioHeldMessages } from './studio-scheduled-messages'
 import { createConversationGatewayHost } from './conversation-host'
 
@@ -22,13 +27,37 @@ import { createConversationGatewayHost } from './conversation-host'
 async function fixture(options: { steer: boolean; saved?: string }) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-queue-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
-  const turns: Array<{ message: string; end: () => void }> = []
+  const turns: Array<{ message: string; end: (asking?: boolean) => void }> = []
   const steers: string[] = []
+  const stoppedTasks: string[] = []
+  let steersRefused = 0
+  let refusing = false
+  let own: ((type: ConversationEventType, payload: object) => void) | null = null
   const base = createMockConversationProvider({ steer: options.steer })
   const adapter: ConversationProviderAdapter = {
     ...base,
     sessions: 'stateful',
     capabilities: { ...base.capabilities!, steer: options.steer },
+    startSession: (input) => {
+      own = (type, payload) =>
+        input.onSessionEvent!({
+          id: '',
+          sessionId: input.sessionId,
+          workspaceId: input.workspaceId,
+          agentId: input.agentId,
+          providerId: input.providerId,
+          modelId: input.modelId,
+          createdAt: 1,
+          type,
+          payload,
+        } as ConversationEvent)
+      return base.startSession(input)
+    },
+    stopBackgroundTasks: async (sessionId) => {
+      stoppedTasks.push(sessionId)
+      own!('session_updated', { backgroundTasks: [] })
+      return true
+    },
     sendTurn: async function* (input) {
       const event = (type: ConversationEventType, payload: object = {}) => ({
         id: '',
@@ -42,15 +71,29 @@ async function fixture(options: { steer: boolean; saved?: string }) {
         payload: { turnId: input.turnId, ...payload },
       })
       yield event('turn_started')
-      await new Promise<void>((resolve) => {
-        turns.push({ message: input.message, end: resolve })
-        input.signal?.addEventListener('abort', () => resolve(), { once: true })
+      const asking = await new Promise<boolean>((resolve) => {
+        turns.push({ message: input.message, end: (ask = false) => resolve(ask) })
+        input.signal?.addEventListener('abort', () => resolve(false), { once: true })
       })
+      if (asking)
+        yield event('approval_requested', {
+          requestId: 'open',
+          kind: 'question',
+          action: 'AskUserQuestion',
+          blocking: false,
+          questions: [
+            { question: 'Which colour?', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] },
+          ],
+        })
       yield event('turn_completed')
     },
     ...(options.steer
       ? {
           steer: async (input) => {
+            if (refusing) {
+              steersRefused += 1
+              return { ok: false as const, message: 'Not now.' }
+            }
             steers.push(input.message)
             return { ok: true as const }
           },
@@ -105,15 +148,21 @@ async function fixture(options: { steer: boolean; saved?: string }) {
   return {
     turns,
     steers,
+    stoppedTasks,
+    /** The agent refuses a message for its running turn from here on. */
+    refuseSteers: () => void (refusing = true),
+    steersRefused: () => steersRefused,
+    /** What the agent does by itself, outside a turn that a message opened. */
+    own: (type: ConversationEventType, payload: object) => own!(type, payload),
+    session: () => {
+      const listed = runtime.listSessions()
+      assert.ok(listed.ok)
+      return listed.sessions[0]!
+    },
     command: (command: ConversationCommand, device = 'phone') => host.command(key, device, `command-${++ids}`, command),
-    /** The same chat reached by an agent's tools rather than by a person. */
-    asAgent: (command: ConversationCommand) =>
-      hostAs({ sendOrigin: { kind: 'studio', reason: 'agent-message' } }).command(
-        key,
-        'agent',
-        `command-${++ids}`,
-        command,
-      ),
+    /** The same chat reached by an agent's tools, or by the app itself, rather than by a person. */
+    asAgent: (command: ConversationCommand, reason: ConversationMessageOrigin['reason'] = 'agent-message') =>
+      hostAs({ sendOrigin: { kind: 'studio', reason } }).command(key, 'agent', `command-${++ids}`, command),
     texts: () => list.map((message) => message.text),
     held: () => list.filter((message) => message.onHold).map((message) => message.text),
     saved: async () => {
@@ -335,6 +384,137 @@ test('a restart keeps a held queue held', async () => {
     assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
     await chat.command({ kind: 'resumeQueued' })
     assert.equal((await nextTurn(chat, 1)).message, 'One')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a message that the running turn refuses waits in the queue once, and is sent once', async () => {
+  const chat = await fixture({ steer: true })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    const first = await nextTurn(chat, 1)
+    chat.refuseSteers()
+    assert.equal((await chat.command({ kind: 'send', message: 'And the docs', steer: true })).ok, true)
+    assert.equal(chat.steersRefused(), 1)
+    assert.deepEqual(chat.texts(), ['And the docs'])
+    // Sent now from the list, it is refused again and keeps its place.
+    await chat.command({ kind: 'sendQueuedNow', queuedId: chat.of('And the docs').id })
+    await vi.waitFor(() => assert.equal(chat.steersRefused(), 2))
+    await staysAt(chat, 1)
+    assert.deepEqual(chat.texts(), ['And the docs'])
+    first.end()
+    const second = await nextTurn(chat, 2)
+    assert.equal(second.message, 'And the docs')
+    assert.deepEqual(chat.texts(), [])
+    second.end()
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.steers, [])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+/** Two messages held by a Stop, in a chat whose last turn left a question that it did not wait for. */
+async function heldBesideQuestion() {
+  const chat = await fixture({ steer: false })
+  void chat.command({ kind: 'send', message: 'Fix the tests' })
+  const first = await nextTurn(chat, 1)
+  for (const text of ['One', 'Two']) await chat.command(queue(text))
+  await chat.command({ kind: 'interrupt' })
+  await vi.waitFor(() => assert.equal(chat.session().status, 'ready'))
+  first.end()
+  assert.equal(chat.schedule('On time').ok, true)
+  ;(await nextTurn(chat, 2)).end(true)
+  await vi.waitFor(() => {
+    assert.equal(chat.session().status, 'ready')
+    assert.equal(chat.session().phase, 'waiting_for_input')
+  })
+  await staysAt(chat, 2)
+  assert.deepEqual(chat.held(), ['One', 'Two'])
+  return chat
+}
+
+test('a question that the agent did not wait for does not keep the queue from going on', async () => {
+  const chat = await fixture({ steer: false })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    const first = await nextTurn(chat, 1)
+    await chat.command(queue('One'))
+    first.end(true)
+    assert.equal((await nextTurn(chat, 2)).message, 'One')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('the answer to a question left open goes first and lets a held queue go on', async () => {
+  const chat = await heldBesideQuestion()
+  try {
+    const answer = { kind: 'answerQuestion' as const, requestId: 'open', answers: { 'Which colour?': 'Blue' } }
+    assert.equal((await chat.command(answer)).ok, true)
+    const answered = await nextTurn(chat, 3)
+    assert.equal(answered.message, 'Blue')
+    assert.deepEqual(chat.held(), [])
+    answered.end()
+    assert.equal((await nextTurn(chat, 4)).message, 'One')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a question that is dismissed leaves the queue held, and Resume still lets it go', async () => {
+  const chat = await heldBesideQuestion()
+  try {
+    const dismissed = await chat.command({ kind: 'resolveApproval', requestId: 'open', decision: 'deny' })
+    assert.equal(dismissed.ok, true)
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.held(), ['One', 'Two'])
+    await chat.command({ kind: 'resumeQueued' })
+    assert.equal((await nextTurn(chat, 3)).message, 'One')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a task given again after a sign-in, and a turn that the agent starts by itself, leave the queue held', async () => {
+  const chat = await stopped()
+  try {
+    await vi.waitFor(() => assert.equal(chat.session().status, 'ready'))
+    void chat.asAgent({ kind: 'send', message: 'Review it' }, SUBAGENT_TASK_ORIGIN.reason)
+    const again = await nextTurn(chat, 2)
+    assert.equal(again.message, 'Review it')
+    again.end()
+    await vi.waitFor(() => assert.equal(chat.session().status, 'ready'))
+    // As a scheduled run or a background agent that finished wakes Claude.
+    chat.own('turn_started', { turnId: 'own' })
+    await vi.waitFor(() => assert.equal(chat.session().phase, 'running'))
+    chat.own('turn_completed', { turnId: 'own' })
+    await vi.waitFor(() => assert.equal(chat.session().phase, 'completed'))
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a Stop between turns ends the background work, and holds no message that is queued later', async () => {
+  const chat = await fixture({ steer: false })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    ;(await nextTurn(chat, 1)).end()
+    await vi.waitFor(() => assert.equal(chat.session().status, 'ready'))
+    chat.own('session_updated', { backgroundTasks: [{ taskId: 'watch', kind: 'monitor' }] })
+    await vi.waitFor(() => assert.equal(chat.session().backgroundTasks?.length, 1))
+    assert.equal((await chat.command({ kind: 'interrupt' })).ok, true)
+    assert.equal(chat.stoppedTasks.length, 1)
+    assert.deepEqual(chat.texts(), [])
+    void chat.command({ kind: 'send', message: 'Next' })
+    const second = await nextTurn(chat, 2)
+    await chat.command(queue('Later'))
+    assert.deepEqual(chat.held(), [])
+    second.end()
+    assert.equal((await nextTurn(chat, 3)).message, 'Later')
   } finally {
     await chat.cleanup()
   }

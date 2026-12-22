@@ -1426,7 +1426,13 @@ each is reached only from the desktop that holds it.
   restart keeps it. Stop and send is not a plain Stop: its message goes next and
   the ones behind it follow as before, unless they were held already. A turn that
   ends, fails or meets a usage limit holds nothing, nor does an agent's
-  interrupt, and a message scheduled for a time goes at its time. A Stop on
+  interrupt, and a message scheduled for a time goes at its time. A Stop between
+  turns, which ends background work, finds nothing waiting and so holds nothing.
+  An answer to a question that the agent did not wait for goes as the person's
+  message, so it lets the queue go on, and a dismissal does not. Such a question
+  does not keep the queue from going on by itself either, though it stays open
+  after its turn. A sub-agent's task that is given again after a sign-in, and a
+  turn that the agent starts by itself, let nothing go. A Stop on
   another device does not reach messages that wait in this pane alone.
   A machine without the capability, or one that refuses to hold a
   message, leaves it queued in this pane, which sends its messages one at a
