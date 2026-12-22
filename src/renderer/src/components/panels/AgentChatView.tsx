@@ -151,7 +151,7 @@ import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { ChatSignIn } from './agentChat/ChatSignIn'
-import { SignInOffer, TranscriptSubagentsProvider } from './agentChat/SubagentSignIn'
+import { SignInOffer, subagentSignInPlaces, TranscriptSubagentsProvider } from './agentChat/SubagentSignIn'
 import { useChatSignIn } from './agentChat/useChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
@@ -5087,15 +5087,16 @@ function ConversationChatBodyAt({
     () => (listedSubagents ? studioSubagentsOf(listedSubagents) : hereSubagents),
     [listedSubagents, hereSubagents],
   )
+  const signInPlaces = useMemo(() => subagentSignInPlaces(shapeEntries, pillSubagents), [shapeEntries, pillSubagents])
   const turnSubagents = useMemo(
     () => ({
-      subagents: pillSubagents,
+      signInPlaces,
       workspaceId,
       chatId,
       chatHostId,
       cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
     }),
-    [pillSubagents, workspaceId, chatId, chatHostId, cliRuntimes],
+    [signInPlaces, workspaceId, chatId, chatHostId, cliRuntimes],
   )
   const pillBackgroundTasks =
     sessionId !== null && !projection.activeTurn ? projection.backgroundTasks : NO_BACKGROUND_TASKS

@@ -1549,8 +1549,10 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   (`subagentEnd.failure`, `failure` on the `conversation-subagents` row), and
   one whose CLI could not even start keeps its record and the task that never
   went (`unsentTask`). Its row says "Not signed in", and the CLI's own sign-in
-  button is under the turn that started it, one for each CLI however many wait
-  for it, and in its own view. The button signs in on the server that runs the
+  button is under the row that says it failed ("Sub-agent Codex failed"), or
+  under the turn that started it while there is no such row. Each CLI has one
+  button, under the newest of those rows, however many wait for it, and there is
+  one in the sub-agent's own view. The button signs in on the server that runs the
   chat, in the config folder of the setup that the sub-agent used. That server
   hears the sign-in finish (`signInsHeardByChats`), once however many windows
   watch it, and gives every sub-agent of the same parent that waited for that

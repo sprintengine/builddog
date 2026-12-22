@@ -12,7 +12,7 @@ const {
   subagentStartFacts,
   subagentThread,
   subagentsFooter,
-  subagentsToSignIn,
+  subagentSignInPlaces,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/subagentLogic.js");
 
 const subagent = (over = {}) => ({
@@ -120,6 +120,21 @@ test("a subagent whose CLI is not signed in says so, and one sign-in serves all 
   const out = (over) => subagent({ status: "failed", endedAt: 10_000, failure, ...over });
   assert.deepEqual(chatSubagentStatus(out(), 0), { text: "Not signed in", tone: "waiting" });
   const all = [out({ agentId: "a" }), out({ agentId: "b" }), out({ agentId: "c", providerId: "grok-agent" }), out({ agentId: "d", failure: undefined })];
-  assert.deepEqual(subagentsToSignIn(["a", "b", "c", "d", null], all).map((entry) => entry.agentId), ["a", "c"]);
-  assert.deepEqual(subagentsToSignIn(["d", "gone"], all), []);
+  const start = (id) => ({
+    kind: "tools",
+    id: `tools:${id}`,
+    tools: [{ id: `call-${id}`, name: "mcp__builddog__subagent_start", output: JSON.stringify({ subagentId: id }) }],
+  });
+  const news = (id, ...agentIds) => ({
+    kind: "studio",
+    id,
+    notices: agentIds.map((agentId) => ({ kind: "failed", subagent: true, name: "Codex", agentId })),
+  });
+  const places = (...rows) => [...subagentSignInPlaces(rows, all)].map(([place, entry]) => [place, entry.agentId]);
+  const starts = ["a", "b", "c", "d", "gone"].map(start);
+  assert.deepEqual(places(...starts), [["call-c", "c"], ["call-b", "b"]]);
+  // The row that says one failed takes the button from the start's row, and the newest such row has it.
+  assert.deepEqual(places(...starts, news("n1", "a", "d")), [["n1:0", "a"], ["call-c", "c"]]);
+  assert.deepEqual(places(...starts, news("n1", "a"), news("n2", "d", "b")), [["n2:1", "b"], ["call-c", "c"]]);
+  assert.deepEqual(places(start("d"), news("n1", "d")), []);
 });

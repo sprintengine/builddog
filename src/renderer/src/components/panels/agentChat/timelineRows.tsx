@@ -77,7 +77,7 @@ import {
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
 import { SignInWords } from './signInWords'
-import { TurnSubagentSignIns } from './SubagentSignIn'
+import { SubagentSignInsAt } from './SubagentSignIn'
 import {
   presentAgentFailure,
   type AgentFailureAction,
@@ -521,7 +521,7 @@ export function AssistantTurnBlock({
         />
       ) : null}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
-      <TurnSubagentSignIns tools={tools} />
+      <SubagentSignInsAt places={tools.map((tool) => tool.id)} />
       {/* Thinking since the last step: the whole turn's when it ran none. */}
       {trailing && working ? (
         <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />

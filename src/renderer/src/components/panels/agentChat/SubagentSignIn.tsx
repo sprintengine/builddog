@@ -2,24 +2,27 @@ import { createContext, useContext, useState, type ComponentProps, type JSX, typ
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { copy } from '../../../../../shared/copy'
+import { placeSubagentSignIns, type SubagentMention } from '../../../../../shared/subagent-sign-in-place'
 import { showToast } from '../../../store/toastStore'
 import { OutlineButton } from '../../ui'
 import { ChatSignIn } from './ChatSignIn'
 import type { StudioSubagent } from './chatSubagents'
-import type { TranscriptToolEntry } from './conversationProjection'
+import type { TranscriptEntry } from './conversationProjection'
 import { SignInWords } from './signInWords'
 import { harnessName } from './subagentIcon'
 import { SubagentTypesProvider } from './subagentStatus'
 import { subagentTasked } from './subagentStartRow'
 import { useChatSignIn, type ChatSignInWays } from './useChatSignIn'
 
-// A sub-agent whose CLI is not signed in has that CLI's sign-in under its row
-// in the chat that started it, so nobody has to open it to see why it ended.
+// A sub-agent whose CLI is not signed in has that CLI's sign-in in the chat that
+// started it, under the row that says it failed, so nobody has to open it to
+// see why it ended. Until that row is there, the sign-in is under the steps of
+// the turn that started it.
 // The server that ran the sign-in gives the sub-agent its task again once it
 // has finished (subagent-sign-in.ts), so nothing here does.
 
 type ChatSubagents = {
-  subagents: readonly StudioSubagent[]
+  signInPlaces: ReturnType<typeof subagentSignInPlaces>
   workspaceId: string
   /** The chat as the server that runs it knows it. */
   chatId: string
@@ -46,20 +49,28 @@ export function TranscriptSubagentsProvider({
   )
 }
 
-/** The sub-agents that wait for a sign-in, one for each CLI: signing in to it once serves them all. */
-export function subagentsToSignIn(
-  tools: readonly TranscriptToolEntry[],
+/** Where the chat shows each sign-in that its sub-agents wait for (`placeSubagentSignIns`). */
+export function subagentSignInPlaces(
+  entries: readonly TranscriptEntry[],
   subagents: readonly StudioSubagent[],
-): StudioSubagent[] {
-  const byProvider = new Map<string, StudioSubagent>()
-  for (const tool of tools) {
-    const id = subagentTasked(tool)
-    const subagent = id ? subagents.find((candidate) => candidate.id === id) : undefined
-    if (subagent?.failure?.kind !== 'auth_expired' || !subagent.providerId) continue
-    if (!byProvider.has(subagent.providerId)) byProvider.set(subagent.providerId, subagent)
+): ReadonlyMap<string, StudioSubagent & { providerId: string }> {
+  const waiting = new Map<string, StudioSubagent & { providerId: string }>()
+  for (const subagent of subagents) {
+    const { providerId } = subagent
+    if (subagent.failure?.kind === 'auth_expired' && providerId) waiting.set(subagent.id, { ...subagent, providerId })
   }
-  return [...byProvider.values()]
+  if (waiting.size === 0) return NO_PLACES
+  return placeSubagentSignIns(
+    entries.flatMap((entry): SubagentMention[] => {
+      if (entry.kind === 'tool') return [{ step: entry.id, subagentId: subagentTasked(entry) }]
+      if (entry.kind !== 'user' || !entry.origin?.notices) return []
+      return [{ row: entry.id, notices: entry.origin.notices }]
+    }),
+    waiting,
+  )
 }
+
+const NO_PLACES: ReturnType<typeof subagentSignInPlaces> = new Map()
 
 /** One sign-in, by the best way there is: its own button, else a terminal's, else the command in words. */
 export function SignInOffer({
@@ -100,10 +111,10 @@ function SubagentSignIn({ subagent, chat }: { subagent: StudioSubagent; chat: Ch
   return <SignInOffer ways={ways} cli={subagent.cli} name={subagent.cli ? harnessName(subagent.cli) : subagent.name} />
 }
 
-/** The sign-ins that the sub-agents of one turn wait for, under that turn's steps. */
-export function TurnSubagentSignIns({ tools }: { tools: readonly TranscriptToolEntry[] }): JSX.Element | null {
+/** The sign-ins that belong at these places of the chat, by a step's id or by `noticePlace`. */
+export function SubagentSignInsAt({ places }: { places: readonly string[] }): JSX.Element | null {
   const chat = useContext(ChatSubagentsContext)
-  const waiting = chat ? subagentsToSignIn(tools, chat.subagents) : []
+  const waiting = chat ? places.flatMap((place) => chat.signInPlaces.get(place) ?? []) : []
   if (!chat || waiting.length === 0) return null
   return (
     <div data-copy-exclude="" className="mb-3 flex flex-col gap-1.5">

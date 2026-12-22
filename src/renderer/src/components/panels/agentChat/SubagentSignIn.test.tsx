@@ -1,6 +1,5 @@
-// A sub-agent whose CLI is not signed in has that CLI's sign-in under its row
-// in the chat that started it, for the sub-agent and not for that chat.
-import type { ReactNode } from 'react'
+// A sub-agent whose CLI is not signed in has that CLI's sign-in in the chat
+// that started it, under the row that says it failed, for the sub-agent and not for that chat.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 
@@ -16,7 +15,8 @@ vi.mock('./useChatSignIn', () => ({
 
 import type { StudioSubagent } from './chatSubagents'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
-import { TranscriptSubagentsProvider } from './SubagentSignIn'
+import { AgentNoticeRows } from './agentNoticeRow'
+import { subagentSignInPlaces, TranscriptSubagentsProvider } from './SubagentSignIn'
 import { SubagentEndNotice } from './SubagentChatHost'
 import { AssistantTurnBlock, type TimelineChrome } from './timelineRows'
 
@@ -50,17 +50,50 @@ const flow = {
   wait: async () => ({ ok: true as const }),
   cancel: async () => undefined,
 }
-const chat = (subagents: StudioSubagent[], children: ReactNode) => {
+const failed = (id: string, ...names: string[]): Extract<TranscriptEntry, { kind: 'user' }> =>
+  ({
+    kind: 'user',
+    id,
+    text: '',
+    origin: {
+      kind: 'studio',
+      reason: 'agent-notice',
+      notices: names.map((agentId) => ({ kind: 'failed', subagent: true, name: 'Codex', cli: 'codex', agentId })),
+    },
+  }) as Extract<TranscriptEntry, { kind: 'user' }>
+/** The chat's entries as its transcript draws them, each step in a turn of its own. */
+const chat = (subagents: StudioSubagent[], entries: (TranscriptToolEntry | ReturnType<typeof failed>)[]) => {
   asked.of = []
   return renderToStaticMarkup(
     <TranscriptSubagentsProvider
       types={undefined as never}
-      chat={{ subagents, workspaceId: 'ws', chatId: 'ws', chatHostId: undefined, cliRuntimes: {} }}
+      chat={{
+        signInPlaces: subagentSignInPlaces(entries, subagents),
+        workspaceId: 'ws',
+        chatId: 'ws',
+        chatHostId: undefined,
+        cliRuntimes: {},
+      }}
     >
-      {children}
+      {entries.map((entry) => (
+        <section key={entry.id}>
+          {`[${entry.id}]`}
+          {entry.kind === 'tool' ? (
+            turn([entry])
+          ) : (
+            <AgentNoticeRows id={entry.id} notices={entry.origin!.notices!} at={0} />
+          )}
+        </section>
+      ))}
     </TranscriptSubagentsProvider>,
   )
 }
+/** The entries that a button is drawn in. */
+const placed = (html: string) =>
+  html
+    .split('<section>')
+    .filter((section) => buttons(section).length > 0)
+    .map((section) => /^\[([^\]]+)\]/u.exec(section)![1])
 const turn = (tools: TranscriptToolEntry[]) => (
   <AssistantTurnBlock
     entry={
@@ -83,22 +116,43 @@ const buttons = (html: string) => html.match(/Sign in to [^<]+<\/button>/gu) ?? 
 
 test('two sub-agents that wait for one CLI show one button, though their steps are folded', () => {
   asked.ways = { flow }
-  const html = chat([waiting('a'), waiting('b')], turn([started('a'), started('b')]))
+  const html = chat([waiting('a'), waiting('b')], [started('b'), started('a')])
   expect(buttons(html)).toEqual(['Sign in to Codex</button>'])
+  expect(placed(html)).toEqual(['call-a'])
   expect(asked.of.map((input) => [input.agentId, input.providerId])).toEqual([['a', 'codex-app-server']])
+})
+
+test('the button is under the newest row that says one failed, and not under the turn as well', () => {
+  asked.ways = { flow }
+  const both = [waiting('a'), waiting('b')]
+  const steps = [started('a'), started('b')]
+  expect(placed(chat(both, [...steps, failed('n1', 'a')]))).toEqual(['n1'])
+  expect(placed(chat(both, [...steps, failed('n1', 'a'), failed('n2', 'b')]))).toEqual(['n2'])
+  const html = chat(both, [...steps, failed('n1', 'a', 'b')])
+  expect(buttons(html)).toHaveLength(1)
+  expect(html.lastIndexOf('data-agent-notice=')).toBeLessThan(html.indexOf('Sign in to'))
+  expect(asked.of.map((input) => input.agentId)).toEqual(['b'])
+})
+
+test('each CLI has its own place, and a row from before the latest task is not one', () => {
+  asked.ways = { flow }
+  const other = waiting('c', { cli: 'grok', providerId: 'grok-agent' })
+  expect(placed(chat([waiting('a'), other], [started('a'), started('c'), failed('n1', 'a')]))).toEqual(['call-c', 'n1'])
+  const again = { ...started('a'), id: 'again', name: 'mcp__builddog__subagent_resume' }
+  expect(placed(chat([waiting('a')], [started('a'), failed('n1', 'a'), again]))).toEqual(['again'])
 })
 
 test('a sub-agent that failed for another reason, or works again, shows no button', () => {
   asked.ways = { flow }
-  expect(buttons(chat([waiting('a', { failure: undefined })], turn([started('a')])))).toEqual([])
-  expect(buttons(chat([], turn([started('a')])))).toEqual([])
+  expect(buttons(chat([waiting('a', { failure: undefined })], [started('a')]))).toEqual([])
+  expect(buttons(chat([], [started('a')]))).toEqual([])
 })
 
 test('a CLI with no sign-in of its own keeps its terminal, or its command in words', () => {
   asked.ways = { open: async () => ({ ok: true, finished: false }), name: 'Codex' }
-  expect(buttons(chat([waiting('a')], turn([started('a')])))).toEqual(['Sign in to Codex</button>'])
+  expect(buttons(chat([waiting('a')], [started('a')]))).toEqual(['Sign in to Codex</button>'])
   asked.ways = {}
-  const html = chat([waiting('a')], turn([started('a')]))
+  const html = chat([waiting('a')], [started('a')])
   expect(buttons(html)).toEqual([])
   expect(html).toContain('codex login')
 })

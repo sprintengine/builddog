@@ -10,9 +10,10 @@ import {
   type ConversationSubagentStatus,
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
-import type { AgentLane } from "../../../../packages/conversation-timeline/src/public";
+import type { AgentLane, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
+import { placeSubagentSignIns, type SubagentMention } from "../../../../src/shared/subagent-sign-in-place";
 
 export type SubagentTone = "working" | "waiting" | "failed" | "quiet";
 
@@ -70,21 +71,29 @@ export function subagentSignedOut(subagent: Pick<ConversationSubagent, "failure"
 }
 
 /**
- * Of the subagents that one row of a chat started, those that wait for a
- * sign-in, one for each CLI: signing in to it once serves them all.
+ * Where the chat shows each sign-in that its subagents wait for, as the
+ * desktop places it (`placeSubagentSignIns`): by the id of the step that
+ * started one, or by the news of its failure.
  */
-export function subagentsToSignIn(
-  startedIds: readonly (string | null)[],
+export function subagentSignInPlaces(
+  rows: readonly ConversationRow[],
   subagents: readonly ConversationSubagent[],
-): ConversationSubagent[] {
-  const byProvider = new Map<string, ConversationSubagent>();
-  for (const id of startedIds) {
-    const subagent = id ? subagents.find((candidate) => candidate.agentId === id) : undefined;
-    if (subagent && subagentSignedOut(subagent) && !byProvider.has(subagent.providerId))
-      byProvider.set(subagent.providerId, subagent);
-  }
-  return [...byProvider.values()];
+): ReadonlyMap<string, ConversationSubagent> {
+  const waiting = new Map(subagents.filter(subagentSignedOut).map((subagent) => [subagent.agentId, subagent]));
+  if (waiting.size === 0) return NO_PLACES;
+  return placeSubagentSignIns(
+    rows.flatMap((row): SubagentMention[] => {
+      if (row.kind === "tools")
+        return row.tools
+          .filter(isSubagentStart)
+          .map((tool) => ({ step: tool.id, subagentId: subagentStartFacts(tool, null).subagentId }));
+      return row.kind === "studio" && row.notices?.length ? [{ row: row.id, notices: row.notices }] : [];
+    }),
+    waiting,
+  );
 }
+
+const NO_PLACES: ReadonlyMap<string, ConversationSubagent> = new Map();
 
 /** When a resume goes out: the time today, else the day and the time. */
 function resumeClock(at: number, now: number): string {

@@ -319,8 +319,9 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
-and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in under its row in the chat
-that started it (`src/renderer/src/components/panels/agentChat/SubagentSignIn.tsx`; the phone's in
+and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in in the chat that started
+it, under the row that says it failed (placed by `src/shared/subagent-sign-in-place.ts`, drawn by
+`src/renderer/src/components/panels/agentChat/SubagentSignIn.tsx`; the phone's in
 `mobile/src/features/conversations/ConversationScreen.tsx`), and the server that ran the sign-in gives it its task again
 as a new round (`src/main/subagent-sign-in.ts`). Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
