@@ -88,6 +88,19 @@ test("session close clears pending work and stops unfinished tool rows", () => {
   assert.equal(value.rows[0].tools[0].status, "stopped");
 });
 
+test("a question that no turn waits on keeps its card after its turn and its session have ended", () => {
+  const events = [
+    event(1, "turn_started", { turnId: "turn" }),
+    event(2, "approval_requested", { turnId: "turn", requestId: "open", kind: "question", blocking: false, questions: [{ question: "Red or Blue?" }] }),
+    event(3, "turn_completed", { turnId: "turn" }),
+  ];
+  assert.deepEqual(projectPhoneConversation(events).pending.map((item) => item.id), ["open"]);
+  events.push(event(4, "session_closed"));
+  assert.deepEqual(projectPhoneConversation(events).pending.map((item) => item.id), ["open"]);
+  events.push(event(5, "approval_resolved", { requestId: "open", approved: true }));
+  assert.deepEqual(projectPhoneConversation(events).pending, []);
+});
+
 test("tool-only turns remain separate groups and output updates are linear keyed lookups", () => {
   const value = projectPhoneConversation([
     event(1, "turn_started", { turnId: "first" }),

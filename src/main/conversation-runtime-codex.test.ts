@@ -9,6 +9,7 @@ import { createCodexConversationProvider } from './providers/codex-conversation-
 import { CodexRpcError, type CodexRpcOptions } from './providers/codex-json-rpc'
 import type { ConversationEvent } from '../shared/conversation-runtime'
 import { projectConversation } from '../../packages/conversation-timeline/src/conversationProjection'
+import { deriveConversationRows } from '../../packages/conversation-timeline/src/conversationRows'
 
 const runtimes = new Set<ConversationRuntime>()
 const roots = new Set<string>()
@@ -318,6 +319,7 @@ test('answered once the turn is over, the question goes to Codex as the next mes
   expect(chat.status()).toBe('ready')
   expect(chat.phase()).toBe('waiting_for_input')
   expect(chat.events.some((event) => event.type === 'approval_resolved')).toBe(false)
+  expect((await drawn(chat)).phoneCards).toEqual([chat.asked.payload!.requestId])
   // Settles as the message goes in, not when the turn it opens is over.
   expect((await chat.answer(true)).ok).toBe(true)
   await until(() => chat.calls.filter((call) => call.method === 'turn/start').length === 2)
@@ -345,6 +347,7 @@ test('a question still open when the session ends is answered in the next one', 
   await chat.codex(chat.turnCompleted('native-turn'))
   await chat.sending
   await chat.runtime.stopSession({ sessionId: chat.sessionId })
+  expect((await drawn(chat)).phoneCards).toEqual([chat.asked.payload!.requestId])
   const again = await chat.start()
   expect(again.phase).toBe('waiting_for_input')
   const answered = await chat.runtime.respondToRequest({
@@ -447,8 +450,14 @@ async function drawn(chat: Chat) {
   })
   if (!read.ok) throw new Error(read.message)
   const projection = projectConversation(read.events, [])
+  const phone = deriveConversationRows(projectConversation(read.events, [], { sessionEndSettlesWork: true }))
   const tools = projection.entries.flatMap((entry) => (entry.kind === 'tool' ? [entry, ...(entry.children ?? [])] : []))
-  return { projection, tool: (id: string) => tools.find((tool) => tool.id === id) }
+  return {
+    projection,
+    tool: (id: string) => tools.find((tool) => tool.id === id),
+    // The requests that the phone draws a card for.
+    phoneCards: phone.pending.map((request) => request.id),
+  }
 }
 async function cardUp(chat: Chat) {
   await until(() => chat.events.some((event) => event.type === 'approval_requested'))
@@ -532,6 +541,7 @@ test('a subagent that asks after its parent has finished gets a card, and its an
   await chat.codex(command('exec-child', 'sleep 6', {}, 'child-thread'), childAsks(0, 'exec-child', 'sleep 6'))
   const asked = await cardUp(chat)
   expect(asked.payload).toMatchObject({ action: 'Bash', input: { command: "/bin/zsh -lc 'sleep 6'" } })
+  expect((await drawn(chat)).phoneCards).toEqual([asked.payload!.requestId])
   const answered = await chat.runtime.respondToRequest({
     sessionId: chat.sessionId,
     requestId: asked.payload!.requestId as string,
@@ -548,7 +558,8 @@ test('a subagent that asks after its parent has finished gets a card, and its an
   )
   await until(() => chat.events.some((event) => event.payload?.status === 'completed'))
   expect(chat.replies).toHaveLength(1)
-  const { tool } = await drawn(chat)
+  const { tool, phoneCards } = await drawn(chat)
+  expect(phoneCards).toEqual([])
   expect(tool('exec-child')).toMatchObject({ status: 'done' })
   expect(tool('call_spawn')?.children?.map((step) => step.id)).toEqual(['exec-child'])
   expect(tool('call_spawn')).toMatchObject({ status: 'done', agent: { state: 'completed' } })
@@ -559,6 +570,7 @@ test('a turn that ends with a subagent’s card up stays open until the card is 
   const asked = await cardUp(chat)
   await chat.codex(chat.turnCompleted('native-turn'))
   expect(chat.status()).toBe('awaiting_approval')
+  expect((await drawn(chat)).phoneCards).toEqual([asked.payload!.requestId])
   expect(chat.replies).toEqual([])
   await chat.runtime.respondToRequest({
     sessionId: chat.sessionId,
