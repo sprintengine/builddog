@@ -383,6 +383,8 @@ function LaneView({ node, path }: Props): JSX.Element {
       flipKey={cards.map(cardId).join(',')}
       state={state}
       minWidth={200}
+      // The page behind a board has no fill of its own, so the lanes and their cards carry their own edges.
+      surface
       {...(typeof node.props.emptyText === 'string' ? { emptyText: node.props.emptyText } : {})}
       {...(feet.length ? { foot: feet } : {})}
       {...(drag && open

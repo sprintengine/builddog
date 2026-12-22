@@ -395,6 +395,28 @@ test("a press on a card goes to that card's server alone, and the drawer is draw
   )
 })
 
+test("a task opened on another server closes the first server's, so that one task is open at a time", () => {
+  const { a, b, merged } = twoMachines()
+  merged.dispatch(callback(cardOf(merged, 'A one'), 'onPress'), [])
+  assert.deepEqual(
+    a.heard.map((each) => each.name),
+    ['task.open'],
+  )
+  assert.equal(b.heard.length, 0)
+  merged.dispatch(callback(cardOf(merged, 'B one'), 'onPress'), [])
+  assert.deepEqual(
+    a.heard.map((each) => each.name),
+    ['task.open', 'drawer.close'],
+  )
+  assert.deepEqual(
+    b.heard.map((each) => each.name),
+    ['task.open'],
+  )
+  const drawer = find(tree(merged), byId('drawer'))!
+  assert.equal(drawer.props.open, true)
+  assert.equal(drawer.props.title, 'dev-macbook-air t1')
+})
+
 test('a press outside the joined items goes to every server, and only the lead gets the gesture', () => {
   const { a, b, merged } = twoMachines()
   const toggle = find(tree(merged), byId('pickUp'))!
