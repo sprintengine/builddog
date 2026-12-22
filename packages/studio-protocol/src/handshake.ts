@@ -201,6 +201,14 @@ export const STUDIO_EXTENSION_UPLOAD_CAPABILITY = 'extension-upload' as const
 export const STUDIO_SURFACE_PANELS_CAPABILITY = 'surface-panels' as const
 
 /**
+ * This Studio takes what a person types in a surface panel's SecretField
+ * (`surfaces.saveSecret`), which it saves into the extension's own secrets. A
+ * client of a Studio without it draws no box there, and says that BuildDog on
+ * that machine must be updated.
+ */
+export const STUDIO_SURFACE_SECRETS_CAPABILITY = 'surface-secrets' as const
+
+/**
  * This Studio keeps the surfaces that its chats' agents draw in their chats
  * (`agent-surfaces.ts`): the `agentSurfaces.surface` stream and
  * `agentSurfaces.act`. A surface is data that the chat's record holds, which
@@ -836,6 +844,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,

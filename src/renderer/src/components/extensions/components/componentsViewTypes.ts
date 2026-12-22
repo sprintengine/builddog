@@ -4,6 +4,7 @@
 // a panel cannot do itself (opening a link, reading one of its images).
 
 import type { ComponentNode, UnsupportedNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import type { SurfacePanelSession } from '../../../../../../packages/surface-reader/src/session'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 
 export type ComponentsTree = ComponentNode | UnsupportedNode | null
@@ -14,6 +15,9 @@ export type ComponentsDispatch = (
   /** A value control's edit number: the window owns typed text until the panel has seen it (the edit protocol). */
   options?: { edit?: number },
 ) => void
+
+/** Saves what the person typed in a SecretField; `callback` is its `onSaved`, which carries nothing. */
+export type ComponentsSaveSecret = SurfacePanelSession['saveSecret']
 
 export type ComponentsViewProps = {
   tree: ComponentsTree
@@ -30,6 +34,8 @@ export type ComponentsViewProps = {
   openLink(href: string): void
   /** One of the extension's images as a `data:` URL, or null when it cannot be shown. */
   readImage(src: string): Promise<string | null>
+  /** Absent where a SecretField cannot be saved: it then draws no box, and says why. */
+  saveSecret?: ComponentsSaveSecret
   /** The last tree that loaded, kept after a save that did not: it answers no press until the next one loads. */
   inert: boolean
   /** Studio's language, for relative times and numbers. */

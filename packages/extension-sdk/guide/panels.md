@@ -623,7 +623,8 @@ test('a device that may only look is refused', async () => {
 validates it for the fake host. What the viewer offers:
 
 - **To act:** `press`, `type` (with `{ replace, submit }`), `submit`,
-  `toggle`, `select`, `slide`, `setDateTime`, `pick` (an AgentPicker), `move`
+  `toggle`, `select`, `slide`, `setDateTime`, `saveSecret` (a SecretField),
+  `pick` (an AgentPicker), `move`
   (a card, with `{ toLaneId, index }`), `choose` (an item of a menu, by its
   label), `dismiss` and `confirm` (an overlay), `sort`, `selectRows`,
   `activateRow`, `loadMore`, `expand`, `collapse`, `selectItem` and

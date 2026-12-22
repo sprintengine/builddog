@@ -51,7 +51,7 @@ Stack({
 
 `definePanel` checks the layout against the catalogue and throws a
 `SurfaceLayoutError` that names the first component that is wrong. The
-catalogue's id is `builddog/catalog/8` (`COMPONENT_CATALOG_ID`), and its A2UI
+catalogue's id is `builddog/catalog/9` (`COMPONENT_CATALOG_ID`), and its A2UI
 document ships as `@builddog/extension-sdk/components.catalog.json`. The types
 of the builders' props are the authority on each prop.
 
@@ -142,6 +142,7 @@ component writes itself as the person opens and closes it.
 | `Stat` | 8 | nothing | `label: string` · `value: string \| number` · `unit?: string` · `change?: number \| string` · `tone?: Tone` · `caption?: string` |
 | `Sparkline` | 8 | nothing | `label: string` · `values: (number \| null)[]` · `area?: boolean` · `tone?: Tone` |
 | `Steps` | 8 | nothing | `label: string` · `steps: Step[]` · `orientation?: 'vertical' \| 'horizontal'` |
+| `SecretField` | 9 | nothing | `label: string` · `name: string` · `sites: string[]` · `placeholder?: string` · `saved?: boolean` · `disabled?: boolean` · `onSaved: action` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -551,6 +552,38 @@ can always leave it. Keep one overlay outside a list, and the chosen item
 under `/view` (the `panels` topic shows how). A closed overlay is still
 checked, so give it a literal `title` or start the view with one.
 
+## Passwords and keys
+
+`SecretField` takes a password or an API key and saves it into your
+extension's own secrets, under `name`, for the https origins in `sites`. Your
+code is never given the value. It is told that one was saved by the action in
+`onSaved`, which carries nothing from the field, and it uses the secret with
+`fetchWithSecret` (the `brokers` topic):
+
+```ts
+SecretField({
+  label: 'Weather API key',
+  name: 'weather-api',
+  sites: ['https://api.weather.example'],
+  saved: bind('/hasKey'),
+  onSaved: action('key.saved'),
+})
+```
+
+- BuildDog draws the box, its Save button and the line under it, which says
+  which sites the value is sent to. You cannot change that line, and the value
+  is saved for exactly those sites.
+- While `saved` is true, the empty box says that a value is kept. Read it with
+  `has(name)` when the model loads, and set it in the `onSaved` handler. What
+  the person types next replaces the value that is kept.
+- The extension needs `secrets:own`, and the person who saves needs
+  `extension:operate`, as for `set`.
+- In a door that is merged from several machines, a field outside every joined
+  item saves on each of those machines, as a press there reaches each of them.
+- An `Input` of type `password` still works, and it only hides what is typed:
+  the value is an edit like any other, so your code and the panel's data hold
+  it. Use `SecretField` for anything that you would not print.
+
 ## Moments
 
 `DateTimeInput` takes a moment with the day and time fields of BuildDog's own
@@ -625,6 +658,7 @@ What a control reports arrives in its action's context as `$event`:
 | `Checkbox`, `Switch` `onChange`; `Collapsible` `onChange` | `true` or `false` |
 | `Select`, `RadioGroup`, `Tabs` `onChange` | The chosen value |
 | `Slider` `onChange` | The number |
+| `SecretField` `onSaved` | Nothing: the value was saved |
 | `DateTimeInput` `onChange` | The instant, or null |
 | `AgentPicker` `onChange` | `{ cli, model?, effort? }` |
 | `Board` `onMove` | `{ cardId, fromLaneId, toLaneId, index, beforeCardId }` |

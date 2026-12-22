@@ -2481,6 +2481,25 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       surfaces.act(context.connectionId, viewer, up)
       return { ok: true, result: {} }
     },
+    // What a person typed in a panel's SecretField, for the extension's own secrets: never for the panel's worker.
+    'surfaces.saveSecret': ({ viewer, secret, commandId }, { grant, context, voice }) => {
+      const surfaces = options.modules?.surfaces() ?? null
+      if (!surfaces) return unserved('surfaces.saveSecret')
+      return once(
+        keptId('surfaces.saveSecret', grant, commandId),
+        async () => {
+          const saved = await surfaces.saveSecret(
+            context.connectionId,
+            viewer,
+            secret,
+            extensionInvokerOfGrant(grant, context),
+          )
+          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
+        },
+        voice,
+        'surfaces.saveSecret',
+      )
+    },
     'agentSurfaces.act': ({ viewer, up }, { context }) => {
       const surfaces = options.agentSurfaces
       if (!surfaces) return unserved('agentSurfaces.act')
@@ -2949,7 +2968,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           {
             ...auditTargets(read),
             ...(published ? { localPort: published } : {}),
-            ...(method === 'surfaces.act' ? surfaceAuditTargets(context, read) : {}),
+            ...(method === 'surfaces.act' || method === 'surfaces.saveSecret'
+              ? surfaceAuditTargets(context, read)
+              : {}),
             ...(method === 'agentSurfaces.act' ? agentSurfaceAuditTargets(context, read) : {}),
           },
           answer,

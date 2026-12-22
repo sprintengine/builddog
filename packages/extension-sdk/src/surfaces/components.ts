@@ -1,4 +1,4 @@
-// The components of the catalogue builddog/catalog/8, as builder functions for a
+// The components of the catalogue builddog/catalog/9, as builder functions for a
 // layout that a worker writes (layout.ts), and the arguments of each of its
 // functions. Generated from the catalogue's A2UI document by
 // test/surface-builders.codegen.ts: never edit it by hand. Run
@@ -671,6 +671,18 @@ export type StepsProps = SurfaceCommonProps & {
 }
 /** Since catalogue 8. */
 export const Steps: SurfaceBuilder<StepsProps> = component('Steps')
+
+export type SecretFieldProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  name: Dynamic<string>
+  sites: Dynamic<ReadonlyArray<string>>
+  placeholder?: Dynamic<string>
+  saved?: Dynamic<boolean>
+  disabled?: Dynamic<boolean>
+  onSaved: SurfaceActionInput
+}
+/** Since catalogue 9. */
+export const SecretField: SurfaceBuilder<SecretFieldProps> = component('SecretField')
 
 /** The arguments of each function of the catalogue, for `call(name, args)`. */
 export type SurfaceFunctionArgs = {

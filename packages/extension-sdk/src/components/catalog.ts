@@ -42,7 +42,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 8
+export const COMPONENT_CATALOG_VERSION = 9
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -302,6 +302,11 @@ const variant = opt(oneOf(['solid', 'outline', 'ghost']))
 const maxHeight = opt(oneOf(['sm', 'md', 'lg', 'none']))
 const itemKey = str({ min: 1, max: L.maxLabelLength })
 const editAck = { [COMPONENT_EDIT_PROP]: opt(num({ int: true, min: 0, max: Number.MAX_SAFE_INTEGER })) }
+
+/** One site that a SecretField's value may be sent to: an https origin as a browser writes it, with no path. */
+const secretSite = str({ max: 253 + 14, pattern: /^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?$/u })
+/** The name that a secret is kept under, as the extension's secrets service takes it. */
+const secretName = str({ min: 1, max: 64, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/u })
 
 /** How a `RelativeTime` reads: `long` "5 minutes ago", `short` "5m ago", `duration` "5m". */
 export const RELATIVE_TIME_FORMATS = ['long', 'short', 'duration'] as const
@@ -1035,6 +1040,24 @@ export const COMPONENT_CATALOG = {
     'none',
     8,
   ),
+  // ── Catalogue 9 ──
+  // A box for a password or an API key, which saves into the extension's own
+  // secrets. BuildDog draws the line that says where the value goes, sends it
+  // apart from every action, and tells the panel only that it was saved. So
+  // it has no value and no change, and its `onSaved` carries nothing.
+  SecretField: entry(
+    {
+      label: req(requiredLabel),
+      name: req(secretName),
+      sites: req(arr(secretSite, { min: 1, max: 16 })),
+      placeholder: opt(label),
+      saved: flag,
+      disabled: flag,
+      onSaved: { ...callback, required: true },
+    },
+    'none',
+    9,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -1094,6 +1117,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Dialog',
   'Drawer',
   'DateTimeInput',
+  'SecretField',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */

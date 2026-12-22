@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added (a secret that an agent or an extension asks for)
+
+- The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or
+  other secret that a chat's agent asked for (`StudioSecretAsk`), at once and
+  on each change. `agentSecrets.save` (`{ key, name, values, commandId }`)
+  answers one, and `agentSecrets.dismiss` (`{ key, name, commandId }`) declines
+  it or forgets what was saved. They are offered as `agent-secrets`. No push or
+  answer carries a value.
+- `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
+  commandId }`) saves what a person typed in the SecretField of an extension's
+  panel into that extension's own secrets, under `surface-secrets` with
+  `extensions:operate`.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

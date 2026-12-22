@@ -92,6 +92,7 @@ export function SurfacePanelView({
             }}
             openLink={openLink}
             readImage={async () => null}
+            {...(session.savesSecrets() ? { saveSecret: session.saveSecret } : {})}
             inert={state.unavailable !== null}
             locale={locale}
             run={state.run}

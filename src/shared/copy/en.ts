@@ -874,6 +874,17 @@ export const en = {
       fileNotHere: 'Couldn’t open that file in this window.',
       tryAgain: 'Try again',
     },
+    // src/renderer/src/components/extensions/components/componentsSecret.tsx, and the phone's own: a panel's box for a password or an API key.
+    secretField: {
+      save: 'Save',
+      /** In the empty box, once a value is kept. */
+      saved: 'Saved',
+      /** Where a value goes, in BuildDog's own words, by the sites that it may be sent to. */
+      onlySentTo: (sites: readonly string[]) =>
+        `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}.`,
+      notSaved: 'Couldn’t save it. Try again.',
+      needsUpdate: 'To save this here, update BuildDog on the machine that this extension runs on.',
+    },
     // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
     surfaceDoor: {
       actionTooLarge: 'That’s too much to send at once.',
@@ -15030,6 +15041,8 @@ export const en = {
         restartingTooOften: 'The panel stopped because it kept restarting.',
         catchingUp: 'The panel is waiting for this window to catch up.',
         noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+        secretNotAllowed: 'This extension isn’t allowed to keep secrets on this machine.',
+        secretNotKept: 'Couldn’t save it. Try again.',
       },
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {

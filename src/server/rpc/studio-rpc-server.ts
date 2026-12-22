@@ -55,6 +55,7 @@ import {
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_EXTENSION_HOST_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
@@ -405,7 +406,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           options.discovery !== undefined) &&
         ((capability !== STUDIO_EXTENSION_HOST_CAPABILITY &&
           capability !== STUDIO_EXTENSION_EDITORS_CAPABILITY &&
-          capability !== STUDIO_SURFACE_PANELS_CAPABILITY) ||
+          capability !== STUDIO_SURFACE_PANELS_CAPABILITY &&
+          capability !== STUDIO_SURFACE_SECRETS_CAPABILITY) ||
           options.modules !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_READINESS_CAPABILITY || options.readiness !== undefined) &&
         (capability !== STUDIO_WINDOW_TICKETS_CAPABILITY || options.environmentAccess !== undefined) &&

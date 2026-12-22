@@ -1169,6 +1169,8 @@ code {
 #ds-view-surface-sparkline:checked ~ .ds-catalog #surface-sparkline { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surfaces { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surface-steps { display: block; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog #surfaces { display: block; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog #surface-secretfield { display: block; }
 #ds-view-surfaces:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surfaces:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-stack:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-stack"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -1283,6 +1285,8 @@ code {
 #ds-view-surface-sparkline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-sparkline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-steps:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surface-steps:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-secretfield"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-surface-secretfield:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-secretfield"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns { display: block; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns .catalog-view { display: block; }
 #ds-view-pattern-context-rail:checked ~ .ds-catalog #patterns { display: block; }
@@ -20954,6 +20958,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-stat" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-sparkline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-steps" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-secretfield" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-patterns" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-context-rail" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-list-surface" />
@@ -21108,6 +21113,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-surface-stat">Stat</label>
 <label class="catalog-nav-item" for="ds-view-surface-sparkline">Sparkline</label>
 <label class="catalog-nav-item" for="ds-view-surface-steps">Steps</label>
+<label class="catalog-nav-item" for="ds-view-surface-secretfield">SecretField</label>
 <label class="catalog-nav-group" for="ds-view-patterns">Patterns</label>
 <label class="catalog-nav-item" for="ds-view-pattern-context-rail">Context rail</label>
 <label class="catalog-nav-item" for="ds-view-pattern-list-surface">List surface</label>
@@ -61620,7 +61626,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Stack as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stack&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61669,7 +61675,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Row as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Row&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61717,7 +61723,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Text as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Text&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61768,7 +61774,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Heading as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Heading&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61824,7 +61830,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Button as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Button&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61897,7 +61903,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>IconButton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;IconButton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61963,7 +61969,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Badge as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Badge&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62026,7 +62032,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Card as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Card&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62061,7 +62067,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>List as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;List&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62132,7 +62138,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>ListItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;ListItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62208,7 +62214,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Input as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Input&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62242,7 +62248,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Switch as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Switch&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;checks&quot;: true
@@ -62283,7 +62289,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Select as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Select&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62327,7 +62333,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Separator as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Separator&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62374,7 +62380,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Progress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Progress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62416,7 +62422,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Spinner as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Spinner&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62444,7 +62450,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>EmptyState as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;EmptyState&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62487,7 +62493,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Link as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Link&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62523,7 +62529,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Code as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Code&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62567,7 +62573,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Textarea as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Textarea&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62603,7 +62609,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Checkbox as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Checkbox&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62640,7 +62646,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>RadioGroup as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RadioGroup&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62693,7 +62699,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Slider as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Slider&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;runs&quot;: 3
@@ -62734,7 +62740,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Field as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Field&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62777,7 +62783,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tabs as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tabs&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62842,7 +62848,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tab as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tab&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62909,7 +62915,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Collapsible as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Collapsible&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62946,7 +62952,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Toolbar as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Toolbar&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63001,7 +63007,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Grid as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Grid&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63086,7 +63092,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Table as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Table&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;rows&quot;: [
       {
@@ -63170,7 +63176,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tree as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tree&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63231,7 +63237,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Markdown as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Markdown&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63264,7 +63270,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>CodeView as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;CodeView&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63296,7 +63302,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Image as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Image&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63325,7 +63331,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>KeyValue as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;KeyValue&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63368,7 +63374,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Callout as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Callout&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63406,7 +63412,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Skeleton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Skeleton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63436,7 +63442,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>RelativeTime as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RelativeTime&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63492,7 +63498,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Box as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Box&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63530,7 +63536,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Board as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Board&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63650,7 +63656,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Lane as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Lane&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63708,7 +63714,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </div>
 <details class="catalog-source"><summary>LaneFoot as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;LaneFoot&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63775,7 +63781,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>BoardCard as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;BoardCard&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63891,7 +63897,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentIcon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentIcon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63940,7 +63946,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Icon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Icon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64000,7 +64006,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>StackedProgress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;StackedProgress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64035,7 +64041,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentPicker as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentPicker&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64069,7 +64075,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Menu as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Menu&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64141,7 +64147,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>MenuItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;MenuItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64215,7 +64221,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Dialog as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Dialog&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;confirm&quot;: true
@@ -64267,7 +64273,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Drawer as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Drawer&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;drawer&quot;: true
@@ -64324,7 +64330,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>DateTimeInput as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;DateTimeInput&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;startAt&quot;: 1796895000000
@@ -64365,7 +64371,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Chart as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Chart&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;dataModel&quot;: {
     &quot;week&quot;: [
       {
@@ -64440,7 +64446,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Stat as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stat&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64491,7 +64497,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Sparkline as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Sparkline&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64544,7 +64550,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Steps as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Steps&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/8&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64574,6 +64580,53 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
           &quot;state&quot;: &quot;pending&quot;
         }
       ]
+    }
+  ]
+}</code></pre></details>
+</div>
+<div id="surface-secretfield" class="catalog-view catalog-surface">
+<h3>SecretField</h3>
+<p class="catalog-surface-since">In the catalogue since version 9.</p>
+<div class="catalog-surface-pair">
+<div class="ds-surface-stage" data-mode="light" data-theme="light">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span class="flex items-baseline justify-between gap-2"><label for="_r_1s_" class="text-meta font-medium text-[color:var(--text-default)]">Weather API key</label></span><p id="_r_1s_-line" class="text-meta text-[color:var(--text-muted)]">To save this here, update BuildDog on the machine that this extension runs on.</p></div></div></div><div class="contents"></div></div>
+</div>
+<div class="ds-surface-stage" data-mode="dark" data-theme="dark">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span class="flex items-baseline justify-between gap-2"><label for="_r_1s_" class="text-meta font-medium text-[color:var(--text-default)]">Weather API key</label></span><p id="_r_1s_-line" class="text-meta text-[color:var(--text-muted)]">To save this here, update BuildDog on the machine that this extension runs on.</p></div></div></div><div class="contents"></div></div>
+</div>
+</div>
+<table class="catalog-surface-props"><tbody>
+<tr><td><code>label</code></td><td><code>string</code></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td></tr>
+<tr><td><code>sites</code></td><td><code>string[]</code></td></tr>
+<tr><td><code>placeholder?</code></td><td><code>string</code></td></tr>
+<tr><td><code>saved?</code></td><td><code>boolean</code></td></tr>
+<tr><td><code>disabled?</code></td><td><code>boolean</code></td></tr>
+<tr><td><code>onSaved</code></td><td><code>action</code></td></tr>
+</tbody></table>
+<details class="catalog-source"><summary>SecretField as a surface</summary><pre><code>{
+  &quot;surfaceId&quot;: &quot;SecretField&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;dataModel&quot;: {
+    &quot;hasKey&quot;: false
+  },
+  &quot;components&quot;: [
+    {
+      &quot;id&quot;: &quot;root&quot;,
+      &quot;component&quot;: &quot;SecretField&quot;,
+      &quot;label&quot;: &quot;Weather API key&quot;,
+      &quot;name&quot;: &quot;weather-api&quot;,
+      &quot;sites&quot;: [
+        &quot;https://api.weather.example&quot;
+      ],
+      &quot;saved&quot;: {
+        &quot;@path&quot;: &quot;/hasKey&quot;
+      },
+      &quot;onSaved&quot;: {
+        &quot;event&quot;: {
+          &quot;name&quot;: &quot;key.saved&quot;
+        }
+      }
     }
   ]
 }</code></pre></details>

@@ -2,6 +2,22 @@
 
 ## 0.15.0
 
+### A box for a password or an API key (catalogue 9)
+
+The catalogue's id is now `builddog/catalog/9`. A surface written for an older
+catalogue is still drawn, since each only adds to the one before it. A client
+that knows only catalogue 8 refuses a surface written for 9 with a sentence.
+
+- `SecretField` takes a password or an API key and saves it into the
+  extension's own secrets, for the sites that it names. BuildDog draws the line
+  that says where the value goes and sends the value apart from every action.
+  The panel's `onSaved` hears only that it was saved.
+- `PanelControls` has `saveSecret(target)`, which saves in a SecretField as the
+  person does.
+- An `Input` of type `password` and `getSecretsService(studio).set` work as
+  they did. The guide's `brokers` topic no longer shows a key that passes
+  through the extension's code.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional
