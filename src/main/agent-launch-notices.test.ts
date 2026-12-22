@@ -1231,3 +1231,13 @@ test('the old session of a sub-agent that begins its next round closes without n
   assert.equal(h.turns.length, 1)
   assert.match(h.turns[0].message, /finished/u)
 })
+
+test('a sub-agent whose next task was refused is told once, with the reason, in place of what was queued', async () => {
+  const h = harness({ chats: [chat({ status: 'ready', phase: 'idle' })], readChild: () => ({ waiting: false }) })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, '"Guard" blocked this: not here')
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, '"Guard" blocked this: not here')
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0].message, /failed: "Guard" blocked this: not here/u)
+})

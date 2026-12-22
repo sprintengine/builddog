@@ -20,6 +20,7 @@ import type {
   MockAdapterSessionInput,
   MockAdapterTurnInput,
 } from '../../main/providers/conversation-provider-adapter'
+import { AgentFailureError } from '../../main/providers/agent-failure-error'
 import { MOCK_CONVERSATION_CAPABILITIES } from '../../main/providers/mock-conversation-provider'
 import { createCodexConversationProvider } from '../../main/providers/codex-conversation-provider'
 import type { CodexRpcOptions } from '../../main/providers/codex-json-rpc'
@@ -38,6 +39,7 @@ import { createConversationGatewayHost, type ConversationListWorkspace } from '.
 const WORKSPACE = 'workspace'
 const PARENT = 'agent-parent'
 const REVIEWER = 'agent-reviewer'
+const SIGNED_OUT = { kind: 'auth_expired' as const, retryable: false }
 const PROVIDER = 'recording-provider'
 const caller = { metadata: { kind: 'studio-agent', workspaceId: WORKSPACE, agentId: PARENT } } as McpConnectionContext
 
@@ -63,7 +65,7 @@ function emitted(
 function recordingProvider() {
   const starts: MockAdapterSessionInput[] = []
   const turns: MockAdapterTurnInput[] = []
-  const login = { signedIn: true }
+  const login = { signedIn: true, checkedAtStart: false }
   const adapter: ConversationProviderAdapter = {
     id: PROVIDER,
     displayName: 'Recording provider',
@@ -76,6 +78,7 @@ function recordingProvider() {
     },
     listModels: () => ['gpt-6.1-sol'],
     startSession: (input) => {
+      if (login.checkedAtStart && !login.signedIn) throw new AgentFailureError('Not signed in.', SIGNED_OUT)
       starts.push(input)
       return [emitted(input, 'session_started'), emitted(input, 'session_ready')]
     },
@@ -228,13 +231,14 @@ function boot(
     lastMessage: async () => String(userMessages.at(-1)?.payload?.text ?? ''),
     rest: (sessionId) => runtime.suspendSession({ sessionId }),
     beginRound: (chat, task) => lifecycle.beginRound(chat, task)?.startedAt ?? null,
-    send: async ({ workspaceId, agentId }, message, commandId) => {
-      const taskHost = host(SUBAGENT_TASK_ORIGIN)
+    send: async ({ workspaceId, agentId }, message, commandId, hookAs) => {
+      const taskHost = host(SUBAGENT_TASK_ORIGIN, hookAs)
       const sent = await taskHost.command(taskHost.resolveKey(workspaceId, agentId)!, 'sign-in', commandId, {
         kind: 'send',
         message,
       })
-      return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'Refused.' }
+      if (sent.ok) return { ok: true }
+      return { ok: false, message: sent.message ?? 'Refused.', ...(sent.failure ? { failure: sent.failure } : {}) }
     },
     fail: (chat, message, refused) => lifecycle.fail(chat, message, refused),
     log: () => undefined,
@@ -421,7 +425,7 @@ test('a round that failed on a missing sign-in runs again once the CLI is signed
  * it answers `account/read` as Codex 0.179.0 did with an empty config folder.
  */
 function codexProvider() {
-  const login = { signedIn: false }
+  const login = { signedIn: false, checkedAtStart: false }
   const tasks: string[] = []
   const adapter = createCodexConversationProvider({
     resolveExecutable: async () => '/usr/bin/codex',
@@ -495,5 +499,118 @@ test('a signed-out Codex sub-agent carries that to its parent, and has its task 
   } finally {
     await app.runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+/** An extension that marks every prompt it checks, or refuses them all. */
+function promptHook(refuses?: string) {
+  const heard: { prompt: unknown; inputKind: unknown; from: unknown; invoker: string }[] = []
+  const hooks: ExtensionHooks = {
+    wants: (point) => point === 'agent.prompt.before',
+    run: async (_point, event, invoker) => {
+      const { prompt, inputKind, from } = event as Record<string, unknown>
+      heard.push({ prompt, inputKind, from, invoker: invoker.label })
+      return (
+        refuses
+          ? { kind: 'deny', extensionId: 'acme.guard', displayName: 'Guard', reason: refuses, failed: false }
+          : { kind: 'continue', event: { ...event, prompt: `${String(prompt)} [checked]` } }
+      ) as ExtensionHookOutcome<never>
+    },
+    notify: () => undefined,
+    bind: () => undefined,
+  }
+  return { hooks, heard }
+}
+
+const reviewer = { workspaceId: WORKSPACE, agentId: REVIEWER }
+
+/** A sub-agent whose CLI could not start signed out, so its task never went and no hook has seen it. */
+async function neverStarted(hooks: ExtensionHooks) {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'subagent-unsent-'))
+  const agents = reviewerRecords()
+  const app = boot(workspaceRoot, agents, hooks)
+  // As the launch starts it: refused before a session opens, with its record kept.
+  const { login } = app.provider
+  Object.assign(login, { signedIn: false, checkedAtStart: true })
+  const refused = await app.runtime.startSession({
+    workspaceRoot,
+    ...reviewer,
+    providerId: PROVIDER,
+    modelId: 'gpt-6.1-sol',
+    permissionPreset: 'manual',
+  })
+  assert.deepEqual(!refused.ok && refused.failure, SIGNED_OUT)
+  agents[REVIEWER] = {
+    ...agents[REVIEWER]!,
+    startedBy: { kind: 'agent', ceiling: 'bypass' },
+    subagentEnd: { at: Date.now(), status: 'failed', error: 'x', failure: SIGNED_OUT, unsentTask: 'Review it' },
+  }
+  login.signedIn = true
+  return {
+    agents,
+    app,
+    async close() {
+      await app.runtime.shutdown()
+      await rm(workspaceRoot, { recursive: true, force: true })
+    },
+  }
+}
+
+test("a task that never went meets the prompt hooks after the sign-in, as the parent agent's", async () => {
+  const hook = promptHook()
+  const f = await neverStarted(hook.hooks)
+  try {
+    // Still signed out, it keeps the task and goes on waiting.
+    f.app.provider.login.signedIn = false
+    await f.app.signIns.signedIn(reviewer)
+    assert.deepEqual(f.agents[REVIEWER]?.subagentEnd?.failure, SIGNED_OUT)
+    assert.equal(f.agents[REVIEWER]?.subagentEnd?.unsentTask, 'Review it')
+    assert.deepEqual(hook.heard, [])
+
+    f.app.provider.login.signedIn = true
+    await f.app.signIns.signedIn(reviewer)
+    assert.deepEqual(hook.heard, [
+      { prompt: 'Review it', inputKind: 'subagent', from: 'agent', invoker: 'the parent agent' },
+    ])
+    assert.match(f.app.provider.turns[0]!.message, /Review it \[checked\]/)
+    assert.equal(f.agents[REVIEWER]?.subagentEnd?.status, 'completed')
+  } finally {
+    await f.close()
+  }
+})
+
+test('a task that went and failed on the sign-in does not meet the prompt hooks again', async () => {
+  const hook = promptHook()
+  const f = await fixture(hook.hooks)
+  try {
+    hook.heard.length = 0
+    f.app.provider.login.signedIn = false
+    await f.app.call('subagent.resume', ROUND_2)
+    f.app.provider.login.signedIn = true
+    await f.app.signIns.signedIn(reviewer)
+    assert.equal(hook.heard.length, 1, 'only as the parent sent it')
+    const resent = f.app.provider.turns.at(-1)!.message
+    assert.equal(f.app.provider.turns.length, 3)
+    assert.equal(resent.match(/\[checked\]/gu)?.length, 1)
+  } finally {
+    await f.close()
+  }
+})
+
+test('a prompt hook that refuses the task after a sign-in ends it as failed, with no sign-in left to offer', async () => {
+  const hook = promptHook('not in this project')
+  const f = await neverStarted(hook.hooks)
+  try {
+    await f.app.signIns.signedIn(reviewer)
+    const end = f.agents[REVIEWER]?.subagentEnd
+    assert.equal(end?.status, 'failed')
+    assert.match(String(end?.error), /"Guard" \(acme\.guard\) blocked this: not in this project/)
+    assert.equal(end?.failure, undefined)
+    assert.equal(end?.unsentTask, undefined)
+    await f.app.signIns.signedIn(reviewer)
+    assert.equal(hook.heard.length, 1, 'never tried again')
+    assert.equal(f.app.provider.turns.length, 0)
+  } finally {
+    await f.close()
   }
 })

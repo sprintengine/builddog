@@ -1,6 +1,6 @@
 import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import type { AgentState } from '../shared/agent-state'
-import type { ConversationSessionSummary } from '../shared/conversation-runtime'
+import type { ConversationPromptHookAs, ConversationSessionSummary } from '../shared/conversation-runtime'
 import { subagentAwaitsSignIn } from '../shared/conversation/subagentStatus'
 
 // What a finished sign-in does for the sub-agents that waited for it. A
@@ -30,13 +30,17 @@ export type SubagentSignInDeps = {
   rest(sessionId: string): Promise<unknown>
   /** Start the next round of its task and link it to its parent. Null when it has not ended. */
   beginRound(chat: ChatRef, taskLine: string): number | null
-  /** Send a task as BuildDog's message; settles when its turn ends, or when it is refused. */
+  /**
+   * Send a task as BuildDog's message; settles when its turn ends, or when it
+   * is refused. With `hookAs`, it meets the extensions' prompt hooks on the way.
+   */
   send(
     chat: ChatRef,
     message: string,
     commandId: string,
+    hookAs?: ConversationPromptHookAs,
   ): Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }>
-  fail(chat: ChatRef, message: string, refused: { failure?: AgentFailure; task: string }): void
+  fail(chat: ChatRef, message: string, refused: { failure?: AgentFailure; task?: string }): void
   log(message: string): void
 }
 
@@ -56,9 +60,18 @@ export function createSubagentSignIns(deps: SubagentSignInDeps): SubagentSignIns
     return agent?.subagentOf && subagentAwaitsSignIn(agent, deps.session(chat)) ? agent : null
   }
 
-  /** Start the round that has the task again, and answer with that task; null where it no longer waits for one. */
-  async function startRound(chat: ChatRef, endedAt: number): Promise<string | null> {
-    const task = waiting(chat)?.subagentEnd?.unsentTask ?? (await deps.lastMessage(chat, endedAt))
+  /**
+   * Start the round that has the task again, and answer with that task; null
+   * where it no longer waits for one. A task that never went has not met the
+   * extensions' prompt hooks, so it meets them now, as its parent's words. One
+   * that did go is read back as the hooks left it, and does not meet them twice.
+   */
+  async function startRound(
+    chat: ChatRef,
+    endedAt: number,
+  ): Promise<{ task: string; hookAs?: ConversationPromptHookAs } | null> {
+    const unsent = waiting(chat)?.subagentEnd?.unsentTask
+    const task = unsent ?? (await deps.lastMessage(chat, endedAt))
     if (!task?.trim()) {
       // not-copy: this only goes to the log, which no window shows.
       deps.log(`Sub-agent ${chat.agentId} was not resumed after a sign-in: its task was not found`)
@@ -76,7 +89,10 @@ export function createSubagentSignIns(deps: SubagentSignInDeps): SubagentSignIns
     const agent = stillWaits()
     if (!agent) return null
     const line = agent.subagentRound?.task ?? agent.subagentOf?.task ?? ''
-    return deps.beginRound(chat, line) === null ? null : task
+    if (deps.beginRound(chat, line) === null) return null
+    if (unsent === undefined) return { task }
+    const starter = agent.startedBy
+    return { task, hookAs: { inputKind: 'subagent', from: 'agent', ...(starter ? { starter } : {}) } }
   }
 
   async function carryOn(chat: ChatRef): Promise<void> {
@@ -84,20 +100,26 @@ export function createSubagentSignIns(deps: SubagentSignInDeps): SubagentSignIns
     const key = JSON.stringify([chat.workspaceId, chat.agentId])
     if (!end || starting.has(key)) return
     starting.add(key)
-    let task: string | null
+    let round: Awaited<ReturnType<typeof startRound>>
     try {
-      task = await startRound(chat, end.at)
+      round = await startRound(chat, end.at)
     } finally {
       starting.delete(key)
     }
-    if (task === null) return
+    if (!round) return
+    const { task, hookAs } = round
     let sent: Awaited<ReturnType<SubagentSignInDeps['send']>>
     try {
-      sent = await deps.send(chat, task, `sign-in-resume:${chat.agentId}:${end.at}`)
+      sent = await deps.send(chat, task, `sign-in-resume:${chat.agentId}:${end.at}`, hookAs)
     } catch (error) {
       sent = { ok: false, message: error instanceof Error ? error.message : String(error) }
     }
-    if (!sent.ok) deps.fail(chat, sent.message, { ...(sent.failure ? { failure: sent.failure } : {}), task })
+    if (!sent.ok)
+      deps.fail(chat, sent.message, {
+        ...(sent.failure ? { failure: sent.failure } : {}),
+        // One that went before is in the chat already, where the next sign-in finds it.
+        ...(hookAs ? { task } : {}),
+      })
   }
 
   async function signedIn(chat: ChatRef): Promise<void> {

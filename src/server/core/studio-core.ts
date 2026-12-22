@@ -1819,9 +1819,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     beginRound: (chat, taskLine) => resumeSubagentRound(chat, taskLine),
-    send: async (chat, message, commandId) => {
-      const host = createConversationHost({ origin: SUBAGENT_TASK_ORIGIN })
-      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+    send: async (chat, message, commandId, hookAs) => {
+      const host = createConversationHost({ origin: SUBAGENT_TASK_ORIGIN, ...(hookAs ? { hookAs } : {}) })
+      // Where its session ran, which is its parent's worktree when that has one.
+      const key = subagentKey(chat)
       if (!key) return { ok: false, message: copy.server.core.studioCore.theResumeDidNotReach }
       // The notice that its parent was still owed about the missing sign-in
       // goes once the chat has taken the task, which then reports its own end.
@@ -1842,7 +1843,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         stopWatching()
       }
     },
-    fail: (chat, message, refused) => subagents.fail(chat, message, refused),
+    fail: (chat, message, refused) => {
+      // A turn that ran has ended the round, and its parent hears that end.
+      const ended = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]?.subagentEnd
+      subagents.fail(chat, message, refused)
+      // Refused for want of a sign-in still, what the parent was told stands.
+      if (!ended && refused.failure?.kind !== 'auth_expired')
+        agentTerminals?.launchNotices.subagentFailed(chat, message)
+    },
     log: (message) => console.warn(`[subagents] ${message}`),
   })
   function newestSessionOf(chat: { workspaceId: string; agentId: string }) {

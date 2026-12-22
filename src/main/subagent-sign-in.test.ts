@@ -21,7 +21,7 @@ function waiting(cli = 'codex', over: Partial<AgentState> = {}): AgentState {
 
 function harness(agents: Record<string, AgentState>, over: Partial<SubagentSignInDeps> = {}) {
   const sent: { agentId: string; message: string; commandId: string }[] = []
-  const failed: { agentId: string; message: string; task: string }[] = []
+  const failed: { agentId: string; message: string; task?: string }[] = []
   const signIns = createSubagentSignIns({
     agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
     session: ({ agentId }) => ({ sessionId: `conv-${agentId}`, status: 'ready' }) as ConversationSessionSummary,
@@ -110,11 +110,18 @@ test('a person who has written to it since has moved it on', async () => {
   assert.deepEqual(h.sent, [])
 })
 
-test('a task that is refused again ends the round, and is kept', async () => {
-  const h = harness(
-    { [PARENT]: { cli: 'claude-code' } as AgentState, a: waiting() },
-    { send: async () => ({ ok: false, message: 'Still not signed in.', failure: SIGNED_OUT }) },
-  )
-  await h.signIns.signedIn(chat('a'))
-  assert.deepEqual(h.failed, [{ agentId: 'a', message: 'Still not signed in.', task: 'Review the change' }])
+test('a task that is refused again ends the round, and is kept where the chat does not have it', async () => {
+  const end = { at: 100, status: 'failed' as const, failure: SIGNED_OUT }
+  const refused = async (agent: AgentState) => {
+    const h = harness(
+      { [PARENT]: { cli: 'claude-code' } as AgentState, a: agent },
+      { send: async () => ({ ok: false, message: 'Still not signed in.', failure: SIGNED_OUT }) },
+    )
+    await h.signIns.signedIn(chat('a'))
+    return h.failed.map(({ task }) => task)
+  }
+  assert.deepEqual(await refused(waiting('codex', { subagentEnd: { ...end, unsentTask: 'Never sent' } })), [
+    'Never sent',
+  ])
+  assert.deepEqual(await refused(waiting()), [undefined])
 })

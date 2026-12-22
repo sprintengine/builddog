@@ -209,6 +209,12 @@ export type AgentLaunchNotices = {
    * reports its own end. Its link stays as it is.
    */
   withdraw(chat: { workspaceId: string; agentId: string }): void
+  /**
+   * The round that Studio began for this sub-agent ended before its chat took
+   * the task (an extension refused it, say). No turn says so, so this does, in
+   * place of what was still queued about it.
+   */
+  subagentFailed(chat: { workspaceId: string; agentId: string }, reason: string): void
   /** The computer woke or was unlocked: a timer stood still while it slept, so the holds read the clock again. */
   wake(): void
   /** Bring back what was kept before the app last quit. A link made since start wins over one read back. */
@@ -531,7 +537,13 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     )
   }
 
-  function report(child: ChildLink, kind: LaunchNoticeKind, reply?: string, truncated?: boolean): void {
+  function report(
+    child: ChildLink,
+    kind: LaunchNoticeKind,
+    reply?: string,
+    truncated?: boolean,
+    reason?: string,
+  ): void {
     if (child.reported === kind) return
     child.reported = kind
     if (child.dismissed) {
@@ -546,6 +558,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       child: child.identity,
       ...(reply?.trim() ? { reply } : {}),
       ...(truncated ? { replyTruncated: true as const } : {}),
+      ...(reason ? { reason } : {}),
     })
     parent.touchedAt = now()
     save()
@@ -587,6 +600,12 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           withdrawn = true
         }
     if (withdrawn) save()
+  }
+
+  function subagentFailed(chat: { workspaceId: string; agentId: string }, reason: string): void {
+    withdraw(chat)
+    const child = chatChildOf(chat)
+    if (child) report(child, 'failed', undefined, false, reason)
   }
 
   function subagentStopped(chat: { workspaceId: string; agentId: string }): void {
@@ -932,6 +951,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     onChatIdle,
     dismiss,
     subagentStopped,
+    subagentFailed,
     withdraw,
     wake,
     restore,

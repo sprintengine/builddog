@@ -1301,6 +1301,13 @@ export function createConversationGatewayHost(
     const indexed = await runtime.listThreads(key)
     return indexed.ok ? indexed.threads.find((entry) => entry.agentId === key.agentId) : undefined
   }
+  // A sub-agent whose CLI was not signed in never opened a session, so there is
+  // no transcript to resume: its record says what to start it on.
+  const neverStarted = (key: ConversationKey): { providerId: string; model: string } | undefined => {
+    const agent = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+    if (!isSubagentRecord(agent) || !agent?.conversation) return undefined
+    return { providerId: agent.conversation.providerId, model: agent.conversation.modelId }
+  }
   // The folder a chat works in, for what a paired device's composer reads of
   // it: its live session's (a New chat's pool worktree), else its
   // workspace's, which is where a send resumes it and so where the mentions
@@ -1374,7 +1381,7 @@ export function createConversationGatewayHost(
     let request = starting.get(id)
     if (!request) {
       request = (async () => {
-        const thread = await threadFor(key)
+        const thread = (await threadFor(key)) ?? neverStarted(key)
         if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
         const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
         return runtime.startSession({
