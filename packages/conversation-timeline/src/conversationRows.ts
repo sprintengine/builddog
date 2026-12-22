@@ -327,7 +327,8 @@ function laneTask(tool: TranscriptToolEntry): string {
   return (summary.startsWith(prefix) ? summary.slice(prefix.length) : summary) || tool.agent?.description || ''
 }
 
-function laneOf(tool: TranscriptToolEntry): AgentLane {
+/** A lane header as the agent that it stands for. */
+export function laneOf(tool: TranscriptToolEntry): AgentLane {
   const input = tool.input && typeof tool.input === 'object' && !Array.isArray(tool.input) ? tool.input : {}
   const subagentType = tool.subagentType || textOf((input as Record<string, unknown>).subagent_type).trim()
   const outcome = laneOutcome(tool)
