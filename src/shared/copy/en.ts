@@ -17234,6 +17234,7 @@ export const en = {
       copyAsMarkdown: 'Copy as Markdown',
       copyAsCSV: 'Copy as CSV',
       copyForASpreadsheetTSV: 'Copy for a spreadsheet (TSV)',
+      details: 'Details',
       image: (alt: string) => (alt ? `Image: ${alt}` : 'Image'),
     },
     // src/renderer/src/utils/logEntries.ts

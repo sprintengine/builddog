@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
@@ -9,6 +9,8 @@ import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
+import { ReplyFold, OpenFoldsContext } from "./rich/ReplyFold";
+import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
@@ -60,6 +62,7 @@ const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as un
 // fence's completeness besides.
 const replyParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 installReplyMarkup(replyParser as unknown as ReplyMarkdownIt);
+installReplyTags(replyParser as unknown as FoldingMarkdownIt);
 for (const parser of [markdownParser, replyParser]) installMarkdownMarks(parser as unknown as CoreMarkdownIt);
 // A reply may name a file by its `file:` address. It is only ever read from the chat's machine (`ReplyFiles`).
 const webLinks = replyParser.validateLink;
@@ -261,8 +264,10 @@ export function MarkdownDocument({
   // The reply's state reaches its fences by context, so a reply that stops
   // streaming redraws its diagrams and formulas without reparsing the rest.
   const marked = marks?.length ? <QuoteMarksContext.Provider value={marks}>{drawn}</QuoteMarksContext.Provider> : drawn;
+  // Which folds are open. A reply still arriving is drawn afresh as it grows, and an open fold stays open.
+  const openFolds = useRef(new Set<string>()).current;
   const withFiles = files ? <ReplyFilesContext.Provider value={files}>{marked}</ReplyFilesContext.Provider> : marked;
-  return replyState ? <ReplyContext.Provider value={replyState}>{withFiles}</ReplyContext.Provider> : withFiles;
+  return replyState ? <ReplyContext.Provider value={replyState}><OpenFoldsContext.Provider value={openFolds}>{withFiles}</OpenFoldsContext.Provider></ReplyContext.Provider> : withFiles;
 }
 
 /** The mark of a checklist's item. The document owns the list, so it is not a control. */
@@ -538,6 +543,8 @@ const createMarkdown = (theme: Theme) => {
 // The chat's reply scale, over the document's: 15.5 on 1.6, every heading at
 // body size and told apart by weight, as the desktop's chat sets a reply.
 const CHAT_BODY: { fontSize: number; lineHeight: number } = { fontSize: 15.5, lineHeight: 25 };
+// The words inside take the tag's style by its name, as they do for `strong`.
+const tagged: NonNullable<RenderRules["strong"]> = (node, children) => <Text key={node.key}>{children}</Text>;
 const createChatMarkdown = (theme: Theme) => {
   const { colors } = theme;
   const base = createMarkdown(theme);
@@ -570,6 +577,10 @@ const createChatMarkdown = (theme: Theme) => {
       fontSize: 13,
     },
     paragraph: { marginTop: 0, marginBottom: space.sm },
+    kbd: { backgroundColor: colors.bgSurfaceSelected, color: colors.textMuted, fontFamily: monoFontFamily, fontSize: 13 },
+    sub: { fontSize: 11 },
+    sup: { fontSize: 11 },
+    mark: { backgroundColor: colors.toneWarnSoft },
   });
   const rules: RenderRules = {
     ...base.rules,
@@ -594,6 +605,25 @@ const createChatMarkdown = (theme: Theme) => {
     math_block: (node) => (
       <ReplyMathBlock key={node.key} meta={(node as ASTNode & { sourceMeta?: unknown }).sourceMeta} tex={node.content} />
     ),
+    // The tags that a reply may use (`rich/replyFolds.ts`): only a reply's parser makes them.
+    fold: (node, children) => {
+      const summary = node.children[0]?.type === "fold_summary";
+      return (
+        <ReplyFold
+          key={node.key}
+          // Its place in the reply, which holds as the reply grows past it.
+          id={String(node.tokenIndex)}
+          title={summary ? children[0] : <Text style={markdownStyles.body}>{copy.utils.markdown.details}</Text>}
+        >
+          {summary ? children.slice(1) : children}
+        </ReplyFold>
+      );
+    },
+    fold_summary: (node, children) => <View key={node.key}>{children}</View>,
+    kbd: tagged,
+    sub: tagged,
+    sup: tagged,
+    mark: tagged,
     // Inline math is its TeX in a code pill: a text run cannot hold a typeset
     // formula without breaking its line around it.
     math_inline: (node, children, parent, styles) => (

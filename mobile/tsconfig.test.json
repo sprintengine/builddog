@@ -65,6 +65,7 @@
     "src/components/document/markdownRuns.ts",
     "src/components/document/markdownMarks.ts",
     "src/components/document/rich/replyMarkup.ts",
+    "src/components/document/rich/replyFolds.ts",
     "src/components/document/rich/svgSanitizer.ts",
     "src/components/document/rich/diagramSource.ts",
     "src/components/document/rich/richRenderer.ts",
