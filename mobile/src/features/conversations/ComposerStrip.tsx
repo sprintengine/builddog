@@ -166,8 +166,9 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     strip: {
       marginTop: -STRIP_TUCK,
       marginHorizontal: space.xl,
@@ -176,7 +177,7 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.xs,
       borderWidth: 1,
       borderTopWidth: 0,
-      borderColor: colors.borderSubtle,
+      borderColor: colors.cardRing,
       borderBottomLeftRadius: radius.composerStrip,
       borderBottomRightRadius: radius.composerStrip,
       backgroundColor: colors.bgSurface,
@@ -214,3 +215,4 @@ const createStyles = ({ colors }: Theme) =>
     upright: { transform: [{ rotate: "90deg" }] },
     pressed: { backgroundColor: colors.bgHover },
   });
+};

@@ -288,7 +288,7 @@ function useOverlayOpen(node: ComponentNode): { open: boolean; close: () => void
 
 export function DialogView({ node, path }: Props) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const { colors, depth } = useTheme();
   const reducedMotion = useReducedMotion();
   const { open, close } = useOverlayOpen(node);
   const onConfirm = callbackOf(node.props.onConfirm);
@@ -304,7 +304,7 @@ export function DialogView({ node, path }: Props) {
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlayScrim }]}
       />
       <View pointerEvents="box-none" style={styles.dialogFrame}>
-        <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.bgSurfaceRaised, borderColor: colors.cardRing }]}>
+        <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.bgSurfaceRaised, borderColor: colors.cardRing, boxShadow: depth.toast }]}>
           <View style={styles.dialogHead}>
             <Text accessibilityRole="header" style={[typography.heading, styles.grow, { color: colors.textPrimary }]}>
               {title}

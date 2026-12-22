@@ -4,7 +4,7 @@ import Svg, { Path, Rect } from "react-native-svg";
 
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { elapsedClock, METER_BARS } from "./machineDictationLogic";
 import type { DictationMeter } from "./useMachineDictation";
 import type { DictationState } from "./useDictation";
@@ -75,7 +75,7 @@ function RecordingMeter({ meter, color }: { meter: DictationMeter; color: string
 }
 
 /**
- * The composer's microphone: outlined at rest, like the + beside it, and
+ * The composer's microphone: raised at rest, like the + beside it, and
  * filled in the accent while it listens, so the one live microphone on the
  * screen reads at a glance. Recording for a desktop, it widens to hold the
  * voice's level and the clock. While the desktop writes the recording out, it
@@ -147,14 +147,14 @@ export function DictationButton({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     button: {
       minWidth: 32,
       height: 32,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,
@@ -162,6 +162,7 @@ const createStyles = ({ colors }: Theme) =>
     live: {
       backgroundColor: colors.accentFill,
       borderColor: colors.accentFill,
+      boxShadow: depth.primary,
     },
     wide: {
       paddingHorizontal: space.sm,
@@ -192,3 +193,4 @@ const createStyles = ({ colors }: Theme) =>
       fontVariant: ["tabular-nums"],
     },
   });
+};

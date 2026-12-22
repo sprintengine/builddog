@@ -18,7 +18,7 @@ import { useReducedMotion } from "../../components/motion";
 import { SendButton } from "../../components/SendButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
@@ -447,18 +447,18 @@ function ComposerEditor({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     fillWrap: { flex: 1, minHeight: 0 },
-    // Above the strip, which runs up under its lower edge. The wash is drawn
-    // where the platform draws gradients; the flat ground under it is the
-    // wash's top stop, so a platform without them shows the composer's step.
+    // Above the strip, which runs up under its lower edge.
     box: {
       zIndex: 1,
       borderRadius: radius.composer,
       borderWidth: 1,
-      borderColor: colors.borderDefault,
+      borderColor: colors.cardRing,
       backgroundColor: colors.composerSurface,
+      boxShadow: depth.float,
       paddingTop: space.lg,
       paddingBottom: space.sm,
       gap: space.sm,
@@ -507,17 +507,15 @@ const createStyles = ({ colors }: Theme) =>
       maxWidth: 200,
       paddingLeft: space.sm,
       paddingRight: space["3xs"],
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      backgroundColor: colors.agentInset,
     },
     tagText: { ...typography.meta, color: colors.textDefault, flexShrink: 1 },
     thumb: {
       width: THUMB_SIZE,
       height: THUMB_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurfaceRaised,
       overflow: "hidden",
     },
     thumbImage: { width: "100%", height: "100%" },
@@ -560,22 +558,24 @@ const createStyles = ({ colors }: Theme) =>
       flexShrink: 1,
       minWidth: CONTROL_SIZE,
     },
-    // Ghost: no edge and no ground until pressed. The send is the one fill.
+    // Raised off the composer's paper. The send is the one accent fill.
     round: {
       width: CONTROL_SIZE,
       height: CONTROL_SIZE,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       alignItems: "center",
       justifyContent: "center",
     },
-    pressed: { backgroundColor: colors.bgHover },
+    pressed: { backgroundColor: colors.controlFillPressed },
     // Gives way before the send does: a long model name ellipsizes.
     picker: {
       flexDirection: "row",
       alignItems: "center",
       gap: space.xs,
       height: CONTROL_SIZE,
-      paddingHorizontal: space.sm,
+      paddingHorizontal: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       flexShrink: 1,
       minWidth: 0,
@@ -593,3 +593,4 @@ const createStyles = ({ colors }: Theme) =>
     },
     pickerOff: { color: colors.textSubtle },
   });
+};

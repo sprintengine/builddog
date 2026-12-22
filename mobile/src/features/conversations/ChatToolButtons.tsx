@@ -3,7 +3,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { ToolKindGlyph } from "./toolGlyphs";
 
@@ -105,19 +105,21 @@ export function McpComposerButton({
   );
 }
 
-function createStyles({ colors }: Theme) {
+function createStyles(theme: Theme) {
+  const { colors } = theme;
   return StyleSheet.create({
-    // Ghost, as the "+": no edge and no ground until pressed.
+    // Raised, as the "+" is.
     button: {
       flexDirection: "row",
       alignItems: "center",
       gap: space.xs,
       height: CONTROL_SIZE,
       paddingHorizontal: space.sm,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
     },
     warn: { backgroundColor: colors.toneWarnSoft },
-    pressed: { backgroundColor: colors.bgHover },
+    pressed: { backgroundColor: colors.controlFillPressed },
     text: { ...typography.meta, color: colors.textMuted },
     count: { fontVariant: ["tabular-nums"] },
   });

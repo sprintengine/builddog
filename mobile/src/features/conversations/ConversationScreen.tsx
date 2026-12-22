@@ -58,6 +58,7 @@ import {
   touchSlop,
   typography,
   type Theme,
+  withAlpha,
 } from "../../theme/tokens";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import { useChats } from "./ChatsContext";
@@ -1709,6 +1710,7 @@ export function ConversationScreen({
           <CircleButton
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={appCopy.phone.conversations.conversationScreen.goBack}
+            variant="floating"
             onPress={onBack}
           />
           <View pointerEvents="box-none" style={styles.floatTitle}>
@@ -2547,12 +2549,13 @@ export function StartingChatScreen({
   const styles = useThemedStyles(createStyles);
   const title = text.trim().split(/\r?\n/u)[0]?.trim() || appCopy.phone.conversations.conversationScreen.conversation;
   return (
-    <ScreenFrame ground="agent">
+    <ScreenFrame ground="scene">
       <View style={styles.stage}>
         <View pointerEvents="box-none" style={styles.float}>
           <CircleButton
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={appCopy.phone.conversations.conversationScreen.goBack}
+            variant="floating"
             onPress={onBack}
           />
           <View pointerEvents="box-none" style={styles.floatTitle}>
@@ -2565,7 +2568,9 @@ export function StartingChatScreen({
         </View>
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
-          <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
+          <View style={styles.starting}>
+            <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
+          </View>
         </ScrollView>
       </View>
     </ScreenFrame>
@@ -3008,7 +3013,7 @@ function PlanCard({
           {/* The fade: the opening lines, then the page for the rest. */}
           <View pointerEvents="none" style={styles.fade}>
             {[0.35, 0.7, 0.95].map((opacity) => (
-              <View key={opacity} style={[styles.fadeBand, { backgroundColor: colors.bgSurface, opacity }]} />
+              <View key={opacity} style={[styles.fadeBand, { backgroundColor: colors.bgSurfaceRaised, opacity }]} />
             ))}
           </View>
         </View>
@@ -3292,6 +3297,16 @@ const createStyles = (theme: Theme) => {
       alignItems: "flex-start",
       gap: space.sm,
     },
+    // The working mark on a disc of its own, since the painting is busy behind it.
+    starting: {
+      alignSelf: "flex-start",
+      alignItems: "center",
+      justifyContent: "center",
+      width: 44,
+      height: 44,
+      ...raisedControl(theme),
+      borderRadius: radius.chip,
+    },
     floatTitle: { flexShrink: 1, alignItems: "flex-start", gap: space["3xs"] },
     titlePill: {
       flexDirection: "row",
@@ -3302,16 +3317,9 @@ const createStyles = (theme: Theme) => {
       paddingLeft: space.xl,
       paddingRight: space.md,
       borderRadius: radius.chip,
-      // The composer's ground, one step above the conversation it floats on,
-      // with the strong hairline: on the raised paper it was the conversation's
-      // own colour (`agentSurface` is that paper) and its edge was all there
-      // was of it, as on the desktop's pill over a chat.
-      backgroundColor: colors.composerSurface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderStrong,
+      ...floatingControl(theme),
     },
-    // Its ground is already the hover step, so pressing goes one further.
-    titlePillPressed: { backgroundColor: colors.bgActive },
+    titlePillPressed: { backgroundColor: colors.controlFillPressed },
     titlePillText: { ...typography.heading, color: colors.textPrimary, flexShrink: 1 },
     floatStatus: { ...typography.micro, color: colors.textMuted, paddingLeft: space.xl },
     blockedBar: {
@@ -3332,10 +3340,10 @@ const createStyles = (theme: Theme) => {
     // The transcript's own spacing: each bubble and each reply as far apart
     // as its rows are.
     skeleton: { gap: space.lg },
-    // One line of the person's words in their bubble, with its padding.
+    // One line of the person's words in their bubble, with its padding and hairlines.
     skeletonBubble: {
       alignSelf: "flex-end",
-      height: 22 + space.md * 2,
+      height: 22 + space.md * 2 + 2,
       borderRadius: radius.shell,
       borderBottomRightRadius: radius.control,
     },
@@ -3344,16 +3352,15 @@ const createStyles = (theme: Theme) => {
     skeletonLine: { height: 22 - space.md, borderRadius: radius.control },
     transcript: { paddingHorizontal: space["2xl"], paddingVertical: space.lg, gap: space.lg },
     message: { gap: space.sm },
-    // The person's words, on the conversation's inset tone so the bubble
-    // still reads on the raised paper.
+    // The person's words, raised off the conversation as a control is.
     user: {
       alignSelf: "flex-end",
       maxWidth: "84%",
       paddingVertical: space.md,
       paddingHorizontal: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.shell,
       borderBottomRightRadius: radius.control,
-      backgroundColor: colors.agentInset,
       gap: space.xs,
     },
     userText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
@@ -3379,10 +3386,8 @@ const createStyles = (theme: Theme) => {
     // The divider and the row it stands above, a transcript's gap apart.
     unreadCell: { gap: space.lg },
     commandBox: {
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderDefault,
-      backgroundColor: colors.agentInset,
+      ...raisedControl(theme),
+      borderRadius: radius.overlay,
       overflow: "hidden",
     },
     commandHead: {
@@ -3397,7 +3402,7 @@ const createStyles = (theme: Theme) => {
     commandBody: { paddingHorizontal: space.lg, paddingVertical: space.sm },
     commandText: { fontFamily: monoFontFamily, fontSize: 12.5, lineHeight: 19, color: colors.textDefault },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
-    workingText: { ...typography.body, fontSize: 14, color: colors.accentPrimary },
+    workingText: { ...typography.body, fontSize: 14, color: colors.toneGood },
     workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     workingLink: { marginLeft: "auto" },
     // Dog's row keeps his height whether or not a turn is running, so
@@ -3411,11 +3416,10 @@ const createStyles = (theme: Theme) => {
       gap: space.xs,
       minHeight: controlSize.xs,
       paddingHorizontal: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
     },
-    changesPressed: { backgroundColor: colors.bgHover },
+    changesPressed: { backgroundColor: colors.controlFillPressed },
     changesDisabled: { opacity: 0.5 },
     changesText: { ...typography.body, fontSize: 14, fontWeight: fontWeight.medium, color: colors.textPrimary },
     link: {
@@ -3433,8 +3437,6 @@ const createStyles = (theme: Theme) => {
       gap: space.sm,
     },
     jumpRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-    // The composer's paper and a card's ring and lift, so it reads as a
-    // control resting on the transcript rather than a line in it.
     jump: {
       flexDirection: "row",
       alignItems: "center",
@@ -3444,7 +3446,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.chip,
       ...floatingControl(theme),
     },
-    jumpPressed: { backgroundColor: colors.bgActive },
+    jumpPressed: { backgroundColor: colors.controlFillPressed },
     jumpText: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textPrimary },
     queuedItem: { alignItems: "flex-end", gap: space["2xs"] },
     queuedBubble: {
@@ -3486,8 +3488,9 @@ const createStyles = (theme: Theme) => {
       padding: space.lg,
       borderRadius: radius.overlay,
       borderWidth: 1,
-      borderColor: colors.toneWarnSoft,
+      borderColor: withAlpha(colors.toneWarn, 0.45),
       backgroundColor: colors.toneWarnSoft,
+      boxShadow: depth.lift,
     },
     noticeTitle: { flexDirection: "row", alignItems: "center", gap: space.sm },
     noticeTitleText: {
@@ -3510,10 +3513,7 @@ const createStyles = (theme: Theme) => {
     planDock: {
       gap: space.md,
       padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
     },
     planDockTitle: {
       ...typography.body,
@@ -3524,9 +3524,8 @@ const createStyles = (theme: Theme) => {
     hidden: { display: "none" },
     option: {
       padding: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
     },
     // The fill alone was a shade off the card's own, too close to read as a
     // pick at a glance; the focus ring's green says it.
@@ -3537,18 +3536,13 @@ const createStyles = (theme: Theme) => {
     answer: {
       ...typography.body,
       color: colors.textPrimary,
-      backgroundColor: colors.bgSurface,
-      borderColor: colors.borderDefault,
-      borderWidth: 1,
+      ...raisedControl(theme),
       borderRadius: radius.control,
       padding: space.md,
       minHeight: 44,
     },
     plan: {
-      borderRadius: radius.shell,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
       overflow: "hidden",
     },
     planHead: {
