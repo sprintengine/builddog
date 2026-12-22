@@ -6,22 +6,12 @@ import type { TranscriptEntry, TranscriptToolEntry } from './conversationProject
 import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
 
-// What the agent touched in one conversation, read off its transcript: the
-// rows of the card on the chat's right (ChatActivityCard), and of the pill the
-// title bar shows in its place when the chat is too narrow for it.
+// What came out of one conversation, read off its transcript: the files that
+// its agents edited, for the agent's card (chatActivityStore.ts), and the
+// pictures that it carries, for the Library.
 //
-// A row appears the first time the agent touches that thing — edits a file,
-// takes a page in the browser pane, sends off an agent — and the rows keep
-// that order for the rest of the chat, so the set reads as a short history of
-// the run and a row someone found stays where it
-// is. Library holds the images the chat carries, which is what came out of the
-// run rather than a place the agent worked, so it is always last.
-//
-// "Live" is an agent in it right now: a tool call on it still running. That
-// is the transcript's own word, so it holds for a chat on a paired machine as
-// well as one here.
-
-export type ChatActivityKind = 'changes' | 'files' | 'browser' | 'agents' | 'library'
+// "Live" is an edit still running. That is the transcript's own word, so it
+// holds for a chat on a paired machine as well as one here.
 
 export type ChatImageSource =
   | { kind: 'attachment'; attachment: ConversationImageAttachment }
@@ -43,26 +33,19 @@ export type ChatImage = {
   source: ChatImageSource
 }
 
-export type ChatActivity = {
-  /** The rows, in the order the agent first touched each; Library last. */
-  order: ChatActivityKind[]
+type ChatActivity = {
   edits: {
     /** An edit is running now. */
     live: boolean
     /** Every file an edit named, absolute or as the tool gave it, first edit first. */
     paths: string[]
   }
-  browser: { live: boolean; url: string | null } | null
-  agents: { total: number; working: number } | null
   /** Newest first. */
   images: ChatImage[]
 }
 
 const EMPTY: ChatActivity = {
-  order: [],
   edits: { live: false, paths: [] },
-  browser: null,
-  agents: null,
   images: [],
 }
 
@@ -113,15 +96,8 @@ const imageName = (path: string): string => path.split(/[\\/]/u).at(-1) ?? path
 
 export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatActivity {
   if (!entries.length) return EMPTY
-  const order: ChatActivityKind[] = []
-  const touch = (...kinds: ChatActivityKind[]) => {
-    for (const kind of kinds) if (!order.includes(kind)) order.push(kind)
-  }
   const paths: string[] = []
   let editsLive = false
-  let browser: ChatActivity['browser'] = null
-  let total = 0
-  let working = 0
   const images: ChatImage[] = []
   // The person's turn the entries since belong to.
   let turnSeq: number | undefined
@@ -158,23 +134,11 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
     }
     if (entry.kind !== 'tool') continue
     for (const tool of toolCalls([entry])) {
-      const running = tool.status === 'running'
       const studio = studioToolName(tool)
-      if (tool.subagentLane) {
-        touch('agents')
-        total += 1
-        const state = tool.agent?.state ?? (running ? 'running' : 'completed')
-        if (state === 'running') working += 1
-      } else if (isEdit(tool)) {
-        touch('changes', 'files')
+      if (!tool.subagentLane && isEdit(tool)) {
         const path = inputString(tool, 'file_path', 'path', 'filePath', 'target_file')
         if (path && !paths.includes(path)) paths.push(path)
-        if (running) editsLive = true
-      } else if (studio?.startsWith('browser_')) {
-        touch('browser')
-        const url = inputString(tool, 'url')
-        const seen = browser as ChatActivity['browser']
-        browser = { live: running || Boolean(seen?.live), url: url ?? seen?.url ?? null }
+        if (tool.status === 'running') editsLive = true
       }
       if (tool.images?.length) {
         const from = studio?.startsWith('browser_') ? 'browser' : 'agent'
@@ -191,36 +155,8 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
     }
   }
 
-  if (images.length) order.push('library')
-  else if (!order.length) return EMPTY
   return {
-    order,
     edits: { live: editsLive, paths },
-    browser,
-    agents: total ? { total, working } : null,
     images: images.reverse(),
   }
-}
-
-/**
- * The folder every edited file shares, under `root` when it is inside it: what
- * the Files row names and opens the tree at. Null when the edits share none,
- * or there are none.
- */
-export function sharedEditFolder(paths: readonly string[], root: string | null): string | null {
-  const split = (path: string) => path.split(/[\\/]/u).filter(Boolean)
-  const folders = paths.map((path) => split(path).slice(0, -1))
-  if (!folders.length) return null
-  const shared: string[] = []
-  for (let index = 0; index < folders[0]!.length; index += 1) {
-    const part = folders[0]![index]
-    if (!folders.every((folder) => folder[index] === part)) break
-    shared.push(part!)
-  }
-  if (!shared.length) return null
-  const rootParts = root ? split(root) : []
-  const inRoot = rootParts.length > 0 && rootParts.every((part, index) => shared[index] === part)
-  const absolute = paths[0]!.startsWith('/') || /^[A-Za-z]:/u.test(paths[0]!)
-  if (inRoot) return shared.slice(rootParts.length).join('/') || '.'
-  return (absolute && !/^[A-Za-z]:/u.test(paths[0]!) ? '/' : '') + shared.join('/')
 }

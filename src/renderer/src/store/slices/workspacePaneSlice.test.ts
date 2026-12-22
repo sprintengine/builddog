@@ -7,7 +7,7 @@ import {
   normalizeWorkspacePaneState,
   partializeWorkspacePaneState,
 } from './workspacePaneSlice'
-import { AGENT_CARD_REVEAL, takePaneReveal } from '../../components/workspace/pane/paneReveal'
+import { takePaneReveal } from '../../components/workspace/pane/paneReveal'
 import { registerPaneSlot } from '../../components/workspace/pane/paneSlots'
 import { test } from 'vitest'
 
@@ -85,7 +85,7 @@ test('workspacePaneSlice', async () => {
     takePaneReveal(WS)
     const files = slice.openPaneTab(WS, { kind: 'files' })
     assert.ok(files)
-    assert.equal(pane().open, false, 'the agent summary is not shown by opening a tool')
+    assert.equal(pane().open, false, "opening a tool does not open the agent's card")
     assert.equal(pane().activeTabId, files)
     assert.equal(takePaneReveal(WS), files)
     const again = slice.openPaneTab(WS, { kind: 'files' })
@@ -262,21 +262,6 @@ test('workspacePaneSlice', async () => {
       if (hadWindow) anyGlobal.window = previous
       else delete anyGlobal.window
     }
-  })
-
-  // --- the agent's summary ---------------------------------------------------
-
-  run('the toggle shows the agent summary and brings it forward, then takes it away', () => {
-    const { slice, pane } = carrierWith()
-    const files = slice.openPaneTab(WS, { kind: 'files' })!
-    takePaneReveal(WS)
-    slice.togglePaneMenu(WS)
-    assert.equal(pane().open, true)
-    assert.equal(takePaneReveal(WS), AGENT_CARD_REVEAL)
-    slice.togglePaneMenu(WS)
-    assert.equal(pane().open, false)
-    assert.equal(takePaneReveal(WS), null, 'taking it away brings nothing forward')
-    assert.equal(pane().activeTabId, files, 'the tool in front stays the active one')
   })
 
   console.log('workspacePaneSlice tests passed')

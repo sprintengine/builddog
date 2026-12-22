@@ -4,7 +4,7 @@ import { ChatGlyph } from '../../AppIcons'
 import { OutlineButton, PrimaryButton } from '../../ui'
 import { WorkingMark } from '../../ui/WorkingMark'
 import { copy } from '../../../../../shared/copy'
-import { FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
+import { CARD_CLEAR_CLASS, FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
 
 // ── Readiness gating ────────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ export function ReadinessState({
 }) {
   if (readiness.kind === 'loading' || readiness.kind === 'preparing-worktree') {
     return (
-      <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+      <div className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
         <p className="text-meta text-[color:var(--text-muted)]">{readinessLabel(readiness)}</p>
       </div>
     )
@@ -69,7 +69,7 @@ export function ReadinessState({
   if (readiness.kind === 'installing-agent') {
     const words = readinessLabel(readiness)
     return (
-      <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+      <div className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
         <p role="status" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
           {words}
           <WorkingMark label={words} />
@@ -80,7 +80,7 @@ export function ReadinessState({
   if (readiness.kind === 'worktree-failed') {
     return (
       <div
-        className={`flex h-full flex-col items-center justify-center px-8 text-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+        className={`flex h-full flex-col items-center justify-center px-8 text-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
         role="alert"
       >
         <ChatGlyph className="mb-4 h-[30px] w-[30px] text-[color:var(--text-subtle)]" />
@@ -113,7 +113,9 @@ export function ReadinessState({
   const offerSwitch =
     canSwitchModel && (readiness.kind === 'provider-unavailable' || readiness.kind === 'model-unavailable')
   return (
-    <div className={`flex h-full flex-col items-center justify-center px-8 text-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+    <div
+      className={`flex h-full flex-col items-center justify-center px-8 text-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+    >
       <ChatGlyph className="mb-4 h-[30px] w-[30px] text-[color:var(--text-subtle)]" />
       <h2 className="mb-1 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">{title}</h2>
       <p className="mb-5 max-w-[44ch] text-body leading-[1.55] text-[color:var(--text-muted)]">

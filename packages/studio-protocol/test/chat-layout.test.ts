@@ -30,6 +30,22 @@ test('an unknown tool, a second copy of a single tool and an empty strip are dro
   })
 })
 
+// The agent's summary was a tool of a layout before it became a card over the chat.
+test('a layout saved with the agent summary in it reads without it, and the tool in front stays in front', () => {
+  const parsed = parseStudioChatLayout({
+    type: 'row',
+    children: [
+      { type: 'tabset', dock: 'left', tools: ['agent', 'files', 'git'], selected: 2 },
+      chats,
+      { type: 'tabset', weight: 30, dock: 'right', tools: ['agent'] },
+    ],
+  })
+  assert.deepEqual(parsed, {
+    type: 'row',
+    children: [{ type: 'tabset', dock: 'left', tools: ['files', 'git'], selected: 1 }, chats],
+  })
+})
+
 test('the place for open files stands with no tools of its own, and only one strip has it', () => {
   const editor = { type: 'tabset', weight: 36, dock: 'beside', editor: true, tools: [] }
   assert.deepEqual(parseStudioChatLayout({ type: 'row', children: [files, chats, editor] }), {

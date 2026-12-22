@@ -249,11 +249,13 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
+import { showChatCard, toggleChatCard } from './pane/panel/chatCardStore'
 import {
   activateFocusedPaneTabset,
   closeActiveToolTab,
   focusedPaneTabId,
   maximisePaneTabStrip,
+  showChatStrip,
 } from './pane/paneDockActions'
 import {
   applyLayoutTemplate,
@@ -750,8 +752,6 @@ export default function WorkspaceManager() {
   )
   const isPrimaryWorkspaceWindow = workspaceWindowId === (primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID)
   const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
-  const togglePaneMenu = useWorkspaceStore((s) => s.togglePaneMenu)
-  const showPaneMenu = useWorkspaceStore((s) => s.showPaneMenu)
   const togglePaneKind = useWorkspaceStore((s) => s.togglePaneKind)
   // The records behind the views this window holds, and behind its active
   // view: read by key off the store (`windowChatViews.ts`), compared by value so
@@ -4327,13 +4327,13 @@ export default function WorkspaceManager() {
         return reopenLastClosedTab(windowActiveWorkspaceId)
       }
       if (commandId === 'pane.toggle' && windowActiveWorkspaceId) {
-        const open = paneOpenOf(windowActiveWorkspaceId)
-        keepFocusOutOfClosedPane(() => togglePaneMenu(windowActiveWorkspaceId), open)
+        // Behind New chat or a door there is no chat to stand the card on.
+        if (newChatPanelOpen || activeGlobalSurface) return false
+        toggleChatCard(windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'pane.maximise') {
-        // The strip of the tool in front, or of the agent's summary, takes the
-        // whole layout, and back. Behind New chat or a door there is none.
+        // The strip of the tool in front takes the whole layout, and back. Behind New chat or a door there is none.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         return maximisePaneTabStrip(windowActiveWorkspaceId)
       }
@@ -4362,9 +4362,9 @@ export default function WorkspaceManager() {
       if (commandId === 'pane.add') {
         // The pane on screen; behind New chat or a door there is none.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
-        // The list of tools is on the agent's summary: it comes forward, and
-        // opens its list once it is drawn.
-        showPaneMenu(windowActiveWorkspaceId)
+        // The "+" of the chat's own strip opens its list, once the strip is
+        // out from behind a maximised tool.
+        if (!showChatStrip(windowActiveWorkspaceId)) return false
         const workspaceId = windowActiveWorkspaceId
         window.requestAnimationFrame(() =>
           window.requestAnimationFrame(() => dispatchPanelCommand(commandId, workspaceId)),
@@ -4390,7 +4390,8 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'panel.subagents.show' && windowActiveWorkspaceId) {
-        showPaneMenu(windowActiveWorkspaceId)
+        if (newChatPanelOpen || activeGlobalSurface) return false
+        showChatCard(windowActiveWorkspaceId, 'subagents')
         return true
       }
       if (commandId === 'git.worktrees.open' && windowActiveWorkspaceId) {
@@ -5339,8 +5340,8 @@ export default function WorkspaceManager() {
           band, which is mostly that app's status bar.
 
           The card owns the window's right edge: it takes the gap and rounds
-          its corners there. Every tool, the agent's summary among them, is a
-          tab of the chat's layout inside it, so nothing stands beside it. */}
+          its corners there. Every tool is a tab of the chat's layout inside
+          it, so nothing stands beside it. */}
               <div
                 {...(sidebarCollapsed && !narrowViewport ? { 'data-rail-joined': '' } : {})}
                 className="mb-[var(--shell-card-gap)] mr-[var(--shell-card-gap)] flex min-w-0 flex-1 flex-col overflow-hidden rounded-b-[var(--shell-card-radius)]"

@@ -23,15 +23,7 @@ import {
 import { copy } from '../../../../../shared/copy'
 import { MESH_CONVERSATION_COMPONENT } from '../../../../../shared/tailnet-mesh'
 import { NEW_AGENT_TAB_COMPONENT } from '../../../utils/modelRegistry'
-import {
-  AGENT_CARD_COMPONENT,
-  PANE_TAB_COMPONENT,
-  agentCardJson,
-  chatTabset,
-  dockOfTabset,
-  paneTabIdOfNode,
-  paneTabJson,
-} from './paneDock'
+import { PANE_TAB_COMPONENT, chatTabset, dockOfTabset, paneTabIdOfNode, paneTabJson } from './paneDock'
 
 // Layout templates: a chat's layout kept so that a new chat can open with it.
 //
@@ -45,10 +37,7 @@ import {
 
 const words = copy.workspace.pane.layoutTemplates
 
-/** A tool that a template opens as a tab of the pane: every one but the agent's summary. */
-export type LayoutTemplatePaneTool = Exclude<ChatLayoutTool, 'agent'>
-
-const PANE_TOOLS: ReadonlySet<WorkspacePaneTabKind> = new Set<LayoutTemplatePaneTool>([
+const PANE_TOOLS: ReadonlySet<WorkspacePaneTabKind> = new Set<ChatLayoutTool>([
   'files',
   'git',
   'library',
@@ -56,7 +45,7 @@ const PANE_TOOLS: ReadonlySet<WorkspacePaneTabKind> = new Set<LayoutTemplatePane
   'browser',
 ])
 
-function isPaneTool(kind: WorkspacePaneTabKind | undefined): kind is LayoutTemplatePaneTool {
+function isPaneTool(kind: WorkspacePaneTabKind | undefined): kind is ChatLayoutTool {
   return kind !== undefined && PANE_TOOLS.has(kind)
 }
 
@@ -171,7 +160,6 @@ export function openLayoutOfTemplate(id: string, saved: readonly ChatLayoutTempl
 // ── Saving ─────────────────────────────────────────────────────────────────
 
 function toolOfNode(node: TabNode, kindOf: (paneTabId: string) => WorkspacePaneTabKind | undefined) {
-  if (node.getComponent() === AGENT_CARD_COMPONENT) return 'agent' as const
   const paneTabId = paneTabIdOfNode(node)
   const kind = paneTabId ? kindOf(paneTabId) : undefined
   return isPaneTool(kind) ? kind : null
@@ -302,19 +290,16 @@ function tabsOf(node: IJsonRowNode | IJsonTabSetNode): IJsonTabNode[] {
  * chat's open files, go in front in the strip where the template puts open
  * files, when it has one. A tool that `open` does not open (a browser that a
  * managed policy turns off) is left out, and a strip or row left empty goes.
- * Answers the layout, whether the agent's summary is in it, which the caller
- * shows (`paneState.open`), and whether the open files have a place in it.
+ * Answers the layout, and whether the open files have a place in it.
  */
 export function layoutOfTemplate(
   current: IJsonModel,
   template: ChatLayoutRow,
-  open: (tool: LayoutTemplatePaneTool) => OpenedLayoutTool | null,
-  agentName: string,
+  open: (tool: ChatLayoutTool) => OpenedLayoutTool | null,
   openFiles: readonly IJsonTabNode[] = [],
-): { model: IJsonModel; agentCard: boolean; openFilesPlaced: boolean } {
+): { model: IJsonModel; openFilesPlaced: boolean } {
   const chatTabs = tabsOf(current.layout)
   const opened = new Set<string>()
-  let agentCard = false
   let openFilesPlaced = false
   const stripOf = (strip: ChatLayoutStrip): IJsonTabSetNode | null => {
     const children: IJsonTabNode[] = strip.chats ? [...chatTabs] : []
@@ -324,12 +309,6 @@ export function layoutOfTemplate(
     }
     const toolsFrom = children.length
     for (const tool of strip.tools) {
-      if (tool === 'agent') {
-        if (agentCard) continue
-        agentCard = true
-        children.push(agentCardJson(agentName))
-        continue
-      }
       const tab = open(tool)
       // The store answers the same tab for a second Files: it stands in one place.
       if (!tab || opened.has(tab.id)) continue
@@ -359,18 +338,18 @@ export function layoutOfTemplate(
       : null
   }
   const layout = rowOf(template)
-  if (!layout) return { model: current, agentCard: false, openFilesPlaced: false }
-  return { model: { ...current, layout }, agentCard, openFilesPlaced: openFilesPlaced && openFiles.length > 0 }
+  if (!layout) return { model: current, openFilesPlaced: false }
+  return { model: { ...current, layout }, openFilesPlaced: openFilesPlaced && openFiles.length > 0 }
 }
 
 // ── Applying to an open chat ───────────────────────────────────────────────
 
 /** The tools that a template opens as tabs of the pane, in its order, each as often as it names it. */
-export function templatePaneTools(template: ChatLayoutRow): LayoutTemplatePaneTool[] {
-  const tools: LayoutTemplatePaneTool[] = []
+export function templatePaneTools(template: ChatLayoutRow): ChatLayoutTool[] {
+  const tools: ChatLayoutTool[] = []
   const walk = (node: ChatLayoutRow | ChatLayoutStrip) => {
     if (node.type === 'row') node.children.forEach(walk)
-    else for (const tool of node.tools) if (tool !== 'agent') tools.push(tool)
+    else tools.push(...node.tools)
   }
   walk(template)
   return tools
@@ -407,15 +386,14 @@ const CHAT_COMPONENTS: ReadonlySet<string> = new Set([
 export function openChatLayoutOfTemplate(
   model: Model,
   template: ChatLayoutRow,
-  tool: (kind: LayoutTemplatePaneTool) => OpenedLayoutTool | null,
-  agentName: string,
-): { model: IJsonModel; agentCard: boolean; closed: IJsonTabNode[] } {
+  tool: (kind: ChatLayoutTool) => OpenedLayoutTool | null,
+): { model: IJsonModel; closed: IJsonTabNode[] } {
   const chatTabs: IJsonTabNode[] = []
   const files: IJsonTabNode[] = []
   model.visitNodes((node) => {
     if (!(node instanceof TabNode)) return
     const component = node.getComponent() ?? ''
-    if (component === PANE_TAB_COMPONENT || component === AGENT_CARD_COMPONENT) return
+    if (component === PANE_TAB_COMPONENT) return
     ;(CHAT_COMPONENTS.has(component) ? chatTabs : files).push(node.toJson() as IJsonTabNode)
   })
   const front = chatTabset(model)?.getSelectedNode()
@@ -423,8 +401,8 @@ export function openChatLayoutOfTemplate(
     ...model.toJson(),
     layout: { type: 'row', children: [{ type: 'tabset', children: chatTabs }] },
   }
-  const laidOut = layoutOfTemplate(chatsOnly, template, tool, agentName, files)
+  const laidOut = layoutOfTemplate(chatsOnly, template, tool, files)
   const next = LayoutModel.fromJson(laidOut.model)
   if (front instanceof TabNode && next.getNodeById(front.getId())) next.doAction(Actions.selectTab(front.getId()))
-  return { model: next.toJson(), agentCard: laidOut.agentCard, closed: laidOut.openFilesPlaced ? [] : files }
+  return { model: next.toJson(), closed: laidOut.openFilesPlaced ? [] : files }
 }

@@ -6,7 +6,7 @@ import type { Workspace, WorkspacePaneState } from '../../../../../shared/worksp
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 import { registerModel } from '../../../utils/modelRegistry'
-import { agentCardJson, paneTabJson } from './paneDock'
+import { paneTabJson } from './paneDock'
 import { closeActiveToolTab } from './paneDockActions'
 
 // Primary+W on a tool's strip closes the tool through the store, as the tab's
@@ -37,7 +37,7 @@ function layoutWith(tabId: string): Model {
       type: 'row',
       children: [
         { type: 'tabset', id: 'chats', children: [{ type: 'tab', id: 'chat', component: 'agent' }] },
-        { type: 'tabset', id: 'tools', children: [paneTabJson({ id: tabId }, 'Files'), agentCardJson('Agent')] },
+        { type: 'tabset', id: 'tools', children: [paneTabJson({ id: tabId }, 'Files')] },
       ],
     },
   } as IJsonModel)
@@ -55,16 +55,6 @@ test('Primary+W on a tool in front of the active strip closes the tool in the st
     (await paneNow())?.tabs.map((tab) => tab.id),
     [],
   )
-})
-
-test('Primary+W on the agent summary hides it in the store', async () => {
-  await seed({ open: true, tabs: [] } as unknown as WorkspacePaneState)
-  const model = layoutWith('files')
-  model.doAction(Actions.selectTab('agent-card'))
-  model.doAction(Actions.setActiveTabset('tools'))
-
-  assert.equal(closeActiveToolTab(WS), true)
-  assert.equal((await paneNow())?.open, false)
 })
 
 test('Primary+W on a chat is left to the layout', async () => {

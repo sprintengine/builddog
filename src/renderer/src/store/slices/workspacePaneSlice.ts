@@ -14,7 +14,7 @@ import type {
   WorkspaceWindowState,
 } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
-import { AGENT_CARD_REVEAL, requestPaneReveal } from '../../components/workspace/pane/paneReveal'
+import { requestPaneReveal } from '../../components/workspace/pane/paneReveal'
 import { isPaneTabOnScreen } from '../../components/workspace/pane/paneSlots'
 
 // The workspace pane's state (browser-pane epic): one record per workspace,
@@ -425,15 +425,8 @@ export interface WorkspacePaneSliceActions {
    */
   setActivePaneTab: (id: WorkspaceId, tabId: string, options?: { reveal?: boolean }) => void
   updatePaneTab: (id: WorkspaceId, tabId: string, patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>>) => void
+  /** Whether the person keeps the agent's card open over the chat (chatCardStore.ts). */
   setPaneOpen: (id: WorkspaceId, open: boolean) => void
-  /**
-   * What the window's panel toggle does: it shows the agent's summary as a tab
-   * of the layout and brings it forward, or takes that tab away when it is
-   * shown. `setPaneOpen` is the plain switch.
-   */
-  togglePaneMenu: (id: WorkspaceId) => void
-  /** Show the agent's summary and bring its tab forward: "See subagents", and the chat's pill. */
-  showPaneMenu: (id: WorkspaceId) => void
   /**
    * The shortcut semantics of the old rail switches, for the singleton kinds.
    * When the kind's tab is on screen in the layout, its tab closes. When the
@@ -720,28 +713,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         const pane = paneOf(ws)
         if (pane.open !== open) pane.open = open
       }),
-
-    togglePaneMenu: (id) => {
-      let opened = false
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        if (!ws) return
-        const pane = paneOf(ws)
-        pane.open = !pane.open
-        opened = pane.open
-      })
-      if (opened) requestPaneReveal(id, AGENT_CARD_REVEAL)
-    },
-
-    showPaneMenu: (id) => {
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        if (!ws) return
-        const pane = paneOf(ws)
-        pane.open = true
-      })
-      requestPaneReveal(id, AGENT_CARD_REVEAL)
-    },
 
     notePaneRecentUrl: (id, url) =>
       set((state) => {

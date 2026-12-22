@@ -26,7 +26,7 @@ const FLOATING: WorkspacePaneState = {
   ],
 }
 
-test('closing the player stops it floating and leaves the agent summary as it was', () => {
+test("closing the player stops it floating and leaves the agent's card as it was", () => {
   const { slice, pane } = carrierWith(structuredClone(FLOATING))
   slice.dismissPaneTabFloat(WS, 'page')
   assert.equal(pane().tabs.find((tab) => tab.id === 'page')?.floating, undefined)

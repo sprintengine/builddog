@@ -5,6 +5,8 @@ import { test } from 'vitest'
 import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 import { swapLayout } from '../../utils/modelRegistry'
 import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
+import { savedLayoutWithAgentTab } from './pane/agentTabLayout.test-helper'
+import { readChatCard } from './pane/panel/chatCardStore'
 
 test('WorkspaceLayout.layoutSwap: a new arrangement swapped in keeps the body of each tab that it still has', async () => {
   // A template applied to an open chat swaps the whole layout. A tab that the
@@ -139,6 +141,54 @@ test('WorkspaceLayout.layoutSwap: a new arrangement swapped in keeps the body of
     )
     const stored = selectChatViewOfWorkspace(useWorkspaceStore.getState(), 'w1')?.layoutModel
     assert.equal((stored?.layout.children as unknown[]).length, 2, 'and the store holds the new layout')
+
+    // A chat whose layout was saved while the agent's summary was a tab opens
+    // without that tab, and with every other one.
+    act(() => {
+      useWorkspaceStore.setState((state) => ({
+        ...state,
+        ...windowViewsOf([
+          {
+            id: 'w2',
+            name: 'Beta',
+            mode: 'standard',
+            folderPath: '/Users/dev/beta',
+            agents: {},
+            layoutModel: savedLayoutWithAgentTab(),
+            paneState: {
+              open: true,
+              activeTabId: 'files',
+              tabs: [
+                { id: 'files', kind: 'files' },
+                { id: 'shell', kind: 'terminal' },
+              ],
+            },
+          },
+        ] as SeedRecord[]),
+      }))
+      root.render(React.createElement(WorkspaceLayout, { key: 'w2', workspaceId: 'w2' }))
+    })
+    await settle()
+    const saved = JSON.stringify(selectChatViewOfWorkspace(useWorkspaceStore.getState(), 'w2')?.layoutModel)
+    assert.ok(!saved.includes('agent-card'), 'the store holds the layout without it')
+    assert.ok(!saved.includes('"id":"right"'), 'and without its strip')
+    for (const id of ['chat', 'file', 'pane-files', 'pane-shell'])
+      assert.ok(saved.includes(`"id":"${id}"`), `${id} is still open`)
+    assert.equal(container.querySelectorAll('.flexlayout__tabset').length, 3, 'three strips are drawn, none empty')
+
+    // A press on the chat's pill opens the agent's card, and a second puts it away.
+    const pill = container.querySelector('[data-tab-pill="chat"]')
+    assert.ok(pill, 'the chat has the pill')
+    const press = () =>
+      act(() => {
+        pill.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+      })
+    assert.equal(readChatCard('w2').agentId, 'chat')
+    assert.equal(readChatCard('w2').shown, false)
+    press()
+    assert.equal(readChatCard('w2').shown, true)
+    press()
+    assert.equal(readChatCard('w2').shown, false)
   } finally {
     act(() => root.unmount())
   }

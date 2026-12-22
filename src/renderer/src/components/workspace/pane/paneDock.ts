@@ -1,4 +1,4 @@
-import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonTabNode } from 'flexlayout-react'
+import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel, type IJsonTabNode } from 'flexlayout-react'
 
 import type { PaneDock, PaneDockKind, WorkspacePaneTab } from '../../../../../shared/workspace'
 import { MESH_CONVERSATION_COMPONENT } from '../../../../../shared/tailnet-mesh'
@@ -6,27 +6,26 @@ import { NEW_AGENT_TAB_COMPONENT } from '../../../utils/modelRegistry'
 
 // Where a tool tab goes in a chat's layout.
 //
-// Every tool (Files, Git, a browser, a terminal, a diff, the agent's summary)
-// is a tab of the one layout the chats and files are in, so it can be dragged
-// to any edge, split beside anything, or stacked with anything. Opening one
-// puts it where that kind of tool was last docked, in any chat (the person's
+// Every tool (Files, Git, a browser, a terminal, a diff) is a tab of the one
+// layout the chats and files are in, so it can be dragged to any edge, split
+// beside anything, or stacked with anything. Opening one puts it where that kind of tool was last docked, in any chat (the person's
 // `paneDocks` setting, learnt from their drags), or else where it starts out:
-// Files and Git down the left, the agent's summary down the right, the
-// terminal along the bottom, and everything else (open files too) in a column
-// beside the chats.
+// Files and Git down the left, the terminal along the bottom, and everything
+// else (open files too) in a column beside the chats.
 
 /** A tool tab's node: its body is the workspace pane's layer over this slot (paneSlots.ts). */
 export const PANE_TAB_COMPONENT = 'pane-tab'
-/** The agent's summary: what it is, its subagents, what is open, its pull request. */
-export const AGENT_CARD_COMPONENT = 'agent-card'
-export const AGENT_CARD_NODE_ID = 'agent-card'
+/**
+ * The tab that the agent's summary had before it became a card over the chat
+ * (panel/ChatCardHost.tsx). Layouts that were saved then still hold it.
+ */
+const RETIRED_AGENT_CARD_COMPONENT = 'agent-card'
 
 export type PaneTabNodeConfig = { paneTabId: string }
 
 export const DEFAULT_PANE_DOCKS: Record<PaneDockKind, PaneDock> = {
   files: 'left',
   git: 'left',
-  agent: 'right',
   editor: 'beside',
   terminal: 'bottom',
   browser: 'beside',
@@ -64,8 +63,20 @@ export function paneTabJson(tab: Pick<WorkspacePaneTab, 'id'>, name: string): IJ
   }
 }
 
-export function agentCardJson(name: string): IJsonTabNode {
-  return { type: 'tab', id: AGENT_CARD_NODE_ID, name, component: AGENT_CARD_COMPONENT }
+/**
+ * A saved layout without the tab that the agent's summary used to have, or
+ * null when it has none. The layout's own delete takes the tab away, so a
+ * strip that held nothing else goes with it and its neighbours take its room.
+ */
+export function layoutWithoutAgentCard(layout: IJsonModel): IJsonModel | null {
+  const model = Model.fromJson(layout)
+  const retired: string[] = []
+  model.visitNodes((node) => {
+    if (node instanceof TabNode && node.getComponent() === RETIRED_AGENT_CARD_COMPONENT) retired.push(node.getId())
+  })
+  if (retired.length === 0) return null
+  for (const id of retired) model.doAction(Actions.deleteTab(id))
+  return model.toJson()
 }
 
 /** The tab nodes of the tool tabs a layout holds, by their pane tab's id. */
@@ -87,10 +98,15 @@ function tabsets(model: Model): TabSetNode[] {
   return found
 }
 
-function isChatTab(node: unknown): boolean {
+/** A tab that holds a conversation: a chat's own, or a chat of a paired machine. */
+export function isConversationTab(node: unknown): node is TabNode {
   if (!(node instanceof TabNode)) return false
   const component = node.getComponent()
-  return component === 'agent' || component === NEW_AGENT_TAB_COMPONENT || component === MESH_CONVERSATION_COMPONENT
+  return component === 'agent' || component === MESH_CONVERSATION_COMPONENT
+}
+
+function isChatTab(node: unknown): boolean {
+  return isConversationTab(node) || (node instanceof TabNode && node.getComponent() === NEW_AGENT_TAB_COMPONENT)
 }
 
 /** The strip the chats are in: the one with the chat in front, else any with a chat, else any that is not a tool's. */
@@ -104,6 +120,18 @@ export function chatTabset(model: Model): TabSetNode | null {
     all[0] ??
     null
   )
+}
+
+/** Brings a tab to the front of its strip, and its strip out from behind a maximised one. */
+export function revealNode(model: Model, nodeId: string): void {
+  const node = model.getNodeById(nodeId)
+  if (!(node instanceof TabNode)) return
+  const tabset = node.getParent()
+  const maximised = model.getMaximizedTabset()
+  if (maximised && maximised !== tabset) model.doAction(Actions.maximizeToggle(maximised.getId()))
+  if (!node.isSelected()) model.doAction(Actions.selectTab(nodeId))
+  else if (tabset instanceof TabSetNode && model.getActiveTabset() !== tabset)
+    model.doAction(Actions.setActiveTabset(tabset.getId()))
 }
 
 function dockOfConfig(tabset: TabSetNode): PaneDock | null {

@@ -78,8 +78,9 @@ export function FindBar({
     <div
       // In-canvas floating chrome over a surface, which is what `--z-float`
       // names. It also clears the drag-target overlay (`z-10`) the panes draw,
-      // so the bar stays reachable while a file is being dragged over one.
-      className="absolute right-3 top-3 z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]"
+      // so the bar stays reachable while a file is being dragged over one. In a
+      // chat with the agent's card open it stands to the card's left.
+      className="absolute right-[calc(var(--chat-card-room,0px)+var(--sem-space-lg))] top-3 z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]"
       role="search"
       aria-label={label}
       {...rootAttributes}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 
-import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { showChatCard } from '../../workspace/pane/panel/chatCardStore'
 import { useConversationLinkContext } from './conversationLinks'
 
 // What a chat's tab is showing in place of the chat: a stack of the subagents
@@ -163,11 +163,11 @@ export function useSubagentStackScope(): SubagentStackScope | null {
 }
 
 /**
- * The list of a chat's subagents: the right-hand panel, on its menu, which
+ * The list of a chat's subagents: the agent's card, at its subagents, which
  * follows the agent in view. Every "See subagents" comes through here.
  */
 export function openSubagentList(workspaceId: string): void {
-  useWorkspaceStore.getState().showPaneMenu(workspaceId)
+  showChatCard(workspaceId, 'subagents')
 }
 
 /**

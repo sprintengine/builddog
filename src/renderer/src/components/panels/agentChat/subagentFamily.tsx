@@ -32,7 +32,7 @@ import { copy } from '../../../../../shared/copy'
 // What sits beside a chat's tab needs of its family: for the agent being viewed,
 // the way up to its parent and its direct children, and only those. A child's
 // own children are read by going into it. `SubagentChatHost` reads this for its
-// tab and publishes it (`subagentFamilyStore`) to the right-hand panel; it draws
+// tab and publishes it (`subagentFamilyStore`) to the agent's card; it draws
 // nothing but a child's status words, which tick.
 
 export type SubagentFamilyState = 'working' | 'waiting' | 'done' | 'failed' | 'stopped' | 'unknown'

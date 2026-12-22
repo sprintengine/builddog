@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Badge, GhostButton, Section, TruncatedText } from '../../../ui'
+import { Badge, GhostButton, TruncatedText } from '../../../ui'
 import {
   SubagentFamilyStatus,
   type SubagentFamily,
@@ -14,7 +14,7 @@ import { PanelGroup, PanelRow } from './PanelRow'
 import { copy } from '../../../../../../shared/copy'
 
 // The panel's way around a family: a row up to the parent of the agent in view,
-// and Subagents, its own children, nothing at all when it has none. It reads
+// and its own children, nothing at all when it has none. It reads
 // `subagentFamilyStore`, so it knows nothing of how they are found or where they
 // run; each row carries where it goes. Rows go into a subagent as a
 // full chat in the main pane, and the panel then follows it.
@@ -98,18 +98,18 @@ function LoadEarlier({ family }: { family: SubagentFamily }) {
 }
 
 export function ChatPanelSubagents({ family }: { family: SubagentFamily }) {
-  // Older turns may hold some, but none is known: no section yet, only the way
+  // Older turns may hold some, but none is known: no list yet, only the way
   // to find out.
   if (family.children.length === 0) return family.hasMore ? <LoadEarlier family={family} /> : null
   return (
-    <Section title={copy.workspace.pane.panel.chatPanelSubagents.subagents} inset="flush">
+    <section aria-label={copy.workspace.pane.panel.chatPanelSubagents.subagents}>
       <PanelGroup>
         {subagentsInOrder(family.children).map((member) => (
           <SubagentRow key={member.key} member={member} />
         ))}
       </PanelGroup>
       {family.hasMore ? <LoadEarlier family={family} /> : null}
-    </Section>
+    </section>
   )
 }
 
@@ -118,7 +118,7 @@ export function ChatPanelParentLink({ parent }: { parent: SubagentFamilyParent }
   const main = parent.kind === 'main'
   const title = main ? copy.workspace.pane.panel.chatPanelSubagents.mainChat : parent.name
   return (
-    <div className="mt-1.5" data-panel-parent="">
+    <div data-panel-parent="">
       <PanelGroup>
         <PanelRow
           glyph={

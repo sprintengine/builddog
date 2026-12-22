@@ -11,10 +11,10 @@
 
 /**
  * The tools that a chat layout can open. Each opens fresh: Files, Git and the
- * Library as they always open, a terminal with a new shell, a browser on a
- * blank page, and the agent's summary (`agent`).
+ * Library as they always open, a terminal with a new shell, and a browser on a
+ * blank page.
  */
-export type StudioChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser' | 'agent'
+export type StudioChatLayoutTool = 'files' | 'git' | 'library' | 'terminal' | 'browser'
 
 /**
  * Where a strip stands: a column at the layout's left or right edge, a row
@@ -50,23 +50,11 @@ export type StudioChatLayoutRow = {
   children: (StudioChatLayoutRow | StudioChatLayoutStrip)[]
 }
 
-const TOOLS: ReadonlySet<string> = new Set<StudioChatLayoutTool>([
-  'files',
-  'git',
-  'library',
-  'terminal',
-  'browser',
-  'agent',
-])
+const TOOLS: ReadonlySet<string> = new Set<StudioChatLayoutTool>(['files', 'git', 'library', 'terminal', 'browser'])
 const DOCKS: ReadonlySet<string> = new Set<StudioChatLayoutDock>(['left', 'right', 'bottom', 'beside', 'center'])
 // The tools that a chat opens at most once. A second one in a layout would be
 // the same tab, so it cannot stand in a second place.
-const SINGLE_TOOLS: ReadonlySet<StudioChatLayoutTool> = new Set<StudioChatLayoutTool>([
-  'files',
-  'git',
-  'library',
-  'agent',
-])
+const SINGLE_TOOLS: ReadonlySet<StudioChatLayoutTool> = new Set<StudioChatLayoutTool>(['files', 'git', 'library'])
 // As many tools as a chat can have open.
 const MAX_TOOLS = 24
 const MAX_DEPTH = 8
@@ -87,7 +75,9 @@ function weightOf(value: unknown): { weight?: number } {
 function stripOf(raw: Record<string, unknown>, walk: Walk): StudioChatLayoutStrip | null {
   if (!Array.isArray(raw.tools)) return null
   const tools: StudioChatLayoutTool[] = []
-  for (const tool of raw.tools) {
+  // The tool in front keeps its place when a tool ahead of it is dropped.
+  let selected = 0
+  for (const [index, tool] of raw.tools.entries()) {
     if (typeof tool !== 'string' || !TOOLS.has(tool)) continue
     if (walk.tools >= MAX_TOOLS) break
     const kind = tool as StudioChatLayoutTool
@@ -95,6 +85,7 @@ function stripOf(raw: Record<string, unknown>, walk: Walk): StudioChatLayoutStri
       if (walk.single.has(kind)) continue
       walk.single.add(kind)
     }
+    if (index === raw.selected) selected = tools.length
     tools.push(kind)
     walk.tools += 1
   }
@@ -104,7 +95,6 @@ function stripOf(raw: Record<string, unknown>, walk: Walk): StudioChatLayoutStri
   if (!chats && !editor && tools.length === 0) return null
   if (chats) walk.chatStrips += 1
   if (editor) walk.editor = true
-  const selected = raw.selected
   return {
     type: 'tabset',
     ...weightOf(raw.weight),
@@ -112,9 +102,7 @@ function stripOf(raw: Record<string, unknown>, walk: Walk): StudioChatLayoutStri
     ...(chats ? { chats: true as const } : {}),
     ...(editor ? { editor: true as const } : {}),
     tools,
-    ...(typeof selected === 'number' && Number.isInteger(selected) && selected > 0 && selected < tools.length
-      ? { selected }
-      : {}),
+    ...(selected > 0 ? { selected } : {}),
   }
 }
 

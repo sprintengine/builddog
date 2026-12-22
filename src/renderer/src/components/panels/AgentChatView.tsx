@@ -182,7 +182,7 @@ import {
 import { conversationContextReading } from './agentChat/contextReading'
 import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/ContextBreakdown'
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
-import { useChatActivityCard } from './agentChat/ChatActivityCard'
+import { usePublishChatChanges } from './agentChat/chatActivityStore'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
@@ -256,6 +256,7 @@ function openMacosPrivacySettings(): void {
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
   END_FOLLOW_TRIGGERS,
+  CARD_CLEAR_CLASS,
   FLOAT_CLEAR_BOTTOM_CLASS,
   sentMessageRestOffset,
   useFloatClearance,
@@ -4815,21 +4816,15 @@ function ConversationChatBodyAt({
     transport,
     listed: binding.listed ?? null,
   })
-  // ── What the agent touched ───────────────────────────────────────────────
-  // Published for the title bar's pill (ChatActivityCard). Its Changes row
-  // counts what the strip counts, so the two never disagree.
-  const stripAdded = stripFacts.changes?.added ?? null
-  const stripRemoved = stripFacts.changes?.removed ?? null
-  const activityDiff = useMemo(
-    () => (stripAdded !== null && stripRemoved !== null ? { added: stripAdded, removed: stripRemoved } : null),
-    [stripAdded, stripRemoved],
-  )
-  useChatActivityCard({
+  // ── What the agent changed ───────────────────────────────────────────────
+  // Published for the agent's card, whose Changes row counts what the strip
+  // counts, so the two never disagree.
+  usePublishChatChanges({
     workspaceId,
     agentId,
     entries: projection.entries,
-    diff: activityDiff,
-    workspaceRoot,
+    added: stripFacts.changes?.added ?? null,
+    removed: stripFacts.changes?.removed ?? null,
   })
   // ── Scheduling the next message ──────────────────────────────────────────
   // Offered where the chat's server keeps scheduled messages
@@ -5509,7 +5504,7 @@ function ConversationChatBodyAt({
     () => ({ minimised: trayMinimised, onChange: setTrayMinimised }),
     [trayMinimised, setTrayMinimised],
   )
-  // ── What the right-hand panel says about this chat ───────────────────────
+  // ── What the agent's card says about this chat ──────────────────────────
   // Published rather than drawn here: the panel stands beside the chat. Each
   // field holds still from render to render unless it changed, so a streamed
   // token wakes nothing over there.
@@ -5647,7 +5642,9 @@ function ConversationChatBodyAt({
                 ) : (
                   // A new chat starts from the New chat panel, which sends its
                   // first message; a chat with none yet only says so.
-                  <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+                  <div
+                    className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+                  >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
                       {appCopy.panels.agentChatView.noMessagesYet}
                     </p>
@@ -5784,7 +5781,7 @@ function ConversationChatBodyAt({
                     size="xs"
                     onClick={jumpToLatest}
                     data-float-control=""
-                    className="absolute bottom-full left-1/2 z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
+                    className="absolute bottom-full left-[calc((100%-var(--chat-card-reserve,0px))/2)] z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
                   >
                     <ChevronDownIcon className="icon-xs shrink-0" />
                     {newReplies > 0
