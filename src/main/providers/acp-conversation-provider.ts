@@ -8,8 +8,16 @@ import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../serv
 import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { terminateCliChild } from './cli-child-process'
-import { AgentFailureError, failurePayload } from './agent-failure-error'
+import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import {
+  acpErrorFailure,
+  acpErrorText,
+  acpUnfinishedReply,
+  cursorReplyFailure,
+  isMissingSessionError,
+  type AcpReplyFailure,
+} from './acp-failures'
 import { copy } from '../../shared/copy'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
@@ -108,6 +116,12 @@ export type AcpProfile = {
   // Without it, a refusal is marked `permissionRefused`, and the runtime may
   // start the chat again with no flag and say so.
   unsupportedIsFinal?: string
+  // The kind of failure behind an error code of the agent's own, beside the
+  // sign-in error that the protocol itself names.
+  errorKinds?: Record<number, AgentFailure['kind']>
+  // Reads a reply that is no answer but the CLI saying the turn failed, for an
+  // agent that reports failures as text and ends the turn normally.
+  replyFailure?: (reply: string) => AcpReplyFailure | undefined
   // Commands the CLI accepts in the prompt that switch its own permission mode,
   // with the least permissive preset that already allows what they switch to.
   // Typed under a stricter preset, they would undo the person's choice from
@@ -205,6 +219,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     authHint: copy.server.acpConversationProvider.runAgentLoginInA,
     authenticate: 'cursor_login',
     loadsOnDefaultModel: true,
+    replyFailure: cursorReplyFailure,
     images: true,
     planMode: true,
   },
@@ -247,6 +262,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     // Grok's `/auto` hands its approvals to the classifier Auto already starts
     // it in, so only a stricter mode refuses it; `/always-approve` is bypass.
     permissionCommands: { '/always-approve': 'bypass', '/auto': 'auto' },
+    errorKinds: { [-32003]: 'usage_limit' },
     authHint: copy.server.acpConversationProvider.runGrokLoginInA,
     images: false,
     planMode: false,
@@ -691,34 +707,6 @@ const STDERR_TAIL_CHARS = 4000
 function withStderrTail(message: string, stderrTail: string): string {
   const tail = cliStderrSummary(stderrTail)
   return tail ? `${message} (${tail})` : message
-}
-
-// What Cursor's agent says, as its reply, when it has lost its connection to
-// Cursor's servers: the error it caught, or its generic apology, and nothing
-// else. It then ends the prompt with an ordinary stop reason.
-const CURSOR_TRANSPORT_LINES = [
-  /^(?:Error: )?(?:RetriableError|ConnectError): \S/,
-  /^Something went wrong communicating with the server\. Please try again\.$/,
-]
-const STACK_FRAME_LINE = /^\s+at \S/
-
-/**
- * The reply itself when Cursor's whole reply is one of its connection
- * diagnostics (with the stack frames it may print under one), else undefined.
- * Such a turn failed: it never reached the model, and recorded as an answer it
- * would read as the agent's reply and be carried into the next turn's
- * history. Any other line, prose included, makes it an answer, so a reply that
- * explains an error is never taken for one.
- */
-export function cursorTransportFailure(reply: string): string | undefined {
-  const message = reply.trim()
-  let diagnostic = false
-  for (const line of message.split('\n')) {
-    if (!line.trim() || (diagnostic && STACK_FRAME_LINE.test(line))) continue
-    if (!CURSOR_TRANSPORT_LINES.some((pattern) => pattern.test(line.trim()))) return undefined
-    diagnostic = true
-  }
-  return diagnostic ? message : undefined
 }
 
 type AcpSdk = typeof import('@agentclientprotocol/sdk/unstable')
@@ -1800,19 +1788,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           throw error
         // What it printed as it went is all read once it has closed.
         await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
-        const message = withStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
+        const message = withStderrTail(acpErrorText(error), stderrTail)
         // The agent's own word that it is not signed in is marked as a
         // sign-in, so that every client offers one in the chat. Any other
         // failure keeps the hint in its words but is marked as not a sign-in,
         // or the hint alone would read as one and send the person round a
         // sign-in that cannot help.
-        if (acpSignInRequired(error))
-          throw new AgentFailureError(`${message} ${profile.authHint}`, acpSignInFailure(profile))
-        throw new AgentFailureError(`${message} ${profile.authHint}`, {
-          kind: 'unknown',
-          retryable: true,
-          cli: profile.cli,
-        })
+        throw new AgentFailureError(
+          `${message} ${profile.authHint}`,
+          acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
+        )
       } finally {
         if (timer) clearTimeout(timer)
       }
@@ -1984,10 +1969,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
               outputTokens: result.usage.outputTokens,
             })
           const stopped = state.cancelled || result.stopReason === 'cancelled'
-          const transportFailure =
-            profile.cli === 'cursor' && !stopped ? cursorTransportFailure(state.assistantText) : undefined
-          if (transportFailure) {
-            emit(state, 'turn_failed', { message: transportFailure })
+          const failed = stopped ? undefined : profile.replyFailure?.(state.assistantText)
+          if (failed) {
+            emit(state, 'turn_failed', {
+              message: failed.message,
+              ...(failed.kind ? { failure: { kind: failed.kind, retryable: false, cli: profile.cli } } : {}),
+            })
             return
           }
           if (!stopped) state.history.push({ user: input.message, assistant: state.assistantText })
@@ -2000,6 +1987,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 cacheWriteTokens: result.usage.cachedWriteTokens ?? undefined,
               })
             : null
+          // A reply cut short, or refused, is said to be: what came of it stays.
+          const unfinished = stopped ? undefined : acpUnfinishedReply(result.stopReason, profile.displayName)
+          if (unfinished) {
+            emit(state, 'turn_failed', {
+              message: unfinished,
+              failure: { kind: 'unknown', retryable: true, cli: profile.cli },
+              ...(usage ? { usage } : {}),
+            })
+            return
+          }
           const reply = state.reply.trim() ? state.reply : ''
           emit(
             state,
@@ -2013,13 +2010,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 },
           )
         } catch (error) {
+          const failure = state.cancelled ? null : acpErrorFailure(error, profile)
           emit(state, 'turn_failed', {
-            message: state.cancelled ? 'interrupted' : error instanceof Error ? error.message : String(error),
-            ...(state.cancelled
-              ? {}
-              : acpSignInRequired(error)
-                ? { failure: acpSignInFailure(profile) }
-                : failurePayload(error)),
+            message: state.cancelled ? 'interrupted' : acpErrorText(error),
+            ...(failure ? { failure } : {}),
           })
         } finally {
           input.signal?.removeEventListener('abort', abort)
@@ -2216,23 +2210,6 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   }
 }
 
-/** The agent answered `session/load` that the session does not exist, rather than that it cannot be opened now. */
-function isMissingSessionError(error: unknown): boolean {
-  const { code, message, data } = (error ?? {}) as { code?: unknown; message?: unknown; data?: unknown }
-  if (typeof code !== 'number') return false
-  // JSON-RPC "resource not found".
-  if (code === -32002) return true
-  let detail = ''
-  try {
-    detail = data === undefined ? '' : JSON.stringify(data)
-  } catch {
-    // Unserializable detail says nothing about the session.
-  }
-  return /not found|no such session|unknown session|does not exist|invalid session/i.test(
-    `${typeof message === 'string' ? message : ''} ${detail}`,
-  )
-}
-
 /** An MCP server this agent cannot connect to; see acpMcpServers. */
 class AcpMcpServerUnsupportedError extends Error {}
 
@@ -2326,24 +2303,6 @@ function isModelState(value: unknown): value is { availableModels: unknown[]; cu
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/**
- * Whether the agent said that it is not signed in: ACP's `auth_required`
- * error (-32000, "Authentication required"), as Grok, Kimi Code and
- * Antigravity answer a session or a prompt while signed out, or a sign-in
- * status of `unauthenticated`. The words are checked as well as the code,
- * because JSON-RPC leaves the codes near it to any error of a server's own.
- */
-export function acpSignInRequired(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const { code, message, signInRequired } = error as { code?: unknown; message?: unknown; signInRequired?: unknown }
-  if (signInRequired === true) return true
-  return code === -32000 && typeof message === 'string' && /authenticat/i.test(message)
-}
-
-function acpSignInFailure(profile: AcpProfile): AgentFailure {
-  return { kind: 'auth_expired', retryable: false, cli: profile.cli }
 }
 
 // A model id the chat stored can stop being one the agent offers: retired,

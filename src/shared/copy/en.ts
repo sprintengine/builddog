@@ -14722,6 +14722,11 @@ export const en = {
       wouldChangeSPermissionsFrom: (command: unknown, displayName: unknown) =>
         `${command} would change ${displayName}'s permissions. Use the permission picker in the chat box instead.`,
       processExited: (displayName: unknown) => `${displayName} stopped.`,
+      declinedToAnswer: (agent: string) => `${agent} declined to answer. Reword your message, then send it again.`,
+      replyReachedLengthLimit: (agent: string) =>
+        `This reply was cut off because it reached the length limit. Ask ${agent} to continue.`,
+      replyReachedStepLimit: (agent: string) =>
+        `${agent} stopped because it reached the limit of steps for one message. Ask it to continue.`,
       couldNotReopenItsPrevious: (displayName: unknown) =>
         `${displayName} couldn't reopen its last session, so this chat continues in a new one. It was given the earlier messages as context.`,
       theNewModelStartsWith: 'The new model starts with your next message. This reply finishes on the old one.',

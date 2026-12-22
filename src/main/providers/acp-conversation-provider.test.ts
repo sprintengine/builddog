@@ -22,11 +22,10 @@ import {
   acpSubagentLaneFields,
   acpTodoTool,
   acpToolKind,
-  acpSignInRequired,
   createAcpConversationProvider,
-  cursorTransportFailure,
   probeAcpConversationCommands,
 } from './acp-conversation-provider'
+import { acpErrorText, acpSignInRequired, cursorReplyFailure, cursorTransportFailure } from './acp-failures'
 import type {
   ConversationEvent,
   ConversationImageAttachment,
@@ -106,6 +105,9 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ // 'fail <error>' refuses the prompt with the error as given; 'stop <reason>' ends it, part way into a reply, for that reason.
+ if(text.startsWith('fail '))return send({id:m.id,error:JSON.parse(text.slice(5))});
+ if(text.startsWith('stop ')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'half an ans'}});result(m.id,{stopReason:text.slice(5)});prompt=null;return}
  // A question sent as given, so a test can use the exact request an agent sends; the outcome is the reply.
  if(text.startsWith('ask ')){const asked=await request('session/request_permission',{sessionId:'native',...JSON.parse(text.slice(4))});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify(asked.outcome)}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // A turn that waits on a permission request, and then says which mode the agent is in.
@@ -1123,6 +1125,102 @@ test('a Cursor turn whose reply is a connection diagnostic fails, and the next o
       type: 'turn_completed',
       payload: { text: 'Fine now' },
     })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('Cursor saying that the account needs attention is a failed turn, and a sign-in offers the sign-in', async () => {
+  // The sentences and the two newlines are the CLI's own, read in cursor-agent 2026.12.04 (`agent-session`).
+  const f = await presetFixture('cursor-agent', 'none')
+  const ends = async (reply: string) => (await turn(f as Awaited<ReturnType<typeof fixture>>, `say ${reply}`)).at(-1)!
+  try {
+    for (const reply of [
+      '\n\nPlease sign in to continue',
+      '\n\nError: [unauthenticated] Backend rejected authentication. Verify this is a User API Key for the same endpoint/environment, then rerun with --debug for request-level auth logs.',
+    ])
+      expect(await ends(reply)).toMatchObject({
+        type: 'turn_failed',
+        payload: { message: reply.trim(), failure: { kind: 'auth_expired', cli: 'cursor' } },
+      })
+    for (const reply of [
+      '\n\nUpgrade your plan to continue',
+      '\n\nAdd a payment method to continue',
+      '\n\nCheck your settings to continue',
+    ])
+      expect(await ends(reply)).toMatchObject({
+        type: 'turn_failed',
+        payload: { message: reply.trim(), failure: { kind: 'unknown' } },
+      })
+    // An answer that mentions signing in, or is made of the very words, is an answer.
+    for (const reply of [
+      'Please sign in to continue',
+      'The heading reads:\n\nPlease sign in to continue',
+      '\n\nPlease sign in to continue, says the login page.',
+    ]) {
+      expect(cursorReplyFailure(reply)).toBeUndefined()
+      expect((await ends(reply)).type).toBe('turn_completed')
+    }
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a failed turn says the reason the agent put beside its error, with the kind where the code names one', async () => {
+  const f = await presetFixture('grok-agent', 'none')
+  const fails = async (error: object) =>
+    (await turn(f as Awaited<ReturnType<typeof fixture>>, `fail ${JSON.stringify(error)}`)).at(-1)!
+  try {
+    // Grok's shape for any model or service failure, as grok 1.0.116 sent it for a bad key.
+    expect(
+      (
+        await fails({
+          code: -32603,
+          message: 'Internal error',
+          data: { message: 'API error (status 400 Bad Request)' },
+        })
+      ).payload,
+    ).toMatchObject({ message: 'Internal error: API error (status 400 Bad Request)' })
+    // Its code for a spent limit, as another ACP client reads it; not seen live.
+    expect(await fails({ code: -32003, message: 'Rate limited' })).toMatchObject({
+      type: 'turn_failed',
+      payload: { failure: { kind: 'usage_limit', cli: 'grok' } },
+    })
+  } finally {
+    await f.cleanup()
+  }
+  // The protocol's TypeScript SDK wraps any thrown error this way; Grok gave its sign-in reason as a bare string.
+  const error = (message: string, data?: unknown) => Object.assign(new Error(message), { data })
+  expect(acpErrorText(error('Internal error', { details: 'You have hit your weekly limit. Resets at 5pm.' }))).toBe(
+    'Internal error: You have hit your weekly limit. Resets at 5pm.',
+  )
+  expect(acpErrorText(error('Authentication required', 'no auth method id provided'))).toBe(
+    'Authentication required: no auth method id provided',
+  )
+  // OpenCode 1.18.32, live: the message already has the reason, and the data holds none.
+  expect(
+    acpErrorText(error('Internal error: Invalid API key given', { service: 'session', errorName: 'APIError' })),
+  ).toBe('Internal error: Invalid API key given')
+  expect(acpErrorText(error('Rate limited: slow down', { details: 'slow down' }))).toBe('Rate limited: slow down')
+})
+
+test('a reply the agent cut short or refused fails with why, and keeps what it said', async () => {
+  // The protocol's own stop reasons.
+  const f = await fixture()
+  try {
+    for (const [reason, words] of [
+      ['max_tokens', 'This reply was cut off because it reached the length limit. Ask Test agent to continue.'],
+      [
+        'max_turn_requests',
+        'Test agent stopped because it reached the limit of steps for one message. Ask it to continue.',
+      ],
+      ['refusal', 'Test agent declined to answer. Reword your message, then send it again.'],
+    ] as const) {
+      const events = await turn(f, `stop ${reason}`)
+      expect(events.at(-1)).toMatchObject({ type: 'turn_failed', payload: { message: words } })
+      expect(events.find((event) => event.type === 'content_delta')?.payload?.text).toBe('half an ans')
+    }
+    expect((await turn(f, 'stop end_turn')).at(-1)?.type).toBe('turn_completed')
   } finally {
     await f.cleanup()
   }

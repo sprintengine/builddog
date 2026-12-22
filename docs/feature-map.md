@@ -1830,7 +1830,8 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
-`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+`unauthorized`, an ACP agent's `auth_required`, or Cursor's own sentence for it sent as a reply, read in
+`src/main/providers/acp-failures.ts`). The button runs the agent's own sign-in
 with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
 `src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
 failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
