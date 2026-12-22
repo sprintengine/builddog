@@ -1578,13 +1578,6 @@ test("ACP launches each preset through the CLI's own switch, and Cursor offers n
   expect(acpLaunchArgv(grok, 'auto')).toEqual(['--permission-mode', 'auto', 'agent', '--no-leader', 'stdio'])
   expect(acpLaunchArgv(grok, 'bypass')).toEqual(['agent', '--always-approve', '--no-leader', 'stdio'])
   // Grok's own modes, each only at the preset it sits at.
-  expect(acpLaunchArgv(grok, 'auto', 'acceptEdits')).toEqual([
-    '--permission-mode',
-    'acceptEdits',
-    'agent',
-    '--no-leader',
-    'stdio',
-  ])
   expect(acpLaunchArgv(grok, 'manual', 'dontAsk')).toEqual([
     '--permission-mode',
     'dontAsk',
@@ -1592,8 +1585,8 @@ test("ACP launches each preset through the CLI's own switch, and Cursor offers n
     '--no-leader',
     'stdio',
   ])
-  expect(acpLaunchArgv(grok, 'bypass', 'acceptEdits')).toEqual(['agent', '--always-approve', '--no-leader', 'stdio'])
-  expect(createAcpConversationProvider(grok).capabilities?.permissionModes).toEqual(['acceptEdits', 'dontAsk'])
+  expect(acpLaunchArgv(grok, 'bypass', 'dontAsk')).toEqual(['agent', '--always-approve', '--no-leader', 'stdio'])
+  expect(createAcpConversationProvider(grok).capabilities?.permissionModes).toEqual(['dontAsk'])
   expect(createAcpConversationProvider(cursor).capabilities?.permissionModes).toEqual([])
   // `opencode acp` takes no permission flag; every preset travels in its environment.
   for (const preset of ['none', 'manual', 'auto', 'bypass'] as const)
@@ -1715,7 +1708,7 @@ test('ACP takes a preset change mid-turn and launches the next turn under it', a
     }
     expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'manual' })).toEqual({
       ok: true,
-      notice: 'Grok will use the new permissions from your next message.',
+      notice: 'Grok Build will use the new permissions from your next message.',
     })
     expect(f.provider.listLiveSessions?.()[0]).toMatchObject({ hasChildProcess: true })
     await f.provider.interrupt?.({ ...f.input })

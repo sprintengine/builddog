@@ -21,8 +21,8 @@ export type AcpToolCall = {
 
 /** A call as an agent's own reader hands it back: in the shared names, with what only that agent's words told. */
 export type AcpToolReading = AcpToolCall & {
-  /** The call is the agent's checklist, or starts a subagent, under a name that does not say so. */
-  role?: 'todo' | 'subagent'
+  /** The call is the agent's checklist, starts a subagent, or goes to an MCP server, where its kind does not say so. */
+  role?: 'todo' | 'subagent' | 'mcp'
   /** What a command ended with, where the agent says it. */
   exitCode?: number
 }

@@ -116,7 +116,7 @@ test('every mode a chat runs is one its CLI’s manifest names, at the level the
   const chatLevels: Record<string, Record<string, string>> = {
     'claude-code': { acceptEdits: 'auto', dontAsk: 'manual' },
     codex: { workspace: 'auto' },
-    grok: { acceptEdits: 'auto', dontAsk: 'manual' },
+    grok: { dontAsk: 'manual' },
   }
   for (const cli of ['claude-code', 'codex', 'cursor', 'grok', 'opencode']) {
     const declared = new Map(bundledPermissionModes(cli).map((mode) => [mode.id, mode.level]))

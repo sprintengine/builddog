@@ -24,6 +24,7 @@ import {
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { distinctNames } from './acp-questions'
+import { grokContextUsed, grokContextWindow, grokTurnUsage, readGrokToolCall } from './grok-messages'
 import {
   openOpencodeSideChannel,
   type AcpSideChannel,
@@ -35,6 +36,7 @@ import {
   acpErrorFailure,
   acpErrorText,
   acpRetryReason,
+  acpSignInRequired,
   acpUnfinishedReply,
   cursorReplyFailure,
   isMissingSessionError,
@@ -68,6 +70,7 @@ import type {
   McpServer,
   NewSessionRequest,
   PromptRequest,
+  PromptResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
   SessionNotification,
@@ -130,7 +133,8 @@ export type AcpProfile = {
   // The CLI's other modes, by the id its manifest keys them under, each at the
   // preset it sits at (conversationPermissionModes). Told the same way, and
   // run only at that preset.
-  ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset }>
+  // One marked `retired` is no longer offered, and says how a chat saved on it runs.
+  ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset; retired?: true }>
   unsupported?: Partial<Record<EnforcedPreset, string>>
   // Set when running an `unsupported` preset as anything else would be unsafe:
   // a chat asked for one fails with these words and is marked so that the
@@ -161,6 +165,20 @@ export type AcpProfile = {
   permissionCommands?: Record<string, EnforcedPreset>
   authHint: string
   authenticate?: string
+  // The sign-in method to name when the agent refuses a session for want of one,
+  // from those its handshake offers and what its environment holds. Only one
+  // that uses what is already on this machine, and opens nothing.
+  quietSignIn?: (offered: readonly string[], env: NodeJS.ProcessEnv) => string | undefined
+  // What this client says in the `_meta` of a chat's handshake.
+  handshakeMeta?: Record<string, unknown>
+  // Reads the tokens that the agent counts in `_meta` rather than in the
+  // protocol's own fields: what the conversation takes up now, how much its
+  // model holds, and what a turn spent.
+  metaUsage?: {
+    contextUsed: (updateMeta: unknown) => number | undefined
+    contextWindow: (handshakeModels: unknown, modelId: string | undefined) => number | undefined
+    turn: (resultMeta: unknown) => PromptResponse['usage'] | undefined
+  }
   images: boolean
   planMode: boolean
   // Set for an agent that asks its own questions as permission requests, and
@@ -170,7 +188,7 @@ export type AcpProfile = {
   asksQuestion?: (request: RequestPermissionRequest) => boolean
   // Requests that Auto leaves to the person though it would answer their like
   // itself: ones the agent's own rules held back on purpose.
-  asksPerson?: (call: AcpToolReading) => boolean
+  asksPerson?: (call: AcpToolReading, preset: ConversationPermissionPreset | undefined) => boolean
   // Environment every launch of the child adds, whatever the preset.
   env?: Record<string, string>
   // The agent takes HTTP MCP servers though its handshake does not say so.
@@ -292,7 +310,7 @@ export const ACP_PROFILES: AcpProfile[] = [
   },
   {
     id: 'grok-agent',
-    displayName: 'Grok',
+    displayName: 'Grok Build',
     cli: 'grok',
     // --no-leader keeps one agent process per conversation even when Grok's
     // config enables its shared leader, so the flags below govern this session
@@ -308,13 +326,31 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { argv: ['agent', '--always-approve', '--no-leader', 'stdio'] },
     },
     ownModes: {
-      acceptEdits: { level: 'auto', argv: ['--permission-mode', 'acceptEdits', 'agent', '--no-leader', 'stdio'] },
+      // Grok takes this mode only in a session of its background service, and
+      // ends a chat's process that is started in it. A chat saved on it runs as
+      // Manual does.
+      acceptEdits: {
+        level: 'auto',
+        retired: true,
+        argv: ['--permission-mode', 'default', 'agent', '--no-leader', 'stdio'],
+      },
       dontAsk: { level: 'manual', argv: ['--permission-mode', 'dontAsk', 'agent', '--no-leader', 'stdio'] },
     },
     // Grok's `/auto` hands its approvals to the classifier Auto already starts
     // it in, so only a stricter mode refuses it; `/always-approve` is bypass.
     permissionCommands: { '/always-approve': 'bypass', '/auto': 'auto' },
     errorKinds: { [-32003]: 'usage_limit' },
+    readTool: readGrokToolCall,
+    // Without this, what Grok's classifier refuses in Auto is refused without a
+    // word. With it, Grok asks. So whatever it still asks about in Auto is what
+    // the classifier held back, and is the person's to answer.
+    handshakeMeta: { clientType: 'extension' },
+    asksPerson: (_call, preset) => preset === 'auto',
+    // The key works though Grok does not always list its method. The third
+    // method, its website, opens a browser, so it is never named here.
+    quietSignIn: (offered, env) =>
+      env.XAI_API_KEY?.trim() ? 'xai.api_key' : offered.find((method) => method === 'cached_token'),
+    metaUsage: { contextUsed: grokContextUsed, contextWindow: grokContextWindow, turn: grokTurnUsage },
     authHint: copy.server.acpConversationProvider.runGrokLoginInA,
     images: false,
     planMode: false,
@@ -486,7 +522,7 @@ function permissionCommandRefusal(
 
 const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   permissionPresets: supportedPresets(profile),
-  permissionModes: Object.keys(profile.ownModes ?? {}),
+  permissionModes: Object.entries(profile.ownModes ?? {}).flatMap(([id, mode]) => (mode.retired ? [] : [id])),
   tools: true,
   approvals: true,
   questions: profile.asksQuestion !== undefined,
@@ -850,6 +886,31 @@ function timedAcpConnection(connection: AcpConnection, ms: number): AcpConnectio
   ) as AcpConnection
 }
 
+/**
+ * Opens a session, and once more after naming the agent's sign-in when it says
+ * that it has none, for an agent that holds a sign-in and waits to be told to
+ * use it (`AcpProfile.quietSignIn`). A sign-in that fails leaves the agent's
+ * own refusal, which offers the person theirs.
+ */
+async function withQuietSignIn<T>(
+  profile: AcpProfile,
+  connection: AcpConnection,
+  offered: readonly string[],
+  env: NodeJS.ProcessEnv,
+  open: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await open()
+  } catch (error) {
+    const methodId = acpSignInRequired(error) ? profile.quietSignIn?.(offered, env) : undefined
+    if (!methodId) throw error
+    await connection.authenticate({ methodId }).catch(() => {
+      throw error
+    })
+    return open()
+  }
+}
+
 // A call of the running turn as the agent sent it, with what was read off it (acpRememberedToolCall).
 type RememberedToolCall = AcpToolCall & { lane?: AcpSubagentLane; todo?: boolean }
 
@@ -900,6 +961,8 @@ type State = {
   // The title the agent last gave the session, so that the same one sent
   // again is not written to the chat again.
   reportedTitle?: string
+  // The context reading last said, for an agent that adds one to every update.
+  reportedContext?: string
   // The models the agent named in its handshake (Grok's `_meta.modelState`),
   // read when its session names none.
   handshakeModels?: unknown
@@ -1213,7 +1276,15 @@ async function probeAcpModelsWith(
       await answer(connection.authenticate({ methodId: profile.authenticate }))
     const deletes = Boolean(hello.agentCapabilities?.sessionCapabilities?.delete)
     if (profile.bareSessionNeedsDelete && !deletes) return null
-    const session = await answer(connection.newSession({ cwd, mcpServers: [] }))
+    const session = await answer(
+      withQuietSignIn(
+        profile,
+        connection,
+        (hello.authMethods ?? []).map((method) => method.id),
+        env,
+        () => connection.newSession({ cwd, mcpServers: [] }),
+      ),
+    )
     let models = acpAgentModels(session, hello._meta?.modelState)
     if (!models) {
       await Promise.race([
@@ -1541,8 +1612,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
       action: call.name ?? call.title ?? call.kind ?? 'Tool',
       input: acpApprovalInput(withRequestedAcpDiffs(call.rawInput, acpDiffs(call)), call.locations),
-      toolKind: acpToolKind(call.kind),
-      ...(profile.asksPerson?.(call) ? { suppressAlwaysAllowRule: true } : {}),
+      toolKind: call.role === 'mcp' ? 'mcp' : acpToolKind(call.kind),
+      ...(profile.asksPerson?.(call, state.input.permissionPreset) ? { suppressAlwaysAllowRule: true } : {}),
       toolUseId: params.toolCall.toolCallId,
       ...(originAgentId ? { originAgentId } : {}),
       cwd: state.input.workspaceRoot,
@@ -1743,6 +1814,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     readUpdate(state, value, state.turn)
     waitForQuiet(state)
   }
+  // The context reading that came with an update, said when it has changed.
+  const noteContext = (state: State, updateMeta: unknown) => {
+    const contextUsed = profile.metaUsage?.contextUsed(updateMeta)
+    if (contextUsed === undefined || !state.turn || state.loading) return
+    const model = state.appliedModelId === 'default' ? defaultModels.get(placeOf(state)) : state.appliedModelId
+    const contextWindow = profile.metaUsage?.contextWindow(state.handshakeModels, model)
+    const reading = JSON.stringify([contextUsed, contextWindow])
+    if (reading === state.reportedContext) return
+    state.reportedContext = reading
+    emit(state, 'usage_updated', { contextUsed, ...(contextWindow ? { contextWindow } : {}) })
+  }
   // What an update adds to the turn that is open.
   const readUpdate = (state: State, value: SessionUpdate, turn: MockAdapterTurnInput) => {
     if (value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') {
@@ -1788,7 +1870,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // as an approval's does, so the machine running the chat can tell a
       // read of the knowledge base (`classifyKnowledgeStep`).
       const readLocations = tool.kind === 'read' && Array.isArray(tool.locations) ? tool.locations : null
-      const kind = lane.subagentLane ? 'subagent' : todo ? 'todo' : acpToolKind(tool.kind)
+      const kind = lane.subagentLane ? 'subagent' : todo ? 'todo' : tool.role === 'mcp' ? 'mcp' : acpToolKind(tool.kind)
       // Said again whenever what it says has changed: an agent may start a call
       // under a placeholder and name it, or the file it is about, later.
       const renamed =
@@ -2063,7 +2145,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           state.child === child ? permission(state, params) : Promise.resolve({ outcome: { outcome: 'cancelled' } }),
         sessionUpdate: async (params) => {
           if (state.child !== child) return
-          if (params.sessionId === state.nativeId || state.loading) update(state, params.update)
+          if (params.sessionId !== state.nativeId && !state.loading) return
+          update(state, params.update)
+          noteContext(state, params._meta)
         },
       },
       sdk.ndJsonStream(Writable.toWeb(child.stdin), boundedInput),
@@ -2076,6 +2160,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
         clientCapabilities: ACP_CLIENT_CAPABILITIES,
+        ...(profile.handshakeMeta ? { _meta: profile.handshakeMeta } : {}),
       })
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
         throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
@@ -2127,7 +2212,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // and the turn that triggered a reload never receives a terminal event.
       state.loading = true
       try {
-        await openSession(starting)
+        await openSession(
+          starting,
+          (hello.authMethods ?? []).map((method) => method.id),
+        )
       } finally {
         state.loading = false
       }
@@ -2135,7 +2223,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
       state.connection = connection
     }
-    const openSession = async (connection: AcpConnection) => {
+    const openSession = async (connection: AcpConnection, authMethods: readonly string[]) => {
       const resumeId = state.nativeId ?? state.input.resumeSessionId
       state.replayHistory = Boolean(resumeId && !state.loadSupported) || state.seedPending
       // The app's gateway and the session's own servers, on a new session
@@ -2163,14 +2251,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const cwd = state.input.workspaceRoot!
       state.opened = { cwd, mcpServers }
       let began = false
+      const signedIn = <T>(open: () => Promise<T>) => withQuietSignIn(profile, connection, authMethods, env, open)
       const fresh = () => {
         began = true
-        return connection.newSession({ cwd, mcpServers })
+        return signedIn(() => connection.newSession({ cwd, mcpServers }))
       }
       let session: Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession']>>
       if (resumeId && state.loadSupported) {
         try {
-          session = await connection.loadSession({ sessionId: resumeId, cwd, mcpServers })
+          session = await signedIn(() => connection.loadSession({ sessionId: resumeId, cwd, mcpServers }))
         } catch (error) {
           // The agent answered that it cannot load this session (it was
           // deleted, or the cursor came from another machine). Asking again
@@ -2434,6 +2523,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           }
           state.prompted = { turnId: input.turnId, mode: input.mode }
           const result = await state.connection!.prompt({ sessionId: state.nativeId!, prompt })
+          const spent = result.usage ?? profile.metaUsage?.turn(result._meta)
           // The agent has the conversation now. Until it answered the prompt
           // (a refused image, an agent that died on it) the conversation is
           // owed still, to the next message and after a restart too, as Codex
@@ -2444,10 +2534,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             state.knowledgeOwed = false
           }
           if (seeding) emit(state, 'session_updated', { historySeeded: true })
-          if (result.usage)
+          if (spent)
             emit(state, 'usage_updated', {
-              inputTokens: result.usage.inputTokens,
-              outputTokens: result.usage.outputTokens,
+              inputTokens: spent.inputTokens,
+              outputTokens: spent.outputTokens,
             })
           const stopped = state.cancelled || result.stopReason === 'cancelled'
           const failed = stopped ? undefined : profile.replyFailure?.(state.assistantText)
@@ -2460,12 +2550,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           }
           if (!stopped) state.history.push({ user: input.message, assistant: state.assistantText })
           // What the turn spent, as the agent's own protocol counts it.
-          const usage = result.usage
+          const usage = spent
             ? turnUsageOf({
-                inputTokens: result.usage.inputTokens,
-                outputTokens: result.usage.outputTokens,
-                cacheReadTokens: result.usage.cachedReadTokens ?? undefined,
-                cacheWriteTokens: result.usage.cachedWriteTokens ?? undefined,
+                inputTokens: spent.inputTokens,
+                outputTokens: spent.outputTokens,
+                cacheReadTokens: spent.cachedReadTokens ?? undefined,
+                cacheWriteTokens: spent.cachedWriteTokens ?? undefined,
               })
             : null
           // A reply cut short, or refused, is said to be: what came of it stays.

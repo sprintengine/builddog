@@ -75,8 +75,8 @@ A choice is stored as its level and, for a mode that is not the level's own
 CLI in the launch settings, and on the agent record. A peer or a window that
 knows only levels reads the level and runs its own mode, so nothing written
 before keeps meaning anything else. A chat runs a CLI's other modes where its
-runtime maps them (Claude Code's and Grok's Accept edits and Don't ask, Codex's
-Default); a chat on a paired machine is told levels, so its menu lists each
+runtime maps them (Claude Code's Accept edits and Don't ask, Grok's Don't ask,
+Codex's Default); a chat on a paired machine is told levels, so its menu lists each
 level's own mode.
 
 Plan mode is a separate toggle, not a mode. Questions and plans are answers, not
@@ -399,9 +399,15 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
-own), Grok's as `--permission-mode acceptEdits` and `dontAsk`, and Codex's
+own), Grok's Don't ask as `--permission-mode dontAsk`, and Codex's
 Default as `on-request` in the `workspaceWrite` sandbox with the person, not the
-reviewer, answering what leaves it.
+reviewer, answering what leaves it. Grok's Accept edits is for its terminal
+alone: a chat's process ends when it is started in it, so a chat does not offer
+it, and one saved on it runs as Manual.
+
+A Grok chat says in its handshake that it is a client that can ask
+(`clientType: extension`). Grok then asks about what its Auto will not run,
+where it would otherwise refuse it without a word, and only the person answers.
 
 `kimi acp` takes no permission flag, so a Kimi Code chat is told its level as
 one of Kimi's own ACP session modes. Read off Kimi Code 0.42.0's permission

@@ -61,7 +61,8 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
 const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>> = {
   'claude-code': ['acceptEdits', 'dontAsk'],
   codex: ['workspace'],
-  grok: ['acceptEdits', 'dontAsk'],
+  // Not its Accept edits, which ends a chat's process as it starts.
+  grok: ['dontAsk'],
 }
 
 // The CLI's own sign-in, for a chat whose CLI holds its own login rather than
@@ -71,6 +72,7 @@ const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>>
 const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readonly string[] }>> = {
   'claude-code': { name: 'Claude Code', args: ['auth', 'login'] },
   'kimi-code': { name: 'Kimi Code', args: ['login'] },
+  grok: { name: 'Grok Build', args: ['login'] },
   // `agy acp --login` prints a link, takes the code the browser shows, and exits.
   antigravity: { name: 'Antigravity', args: ['acp', '--login'] },
 }
