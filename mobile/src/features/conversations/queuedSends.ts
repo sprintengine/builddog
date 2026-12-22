@@ -184,6 +184,15 @@ export function desktopSendsMore(messages: readonly ConversationQueuedMessage[])
 }
 
 /**
+ * Whether the composer offers Resume for the messages that a Stop holds back.
+ * Work in the background does not keep it away: the messages do not wait for
+ * that, and its own pill stops it.
+ */
+export function resumeOffered(messages: readonly ConversationQueuedMessage[], turnBusy: boolean): boolean {
+  return !turnBusy && messages.some((message) => message.onHold);
+}
+
+/**
  * Where a held message goes when it is moved one place, as `moveQueued` names
  * it: before another message, or last with none named. Null at that end.
  */

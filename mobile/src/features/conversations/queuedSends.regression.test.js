@@ -13,9 +13,11 @@ const {
   queuedCarryLine,
   queuedLine,
   queuedSendStale,
+  resumeOffered,
   stillHanding,
   turnEndedSince,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/queuedSends.js");
+const { projectPhoneConversation } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
 const { createQueuedSendCourier } = require("../../../.mobile-test-build/mobile/src/features/conversations/queuedSendCourier.js");
 
 const base = { declared: true, attachments: false, turnBusy: true, desktopWaiting: false, uploads: 0, phoneQueued: 0 };
@@ -50,6 +52,22 @@ test("a held message moves one place up or down, and no further than the ends", 
   assert.equal(desktopSendsMore([{ ...held[0], failure: "The chat is stopped." }]), false, "one it could not send holds nothing up");
   assert.equal(desktopSendsMore([{ ...held[0], onHold: true }]), false, "nor does one that a Stop held back: a new message goes first");
   assert.equal(queuedBubbles({ desktop: [{ ...held[0], onHold: true }], handing: [], phone: [] })[0].onHold, true, "so it can be sent with no turn running");
+});
+
+test("Resume is offered for a held queue while an agent still works in the background", () => {
+  const event = (seq, type, payload) => ({ id: `e${seq}`, seq, sessionId: "s", workspaceId: "w", agentId: "a", createdAt: seq, type, payload });
+  const events = [
+    event(1, "user_message", { text: "go", turnId: "t" }),
+    event(2, "turn_started", { turnId: "t" }),
+    event(3, "tool_started", { turnId: "t", toolUseId: "k", name: "Agent", subagentLane: true, input: { description: "Search" } }),
+    event(4, "subagent_status", { toolUseId: "k", status: "running", background: true }),
+  ];
+  const held = [{ id: "q", text: "next", createdAt: 1, onHold: true }];
+  assert.equal(resumeOffered(held, projectPhoneConversation(events).turnBusy), false, "the turn still runs");
+  const stopped = projectPhoneConversation([...events, event(5, "turn_failed", { turnId: "t", reason: "interrupted" })]);
+  assert.equal(stopped.busy, true, "the agent still works");
+  assert.equal(resumeOffered(held, stopped.turnBusy), true);
+  assert.equal(resumeOffered([{ ...held[0], onHold: undefined }], stopped.turnBusy), false);
 });
 
 test("what is still handing over drops what the list names and keeps its identity when nothing moved", () => {

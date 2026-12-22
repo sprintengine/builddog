@@ -196,7 +196,7 @@ import { useChatVisits } from "./useChatVisits";
 import { messageCopyText, replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
-import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, type QueuedBubble } from "./queuedSends";
+import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
@@ -1545,7 +1545,7 @@ export function ConversationScreen({
     () => queuedBubbles({ desktop: chat.desktopHeld, handing: chat.handing, phone: chat.queued }),
     [chat.desktopHeld, chat.handing, chat.queued],
   );
-  const queueOnHold = chat.desktopHeld.some((message) => message.onHold);
+  const canResume = resumeOffered(chat.desktopHeld, chat.turnBusy);
   const queuedShown = bubbles.length > 0 && canOperate && !pending;
   // The pills show wherever the chat can be read; the composer, with the MCP
   // and Skills buttons beside its "+", only while `composerShown`.
@@ -2309,7 +2309,7 @@ export function ConversationScreen({
                 // took its place, and emptying the box to find it lost them.
                 // What a Stop held back goes on, where the send would stand idle.
                 resume={
-                  queueOnHold && !chat.busy && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                  canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
                     ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
                     : null
                 }
