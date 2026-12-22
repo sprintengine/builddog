@@ -8,7 +8,7 @@ import { test, vi } from 'vitest'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import { createMockConversationProvider } from '../../main/providers/mock-conversation-provider'
 import type { ConversationProviderAdapter } from '../../main/providers/conversation-provider-adapter'
-import type { ConversationPermissionPreset } from '../../shared/conversation-runtime'
+import type { ConversationCliRuntimeOverrides, ConversationPermissionPreset } from '../../shared/conversation-runtime'
 import {
   createConversationGatewayHost,
   readBoundedConversationUpload,
@@ -31,6 +31,7 @@ async function fixture(
     chatTitle?: string | null
     modelCatalog?: (providerId: string) => Promise<ConversationModelCatalog | null>
     heldMessages?: ConversationHeldMessages
+    cliRuntimes?: ConversationCliRuntimeOverrides
   } = {},
 ) {
   const workspaceRoot = options.workspaceRoot ?? (await mkdtemp(join(tmpdir(), 'conversation-gateway-')))
@@ -64,6 +65,7 @@ async function fixture(
         if (asked.workspaceId === key.workspaceId && asked.agentId === key.agentId) written.push(patch)
       },
       ...(options.heldMessages ? { heldMessages: options.heldMessages } : {}),
+      ...(options.cliRuntimes ? { cliRuntimes: () => options.cliRuntimes } : {}),
     },
   )
   const start = (permissionPreset: Preset = options.preset ?? 'bypass') =>
@@ -115,6 +117,22 @@ test('gateway lists closed history and resumes concurrent sends once, under the 
     assert.equal(live.capabilities?.images, true)
     assert.equal(f.host.resolveKey('missing', 'agent'), null)
     assert.deepEqual(f.host.resolveKey('workspace', 'agent'), f.key)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a chat at rest resumes with the CLI command set for this machine', async () => {
+  const cliRuntimes = { 'claude-code': { command: '/home/dev/bin/claude' } }
+  const f = await fixture({ cliRuntimes })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
+    await f.host.command(f.key, 'window', 'one', { kind: 'send', message: '/tools' })
+    assert.deepEqual(start.mock.calls[0][0].cliRuntimes, cliRuntimes)
   } finally {
     await f.cleanup()
   }
