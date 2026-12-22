@@ -418,6 +418,7 @@ export function ConversationScreen({
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
+  const { agentSurface: ground } = useTheme().colors;
   // The chat's title as last drawn, for a subagent opened from it to name.
   const chatTitleRef = useRef("");
   // The seconds that count ("Working · 42s") tick in their own text through
@@ -1957,6 +1958,27 @@ export function ConversationScreen({
             ]}
           />
         ) : null}
+        {/* Words that scroll under the title, the pills and the composer fade
+            into the ground, so nothing collides with them or is cut off hard. */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.edgeFade,
+            styles.edgeFadeTop,
+            { experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.edgeFade,
+            {
+              bottom: 0,
+              height: floatHeight + space.xl,
+              experimental_backgroundImage: `linear-gradient(${withAlpha(ground, 0)}, ${withAlpha(ground, 0.92)} 60%, ${ground})`,
+            },
+          ]}
+        />
         {/* The foot that floats over the end of the conversation, as on the
             desktop: the messages that wait to go, then what the chat has going
             on, one pill each (in a read-only chat and beside a pending request
@@ -2079,29 +2101,6 @@ export function ConversationScreen({
           </>
         ) : pending ? (
           <>
-            {chat.pending.length > 1 ? (
-              <View style={styles.actions}>
-                <PrimaryButton
-                  variant="ghost"
-                  label={appCopy.phone.conversations.conversationScreen.previousRequest}
-                  disabled={requestIndex === 0}
-                  onPress={() =>
-                    setRequestId(chat.pending[Math.max(0, requestIndex - 1)].id)
-                  }
-                />
-                <Text style={styles.meta}>
-                  {requestIndex + 1} / {chat.pending.length}
-                </Text>
-                <PrimaryButton
-                  variant="ghost"
-                  label={appCopy.phone.conversations.conversationScreen.nextRequest}
-                  disabled={requestIndex >= chat.pending.length - 1}
-                  onPress={() =>
-                    setRequestId(chat.pending[requestIndex + 1].id)
-                  }
-                />
-              </View>
-            ) : null}
             {chat.pending.map((item) => (
               <View
                 key={item.id}
@@ -2114,6 +2113,15 @@ export function ConversationScreen({
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
+                  pager={
+                    chat.pending.length > 1
+                      ? {
+                          index: requestIndex,
+                          count: chat.pending.length,
+                          onGo: (index) => setRequestId(chat.pending[index].id),
+                        }
+                      : undefined
+                  }
                   plans={chat.offers.plans}
                   onBypass={
                     preset && preset !== "bypass" && !changing && presetChoices.some((choice) => choice.id === "bypass")
@@ -3033,6 +3041,41 @@ function PlanCard({
   );
 }
 
+type RequestPager = { index: number; count: number; onGo: (index: number) => void };
+
+/** A request card's head: what is asked for, and the steps between several requests. */
+function RequestHead({ title, pager }: { title: string; pager?: RequestPager }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.requestHead}>
+      <Text accessibilityRole="header" style={styles.requestTitle}>
+        {title}
+      </Text>
+      {pager ? (
+        <>
+          <CircleButton
+            disabled={pager.index === 0}
+            icon={<ChevronIcon direction="left" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.previousRequest}
+            onPress={() => pager.onGo(pager.index - 1)}
+            size={32}
+          />
+          <Text style={styles.requestCount}>
+            {pager.index + 1} / {pager.count}
+          </Text>
+          <CircleButton
+            disabled={pager.index >= pager.count - 1}
+            icon={<ChevronIcon direction="right" size={iconSize.sm} tone="textPrimary" />}
+            label={appCopy.phone.conversations.conversationScreen.nextRequest}
+            onPress={() => pager.onGo(pager.index + 1)}
+            size={32}
+          />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 function PendingCard({
   pending,
   command,
@@ -3042,6 +3085,7 @@ function PendingCard({
   plans,
   onOpenPlan,
   onBypass,
+  pager,
 }: {
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
@@ -3054,6 +3098,8 @@ function PendingCard({
   onOpenPlan?: () => void;
   /** Allows this request and switches the chat to bypass; absent where that is not on offer. */
   onBypass?: () => void;
+  /** Where this request stands among several that wait, and the way to the others. */
+  pager?: RequestPager;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -3090,9 +3136,9 @@ function PendingCard({
   // A plan is read on its own page; the dock only asks for the decision.
   if (p.requestKind === "plan")
     return (
-      <View style={styles.planDock}>
-        <Text accessibilityRole="header" style={styles.planDockTitle}>{appCopy.phone.conversations.conversationScreen.reviewThePlan}</Text>
-        <Text style={styles.noticeText}>
+      <View style={styles.requestCard}>
+        <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
+        <Text style={styles.requestText}>
           {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
         </Text>
         {p.originAgentId ? (
@@ -3105,26 +3151,37 @@ function PendingCard({
             </ScrollView>
           </View>
         )}
-        <View style={styles.actions}>
-          <View style={styles.grow}>
-            <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+        <View style={styles.requestAnswers}>
+          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+          <View style={styles.requestPair}>
+            {onOpenPlan ? (
+              <View style={styles.grow}>
+                <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
+              </View>
+            ) : null}
+            <View style={styles.grow}>
+              <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="danger" disabled={!enabled} onPress={() => answerPlan(false)} />
+            </View>
           </View>
-          {onOpenPlan ? (
-            <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
-          ) : null}
-          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="secondary" disabled={!enabled} onPress={() => answerPlan(false)} />
         </View>
       </View>
     );
   return (
-    <ScrollView ref={scroll} style={styles.pending} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={styles.text}>
-        {p.requestKind === "question" ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded : appCopy.phone.conversations.conversationScreen.permissionNeeded}
-      </Text>
+    <View style={styles.requestCard}>
+      <RequestHead
+        pager={pager}
+        title={
+          p.requestKind === "question"
+            ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded
+            : appCopy.phone.conversations.conversationScreen.permissionNeeded
+        }
+      />
+      {/* What is asked scrolls; the answers under it are always in sight. */}
+      <ScrollView ref={scroll} style={styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}
       {p.requestKind === "question" ? null : (
-        <Text style={styles.meta}>
+        <Text style={styles.requestText}>
           {stringValue(p.summary) || stringValue(p.action)}
         </Text>
       )}
@@ -3217,7 +3274,11 @@ function PendingCard({
               </View>
             );
           })}
-          <View style={styles.actions}>
+        </>
+      ) : null}
+      </ScrollView>
+      {p.requestKind === "question" ? (
+          <View style={styles.requestPair}>
             {step.back ? (
               <PrimaryButton
                 label={appCopy.phone.conversations.conversationScreen.back}
@@ -3242,9 +3303,8 @@ function PendingCard({
               />
             </View>
           </View>
-        </>
       ) : (
-        <View style={styles.actions}>
+        <View style={styles.requestAnswers}>
           <PrimaryButton
             label={appCopy.phone.conversations.conversationScreen.allowOnce}
             disabled={!enabled}
@@ -3284,7 +3344,7 @@ function PendingCard({
           {error}
         </Text>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 const createStyles = (theme: Theme) => {
@@ -3343,6 +3403,9 @@ const createStyles = (theme: Theme) => {
     // A subagent's link to its parent stands under its title, so its first row starts lower.
     underParentLink: { paddingTop: 40 + space.xs + space.lg + space.xl },
     landing: { opacity: 0 },
+    edgeFade: { position: "absolute", left: 0, right: 0 },
+    // Down to just under the title's pill.
+    edgeFadeTop: { top: 0, height: 40 + space.xs + space.xl },
     skeletonOver: { ...StyleSheet.absoluteFillObject },
     // The transcript's own spacing: each bubble and each reply as far apart
     // as its rows are.
@@ -3515,18 +3578,30 @@ const createStyles = (theme: Theme) => {
       gap: space.sm,
     },
     grow: { flex: 1 },
-    pending: { maxHeight: 340 },
     cardError: { ...typography.meta, color: colors.toneError, paddingTop: space.sm },
-    planDock: {
-      gap: space.md,
-      padding: space.lg,
+    // A request is what a chat waits on, so it is the brightest and highest
+    // thing on the screen, with its answers stacked at the card's full width.
+    requestCard: {
+      gap: space.lg,
+      padding: space.xl,
       ...raisedCard(theme),
+      borderRadius: radius.composer,
+      boxShadow: depth.float,
     },
-    planDockTitle: {
-      ...typography.body,
-      fontWeight: fontWeight.emphasis,
-      color: colors.toneWarn,
+    requestHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
+    requestTitle: {
+      flex: 1,
+      ...typography.heading,
+      fontSize: 17,
+      lineHeight: 22,
+      color: colors.textPrimary,
     },
+    requestCount: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
+    requestText: { ...typography.body, color: colors.textDefault },
+    requestBody: { flexGrow: 0, maxHeight: 220 },
+    requestBodyContent: { gap: space.md },
+    requestAnswers: { gap: space.sm },
+    requestPair: { flexDirection: "row", gap: space.sm },
     planInline: { maxHeight: 240 },
     hidden: { display: "none" },
     option: {
