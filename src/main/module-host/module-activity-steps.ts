@@ -146,9 +146,13 @@ function textOf(...parts: readonly string[]): Text | null {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, MAX_LINE_CHARS)
 
-/** The person's message; null for one that Studio sent by itself. */
+/**
+ * The person's message; null for one that Studio sent by itself. What the
+ * person wrote to a sub-agent is sent by Studio too, which asks the chat to
+ * pass it on, but the words in `subagentMessage` are the person's.
+ */
 function messageOf(entry: UserEntry, turnId: string | null): ActivityMessage | null {
-  if (entry.origin) return null
+  if (entry.origin && !entry.subagentMessage) return null
   const text = textOf(quotesToPlainText(entry.subagentMessage?.text ?? entry.text))
   const images = entry.storedAttachments?.length ?? 0
   return {

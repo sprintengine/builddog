@@ -238,6 +238,28 @@ test('the person’s messages keep their place, and what Studio sent is not thei
   assert.ok(turns[2]!.error)
 })
 
+test('what the person wrote to a sub-agent is their message, in its lane and in the turn that passed it on', () => {
+  const { messages, turns } = read([
+    asked('Go'),
+    started('lane', 'Agent', { description: 'Map the code' }, { subagentLane: true }),
+    ['turn_completed', { turnId: 't1', steered: true }],
+    asked('Pass this on to agent 7: Skip the tests', 't2', {
+      origin: { kind: 'studio', reason: 'agent-message' },
+      subagentMessage: { toolUseId: 'lane', text: 'Skip the tests' },
+    }),
+    ['turn_started', { turnId: 't2' }],
+    asked('Agent finished', 't3', { origin: { kind: 'studio', reason: 'agent-notice' } }),
+  ])
+  assert.deepEqual(
+    messages.map(({ id, text, laneId, turnId }) => ({ id, text, laneId, turnId })),
+    [
+      { id: 'e1', text: 'Go', laneId: null, turnId: 't1' },
+      { id: 'e4', text: 'Skip the tests', laneId: 'lane', turnId: 't2' },
+    ],
+  )
+  assert.ok(turns.some((turn) => turn.id === 't2'))
+})
+
 test('a long text is cut and says so', () => {
   const { turns } = read([asked('Go'), said('x'.repeat(MAX_STEP_TEXT_CHARS + 1)), done])
   assert.equal(turns[0]!.reply!.length, MAX_STEP_TEXT_CHARS)
