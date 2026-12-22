@@ -9855,7 +9855,7 @@ export const en = {
         branchWorktree: (branch: unknown, worktree: unknown) => `Branch ${branch} · worktree ${worktree}`,
         branch: (branch: unknown) => `Branch ${branch}`,
         branchInWorktree: (branch: unknown, worktree: unknown) => `Branch ${branch}, in worktree ${worktree}`,
-        backToProjects: 'Back to projects',
+        goBack: 'Go back',
         startWithoutAWorktree: 'Start without a worktree',
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',

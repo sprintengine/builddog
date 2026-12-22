@@ -40,6 +40,7 @@ const {
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
+  latestProjectPick,
   pickableProjects,
   projectNewChatStart,
   resolveChatLink,
@@ -575,6 +576,14 @@ test("an old link opens the one desktop that lists its workspace, offers several
   // The same workspace on two paired desktops: the person picks, in the list's order.
   const twin = row({ workspaceId: "ws-docs", agentId: "agent-c" }, { deviceId: "dev-b" });
   assert.deepEqual(resolveChatLink(link(null, "ws-docs"), [mine, other, twin]), { kind: "several", rows: [mine, twin] });
+});
+
+test("the + opens on the project chosen last, on a desktop that may start a chat", () => {
+  const picks = { studio: { "/a": 10, "/b": 30 }, laptop: { "/c": 40 } };
+  assert.deepEqual(latestProjectPick(picks, ["studio", "laptop"]), { deviceId: "laptop", projectKey: "/c" });
+  assert.deepEqual(latestProjectPick(picks, ["studio"]), { deviceId: "studio", projectKey: "/b" });
+  assert.equal(latestProjectPick(picks, ["other"]), null);
+  assert.equal(latestProjectPick({}, ["studio"]), null);
 });
 
 test("a chat link's agent picks its chat in the workspace, else the chat last written in", () => {

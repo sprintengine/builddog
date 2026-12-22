@@ -468,6 +468,23 @@ export function recordProjectPick(picks: ProjectPicks, deviceId: string, project
   return { ...picks, [deviceId]: Object.fromEntries(entries) };
 }
 
+/**
+ * The project this phone chose last, on any of `deviceIds`: the one that the
+ * chat list's + opens New on. Null when it has chosen none there. Pure.
+ */
+export function latestProjectPick(
+  picks: ProjectPicks,
+  deviceIds: readonly string[],
+): { deviceId: string; projectKey: string } | null {
+  let latest: { deviceId: string; projectKey: string; at: number } | null = null;
+  for (const deviceId of deviceIds) {
+    for (const [projectKey, at] of Object.entries(picks[deviceId] ?? {})) {
+      if (!latest || at > latest.at) latest = { deviceId, projectKey, at };
+    }
+  }
+  return latest && { deviceId: latest.deviceId, projectKey: latest.projectKey };
+}
+
 /** Stored picks, fail-soft: anything that is not a device's map of folder to time is dropped. */
 export function normalizeProjectPicks(value: unknown): ProjectPicks {
   const picks: ProjectPicks = {};

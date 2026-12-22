@@ -158,7 +158,9 @@ export function NewChatScreen({
   projectName,
   initialSheet,
   initialScheduled = false,
+  choice,
   onCancel,
+  onChooseProject,
   onStarted,
   onStarting,
   onStartRefused,
@@ -170,6 +172,10 @@ export function NewChatScreen({
   start: NewChatStart;
   /** What the strip calls where it starts: the project's name, the folder's, or "No project". */
   projectName: string;
+  /** Changes when a place is chosen: New then moves to `start`, even back to the place it opened on. */
+  choice: object;
+  /** The project pill: choose another place. No project is not offered while New is scheduling. */
+  onChooseProject: (scheduled: boolean) => void;
   /** Opens with the model sheet up, for a link that asks for it. */
   initialSheet?: "model";
   onCancel: () => void;
@@ -853,6 +859,18 @@ export function NewChatScreen({
   // of its worktrees.
   const cutting = worktreeOffered && worktreeOn && !inContainer;
   const fromBranch = cutting ? (place.checkout?.mainBranch ?? null) : null;
+  // A place chosen from the project pill, with the words kept.
+  const chosen = useRef(choice);
+  useEffect(() => {
+    if (chosen.current === choice) return;
+    chosen.current = choice;
+    setTarget({ deviceId, desktopName, start: initialStart, projectName });
+    if (deviceId !== target.deviceId) movedMachine();
+    else if (state.status === "error") setState({ status: "editing" });
+    // Only a choice moves New; what it holds then is read as it stands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choice]);
+  const pickProject = () => onChooseProject(scheduled !== null);
   const toggleWorktree = () => {
     const next = !worktreeOn;
     setWorktreeOn(next);
@@ -920,13 +938,22 @@ export function NewChatScreen({
       overflowLabel: appCopy.phone.conversations.newChatScreen.project(target.projectName),
       overflowIcon:
         startIn.kind === "none" ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={projectInk} size={iconSize.sm} />,
+      onOverflowPress: pickProject,
       render: () => (
-        <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)} style={styles.stripItem}>
+        <Pressable
+          accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)}
+          accessibilityRole="button"
+          disabled={state.status === "pending"}
+          hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
+          onPress={pickProject}
+          style={({ pressed }) => [styles.stripItem, pressed ? styles.controlPressed : null]}
+        >
           {startIn.kind === "none" ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
           <Text numberOfLines={1} style={styles.stripText}>
             {target.projectName}
           </Text>
-        </View>
+          <ChevronIcon direction="down" size={iconSize.xs - 2} tone="textSubtle" />
+        </Pressable>
       ),
     },
     ...(worktreeOffered && !inContainer
@@ -1182,7 +1209,7 @@ export function NewChatScreen({
       <View style={[styles.back, { top: insets.top + space.xs }]}>
         <CircleButton
           icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
-          label={appCopy.phone.conversations.newChatScreen.backToProjects}
+          label={appCopy.phone.conversations.newChatScreen.goBack}
           onPress={onCancel}
           variant="floating"
         />
