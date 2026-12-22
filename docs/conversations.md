@@ -491,6 +491,8 @@ seconds is left alone.
 A chat asks Claude Code for the words of its thinking, which current models
 otherwise leave out. Whether Claude thinks, and how hard, stays with the
 person's settings and the chat's effort.
+A Claude Code older than 2.1.94 is not asked, because it exits on the flag, and
+neither is one whose version is not known yet.
 
 Because the project's settings are off, the app's MCP gateway is handed to each
 Claude chat directly rather than read from the workspace's `.mcp.json`. A

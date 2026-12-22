@@ -40,6 +40,8 @@ import { randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { CliAvailability } from '../../shared/electron-api'
+import { compareSemver } from '../../shared/semver'
 import { readProjectInstructions } from './claude-project-instructions'
 import { keptSchedules, readClaudeSchedules, type ClaudeSchedule } from './claude-schedules'
 import {
@@ -191,6 +193,8 @@ export const CLAUDE_AGENT_SESSION_ENV_KEY = 'BUILDDOG_CONVERSATION_SESSION_ID'
 
 type SdkQueryFunction = typeof import('@anthropic-ai/claude-agent-sdk').query
 
+type InstalledClaude = Pick<CliAvailability, 'resolvedPath' | 'version'>
+
 export type ClaudeAgentProviderOptions = {
   // What installed extensions hand the chat: their MCP servers beside the
   // session's own, and their skills as plugin folders. Read at each start.
@@ -198,6 +202,9 @@ export type ClaudeAgentProviderOptions = {
   // Injectable seams for tests; defaults wire the real SDK + CLI detection.
   loadQuery?: () => Promise<SdkQueryFunction>
   resolveExecutable?: (cliRuntimes?: ConversationCliRuntimeOverrides) => Promise<string>
+  // What detection already knows of the installed Claude Code, never waited
+  // for. With an executable of the caller's own, nothing is known of it.
+  installedCli?: (cliRuntimes?: ConversationCliRuntimeOverrides) => Promise<InstalledClaude | null>
   buildEnv?: (input: {
     workspaceId: string
     agentId: string
@@ -624,6 +631,7 @@ class PushStream<T> implements AsyncIterable<T> {
 export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = {}): ClaudeAgentProviderAdapter {
   const loadQuery = options.loadQuery ?? defaultLoadQuery
   const resolveExecutable = options.resolveExecutable ?? defaultResolveExecutable
+  const installedCli = options.installedCli ?? (options.resolveExecutable ? async () => null : knownInstalledClaude)
   const buildEnv = options.buildEnv ?? defaultBuildEnv
   const now = options.now ?? Date.now
   const tempDir = options.tempDir ?? tmpdir()
@@ -1365,6 +1373,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     ]
       .filter(Boolean)
       .join('\n\n')
+    const installed = await installedCli(state.cliRuntimes).catch(() => null)
     await swept
     assertSpawnWanted(state, generation)
     const skillPlugin = state.skillIds?.length
@@ -1455,8 +1464,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // Current models answer with thinking blocks that hold no text unless
       // the summary is asked for. Asked with the flag alone: the SDK's
       // `thinking` option carries the same flag but also turns thinking on,
-      // over a person who turned it off in their settings.
-      extraArgs: { 'thinking-display': 'summarized' },
+      // over a person who turned it off in their settings. A Claude Code that
+      // does not know the flag exits on it, so it has to be known to be new
+      // enough, and to be the one that this chat runs.
+      ...(installed?.resolvedPath === executablePath && takesThinkingDisplay(installed.version)
+        ? { extraArgs: { 'thinking-display': 'summarized' } }
+        : {}),
       // A one-line "what it is doing now" for each running agent, forked from
       // the agent's own context about every 30s; shown on its lane and card.
       agentProgressSummaries: true,
@@ -2193,6 +2206,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         clearing: false,
       }
       sessions.set(input.sessionId, state)
+      // Asked for now where nothing has yet, so that the first message's child
+      // finds the answer.
+      void installedCli(input.cliRuntimes).catch(() => undefined)
       return [
         eventFor(state, 'session_started', {
           providerSessionId: state.providerSessionId,
@@ -3413,6 +3429,27 @@ async function defaultLoadQuery(): Promise<SdkQueryFunction> {
 
 // The `claude` a chat runs, which the command probe runs too.
 export { defaultResolveExecutable as resolveClaudeExecutable }
+
+/** The first published version that takes `--thinking-display`; 2.1.92, the one before it, exits on it. */
+const THINKING_DISPLAY_SINCE = '2.1.94'
+
+function takesThinkingDisplay(version: string | null): boolean {
+  return (compareSemver(version, THINKING_DISPLAY_SINCE) ?? -1) >= 0
+}
+
+// Detection's last answer for the Claude Code that a chat with these runtimes
+// starts, on the machine this process runs on, which is the chat's. When it has
+// none yet, it is asked for beside the start and not waited for.
+async function knownInstalledClaude(cliRuntimes?: ConversationCliRuntimeOverrides): Promise<InstalledClaude | null> {
+  const [{ detectAgentCliAvailability, knownCliAvailability }, { listPluginRegistryEntries }] = await Promise.all([
+    import('../cli-availability'),
+    import('../plugin-registry-instance'),
+  ])
+  const onlyClaude = { listEntries: () => listPluginRegistryEntries().filter((entry) => entry.id === 'claude-code') }
+  const known = knownCliAvailability({ cliRuntimes }, onlyClaude)['claude-code']
+  if (!known) void detectAgentCliAvailability({ cliRuntimes }, onlyClaude).catch(() => undefined)
+  return known ?? null
+}
 
 async function defaultResolveExecutable(cliRuntimes?: ConversationCliRuntimeOverrides): Promise<string> {
   const { resolveCliExecutable } = await import('../cli-runtime-install')
