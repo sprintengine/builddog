@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bark: say it, and Bark types it</title>
+<meta name="description" content="Bark is free, open-source dictation for Mac, Windows and Linux. Hold a key and talk, and your words land in the app you're using." />
+<meta name="theme-color" content="#f9f1df" />
+<link rel="icon" href="brand/bark-color.svg" type="image/svg+xml" />
+<link rel="preload" href="fonts/inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="app-clone-tokens.css" />
+<link rel="stylesheet" href="base.css" />
+<link rel="stylesheet" href="site.css" />
+<link rel="stylesheet" href="bark-window.css" />
+<link rel="stylesheet" href="bark.css" />
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header class="nav"><a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog"></a><nav><a href="how">How it works</a><a href="bark" aria-current="page">Bark</a><a class="wide" href="https://github.com/sprintengine/builddog#readme">Docs</a><a class="wide" href="https://github.com/sprintengine/builddog">GitHub</a></nav></header>
+<main>
+  <section class="card scene" id="scene">
+    <canvas aria-hidden="true"></canvas>
+    <div class="hero">
+      <h1>Say it. <em>Bark types it.</em></h1>
+      <p>Hold a key and talk. Your words land in whatever app you’re using, and it all happens on your own computer.</p>
+      <div class="actions"><a class="btn" href="https://github.com/sprintengine/bark/releases/latest"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download Bark</span></a><a class="link" href="https://github.com/sprintengine/bark">Read the source</a></div>
+    </div>
+    <div class="heard" aria-hidden="true"><b>Running ten minutes late, start without me.</b></div>
+    <div class="words" aria-hidden="true"></div>
+  </section>
+
+  <section class="quiet">
+    <div class="wrap"><h2>Everything you’ve said, in one place.</h2><p class="lede">Each dictation is kept on your computer, so you can find it, copy it or paste it again.</p></div>
+    <div class="app"><div class="bw-fit"><div class="bw-hold" id="app"></div></div></div>
+    <div class="themes" role="group" aria-label="Theme"></div>
+  </section>
+
+  <section class="card ums">
+    <div class="wrap">
+      <div><h2>Leave the ums in. Bark takes them out.</h2><p class="lede">It drops the false starts, keeps what you meant, and writes to suit the app you’re in.</p><div class="tabs" role="tablist" aria-label="What you’re writing"></div></div>
+      <div class="paper" id="paper" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <section class="card art howl">
+    <img class="pt" src="art/howl.webp" srcset="art/howl-small.webp 1600w, art/howl.webp 2400w" sizes="(max-width: 800px) 100vw, 1600px" alt="" loading="lazy" decoding="async" />
+    <div class="wrap"><h2>He’s loud. He’s also very private.</h2><p class="lede">The speech model runs on your own computer, unless you pick another of your machines. There’s no account, and once the model has downloaded it works with the wifi off.</p></div>
+  </section>
+
+  <section class="quiet pals">
+    <div class="wrap">
+      <div><h2>Bark and BuildDog get along.</h2><p class="lede">Add the Bark extension to BuildDog, and you can talk to your agents instead of typing to them.</p><a class="link" href="https://github.com/sprintengine/bark/tree/main/integrations/builddog#readme">Add Bark to BuildDog</a></div>
+      <div class="pair"><img src="brand/hound-color.svg" width="1294" height="1134" alt=""><span id="bark-face"></span></div>
+    </div>
+  </section>
+
+  <section class="card art end">
+    <img class="pt" src="art/call.webp" srcset="art/call-small.webp 1600w, art/call.webp 2400w" sizes="(max-width: 800px) 100vw, 1600px" alt="" loading="lazy" decoding="async" />
+    <div class="hero"><h2>Give your hands a rest.</h2><p>Bark is free and open source, for Windows, Linux, and Macs with Apple silicon and macOS 26.</p><div class="actions"><a class="btn" href="https://github.com/sprintengine/bark/releases/latest"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download Bark</span></a></div></div>
+  </section>
+  <div class="wrap"><footer class="foot"><span>© 2026 BuildDog</span><nav aria-label="Bark"><a href="https://github.com/sprintengine/bark#readme">Bark’s docs</a><a href="https://github.com/sprintengine/bark/releases">Changelog</a><a href="https://github.com/sprintengine/bark">GitHub</a></nav></footer></div>
+</main>
+<script type="module" src="bark.js"></script>
+<script type="module" src="bark-hero.js"></script>
+</body>
+</html>

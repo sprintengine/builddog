@@ -1,0 +1,76 @@
+/* The Bark page. site.css holds what the pages share, and bark-window.css the app's window. */
+h1 { line-height: .98; font-size: clamp(2.5rem, .7rem + 5.6vw, 5.6rem); }
+h1 em { display: block; font-style: normal; color: #fffaf0; }
+h2 { font-size: clamp(1.8rem, 1rem + 3vw, 3.5rem); line-height: 1.03; }
+.hero, .wrap { position: relative; }
+.hero { max-width: 1312px; margin: 0 auto; padding: clamp(34px, 7vh, 76px) clamp(20px, 5vw, 56px) 0; }
+.hero p, .lede { margin-top: 20px; max-width: 34rem; font-size: clamp(1.05rem, .95rem + .45vw, 1.3rem); line-height: 1.45; font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: clamp(22px, 2.8vw, 34px); }
+.card .link { padding: .75em 1.2em; border-radius: 12px; background: var(--cream); font-weight: 600; text-decoration: none; }
+.card .link:hover { background: #fff; }
+.art { position: relative; isolation: isolate; }
+.art > .pt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+/* A soft patch of the sky's own colour keeps the words clear of the bark. */
+.art::before { content: ''; position: absolute; inset: 0; z-index: -1; }
+
+.scene { position: relative; height: clamp(680px, calc(100svh - 92px), 940px); background: #6f9ff5 url(art/shore-small.webp) 70% 50% / cover; }
+.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.heard { position: absolute; left: max(clamp(20px, 5vw, 56px), calc(50% - 600px)); bottom: clamp(56px, 9vh, 96px); width: min(500px, calc(100% - 40px)); min-height: 104px; padding: 20px 24px; border-radius: 20px; background: #fffaf0; box-shadow: 0 26px 50px -22px rgba(10, 40, 30, .65); font-size: 1.28rem; line-height: 1.45; }
+.heard b { font-weight: 500; }
+.heard b::after { content: ''; display: inline-block; width: 2px; height: 1.15em; background: #2f62f0; vertical-align: -.2em; margin-left: 2px; animation: caret 1s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.words { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.words span { position: absolute; left: 0; top: 0; padding: 7px 13px; border-radius: 10px; background: var(--cream); font-weight: 600; font-size: 1.05rem; box-shadow: 0 10px 22px -10px rgba(10, 30, 60, .6); white-space: nowrap; }
+
+.quiet { padding: clamp(70px, 9vw, 130px) 0 clamp(60px, 8vw, 110px); }
+.app { margin-top: clamp(34px, 5vw, 60px); padding: 0 clamp(12px, 2.5vw, 30px); }
+.themes { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 34px; padding: 0 12px; min-height: 44px; }
+.themes button { border: 0; background: none; font: 600 1rem 'Clone Inter', system-ui, sans-serif; color: var(--ink); padding: 11px 17px; border-radius: 12px; cursor: pointer; }
+.themes button:hover { background: rgba(25, 13, 8, .07); }
+.themes button[aria-pressed=true] { background: var(--ink); color: var(--cream); }
+
+.ums { background: #2f62f0; color: #fffaf0; padding: clamp(60px, 8vw, 110px) 0; }
+.ums .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(30px, 5vw, 70px); align-items: center; }
+.ums .wrap > * { min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 30px; min-height: 44px; }
+.tabs button { border: 0; font: 600 1rem 'Clone Inter', system-ui, sans-serif; color: #fffaf0; background: rgba(8, 20, 70, .36); padding: 12px 17px; border-radius: 12px; cursor: pointer; }
+.tabs button[aria-selected=true] { background: #fffaf0; color: var(--ink); }
+.ums button:focus-visible { outline-color: #fffaf0; }
+.paper { background: #fffaf0; color: var(--ink); border-radius: 24px; padding: 30px 32px; min-height: 400px; box-shadow: 0 40px 70px -36px rgba(4, 12, 60, .9); font-size: 1.12rem; line-height: 1.6; }
+.paper .raw { color: #6a5747; padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid rgba(25, 13, 8, .13); }
+.paper s { color: #a3341f; background: rgba(216, 45, 28, .12); border-radius: 4px; padding: 1px 4px; }
+.paper code { font: 400 .92em 'Clone JetBrains Mono', ui-monospace, monospace; background: rgba(47, 98, 240, .12); padding: 2px 5px; border-radius: 5px; }
+.tidy { animation: rise .4s both; }
+.tidy p + p { margin-top: 12px; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.howl { height: clamp(620px, 64vw, 900px); background: #13296a; color: var(--cream); padding-top: clamp(50px, 6vw, 90px); }
+.howl h2 { max-width: 13em; }
+.howl .lede { max-width: 29rem; }
+.howl::before { background: radial-gradient(ellipse 60% 62% at 12% 18%, rgba(10, 18, 60, .86), rgba(10, 18, 60, 0)); }
+.howl .pt, .end .pt { object-position: 100% 100%; }
+
+.pals .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+.pals .link { display: inline-block; margin-top: 22px; font-weight: 600; }
+.pair { display: flex; align-items: flex-end; justify-content: center; gap: 26px; color: #2f62f0; }
+.pair img { width: 42%; height: auto; }
+.pair span { width: 49%; aspect-ratio: 1500 / 1420; transform: scaleX(-1); }
+
+.end { height: clamp(620px, 58vw, 820px); background: #8ccbe8; }
+.end::before { background: radial-gradient(ellipse 52% 64% at 14% 26%, rgba(190, 226, 244, .85), rgba(190, 226, 244, 0)); }
+.end h2 { font-size: clamp(2.2rem, 1rem + 4vw, 4.6rem); max-width: 9em; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; padding: 14px 0 30px; font-size: .88rem; color: rgba(25, 13, 8, .78); }
+.foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.foot a { text-decoration: none; }
+
+@media (max-width: 800px) {
+  .ums .wrap, .pals .wrap { grid-template-columns: minmax(0, 1fr); }
+  .scene { height: max(860px, calc(100svh - 70px)); }
+  .heard { bottom: 40px; }
+  .howl, .end { height: 760px; }
+  .howl .pt, .end .pt { object-position: 84% 100%; }
+  .howl::before { background: linear-gradient(rgba(10, 18, 60, .85) 30%, rgba(10, 18, 60, 0) 55%); }
+  .end::before { background: linear-gradient(rgba(170, 214, 238, .8) 30%, rgba(170, 214, 238, 0) 56%); }
+  .paper { padding: 24px 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .tidy, .heard b::after { animation: none; } }
