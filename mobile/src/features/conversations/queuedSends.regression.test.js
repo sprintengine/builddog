@@ -3,8 +3,10 @@ const { test } = require("node:test");
 const {
   QUEUED_SEND_STALE_MS,
   cancelRefusal,
+  desktopSendsMore,
   handingSend,
   heldByDesktop,
+  heldMove,
   holdsOnDesktop,
   pendingLine,
   queuedBubbles,
@@ -16,12 +18,13 @@ const {
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/queuedSends.js");
 const { createQueuedSendCourier } = require("../../../.mobile-test-build/mobile/src/features/conversations/queuedSendCourier.js");
 
-const base = { declared: true, attachments: false, turnBusy: true, uploads: 0, phoneQueued: 0 };
+const base = { declared: true, attachments: false, turnBusy: true, desktopWaiting: false, uploads: 0, phoneQueued: 0 };
 
 test("a message goes to the desktop to hold behind a running turn, with pictures where it holds them, and behind nothing the phone holds", () => {
   assert.equal(holdsOnDesktop(base), true);
   assert.equal(holdsOnDesktop({ ...base, declared: false }), false, "an older desktop: the phone holds it, as before");
   assert.equal(holdsOnDesktop({ ...base, turnBusy: false }), false, "no turn running: it goes straight into the chat");
+  assert.equal(holdsOnDesktop({ ...base, turnBusy: false, desktopWaiting: true }), true, "messages written before it still wait there: it goes behind them");
   assert.equal(holdsOnDesktop({ ...base, uploads: 1 }), false, "a desktop that holds only words: pictures stay with their words, on the phone");
   assert.equal(holdsOnDesktop({ ...base, uploads: 1, attachments: true }), true, "a desktop that holds pictures takes them with the message");
   assert.equal(holdsOnDesktop({ ...base, phoneQueued: 1 }), false, "it would overtake the message the phone holds");
@@ -35,6 +38,18 @@ test("the desktop's list has taken a message when one entry carries its words as
   assert.equal(heldByDesktop([], "anything"), false);
 });
 
+test("a held message moves one place up or down, and no further than the ends", () => {
+  const held = ["a", "b", "c"].map((id, createdAt) => ({ id, text: id, createdAt }));
+  assert.deepEqual(heldMove(held, "c", "up"), { beforeId: "b" });
+  assert.deepEqual(heldMove(held, "a", "down"), { beforeId: "c" });
+  assert.deepEqual(heldMove(held, "b", "down"), {}, "last, before no other");
+  assert.equal(heldMove(held, "a", "up"), null);
+  assert.equal(heldMove(held, "c", "down"), null);
+  assert.equal(heldMove(held, "gone", "up"), null);
+  assert.equal(desktopSendsMore(held), true);
+  assert.equal(desktopSendsMore([{ ...held[0], failure: "The chat is stopped." }]), false, "one it could not send holds nothing up");
+});
+
 test("what is still handing over drops what the list names and keeps its identity when nothing moved", () => {
   const handing = [{ commandId: "a", text: "first" }, { commandId: "b", text: "second" }];
   assert.equal(stillHanding(handing, []), handing, "unchanged, so nothing draws again");
@@ -43,14 +58,15 @@ test("what is still handing over drops what the list names and keeps its identit
 
 test("the queued bubble lists the desktop's messages, then those on their way, then the phone's", () => {
   const bubbles = queuedBubbles({
-    desktop: [{ id: "q1", text: "one\ntwo", createdAt: 1 }, { id: "q2", text: "refused", createdAt: 2, failure: "The chat is stopped." }],
+    desktop: [{ id: "q1", text: "/compact", createdAt: 1, command: true }, { id: "q2", text: "refused", createdAt: 2, failure: "The chat is stopped." }],
     handing: [{ commandId: "h1", text: "three" }],
     phone: [{ commandId: "p1", text: "", uploads: ["img"] }],
   });
   assert.deepEqual(bubbles.map((bubble) => [bubble.where, bubble.key]), [
     ["desktop", "desktop:q1"], ["desktop", "desktop:q2"], ["handing", "handing:h1"], ["phone", "phone:p1"],
   ]);
-  assert.equal(bubbles[0].text, "one\ntwo", "a turn's messages read as one entry, a line apiece");
+  assert.equal(bubbles[0].command, true, "so that Send now is not promised to go into the turn");
+  assert.equal(bubbles[1].command, undefined);
   assert.equal(bubbles[1].failure, "The chat is stopped.");
   assert.deepEqual(bubbles[3].uploads, ["img"]);
 });
@@ -85,13 +101,13 @@ test("a held message keeps what it carries beside its words, and one on its way 
   assert.deepEqual(handingSend("h2", { message: "hi" }), { commandId: "h2", text: "hi" });
 });
 
-test("each entry says where it waits, and a refused one says why", () => {
+test("an entry the desktop holds needs no line; one not there yet, or refused, says so", () => {
   const [desktop, refused, handing, phone] = queuedBubbles({
     desktop: [{ id: "q1", text: "a", createdAt: 1 }, { id: "q2", text: "b", createdAt: 2, failure: "The chat is stopped." }],
     handing: [{ commandId: "h", text: "c" }],
     phone: [{ commandId: "p", text: "d", uploads: [] }],
   });
-  assert.equal(queuedLine(desktop, false), "Queued on the desktop · sends when this turn ends", "the desktop sends it with the phone away");
+  assert.equal(queuedLine(desktop, false), null);
   assert.equal(queuedLine(refused, true), "Not sent: The chat is stopped.");
   assert.equal(queuedLine(handing, true), "Queuing on the desktop…");
   assert.equal(queuedLine(handing, false), "Queued · goes to the desktop when connected");

@@ -114,6 +114,7 @@
     "src/features/conversations/usePhoneConversation.ts",
     "src/features/conversations/queuedSendCourier.ts",
     "src/features/conversations/queuedSends.ts",
+    "src/features/conversations/sideQuestion.ts",
     "src/features/conversations/followUp.ts",
     "src/features/conversations/toolOutput.ts",
     "src/features/conversations/questionStepLogic.ts",

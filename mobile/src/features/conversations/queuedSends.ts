@@ -100,7 +100,16 @@ export type QueuedCarry = Pick<ConversationQueuedMessage, "images" | "files" | "
 export type QueuedBubble =
   | { where: "phone"; key: string; commandId: string; text: string; uploads: string[] }
   | { where: "handing"; key: string; commandId: string; text: string; uploads?: string[] }
-  | { where: "desktop"; key: string; queuedId: string; text: string; failure?: string; carries?: QueuedCarry };
+  | {
+      where: "desktop";
+      key: string;
+      queuedId: string;
+      text: string;
+      failure?: string;
+      carries?: QueuedCarry;
+      /** It opens with a slash command, so it is never sent into a running turn. */
+      command?: true;
+    };
 
 function counted(count: number, one: string): string {
   return `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -125,8 +134,9 @@ export function queuedCarryLine(carry: QueuedCarry | undefined): string | null {
  * Whether a message queued now goes to the desktop to hold rather than
  * waiting on the phone.
  *
- * - Only to a desktop that holds messages, and only while a turn runs: with
- *   none running, a send goes straight into the chat, as it always did.
+ * - Only to a desktop that holds messages, and only while a turn runs or
+ *   messages written before this one still wait there: with neither, a send
+ *   goes straight into the chat, as it always did.
  * - With pictures and files only to a desktop that holds them too
  *   (`conversation-queued-attachments`): it copies them the moment it holds the
  *   message, before their uploads are spent. An older desktop refuses `queue`
@@ -150,22 +160,44 @@ export function holdsOnDesktop(input: {
   /** The desktop holds pictures and files with a queued message too. */
   attachments: boolean;
   turnBusy: boolean;
+  /** The desktop still holds messages to send (`desktopSendsMore`). */
+  desktopWaiting: boolean;
   uploads: number;
   phoneQueued: number;
 }): boolean {
   return (
     input.declared &&
-    input.turnBusy &&
+    (input.turnBusy || input.desktopWaiting) &&
     (input.uploads === 0 || input.attachments) &&
     input.phoneQueued === 0
   );
 }
 
+/** Whether the desktop holds a message that it will still send; one it could not send waits on the person. */
+export function desktopSendsMore(messages: readonly ConversationQueuedMessage[]): boolean {
+  return messages.some((message) => message.failure === undefined);
+}
+
+/**
+ * Where a held message goes when it is moved one place, as `moveQueued` names
+ * it: before another message, or last with none named. Null at that end.
+ */
+export function heldMove(
+  messages: readonly ConversationQueuedMessage[],
+  queuedId: string,
+  way: "up" | "down",
+): { beforeId?: string } | null {
+  const at = messages.findIndex((message) => message.id === queuedId);
+  if (at === -1 || (way === "up" ? at === 0 : at === messages.length - 1)) return null;
+  const before = messages[way === "up" ? at - 1 : at + 2];
+  return before ? { beforeId: before.id } : {};
+}
+
 /**
  * Whether the desktop's list has taken a message the phone handed it: some
  * held message carries its words as whole lines. The desktop trims what it
- * holds and joins a turn's messages a line apiece, so a message is in the join
- * exactly when its trimmed words sit between line breaks there.
+ * holds. Lines rather than the whole, because messages that an older desktop
+ * held were joined, a line apiece, and may still be waiting so.
  */
 export function heldByDesktop(messages: readonly ConversationQueuedMessage[], text: string): boolean {
   const words = text.trim();
@@ -180,8 +212,8 @@ export function stillHanding(handing: readonly HandingSend[], messages: readonly
 }
 
 /**
- * The queued bubble's entries, oldest first: what the desktop holds (each its
- * own entry, already a line apiece), then what is on its way to it, then what
+ * The queued bubble's entries, in the order they go: what the desktop holds,
+ * each its own entry, then what is on its way to it, then what
  * the phone holds. The phone's go last because they are sent last: the
  * desktop sends its own the moment the turn ends.
  */
@@ -198,6 +230,7 @@ export function queuedBubbles(input: {
         queuedId: message.id,
         text: message.text,
         ...(message.failure !== undefined ? { failure: message.failure } : {}),
+        ...(message.command ? { command: true as const } : {}),
         ...(queuedCarryLine(message) !== null
           ? {
               carries: {
@@ -231,10 +264,14 @@ export function queuedBubbles(input: {
   ];
 }
 
-/** The line under a queued entry: where it waits and when it goes, or why it did not. */
-export function queuedLine(bubble: QueuedBubble, live: boolean): string {
+/**
+ * The line under a queued entry, where there is something to say of it: that
+ * it is not on the desktop yet, or why it did not go. Null for one that simply
+ * waits its turn there.
+ */
+export function queuedLine(bubble: QueuedBubble, live: boolean): string | null {
   if (bubble.where === "desktop")
-    return bubble.failure !== undefined ? copy.phone.conversations.queuedSends.notSentBecause(bubble.failure) : copy.phone.conversations.queuedSends.queuedOnTheDesktopSends;
+    return bubble.failure !== undefined ? copy.phone.conversations.queuedSends.notSentBecause(bubble.failure) : null;
   if (bubble.where === "handing") return live ? copy.phone.conversations.queuedSends.queuingOnTheDesktop : copy.phone.conversations.queuedSends.queuedGoesToTheDesktop;
   return live ? copy.phone.conversations.queuedSends.queuedOnThisPhoneSends : copy.phone.conversations.queuedSends.queuedOnThisPhoneSends2;
 }

@@ -9663,6 +9663,8 @@ export const en = {
         takesItBackFromThe: 'Cancels this queued message without sending it.',
         takesItBackFromThe2: 'Moves this queued message back into the composer.',
         takesItBackIntoThe: 'Moves this message back into the composer.',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
         scrollsToTheEndOf: 'Scrolls to the end of the chat.',
         pLAN: 'PLAN',
         openPlan: 'Open plan',
@@ -10165,12 +10167,17 @@ export const en = {
         titleAndConnection: 'Title and connection',
         titleProjectAndConnection: 'Title, project and connection',
       },
+      // mobile/src/features/conversations/sideQuestion.ts
+      sideQuestion: {
+        thisAgentTakesNone: 'This agent can’t answer side questions.',
+        typeTheQuestion: 'Type your question after /btw.',
+        askingTheAgent: 'Asking the agent…',
+      },
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
         notSent: 'Not sent',
         waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
         pendingDelivery: 'Waiting to send…',
-        queuedOnTheDesktopSends: 'Queued on the desktop · sends when this turn ends',
         queuingOnTheDesktop: 'Queuing on the desktop…',
         queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
         queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
