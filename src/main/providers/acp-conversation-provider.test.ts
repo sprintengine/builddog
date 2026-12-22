@@ -46,7 +46,7 @@ import { inferAgentFailure } from '../../../packages/conversation-timeline/src/a
 // permission and file requests. No installed CLI or network is needed in CI.
 const agent = `
 const { createInterface } = require('node:readline');
-let prompt, opened, serial=100, pending=new Map(), model='model-one', mode=null;
+let prompt, opened, serial=100, pending=new Map(), model='model-one', mode=null, effort=null;
 const send=value=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...value})+'\\n');
 const result=(id,result)=>send({id,result});
 const update=update=>send({method:'session/update',params:{sessionId:'native',update}});
@@ -73,6 +73,12 @@ createInterface({input:process.stdin}).on('line',async line=>{
  const left=()=>{try{return JSON.parse(require('node:fs').readFileSync('left.json','utf8'))}catch{return {}}};
  if(process.env.REMEMBERS&&(m.method==='session/new'||m.method==='session/load')){const was=m.method==='session/load'?left():{};model=was.model??'opencode/big-pickle';mode=was.mode??'build';opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['opencode/big-pickle','opencode/other'].map(value=>({value,name:value}))},{id:'mode',name:'Session Mode',category:'mode',type:'select',currentValue:mode,options:[{value:'build',name:'build'},{value:'plan',name:'plan'}]}]})}
  if(process.env.REMEMBERS&&m.method==='session/set_config_option'){if(p.configId==='model')model=p.value;else mode=p.value;require('node:fs').writeFileSync('left.json',JSON.stringify({model,mode}));return result(m.id,{configOptions:[]})}
+ // EFFORTS: the thinking level option of OpenCode 1.18.32, read off a live session on 2026-12-22. It starts on the
+ // first level that the model lists, and every answer carries all the options.
+ const options=()=>[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['fake/m1','fake/m2'].map(value=>({value,name:value}))},{id:'effort',name:'Effort',description:'Available effort levels for this model',category:'thought_level',type:'select',currentValue:effort,options:['low','medium','high','default'].map(value=>({value,name:value}))}];
+ if(process.env.EFFORTS&&(m.method==='session/new'||m.method==='session/load')){model='fake/m1';effort='low';return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:options()})}
+ if(process.env.EFFORTS&&m.method==='session/set_config_option'){if(p.configId==='model'){model=p.value;effort='low'}else effort=p.value;return result(m.id,{configOptions:options()})}
+ if(process.env.EFFORTS&&m.method==='session/prompt'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:model+' '+effort}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
@@ -2284,6 +2290,27 @@ test('Stop between turns ends the commands an agent left running, and the next m
     expect(next.at(-1)).toMatchObject({ type: 'turn_completed', payload: { text: 'Back.' } })
   } finally {
     await f.cleanup()
+  }
+})
+
+test('a session is left on the thinking level that the agent chooses, after a model switch and a reload too', async () => {
+  const f = await fixture(false, undefined, { EFFORTS: '1' })
+  const ran = async () => payloads(await turn(f, 'which'), 'content_delta')[0]?.text
+  try {
+    expect(await ran()).toBe('fake/m1 default')
+    await f.provider.setModel?.({ ...f.input, nextModelId: 'fake/m2' } as never)
+    expect(await ran()).toBe('fake/m2 default')
+    f.provider.disposeChildProcess?.('session', { force: true })
+    expect(await ran()).toBe('fake/m2 default')
+  } finally {
+    await f.cleanup()
+  }
+  // One that offers no `default` keeps the level it is on.
+  const other = await fixture(false, undefined, { AGY_MODELS: '1' })
+  try {
+    expect(existsSync(join(other.root, 'sessions.log'))).toBe(false)
+  } finally {
+    await other.cleanup()
   }
 })
 

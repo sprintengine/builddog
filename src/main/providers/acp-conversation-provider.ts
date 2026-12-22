@@ -1512,11 +1512,24 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (!via) throw new Error(copy.server.acpConversationProvider.noModelSelection)
     if (!value) throw new Error(copy.server.acpConversationProvider.defaultModelUnknown(profile.displayName))
     const sessionId = state.nativeId!
-    await selectModel(profile.displayName, modelId, () =>
+    const switched = await selectModel(profile.displayName, modelId, () =>
       via === 'set_model'
         ? connection.setSessionModel({ sessionId, modelId: value })
         : connection.setSessionConfigOption({ sessionId, configId: via.configId, value }),
     )
+    // Each model has thinking levels of its own, and a switch starts it on one.
+    if (isRecord(switched)) await useDefaultEffort(state, connection, switched.configOptions)
+  }
+  // Leaves the thinking level to the agent where it offers that. OpenCode 1.x
+  // starts a session on the first level its model lists, which is the lowest,
+  // while its own terminal names none.
+  const useDefaultEffort = async (state: State, connection: AcpConnection, configOptions: unknown) => {
+    const configId = acpEffortToReset(configOptions)
+    if (configId === undefined) return
+    // A chat on another thinking level still works.
+    await connection
+      .setSessionConfigOption({ sessionId: state.nativeId!, configId, value: 'default' })
+      .catch(() => undefined)
   }
   // The agent's command list, for the composer's `/` menu. ACP agents send it
   // on their own schedule — right after `session/new`, outside any turn — and
@@ -2003,6 +2016,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           models?.current !== undefined &&
           models.current !== defaultModel
         if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
+        else await useDefaultEffort(state, connection, session.configOptions)
       }
       try {
         await Promise.race([initialize(), spawnFailed])
@@ -2538,6 +2552,15 @@ export function acpAgentModels(
   }
 }
 
+/** The id of a session's thinking level option when it offers `default` and is on another level. */
+function acpEffortToReset(configOptions: unknown): string | undefined {
+  const option = (Array.isArray(configOptions) ? configOptions : []).find(
+    (entry) => isRecord(entry) && entry.category === 'thought_level' && Array.isArray(entry.options),
+  )
+  const offered = option?.options.some((entry: unknown) => isRecord(entry) && entry.value === 'default')
+  return offered && option.currentValue !== 'default' && typeof option.id === 'string' ? option.id : undefined
+}
+
 function modelRows(rows: ReadonlyArray<{ id?: unknown; label?: unknown }>): ConversationWireModelOption[] {
   const seen = new Set<string>()
   const models: ConversationWireModelOption[] = []
@@ -2566,9 +2589,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // invalid params, which on its own read "Invalid params", and at startup came
 // with the sign-in hint, as if signing in again would help. Said instead as the
 // model it is, so the person picks another. Any other failure keeps its own.
-async function selectModel(agent: string, modelId: string, write: () => Promise<unknown>): Promise<void> {
+async function selectModel(agent: string, modelId: string, write: () => Promise<unknown>): Promise<unknown> {
   try {
-    await write()
+    return await write()
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === -32602)
       throw new AcpModelSelectionError(copy.server.acpConversationProvider.didNotAcceptTheModel(agent, modelId))

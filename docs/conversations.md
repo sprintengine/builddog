@@ -417,6 +417,10 @@ than one such option is asked as a question, whichever agent sent it, because
 Allow could not say which answer it meant. A question is answered from its list
 or skipped. No preset answers one, Bypass included.
 
+No ACP chat has an effort picker yet. Where an agent's thinking level option
+offers `default`, the session is put on it as it opens and after every model
+switch, because OpenCode 1.x otherwise runs a model at its lowest level.
+
 An Antigravity agent leaves commands and timers running after its reply, and
 carries on by itself when one is done, with no message to answer. That is a
 turn of its own in the chat, as Claude Code's is, and it may ask for
