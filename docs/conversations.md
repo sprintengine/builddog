@@ -467,13 +467,18 @@ repository cannot put another file of the machine into the prompt. A file above
 names it once. A rule for some paths only is not read, because Claude Code loads
 one when Claude opens a matching file.
 
-For the same reason, the app's MCP gateway is handed to each Claude chat directly rather than read
-from the workspace's `.mcp.json`. A scheduled agent's run that carries MCP
-servers starts its chat with them the same way: Claude through
-the SDK's `mcpServers`, Codex as `mcp_servers` config overrides for that chat's
-app-server, and ACP agents through `session/new` (HTTP and SSE servers only
-where the agent's handshake says it takes them). A provider that cannot take
-the server fails the run and says so, rather than running without it.
+A chat asks Claude Code for the words of its thinking, which current models
+otherwise leave out. Whether Claude thinks, and how hard, stays with the
+person's settings and the chat's effort.
+
+Because the project's settings are off, the app's MCP gateway is handed to each
+Claude chat directly rather than read from the workspace's `.mcp.json`. A
+scheduled agent's run that carries MCP servers starts its chat with them the
+same way: Claude through the SDK's `mcpServers`, Codex as `mcp_servers` config
+overrides for that chat's app-server, and ACP agents through `session/new`
+(HTTP and SSE servers only where the agent's handshake says it takes them). A
+provider that cannot take the server fails the run and says so, rather than
+running without it.
 
 ACP filesystem callbacks are confined, verified existing-file operations.
 Creating a new file through those callbacks is refused on platforms without

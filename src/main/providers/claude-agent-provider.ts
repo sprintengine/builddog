@@ -1308,6 +1308,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       ...(state.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.modelId } : {}),
       ...(state.reasoningEffort ? { effort: state.reasoningEffort as Options['effort'] } : {}),
       includePartialMessages: true,
+      // Current models answer with thinking blocks that hold no text unless
+      // the summary is asked for. Asked with the flag alone: the SDK's
+      // `thinking` option carries the same flag but also turns thinking on,
+      // over a person who turned it off in their settings.
+      extraArgs: { 'thinking-display': 'summarized' },
       // A one-line "what it is doing now" for each running agent, forked from
       // the agent's own context about every 30s; shown on its lane and card.
       agentProgressSummaries: true,

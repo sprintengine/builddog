@@ -139,6 +139,16 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 10))
 }
 
+test('a chat asks for the words of the thinking, and leaves whether Claude thinks to the settings', async () => {
+  const chat = harness()
+  await chat.adapter.startSession(TURN)
+  await chat.run({ reasoningEffort: 'high' })
+  expect(chat.spawned[0]).toMatchObject({ effort: 'high', extraArgs: { 'thinking-display': 'summarized' } })
+  // Either would turn thinking on for a person who turned it off.
+  expect(chat.spawned[0]).not.toHaveProperty('thinking')
+  expect(chat.spawned[0]).not.toHaveProperty('maxThinkingTokens')
+})
+
 test('a new effort goes to the running child, and the background agent goes on', async () => {
   const chat = harness({ effort: 'applies' })
   await chat.adapter.startSession(TURN)
