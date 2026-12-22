@@ -960,9 +960,9 @@ function ConversationChatBodyAt({
   // Attachments ride the queue too: dropping them at the queue boundary would
   // silently lose what the user staged.
   const [queuedTurns, setQueuedTurns] = useState<QueuedTurn[]>([])
-  // The queue stands still until the person sends a message or presses Send
-  // now on one of these: a message ahead of the rest is back in the composer,
-  // or they are left from a view that closed.
+  // The queue stands still until the person resumes it or sends a message: they
+  // pressed Stop, a message ahead of the rest is back in the composer, or these
+  // are left from a view that closed. Send now on one sends that one alone.
   const [queueHeld, setQueueHeld] = useState(false)
   // What was left in the queue when a view of this chat closed (a pane
   // switched away, a reload, a quit) never went, and does not go by itself
@@ -2245,9 +2245,13 @@ function ConversationChatBodyAt({
         !draftMetadata.files.length))
 
   // Messages that go before anything written now: on their way to the server
-  // that will hold them, or held there. One that it could not send blocks none.
+  // that will hold them, or held there. One that it could not send blocks none,
+  // nor does one that a Stop holds back: a new message goes ahead of it, and the
+  // server lets it follow.
+  const hostOnHold = Boolean(hostQueue?.messages.some((message) => message.onHold))
   const hostHasWaiting =
-    handingOff.length > 0 || Boolean(hostQueue?.messages.some((message) => message.failure === undefined))
+    handingOff.length > 0 ||
+    Boolean(hostQueue?.messages.some((message) => message.failure === undefined && !message.onHold))
 
   // What "send it now" does for a queued message: a steer where both the
   // transport and the provider take one, else stop the turn and let the queue
@@ -2345,7 +2349,10 @@ function ConversationChatBodyAt({
         if (dispatch === 'steer') void steerTurnRef.current(turn)
         else if (handsQueueToHost) void handToHost(turn)
         // Ahead of a queue that stood still, as when nothing runs.
-        else setQueuedTurns((current) => (queueHeld ? [turn, ...current] : [...current, turn]))
+        else {
+          if (hostOnHold) sentNowIdRef.current = turn.id
+          setQueuedTurns((current) => (queueHeld || hostOnHold ? [turn, ...current] : [...current, turn]))
+        }
         return true
       }
       void sendTurn(text, attachments, draftMetadata, true).then((went) => {
@@ -2368,6 +2375,7 @@ function ConversationChatBodyAt({
       pending,
       queuedTurns.length,
       queueHeld,
+      hostOnHold,
       hostHasWaiting,
       steeringTurnId,
       sendTurn,
@@ -2429,7 +2437,7 @@ function ConversationChatBodyAt({
   const [queuedRetryWaiting, setQueuedRetryWaiting] = useState(false)
   const queuedRetryTimerRef = useRef<number | null>(null)
   const queuedBusyRefusalsRef = useRef(0)
-  // The message whose Send now stopped the turn: it is the next one to go.
+  // The message that the person asked for now: it is the next one to go.
   const sentNowIdRef = useRef<string | null>(null)
   useEffect(
     () => () => {
@@ -2444,10 +2452,11 @@ function ConversationChatBodyAt({
   // sendTurn's own `pending` guard prevents a re-entrant double send.
   useEffect(() => {
     const turn = queuedTurns[0]
-    if (!turn || queueHeld || readiness.kind !== 'ready') return
-    // What the server holds, or is being handed, was written before it, and
-    // goes first unless the person asked for this one now.
-    if (hostHasWaiting && sentNowIdRef.current !== turn.id) return
+    if (!turn || readiness.kind !== 'ready') return
+    // A queue that stands still, and what the server holds or is being handed,
+    // which was written before it and goes first: none of them keeps back the
+    // one that the person asked for now.
+    if ((queueHeld || hostHasWaiting || hostOnHold) && sentNowIdRef.current !== turn.id) return
     // New chat's first message goes first; what was queued behind it waits for its turn.
     if (startupPending) return
     if (isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending)) return
@@ -2491,6 +2500,7 @@ function ConversationChatBodyAt({
   }, [
     queuedTurns,
     queueHeld,
+    hostOnHold,
     hostHasWaiting,
     queuedRetryWaiting,
     readiness.kind,
@@ -2763,6 +2773,12 @@ function ConversationChatBodyAt({
       setPending(null)
     }
   }, [sessionId, pending, transport, forgetLostSession])
+  // The person's Stop, which also holds what waits in the queue: the server
+  // holds its own part. "Stop and send" is `interrupt` alone.
+  const stopResponding = () => {
+    if (queuedTurns.length) setQueueHeld(true)
+    void interrupt()
+  }
 
   // One agent stopped from its lane, leaving the chat and its turn running.
   // The lane ends when the agent reports it stopped; a refusal is said where
@@ -2971,16 +2987,16 @@ function ConversationChatBodyAt({
   }
 
   // What Send now does for a message its server holds, and for one held here,
-  // also while nothing runs (`queueHeld`). A command never goes into a turn; the
-  // server says which of its messages is one, and one here is judged as the
-  // runtime will judge it.
+  // also while nothing runs and the queue stands still. A command never goes
+  // into a turn; the server says which of its messages is one, and one here is
+  // judged as the runtime will judge it.
   const hostSendNow = (message: MeshQueuedMessage) =>
-    queuedTurnSendNow({ ...turnTakes, canSteer: canSteer && !message.command })
+    queuedTurnSendNow({ ...turnTakes, canSteer: canSteer && !message.command, held: message.onHold === true })
   const heldSendNow = (turn: QueuedTurn) =>
     queuedTurnSendNow({
       ...turnTakes,
       canSteer: canSteer && leadingSlashCommand(turn.text, commandCatalog?.commands) === null,
-      held: queueHeld,
+      held: queueHeld || hostOnHold,
     })
 
   // The first message to go, sent now as its row's Send now sends it: ⌘↵
@@ -3002,7 +3018,6 @@ function ConversationChatBodyAt({
       setQueuedTurns((current) => (current.includes(turn) ? current : [...current, turn]))
       return
     }
-    setQueueHeld(false)
     if (projection.activeTurn && sendNow.kind === 'steer') {
       setQueuedTurns(others)
       void steerTurn(turn)
@@ -3011,6 +3026,19 @@ function ConversationChatBodyAt({
     sentNowIdRef.current = turn.id
     setQueuedTurns((current) => [turn, ...others(current)])
     if (projection.activeTurn) void interrupt()
+  }
+
+  // What a Stop held back goes on, here and on the server.
+  const resumeQueue = () => {
+    setQueueHeld(false)
+    if (!hostOnHold || !transport.resumeQueued) return
+    const failed = appCopy.panels.agentChatView.couldNotResumeTheQueue
+    transport.resumeQueued({ key: chatKey }).then(
+      (result) => {
+        if (!result.ok) setActionError(result.message)
+      },
+      (err: unknown) => setActionError(err instanceof Error ? err.message : failed),
+    )
   }
 
   // The server sends the message it holds: into the turn, which goes on with
@@ -3158,6 +3186,8 @@ function ConversationChatBodyAt({
       })
       return
     }
+    // A new message, so a queue that stood still goes on after it.
+    setQueueHeld(false)
     sendQueuedNow(turn)
   }
   // Dictation into this composer (agentChat/dictation/): on the chat's own
@@ -6359,7 +6389,7 @@ function ConversationChatBodyAt({
                       }
                       if (event.key === 'Escape' && stopsTurnOnEscape(event)) {
                         event.preventDefault()
-                        void interrupt()
+                        stopResponding()
                         return
                       }
                       // ⌘⌥⏎ (`chat.sendAndNew`, rebindable): send, then New chat,
@@ -6545,7 +6575,7 @@ function ConversationChatBodyAt({
                               ? appCopy.panels.agentChatView.stopping
                               : appCopy.panels.agentChatView.stopResponding
                           }
-                          onClick={() => void interrupt()}
+                          onClick={stopResponding}
                           disabled={stopDisabledForPending(pending)}
                         >
                           <StopGlyph className="icon-sm shrink-0" />
@@ -6562,6 +6592,10 @@ function ConversationChatBodyAt({
                             onSend={(alternate) => (alternate ? commitComposerNow() : void submitComposer())}
                           />
                         )
+                      ) : sendAction.disabled && ready && operate && (hostOnHold || queueHeld) ? (
+                        <SendButton size="sm" onClick={resumeQueue} className="shrink-0 px-3">
+                          {appCopy.panels.agentChatView.resume}
+                        </SendButton>
                       ) : (
                         <ComposerActionButton
                           tone="accent"

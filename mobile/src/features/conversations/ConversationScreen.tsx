@@ -1569,6 +1569,7 @@ export function ConversationScreen({
     () => queuedBubbles({ desktop: chat.desktopHeld, handing: chat.handing, phone: chat.queued }),
     [chat.desktopHeld, chat.handing, chat.queued],
   );
+  const queueOnHold = chat.desktopHeld.some((message) => message.onHold);
   const queuedShown = bubbles.length > 0 && canOperate && !pending;
   // The pills show wherever the chat can be read; the composer, with the MCP
   // and Skills buttons beside its "+", only while `composerShown`.
@@ -2033,8 +2034,12 @@ export function ConversationScreen({
                   live={chat.state === "live"}
                   canAct={canAct}
                   sendNow={
-                    !chat.turnBusy || bubble.where === "handing"
+                    bubble.where === "handing"
                       ? null
+                      : !chat.turnBusy
+                      ? bubble.where === "desktop" && bubble.onHold
+                        ? "steer"
+                        : null
                       : bubble.where === "desktop" &&
                           !bubble.command &&
                           chat.takesSteer &&
@@ -2290,6 +2295,12 @@ export function ConversationScreen({
                 }
                 // Stop stays in reach while words wait in the box: the send
                 // took its place, and emptying the box to find it lost them.
+                // What a Stop held back goes on, where the send would stand idle.
+                resume={
+                  queueOnHold && !chat.busy && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                    ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
+                    : null
+                }
                 stop={
                   stoppable && hasText
                     ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }

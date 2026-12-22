@@ -270,6 +270,7 @@ export function createPairedChatTransport(input: {
     cancelQueued: (held) => parts.cancelQueued(held),
     sendQueuedNow: (held) => parts.sendQueuedNow(held),
     moveQueued: (held) => parts.moveQueued(held),
+    resumeQueued: (chat) => parts.resumeQueued(chat),
     scheduleSend: (scheduled) => parts.scheduleSend(scheduled),
     sendScheduledNow: (scheduled) => parts.sendScheduledNow(scheduled),
     cancelScheduled: (scheduled) => parts.cancelScheduled(scheduled),

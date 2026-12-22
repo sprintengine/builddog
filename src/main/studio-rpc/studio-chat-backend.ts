@@ -58,6 +58,8 @@ export type StudioChatBackendDeps = {
   onListChanged?: (listener: (change: StudioListChange) => void) => () => void
   /** A chat's export, read where it is kept; absent, exports are not served. */
   exportSource?: StudioChatBackend['exportSource']
+  /** A person pressed Stop in this session's chat, told before the turn is stopped. */
+  onStop?(sessionId: string): void
   /** Every chat's phase as it moves (`conversation.attention`, `studio-chat-attention.ts`). */
   onAttention?: StudioChatBackend['onAttention']
 }
@@ -124,6 +126,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = checked(input, parseSessionIdInput)
       if (!parsed.ok) return parsed
       try {
+        deps.onStop?.(parsed.input.sessionId)
         return await handlers.interrupt(parsed.input)
       } catch (error) {
         return failed(error)

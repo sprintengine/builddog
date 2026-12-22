@@ -578,6 +578,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'cancelQueued'
       | 'sendQueuedNow'
       | 'moveQueued'
+      | 'resumeQueued'
       | 'scheduleSend'
       | 'sendScheduledNow'
       | 'cancelScheduled'
@@ -871,6 +872,8 @@ export function createStudioConversationParts(
           commandId: commandId(),
         }),
       ),
+    resumeQueued: (input) =>
+      commanded(() => ask(client, 'conversation.resumeQueued', { key: refOf(input.key), commandId: commandId() })),
     moveQueued: (input) =>
       commanded(() =>
         ask(client, 'conversation.moveQueued', {

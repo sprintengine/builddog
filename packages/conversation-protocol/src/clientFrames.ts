@@ -167,6 +167,11 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
           }
         : null
     }
+    if (command.kind === 'resumeQueued') {
+      return id(value.commandId)
+        ? { type: 'command', commandId: value.commandId, command: { kind: 'resumeQueued' } }
+        : null
+    }
     if (command.kind === 'stopSubagent') {
       return id(value.commandId) && id(command.toolUseId)
         ? {
@@ -397,6 +402,7 @@ export function explainRejectedConversationMessage(value: unknown): Conversation
       rejection.commandKind === 'cancelQueued' ||
       rejection.commandKind === 'sendQueuedNow' ||
       rejection.commandKind === 'moveQueued' ||
+      rejection.commandKind === 'resumeQueued' ||
       rejection.commandKind === 'stopSubagent' ||
       rejection.commandKind === 'messageSubagent' ||
       rejection.commandKind === 'handoff' ||

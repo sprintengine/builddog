@@ -6,6 +6,7 @@ import {
   parseConversationWireMentions,
   type ConversationWireMention,
 } from '../../../packages/conversation-protocol/src/public'
+import { readConversationMessageOrigin } from '../../shared/conversation-runtime'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { ATTACHABLE_IMAGE_TYPES, MAX_ATTACHMENTS_PER_TURN } from '../../shared/conversation-attachments'
 import { conversationTurnOpen } from '../../shared/conversation/phase'
@@ -69,6 +70,13 @@ import { copy } from '../../shared/copy'
 // send one ahead of the rest (`sendHeldNow`). One that the chat refused waits
 // on the person and holds back none of the others.
 //
+// A person's Stop holds the queue (`holdBack`): the held messages of that chat
+// stay, in order, and none goes until the person says so, which they do with
+// Resume (`release`), or with a new message of their own, which goes first and
+// takes the rest along after it. Send now on one sends that one alone. The hold
+// is on each message and in the file, so a restart keeps it. Nothing else holds
+// a queue: a turn that ended, failed or met a usage limit lets the next one go.
+//
 // A paired machine may schedule a message into a chat here too
 // (`scheduleFrom`): the person picked a time in that machine's composer, and
 // the message is kept and sent from here, as one scheduled in this machine's
@@ -122,6 +130,8 @@ const MAX_SCHEDULED_FROM_AFAR_PER_CHAT = 50
  * again is not held a second time. A message still held keeps its own.
  */
 const MAX_HELD_SOURCES = 500
+/** What the command id of each send from here opens with, which tells it from a message that the person sent. */
+const SEND_COMMAND_PREFIX = 'scheduled-message:'
 
 /**
  * What a held message carries beside its words, by where it is on this disk:
@@ -234,6 +244,10 @@ export type ScheduledMessages = {
    * named. False when either is not waiting here.
    */
   moveHeld(id: string, beforeId?: string): boolean
+  /** A person stopped the chat's turn: its held messages stay until `release`, or the person's next message. */
+  holdBack(chat: ScheduledMessageChat): void
+  /** The chat's held messages go on, in order. */
+  release(chat: ScheduledMessageChat): void
   /** The held message the command `source` went into, still held or gone; null for a command never held. */
   heldFrom(source: string): string | null
   /** What a message still here carries beside its words, by where it is on this disk; null for none. */
@@ -376,16 +390,24 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   // ── When one comes due ───────────────────────────────────────────────────
 
-  /** Whether a held message waits for one ahead of it in its chat: still to go, or on its way. */
+  /**
+   * Whether a held message waits for one ahead of it in its chat: still to go, or on its way. One that a
+   * Stop held back is neither.
+   */
   const isBehind = (entry: Pending): boolean =>
     entry.queued === true &&
     messages
       .slice(0, messages.indexOf(entry))
-      .some((ahead) => ahead.queued && ahead.failure === undefined && sameChat(ahead, entry))
+      .some((ahead) => ahead.queued && ahead.failure === undefined && !ahead.onHold && sameChat(ahead, entry))
 
-  /** When a message is next looked at; null for one that waits on the person (failed) or another, or is on its way. */
+  /**
+   * When a message is next looked at; null for one that waits on the person (failed, or held back by a Stop)
+   * or another, or is on its way.
+   */
   const dueAt = (entry: Pending): number | null =>
-    entry.failure !== undefined || entry.sending || isBehind(entry) ? null : Math.max(entry.sendAt, entry.retryAt ?? 0)
+    entry.failure !== undefined || entry.sending || entry.onHold || isBehind(entry)
+      ? null
+      : Math.max(entry.sendAt, entry.retryAt ?? 0)
 
   function arm(): void {
     if (timer !== null) clearTimer(timer)
@@ -478,7 +500,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
         entry.text,
         // A retry is a new command: the first one's receipt answers its own id
         // with its refusal.
-        `scheduled-message:${entry.id}${entry.attempt ? `:${entry.attempt}` : ''}`,
+        `${SEND_COMMAND_PREFIX}${entry.id}${entry.attempt ? `:${entry.attempt}` : ''}`,
         entry.carried,
         ...(steer ? [{ steer: true } as const] : []),
       )
@@ -508,6 +530,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     const reason = failureWords(result.message)
     log(`A scheduled message was not sent: ${reason}.`)
     entry.failure = reason
+    entry.onHold = undefined
     entry.waitingSince = undefined
     changed()
   }
@@ -515,6 +538,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
   // A turn ended in a chat with a message waiting on it: look again shortly,
   // rather than at the next half-minute poll.
   function onConversationEvent(event: ConversationEvent): void {
+    // The person wrote into the chat: what their Stop held back follows it.
+    if (event.type === 'user_message' && isPersonsOwn(event.payload)) return releaseChat(event)
     if (event.type !== 'turn_completed' && event.type !== 'turn_failed') return
     let moved = false
     const at = now()
@@ -526,12 +551,39 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     if (moved) arm()
   }
 
+  /** Whether a `user_message` is one the person sent just now: not Studio's own, and not one that waited here. */
+  function isPersonsOwn(payload: ConversationEvent['payload']): boolean {
+    const commandId = payload?.commandId
+    return (
+      !readConversationMessageOrigin(payload?.origin) &&
+      !(typeof commandId === 'string' && commandId.startsWith(SEND_COMMAND_PREFIX))
+    )
+  }
+
+  function holdBack(chat: ScheduledMessageChat): void {
+    const waiting = messages.filter((entry) => entry.queued && entry.failure === undefined && sameChat(entry, chat))
+    if (waiting.every((entry) => entry.onHold)) return
+    for (const entry of waiting) entry.onHold = true
+    changed()
+  }
+
+  function releaseChat(chat: ScheduledMessageChat): void {
+    const waiting = messages.filter((entry) => entry.onHold && sameChat(entry, chat))
+    if (!waiting.length) return
+    for (const entry of waiting) {
+      entry.onHold = undefined
+      entry.retryAt = undefined
+    }
+    changed()
+  }
+
   // ── What a window asks ───────────────────────────────────────────────────
 
   /** The person asked for it again: looked at afresh, a refused one under a command id of its own. */
   function readyAgain(entry: Pending): void {
     if (entry.failure !== undefined) entry.attempt = (entry.attempt ?? 0) + 1
     entry.failure = undefined
+    entry.onHold = undefined
     entry.retryAt = undefined
   }
 
@@ -611,24 +663,28 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.thisChatAlreadyHoldsAs }
     const at = now()
     const id = newId()
-    messages = [
-      ...messages,
-      {
-        id,
-        workspaceId: chat.workspaceId,
-        agentId: chat.agentId,
-        text,
-        sendAt: at,
-        createdAt: at,
-        // Due now and, as far as the machine that queued it knew, behind a
-        // running turn: the tray says it waits on the turn from the start.
-        waitingSince: at,
-        queued: true,
-        sources: [source],
-        ...(carried ? { carried } : {}),
-      },
-    ]
+    const entry: Pending = {
+      id,
+      workspaceId: chat.workspaceId,
+      agentId: chat.agentId,
+      text,
+      sendAt: at,
+      createdAt: at,
+      // Due now and, as far as the machine that queued it knew, behind a
+      // running turn: the tray says it waits on the turn from the start.
+      waitingSince: at,
+      queued: true,
+      sources: [source],
+      ...(carried ? { carried } : {}),
+    }
+    // A new message after a Stop goes ahead of what the Stop held back, which
+    // follows it.
+    place(
+      entry,
+      messages.find((candidate) => candidate.onHold && !candidate.sending && sameChat(candidate, chat)),
+    )
     changed()
+    releaseChat(chat)
     return { ok: true, id }
   }
 
@@ -764,6 +820,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     hold,
     sendHeldNow,
     moveHeld,
+    holdBack,
+    release: releaseChat,
     heldFrom,
     carriedOf: (id) => messages.find((entry) => entry.id === id)?.carried ?? null,
     scheduleFrom,
@@ -838,6 +896,7 @@ function readPending(raw: unknown): Pending[] {
       createdAt: raw.createdAt,
       ...(isTime(raw.waitingSince) ? { waitingSince: raw.waitingSince } : {}),
       ...(raw.queued === true ? { queued: true as const } : {}),
+      ...(raw.queued === true && raw.onHold === true ? { onHold: true as const } : {}),
       ...(USAGE_LIMIT_PROVIDERS.includes(raw.untilLimitReset as UsageLimitProvider)
         ? { untilLimitReset: raw.untilLimitReset as UsageLimitProvider }
         : {}),

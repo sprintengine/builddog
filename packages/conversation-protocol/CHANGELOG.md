@@ -18,6 +18,10 @@
   `moveQueued` puts one before `beforeId`, or last without it. Both go with
   `conversation-queued-sends`. A desktop now sends each held message as a turn
   of its own, in the order of the `queued` frame, where it used to join them.
+- **A person's Stop holds the queue.** `interrupt` leaves the messages that the
+  desktop holds in place, each with `onHold` in the `queued` frame. `resumeQueued`
+  lets them go on, and so does the person's next message, which goes first. A
+  reader built before it ignores the member and has nothing to change.
 - **`command` on a `ConversationQueuedMessage`**: the message opens with a slash
   command, so it is never sent into a running turn. A reader built before it
   ignores the member.

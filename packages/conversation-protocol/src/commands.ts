@@ -102,6 +102,9 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   while the agent waits on an answer, and once the message is on its way.
  *   `moveQueued` puts a held message before `beforeId`, another held one, or
  *   last without it. Both need `conversation-queued-sends`.
+ * - `resumeQueued` lets the messages that a person's `interrupt` held back
+ *   (`onHold` in their frame) go on, in order. The person's next message does
+ *   the same, so a client without the command loses nothing.
  * - `stopSubagent` stops one agent the chat spawned, named by the call that
  *   spawned it (the `toolUseId` its `subagent_status` events carry), and
  *   leaves the chat, its turn and its other agents running; between turns
@@ -257,6 +260,7 @@ export type ConversationCommand =
   | { kind: 'cancelQueued'; queuedId: string }
   | { kind: 'sendQueuedNow'; queuedId: string }
   | { kind: 'moveQueued'; queuedId: string; beforeId?: string }
+  | { kind: 'resumeQueued' }
   | { kind: 'stopSubagent'; toolUseId: string }
   | { kind: 'messageSubagent'; toolUseId: string; message: string }
   | { kind: 'handoff' }
@@ -370,6 +374,7 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
   'cancelQueued',
   'sendQueuedNow',
   'moveQueued',
+  'resumeQueued',
   'stopSubagent',
   'messageSubagent',
   'handoff',
@@ -404,6 +409,11 @@ export type ConversationQueuedMessage = {
    * a running turn: sending it now (`sendQueuedNow`) stops the turn first.
    */
   command?: true
+  /**
+   * A person stopped the turn it waited on, so it stays until they resume the
+   * queue (`resumeQueued`), send it now, or send a message, which it follows.
+   */
+  onHold?: true
   /** When it was first held (epoch ms). */
   createdAt: number
   /**

@@ -56,7 +56,7 @@ Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `d
 `chatMemoryKeys.test.ts`.
 **Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
-(`sendQueuedNow`, `moveQueued`) and `studio-scheduled-messages.ts`; the desktop's rows are
+(`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
 `src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
 hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts`, and its side question is
 `mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,

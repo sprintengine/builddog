@@ -1102,6 +1102,14 @@ the same build. A message in the `conversation.queued` frame has `command: true`
 when it opens with a slash command. The file that keeps the queue
 (`scheduled-messages`) did not change shape: the order of its entries is the order
 that they go in, and entries that an older version joined go as they were joined.
+`conversation.resumeQueued` (`key`, `commandId`) (2026-12-22, `conversation:operate`)
+lets go of what a person's Stop held back: those messages have `onHold: true` in the
+`conversation.queued` frame and in the file. A client from before it shows them as
+waiting and has no Resume; its next message, sent or queued, releases them and goes
+first. An older client's Stop and send on a message that the server holds is a plain
+`interrupt`, so there the message is held as well, until the person sends one. A server from before it
+never says `onHold`, so nothing offers Resume. A version that goes back to before it
+ignores the field and sends the messages when the chat is free.
 What a follower of one chat reads and does beside its stream, by the chat's key,
 as the tailnet lane served it (2026-11-12, `followed.ts`): the per-chat push
 topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and

@@ -795,9 +795,14 @@ refused when its turn came stays in the list with its `failure`, which the
 bubble shows in the error ink as "Not sent: …". A send the desktop will not hold (its twenty are
 full, say) is shown as not sent, with the reason, as any refused send is.
 
+Stop, on the phone or anywhere else, holds what waits on the desktop (`onHold` in
+the list). With the box empty, Resume takes the send's place and lets it go on
+(`resumeQueued`). Send now sends one and leaves the rest, and a new message goes
+straight in, with the held ones after it.
+
 Not every message goes to the desktop (`queuedSends.ts`):
 
-- With no turn running, and none that the desktop still holds, a message goes
+- With no turn running, and none that the desktop will still send by itself, a message goes
   straight into the chat. Behind ones still held there it is handed over too,
   so that it goes after them.
 - A message with pictures or files goes to the desktop only where it holds

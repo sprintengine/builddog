@@ -423,6 +423,8 @@ type StudioConversationMethodMap = {
    */
   'conversation.sendQueuedNow': Command<'sendQueuedNow'>
   'conversation.moveQueued': Command<'moveQueued'>
+  /** Lets the messages that a person's Stop held back go on (the conversation lane's `resumeQueued`). */
+  'conversation.resumeQueued': Command<'resumeQueued'>
   /**
    * Stops one agent the chat spawned, by the call that spawned it (its lane's
    * `toolUseId`; the conversation lane's `stopSubagent`), and leaves the chat,
@@ -544,6 +546,7 @@ export const STUDIO_COMMAND_METHODS = {
   'conversation.cancelQueued': 'cancelQueued',
   'conversation.sendQueuedNow': 'sendQueuedNow',
   'conversation.moveQueued': 'moveQueued',
+  'conversation.resumeQueued': 'resumeQueued',
   'conversation.stopSubagent': 'stopSubagent',
   'conversation.messageSubagent': 'messageSubagent',
   'conversation.setReasoningEffort': 'setReasoningEffort',
@@ -869,6 +872,7 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
   'conversation.cancelQueued': command('conversation.cancelQueued', 'cancelQueued'),
   'conversation.sendQueuedNow': command('conversation.sendQueuedNow', 'sendQueuedNow'),
   'conversation.moveQueued': command('conversation.moveQueued', 'moveQueued'),
+  'conversation.resumeQueued': command('conversation.resumeQueued', 'resumeQueued'),
   'conversation.stopSubagent': command('conversation.stopSubagent', 'stopSubagent'),
   'conversation.messageSubagent': command('conversation.messageSubagent', 'messageSubagent'),
   'conversation.setReasoningEffort': command('conversation.setReasoningEffort', 'setReasoningEffort'),

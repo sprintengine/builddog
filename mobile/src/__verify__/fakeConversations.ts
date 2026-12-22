@@ -1343,7 +1343,13 @@ export const fakeConversationsApi: ConversationApi = {
             );
             if (--chat.pending === 0) endTurn("turn_completed");
           } else if (command.kind === "interrupt") {
+            // As the desktop's: a Stop holds back what waits.
+            chat.desktopHeld = chat.desktopHeld.map((message) => ({ ...message, onHold: true as const }));
             if (chat.turnOpen) endTurn("turn_failed");
+            tellHeld();
+          } else if (command.kind === "resumeQueued") {
+            chat.desktopHeld = chat.desktopHeld.map(({ onHold: _onHold, ...message }) => message);
+            tellHeld();
           } else if (command.kind === "stopSubagent") {
             publish(event("subagent_status", { toolUseId: command.toolUseId, status: "stopped" }, 0, owner));
           } else if (command.kind === "messageSubagent") {

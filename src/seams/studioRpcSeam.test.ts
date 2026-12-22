@@ -402,6 +402,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'conversation.cancelQueued': 'request',
     'conversation.sendQueuedNow': 'request',
     'conversation.moveQueued': 'request',
+    'conversation.resumeQueued': 'request',
     // So is stopping one agent of a chat: no SDK call names it yet.
     'conversation.stopSubagent': 'request',
     'conversation.messageSubagent': 'request',

@@ -34,6 +34,7 @@ const WRITES = [
   'cancelQueued',
   'sendQueuedNow',
   'moveQueued',
+  'resumeQueued',
   'unwatchPullRequest',
   'scheduleSend',
   'sendScheduledNow',

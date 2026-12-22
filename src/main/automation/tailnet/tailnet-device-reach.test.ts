@@ -104,6 +104,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.cancelQueued': CHAT_OPERATE,
   'conversation.sendQueuedNow': CHAT_OPERATE,
   'conversation.moveQueued': CHAT_OPERATE,
+  'conversation.resumeQueued': CHAT_OPERATE,
   'conversation.stopSubagent': CHAT_OPERATE,
   'conversation.messageSubagent': CHAT_OPERATE,
   'conversation.setReasoningEffort': CHAT_OPERATE,

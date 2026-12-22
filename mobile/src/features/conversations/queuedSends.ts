@@ -109,6 +109,8 @@ export type QueuedBubble =
       carries?: QueuedCarry;
       /** It opens with a slash command, so it is never sent into a running turn. */
       command?: true;
+      /** A Stop holds it back, so it can be sent with no turn running. */
+      onHold?: true;
     };
 
 function counted(count: number, one: string): string {
@@ -173,9 +175,12 @@ export function holdsOnDesktop(input: {
   );
 }
 
-/** Whether the desktop holds a message that it will still send; one it could not send waits on the person. */
+/**
+ * Whether the desktop holds a message that it will still send by itself. One it could not send waits on the
+ * person, and so does one that a Stop holds back: a new message goes straight in, ahead of it.
+ */
 export function desktopSendsMore(messages: readonly ConversationQueuedMessage[]): boolean {
-  return messages.some((message) => message.failure === undefined);
+  return messages.some((message) => message.failure === undefined && !message.onHold);
 }
 
 /**
@@ -231,6 +236,7 @@ export function queuedBubbles(input: {
         text: message.text,
         ...(message.failure !== undefined ? { failure: message.failure } : {}),
         ...(message.command ? { command: true as const } : {}),
+        ...(message.onHold ? { onHold: true as const } : {}),
         ...(queuedCarryLine(message) !== null
           ? {
               carries: {

@@ -243,6 +243,11 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
       scheduled().moveHeld(id, beforeId)
       return { ok: true }
     },
+    holdBack: (chat) => scheduled().holdBack(chat),
+    resume(chat) {
+      scheduled().release(chat)
+      return { ok: true }
+    },
     // In the order they go, which the scheduled messages keep.
     list(chat) {
       return heldIn(chat)
@@ -252,6 +257,7 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
           text: message.text,
           createdAt: message.createdAt,
           ...(message.failure !== undefined ? { failure: message.failure } : {}),
+          ...(message.onHold ? { onHold: true as const } : {}),
           ...message.carries,
         }))
     },

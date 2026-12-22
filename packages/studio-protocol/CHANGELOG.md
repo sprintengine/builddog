@@ -8,6 +8,8 @@
   `conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`), under
   `conversation:operate` and `conversation-queued-sends`, send a held message
   ahead of the others and change the order that they go in.
+- `conversation.resumeQueued` (`key`, `commandId`), under the same two, lets the
+  messages that a person's Stop held back go on.
 
 ### Added (saved layout templates kept the same on the owner's desktops)
 

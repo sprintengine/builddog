@@ -438,6 +438,7 @@ export function drivesChat(command: ConversationCommand): boolean {
     case 'scheduleSend':
     case 'sendScheduledNow':
     case 'sendQueuedNow':
+    case 'resumeQueued':
       return true
     case 'resolveApproval':
       return command.decision !== 'deny'
@@ -863,6 +864,10 @@ export type ConversationHeldMessages = {
   sendNow(chat: ChatOf, id: string, steer: boolean): HeldAnswer
   /** Put a held message before another, or last with none named. Refused once either is on its way. */
   move(chat: ChatOf, id: string, beforeId?: string): HeldAnswer
+  /** A person stopped the chat's turn: none of what it has held goes until they resume it, or send a message. */
+  holdBack(chat: ChatOf): void
+  /** What a Stop held back goes on, in order. */
+  resume(chat: ChatOf): HeldAnswer
   /** What the chat has held now, in the order it goes, leaving out one already on its way. */
   list(chat: ChatOf): ConversationQueuedMessage[]
   /** Something held changed, for some chat. */
@@ -2159,6 +2164,10 @@ export function createConversationGatewayHost(
             ? held.move(chat, command.queuedId, command.beforeId)
             : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
         )
+      if (command.kind === 'resumeQueued')
+        return Promise.resolve(
+          held ? held.resume(chat) : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
+        )
       if (command.kind === 'sendQueuedNow') return sendQueuedNow(key, commandId, command.queuedId)
       // As this machine's own Edit from here and Revert: the runtime refuses
       // either in words while a turn runs, and neither needs a live session,
@@ -2463,6 +2472,9 @@ export function createConversationGatewayHost(
             return sent
           }
           case 'interrupt':
+            // A person's Stop holds what waits in the chat, before the turn's end
+            // can let it go. Another agent's does not.
+            if (!registry.sendOrigin) held?.holdBack(chat)
             return api.interrupt({ sessionId: session.sessionId, commandId, ...stamp })
           // One agent, as its Stop on this machine stops it: never a resume,
           // since an agent runs only in a live session. Sent twice, the second

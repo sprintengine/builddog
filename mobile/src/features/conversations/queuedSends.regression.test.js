@@ -48,6 +48,8 @@ test("a held message moves one place up or down, and no further than the ends", 
   assert.equal(heldMove(held, "gone", "up"), null);
   assert.equal(desktopSendsMore(held), true);
   assert.equal(desktopSendsMore([{ ...held[0], failure: "The chat is stopped." }]), false, "one it could not send holds nothing up");
+  assert.equal(desktopSendsMore([{ ...held[0], onHold: true }]), false, "nor does one that a Stop held back: a new message goes first");
+  assert.equal(queuedBubbles({ desktop: [{ ...held[0], onHold: true }], handing: [], phone: [] })[0].onHold, true, "so it can be sent with no turn running");
 });
 
 test("what is still handing over drops what the list names and keeps its identity when nothing moved", () => {

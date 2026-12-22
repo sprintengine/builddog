@@ -1325,13 +1325,25 @@ each is reached only from the desktop that holds it.
   covers this computer's windows, a paired machine and the phone, and whoever
   asked for it holds the message for a turn of its own. A path such as
   `/tmp/log` is not a command.
+  **A person's Stop holds the queue** (2026-12-22). What waits stays in the
+  list, in order, until the person presses Resume, which stands in the place of
+  the send button while the composer is empty (`resumeQueued`), or sends a
+  message, which goes first with the rest after it. Send now on one sends that
+  one and leaves the rest held. The machine that runs the chat keeps the hold
+  (`holdBack` in `scheduled-messages.ts`, `onHold` on each message in the frame),
+  in the file with the messages, so every window and phone shows it and a
+  restart keeps it. Stop and send is not a plain Stop: its message goes next and
+  the ones behind it follow as before, unless they were held already. A turn that
+  ends, fails or meets a usage limit holds nothing, nor does an agent's
+  interrupt, and a message scheduled for a time goes at its time. A Stop on
+  another device does not reach messages that wait in this pane alone.
   A machine without the capability, or one that refuses to hold a
   message, leaves it queued in this pane, which sends its messages one at a
   time, each when the turn before it ends, only while this machine is awake.
   They go after what that machine holds, except for one that the person sends
   now, which goes first. A command among them says Stop and send too. When one
-  is refused, it comes back to the composer and the rest stand still until the person sends a message or
-  presses Send now. Several left behind by a pane that closed come back as
+  is refused, it comes back to the composer and the rest stand still, as they do
+  after a Stop. Several left behind by a pane that closed come back as
   rows that stand still in the same way; one alone comes back to the composer.
   Where the machine also advertises `conversation-queued-attachments`
   (2026-10-25), a message with images, files, skills or mentions is handed

@@ -10,7 +10,7 @@ import { ConversationRuntime } from '../../main/conversation-runtime'
 import { createMockConversationProvider } from '../../main/providers/mock-conversation-provider'
 import type { ConversationProviderAdapter } from '../../main/providers/conversation-provider-adapter'
 import type { ScheduledMessages } from '../../main/scheduled-messages/scheduled-messages'
-import type { ConversationEventType } from '../../shared/conversation-runtime'
+import type { ConversationEventType, ConversationMessageOrigin } from '../../shared/conversation-runtime'
 import { createStudioScheduledMessages, studioHeldMessages } from './studio-scheduled-messages'
 import { createConversationGatewayHost } from './conversation-host'
 
@@ -19,7 +19,7 @@ import { createConversationGatewayHost } from './conversation-host'
 // The runtime, the host and the scheduled messages are the real ones; the
 // provider holds each turn open until the test ends it.
 
-async function fixture(options: { steer: boolean }) {
+async function fixture(options: { steer: boolean; saved?: string }) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-queue-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const turns: Array<{ message: string; end: () => void }> = []
@@ -63,16 +63,19 @@ async function fixture(options: { steer: boolean }) {
     getProviderById: () => undefined,
   })
   let scheduled: ScheduledMessages | null = null
-  const host = createConversationGatewayHost(
-    runtime,
-    (id) => (id === key.workspaceId ? workspaceRoot : null),
-    () => [{ workspaceRoot, workspaceId: key.workspaceId }],
-    () => 'bypass',
-    () => null,
-    async () => null,
-    {},
-    { heldMessages: studioHeldMessages(() => scheduled!, workspaceRoot) },
-  )
+  let file: string | null = options.saved ?? null
+  const hostAs = (registry: { sendOrigin?: ConversationMessageOrigin } = {}) =>
+    createConversationGatewayHost(
+      runtime,
+      (id) => (id === key.workspaceId ? workspaceRoot : null),
+      () => [{ workspaceRoot, workspaceId: key.workspaceId }],
+      () => 'bypass',
+      () => null,
+      async () => null,
+      {},
+      { heldMessages: studioHeldMessages(() => scheduled!, workspaceRoot), ...registry },
+    )
+  const host = hostAs()
   let now = Date.now()
   scheduled = createStudioScheduledMessages({
     dataDir: workspaceRoot,
@@ -82,7 +85,10 @@ async function fixture(options: { steer: boolean }) {
     },
     workspaceRecord: (workspaceId) => (workspaceId === key.workspaceId ? { agents: { agent: {} } } : null),
     createHost: () => host,
-    storage: { read: async () => null, write: async () => undefined },
+    storage: {
+      read: async () => file,
+      write: async (body) => void (file = body),
+    },
     now: () => now,
   })
   await scheduled.start()
@@ -100,7 +106,21 @@ async function fixture(options: { steer: boolean }) {
     turns,
     steers,
     command: (command: ConversationCommand, device = 'phone') => host.command(key, device, `command-${++ids}`, command),
+    /** The same chat reached by an agent's tools rather than by a person. */
+    asAgent: (command: ConversationCommand) =>
+      hostAs({ sendOrigin: { kind: 'studio', reason: 'agent-message' } }).command(
+        key,
+        'agent',
+        `command-${++ids}`,
+        command,
+      ),
     texts: () => list.map((message) => message.text),
+    held: () => list.filter((message) => message.onHold).map((message) => message.text),
+    saved: async () => {
+      await scheduled!.flush()
+      return file
+    },
+    schedule: (text: string) => scheduled!.scheduleFrom(key, text, now + 1_000, 'timed'),
     of: (text: string) => list.find((message) => message.text === text)!,
     /** The clock moves on past every wait, as it does while the turn's end settles. */
     later: () => {
@@ -199,6 +219,122 @@ test('one device moves a queued message and another sees the new order', async (
     assert.deepEqual(chat.texts(), ['One', 'Two', 'Three'])
     const late = await chat.command({ kind: 'moveQueued', queuedId: 'sm-gone' })
     assert.equal(late.ok, false)
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+/** Waits past every timer, as long as the queue would need to send one more. */
+async function staysAt(chat: Chat, count: number) {
+  for (let i = 0; i < 5; i += 1) {
+    chat.later()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.equal(chat.turns.length, count)
+}
+
+/** A chat stopped by the person with One, Two and Three waiting. */
+async function stopped(options: { steer: boolean } = { steer: false }) {
+  const chat = await fixture(options)
+  void chat.command({ kind: 'send', message: 'Fix the tests' })
+  await nextTurn(chat, 1)
+  for (const text of ['One', 'Two', 'Three']) await chat.command(queue(text))
+  assert.deepEqual(chat.held(), [])
+  assert.equal((await chat.command({ kind: 'interrupt' })).ok, true)
+  return chat
+}
+
+test("a person's Stop holds the queue, and Resume lets it go on in order", async () => {
+  const chat = await stopped()
+  try {
+    await staysAt(chat, 1)
+    assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
+    assert.equal((await chat.command({ kind: 'resumeQueued' }, 'laptop')).ok, true)
+    const one = await nextTurn(chat, 2)
+    assert.equal(one.message, 'One')
+    assert.deepEqual(chat.held(), [])
+    one.end()
+    assert.equal((await nextTurn(chat, 3)).message, 'Two')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a new message after a Stop goes first, sent or queued, and the held ones follow it', async () => {
+  // An older client still queues it, as there are messages before it.
+  for (const send of [{ kind: 'send' as const, message: 'New' }, queue('New')]) {
+    const chat = await stopped()
+    try {
+      await staysAt(chat, 1)
+      void chat.command(send)
+      const fresh = await nextTurn(chat, 2)
+      assert.equal(fresh.message, 'New')
+      assert.deepEqual(chat.held(), [])
+      assert.deepEqual(chat.texts(), ['One', 'Two', 'Three'])
+      fresh.end()
+      assert.equal((await nextTurn(chat, 3)).message, 'One')
+    } finally {
+      await chat.cleanup()
+    }
+  }
+})
+
+test('Send now on a held message sends that one, and the rest stay held', async () => {
+  const chat = await stopped()
+  try {
+    assert.equal((await chat.command({ kind: 'sendQueuedNow', queuedId: chat.of('Two').id })).ok, true)
+    const two = await nextTurn(chat, 2)
+    assert.equal(two.message, 'Two')
+    two.end()
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.held(), ['One', 'Three'])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test("Stop and send, a turn that ends, and an agent's interrupt hold nothing", async () => {
+  const chat = await fixture({ steer: false })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    await nextTurn(chat, 1)
+    for (const text of ['One', 'Two', 'Three']) await chat.command(queue(text))
+    await chat.command({ kind: 'sendQueuedNow', queuedId: chat.of('Two').id })
+    assert.equal((await nextTurn(chat, 2)).message, 'Two')
+    assert.deepEqual(chat.held(), [])
+    chat.turns[1]!.end()
+    assert.equal((await nextTurn(chat, 3)).message, 'One', 'the ones behind it go on')
+    assert.equal((await chat.asAgent({ kind: 'interrupt' })).ok, true)
+    assert.equal((await nextTurn(chat, 4)).message, 'Three')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a message scheduled for a time goes past a held queue, and does not let it go', async () => {
+  const chat = await stopped()
+  try {
+    assert.equal(chat.schedule('On time').ok, true)
+    const timed = await nextTurn(chat, 2)
+    assert.equal(timed.message, 'On time')
+    timed.end()
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test('a restart keeps a held queue held', async () => {
+  const before = await stopped()
+  const saved = await before.saved()
+  await before.cleanup()
+  const chat = await fixture({ steer: false, saved: saved! })
+  try {
+    await staysAt(chat, 0)
+    assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
+    await chat.command({ kind: 'resumeQueued' })
+    assert.equal((await nextTurn(chat, 1)).message, 'One')
   } finally {
     await chat.cleanup()
   }

@@ -1227,6 +1227,7 @@ export function parseConversationServerFrame(value: unknown): ConversationParsed
           text: entry.text,
           createdAt: entry.createdAt,
           ...(entry.command === true ? { command: true as const } : {}),
+          ...(entry.onHold === true ? { onHold: true as const } : {}),
           ...(typeof entry.failure === 'string' && entry.failure.length <= 2_000 ? { failure: entry.failure } : {}),
           ...queuedCarries(entry),
         })

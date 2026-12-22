@@ -1476,12 +1476,13 @@ export function usePhoneConversation(
     [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer],
   );
   // Take back a message the desktop holds, send it ahead of the others, or
-  // move it among them, by the id its list names it by. Settles when the
+  // move it among them, by the id its list names it by, or let the ones that a
+  // Stop held back go on. Settles when the
   // desktop answers; its next `queued` frame then says what it holds. Refused
   // once the message is on its way into the chat.
   const heldCommand = useCallback(
     (
-      command: Extract<ConversationCommand, { kind: "cancelQueued" | "sendQueuedNow" | "moveQueued" }>,
+      command: Extract<ConversationCommand, { kind: "cancelQueued" | "sendQueuedNow" | "moveQueued" | "resumeQueued" }>,
     ): Promise<CancelHeldResult> =>
       new Promise<CancelHeldResult>((resolve) => {
         if (!stream.current) {
@@ -1504,6 +1505,7 @@ export function usePhoneConversation(
   );
   const cancelHeld = useCallback((queuedId: string) => heldCommand({ kind: "cancelQueued", queuedId }), [heldCommand]);
   const sendHeldNow = useCallback((queuedId: string) => heldCommand({ kind: "sendQueuedNow", queuedId }), [heldCommand]);
+  const resumeHeld = useCallback(() => heldCommand({ kind: "resumeQueued" }), [heldCommand]);
   const moveHeld = useCallback(
     (queuedId: string, to: { beforeId?: string }) => heldCommand({ kind: "moveQueued", queuedId, ...to }),
     [heldCommand],
@@ -1855,6 +1857,7 @@ export function usePhoneConversation(
     cancelHeld,
     sendHeldNow,
     moveHeld,
+    resumeHeld,
     askSideQuestion,
     holdsScheduled,
     desktopScheduled,

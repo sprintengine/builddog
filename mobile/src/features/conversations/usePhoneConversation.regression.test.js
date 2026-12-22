@@ -897,6 +897,10 @@ test("a held message is sent now and moved by the id the desktop's list gives it
   assert.deepEqual(plain(h.commands.at(-1).command), { kind: "moveQueued", queuedId: "q2", beforeId: "q1" });
   frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
   assert.deepEqual(plain(await moved), { ok: true });
+  const resumed = h.render().resumeHeld();
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "resumeQueued" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  assert.deepEqual(plain(await resumed), { ok: true });
   h.unmount();
 });
 test("a message written after the turn ended goes behind what the desktop still holds", async () => {

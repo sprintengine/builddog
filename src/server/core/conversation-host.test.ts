@@ -335,6 +335,8 @@ function memoryHeld() {
     },
     sendNow: () => ({ ok: true }),
     move: () => ({ ok: true }),
+    holdBack: () => undefined,
+    resume: () => ({ ok: true }),
     list: (chat) => lists.get(chatOf(chat)) ?? [],
     onChanged: (listener) => {
       listeners.add(listener)

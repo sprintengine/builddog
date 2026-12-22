@@ -176,6 +176,7 @@ function farMethods(
     'conversation.cancelQueued': typed('conversation.cancelQueued', () => ({})),
     'conversation.sendQueuedNow': typed('conversation.sendQueuedNow', () => ({})),
     'conversation.moveQueued': typed('conversation.moveQueued', () => ({})),
+    'conversation.resumeQueued': typed('conversation.resumeQueued', () => ({})),
     'conversation.resolveApproval': typed('conversation.resolveApproval', () => ({})),
     'conversation.answerQuestion': typed('conversation.answerQuestion', () => ({})),
     'conversation.interrupt': typed('conversation.interrupt', () => ({})),
@@ -1134,6 +1135,30 @@ test('a machine that takes no steer offers Stop and send for the message it hold
     await chat.act(async () => chat.button('Stop and send')!.click())
     expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a queue that a Stop held back over there offers Resume here, and a new message goes straight in', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+      chat.emit({
+        type: 'queued',
+        messages: [{ id: 'sm-1', text: 'Keep the print styles square', createdAt: 1_700_000_000_000, onHold: true }],
+      })
+    })
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(chat.far['conversation.resumeQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref })
+    await chat.act(async () => chat.button('Send now')!.click())
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    await chat.act(async () => chat.type('Something else'))
+    await chat.act(async () => chat.enter())
+    const sent = chat.far['conversation.send'].mock.lastCall![0] as Record<string, unknown>
+    expect(sent.message).toBe('Something else')
+    expect(sent.queue, 'not behind the held one').toBeUndefined()
   } finally {
     await chat.unmount()
   }

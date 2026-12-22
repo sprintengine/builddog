@@ -1823,6 +1823,99 @@ test('messages queued in the view go one at a time, in order, each as a turn of 
   }
 })
 
+/** A chat whose first turn, One, the person stopped with `waiting` queued in the view. */
+async function stoppedChat(waiting: string[]) {
+  const calls: string[] = []
+  const releases: Array<() => void> = []
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return { ok: true }
+  })
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({ sendTurn, api: { conversationSessionInterrupt: interrupt } })
+  const say = async (text: string) => {
+    await chat.act(async () => chat.type(text))
+    await chat.act(async () => chat.enter())
+  }
+  await say('One')
+  await chat.act(async () => chat.emit({ type: 'event', event: event('turn_started', { turnId: 't1' }) }))
+  for (const text of waiting) await say(text)
+  await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[aria-label="Stop responding"]')!.click())
+  expect(interrupt).toHaveBeenCalledOnce()
+  await chat.act(async () => {
+    chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+    releases[0]!()
+  })
+  return {
+    chat,
+    calls,
+    say,
+    end: (turn: number) => chat.act(async () => releases[turn]!()),
+    leave: async () => {
+      // Rows left behind would come back in the next chat that is mounted.
+      for (;;) {
+        const remove = chat.host.querySelector<HTMLButtonElement>('[aria-label="Remove"]')
+        if (!remove) break
+        await chat.act(async () => remove.click())
+      }
+      for (const release of releases) release()
+      await chat.unmount()
+    },
+  }
+}
+
+test('Stop holds what is queued in the view, and Resume lets it go on in order', async () => {
+  const { chat, calls, end, leave } = await stoppedChat(['Two', 'Three'])
+  try {
+    expect(calls).toEqual(['One'])
+    await chat.act(async () => chat.type('typing'))
+    expect(chat.button('Resume'), 'the send is back while there is something to send').toBeUndefined()
+    await chat.act(async () => chat.type(''))
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(calls).toEqual(['One', 'Two'])
+    await end(1)
+    expect(calls).toEqual(['One', 'Two', 'Three'])
+    expect(chat.button('Resume')).toBeUndefined()
+  } finally {
+    await leave()
+  }
+})
+
+test('after a Stop a new message goes first and the queue follows it; Send now on one leaves the rest', async () => {
+  const { chat, calls, say, end, leave } = await stoppedChat(['Two', 'Three', 'Four'])
+  try {
+    const row = Array.from(chat.host.querySelectorAll('[aria-label="Queued message"]')).find((item) =>
+      item.textContent?.includes('Three'),
+    )!
+    await chat.act(async () =>
+      Array.from(row.querySelectorAll('button'))
+        .find((item) => item.textContent?.includes('Send now'))!
+        .click(),
+    )
+    expect(calls).toEqual(['One', 'Three'])
+    await end(1)
+    expect(calls, 'the rest stay').toEqual(['One', 'Three'])
+    expect(chat.button('Resume')).toBeDefined()
+    await say('New')
+    expect(calls).toEqual(['One', 'Three', 'New'])
+    await end(2)
+    expect(calls).toEqual(['One', 'Three', 'New', 'Two'])
+  } finally {
+    await leave()
+  }
+})
+
+test('Stop with nothing queued offers no Resume', async () => {
+  const { chat, calls, leave } = await stoppedChat([])
+  try {
+    expect(calls).toEqual(['One'])
+    expect(chat.button('Resume')).toBeUndefined()
+  } finally {
+    await leave()
+  }
+})
+
 test('a queued message that is refused comes back to the composer, and the next does not go ahead of it', async () => {
   const calls: string[] = []
   let end = () => undefined as void

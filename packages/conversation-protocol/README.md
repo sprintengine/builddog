@@ -129,7 +129,8 @@ and adds, each behind its capability:
   turn ends, answered once it is held, each held message as a turn of its own;
   `cancelQueued` with a `queuedId` takes one back, `sendQueuedNow` sends it
   ahead of the others, into the running turn or in place of it, and
-  `moveQueued` puts it before `beforeId`, or last; and `{ type: 'watchQueued', requestId }` has the desktop send a
+  `moveQueued` puts it before `beforeId`, or last; a person's `interrupt` holds them
+  back (`onHold`) until `resumeQueued` or the person's next message; and `{ type: 'watchQueued', requestId }` has the desktop send a
   `queued` frame (`ConversationQueuedFrame`: the chat's `key` and its held
   `messages`, whole each time) now and whenever what it holds changes. A
   desktop without it drops `queue`, so a send made while a turn runs is

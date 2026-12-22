@@ -186,6 +186,8 @@ export type ConversationTransport = {
   cancelQueued?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
   /** Send a message that server holds ahead of the others: into the running turn, or in place of it. */
   sendQueuedNow?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
+  /** Let the messages that a Stop held back on that server go on. */
+  resumeQueued?(input: { key: ConversationKey }): Promise<ConversationTransportResult>
   /** Put a message that server holds before another it holds, or last with none named. */
   moveQueued?(input: {
     key: ConversationKey
@@ -564,6 +566,7 @@ function studioCalls(
     cancelQueued: (input) => parts().cancelQueued(input),
     sendQueuedNow: (input) => parts().sendQueuedNow(input),
     moveQueued: (input) => parts().moveQueued(input),
+    resumeQueued: (input) => parts().resumeQueued(input),
     scheduleSend: (input) => parts().scheduleSend(input),
     sendScheduledNow: (input) => parts().sendScheduledNow(input),
     cancelScheduled: (input) => parts().cancelScheduled(input),
