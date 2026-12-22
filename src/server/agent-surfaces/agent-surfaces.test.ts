@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { testDatabaseAt } from '../../../tests/studio-database'
+import { surfaceSnapshotMessages } from './agent-surface-check'
 import { createAgentSurfaceTools } from './agent-surface-tools'
 import { createAgentSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
 
@@ -267,6 +268,37 @@ test('surface.check describes components and says what would refuse a surface, a
     { metadata: { kind: 'external-local' } },
   )
   assert.equal(notAgent.code, 'not_an_agent')
+})
+
+test('a surface names the oldest catalogue that has its components, so a client that is not updated still draws it', () => {
+  const [made] = surfaceSnapshotMessages({ surfaceId: 's', components: COMPONENTS, data: {} })
+  assert.equal((made.createSurface as { catalogId: string }).catalogId, 'builddog/catalog/8')
+  const newer = [{ id: 'root', component: 'SecretField' }]
+  const [later] = surfaceSnapshotMessages({ surfaceId: 's', components: newer, data: {} })
+  assert.equal((later.createSurface as { catalogId: string }).catalogId, 'builddog/catalog/9')
+})
+
+test('no surface asks for a password: each way of drawing one is refused and names secret.ask', async () => {
+  const f = fixture()
+  const withField = (field: Record<string, unknown>) => ({
+    surfaceId: 'login',
+    components: [
+      { id: 'root', component: 'Stack', children: ['field'] },
+      { id: 'field', ...field },
+    ],
+    data: { kind: 'text' },
+  })
+  const wanted: Record<string, unknown>[] = [
+    { component: 'Input', label: 'Password', type: 'password' },
+    { component: 'Input', label: 'Password', type: { '@path': '/kind' } },
+    { component: 'SecretField', name: 'k', label: 'Key', sites: ['https://api.example.com'] },
+  ]
+  for (const tool of ['surface.show', 'surface.ask', 'surface.check'])
+    for (const field of wanted)
+      assert.match(JSON.stringify(await f.call(tool, withField(field))), /secret\.ask/u, `${tool} ${field.component}`)
+  assert.equal((await f.call('surface.show', withField({ component: 'Input', label: 'Name', type: 'text' }))).ok, true)
+  const update = { surfaceId: 'login', components: [{ id: 'field', ...wanted[0] }] }
+  assert.match(JSON.stringify(await f.call('surface.update', update)), /secret\.ask/u)
 })
 
 test('an answer held for the agent is taken back when it asks again and takes it, so it hears the answer once', async () => {

@@ -14486,6 +14486,8 @@ export const en = {
         '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
       idTaken: (id: string) =>
         `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSecrets: (id: string) =>
+        `Component "${id}" would take a password. What is typed in a surface is kept in the conversation in plain text, so ask for it with secret.ask, which gives the person a private card.`,
       noSuchSurface: (id: string) =>
         `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
       componentsList:

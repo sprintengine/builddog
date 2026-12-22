@@ -1,8 +1,6 @@
+import { COMPONENT_CATALOG } from '../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentNode } from '../../../packages/extension-sdk/src/components/tree'
-import {
-  COMPONENT_CATALOG_ID,
-  SURFACE_PROTOCOL_VERSION,
-} from '../../../packages/extension-sdk/src/components/surface-catalog'
+import { SURFACE_PROTOCOL_VERSION } from '../../../packages/extension-sdk/src/components/surface-catalog'
 import { fitsSurfaceLimits, kib, measureSurfaceValue } from '../../../packages/extension-sdk/src/surfaces/measure'
 import { unholdableIn, type JsonObject } from '../../../packages/extension-sdk/src/surfaces/model'
 import { SURFACE_PANEL_LIMITS } from '../../../packages/extension-sdk/src/surfaces/panel'
@@ -16,7 +14,10 @@ import { withCatalogueHint } from './agent-surface-catalog'
 // that what the agent is told is what a window would do: the catalogue's
 // checks of each component and prop, the limits of a message, of the data and
 // of the drawn tree, and the reader's warnings (a child that names no
-// component). A surface's data is held to what a panel's shared model may
+// component). One thing is refused here that the reader draws: a box for a
+// password. What is typed in a surface becomes its data and the agent's next
+// message, in plain text, so an agent asks for a secret with `secret.ask`
+// instead (agent-secrets.ts). A surface's data is held to what a panel's shared model may
 // hold. Nothing here draws in a window.
 
 /** What an agent's surface is, as it would be drawn. */
@@ -32,12 +33,28 @@ type ReaderModule = typeof import('../../../packages/surface-reader/src/index')
 // Loaded on the first check, so a server whose agents never draw a surface never loads the reader.
 const loadReader = loadOnce((): Promise<ReaderModule> => import('../../../packages/surface-reader/src/index'))
 
+/** The catalogue that every client that draws agents' surfaces knows. */
+const FIRST_CATALOG = 8
+
+/**
+ * The oldest catalogue that has every component of a surface. A client refuses
+ * a surface that is written for a newer catalogue than its own, so a phone that
+ * has not been updated goes on drawing each surface that it can.
+ */
+function catalogIdOf(components: AgentSurfaceDraft['components']): string {
+  const since = components.map(
+    ({ component }) =>
+      (COMPONENT_CATALOG as Record<string, { since: number } | undefined>)[String(component)]?.since ?? 0,
+  )
+  return `builddog/catalog/${Math.max(FIRST_CATALOG, ...since)}`
+}
+
 /** The A2UI messages that make a surface from nothing: the surface with its data, then its components. */
 export function surfaceSnapshotMessages(draft: AgentSurfaceDraft): [Record<string, unknown>, Record<string, unknown>] {
   return [
     {
       version: SURFACE_PROTOCOL_VERSION,
-      createSurface: { surfaceId: draft.surfaceId, catalogId: COMPONENT_CATALOG_ID, dataModel: draft.data },
+      createSurface: { surfaceId: draft.surfaceId, catalogId: catalogIdOf(draft.components), dataModel: draft.data },
     },
     {
       version: SURFACE_PROTOCOL_VERSION,
@@ -60,11 +77,24 @@ export function surfaceDataProblem(data: JsonObject): string | null {
     : copy.server.agentSurfaces.dataTooLarge(kib(limits.maxSize))
 }
 
+/**
+ * Whether a component would take a secret. An Input's `type` that is not
+ * written out may become `password` later, so it counts too.
+ */
+const takesSecret = (component: Record<string, unknown>): boolean =>
+  component.component === 'SecretField' ||
+  (component.component === 'Input' &&
+    component.type !== undefined &&
+    component.type !== 'text' &&
+    component.type !== 'search')
+
 /** Draw a surface with the reader, as a client would, and say what it drew or why it would not. */
 export async function checkAgentSurface(draft: AgentSurfaceDraft): Promise<AgentSurfaceChecked> {
   const said = copy.server.agentSurfaces
   const dataProblem = surfaceDataProblem(draft.data)
   if (dataProblem) return { ok: false, error: dataProblem }
+  const secret = draft.components.find(takesSecret)
+  if (secret) return { ok: false, error: said.noSecrets(String(secret.id)) }
   let module: ReaderModule
   try {
     module = await loadReader()
