@@ -498,6 +498,9 @@ mutation classes in
 `src/main/automation/tailnet/tailnet-scopes.ts`. The listed tools are recorded in
 `src/main/automation/__fixtures__/gateway-tools-list.json`. Doc:
 `docs/connecting-an-mcp-client.md`. Tests: `src/main/automation/tailnet/tailnet-device-mcp-reach.test.ts`.
+A tool that waits (`subagent.*` and `conversation.wait` with a wait, `surface.ask`) starts with `beginGatewayWait` in
+`src/server/tools/client-tool-gateway.ts`, which cuts the wait to what the agent's CLI holds a call open for and says when
+the agent gave up. Codex's limit is set in `src/main/codex-mcp-overrides.ts`. Tests: `src/main/automation/mcp-dispatch.test.ts`.
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.

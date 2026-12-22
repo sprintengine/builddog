@@ -3761,6 +3761,7 @@ export const en = {
       },
       // src/main/automation/mcp-dispatch.ts
       mcpDispatch: {
+        cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
           `${tool} was not run: it does not take the ${count === 1 ? 'argument' : 'arguments'} ${undeclared}. ${declared ? `It takes ${declared}.` : 'It takes no arguments.'}`,
         unknownTool: (name: unknown) => `Unknown tool "${name}".`,

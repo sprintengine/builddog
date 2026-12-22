@@ -2219,7 +2219,7 @@ test("a Codex chat is handed the app's gateway once, with its identity, and its 
   // `.codex/config.toml` with: Codex merges it into that entry rather than
   // starting a second server. The person's own servers stay as they were.
   expect(overrides).toEqual([
-    'mcp_servers.builddog={ "command" = "/Users/dev/.builddog/bin/studio", "args" = ["mcp"], "env_vars" = ["BUILDDOG_MCP_CHANNEL_TOKEN"], "env" = { "BUILDDOG_USER_DATA_DIR" = "/Users/dev/Library/Application Support/BuildDog", "BUILDDOG_WORKSPACE_ID" = "workspace", "BUILDDOG_AGENT_ID" = "agent", "BUILDDOG_AGENT_CLI" = "codex" } }',
+    'mcp_servers.builddog={ "command" = "/Users/dev/.builddog/bin/studio", "args" = ["mcp"], "env_vars" = ["BUILDDOG_MCP_CHANNEL_TOKEN"], "env" = { "BUILDDOG_USER_DATA_DIR" = "/Users/dev/Library/Application Support/BuildDog", "BUILDDOG_WORKSPACE_ID" = "workspace", "BUILDDOG_AGENT_ID" = "agent", "BUILDDOG_AGENT_CLI" = "codex", "BUILDDOG_TOOL_TIMEOUT_MS" = "660000" }, "tool_timeout_sec" = 660 }',
     'mcp_servers.railway={ "command" = "npx", "args" = ["-y", "@railway/mcp"] }',
   ])
 })

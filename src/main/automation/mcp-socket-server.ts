@@ -7,6 +7,7 @@ import { gatewayLaunchDigest } from '../../server/tools/client-tool-gateway'
 
 import {
   createMcpDispatcher,
+  type McpDispatchIo,
   declaredProtocolVersion,
   isRecord,
   jsonRpcErrorResponse,
@@ -163,6 +164,7 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
     let buffer = ''
     const context: McpConnectionContext = { metadata: { kind: 'external-local' } }
     connectionContexts.set(socket, context)
+    ended.set(socket, new AbortController())
     if (options.clientTools)
       untracks.set(
         socket,
@@ -195,21 +197,40 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
         // A cancellation is about a call that is still running, which the
         // queue would make it wait behind: it is handled as it arrives.
         if (line && isCancellation(line)) void handleLine(socket, line)
-        else if (line) pending = pending.then(() => handleLine(socket, line))
+        else if (line) {
+          const receivedAt = Date.now()
+          // The next one starts once this one is answered, or only waits: a
+          // tool that waits minutes for a person would hold up every call that
+          // the agent made beside it.
+          pending = pending.then(
+            () =>
+              new Promise<void>((next) => {
+                void handleLine(socket, line, { receivedAt, onWaiting: next }).finally(next)
+              }),
+          )
+        }
         newline = buffer.indexOf('\n')
       }
     })
     const forget = () => {
       sockets.delete(socket)
       connectionContexts.delete(socket)
+      // The client tools hear first that the agent went, which is why their
+      // calls end; then every other call of its own that waits ends too.
       untracks.get(socket)?.()
       untracks.delete(socket)
+      ended.get(socket)?.abort()
+      ended.delete(socket)
     }
     socket.on('close', forget)
     socket.on('error', forget)
   }
 
-  async function handleLine(socket: Socket, line: string): Promise<void> {
+  async function handleLine(
+    socket: Socket,
+    line: string,
+    queued: Pick<McpDispatchIo, 'receivedAt' | 'onWaiting'> = {},
+  ): Promise<void> {
     // A line queued behind a slow call outlives its socket. Its context went
     // with the socket, and running it under a fresh one would be a stranger's.
     const context = connectionContexts.get(socket)
@@ -255,8 +276,11 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
 
     try {
       const result = await dispatcher.dispatch(parsed.method, params, context, undefined, {
+        ...queued,
         requestId: id,
         notify: (message) => respond(socket, message),
+        // An agent that has gone waits on nothing.
+        ...(ended.has(socket) ? { signal: ended.get(socket)!.signal } : {}),
       })
       if (result.kind === 'no_response') {
         if (!isNotification) respond(socket, { jsonrpc: '2.0', id, result: {} })
@@ -291,6 +315,7 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
 
   const connectionContexts = new Map<Socket, McpConnectionContext>()
   const untracks = new Map<Socket, () => void>()
+  const ended = new Map<Socket, AbortController>()
 
   return {
     start,

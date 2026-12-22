@@ -178,6 +178,7 @@ function appearsAlive(pid) {
  * Only the local socket is sent it — a token means nothing on another machine.
  */
 function connectFrameBody({ withLaunchToken = false } = {}) {
+  const toolTimeoutMs = Number(studioEnv('BUILDDOG_TOOL_TIMEOUT_MS'))
   const launchToken = withLaunchToken ? studioEnv(CHANNEL_TOKEN_ENV).trim() : ''
   return JSON.stringify({
     jsonrpc: '2.0',
@@ -187,6 +188,8 @@ function connectFrameBody({ withLaunchToken = false } = {}) {
       agentId: studioEnv('BUILDDOG_AGENT_ID'),
       agentName: studioEnv('BUILDDOG_AGENT_NAME'),
       cliId: studioEnv('BUILDDOG_AGENT_CLI'),
+      // How long the agent's CLI holds a call open, where its entry says.
+      ...(toolTimeoutMs > 0 ? { toolTimeoutMs } : {}),
       ...(launchToken ? { launchToken } : {}),
     },
   })
@@ -372,8 +375,7 @@ function runLocal(infoPathArg) {
       if (!connected) {
         if (!retry) return
         // Said once per reconnect: an MCP client keeps a server's stderr in its log.
-        if (!saidNotBack)
-          process.stderr.write('builddog-mcp-bridge: BuildDog is not answering yet; still waiting.\n')
+        if (!saidNotBack) process.stderr.write('builddog-mcp-bridge: BuildDog is not answering yet; still waiting.\n')
         saidNotBack = true
         void reconnect(retry.previous, retry.attempt)
         return
