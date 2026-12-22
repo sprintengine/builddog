@@ -1,7 +1,6 @@
-// The homepage's clone of the BuildDog window in its BuildDog Dark theme. This file
-// writes the frame: the rail, the chat list and the band over the workspace.
-// app-clone-scenes.js writes what plays inside the workspace, and
-// mb-scene.js draws it on the homepage and runs the loop. The look follows the app's own components
+// The homepage's clone of the BuildDog window in its BuildDog Dark theme. This
+// file writes the rail and the chat list. mb-scene.js puts them in a window,
+// writes what plays beside them and runs the loop. The look follows the app's own components
 // (AppRail, WorkspaceSidebar, WorkspaceBand), with the tokens copied into
 // app-clone-tokens.css.
 
@@ -64,39 +63,4 @@ function sidebarHtml() {
       <div class="ac-rows">${CHATS.map(chatRowHtml).join('')}</div>
     </div>
   </aside>`
-}
-
-// The band over the workspace holds the open tab as one centred pill.
-function bandHtml() {
-  return `
-  <div class="ac-band">
-    <span class="ac-tab"><span class="ac-tab-glyph">${ICON.claude}</span><span class="ac-tab-title">Chart the frame times</span><i class="ac-notch"></i></span>
-    <span class="ac-band-end">${ICON.sidebar}</span>
-  </div>`
-}
-
-// The pane beside the chat: the dev server's page in the app's browser,
-// with the chart that the agent made. It sits at the window's right, where
-// the card crops it, so it only has to look right in passing.
-function asideHtml() {
-  return `
-  <section class="ac-aside">
-    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.server}</span><span class="ac-tab-title">localhost:5173</span></span></div>
-    <div class="ac-address"><span>${ICON.back}</span><span>${ICON.forward}</span><code>localhost:5173/soak</code></div>
-    <div class="ac-page"><h3>Soak report</h3>${chartHtml()}</div>
-  </section>`
-}
-
-function cloneWindowHtml() {
-  return `
-  <div class="ac-win">
-    ${railHtml()}
-    ${sidebarHtml()}
-    <section class="ac-work">
-      ${bandHtml()}
-      <div class="ac-scene ac-scene-chat">${chatSceneHtml()}</div>
-      <div class="ac-scene ac-scene-term">${termSceneHtml()}</div>
-    </section>
-    ${asideHtml()}
-  </div>`
 }
