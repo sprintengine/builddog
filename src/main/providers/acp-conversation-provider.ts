@@ -92,6 +92,7 @@ import type {
 import { turnUsageOf } from '../../shared/conversation/turn-usage'
 import {
   CONVERSATION_MAX_MODEL_OPTIONS,
+  isConversationReasoningEffortId,
   type ConversationWireModelOption,
 } from '../../../packages/conversation-protocol/src/public'
 import type {
@@ -955,9 +956,11 @@ type State = {
   // chat's differs.
   modelSwitch?: AcpModelSwitch
   appliedModelId?: string
-  // The model list last reported to the runtime, so a respawn or an update
-  // that changes it is reported again and one that does not is not.
-  reportedModels?: string
+  // The thinking levels of the model that the session is on, where it has any.
+  effort?: AcpEffort
+  // The models and thinking levels last reported to the runtime, so a respawn
+  // or an update that changes them is reported again and one that does not is not.
+  reportedChoices?: string
   // The title the agent last gave the session, so that the same one sent
   // again is not written to the chat again.
   reportedTitle?: string
@@ -1712,18 +1715,58 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     discovering.set(key, discovery)
     return discovery
   }
+  // Reads the thinking levels off a set of config options, which always comes
+  // whole. `onStart` says that the model has only now been chosen, so the level
+  // it is on is the one that it starts on.
+  const noteEffort = (state: State, configOptions: unknown, onStart: boolean) => {
+    if (!Array.isArray(configOptions)) return
+    const found = acpThinkingLevels(configOptions)
+    const before = state.effort
+    // A level that a person chose may outlast the model it was chosen on.
+    const chosen = before !== undefined && before.current !== before.own
+    const kept = before?.own !== undefined && found?.levels.includes(before.own) ? before.own : undefined
+    state.effort = found && {
+      ...found,
+      own: found.offersDefault ? 'default' : onStart && !chosen ? found.current : kept,
+    }
+    const levels = found?.levels ?? []
+    state.capabilities = { ...state.capabilities, reasoningEfforts: levels.length ? levels : null }
+  }
+  // Puts the session on the level that the turn asks for, or on the agent's own
+  // when it asks for none. OpenCode 1.x starts a session on the first level its
+  // model lists, which is the lowest, while its own terminal names none.
+  const applyEffort = async (state: State, connection: AcpConnection, wanted: string | undefined) => {
+    const { effort } = state
+    if (!effort) return
+    const asked = wanted !== undefined && effort.levels.includes(wanted)
+    const value = asked ? wanted : effort.own
+    if (value === undefined || value === effort.current) return
+    try {
+      const answer = await connection.setSessionConfigOption({
+        sessionId: state.nativeId!,
+        configId: effort.configId,
+        value,
+      })
+      effort.current = value
+      noteEffort(state, answer.configOptions, false)
+    } catch (error) {
+      // A chat on another level than the agent's own still works; one on
+      // another than the person chose would not be what they asked for.
+      if (asked) throw error
+    }
+  }
   // Tells the runtime the session's list when it differs from what it was
   // last told: after a respawn or a reload, or an agent's update. Inside a
   // turn it goes with the turn; between turns, on the session's own channel,
   // so a chat sitting idle shows the agent's new list at once.
-  const reportModels = (state: State) => {
+  const reportChoices = (state: State) => {
     if (state.loading) return
-    const models = state.capabilities.models ?? []
-    const key = JSON.stringify(models)
-    if (key === state.reportedModels) return
-    state.reportedModels = key
-    if (state.turn) emit(state, 'session_updated', { capabilities: { models } })
-    else state.input.onSessionEvent?.(event(state, 'session_updated', { capabilities: { models } }))
+    const capabilities = acpChoices(state.capabilities)
+    const key = JSON.stringify(capabilities)
+    if (key === state.reportedChoices) return
+    state.reportedChoices = key
+    if (state.turn) emit(state, 'session_updated', { capabilities })
+    else state.input.onSessionEvent?.(event(state, 'session_updated', { capabilities }))
   }
   // The title the agent gave the session, kept as the chat's generated title,
   // which never replaces a name the person typed (conversation-index.ts). It
@@ -1758,18 +1801,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         : connection.setSessionConfigOption({ sessionId, configId: via.configId, value }),
     )
     // Each model has thinking levels of its own, and a switch starts it on one.
-    if (isRecord(switched)) await useDefaultEffort(state, connection, switched.configOptions)
-  }
-  // Leaves the thinking level to the agent where it offers that. OpenCode 1.x
-  // starts a session on the first level its model lists, which is the lowest,
-  // while its own terminal names none.
-  const useDefaultEffort = async (state: State, connection: AcpConnection, configOptions: unknown) => {
-    const configId = acpEffortToReset(configOptions)
-    if (configId === undefined) return
-    // A chat on another thinking level still works.
-    await connection
-      .setSessionConfigOption({ sessionId: state.nativeId!, configId, value: 'default' })
-      .catch(() => undefined)
+    if (isRecord(switched)) noteEffort(state, switched.configOptions, true)
   }
   // The agent's command list, for the composer's `/` menu. ACP agents send it
   // on their own schedule — right after `session/new`, outside any turn — and
@@ -1788,12 +1820,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // The agent's options changed under the session (its list, or a model it
     // switched to itself): the list is kept and said at once, in a turn or not.
     if (value.sessionUpdate === 'config_option_update') {
+      noteEffort(state, value.configOptions, false)
       const models = acpAgentModels({ configOptions: value.configOptions })
-      if (!models) return
-      state.modelSwitch = models.via
-      noteModels(state, models.options)
-      void modelMemory?.write(profile.id, models.options)
-      reportModels(state)
+      if (models) {
+        state.modelSwitch = models.via
+        noteModels(state, models.options)
+        void modelMemory?.write(profile.id, models.options)
+      }
+      reportChoices(state)
       return
     }
     // The agent named the session, often after a turn has ended.
@@ -2316,8 +2350,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         defaultModel !== undefined &&
         models?.current !== undefined &&
         models.current !== defaultModel
+      state.effort = undefined
+      noteEffort(state, session.configOptions, began)
       if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
-      else await useDefaultEffort(state, connection, session.configOptions)
     }
     try {
       await Promise.race([initialize(), spawnFailed])
@@ -2428,7 +2463,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       }
       const notice = state.resumeNotice
       state.resumeNotice = undefined
-      state.reportedModels = JSON.stringify(state.capabilities.models ?? [])
+      state.reportedChoices = JSON.stringify(acpChoices(state.capabilities))
       return [
         event(state, 'session_started', { providerSessionId: state.nativeId, capabilities: state.capabilities }),
         ...(notice ? [event(state, 'session_updated', { providerSessionId: state.nativeId, notice })] : []),
@@ -2479,11 +2514,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           if (input.signal?.aborted || state.cancelled) throw new Error('interrupted')
           // A model switched since the session last ran lands here, before the
           // prompt, so this turn is the first on the new model.
-          reportModels(state)
           if (state.input.modelId !== state.appliedModelId) {
             await switchModel(state, state.connection!, state.input.modelId)
             state.appliedModelId = state.input.modelId
           }
+          await applyEffort(state, state.connection!, input.reasoningEffort)
+          reportChoices(state)
           await applySessionMode(state, input.mode)
           // not-copy: the checkpoint hook reads this as a tool's name, and the tool-kind matcher compares it.
           await state.input.onBeforeTool?.('ACP agent turn')
@@ -2840,13 +2876,44 @@ export function acpAgentModels(
   }
 }
 
-/** The id of a session's thinking level option when it offers `default` and is on another level. */
-function acpEffortToReset(configOptions: unknown): string | undefined {
-  const option = (Array.isArray(configOptions) ? configOptions : []).find(
-    (entry) => isRecord(entry) && entry.category === 'thought_level' && Array.isArray(entry.options),
+/** What the agent lets a person choose between, as the runtime is told of it. */
+const acpChoices = ({ models, reasoningEfforts }: ConversationCapabilities) => ({
+  models: models ?? [],
+  reasoningEfforts,
+})
+
+/** A session's thinking level option: its levels, lowest first, and the one that it is on. */
+type AcpThinkingLevels = { configId: string; levels: string[]; current?: string; offersDefault: boolean }
+/** The same, with the level that leaves the choice to the agent, where that is known. */
+type AcpEffort = AcpThinkingLevels & { own?: string }
+
+// The levels that agents have been seen to name, lowest first. Grok lists its
+// own from the highest, and a person steps through them from the lowest.
+const THINKING_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+
+/** The thinking levels among a session's config options. `default` is the agent's own choice rather than a level. */
+export function acpThinkingLevels(configOptions: readonly unknown[]): AcpThinkingLevels | undefined {
+  const option = configOptions.find(
+    (entry): entry is { id: string; currentValue?: unknown; options: unknown[] } =>
+      isRecord(entry) &&
+      entry.category === 'thought_level' &&
+      typeof entry.id === 'string' &&
+      entry.id !== '' &&
+      Array.isArray(entry.options),
   )
-  const offered = option?.options.some((entry: unknown) => isRecord(entry) && entry.value === 'default')
-  return offered && option.currentValue !== 'default' && typeof option.id === 'string' ? option.id : undefined
+  if (!option) return undefined
+  const values = option.options
+    .flatMap((entry) => (isRecord(entry) && Array.isArray(entry.options) ? entry.options : [entry]))
+    .flatMap((entry) => (isRecord(entry) && isConversationReasoningEffortId(entry.value) ? [entry.value] : []))
+  const levels = [...new Set(values)].filter((value) => value !== 'default')
+  if (levels.every((level) => THINKING_LEVELS.includes(level)))
+    levels.sort((a, b) => THINKING_LEVELS.indexOf(a) - THINKING_LEVELS.indexOf(b))
+  return {
+    configId: option.id,
+    levels,
+    ...(typeof option.currentValue === 'string' ? { current: option.currentValue } : {}),
+    offersDefault: values.includes('default'),
+  }
 }
 
 function modelRows(rows: ReadonlyArray<{ id?: unknown; label?: unknown }>): ConversationWireModelOption[] {

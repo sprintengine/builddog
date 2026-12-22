@@ -13,16 +13,18 @@ import { conversationPermissionModes, conversationSignIn } from '../../shared/co
 const agent = `
 const { createInterface } = require('node:readline');
 const { appendFileSync } = require('node:fs');
-let serial=100, pending=new Map(), signedIn=process.env.GROK_SIGNED_IN==='default';
+let serial=100, pending=new Map(), signedIn=process.env.GROK_SIGNED_IN==='default', effort='high';
+const options=()=>[{id:'reasoning_effort',name:'Reasoning Effort',category:'thought_level',type:'select',currentValue:effort,options:['xhigh','high','medium','low'].map(value=>({value,name:value}))}];
 const send=value=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...value})+'\\n');
 const request=(method,params)=>new Promise(resolve=>{const id=++serial;pending.set(id,resolve);send({id,method,params})});
 createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result);return}
- appendFileSync('calls.log',JSON.stringify({method:m.method,methodId:p.methodId,meta:p._meta})+'\\n');
+ appendFileSync('calls.log',JSON.stringify({method:m.method,methodId:p.methodId,value:p.value,meta:p._meta})+'\\n');
  if(m.method==='initialize')return send({id:m.id,result:{protocolVersion:1,agentCapabilities:{loadSession:true,promptCapabilities:{image:true}},authMethods:[...(process.env.GROK_SIGNED_IN?[{id:'cached_token',name:'cached_token'}]:[]),{id:'grok.com',name:'Grok',description:'Sign in with Grok'}],_meta:{modelState:{currentModelId:'grok-4.6',availableModels:[{modelId:'grok-4.6',name:'Grok 4.6',_meta:{totalContextTokens:500000}},{modelId:'grok-4.7-build-fast',name:'Grok 4.7 Fast',_meta:{totalContextTokens:256000}}]}}}});
  if(m.method==='authenticate'){signedIn=(p.methodId==='xai.api_key'&&process.env.XAI_API_KEY==='good')||p.methodId==='cached_token';return send(signedIn?{id:m.id,result:{}}:{id:m.id,error:{code:-32000,message:'Authentication required'}})}
- if(m.method==='session/new'||m.method==='session/load')return send(signedIn?{id:m.id,result:{sessionId:'native'}}:{id:m.id,error:{code:-32000,message:'Authentication required',data:'no auth method id provided'}});
+ if(m.method==='session/new'||m.method==='session/load')return send(signedIn?{id:m.id,result:{sessionId:'native',configOptions:options()}}:{id:m.id,error:{code:-32000,message:'Authentication required',data:'no auth method id provided'}});
+ if(m.method==='session/set_config_option'){effort=p.value;return send({id:m.id,result:{configOptions:options()}})}
  if(m.method!=='session/prompt')return send({id:m.id,result:{}});
  const {steps,meta}=JSON.parse(p.prompt[0].text);
  for(const {ask,totalTokens,...update} of steps){
@@ -63,11 +65,17 @@ async function grok(env: Record<string, string>, permissionPreset: ConversationP
       (await readFile(join(root, 'calls.log'), 'utf8'))
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line) as { method: string; methodId?: string; meta?: unknown }),
-    play: async (steps: unknown[], meta?: unknown) => {
+        .map((line) => JSON.parse(line) as { method: string; methodId?: string; value?: string; meta?: unknown }),
+    play: async (steps: unknown[], meta?: unknown, reasoningEffort?: string) => {
       const events: ConversationEvent[] = []
       const message = JSON.stringify({ steps, meta })
-      for await (const event of await provider.sendTurn({ ...input, turnId: 'turn', requestId: 'request', message })) {
+      for await (const event of await provider.sendTurn({
+        ...input,
+        turnId: 'turn',
+        requestId: 'request',
+        message,
+        ...(reasoningEffort ? { reasoningEffort } : {}),
+      })) {
         events.push(event)
         if (event.type === 'approval_requested')
           await provider.resolveApproval({
@@ -306,5 +314,22 @@ test("What Grok's classifier holds back in Auto is asked, and left to the person
     } finally {
       await f.cleanup()
     }
+  }
+})
+
+test("Grok's thinking levels are offered from the lowest, and a chat that asks for none goes back to the first", async () => {
+  // Grok 1.0.116 lists them from the highest, and has no `default` among them.
+  const f = await grok({ GROK_SIGNED_IN: 'default' })
+  try {
+    expect((await f.start())[0]?.payload?.capabilities).toMatchObject({
+      reasoningEfforts: ['low', 'medium', 'high', 'xhigh'],
+    })
+    await f.play([], undefined, 'low')
+    await f.play([], undefined, 'low')
+    await f.play([])
+    await f.play([])
+    expect((await f.calls()).flatMap((call) => call.value ?? [])).toEqual(['low', 'high'])
+  } finally {
+    await f.cleanup()
   }
 })

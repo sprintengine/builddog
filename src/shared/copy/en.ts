@@ -7491,6 +7491,18 @@ export const en = {
         isAsking: ' is asking',
         theAnswerDidNotGo: 'Couldn’t send your response. Try again.',
       },
+      // src/renderer/src/components/panels/agentChat/chatEngine.ts
+      chatEngine: {
+        effortLevels: {
+          none: 'None',
+          minimal: 'Minimal',
+          low: 'Low',
+          medium: 'Medium',
+          high: 'High',
+          xhigh: 'Extra high',
+          max: 'Max',
+        },
+      },
       // src/renderer/src/components/panels/agentChat/subagentResult.tsx
       subagentResult: {
         error: 'Error',

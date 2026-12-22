@@ -439,9 +439,14 @@ OpenCode asks before it reads a `.env` file, by its own default. Manual and
 Auto keep that rule, and Auto leaves the question to the person even inside the
 workspace (`asksPerson` in the profile). `.env.example` is read freely.
 
-No ACP chat has an effort picker yet. Where an agent's thinking level option
-offers `default`, the session is put on it as it opens and after every model
-switch, because OpenCode 1.x otherwise runs a model at its lowest level.
+Where an agent's session has a thinking level option, its levels are the
+chat's effort levels (`capabilities.reasoningEfforts`), on the desktop and for
+a chat on a paired machine. Each model has its own, so they are read again after
+every model switch and appear once the chat's session is open: New chat does not
+offer them. The level is set before each prompt. With none picked, the session
+is on the agent's own: its `default` where it offers one, because OpenCode 1.x
+otherwise runs a model at its lowest level, else the level that the model
+started on.
 
 An Antigravity agent leaves commands and timers running after its reply, and
 carries on by itself when one is done, with no message to answer. That is a
@@ -457,8 +462,7 @@ profile (`src/main/providers/acp-conversation-provider.ts`).
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched
 through that option. The ACP documentation describes a thinking-level option
-beside it, which a chat leaves at the agent's own setting, since no ACP chat has
-an effort channel yet. In a terminal, `agy models` lists each reasoning level of
+beside it, which is read as any agent's is. In a terminal, `agy models` lists each reasoning level of
 a model as an id of its own, and that is the list a terminal agent picks from.
 Whether `agy acp` keeps a session in the person's history is not documented, so
 BuildDog opens no bare session to read the models unless the handshake says

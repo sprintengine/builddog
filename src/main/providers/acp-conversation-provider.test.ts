@@ -77,10 +77,10 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(process.env.REMEMBERS&&(m.method==='session/new'||m.method==='session/load')){const was=m.method==='session/load'?left():{};model=was.model??(process.env[process.env.SETUP_VARIABLE]?'opencode/other':'opencode/big-pickle');mode=was.mode??'build';opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['opencode/big-pickle','opencode/other'].map(value=>({value,name:value}))},{id:'mode',name:'Session Mode',category:'mode',type:'select',currentValue:mode,options:[{value:'build',name:'build'},{value:'plan',name:'plan'}]}]})}
  if(process.env.REMEMBERS&&m.method==='session/set_config_option'){if(p.configId==='model')model=p.value;else mode=p.value;require('node:fs').writeFileSync('left.json',JSON.stringify({model,mode}));return result(m.id,{configOptions:[]})}
  // EFFORTS: the thinking level option of OpenCode 1.18.32, read off a live session on 2026-12-22. It starts on the
- // first level that the model lists, and every answer carries all the options.
+ // first level that the model lists, and every answer carries all the options. 'fake/plain' is a model without levels.
  const options=()=>[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['fake/m1','fake/m2'].map(value=>({value,name:value}))},{id:'effort',name:'Effort',description:'Available effort levels for this model',category:'thought_level',type:'select',currentValue:effort,options:['low','medium','high','default'].map(value=>({value,name:value}))}];
  if(process.env.EFFORTS&&(m.method==='session/new'||m.method==='session/load')){model='fake/m1';effort='low';return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:options()})}
- if(process.env.EFFORTS&&m.method==='session/set_config_option'){if(p.configId==='model'){model=p.value;effort='low'}else effort=p.value;return result(m.id,{configOptions:options()})}
+ if(process.env.EFFORTS&&m.method==='session/set_config_option'){if(p.configId==='model'){model=p.value;effort='low'}else effort=p.value;return result(m.id,{configOptions:options().slice(0,model==='fake/plain'?1:2)})}
  if(process.env.EFFORTS&&m.method==='session/prompt'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:model+' '+effort}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
@@ -2117,7 +2117,7 @@ test('a model list the agent changes while the chat is idle is said at once, on 
     const deadline = Date.now() + 2000
     while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
     expect(outside.map((event) => [event.type, event.payload?.capabilities])).toEqual([
-      ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
+      ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }], reasoningEfforts: null }],
     ])
     expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
   } finally {
@@ -2388,6 +2388,38 @@ test('a session is left on the thinking level that the agent chooses, after a mo
     expect(existsSync(join(other.root, 'sessions.log'))).toBe(false)
   } finally {
     await other.cleanup()
+  }
+})
+
+test('a turn runs on the thinking level the chat asks for, among those of the model it is on', async () => {
+  const f = await fixture(false, undefined, { EFFORTS: '1' })
+  const run = async (reasoningEffort?: string) =>
+    payloads(await turn({ ...f, input: { ...f.input, reasoningEffort } } as typeof f, 'which'), 'content_delta')[0]
+      ?.text
+  try {
+    expect(f.started[0]?.payload?.capabilities).toMatchObject({ reasoningEfforts: ['low', 'medium', 'high'] })
+    expect(await run('high')).toBe('fake/m1 high')
+    await f.provider.setModel?.({ ...f.input, nextModelId: 'fake/m2' } as never)
+    expect(await run('high')).toBe('fake/m2 high')
+    f.provider.disposeChildProcess?.('session', { force: true })
+    expect(await run('medium')).toBe('fake/m2 medium')
+    // A level of another model's, or none, is the agent's own choice.
+    expect(await run('max')).toBe('fake/m2 default')
+    expect(await run()).toBe('fake/m2 default')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('the thinking levels are said again when a model switch changes them', async () => {
+  const f = await fixture(false, undefined, { EFFORTS: '1' })
+  try {
+    await f.provider.setModel?.({ ...f.input, nextModelId: 'fake/plain' } as never)
+    expect(payloads(await turn(f, 'which'), 'session_updated')).toContainEqual(
+      expect.objectContaining({ capabilities: expect.objectContaining({ reasoningEfforts: null }) }),
+    )
+  } finally {
+    await f.cleanup()
   }
 })
 
