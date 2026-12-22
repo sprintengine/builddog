@@ -114,28 +114,28 @@ test("the desktop's refusals become plain sentences a person can act on", async 
   assert.deepEqual(await read("scope_required"), {
     ok: false,
     failure: "refused",
-    title: "This phone may not start chats on mac-mini.",
+    title: "This phone isn’t allowed to start chats on mac-mini.",
     message: "Pair again with chat control to start one here.",
   });
   assert.equal((await read("unknown_workspace")).title, "That project is no longer open on mac-mini.");
   assert.equal((await read("workspace_folder_missing")).title, "That project has no folder on mac-mini, so there is nowhere to start the chat.");
   assert.equal((await read("no_cli_selected")).message, "Pick one under Agent and model.");
-  assert.equal((await read("cli_not_conversational")).title, "That CLI cannot run as a chat on mac-mini.");
+  assert.equal((await read("cli_not_conversational")).title, "That agent can’t run as a chat on mac-mini.");
   // Nothing was started; New reads the code to offer starting without a worktree.
   assert.deepEqual(await read("worktree_unavailable", "No worktree could be made."), {
     ok: false,
     failure: "refused",
-    title: "mac-mini could not make a worktree for the chat.",
+    title: "mac-mini couldn’t make a worktree for the chat.",
     message: "No worktree could be made.",
     code: "worktree_unavailable",
   });
   assert.equal((await read("unsupported_effort")).code, "unsupported_effort");
   assert.equal("code" in (await read("unknown_workspace")), false);
-  assert.deepEqual(await read("conversation_start_failed", "The conversation could not be started."), {
+  assert.deepEqual(await read("conversation_start_failed", "Couldn’t start the chat."), {
     ok: false,
     failure: "refused",
-    title: "mac-mini could not start the chat.",
-    message: "The conversation could not be started.",
+    title: "mac-mini couldn’t start the chat.",
+    message: "Couldn’t start the chat.",
   });
   closeDesktopStudios();
 });
@@ -152,7 +152,7 @@ test("an unpaired phone, and a desktop that does not answer", async () => {
     },
   });
   assert.equal(offline.failure, "unavailable");
-  assert.equal(offline.title, "mac-mini did not answer.");
+  assert.equal(offline.title, "mac-mini didn’t answer.");
   const slow = fakeDesktopStudio({ answer: () => new Promise(() => undefined) });
   const late = await createConversation(target(), { workspaceId: "w" }, { fetchImpl: slow.fetchImpl, WebSocket: slow.WebSocket, timeoutMs: 20 });
   assert.equal(late.title, "mac-mini took too long to start the chat.");
@@ -167,7 +167,7 @@ test("an unpaired phone, and a desktop that does not answer", async () => {
 test("a failure is read from the runtime's error, whatever raised it", () => {
   assert.equal(readConversationCreateFailure(new StudioError("revoked", "x"), "mac-mini").failure, "unpaired");
   assert.equal(readConversationCreateFailure(new StudioError("peer_mismatch", "Paired as another device."), "mac-mini").title, "Paired as another device.");
-  assert.equal(readConversationCreateFailure(new Error("boom"), " ").title, "The desktop did not answer.");
+  assert.equal(readConversationCreateFailure(new Error("boom"), " ").title, "The desktop didn’t answer.");
 });
 
 test("the thread to open: the listed one when it is there, else what the desktop said", () => {
@@ -229,7 +229,7 @@ test("a desktop that makes no chat containers is not asked, and says so", async 
   );
   assert.equal(result.ok, false);
   assert.equal(result.failure, "refused");
-  assert.match(result.message, /does not make chats their own containers/u);
+  assert.match(result.message, /can’t give a chat its own container\. Start the chat without one, or/u);
   assert.equal(desktop.requests.length, 0, "the chat is not started on the desktop's own disk instead");
   closeDesktopStudios();
 });

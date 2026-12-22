@@ -46,7 +46,7 @@ test('/effort steps, sets a named level, or says which levels there are', () => 
   expect(composerAppCommand('/effort HIGH', chat)).toEqual({ kind: 'effort', effort: 'high' })
   expect(composerAppCommand('/effort ludicrous', chat)).toEqual({
     kind: 'refuse',
-    notice: 'Effort is one of low, medium, high.',
+    notice: 'Effort can be low, medium, high.',
   })
   // A chat with no effort control leaves `/effort` to the CLI.
   expect(composerAppCommand('/effort high', { ...chat, efforts: [] })).toBeNull()
@@ -100,7 +100,7 @@ test('/btw asks a side question where the chat answers them, and is the CLI’s 
   expect(composerAppCommand('/BTW why?', answers)).toEqual({ kind: 'sideQuestion', question: 'why?' })
   expect(composerAppCommand('/btw why?', { ...answers, attachments: 1 })).toEqual({
     kind: 'refuse',
-    notice: 'A side question takes words only. Remove the attachments to ask it.',
+    notice: 'A side question can only have text. Remove the attachments to ask it.',
   })
   expect(composerAppCommand('/btw why?', chat)).toBeNull()
 })

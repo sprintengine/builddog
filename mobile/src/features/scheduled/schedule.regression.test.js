@@ -101,7 +101,7 @@ test("a scheduled message's row says when it goes, as the desktop's does", () =>
   assert.equal(scheduledMessageStatus({ sendAt: at, sending: true }, now), "Sending…");
   assert.equal(scheduledMessageStatus({ sendAt: at, waitingSince: now }, now), "Sends when this turn ends");
   assert.equal(scheduledMessageStatus({ sendAt: at, failure: "The chat is archived." }, now), "Couldn't send: the chat is archived.");
-  assert.equal(scheduledMessageStatus({ sendAt: at, failure: " " }, now), "Couldn't send: the chat refused it.");
+  assert.equal(scheduledMessageStatus({ sendAt: at, failure: " " }, now), "Couldn't send: the chat didn’t accept it.");
 });
 
 test("the + sheet's Schedule page offers the desktop menu's quick times, then Custom…", () => {

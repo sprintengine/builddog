@@ -61,7 +61,7 @@ test('GitChangesToolbar', async () => {
     assert.deepEqual(
       labels(band),
       [
-        'Refresh the working tree',
+        'Refresh the list of changes',
         'Discard changes in the selected files',
         'Move to another changelist',
         'Stash all changes',

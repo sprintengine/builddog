@@ -354,7 +354,7 @@ test('a handoff is refused while a turn runs', async () => {
   const turn = chat.sendLater('a long one')
   await underWay
   const handed = await chat.runtime.handoffConversation({ key: chat.key })
-  assert.deepEqual(handed, { ok: false, message: 'Stop the running turn before handing the chat off.' })
+  assert.deepEqual(handed, { ok: false, message: 'Stop the agent before you hand off the chat.' })
   release()
   assert.ok((await turn).ok)
   assert.equal(chat.record.handoffs.length, 0)
@@ -382,7 +382,7 @@ test('a handoff is refused while the agent waits on an answer', async () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
   const handed = await chat.runtime.handoffConversation({ key: chat.key })
-  assert.deepEqual(handed, { ok: false, message: 'Answer what the agent is waiting on before handing the chat off.' })
+  assert.deepEqual(handed, { ok: false, message: 'Answer the agent before you hand off the chat.' })
   release()
   await turn
   assert.equal(chat.record.handoffs.length, 0)
@@ -395,7 +395,7 @@ test('a handoff is refused while an agent the chat started is still working', as
   await chat.send('look into it in the background')
   const handed = await chat.runtime.handoffConversation({ key: chat.key })
   assert.equal(handed.ok, false)
-  assert.match(handed.ok ? '' : handed.message, /An agent this chat started is still working/u)
+  assert.match(handed.ok ? '' : handed.message, /An agent that this chat started is still working\. Wait for it to/u)
   assert.equal(chat.record.handoffs.length, 0)
   assert.notEqual((await chat.events()).at(-1)?.type, 'context_handed_off')
 })
@@ -409,7 +409,10 @@ test('a handoff is refused while a shell or monitor the chat started is still ru
   await chat.send('start the dev server')
   const handed = await chat.runtime.handoffConversation({ key: chat.key })
   assert.equal(handed.ok, false)
-  assert.match(handed.ok ? '' : handed.message, /A shell or monitor this chat started is still running/u)
+  assert.match(
+    handed.ok ? '' : handed.message,
+    /A shell or monitor that this chat started is still running\. Wait for/u,
+  )
   assert.equal(chat.record.handoffs.length, 0)
 })
 
@@ -432,6 +435,6 @@ test('a provider that cannot hand off is refused', async () => {
   assert.ok((await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'one' })).ok)
   assert.deepEqual(await runtime.handoffConversation({ key }), {
     ok: false,
-    message: 'This agent cannot hand a chat off to a new session.',
+    message: 'This agent can’t hand a chat off to a new session.',
   })
 })

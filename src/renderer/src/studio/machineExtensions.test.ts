@@ -93,7 +93,7 @@ test('a machine whose BuildDog runs no extensions says so in words', async () =>
   fakePairedStudios(api, {}, { capabilities: [], owner: true })
   const machine = holdMachineExtensions(MACHINE)
   try {
-    await assert.rejects(machine.installed(), /BuildDog on build-box does not run extensions/u)
+    await assert.rejects(machine.installed(), /BuildDog on build-box can’t run extensions/u)
   } finally {
     machine.release()
   }

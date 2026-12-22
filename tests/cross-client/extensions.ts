@@ -661,7 +661,7 @@ export async function runExtensionsLeg(input: {
         older.close()
         const newer = await open(client, 'newer')
         await newer.until((each) => each.unavailable() !== null, 'a sentence in place of a panel that it cannot read')
-        if (!/could not read/u.test(newer.unavailable()!) || newer.controls.tree() !== null)
+        if (!/couldn’t read/u.test(newer.unavailable()!) || newer.controls.tree() !== null)
           throw new Error(
             `${client.id}: a panel written for a newer catalogue was answered with ${JSON.stringify(newer.unavailable())}`,
           )

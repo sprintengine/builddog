@@ -136,7 +136,7 @@ test('an attached file is read for a chat on another machine, and nothing else i
     name: 'notes.txt',
     dataBase64: Buffer.from('hello').toString('base64'),
   })
-  expect(await files.read('relative/notes.txt')).toEqual({ ok: false, message: 'That is not a file attached here.' })
+  expect(await files.read('relative/notes.txt')).toEqual({ ok: false, message: 'That file isn’t attached here.' })
 })
 
 test('a path nobody attached is not opened, whatever it is', async () => {
@@ -153,12 +153,12 @@ test('only a kind on the list opens; anything else is refused even when attached
   const script = await file('deploy.sh', '#!/bin/sh\n')
   files.register(script)
   await expect(files.open(script)).rejects.toThrow(
-    'deploy.sh is not a kind of file this app opens, so it is only shown in Finder.',
+    'BuildDog can’t open this kind of file, so deploy.sh is only shown in Finder.',
   )
   const plain = await file('NOTES')
   files.register(plain)
   await expect(files.open(plain), 'a name that says nothing about what it is').rejects.toThrow(
-    'is not a kind of file this app opens',
+    'BuildDog can’t open this kind of file, so',
   )
   expect(openPath).not.toHaveBeenCalled()
 })
@@ -170,7 +170,7 @@ test.skipIf(process.platform === 'win32')('a link named like a document is judge
   const disguised = join(root, 'notes.txt')
   await symlink(script, disguised)
   files.register(disguised)
-  await expect(files.open(disguised)).rejects.toThrow('is not a kind of file this app opens')
+  await expect(files.open(disguised)).rejects.toThrow('BuildDog can’t open this kind of file, so')
   expect(openPath).not.toHaveBeenCalled()
 })
 
@@ -183,7 +183,7 @@ test('a folder, a bundle and a file that has gone are refused, in words', async 
   const bundle = join(root, 'Calculator.app')
   await mkdir(bundle)
   files.register(bundle)
-  await expect(files.open(bundle)).rejects.toThrow('is not a kind of file this app opens')
+  await expect(files.open(bundle)).rejects.toThrow('BuildDog can’t open this kind of file, so')
   const gone = join(root, 'gone.pdf')
   files.register(gone)
   await expect(files.open(gone)).rejects.toThrow('gone.pdf is no longer there.')
@@ -204,7 +204,7 @@ test('on macOS an iWork document saved as a package opens like the file would; e
   const disguised = join(root, 'Budget.numbers')
   await symlink(elsewhere, disguised)
   mac.files.register(disguised)
-  await expect(mac.files.open(disguised)).rejects.toThrow('is not a kind of file this app opens')
+  await expect(mac.files.open(disguised)).rejects.toThrow('BuildDog can’t open this kind of file, so')
 
   const linux = setup({ platform: 'linux' })
   linux.files.register(pages)

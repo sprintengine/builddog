@@ -240,7 +240,7 @@ export function keepUnchangedRows(previous: readonly ConversationRow[], next: Co
 
 /**
  * The working line while the provider waits to retry a failed call: what went
- * wrong, and how far through its attempts it is ("Couldn't authenticate ·
+ * wrong, and how far through its attempts it is ("Couldn't sign in ·
  * retry 3 of 10…"). The reason leads because it is the one thing a
  * person can act on: an expired sign-in, a limit.
  */

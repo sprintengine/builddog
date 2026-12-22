@@ -83,7 +83,7 @@ test('a send is checked as the IPC checks it, and reaches its handler with the c
     message: 'x',
     mentions: [{ nope: true }] as never,
   })
-  assert.deepEqual(mentions, { ok: false, message: 'Mention references are invalid.' })
+  assert.deepEqual(mentions, { ok: false, message: 'Those mentions can’t be used.' })
   assert.equal(sends.length, 1)
 })
 
@@ -92,11 +92,11 @@ test('a throw below answers as the IPC answers it, and a handler that is not the
   assert.deepEqual(await chat.providers({}), { ok: false, message: 'provider registry offline' })
   assert.deepEqual(await chat.setModel({ commandId: 'owner:model', sessionId: 's1', modelId: 'm' }), {
     ok: false,
-    message: 'Changing models mid-conversation is unavailable.',
+    message: 'You can’t change models once a chat has started here.',
   })
   const key = { workspaceRoot: '/Users/dev/app', workspaceId: 'ws-1', agentId: 'agent-1' }
-  assert.deepEqual(await chat.revert({ key, turnSeq: 1 }), { ok: false, message: 'Checkpoints are unavailable.' })
-  assert.deepEqual(await chat.attachment('a/b.png'), { ok: false, message: 'Attachments are unavailable.' })
+  assert.deepEqual(await chat.revert({ key, turnSeq: 1 }), { ok: false, message: 'Checkpoints aren’t available here.' })
+  assert.deepEqual(await chat.attachment('a/b.png'), { ok: false, message: 'You can’t attach files here.' })
   assert.deepEqual(await chat.secretStatus({ providerId: 'mock' }), { ok: false, message: 'No secret.' })
 })
 

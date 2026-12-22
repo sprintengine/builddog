@@ -44,7 +44,7 @@ test('server-from-scanned', async () => {
     assert.deepEqual(config.sourceRef, REF)
     assert.equal(config.riskLevel, 'local-command', 'a stdio server runs a process on this machine')
     assert.deepEqual(config.clients, ['claude-code', 'codex'])
-    assert.equal(config.description, 'Declared by the docs plugin.', 'a server with no blurb says who ships it')
+    assert.equal(config.description, 'Added by the docs plugin.', 'a server with no blurb says who ships it')
   })
 
   run('the same mapping with no reference is a custom server, never a source-owned one', () => {

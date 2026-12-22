@@ -175,9 +175,9 @@ test('a worker that stops says why in one sentence, and its viewers subscribe ag
   const { hub, calls, subscriber } = harness()
   const one = subscriber()
   hub.open(one.made)
-  hub.workers.stopped('acme.tasks', 'Extension "acme.tasks" was switched off, so its worker stopped.')
+  hub.workers.stopped('acme.tasks', 'Extension "acme.tasks" was switched off, so it stopped.')
   assert.deepEqual(one.pushed, [
-    { type: 'unavailable', message: 'Extension "acme.tasks" was switched off, so its worker stopped.' },
+    { type: 'unavailable', message: 'Extension "acme.tasks" was switched off, so it stopped.' },
   ])
   assert.equal(hub.workers.viewing('acme.tasks'), true)
   hub.workers.running('acme.tasks')
@@ -186,11 +186,11 @@ test('a worker that stops says why in one sentence, and its viewers subscribe ag
 
 test('a panel that refuses the viewer says why, and one not declared as a surface is not found', async () => {
   const { hub, calls, left, fail, subscriber } = harness()
-  fail(new Error('The tasks could not be read.'))
+  fail(new Error('Couldn’t read the tasks.'))
   const one = subscriber()
   hub.open(one.made)
   await settle()
-  assert.deepEqual(one.pushed, [{ type: 'unavailable', message: 'The tasks could not be read.' }])
+  assert.deepEqual(one.pushed, [{ type: 'unavailable', message: 'Couldn’t read the tasks.' }])
   // A call that failed, a timeout among them, may have left the viewer in the worker: it is told to let it go.
   assert.deepEqual(left, subscribed(calls))
   const undeclared = harness('undeclared')
@@ -208,7 +208,7 @@ test('a panel that draws its own page is refused with a sentence that says only 
   const refused = ownPage.hub.open(ownPage.subscriber().made)
   assert.deepEqual(refused.ok ? null : { code: refused.code, message: refused.message }, {
     code: 'not_found',
-    message: 'This panel draws its own page, which cannot be shown here.',
+    message: 'This kind of panel can’t be shown here.',
   })
 })
 
@@ -288,7 +288,7 @@ test('a panel behind on a full connection is swapped before the connection would
   assert.equal(subscribed(calls).length, 1, 'no new viewer while the connection is full')
   const waiting = {
     type: 'unavailable',
-    message: 'This window fell behind the panel, so the panel waits for it to catch up.',
+    message: 'The panel is waiting for this window to catch up.',
   }
   assert.deepEqual(one.pushed, [waiting], 'the client is told, so that its presses do not go to a dead viewer')
   advance(1_000)

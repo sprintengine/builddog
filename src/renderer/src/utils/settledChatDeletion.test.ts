@@ -39,14 +39,14 @@ test('a pool slot goes back to the pool; one with changes is kept, and the dialo
   expect(
     deletionConfirmation([plan('w1', { worktrees: [worktree({ pooled: true, name: 'pool-03' })] })], titleOf)
       .paragraphs[1],
-  ).toBe('Its worktree pool-03 goes back to the worktree pool. The branch agent/fix-login is kept.')
+  ).toBe('Its worktree pool-03 will be reused. The branch agent/fix-login is kept.')
   const dirty = worktree({ fate: 'keep', keptBecause: 'changes', changedPaths: 4 })
   expect(deletionConfirmation([plan('w1', { worktrees: [dirty] })], titleOf).paragraphs[1]).toBe(
     'Its worktree fix-login is kept: it has 4 uncommitted changes. Commit or discard them, then remove it in Settings ▸ Worktrees.',
   )
   const held = worktree({ fate: 'keep', keptBecause: 'changes', changedPaths: 1, pooled: true, name: 'pool-02' })
   expect(deletionConfirmation([plan('w1', { worktrees: [held] })], titleOf).paragraphs[1]).toBe(
-    'Its worktree pool-02 is kept: it has 1 uncommitted change. The pool holds it for you in Settings ▸ Worktrees, to commit or discard them.',
+    'Its worktree pool-02 is kept: it has 1 uncommitted change. Commit or discard them in Settings ▸ Worktrees.',
   )
 })
 
@@ -64,9 +64,9 @@ test('many chats: one count, what goes, and what stays and why', () => {
   expect(confirmation.confirmLabel).toBe('Delete 3 chats')
   expect(confirmation.paragraphs).toEqual([
     "Their history is deleted for good. Deleted chats can't be brought back.",
-    "1 worktree is removed or goes back to the pool, and its branch is kept. 1 commit that isn't pushed stays on that branch.",
+    "1 worktree is removed or kept for reuse, and its branch is kept. 1 commit that isn't pushed stays on that branch.",
     'Kept: pool-04 (it has 3 uncommitted changes).',
-    "1 other chat can't be deleted now and is left as it is.",
+    "1 other chat can't be deleted now and will be kept.",
   ])
 })
 

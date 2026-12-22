@@ -135,7 +135,7 @@ test('removing a ready slot from the pool asks first, as Settings does', async (
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
   await click(host.querySelector<HTMLElement>(`[aria-label="Actions for worktree ${HEAD.slice(0, 8)}"]`)!)
-  await click(byText(document.body, '[role="menuitem"]', 'Remove from the worktree pool'))
+  await click(byText(document.body, '[role="menuitem"]', 'Remove this spare worktree'))
   const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
   expect(dialog?.textContent).toContain('Remove pool-01?')
   expect(actions).toEqual([])

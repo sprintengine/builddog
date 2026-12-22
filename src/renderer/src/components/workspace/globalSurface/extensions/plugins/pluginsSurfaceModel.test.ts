@@ -276,7 +276,7 @@ test('pluginsSurfaceModel', async () => {
     // could not work, and left Install refusing with no reason given.
     const overCap = plugin('p999', { componentsKnown: false })
     assert.equal(unreadPluginReason(overCap), 'over-scan-limit')
-    assert.equal(describePluginComponents(overCap), 'Not read by this scan')
+    assert.equal(describePluginComponents(overCap), 'Not read this time')
 
     const linked = plugin('42crunch', {
       componentsKnown: false,
@@ -310,11 +310,11 @@ test('pluginsSurfaceModel', async () => {
     // Claude Code is copied for like every other harness. A one-item install
     // does not write enabledPlugins, so the row no longer names a settings key.
     assert.match(plan[0].line, /Skills you install are copied into \.claude\/skills/)
-    assert.match(plan[0].line, /Its hooks are not installed/)
+    assert.match(plan[0].line, /Its hooks won't be installed/)
     assert.equal(/settings\.json/.test(plan[0].line), false, 'a catalogue install does not enable the whole plugin')
     assert.equal(/Enabled as/.test(plan[0].line), false, 'nothing claims Claude Code loads it itself')
     assert.match(plan[1].line, /Skills you install are copied into \.codex\/skills/)
-    assert.match(plan[1].line, /hooks have no equivalent here/)
+    assert.match(plan[1].line, /hooks don't work here/)
     assert.equal(/settings\.json/.test(plan[1].line), false, 'the key is Claude Code\u2019s row alone')
     assert.equal(plan[2].label, 'Shared agents directory')
 
@@ -337,7 +337,7 @@ test('pluginsSurfaceModel', async () => {
       marketplaceRepo: SOURCE.repo,
       harnesses: ['claude'],
     })
-    assert.match(claudeNothing[0].line, /Nothing is copied\. Its hooks are not installed/)
+    assert.match(claudeNothing[0].line, /Nothing is copied\. Its hooks won't be installed/)
     assert.equal(/settings\.json/.test(claudeNothing[0].line), false)
     const hooksOnly = describeInstallPlan({
       plugin: plugin('h', {
@@ -347,7 +347,7 @@ test('pluginsSurfaceModel', async () => {
       marketplaceRepo: '',
       harnesses: ['codex'],
     })
-    assert.match(hooksOnly[0].line, /Nothing to install\. Its hooks are Claude Code-format/)
+    assert.match(hooksOnly[0].line, /Nothing to install\. Its hooks are made for Claude Code and don't work here/)
     // An LSP-only plugin — the shape twelve of the official marketplace's plugins
     // take — says why there is nothing for this harness rather than going blank.
     const lspOnly = describeInstallPlan({
@@ -371,14 +371,14 @@ test('pluginsSurfaceModel', async () => {
       marketplaceRepo: '',
       harnesses: ['codex'],
     })
-    assert.match(lspOnly[0].line, /Nothing to install\. Its LSP servers are Claude Code-format/)
+    assert.match(lspOnly[0].line, /Nothing to install\. Its LSP servers are made for Claude Code and don't work here/)
     const unread = describeInstallPlan({
       plugin: plugin('u', { componentsKnown: false }),
       marketplaceName: 'm',
       marketplaceRepo: 'o/r',
       harnesses: ['claude'],
     })
-    assert.match(unread[0].line, /Known once the plugin has been read/)
+    assert.match(unread[0].line, /Shown once the plugin has loaded/)
   })
 
   run('install availability states its reason instead of doing nothing', () => {
@@ -407,7 +407,7 @@ test('pluginsSurfaceModel', async () => {
         warnings: [],
       }),
       'Installed: 2 skills copied for Claude Code, Codex, Shared agents directory; 1 MCP server added. ' +
-        'New chats can use it, and a chat that is already open can from its next message. ' +
+        'New chats can use it now. Open chats can use it from their next message. ' +
         'You may be asked to sign in the first time.',
     )
     assert.equal(

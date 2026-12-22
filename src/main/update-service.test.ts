@@ -796,7 +796,7 @@ test('Windows, all users: a declined prompt leaves the app running on its versio
   })
   const result = await s.quitAndInstall()
   assert.equal(result.ok, false)
-  assert.match(result.message, /did not get administrator permission.*still on 0\.5\.2/)
+  assert.match(result.message, /wasn’t given administrator permission.*still on 0\.5\.2/)
   assert.deepEqual(steps, ['elevate'], 'no progress window, no shutdown, no quit')
   assert.equal(s.getState().status, 'downloaded', 'the update is still ready')
   assert.equal(s.getState().downloaded, true)
@@ -818,7 +818,7 @@ test('Windows: an installer that will not start brings the app back, with the re
   assert.equal(result.ok, false)
   assert.equal(steps.at(-1), 'relaunch')
   assert.ok(!steps.includes('quit'))
-  assert.match(String(installNotes.written.at(-1)?.failureReason), /could not be started: EACCES/)
+  assert.match(String(installNotes.written.at(-1)?.failureReason), /Couldn’t start the installer: EACCES/)
   // The relaunch exits through app.exit, which still emits quit: no silent
   // installer behind the app coming back, and the reason is kept.
   const notesBefore = installNotes.written.length
@@ -943,7 +943,7 @@ test('a policy that turns updates off refuses every check, download and install,
     const s = service(autoStore())
     const checked = await s.checkForUpdates(true)
     assert.equal(checked.ok, false)
-    assert.match(checked.message, /Acme manages updates/u)
+    assert.match(checked.message, /Acme manages BuildDog on this computer and has turned updates off/u)
     assert.equal((await s.downloadUpdate()).ok, false)
     assert.equal((await s.quitAndInstall()).ok, false)
     assert.equal(hoisted.updater.checks.length, 0)
@@ -970,7 +970,7 @@ test('a policy that allows only stable refuses the nightly channel and moves a n
     const s = service(store)
     const chosen = await s.setChannel('nightly')
     assert.equal(chosen.ok, false)
-    assert.match(chosen.message, /only the stable channel/u)
+    assert.match(chosen.message, /manages BuildDog on this computer and allows only stable updates\./u)
     await s.checkForUpdates(false)
     assert.equal(lastCheck()?.channel, 'latest')
     assert.equal(lastCheck()?.allowPrerelease, false)

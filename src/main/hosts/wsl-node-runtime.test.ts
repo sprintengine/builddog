@@ -48,7 +48,7 @@ test('a download that does not match is refused and removed', async () => {
   await assert.rejects(
     ensureWslNodeArchive(pkg, { cacheDir, fetch: async () => new Response(BODY) }),
     (error: unknown) =>
-      error instanceof WslSetupError && error.fatal && /did not match its checksum/u.test(error.message),
+      error instanceof WslSetupError && error.fatal && /and nodejs\.org changed it\./u.test(error.message),
   )
   assert.deepEqual(existsSync(cacheDir) ? readdirSync(cacheDir) : [], [], 'nothing unverified stays on disk')
 })
@@ -64,7 +64,7 @@ test('no network is a named, fatal reason', async () => {
     (error: unknown) =>
       error instanceof WslSetupError &&
       error.code === 'node-download' &&
-      /Couldn't set up WSL: no network to download Node\.js .*ENOTFOUND/u.test(error.message),
+      /Couldn't set up WSL: there's no network to download Node\.js .*ENOTFOUND/u.test(error.message),
   )
   await assert.rejects(
     ensureWslNodeArchive(pinned(BODY), {

@@ -113,7 +113,9 @@ test('the work that exists only in the chat’s container is said, and the conta
   })
   await settle()
   const dialog = document.body.querySelector('[role="dialog"], [role="alertdialog"]')
-  expect(dialog?.textContent).toContain('It runs in a container of its own, which is removed with it')
+  expect(dialog?.textContent).toContain(
+    'This chat has its own container. That is deleted too, with its home folder and everything in them.',
+  )
   expect(dialog?.textContent).toContain('fix-build')
   expect(dialog?.textContent).toContain('~/work/app')
   expect(dialog?.textContent).not.toContain('It runs on Container on this Mac')

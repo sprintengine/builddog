@@ -18,7 +18,7 @@ describe('a catalogue that cannot be reached', () => {
     const port = await closedPort()
     const failure = await fetchCatalogueJson(`http://127.0.0.1:${port}/official.json`).catch((error: Error) => error)
     expect(failure).toBeInstanceOf(Error)
-    expect((failure as Error).message).toMatch(new RegExp(`could not reach 127\\.0\\.0\\.1:${port}: .*ECONNREFUSED`))
+    expect((failure as Error).message).toMatch(new RegExp(`Couldn't reach 127\\.0\\.0\\.1:${port}: .*ECONNREFUSED`))
   })
 
   test('says when the machine does not trust the certificate', () => {
@@ -26,7 +26,7 @@ describe('a catalogue that cannot be reached', () => {
       code: 'SELF_SIGNED_CERT_IN_CHAIN',
     })
     const error = unreachable('raw.githubusercontent.com', new TypeError('fetch failed', { cause }))
-    expect(error.message).toMatch(/does not trust its certificate \(self-signed certificate in certificate chain\)/)
+    expect(error.message).toMatch(/doesn't trust its certificate \(self-signed certificate in certificate chain\)/)
   })
 
   test('reads the first reason when every address of the host failed', () => {
@@ -37,12 +37,12 @@ describe('a catalogue that cannot be reached', () => {
       },
     )
     const error = unreachable('localhost:9', new TypeError('fetch failed', { cause }))
-    expect(error.message).toBe('BuildDog could not reach localhost:9: connect ECONNREFUSED ::1:9.')
+    expect(error.message).toBe("Couldn't reach localhost:9: connect ECONNREFUSED ::1:9.")
   })
 
   test("names the host when Electron's network stack gives only its error name", () => {
     const error = unreachable('raw.githubusercontent.com', new Error('net::ERR_PROXY_CONNECTION_FAILED'))
-    expect(error.message).toBe('BuildDog could not reach raw.githubusercontent.com: net::ERR_PROXY_CONNECTION_FAILED.')
+    expect(error.message).toBe("Couldn't reach raw.githubusercontent.com: net::ERR_PROXY_CONNECTION_FAILED.")
   })
 
   test('keeps an error that carries no reason as it is', () => {

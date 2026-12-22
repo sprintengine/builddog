@@ -132,7 +132,7 @@ test('the section shows the URL to give a client and lists the clients let in, a
       'a paired phone is a machine, not an MCP client',
     )
     assert.match(rows[0]!.textContent ?? '', /On dev-macbook-air\.example\.ts\.net/u)
-    assert.match(rows[0]!.textContent ?? '', /2 scopes/u)
+    assert.match(rows[0]!.textContent ?? '', /2 permissions/u)
     assert.match(rows[0]!.textContent ?? '', /Ends in 28 days/u)
     await act(async () => buttonNamed(rows[0] as HTMLElement, /^Revoke$/u)!.click())
     assert.deepEqual(calls.revoked, ['tnd_oauth'])
@@ -151,7 +151,7 @@ test('the help lines say what each state means', () => {
   assert.equal(mcpUrlHelp(STATUS.mcp!), null)
   assert.match(
     mcpUrlHelp({ ...STATUS.mcp!, https: { enabled: false, state: 'off', origin: null, message: null } }) ?? '',
-    /only over HTTPS/u,
+    /Most MCP clients need HTTPS to sign in, so turn it on below\./u,
   )
   assert.match(mcpUrlHelp(null) ?? '', /Turn on remote control/u)
   assert.match(

@@ -125,7 +125,8 @@ test('plugin-download', async () => {
         packagedResourceResolver: fixture.resolver,
       })
       assert.equal(download.ok, false)
-      if (!download.ok) assert.match(download.message, /isn.t installable offline yet/)
+      if (!download.ok)
+        assert.match(download.message, /This plugin can’t be installed yet, because its skills don’t come/)
 
       // Digests present but the packaged payload dir is missing: same honest state.
       const missingPayload = await downloadClaudeCodePluginSource({
@@ -134,7 +135,8 @@ test('plugin-download', async () => {
         packagedResourceResolver: () => null,
       })
       assert.equal(missingPayload.ok, false)
-      if (!missingPayload.ok) assert.match(missingPayload.message, /isn.t installable offline yet/)
+      if (!missingPayload.ok)
+        assert.match(missingPayload.message, /This plugin can’t be installed yet, because its skills don’t come/)
       assert.equal(existsSync(stagingRoot) ? (await readdir(stagingRoot)).length : 0, 0)
     })
   }
@@ -181,7 +183,7 @@ test('plugin-download', async () => {
         packagedResourceResolver: fixture.resolver,
       })
       assert.equal(download.ok, false)
-      if (!download.ok) assert.match(download.message, /size .* does not match|failed integrity/)
+      if (!download.ok) assert.match(download.message, /size .* does not match|don't match the ones BuildDog shipped/)
       assert.deepEqual(await readdir(stagingRoot), [])
     })
   }
@@ -197,7 +199,7 @@ test('plugin-download', async () => {
         packagedResourceResolver: fixture.resolver,
       })
       assert.equal(download.ok, false)
-      if (!download.ok) assert.match(download.message, /failed integrity verification/)
+      if (!download.ok) assert.match(download.message, /don't match the ones BuildDog shipped/)
       assert.deepEqual(await readdir(stagingRoot), [])
     })
   }
@@ -214,7 +216,7 @@ test('plugin-download', async () => {
         packagedResourceResolver: fixture.resolver,
       })
       assert.equal(download.ok, false)
-      if (!download.ok) assert.match(download.message, /failed integrity verification/)
+      if (!download.ok) assert.match(download.message, /don't match the ones BuildDog shipped/)
       assert.deepEqual(await readdir(stagingRoot), [])
     })
   }
@@ -250,7 +252,7 @@ test('plugin-download', async () => {
         packagedResourceResolver: fixture.resolver,
       })
       assert.equal(stale.ok, false)
-      if (!stale.ok) assert.match(stale.message, /changed since it was verified/)
+      if (!stale.ok) assert.match(stale.message, /changed since you reviewed them/)
     })
   }
 

@@ -158,7 +158,9 @@ test('a file changed on disk is not written over: the view says so, and saves ov
   })
   await act(async () => {})
   expect(disk.get(APP)?.text).toBe('theirs\n')
-  expect(container.textContent).toContain('This file changed on disk since you opened it')
+  expect(container.textContent).toContain(
+    'Something else changed this file since you opened it. Your edits aren’t saved.',
+  )
 
   // More typing does not try again on its own.
   await act(async () => editor.type('mine, more\n'))
@@ -188,7 +190,7 @@ test('loading the file again after a conflict shows what is on disk', async () =
   })
   await act(async () => {})
   const reload = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Load the file from disk',
+    (button) => button.textContent === 'Load the changed file',
   )!
   await act(async () => reload.click())
   await act(async () => {})

@@ -497,7 +497,7 @@ test('an open file with unsaved edits is saved before it pops out, and stays whe
   await popOut()
   assert.ok(container.querySelector('[id="flexlayout-tabbutton-file-2"]'), 'the tab stays')
   assert.equal(auxWindows.length, opened, 'no window opened on the version on disk')
-  assert.ok(useToastStore.getState().toasts.some((toast) => toast.title === '“draft.md” was not saved'))
+  assert.ok(useToastStore.getState().toasts.some((toast) => toast.title === '“draft.md” wasn’t saved'))
 
   studioFiles.refuse = false
   await popOut()

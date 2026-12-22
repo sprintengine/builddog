@@ -132,5 +132,5 @@ test("an agent's box is offered only where a message arrives, and otherwise says
     assert.equal(agentMessageOffer(refused, able).kind, "bar");
   assert.equal(agentMessageOffer(agent("running"), { ...able, messagesAgents: false }).kind, "bar");
   assert.equal(agentMessageOffer(agent("running"), { ...able, chatCanMessage: false }).kind, "bar");
-  assert.match(agentMessageOffer(agent("running"), { ...able, chatCanMessage: undefined }).why, /at rest/);
+  assert.match(agentMessageOffer(agent("running"), { ...able, chatCanMessage: undefined }).why, /This chat is idle, so BuildDog can’t tell whether it can pass a/);
 });

@@ -59,11 +59,11 @@ test('the words say what the next message costs and what compacting buys', () =>
   const expiring = promptCacheState({ ttl: '1h', expiresAt: NOW + 8 * MINUTE, recacheTokens: 310_200 }, NOW)!
   assert.deepEqual(promptCacheCopy(expiring, NOW), {
     label: 'Cache expires in 8m',
-    detail: 'Then the next message re-sends ~310k tokens uncached. Compacting now is cheap.',
+    detail: 'After that, your next message re-reads ~310k tokens at full price. Compacting now costs less.',
   })
   const cold = promptCacheState({ ttl: '1h', expiresAt: NOW - 2 * 60 * MINUTE, recacheTokens: 310_200 }, NOW)!
   assert.equal(promptCacheCopy(cold, NOW).label, 'Cache expired 2h ago')
-  assert.match(promptCacheCopy(cold, NOW).detail, /re-sends ~310k tokens uncached, a compaction included/)
+  assert.match(promptCacheCopy(cold, NOW).detail, /re-reads ~310k tokens at full price, even if you compact now/)
   assert.equal(
     promptCacheCopy(promptCacheState({ ttl: null, expiresAt: null, recacheTokens: null }, NOW)!, NOW).label,
     'Cache cold',
@@ -133,7 +133,7 @@ test('the blue mark and its tray line say the chat compacts by itself, and when 
   if (state?.kind !== 'expiring') return
   assert.deepEqual(promptCacheAutoCompactCopy(state), {
     label: 'Auto-compacts before prompt cache expires',
-    detail: 'Cache expires in 8m. Auto compact is on for this chat.',
+    detail: 'Auto compact is on. It will run in 8m at most.',
   })
-  assert.equal(promptCacheAutoCompactNoticeLine(state), 'Auto-compacts before prompt cache expires · expires in 8m')
+  assert.equal(promptCacheAutoCompactNoticeLine(state), 'Auto compact will run in 8m at most')
 })

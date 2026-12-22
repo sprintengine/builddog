@@ -46,7 +46,7 @@ test('a dropped connection is told in words after a moment, and the words go onc
     // Studio stops answering: after the grace, the chat says it is reconnecting.
     const connect = win.api.studioWindowTicket as Ticket
     win.api.studioWindowTicket = async () => {
-      throw new Error('BuildDog server is not running yet, so this window cannot reach its chats yet.')
+      throw new Error('The BuildDog server isn’t running yet, so this window can’t show your chats yet.')
     }
     await act(async () => loopback.drop())
     expect(host.textContent, 'a blip says nothing').toBe('')
@@ -192,20 +192,16 @@ test("a machine's chat says the machine is away and that a message waits, and sa
       move('reconnecting')
     })
     await until(() => host.textContent !== '', 'the reconnecting row')
-    expect(host.textContent).toBe(
-      'Connecting to dev@build-box… Messages you send will queue and send once it connects.',
-    )
+    expect(host.textContent).toBe('Connecting to dev@build-box… Your messages will send once it connects.')
     await act(async () => relist([local, machineEntry('offline')]))
-    await until(() => host.textContent?.startsWith("dev@build-box can't") ?? false, 'the unreachable row')
-    expect(host.textContent).toBe(
-      "dev@build-box can't be reached. Messages you send will queue and send once it reconnects.",
-    )
+    await until(() => host.textContent?.startsWith("Can't reach dev@build-box") ?? false, 'the unreachable row')
+    expect(host.textContent).toBe("Can't reach dev@build-box. Your messages will send once it reconnects.")
 
     // Its server stopped by hand: it waits for a connect.
     await act(async () => relist([local, machineEntry('unknown')]))
     await until(() => host.textContent?.includes("isn't connected") ?? false, 'the not-connected row')
     expect(host.textContent).toBe(
-      "dev@build-box isn't connected. Messages you send will wait until you connect it in Settings → Machines.",
+      "dev@build-box isn't connected. Your messages will wait until you connect it in Settings → Machines.",
     )
 
     // Forgotten: nothing waits for it any more.
@@ -240,10 +236,8 @@ test('the words for each way a machine is away', async () => {
     'a client that is open says nothing',
   ).toBeNull()
   expect(environmentReachWords({ kind: 'offline', name: 'box' }, false, 'box')).toBeNull()
-  expect(environmentReachWords(null, true, 'box')).toBe(
-    'Connecting to box… Messages you send will queue and send once it connects.',
-  )
+  expect(environmentReachWords(null, true, 'box')).toBe('Connecting to box… Your messages will send once it connects.')
   expect(environmentReachWords({ kind: 'signed-out', name: 'box' }, true, 'box')).toBe(
-    'box rejected this device. Reconnect or re-pair it in Settings → Machines.',
+    "box didn't accept this device. Reconnect or pair again in Settings → Machines.",
   )
 })

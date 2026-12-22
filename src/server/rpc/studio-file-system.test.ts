@@ -208,7 +208,7 @@ test('a picture read to be attached may be larger than a preview, up to what one
     error?: { message?: string }
   }
   assert.equal(codeOf(refused), 'too_large')
-  assert.equal(refused.error?.message, 'it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.')
+  assert.equal(refused.error?.message, 'it is 21.0 MiB, and the limit for images is 20.0 MiB.')
   const read = resultOf<{ dataUrl: string }>(
     await owner.request('files.readImage', { path: largest, purpose: 'attach' }),
   )
@@ -540,7 +540,7 @@ test('a save the person made meets the extensions’ save hooks where the file i
       if (text.includes('TODO'))
         return Promise.resolve({
           ok: false,
-          message: 'The extension "Lint" (local.lint) refused this: a TODO is left.',
+          message: 'The extension "Lint" (local.lint) blocked this: a TODO is left.',
         })
       return Promise.resolve({ ok: true, text: text.trimEnd() + '\n' })
     },

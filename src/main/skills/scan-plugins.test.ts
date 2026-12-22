@@ -348,7 +348,7 @@ test('scan-plugins', async () => {
     assert.equal(
       describePluginComponents(clangd),
       '1 LSP server',
-      'and it is what the row says the plugin ships, rather than "No components declared"',
+      'and it is what the row says the plugin ships, rather than "Nothing listed"',
     )
     assert.equal(
       plugins.filter((plugin) => plugin.components.lspServers.length > 0).length,
@@ -787,17 +787,16 @@ test('scan-plugins', async () => {
         // aimed at one repository: it is the minute, and every request in it
         // fails alike.
         if (options.offlineOn !== undefined && repo.startsWith(options.offlineOn)) {
-          throw new LinkedPluginReadError('Could not reach GitHub. fetch failed', 'offline')
+          throw new LinkedPluginReadError('Couldn’t reach GitHub. fetch failed', 'offline')
         }
         if (options.rateLimitOn !== undefined && repo.startsWith(options.rateLimitOn)) {
           throw new LinkedPluginReadError(
-            'GitHub rate-limited this request. Adding a GitHub token in Settings raises the limit.',
+            "You've hit GitHub's request limit. Adding a GitHub token in Settings raises it.",
             'rate-limited',
           )
         }
         const found = LINKED_REPOS.repos[`${repo}@${sha}`]
-        if (!found)
-          throw new LinkedPluginReadError('That repository could not be found, or it is not public.', 'unreadable')
+        if (!found) throw new LinkedPluginReadError('Couldn’t find that repository, or it isn’t public.', 'unreadable')
         return found.tree
       },
       readFile: async (repo, sha, path) => LINKED_REPOS.repos[`${repo}@${sha}`]?.files[path] ?? null,
@@ -879,7 +878,11 @@ test('scan-plugins', async () => {
     // The repository the fixture does not hold is LISTED, saying why.
     const convex = byId.get(UNRECORDED_PLUGIN)!
     assert.equal(convex.componentsKnown, false)
-    assert.match(unreadableMessage(convex), /could not be found/, 'the reason GitHub gave, not a shrug')
+    assert.match(
+      unreadableMessage(convex),
+      /Couldn’t find that repository, or it isn’t public\./,
+      'the reason GitHub gave, not a shrug',
+    )
     assert.equal(describePluginComponents(convex), unreadableMessage(convex))
 
     // The in-tree plugin is untouched, components and all.
@@ -1005,7 +1008,7 @@ test('scan-plugins', async () => {
     )
     assert.equal(
       describePluginComponents(unread.plugins.find((plugin) => plugin.id === UNRECORDED_PLUGIN)!),
-      'Not read yet — read when opened',
+      'Not read yet. Open it to read it',
     )
 
     // A partial budget: as many as it allows, the rest stated as pending.
@@ -1061,7 +1064,7 @@ test('scan-plugins', async () => {
       { status: 'pending', reason: 'rate-limited', blocked: true },
       'pending, not unreadable: the limit resets and the next scan will read it',
     )
-    assert.equal(describePluginComponents(carta), 'Not read — GitHub rate limit reached')
+    assert.equal(describePluginComponents(carta), 'Not read — GitHub limit reached')
     assert.equal(
       capped.plugins.find((plugin) => plugin.id === 'agentforce-adlc')?.componentsKnown,
       true,
@@ -1121,7 +1124,10 @@ test('scan-plugins', async () => {
       marketplaceManifest: null,
     })
     assert.equal(refusedReader.trees.length, 0)
-    assert.equal(unreadableMessage(refused.plugins[0]), "Hosted on gitlab.com, which is not on this app's allowlist.")
+    assert.equal(
+      unreadableMessage(refused.plugins[0]),
+      "It's on gitlab.com, and BuildDog isn't allowed to read from there.",
+    )
     assert.deepEqual(summariseLinkedPlugins({ plugins: refused.plugins }), {
       total: 1,
       read: 0,
@@ -1165,8 +1171,11 @@ test('scan-plugins', async () => {
       'the repository whose reply stopped the pass is marked, so the next pass ranks it last',
     )
     assert.equal(dark.plugins[59].readState?.status, 'pending')
-    assert.equal(describePluginComponents(dark.plugins[59]), 'Not read — GitHub could not be reached')
-    assert.match(describeUnreadPlugin(dark.plugins[59]), /Sync when the connection is back/)
+    assert.equal(describePluginComponents(dark.plugins[59]), 'Not read — couldn’t reach GitHub')
+    assert.match(
+      describeUnreadPlugin(dark.plugins[59]),
+      /Couldn’t reach GitHub while reading this plugin\. Sync when you’re/,
+    )
 
     // An entry the marketplace did NOT pin: its ref is resolved once for the
     // group, and the commit that comes back is what the plugin ends up pinned to.
@@ -1445,8 +1454,8 @@ test('scan-plugins', async () => {
     assert.equal(guidance.componentsKnown, false, 'not a complete plugin, so the install gate cannot be walked past')
     assert.deepEqual(guidance.readState, { status: 'partial', unread: [hooksPath] })
     assert.equal(unreadPluginChip(guidance), 'Partly read')
-    assert.equal(describePluginComponents(guidance), 'Partly read — 1 file could not be read')
-    assert.match(describeUnreadPlugin(guidance), /could not be read, so this is not all of the plugin/)
+    assert.equal(describePluginComponents(guidance), 'Partly read — 1 file couldn’t be read')
+    assert.match(describeUnreadPlugin(guidance), /couldn’t be read, so the plugin may have more hooks and servers than/)
     assert.equal(unreadPluginReason(guidance), 'incomplete', 'neither "open it" nor "past the scan limit"')
 
     // The same on the linked side, where the request is a raw read of another

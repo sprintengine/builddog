@@ -35,9 +35,9 @@ test('a provider-prefixed id is a valid id', () => {
 
 test('empty input, spaces, a leading dash and an overlong id are refused in words', () => {
   assert.equal(refused('   '), 'Type a model id first.')
-  assert.equal(refused('two words'), 'A model id has no spaces in it.')
-  assert.equal(refused('--dangerous'), 'A model id cannot start with a dash.')
-  assert.match(refused('x'.repeat(201)), /at most 200/)
+  assert.equal(refused('two words'), 'A model id can’t have spaces.')
+  assert.equal(refused('--dangerous'), 'A model id can’t start with a dash.')
+  assert.match(refused('x'.repeat(201)), /up to 200 characters/)
 })
 
 test('a duplicate is refused and names the list it is already on', () => {

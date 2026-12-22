@@ -17,12 +17,14 @@ test('each file is posted on its own, and the paths come back in order', async (
 
 test("a refusal comes back as the server's words", async () => {
   const fetcher = (async () =>
-    new Response(JSON.stringify({ ok: false, message: 'That file is over 50 MB, too large to upload.' }), {
+    new Response(JSON.stringify({ ok: false, message: 'That file is too large to upload. The limit is 50 MB.' }), {
       status: 413,
     })) as unknown as typeof fetch
-  await expect(uploadFilesToServer([new File(['x'], 'x.bin')], fetcher)).rejects.toThrow(/over 50 MB/u)
+  await expect(uploadFilesToServer([new File(['x'], 'x.bin')], fetcher)).rejects.toThrow(
+    /That file is too large to upload\. The limit is 50 MB\./u,
+  )
   const offline = (async () => {
     throw new TypeError('Failed to fetch')
   }) as unknown as typeof fetch
-  await expect(uploadFilesToServer([new File(['x'], 'x.bin')], offline)).rejects.toThrow(/did not answer/u)
+  await expect(uploadFilesToServer([new File(['x'], 'x.bin')], offline)).rejects.toThrow(/didn’t answer\./u)
 })

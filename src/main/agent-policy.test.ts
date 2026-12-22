@@ -33,7 +33,7 @@ test('an unmanaged machine starts every CLI as it was asked to', () => {
 test('a CLI that the policy does not list is refused in words that name the organisation', () => {
   manage({ agents: { allow: ['claude-code'] } })
   assert.equal(agentPolicyRefusal('claude-code'), null)
-  assert.match(agentPolicyRefusal('codex') ?? '', /Acme manages BuildDog on this computer, and does not allow codex/u)
+  assert.match(agentPolicyRefusal('codex') ?? '', /Acme manages BuildDog on this computer and doesn’t allow codex/u)
   // A provider that is not a CLI is not the policy's to refuse.
   assert.equal(agentPolicyRefusal(null), null)
 })

@@ -99,9 +99,12 @@ test('a code lapses after its window; Settings must name the app, a scope and a 
   now += 11 * 60 * 1000
   assert.equal(store.redeem(code).ok, false)
   assert.equal(store.offers().length, 0)
-  assert.throws(() => store.offer({ ...offerInput, name: ' ' }), /Name the app/)
+  assert.throws(() => store.offer({ ...offerInput, name: ' ' }), /Give the app a name, so you can recognize it later\./)
   assert.throws(() => store.offer({ ...offerInput, scopes: ['terminal:control'] }), /at least one/)
-  assert.throws(() => store.offer({ ...offerInput, ceiling: 'yolo' }), /loosest permission preset/)
+  assert.throws(
+    () => store.offer({ ...offerInput, ceiling: 'yolo' }),
+    /Choose the most permission that its chats can have\./,
+  )
 })
 
 test('the owner token is minted in memory for this run only and grants everything', async () => {

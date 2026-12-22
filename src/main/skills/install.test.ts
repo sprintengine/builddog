@@ -153,7 +153,7 @@ test('install', async () => {
       provenance: PROVENANCE,
     })
     assert.equal(result.ok, false)
-    if (!result.ok) assert.match(result.message, /No agent CLI/)
+    if (!result.ok) assert.match(result.message, /None of the agent CLIs on this machine can use workspace skills\./)
   }
 
   // A skill that is already a directory on this machine — Studio's own

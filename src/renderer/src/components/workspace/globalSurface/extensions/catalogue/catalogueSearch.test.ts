@@ -129,9 +129,9 @@ test('catalogueSearch', async () => {
     assert.equal(crossSourceStateLine(result), `Searched 1 of 4 sources for “pdf”`)
     assert.equal(
       unreadSourcesLine(result.unread),
-      "1 source not yet read: late/skills. Open a source's tab to read it. " +
-        '1 source still being read: acme/skills. ' +
-        '1 source could not be read: broken/skills.',
+      "1 source not loaded yet: late/skills. Open a source's tab to load it. " +
+        '1 source still loading: acme/skills. ' +
+        "1 source couldn't be loaded: broken/skills.",
       'each kind of absence is said in its own words, and the sources are named',
     )
   })
@@ -142,7 +142,7 @@ test('catalogueSearch', async () => {
         { source: ACME, label: 'acme/skills', state: 'unscanned' },
         { source: LATE, label: 'late/skills', state: 'unscanned' },
       ]),
-      "2 sources not yet read: acme/skills, late/skills. Open a source's tab to read it.",
+      "2 sources not loaded yet: acme/skills, late/skills. Open a source's tab to load it.",
     )
   })
 

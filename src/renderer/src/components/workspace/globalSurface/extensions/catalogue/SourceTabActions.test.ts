@@ -71,13 +71,13 @@ test('SourceTabActions', async () => {
           skipped: [
             {
               sourceId: 'github:acme/skills',
-              message: 'Checked 3 hours ago; without a GitHub token the studio checks each source once a day.',
+              message: 'Checked 3 hours ago. Without a GitHub token, BuildDog checks each source once a day.',
             },
           ],
         },
         'github:acme/skills',
       ),
-      'Checked 3 hours ago; without a GitHub token the studio checks each source once a day.',
+      'Checked 3 hours ago. Without a GitHub token, BuildDog checks each source once a day.',
     )
   })
 
@@ -115,17 +115,20 @@ test('SourceTabActions', async () => {
   run('a source the check could not reach reports the failure, not silence', () => {
     assert.equal(
       sourceUpdateCheckLine(
-        { ...CHECK, failures: [{ sourceId: 'github:acme/skills', message: 'GitHub replied with HTTP 404.' }] },
+        {
+          ...CHECK,
+          failures: [{ sourceId: 'github:acme/skills', message: 'GitHub answered with an error (HTTP 404).' }],
+        },
         'github:acme/skills',
       ),
-      'GitHub replied with HTTP 404.',
+      'GitHub answered with an error (HTTP 404).',
     )
   })
 
   run('a local folder is not a source the studio checks', () => {
     assert.match(
       sourceUpdateCheckLine(CHECK, `${LOCAL_SKILL_SOURCE_ID_PREFIX}/Users/me/work/skills`),
-      /not one the studio checks/,
+      /BuildDog doesn’t check this source for updates\./,
     )
   })
 

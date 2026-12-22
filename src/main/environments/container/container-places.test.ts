@@ -32,7 +32,7 @@ test('the places are the ones Settings lists, each with its line, and only a con
       place: { kind: 'ssh', machine: 'build-box' },
       name: 'build-box',
       ready: false,
-      words: 'Nothing that runs containers is installed.',
+      words: 'You need Docker to make containers, and it isn’t installed.',
       imageReady: false,
     },
   ])
@@ -46,7 +46,7 @@ test('a build with no server for a container is never ready', async () => {
   })
   expect(places.map((place) => place.place)).toEqual([{ kind: 'local' }])
   expect(places[0]?.ready).toBe(false)
-  expect(places[0]?.words).toMatch(/no server to put in a container/u)
+  expect(places[0]?.words).toMatch(/Docker is running, but this version of BuildDog can’t make containers\./u)
 })
 
 test('Docker that answers but cannot be used is not ready, and its own words are the line', async () => {

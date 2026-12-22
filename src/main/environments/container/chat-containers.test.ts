@@ -172,24 +172,24 @@ test('a clone that failed, or a chat that did not start, removes the container a
     },
   })
   const needsSignIn = await signedOut.chats.create(request)
-  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /GitHub is not signed in for the containers on this Mac/u)
+  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /GitHub isn't signed in for the containers on this Mac/u)
   assert.match(needsSignIn.ok ? '' : needsSignIn.message, /Containers, press Sign in to GitHub/u)
 
   const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
   const refused = await notStarted.chats.create(request)
   assert.equal(refused.ok, false)
-  assert.match(refused.ok ? '' : refused.message, /did not start in its container on this Mac: no such CLI/u)
+  assert.match(refused.ok ? '' : refused.message, /didn't start in its container on this Mac: no such CLI/u)
   assert.deepEqual(notStarted.forgotten, ['abcdef0123456789'])
   assert.deepEqual(notStarted.patches, [], 'no chat is named by a container that is gone')
 })
 
 test('a container that was not made is said in its own words, and nothing is removed', async () => {
-  const { chats, forgotten } = setup({ made: { ok: false, message: 'Docker was not found on this Mac.' } })
+  const { chats, forgotten } = setup({ made: { ok: false, message: "Couldn't find Docker on this Mac." } })
   const answer = await chats.create(request)
   assert.deepEqual(answer, {
     ok: false,
     code: 'conversation_start_failed',
-    message: 'Docker was not found on this Mac.',
+    message: "Couldn't find Docker on this Mac.",
   })
   assert.deepEqual(forgotten, [])
 })

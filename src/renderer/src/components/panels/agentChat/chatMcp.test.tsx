@@ -313,7 +313,7 @@ test('a server waiting on a sign-in offers Sign in, which opens the browser and 
   await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click())
   expect(run).toHaveBeenCalledWith('figma', 'sign-in')
   expect(openExternal).toHaveBeenCalledWith('https://example.com/authorize')
-  expect(detail().textContent).toContain('Finish signing in in your browser.')
+  expect(detail().textContent).toContain('Finish signing in from your browser.')
 })
 
 test('without the action from the chat’s CLI there is no button, and the app’s own server is never offered one', () => {

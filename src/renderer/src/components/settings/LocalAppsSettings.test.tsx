@@ -149,12 +149,12 @@ test('a Studio that is not serving the socket shows its apps but offers no pair 
   status = {
     ...status,
     running: false,
-    lastError: 'The local app socket did not start: Another BuildDog is already serving this data directory.',
+    lastError: 'BuildDog can’t connect to local apps: Another BuildDog is already serving this data directory.',
   }
   await render()
   expect(button('Pair an app').disabled).toBe(true)
   expect(button('Revoke').disabled).toBe(true)
-  expect(host.textContent).toContain('Pair and revoke apps from the copy of BuildDog that is serving it.')
+  expect(host.textContent).toContain('If another copy of BuildDog is running, pair and revoke apps there.')
 })
 
 test('an app that may give agents tools shows what it offers and how far its tools reach', async () => {
@@ -165,17 +165,17 @@ test('an app that may give agents tools shows what it offers and how far its too
   }
   await render()
   expect(host.textContent).toContain('Acme Game (game) · 2 tools · reconnecting')
-  expect(host.textContent).toContain('Its tools reach')
+  expect(host.textContent).toContain('Its tools work in')
   expect(host.textContent).toContain('The chats it starts')
 })
 
 test('ticking “Give agents tools from this app” asks how far its tools reach', async () => {
   await render()
   await act(async () => button('Pair an app').click())
-  expect(host.textContent).not.toContain('Its tools reach')
+  expect(host.textContent).not.toContain('Its tools work in')
   const tick = host.querySelector<HTMLInputElement>('#local-app-scope-tools\\:offer')
   expect(host.textContent).toContain('Give agents tools from this app')
   expect(tick).not.toBeNull()
   await act(async () => tick!.click())
-  expect(host.textContent).toContain('Its tools reach')
+  expect(host.textContent).toContain('Its tools work in')
 })

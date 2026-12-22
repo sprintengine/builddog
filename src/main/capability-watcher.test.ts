@@ -425,7 +425,7 @@ test('capability-watcher', async () => {
       'the diagnostic names the path it could not watch',
     )
     assert.ok(
-      diagnostics.every((diagnostic) => diagnostic.message.includes('focus')),
+      diagnostics.every((diagnostic) => diagnostic.message.includes('when you come back to this window')),
       'it states the fallback',
     )
     assert.deepEqual(

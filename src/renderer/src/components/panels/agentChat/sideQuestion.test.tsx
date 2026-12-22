@@ -141,8 +141,8 @@ test('closing the drawer calls off the question still out and lets the aside go'
   await frames()
   expect(current!.entries).toEqual([])
   expect(drawerText()).not.toContain('Because.')
-  expect(drawerText()).toContain('stays out of its conversation')
-  expect(drawerText()).not.toContain('does not keep side questions')
+  expect(drawerText()).toContain('your question isn’t added to the chat')
+  expect(drawerText()).not.toContain('Your question and its answer are gone once you close this')
 })
 
 test('a machine that keeps no side questions is said to, in the empty drawer', async () => {
@@ -150,8 +150,8 @@ test('a machine that keeps no side questions is said to, in the empty drawer', a
   await mount(<Harness api={f.api} kept={false} />)
   await act(async () => current!.show())
   await frames()
-  expect(drawerText()).toContain('does not keep side questions')
-  expect(drawerText()).not.toContain('stays out of its conversation')
+  expect(drawerText()).toContain('Your question and its answer are gone once you close this')
+  expect(drawerText()).not.toContain('your question isn’t added to the chat')
 })
 
 test('a kept side question opens again as it was answered, and a follow-up leans on it', async () => {
@@ -179,7 +179,7 @@ test('a kept side question is shown where the chat cannot be asked one, without 
   await act(async () => current!.reopen({ ...keptQuestion, truncated: true }))
   await frames()
   expect(drawerText()).toContain('src/parse.ts')
-  expect(drawerText()).toContain('showing the beginning')
+  expect(drawerText()).toContain('This answer was too long, so only the start is shown.')
   expect(document.querySelector('[data-side-question-input="true"]')).toBeNull()
   expect(document.querySelector('[data-side-question-read-only="true"]')).not.toBeNull()
 })
@@ -216,9 +216,9 @@ test('a refusal is said in the drawer where the answer would be', async () => {
   await act(async () => current!.show('Anything?'))
   await frames()
   await act(async () =>
-    f.pending[0]!.settle({ ok: false, message: 'This version of Claude Code cannot answer side questions.' }),
+    f.pending[0]!.settle({ ok: false, message: 'This version of Claude Code can’t answer side questions.' }),
   )
-  expect(drawerText()).toContain('This version of Claude Code cannot answer side questions.')
+  expect(drawerText()).toContain('This version of Claude Code can’t answer side questions.')
   expect(current!.pendingId).toBeNull()
 })
 

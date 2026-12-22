@@ -115,7 +115,7 @@ test('a refused prompt is not sent, and the send says which extension refused it
     }),
     ['agent.prompt.before'],
   )
-  const refusal = 'The extension "Quiet hours" (local.quiet-hours) refused this: not now'
+  const refusal = 'The extension "Quiet hours" (local.quiet-hours) blocked this: not now'
   // The runtime refuses a chat's message at its own door; the plane passes the refusal on.
   const { controlPlane, sent, written, sentAs } = plane(hooks, {
     ok: false,

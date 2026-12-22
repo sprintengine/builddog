@@ -548,7 +548,7 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /Available/, 'git resolved with no auth of its own reads Available')
         assert.match(
           rendered.text,
-          /Not authenticated — gh auth login/,
+          /Not signed in\. Run gh auth login/,
           'gh resolved with no login is its own state, never "Available" and never "Not installed"',
         )
         // Versions are the binaries' own output, carried whole rather than parsed
@@ -576,7 +576,7 @@ test('premiumFeelSeam', async () => {
 
       const rendered = await renderVersionControlRows()
       try {
-        assert.match(rendered.text, /Authenticated as octocat/)
+        assert.match(rendered.text, /Signed in as octocat/)
         // Only GitHub has per-instance configuration behind it, so only its row
         // draws a chevron — an empty disclosure is a control that opens on nothing.
         assert.ok(
@@ -627,7 +627,7 @@ test('premiumFeelSeam', async () => {
       }
       const rendered = await renderVersionControlRows()
       try {
-        assert.match(rendered.text, /Version control could not be checked\./, 'the failure is stated once')
+        assert.match(rendered.text, /Couldn’t check your git tools\./, 'the failure is stated once')
         assert.match(rendered.text, /probe exploded/, 'with the real reason behind it')
         // Every row with no answer reads unknown — never "not installed", and
         // never a silently empty list.

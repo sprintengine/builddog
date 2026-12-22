@@ -154,7 +154,7 @@ test('module-notifications', async () => {
       'a message containing an absolute path is replaced, never forwarded',
     )
     const unapproved = delivered.find((n) => n.sourceModuleId === 'unapproved-module')
-    assert.match(unapproved?.body ?? '', /waits for your approval/)
+    assert.match(unapproved?.body ?? '', /" needs your approval\. Approve it in Settings → Extensions to turn it/)
   }
 
   testNotifyStampsScopedModuleIdentity()

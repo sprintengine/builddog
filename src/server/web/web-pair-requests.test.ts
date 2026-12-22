@@ -59,7 +59,7 @@ test('three wrong codes decline the request', () => {
   expect(requests.approve(asked.requestId, wrong).ok).toBe(false)
   expect(requests.approve(asked.requestId, wrong)).toEqual({
     ok: false,
-    message: 'Three wrong codes: the request was declined.',
+    message: 'The code was wrong three times, so the request was declined.',
   })
   expect(requests.approve(asked.requestId, asked.code).ok).toBe(false)
   expect(requests.collect(asked.requestId, asked.collect).status).toBe('declined')

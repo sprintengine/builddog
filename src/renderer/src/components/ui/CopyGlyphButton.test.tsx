@@ -110,7 +110,7 @@ test('a failed write reports through the toast and never shows the confirmation'
   expect(announcement()).toBe('')
   expect(onCopied).not.toHaveBeenCalled()
   expect(useToastStore.getState().toasts.map((toast) => [toast.tone, toast.title])).toEqual([
-    ['error', 'Could not copy to clipboard'],
+    ['error', 'Couldn’t copy to clipboard'],
   ])
 })
 

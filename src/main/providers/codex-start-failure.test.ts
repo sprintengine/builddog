@@ -53,7 +53,7 @@ test('the message names the wait and the machine, and the database only above th
     codexStartTimeoutMessage({ seconds: 30, machine: 'This PC (Windows)', logBytes: CODEX_LOG_DATABASE_WARN_BYTES }),
   ).not.toContain('log database')
   expect(codexStartTimeoutMessage({ seconds: 30, machine: 'build-box', logBytes: 2.5 * 1024 ** 3 })).toBe(
-    "Codex didn't answer in 30 s. Run `codex` in a terminal on build-box to see why. Codex's own log database is 2.5 GB, which can make it slow to start. Moving `~/.codex/logs_*.sqlite*` aside fixes it.",
+    "Codex didn't answer in 30 s. Run `codex` in a terminal on build-box to see why. Codex's own log database is 2.5 GB, which can make it slow to start. To fix it, move `~/.codex/logs_*.sqlite*` to another folder.",
   )
   expect(formatBytes(740 * 1024 ** 2)).toBe('740 MB')
   expect(formatBytes(2 * 1024 ** 3)).toBe('2 GB')
@@ -74,7 +74,7 @@ test('the size is asked with the chat’s environment, and a failed read still e
     env: { CODEX_HOME: '/Users/dev/.codex-work' },
     readLogBytes: async (env) => {
       asked.push(env)
-      throw new Error('the folder did not answer')
+      throw new Error('the folder didn’t answer')
     },
   })
   expect(asked).toEqual([{ CODEX_HOME: '/Users/dev/.codex-work' }])

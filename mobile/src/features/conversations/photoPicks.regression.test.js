@@ -82,7 +82,7 @@ test("no more than the room is kept, even where a picker hands back more", () =>
     read.images.map((image) => image.name),
     ["a.jpg", "b.jpg"],
   );
-  assert.equal(read.problem, "One photo was left out: the message had room for 2 more.");
+  assert.equal(read.problem, "One photo was left out. The message only had room for 2 more.");
 });
 
 test("the same photo twice in one pick is added once", () => {
@@ -96,13 +96,13 @@ test("each photo joins the tray as it uploads, in order, and a failure keeps the
   const problem = await uploadEach(
     [{ name: "a.jpg" }, { name: "b.jpg" }, { name: "c.jpg" }],
     async (image) => {
-      if (image.name === "b.jpg") throw new Error("The desktop refused the image upload.");
+      if (image.name === "b.jpg") throw new Error("The desktop didn’t accept the image.");
       return { id: `id-${image.name}`, name: image.name };
     },
     (uploaded) => added.push(uploaded.id),
   );
   assert.deepEqual(added, ["id-a.jpg", "id-c.jpg"]);
-  assert.equal(problem, "b.jpg did not upload: The desktop refused the image upload.");
+  assert.equal(problem, "b.jpg didn't upload: The desktop didn’t accept the image.");
 });
 
 test("uploads go one at a time, never together", async () => {
@@ -124,12 +124,12 @@ test("uploads go one at a time, never together", async () => {
 
 test("a single upload that fails says the desktop's reason alone, and all failing says so", async () => {
   const refuse = async () => {
-    throw new Error("Desktop unavailable.");
+    throw new Error("Can’t reach the desktop.");
   };
-  assert.equal(await uploadEach([{ name: "a.jpg" }], refuse, () => {}), "Desktop unavailable.");
+  assert.equal(await uploadEach([{ name: "a.jpg" }], refuse, () => {}), "Can’t reach the desktop.");
   assert.equal(
     await uploadEach([{ name: "a.jpg" }, { name: "b.jpg" }], refuse, () => {}),
-    "None of the 2 photos uploaded: Desktop unavailable.",
+    "None of the 2 photos uploaded: Can’t reach the desktop.",
   );
   assert.equal(await uploadEach([{ name: "a.jpg" }], async () => "id", () => {}), null);
 });

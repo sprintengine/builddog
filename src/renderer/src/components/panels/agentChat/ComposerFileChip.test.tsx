@@ -100,7 +100,7 @@ test('a click opens the file in its app, and a refusal is said in a toast', asyn
   await act(async () => card('Open brief.docx')!.click())
   expect(useToastStore.getState().toasts.at(-1)).toMatchObject({
     tone: 'error',
-    title: 'Could not open brief.docx',
+    title: 'Couldn’t open brief.docx',
     description: 'No application knows how to open this file.',
   })
 })

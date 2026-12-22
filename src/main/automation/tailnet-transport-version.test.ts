@@ -60,7 +60,7 @@ test('tailnet-transport-version', async () => {
     // Both numbers, because either alone is undiagnosable: one says a version is
     // wrong without saying which install to update.
     assert.match(refusal?.message ?? '', /\b99\b/u)
-    assert.match(refusal?.message ?? '', new RegExp(`this build speaks ${SPOKEN}\\.`, 'u'))
+    assert.match(refusal?.message ?? '', new RegExp(`This one uses ${SPOKEN}\\.`, 'u'))
   })
 
   check('a peer that says nothing readable is refused rather than read as a version', () => {
@@ -70,7 +70,7 @@ test('tailnet-transport-version', async () => {
       const refusal = checkTailnetTransportVersion(seen)
       assert.equal(refusal?.code, 'unsupported_transport_version', `must refuse: ${String(seen)}`)
       // And it must not report a version, since it did not state one.
-      assert.match(refusal?.message ?? '', /did not state a transport version/u)
+      assert.match(refusal?.message ?? '', /That machine didn’t say which connection version it uses/u)
     }
   })
 
@@ -125,7 +125,7 @@ test('tailnet-transport-version', async () => {
       assert.equal(identity.ok === false && identity.code, 'unsupported_transport_version')
       // The refusal a person reads in the Remote panel, naming both versions.
       assert.match(identity.ok === false ? identity.message : '', new RegExp(`${TAILNET_TRANSPORT_VERSION + 3}`, 'u'))
-      assert.match(identity.ok === false ? identity.message : '', new RegExp(`this build speaks ${SPOKEN}\\.`, 'u'))
+      assert.match(identity.ok === false ? identity.message : '', new RegExp(`This one uses ${SPOKEN}\\.`, 'u'))
     })
   })
 

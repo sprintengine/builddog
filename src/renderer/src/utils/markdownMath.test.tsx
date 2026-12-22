@@ -107,11 +107,11 @@ test('a formula that does not parse falls back to its source, saying why', async
   await loadTypesetter()
   const broken = renderReply('$$\n\\frac{a}{\n$$', { codeBlock: CodeStub })
   expect(broken).toContain('data-stub="math"')
-  expect(broken).toMatch(/data-note="Shown as source: [^"]+"/u)
+  expect(broken).toMatch(/data-note="Couldn’t draw this formula: [^"]+"/u)
 
   const inline = renderReply('Bad $$\\frac{a}{$$ here.')
   expect(inline).not.toContain('data-math')
-  expect(inline).toMatch(/<code[^>]*title="Shown as source: [^"]+"[^>]*>\\frac\{a\}\{<\/code>/u)
+  expect(inline).toMatch(/<code[^>]*title="Couldn’t draw this formula: [^"]+"[^>]*>\\frac\{a\}\{<\/code>/u)
 })
 
 test('a formula cannot reach outside itself', async () => {

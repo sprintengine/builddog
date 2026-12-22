@@ -417,7 +417,7 @@ test('conversationSeam', async () => {
     assert.equal((await send(atCap)).ok, true, 'the boundary admits exactly the composer’s cap')
     assert.equal(
       attachmentRejection({ name: 'one-more.png', type: 'image/png' }, MAX_ATTACHMENTS_PER_TURN),
-      `A message can carry at most ${MAX_ATTACHMENTS_PER_TURN} images.`,
+      `A message can have up to ${MAX_ATTACHMENTS_PER_TURN} images.`,
       'and the composer refuses the one past it',
     )
     assert.equal((await send([...atCap, image('over', 'image/png')])).ok, false, 'as does the boundary')

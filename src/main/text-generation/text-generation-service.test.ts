@@ -69,7 +69,7 @@ test('text-generation-service', async () => {
         },
       }),
     )
-    assert.deepEqual(result, { ok: false, code: 'unsupported', message: 'cursor has no text generation backend.' })
+    assert.deepEqual(result, { ok: false, code: 'unsupported', message: 'cursor can’t write text for BuildDog.' })
     assert.equal(probed, false)
   })
 
@@ -95,7 +95,7 @@ test('text-generation-service', async () => {
     assert.deepEqual(missing, {
       ok: false,
       code: 'unavailable',
-      message: 'claude-code is not installed on this machine.',
+      message: 'claude-code isn’t installed on this computer.',
     })
     assert.equal(d.runs.length, 0)
 
@@ -104,7 +104,7 @@ test('text-generation-service', async () => {
       deps({ detect: async (cli) => detected(cli, { installed: false, error: 'shell spawn failed' }) }),
     )
     assert.equal(!errored.ok && errored.code, 'unavailable')
-    assert.match(!errored.ok ? errored.message : '', /could not be probed/)
+    assert.match(!errored.ok ? errored.message : '', /Couldn’t check/)
   })
 
   run('claude: probed path, scratch cwd, prompt on stdin, auth env stripped, title guarded', async () => {
@@ -202,13 +202,17 @@ test('text-generation-service', async () => {
       { prompt: 'x', engine: codexEngine },
       deps({ run: async () => ok('', { code: 1, stderr: 'warning: meta\nERROR: model not supported' }) }),
     )
-    assert.deepEqual(exit, { ok: false, code: 'transport', message: 'codex exited 1: ERROR: model not supported' })
+    assert.deepEqual(exit, {
+      ok: false,
+      code: 'transport',
+      message: 'codex stopped with code 1: ERROR: model not supported',
+    })
 
     // What codex-cli 0.155.1 prints when the API refuses the request: the
     // error body pretty-printed after `ERROR:`, so the last line is a lone `}`.
     // Captured from `codex exec ... --model gpt-5.6-luna -c
     // model_reasoning_effort="minimal"`; the reason has to survive into the
-    // message, or a refused effort level reads as "codex exited 1: }".
+    // message, or a refused effort level reads as "codex stopped with code 1: }".
     const refusal = [
       'OpenAI Codex v0.155.1',
       '--------',
@@ -234,7 +238,8 @@ test('text-generation-service', async () => {
     assert.deepEqual(refused, {
       ok: false,
       code: 'transport',
-      message: "codex exited 1: Unsupported value: 'minimal' is not supported with the 'gpt-5.6-luna' model.",
+      message:
+        "codex stopped with code 1: Unsupported value: 'minimal' is not supported with the 'gpt-5.6-luna' model.",
     })
 
     const thrown = await generateChatTitle(
@@ -251,7 +256,11 @@ test('text-generation-service', async () => {
       { prompt: 'x', engine: claudeEngine },
       deps({ run: async () => ok(claudeEnvelope('ok')) }),
     )
-    assert.deepEqual(noise, { ok: false, code: 'guardrail', message: 'claude-code returned no usable title.' })
+    assert.deepEqual(noise, {
+      ok: false,
+      code: 'guardrail',
+      message: 'claude-code didn’t write a title that BuildDog can use.',
+    })
 
     const errored = await generateChatTitle(
       { prompt: 'x', engine: claudeEngine },
@@ -271,7 +280,7 @@ test('text-generation-service', async () => {
       result: 'There is an issue with the selected model (claude-nope). It may not exist or you may not have access.',
     })
     const reason =
-      'claude-code exited 1: There is an issue with the selected model (claude-nope). It may not exist or you may not have access.'
+      'claude-code stopped with code 1: There is an issue with the selected model (claude-nope). It may not exist or you may not have access.'
     const withNotice = await generateChatTitle(
       { prompt: 'x', engine: claudeEngine },
       deps({ run: async () => ok(envelope, { code: 1, stderr: 'npm notice: a new version is available' }) }),
@@ -422,7 +431,7 @@ test('a commit message that breaks the convention it was asked for is a guardrai
   assert.deepEqual(result, {
     ok: false,
     code: 'guardrail',
-    message: 'claude-code returned no usable Conventional Commits message.',
+    message: 'claude-code didn’t write a commit message in the Conventional Commits format.',
   })
 })
 
@@ -566,6 +575,6 @@ test('a CLI stopped for printing past the cap is a failed call, not a parse of w
   assert.deepEqual(result, {
     ok: false,
     code: 'transport',
-    message: 'codex printed far more than an answer, and was stopped.',
+    message: 'codex wrote far too much, so BuildDog stopped it.',
   })
 })

@@ -98,7 +98,7 @@ test('it counts the updates across machines, and shows each machine’s as they 
     ]),
   )
   expect(host.textContent).toContain('Updated to 2.0.0')
-  expect(host.textContent).toContain('Did not update: npm ERR! EACCES')
+  expect(host.textContent).toContain('Didn’t update: npm ERR! EACCES')
   expect(refreshed).toEqual(['availability', 'advisories'])
 })
 

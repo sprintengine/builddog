@@ -96,7 +96,7 @@ test('a generated picture that Codex sends only as a file id says it was made bu
       ...extra,
     }) as unknown as ThreadItem
   assert.deepEqual(codexToolResult(picture({ fileId: 'file_1' })), {
-    output: 'Codex made a picture, but it could not be shown here.',
+    output: 'Codex made a picture, but it can’t be shown here.',
     status: 'ok',
   })
   // Saved to disk, or sent as bytes, the picture is shown and needs no words.

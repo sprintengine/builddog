@@ -317,7 +317,7 @@ test('Stop between turns stops the background work the chat lists, and refuses w
 
     assert.deepEqual(await runtime.interrupt({ sessionId }), {
       ok: false,
-      message: 'Conversation session has no active turn.',
+      message: 'The agent isn’t working right now.',
     })
     assert.deepEqual(provider.stopped, [])
 
@@ -868,7 +868,7 @@ test('Stop pressed before the provider is handed the turn: the message is not se
       assert.ok((await runtime.interrupt({ sessionId })).ok)
       release()
       const ran = await running
-      assert.deepEqual(ran, { ok: false, message: 'The message was not sent: the conversation was stopped first.' })
+      assert.deepEqual(ran, { ok: false, message: 'Your message wasn’t sent because the chat was stopped first.' })
       assert.equal(turnsHanded, 0, 'the provider is never handed the turn')
       const listed = runtime.listSessions()
       assert.ok(listed.ok)

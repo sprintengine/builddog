@@ -189,13 +189,13 @@ export const KNOWN_GAPS: Partial<Record<`${ClientId}:${ScenarioId}`, KnownGap>> 
       'a paired desktop’s window starts a chat by naming a CLI (conversation.create on the BuildDog protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
     closedBy: 'a contract that starts a chat by provider as well as by CLI, or a fake CLI runtime in the gate',
     // Paired the standard way, the peer is the owner's own and is told a refusal in the window's words.
-    expect: /cannot run as a chat/u,
+    expect: /can(?:not|’t) run as a chat/u,
   },
   'phone:create': {
     reason:
       'the phone starts a chat by naming a CLI (conversation.create on the BuildDog protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
     closedBy: 'a contract that starts a chat by provider as well as by CLI, or a fake CLI runtime in the gate',
-    expect: /cannot run as a chat/u,
+    expect: /can(?:not|’t) run as a chat/u,
   },
 }
 

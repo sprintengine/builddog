@@ -86,7 +86,10 @@ test('skill budgets name the rejected skill and native skills use the workspace 
       }),
       /third.*64 KB/,
     )
-    await assert.rejects(resolve({ workspaceRoot, mode: 'none', skills: [{ id: 'example' }] }), /does not support/)
+    await assert.rejects(
+      resolve({ workspaceRoot, mode: 'none', skills: [{ id: 'example' }] }),
+      /You can’t attach skills to this chat’s agent\./,
+    )
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true })
   }

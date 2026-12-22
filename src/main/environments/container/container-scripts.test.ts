@@ -157,7 +157,7 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
   assert.equal(down.words, 'Docker is installed on this Mac, but it is not running.')
   const missing = await statusWith(fakeBin('missing', {}))
   assert.equal(missing.state, 'missing')
-  assert.equal(missing.words, 'Docker was not found on this Mac.')
+  assert.equal(missing.words, "Couldn't find Docker on this Mac.")
   const noImage = await statusWith(
     fakeBin('no-image', {
       docker: 'case "$1" in version) echo 28.0.0 ;; context) echo default ;; image) exit 1 ;; esac',
@@ -345,7 +345,7 @@ test("a container is removed only when it carries Studio's label, and called gon
   assert.equal(stopped.outcome.ok, false)
   assert.match(
     stopped.outcome.ok ? '' : stopped.outcome.message,
-    /Docker is not running on this Mac, so .* is still there/u,
+    /Docker isn't running on this Mac, so .* is still there/u,
   )
   // Any other answer from inspect is a failure, not an absence.
   const odd = await remove(docker('echo "permission denied while trying to connect" >&2; exit 1'))

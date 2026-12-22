@@ -103,7 +103,7 @@ test('a desktop frame that loads a second document is closed and loses its bridg
   const contentWindow = first.contentWindow
   await act(async () => void first.dispatchEvent(new Event('load')))
   assert.equal(frame(), null, 'the frame is gone')
-  assert.match(container!.textContent ?? '', /tried to load another page in its place/)
+  assert.match(container!.textContent ?? '', /It tried to open a different page here, so BuildDog closed it\./)
   ask(contentWindow, 1)
   await act(async () => undefined)
   assert.deepEqual(calls, [], 'nothing it asks reaches the Studio')
@@ -143,7 +143,7 @@ test('a browser tab draws the frame inside Studio’s wrapper, and drops it once
   await act(async () => undefined)
   assert.deepEqual(calls, ['workspace.list'])
   assert.equal(frame(), null)
-  assert.match(container!.textContent ?? '', /tried to load another page in its place/)
+  assert.match(container!.textContent ?? '', /It tried to open a different page here, so BuildDog closed it\./)
 })
 
 test('a frame drawn before its extension’s access grew is drawn again', async () => {
@@ -179,10 +179,7 @@ test('a pane tab that holds a panel which draws its own page, on a BuildDog that
   await act(async () => {
     root!.render(<ExtensionSurfaceMount extensionKey="local.leaver" point="panels" id="deck" workspaceId="w1" />)
   })
-  assert.equal(
-    container.textContent,
-    'This panel draws its own page, which the BuildDog that this window is connected to cannot show.',
-  )
+  assert.equal(container.textContent, 'The BuildDog this window is connected to can’t show this kind of panel.')
   assert.equal(container.querySelector('iframe'), null)
   assert.equal(asked, false)
 })

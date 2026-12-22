@@ -2615,7 +2615,7 @@ test('NewAgentPanel', async () => {
           const distroMenu = await openMachineMenu(inDistro)
           const debian = [...distroMenu.querySelectorAll<HTMLButtonElement>('[data-machine-route="wsl:Debian"]')][0]
           assert.equal(debian?.disabled, true, 'another distribution cannot take a folder inside this one')
-          assert.match(debian?.textContent ?? '', /cannot open a folder inside Ubuntu/u)
+          assert.match(debian?.textContent ?? '', /can’t open a folder inside Ubuntu/u)
           // This PC can take it (owner ruling 2026-10-03): the pick wins over
           // the folder and rides the launch, and the tray above the box warns
           // what it costs and offers the machine that is fast.
@@ -2935,7 +2935,10 @@ test('NewAgentPanel', async () => {
         return text
       }
       assert.ok((await reasonFor('Down')).includes('Down is asleep.'), 'unreachable carries the machine’s reason')
-      assert.ok(/refused this computer/.test(await reasonFor('Revoked')), 'unauthorized says set it up again')
+      assert.ok(
+        /didn’t accept this computer\. Set it up again/.test(await reasonFor('Revoked')),
+        'unauthorized says set it up again',
+      )
       assert.ok(
         (await reasonFor('Gap')).includes('may not list workspaces'),
         'a scope gap is the gap’s message, never "no workspaces"',
@@ -5012,7 +5015,7 @@ test('NewAgentPanel', async () => {
           let lost = 1
           pairedStudio.answers['schedules.create'] = (params, connectionId) => {
             made.push({ connectionId, params })
-            if (lost-- > 0) throw new Error('dev@build-box did not answer in time.')
+            if (lost-- > 0) throw new Error('dev@build-box didn’t respond in time.')
             return {
               schedule: {
                 id: 'sa-m1',
@@ -5421,7 +5424,7 @@ test('NewAgentPanel', async () => {
       }
       const door = await scheduleDoor({ editingScheduledAgent: { ...agent, pausedAt: Date.now() - 60_000 } })
       const tray = door.view.container.querySelector('[data-schedule-paused-tray]')
-      assert.match(tray?.textContent ?? '', /^Paused since .*Run now still runs it\.$/u)
+      assert.match(tray?.textContent ?? '', /^Paused since .*Run now still works\.$/u)
       const toggle = door.view.container.querySelector<HTMLElement>('[data-schedule-editor-pause]')
       assert.equal(toggle?.textContent, 'Resume')
       await act(async () => {

@@ -87,7 +87,7 @@ test('lanes draw their title, count, empty words and foot; a card its title, des
   expect(footer.querySelector('[role="img"][aria-label="A design preview"]')).not.toBeNull()
   expect(footer.querySelector('.flex-1.truncate')?.textContent).toBe('Next free agent')
   // The move hint is the card's last description, and no mark in the card is a tab stop.
-  expect(description[2]!.textContent).toMatch(/arrow key move this card/u)
+  expect(description[2]!.textContent).toMatch(/Hold Alt and press an arrow key to move this card: up or down in its/u)
   expect(five.querySelectorAll('[tabindex]')).toHaveLength(0)
 })
 

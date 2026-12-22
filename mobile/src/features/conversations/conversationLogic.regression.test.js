@@ -430,7 +430,7 @@ test("a provider retrying a failed call says why until the turn reports anything
     event(3, "turn_retrying", { turnId: "t", attempt: 3, maxAttempts: 10, retryInMs: 8000, error: "authentication_failed", status: 401 }),
   ];
   const waiting = projectPhoneConversation(events);
-  assert.equal(retryLabel(waiting.retrying), "Couldn\u2019t authenticate · retry 3 of 10…");
+  assert.equal(retryLabel(waiting.retrying), "Couldn’t sign in · retry 3 of 10…");
   assert.equal(waiting.rows.some((row) => row.kind === "message" && row.role === "assistant"), false, "a retry notice is never a row");
   // An event without the turn's id says nothing about the call.
   events.push(event(4, "usage_updated", { promptCache: {} }));
@@ -810,7 +810,7 @@ test("a handoff is the desktop's divider, and Studio's own compaction says it ca
   assert.equal(value.rows.filter((row) => row.kind === "studio").length, 0);
   assert.equal(value.rows.filter((row) => row.kind === "message" && row.role === "user").length, 1);
   const compaction = value.rows.find((row) => row.kind === "compaction");
-  assert.equal(compactionLabel(compaction), "Context compacted · automatically, before the cache expired · 221k → 30k");
+  assert.equal(compactionLabel(compaction), "Context compacted · automatically, to avoid paying full price later · 221k → 30k");
   const handoff = value.rows.find((row) => row.kind === "handoff");
   assert.equal(handoffLabel(handoff), "Handed off to a new session · 30k tokens left behind");
 });

@@ -201,7 +201,7 @@ test('a CLI update badges Agents, This PC’s segment and the row, and clears wh
   expect(thisPc.getAttribute('aria-label')).toBe('This PC (Windows), 1 CLI update available')
   expect(ubuntu.querySelector('[role="status"]')).toBe(null)
 
-  expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBeTruthy()
+  expect(host.querySelector('[aria-label="Codex update available: 0.41.0"]')).toBeTruthy()
 
   // Installed: the advisory stops saying behind.
   await act(async () =>
@@ -210,7 +210,7 @@ test('a CLI update badges Agents, This PC’s segment and the row, and clears wh
   expect(navBadge('agents')).toBe(null)
   expect(navTab('agents').getAttribute('aria-label')).toBe(null)
   expect(segments()[0].querySelector('[role="status"]')).toBe(null)
-  expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBe(null)
+  expect(host.querySelector('[aria-label="Codex update available: 0.41.0"]')).toBe(null)
 })
 
 test('a WSL machine’s CLI update rolls up to the gear’s Agents and its own segment, and clears when installed', async () => {
@@ -231,7 +231,7 @@ test('a WSL machine’s CLI update rolls up to the gear’s Agents and its own s
   await settle()
   // The segment's text carries its badge's count after the label.
   expect(checkedMachine()).toBe('WSL: Ubuntu1')
-  expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBeTruthy()
+  expect(host.querySelector('[aria-label="Codex update available: 0.41.0"]')).toBeTruthy()
   expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(true)
 
   // Dismissing the WSL notice leaves this PC's update counted.
@@ -277,7 +277,7 @@ test('a dismissed CLI update loses every badge but keeps its Update button', asy
   await act(async () => useNotificationStore.getState().dismissUpdate('cli:codex@0.41.0'))
   expect(navBadge('agents')).toBe(null)
   expect(segments()[0].querySelector('[role="status"]')).toBe(null)
-  expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBe(null)
+  expect(host.querySelector('[aria-label="Codex update available: 0.41.0"]')).toBe(null)
   expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(true)
 })
 

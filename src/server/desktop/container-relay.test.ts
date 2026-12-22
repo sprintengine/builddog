@@ -35,7 +35,7 @@ test('a container server that answers but never mints the ticket is given up on,
   })
   assert.equal(minted.ok, false)
   assert.ok(!minted.ok && minted.code === 'unavailable')
-  assert.match(!minted.ok ? minted.message : '', /did not let the device in within thirty seconds/u)
+  assert.match(!minted.ok ? minted.message : '', /it didn’t let the device in within 30 seconds/u)
 })
 
 test("an id's routes name this desktop's distribution or SSH machine, and never a container or another computer's server", () => {

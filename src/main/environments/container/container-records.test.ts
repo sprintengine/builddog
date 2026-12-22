@@ -99,12 +99,12 @@ test('a container is not forgotten while Docker cannot say it is gone: its recor
   assert.equal(forgotten.ok, false)
   assert.match(
     forgotten.ok ? '' : forgotten.message,
-    /Docker is not running on this computer, so builddog-0123456789abcdef is still there/u,
+    /Docker isn't running on this computer, so builddog-0123456789abcdef is still there/u,
   )
   assert.ok(machines.get('0123456789abcdef'), 'the record is kept')
   assert.match(
     forgotten.ok ? '' : forgotten.message,
-    /Delete it again once Docker answers there, or forget only its record/u,
+    /Delete it again once Docker is running there, or forget only its record/u,
   )
   assert.equal(removed.length, 0, 'a container still there is not a machine removed')
   // Docker gone for good: the person forgets only the record, and nothing is asked of Docker.
@@ -205,7 +205,7 @@ test('a container is saved before Docker is asked to start it; one whose start d
   assert.equal(created.ok, false)
   assert.match(
     created.ok ? '' : created.message,
-    /The container may have been started; it is listed in Settings › Machines, where it can be deleted/u,
+    /The container may have started anyway\. You can delete it in Settings › Machines/u,
   )
   const kept = machines.list().filter((entry) => entry.container)
   assert.equal(kept.length, 1)
@@ -213,7 +213,7 @@ test('a container is saved before Docker is asked to start it; one whose start d
   assert.equal(kept[0]!.container!.provisioning, true)
   assert.equal(kept[0]!.container!.context, 'colima', 'kept on the context it was made under')
   // Its row says its making was cut short, in words, with nothing to connect.
-  assert.equal(kept[0]!.stateText, 'Its making was cut short. Delete it, and make it again.')
+  assert.equal(kept[0]!.stateText, 'This container wasn’t finished. Delete it and make it again.')
   assert.equal(kept[0]!.action, null)
   machines.shutdown()
 })
@@ -259,7 +259,10 @@ test('an image that does not build leaves no container and no record', async () 
     hostLabel: () => 'this Mac',
   })
   const created = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
-  assert.match(created.ok ? '' : created.message, /did not build on this Mac: no space left/u)
+  assert.match(
+    created.ok ? '' : created.message,
+    /Couldn't build BuildDog's container image on this Mac: no space left/u,
+  )
   assert.equal(machines.list().filter((entry) => entry.container).length, 0, 'no record')
   const calls = readFileSync(join(dir, 'calls'), 'utf8')
   assert.doesNotMatch(calls, / run /u, 'nothing was started')
@@ -296,7 +299,7 @@ test('New container refuses a name already taken and an address that is not a re
   const taken = await containers.create({ host: { kind: 'local' }, label: '0123456789abcdef (container)', clone: null })
   assert.match(taken.ok ? '' : taken.message, /is already one of your machines/u)
   const bad = await containers.create({ host: { kind: 'local' }, label: 'other', clone: '--upload-pack=id' })
-  assert.match(bad.ok ? '' : bad.message, /is not a repository address/u)
+  assert.match(bad.ok ? '' : bad.message, /isn't a repository address\. Use https:\/\/…, git@host:owner\/repo, or/u)
   const unnamed = await containers.create({ host: { kind: 'local' }, label: '  ', clone: null })
   assert.match(unnamed.ok ? '' : unnamed.message, /Give the container a name/u)
   assert.throws(() => readFileSync(join(dir, 'asked')), 'Docker was never asked')
@@ -316,7 +319,7 @@ test('a container whose logins cannot be readied is removed again, and says why'
   const created = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
   assert.match(
     created.ok ? '' : created.message,
-    /The logins could not be readied in the container: read-only file system/u,
+    /Couldn't set up your sign-ins in the container: read-only file system/u,
   )
   assert.equal(machines.list().filter((entry) => entry.container).length, 0, 'no record')
   assert.match(readFileSync(join(dir, 'calls'), 'utf8'), /--context colima rm -f builddog-/u)
@@ -346,7 +349,7 @@ test("a chat's agent is installed in the place's cache before its container star
   })
   assert.equal(
     refused.ok ? '' : refused.message,
-    'Codex could not be installed for the containers on this Mac: npm error getaddrinfo EAI_AGAIN registry.npmjs.org. It will be tried again the next time that a chat starts it.',
+    "Couldn't install Codex for the containers on this Mac: npm error getaddrinfo EAI_AGAIN registry.npmjs.org. BuildDog will try again the next time a chat starts it.",
   )
   const calls = readFileSync(join(failing.dir, 'calls'), 'utf8')
   assert.match(calls, /run --rm .* -v builddog-agents:\/studio-agents builddog-agent:0123456789ab sh -c/u)
@@ -370,7 +373,7 @@ test("a chat's agent is installed in the place's cache before its container star
   })
   assert.equal(
     noLinux.ok ? '' : noLinux.message,
-    'Antigravity has no Linux build BuildDog can install, so a container cannot run it.',
+    "Antigravity has no Linux version that BuildDog can install, so it can't run in a container.",
   )
 
   // Installed: then the container starts, with the cache mounted read-only, and its record says what it has.

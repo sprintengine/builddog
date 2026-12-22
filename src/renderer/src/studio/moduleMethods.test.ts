@@ -55,5 +55,5 @@ test('a refusal from Studio is an answer with its code, never a throw', async ()
   const none = fakeClient(() => null, []).client
   const answer = await callModuleMethod(none, { moduleId: 'deck', method: 'list', access: 'read', params: {} })
   assert.equal(!answer.ok && answer.code, 'unavailable')
-  assert.equal(!answer.ok && answer.message, 'This copy of BuildDog does not serve extension methods.')
+  assert.equal(!answer.ok && answer.message, 'This copy of BuildDog can’t run extensions.')
 })

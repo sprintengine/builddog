@@ -46,7 +46,7 @@ test("a listed schedule reads as the desktop's row does", () => {
   assert.equal(agent.projectName, "app");
   assert.equal(agent.nextRunAt, Date.parse("2026-10-30T09:00:00.000Z"));
   assert.equal(agent.lastFailure, "The CLI is not installed.");
-  assert.equal(scheduleStatusLine(agent, false), "Last run failed — The CLI is not installed.");
+  assert.equal(scheduleStatusLine(agent, false), "Last run failed: The CLI is not installed.");
   assert.equal(read.pausedAll, null);
 });
 

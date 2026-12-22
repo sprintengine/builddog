@@ -167,7 +167,7 @@ test('turns an earlier rewind hid are skipped on the way back', async () => {
   assert.deepEqual(chat.record.rewinds.at(-1), { sessionId: 'provider-1', at: 'entry-1' })
   // A message a rewind already took out of view cannot be gone back to again.
   const hidden = await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: await chat.seqOf('three') })
-  assert.deepEqual(hidden, { ok: false, message: 'That message is no longer in this conversation.' })
+  assert.deepEqual(hidden, { ok: false, message: 'That message is no longer in this chat.' })
 })
 
 test('a rewind is refused without a record of where the provider stood, or without the capability', async () => {
@@ -186,7 +186,7 @@ test('a rewind is refused without a record of where the provider stood, or witho
     await incapable.runtime.rewindToTurn({ key: incapable.key, turnSeq: await incapable.seqOf('one') }),
     {
       ok: false,
-      message: 'This agent cannot go back to an earlier message.',
+      message: 'This agent can’t go back to an earlier message.',
     },
   )
   assert.equal(

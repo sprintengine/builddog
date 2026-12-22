@@ -64,7 +64,7 @@ test('a cold cache offers Handoff first, with Compact in its menu saying what it
   const compact = Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) =>
     item.textContent?.includes('Compact'),
   ) as HTMLElement | undefined
-  expect(compact?.textContent).toContain('Re-reads ~221k tokens uncached')
+  expect(compact?.textContent).toContain('Re-reads ~221k tokens at full price')
   act(() => compact!.click())
   expect(calls).toEqual(['handoff', 'compact'])
 })

@@ -712,7 +712,7 @@ test('a chat still waiting on its worktree when the app went away comes back fai
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(worktree.createGitWorktree).toHaveBeenCalledOnce()
     // Its message is the composer's again, so there is no first bubble to work under.
-    expect(chat.host.textContent).toContain('Preparing worktree…')
+    expect(chat.host.textContent).toContain('Getting the worktree ready…')
     expect(conversationSessionStart).not.toHaveBeenCalled()
     await chat.act(async () => worktree.settle('ok'))
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -1219,7 +1219,7 @@ test('a started chat switches models within its CLI from the full catalog, appli
       names.some((name) => name.includes('Fable 5.1')),
       'the full catalog, not only the current model',
     ).toBe(true)
-    expect(doc.body.textContent).not.toContain('model is set once the chat starts')
+    expect(doc.body.textContent).not.toContain('model is chosen when the chat starts')
     const fable = rows.find((row) => row.textContent?.includes('Fable 5.1')) as HTMLElement
     await chat.act(async () => fable.click())
     expect(setModel).toHaveBeenCalledWith({ sessionId: 'session', modelId: 'claude-fable-5-1' })
@@ -1729,7 +1729,7 @@ test('a message queued during Studio’s own compaction is sent again quietly th
   // its first send is refused busy. Put back in the composer then, the
   // message never went. It is shown as sent while it is asked again.
   const answers: Array<{ ok: boolean; message?: string; code?: string; retryAfterMs?: number }> = [
-    { ok: false, code: 'busy', retryAfterMs: 50, message: 'Conversation turn is already in progress.' },
+    { ok: false, code: 'busy', retryAfterMs: 50, message: 'The agent is still working.' },
     { ok: true },
   ]
   const sendTurn = vi.fn<SendTurn>(async () => answers.shift() ?? { ok: true })
@@ -1762,13 +1762,13 @@ test('a message queued during Studio’s own compaction is sent again quietly th
     expect(queuedRow(), 'refused busy, it is still on its way, not queued again').toBeNull()
     expect(chat.host.textContent, 'its bubble stays').toContain('Then check the release notes')
     expect(chat.draft(), 'not dropped back into the composer').toBe('')
-    expect(chat.host.textContent).not.toContain('Conversation turn is already in progress.')
+    expect(chat.host.textContent).not.toContain('The agent is still working.')
 
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
     expect(sendTurn).toHaveBeenCalledTimes(2)
     expect(sendTurn.mock.calls[1]![0]).toMatchObject({ message: 'Then check the release notes' })
     expect(queuedRow()).toBeNull()
-    expect(chat.host.textContent).not.toContain('Conversation turn is already in progress.')
+    expect(chat.host.textContent).not.toContain('The agent is still working.')
   } finally {
     await chat.unmount()
   }
@@ -1876,7 +1876,7 @@ test('a steer refused before its message landed goes back to the queue', async (
   const turn = runningTurnSend()
   const sendTurn = vi.fn<SendTurn>(async (input) =>
     (input as { steer?: boolean }).steer
-      ? { ok: false, message: 'This agent cannot take a message while it is working.' }
+      ? { ok: false, message: 'This agent can’t take a message while it’s working.' }
       : turn.sendTurn(input),
   )
   const chat = await mountChat({ capabilities: { steer: true }, sendTurn })
@@ -1884,7 +1884,7 @@ test('a steer refused before its message landed goes back to the queue', async (
     await sendBehindRunningTurn(chat, turn.calls)
     await steerQueued(chat)
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
-    expect(chat.host.textContent).toContain('This agent cannot take a message while it is working.')
+    expect(chat.host.textContent).toContain('This agent can’t take a message while it’s working.')
     expect(sendTurn, 'a refused steer is not handed straight back').toHaveBeenCalledTimes(2)
   } finally {
     turn.release()
@@ -1938,9 +1938,7 @@ test('a steer still refused busy when the window is over goes back to the queue,
     await steerQueued(chat)
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
-    expect(chat.host.textContent).toContain(
-      'The chat was still busy after 30 seconds of trying, so the message was not sent.',
-    )
+    expect(chat.host.textContent).toContain('The chat stayed busy for 30 seconds, so your message wasn’t sent.')
     expect(chat.host.textContent).not.toContain('lost its connection')
   } finally {
     vi.useRealTimers()

@@ -764,7 +764,7 @@ test('the installed list names a folder Studio could not read by its place only 
         path: 'local.windows',
         issues: [{ path: '', message: "ENOENT: no such file or directory, open 'local.windows\\extension.json'" }],
       },
-      { path: 'acme-folder', issues: [{ path: '', message: 'BuildDog could not read this folder.' }] },
+      { path: 'acme-folder', issues: [{ path: '', message: 'BuildDog couldn’t read this folder.' }] },
     ],
   })
 })

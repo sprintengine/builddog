@@ -422,7 +422,7 @@ test('the install directory for a noexec home is a plain absolute path, or refus
   assert.equal(remoteBase(null), `"$HOME/${REMOTE_DATA_REL}"`)
   assert.equal(remoteBase('/opt/dev/studio/'), "'/opt/dev/studio'")
   for (const bad of ['relative/dir', '/has space', "/q'uote", '/a/$HOME', '/a/../etc', '/a;rm'])
-    assert.throws(() => remoteBase(bad), /plain characters/u, bad)
+    assert.throws(() => remoteBase(bad), /The install directory must be a full path with no spaces or quotes:/u, bad)
 })
 
 test('the script is one compound command that ends the shell', () => {

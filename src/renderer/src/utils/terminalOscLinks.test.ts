@@ -237,7 +237,7 @@ test('terminalOscLinks', async () => {
     missing.activate('file:///Users/dev/gone.md')
     await missing.settled()
     assert.deepEqual(missing.seen.files, [])
-    assert.deepEqual(missing.seen.errors, ['File does not exist: /Users/dev/gone.md'])
+    assert.deepEqual(missing.seen.errors, ['This file doesn’t exist: /Users/dev/gone.md'])
   }
 
   // xterm drops every non-http link before the handler is consulted unless this

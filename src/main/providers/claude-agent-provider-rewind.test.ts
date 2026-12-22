@@ -164,7 +164,7 @@ test('a Claude rewind past the first turn starts a new session, and is refused m
         h.children[1].emit(result('native-3'))
       })
     })
-    assert.deepEqual(refused, { ok: false, message: 'Stop the running turn before editing an earlier message.' })
+    assert.deepEqual(refused, { ok: false, message: 'Stop the agent before you edit an earlier message.' })
   } finally {
     await h.adapter.disposeAll()
   }
@@ -215,7 +215,10 @@ test('a Claude fork whose point is gone fails the turn plainly and leaves the se
       })
     })
     const failed = events.find((event) => event.type === 'turn_failed')
-    assert.match(String(failed?.payload?.message), /could not go back to that earlier message/)
+    assert.match(
+      String(failed?.payload?.message),
+      /Claude Code couldn’t go back to that earlier message, because it no/,
+    )
     assert.equal(failed?.payload?.providerCursor, undefined, 'the missing point is no point to go back to')
     const cursors = events.filter((event) => event.type === 'session_updated').map((event) => event.payload)
     // The cursor the rewind recorded is replaced by the session as it was.

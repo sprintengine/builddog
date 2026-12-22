@@ -44,7 +44,7 @@ test('a refused star puts back the mark the chat had, and says why', async () =>
   expect(record().highlight).toEqual({ starred: true, color: 'blue' })
   await settle()
   expect(record().highlight).toEqual({ starred: false, color: 'blue' })
-  expect(toasts).toEqual([{ tone: 'neutral', title: '“Router work” was not changed', description: REFUSED.message }])
+  expect(toasts).toEqual([{ tone: 'neutral', title: '“Router work” wasn’t changed', description: REFUSED.message }])
 })
 
 test('a refused rename puts back the name and its lock; an accepted one keeps them', async () => {

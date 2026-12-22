@@ -177,7 +177,7 @@ test('trimming a pending batch never starts inside a multi-byte character', () =
   buffer.send(session, data, Buffer.byteLength(data))
   buffer.flush(session.sessionId)
   const forwarded = String(sent[sent.length - 1]?.data ?? '')
-  assert.ok(forwarded.includes('throttled'), 'the bound was hit')
+  assert.ok(forwarded.includes('Too much output at once'), 'the bound was hit')
   assert.equal(forwarded.includes('�'), false, 'no replacement character after the notice')
   assert.ok(forwarded.endsWith('€€€'))
 })

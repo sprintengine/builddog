@@ -92,17 +92,17 @@ test('a failure says what to do about it, on the host it happened on', () => {
   const github = source('https://github.com/acme/widget')
   assert.match(
     describeCloneFailure("fatal: could not read Username for 'https://github.com': terminal prompts disabled", github),
-    /GitHub asked for a sign-in for acme\/widget: it is private, or it does not exist\. Add a token/,
+    /GitHub asked you to sign in for acme\/widget\. It's private, or it doesn't exist\. Add a token/,
   )
   const gitlab = source('https://gitlab.acme.dev/platform/api')
   assert.match(
     describeCloneFailure('remote: HTTP Basic: Access denied\nfatal: Authentication failed', gitlab),
-    /^GitLab asked for a sign-in.*credential manager/,
+    /^GitLab asked you to sign in for platform\/api\..*credential manager/,
   )
   const ssh = source('git@bitbucket.org:acme/app.git')
   assert.match(
     describeCloneFailure('git@bitbucket.org: Permission denied (publickey).\nfatal: Could not read', ssh),
-    /bitbucket\.org refused your SSH key/,
+    /bitbucket\.org didn't accept your SSH key/,
   )
   assert.match(
     describeCloneFailure('Host key verification failed.\nfatal: Could not read from remote repository.', ssh),
@@ -127,7 +127,7 @@ test('a failure says what to do about it, on the host it happened on', () => {
       "fatal: unable to access 'https://git.acme.dev/x/y/': SSL certificate problem: self-signed certificate",
       source('https://git.acme.dev/x/y'),
     ),
-    /certificate is not trusted/,
+    /certificate isn't trusted/,
   )
   assert.equal(
     describeCloneFailure("Cloning into 'y'...\nReceiving objects: 10% (1/10)\nfatal: something odd happened", github),

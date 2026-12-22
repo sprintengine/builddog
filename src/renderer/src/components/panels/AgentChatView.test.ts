@@ -379,8 +379,8 @@ test('AgentChatView', async () => {
   // --- readiness copy --------------------------------------------------------
 
   assert.equal(readinessLabel({ kind: 'ready' }), 'Ready')
-  assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /not installed/)
-  assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /not offered/)
+  assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
+  assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
 
   // --- Stop remains available while send promise is unresolved ---------------
@@ -1242,7 +1242,7 @@ test('AgentChatView', async () => {
     'strictest first, No flag last',
   )
   assert.ok(
-    rowsMarkup.includes('The CLI’s default — no permission flag is passed.'),
+    rowsMarkup.includes('Uses the CLI’s own permission settings.'),
     'the no-flag row carries a one-line summary',
   )
   assert.ok(!rowsMarkup.includes('That can mean asking'), 'the paragraph stays in the tooltip, off the row')
@@ -1308,7 +1308,7 @@ test('AgentChatView', async () => {
   )
   assert.match(
     attachmentRejection({ name: 'ok.png', type: 'image/png' }, MAX_ATTACHMENTS_PER_TURN) ?? '',
-    new RegExp(`at most ${MAX_ATTACHMENTS_PER_TURN} images`),
+    new RegExp(`up to ${MAX_ATTACHMENTS_PER_TURN} images`),
     'the per-turn cap is reported, not silently enforced',
   )
 
@@ -1521,7 +1521,7 @@ test('AgentChatView', async () => {
     }
     await openAttachmentImage(staged[0]!)
     for (const toast of useToastStore.getState().toasts) reported.push(`${toast.tone}:${toast.title}`)
-    assert.ok(reported.includes('error:Could not open that image'), 'a failed open is reported rather than swallowed')
+    assert.ok(reported.includes('error:Couldn’t open that image'), 'a failed open is reported rather than swallowed')
     useToastStore.setState({ toasts: priorToasts })
     ;(dom.window as unknown as Record<string, unknown>).api = priorApi
   }

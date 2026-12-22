@@ -36,7 +36,10 @@ test('filesystem-read', async () => {
 
       const binaryPath = join(root, 'binary.dat')
       writeFileSync(binaryPath, Buffer.from([0x68, 0x69, 0x00, 0xff]))
-      await assert.rejects(() => handlers.readTextFile(binaryPath), /binary/u)
+      await assert.rejects(
+        () => handlers.readTextFile(binaryPath),
+        /This file isn't text, so it can't be opened here\./u,
+      )
     } finally {
       rmSync(root, { force: true, recursive: true })
     }
@@ -130,7 +133,7 @@ test('a picture over the attachment ceiling is refused in words that say how lar
     await assert.rejects(
       () => handlers.readImageDataUrl(huge, { purpose: 'attach' }),
       (error: Error) => {
-        assert.equal(error.message, 'it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.')
+        assert.equal(error.message, 'it is 21.0 MiB, and the limit for images is 20.0 MiB.')
         return true
       },
     )

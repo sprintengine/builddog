@@ -18,7 +18,7 @@ test('ModuleAbsenceSurfaces', async () => {
   function testNotInstalledSurfaceNamesTheModuleAndOffersInstall(): void {
     const html = renderToStaticMarkup(<ModuleNotInstalledSurface label="Calendar" onOpenMarketplace={() => {}} />)
     assert.match(html, /Calendar isn’t installed/)
-    assert.match(html, /safe on disk/, 'the surface says the data is untouched')
+    assert.match(html, /This workspace needs the/, 'the surface says the data is untouched')
     assert.match(html, /Find it in Plugins/, 'the install affordance is present')
     assert.match(html, /aria-label="Extension not installed"/)
   }
@@ -58,7 +58,11 @@ test('ModuleAbsenceSurfaces', async () => {
       />,
     )
     assert.match(html, /Automations is turned off/)
-    assert.match(html, /turn the extension back on/, 'the body names the remedy')
+    assert.match(
+      html,
+      /extension\. Your work is still saved\. Turn the extension back on to/,
+      'the body names the remedy',
+    )
     assert.match(html, /Open extension settings/, 'the enable affordance replaces the storefront signpost')
     assert.doesNotMatch(html, /Find it in Plugins/)
   }

@@ -351,7 +351,7 @@ test('a resumed task meets the prompt hooks as the parent agent’s, and a refus
     assert.equal(body(resumed).status, 'failed')
     assert.match(
       String(f.agents[REVIEWER]?.subagentEnd?.error),
-      /"Guard" \(acme\.guard\) refused this: no second rounds/,
+      /"Guard" \(acme\.guard\) blocked this: no second rounds/,
     )
   } finally {
     await f.close()
