@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { CapabilityManifest, ThirdPartyModuleView } from '../../../../shared/modules/manifest'
+import { copy } from '../../../../shared/copy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
@@ -463,7 +464,9 @@ test('sensitive access is one glyph per scope, named in full, listed on hover', 
   )
   expect(glyphs.querySelectorAll('svg').length).toBe(3)
   // The row never carries the consent sentences themselves.
-  expect(rowOf('Insights').textContent).not.toContain('including what you and the agents wrote')
+  // Read from the copy, so a reworded sentence is still looked for.
+  const consent = copy.modules.permissions.readEveryChatOnThis.replace(' (broad)', '')
+  expect(rowOf('Insights').textContent).not.toContain(consent)
   await act(async () => {
     glyphs.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
     await new Promise((resolve) => setTimeout(resolve, 260))

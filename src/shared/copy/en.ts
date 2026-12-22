@@ -6128,7 +6128,8 @@ export const en = {
       unrecognizedWhy: 'Not a permission this version knows',
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
-      readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
+      readEveryChatOnThis:
+        'Read every chat on this machine, including what you and the agents wrote, what the agents did and the output of their tools (broad)',
       seeWhichAgentsAChat: 'See which agents a chat can run on',
       seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
       sayHowMuchOfYour:

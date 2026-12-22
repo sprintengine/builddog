@@ -330,7 +330,7 @@ runs on this machine with full access, and the approval says so.
 | `limits:read` | `getUsageLimitsService`, a chat summary's `usageLimit` |
 | `usage:read` | `getUsageService`, a surface's `usage.query` |
 | `pull-requests:read` | `getPullRequestService` |
-| `conversation:read` | `getActivityService`: every chat on this machine, read only (flagged broad in the approval) |
+| `conversation:read` | `getActivityService`: every chat on this machine, with what the agents did and their tools' output, read only (flagged broad in the approval) |
 
 Your own methods (`registerMethods`), events and files need no permission.
 The list is closed: `EXTENSION_PERMISSIONS` exports it, and a name not in it
@@ -869,9 +869,9 @@ left out. Chats in closed workspaces, and agent sessions outside BuildDog, are
 not covered.
 
 Declare `conversation:read`. Its consent prompt says "Read every chat on
-this machine, including what you and the agents wrote" and is flagged as a
-broad scope, so ask for it only when reading the person's chats is the point
-of the extension. Check `studio.supports('activity')`.
+this machine, including what you and the agents wrote, what the agents did and
+the output of their tools" and is flagged as a broad scope, so ask for it only
+when reading the person's chats is the point of the extension. Check `studio.supports('activity')`.
 
 ## Scheduled agents
 
