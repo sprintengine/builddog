@@ -16,12 +16,13 @@ import { ConversationImage } from './ConversationImage'
 import { renderMarkdown } from '../../../utils/markdown'
 import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { useConversationTransport } from './conversationTransport'
-import { chatFileToOpen, chatMachineKey, useShellReach } from './shellReach'
+import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
 import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
 import { plainPathOf } from '../../../../../shared/machine-paths'
+import { plainFilePath } from '../../../../../shared/paths'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import { copy } from '../../../../../shared/copy'
 
@@ -58,11 +59,25 @@ export function useConversationLinkContext() {
  * own machine spells them: an SSH machine's `ssh://<id>/…` is joined and
  * normalized as the plain path it is there.
  */
-export function chatPathRoots(context: Pick<ConversationLinkContext, 'cwd' | 'workspaceRoot'> | null) {
+function chatPathRoots(context: Pick<ConversationLinkContext, 'cwd' | 'workspaceRoot'> | null) {
   return {
     executionRoot: context && plainPathOf(context.cwd),
     workspaceRoot: context && plainPathOf(context.workspaceRoot),
   }
+}
+
+/**
+ * The file that a path in the transcript names, as the chat's machine is asked
+ * for it, or null where it names none. A machine other than the window's own
+ * takes only its own plain spelling.
+ */
+export function chatFilePath(
+  path: string,
+  context: Pick<ConversationLinkContext, 'cwd' | 'workspaceRoot'> | null,
+  reach: Pick<ShellReach, 'openDocument'>,
+): string | null {
+  const resolved = resolveTerminalFileReferencePath(path, chatPathRoots(context))
+  return resolved && !reach.openDocument ? plainFilePath(resolved) : resolved
 }
 
 // What each resolved path turned out to be on its chat's machine, asked once
@@ -182,7 +197,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
     platform: hostPlatform() || 'darwin',
   })
   const roots = chatPathRoots(context)
-  const literal = target?.type === 'file' ? resolveTerminalFileReferencePath(target.path, roots) : null
+  const literal = target?.type === 'file' ? chatFilePath(target.path, context, reach) : null
   const literalIsFile = useExistingFile(opensAs(literal) ? literal : null, target?.type === 'file' ? target.path : null)
   // A path from the repository's root, in a workspace opened at a subfolder of
   // it, is tried without the folders it repeats once the literal path is not
@@ -190,7 +205,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
   const base = roots.executionRoot || roots.workspaceRoot
   const repeated =
     target?.type === 'file' && !literalIsFile && base ? withoutRepeatedWorkspacePrefix(target.path, base) : null
-  const fallback = repeated ? resolveTerminalFileReferencePath(repeated, roots) : null
+  const fallback = repeated ? chatFilePath(repeated, context, reach) : null
   const fallbackIsFile = useExistingFile(opensAs(fallback) ? fallback : null, null, false) && fallback !== null
   const existingFile = literalIsFile || fallbackIsFile
   const resolved = !literalIsFile && fallbackIsFile ? fallback : literal

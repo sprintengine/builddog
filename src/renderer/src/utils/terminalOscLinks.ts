@@ -1,6 +1,6 @@
 import type { IBufferRange, ILinkHandler } from '@xterm/xterm'
 
-import { normalizePath } from './terminalFileLinks'
+import { normalizePath } from './paths'
 import { hostPlatform } from '../clientCapabilities'
 import { copy } from '../../../shared/copy'
 

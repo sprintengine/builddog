@@ -638,8 +638,9 @@ this machine's own windows do; nothing in it is specific to a phone.
   `files.readImage`. They need `files:read`, which a pairing that may only read
   chats does not hold: there a file stays text and a picture is named. Unless
   the client holds the owner's grant, the path is also held to the folders that
-  the machine knows. A relative path is in the chat's folder. The
-  desktop opens the file in its own file pane, and offers the external editor
+  the machine knows, and must be in that machine's own plain spelling. A
+  relative path is in the chat's folder, and the client spells it out before
+  it asks (`plainFilePath`). The desktop opens the file in its own file pane, and offers the external editor
   and the file manager only for a file on this computer's disk. A machine that
   another desktop carries has no spelling for that pane, so a file on it stays
   text. The phone opens the file to read, and shows the picture. A picture on

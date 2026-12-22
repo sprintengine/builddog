@@ -118,7 +118,7 @@ test('an SSH machine’s and a Windows desktop’s files open by their own spell
   )
   await act(async () => ssh!.click())
   const windows = await draw(
-    chatOn('pc', 'tailnet:c2', new Set(['C:/code/app/src/win.ts'])),
+    chatOn('pc', 'tailnet:c2', new Set(['C:\\code\\app\\src\\win.ts'])),
     'See `src/win.ts`.',
     'C:\\code\\app',
   )
@@ -127,6 +127,13 @@ test('an SSH machine’s and a Windows desktop’s files open by their own spell
     'ssh://build-box/home/dev/app/src/box.ts',
     'paired://c2/C:/code/app/src/win.ts',
   ])
+})
+
+test('a paired Windows desktop is asked for a file and a picture as it spells them', async () => {
+  const chat = chatOn('pc', 'tailnet:c2', new Set(['C:\\code\\README.md', 'C:\\code\\app\\shots\\a.png']))
+  expect(await draw(chat, 'See `../README.md`.', 'C:\\code\\app')).not.toBeNull()
+  await draw(chat, '![the result](shots/a.png)', 'C:\\code\\app')
+  expect(host.querySelector('img')).not.toBeNull()
 })
 
 test('what one machine answered about a path is not another machine’s answer', async () => {

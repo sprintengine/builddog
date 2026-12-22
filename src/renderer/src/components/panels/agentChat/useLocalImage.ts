@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { distroOfUncPath } from '../../../../../shared/host-paths'
-import { resolveTerminalFileReferencePath } from '../../../utils/terminalFileLinks'
-import { chatPathRoots, useConversationLinkContext } from './conversationLinks'
+import { chatFilePath, useConversationLinkContext } from './conversationLinks'
 import type { ChatFileSource } from './chatServices'
 import {
   useConversationTransport,
@@ -75,7 +74,7 @@ export function useLocalImage(path: string | null | undefined, options: { home?:
     ? null
     : options.home && isHomePath(path) && !inWsl
       ? path
-      : resolveTerminalFileReferencePath(path, chatPathRoots(context))
+      : chatFilePath(path, context, { openDocument })
   const [image, setImage] = useState<{ path: string; src?: string; failed?: boolean }>()
   useEffect(() => {
     if (!resolved) return

@@ -1,7 +1,7 @@
 import { classifyLinkToken } from "../../../../src/shared/links/classifyLinkToken";
 import { conversationImageSource } from "../../../../src/shared/links/imageSource";
 import { namesNetworkLocation } from "../../../../src/shared/network-paths";
-import { basename, isAbsoluteFilePath, joinFilePath } from "../../../../src/shared/paths";
+import { basename, isAbsoluteFilePath, joinFilePath, plainFilePath } from "../../../../src/shared/paths";
 import { isConversationImagePath } from "./conversationImageLogic";
 import type { FileViewFile } from "./shownSteps";
 
@@ -12,8 +12,10 @@ import type { FileViewFile } from "./shownSteps";
 /** A path as the chat's machine is asked for it: a relative one is in the chat's folder, and names nothing without one. */
 function onMachine(path: string, folder: string | null): string | null {
   if (namesNetworkLocation(path)) return null;
-  if (isAbsoluteFilePath(path) || /^~[\\/]/u.test(path)) return path;
-  return folder ? joinFilePath(folder, path.replace(/^(?:\.[\\/])+/u, "")) : null;
+  // Only that machine knows its home folder.
+  if (/^~[\\/]/u.test(path)) return path;
+  if (isAbsoluteFilePath(path)) return plainFilePath(path);
+  return folder ? plainFilePath(joinFilePath(folder, path)) : null;
 }
 
 /** The file that a link names, with the line that it points at, or null for a link that names none. */

@@ -22,6 +22,18 @@ test("a reply's link names a file on the chat's machine, in its folder unless it
   assert.equal(pathOf("C:%5Ccode%5Capp%5Cwin.ts", "C:\\code\\app"), "C:\\code\\app\\win.ts");
 });
 
+test("a path is sent as the chat's machine writes it, whose server refuses any other spelling", () => {
+  assert.equal(pathOf("../README.md"), "/Users/dev/code/README.md");
+  assert.equal(pathOf("./docs/../src//app.ts"), "/Users/dev/code/app/src/app.ts");
+  assert.equal(pathOf("/tmp/./report.md"), "/tmp/report.md");
+  const windows = "C:\\code\\app";
+  assert.equal(pathOf("src/app.ts", windows), "C:\\code\\app\\src\\app.ts");
+  assert.equal(pathOf("../README.md:3", windows), "C:\\code\\README.md");
+  assert.equal(pathOf("C:/code/app/win.ts", windows), "C:\\code\\app\\win.ts");
+  assert.equal(pathOf("file:///C:/code/app/win.ts", windows), "C:\\code\\app\\win.ts");
+  assert.deepEqual(replyPictureSource("shots/../shot.png", windows), { kind: "path", path: "C:\\code\\app\\shot.png" });
+});
+
 test("a link that names no file on that machine opens none", () => {
   // Without the chat's folder there is nothing that a relative path is in.
   assert.equal(pathOf("src/app.ts", null), null);
