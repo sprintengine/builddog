@@ -117,10 +117,11 @@ export type AcpProfile = {
   authenticate?: string
   images: boolean
   planMode: boolean
-  // The agent asks its own questions as a permission request titled
-  // `AskUserQuestion`, one option per answer (acpQuestionRequest): asked as a
-  // question, not as a tool to allow.
-  questions?: boolean
+  // Set for an agent that asks its own questions as permission requests, and
+  // says which requests those are. A request with several answers is always
+  // asked as a question (acpQuestionRequest); this also catches the one whose
+  // question has a single answer.
+  asksQuestion?: (request: RequestPermissionRequest) => boolean
   // Environment every launch of the child adds, whatever the preset.
   env?: Record<string, string>
   // The oldest version of the agent its chats work with, read off the
@@ -193,6 +194,9 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { argv: ['--force', 'acp'] },
     },
     unsupported: conversationPermissionPresetRefusals('cursor'),
+    // Its fallback for a client without its `cursor/ask_question` method: one
+    // request for each question, which always offers this way to skip it.
+    asksQuestion: (request) => request.options.some((option) => option.optionId === '__ask_question_skip__'),
     authHint: copy.server.acpConversationProvider.runAgentLoginInA,
     authenticate: 'cursor_login',
     images: true,
@@ -269,7 +273,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     authHint: copy.server.acpConversationProvider.runKimiLoginInA,
     images: true,
     planMode: true,
-    questions: true,
+    asksQuestion: (request) => request.toolCall.title === 'AskUserQuestion',
   },
   {
     id: 'antigravity-agent',
@@ -299,6 +303,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     authHint: copy.server.acpConversationProvider.antigravitySignIn,
     images: false,
     planMode: false,
+    asksQuestion: (request) => request.toolCall.toolCallId.startsWith('interaction_'),
     // Asks Antigravity not to update itself as it starts. An update under a
     // chat's running child would replace the program it is running, and the
     // chat has nowhere to show it.
@@ -405,7 +410,7 @@ const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   permissionModes: Object.keys(profile.ownModes ?? {}),
   tools: true,
   approvals: true,
-  questions: profile.questions === true,
+  questions: profile.asksQuestion !== undefined,
   planMode: profile.planMode,
   images: profile.images,
   skills: 'context',
@@ -621,30 +626,52 @@ class Queue implements AsyncIterable<ConversationEvent> {
 type Pending = {
   options: RequestPermissionRequest['options']
   resolve: (value: RequestPermissionResponse) => void
-  // The text of a question asked as a permission request, which its answer is keyed by.
-  question?: string
+  // A question asked as a permission request: its text, which the answer is
+  // keyed by, and the option behind each answer as it was shown.
+  question?: { text: string; answers: ReadonlyMap<string, string> }
 }
 
 /**
  * A question the agent asked as a permission request, or null for a tool to
- * allow. Kimi Code has no other way to ask over ACP without forms: its
- * AskUserQuestion arrives titled so, the question as the call's text, one
- * `allow_once` option per answer and a `reject_once` to skip it. One question,
- * one answer from the list: it takes no typed answer.
+ * allow, with the option behind each answer.
+ *
+ * ACP agents without forms ask this way: one `allow_once` option for each
+ * answer, and perhaps a `reject_once` to skip the question. Allow means
+ * nothing there, because it cannot say which answer, so a request with more
+ * than one such option is a question whichever agent sent it. One with a
+ * single answer looks like a tool to allow, and only the agent's own mark
+ * (`asksQuestion`) tells them apart. One question, one answer from the list:
+ * it takes no typed answer.
  */
-export function acpQuestionRequest(params: RequestPermissionRequest): ConversationQuestion | null {
-  if (params.toolCall.title !== 'AskUserQuestion') return null
-  const question = (params.toolCall.content ?? [])
+export function acpQuestionRequest(
+  params: RequestPermissionRequest,
+  asksQuestion?: AcpProfile['asksQuestion'],
+): { question: ConversationQuestion; answers: ReadonlyMap<string, string> } | null {
+  const offered = params.options.filter((option) => option.kind === 'allow_once')
+  if (offered.length === 0 || (offered.length === 1 && !asksQuestion?.(params))) return null
+  const said = (params.toolCall.content ?? [])
     .map((entry) => (entry.type === 'content' && entry.content.type === 'text' ? entry.content.text : ''))
     .join('\n')
     .trim()
-  const answers = params.options.filter((option) => option.kind === 'allow_once' && option.name.trim())
-  if (!question || answers.length === 0) return null
+  const title = params.toolCall.title?.trim()
+  const answers = new Map<string, string>()
+  for (const option of offered) {
+    const name = option.name.trim() || option.optionId
+    // Two answers worded alike are still two answers.
+    let label = name
+    for (let copyOf = 2; answers.has(label); copyOf++) label = `${name} (${copyOf})`
+    answers.set(label, option.optionId)
+  }
   return {
-    question,
-    multiSelect: false,
-    allowFreeText: false,
-    options: answers.map((option) => ({ label: option.name })),
+    question: {
+      question:
+        said ||
+        (title && title !== 'AskUserQuestion' ? title : copy.server.acpConversationProvider.agentAsksYouToChoose),
+      multiSelect: false,
+      allowFreeText: false,
+      options: Array.from(answers.keys(), (label) => ({ label })),
+    },
+    answers,
   }
 }
 // How much of a CLI's stderr is kept for the message of a failure it ends with.
@@ -1139,11 +1166,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   const permission = (state: State, params: RequestPermissionRequest): Promise<RequestPermissionResponse> => {
     if (!state.turn || state.cancelled || state.closed || params.sessionId !== state.nativeId)
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
-    const question = profile.questions ? acpQuestionRequest(params) : null
-    if (question) {
+    const asked = acpQuestionRequest(params, profile.asksQuestion)
+    if (asked) {
+      const { question, answers } = asked
       const requestId = `acp_permission_${++requestSequence}`
       const answered = new Promise<RequestPermissionResponse>((resolve) =>
-        state.pending.set(requestId, { options: params.options, resolve, question: question.question }),
+        state.pending.set(requestId, {
+          options: params.options,
+          resolve,
+          question: { text: question.question, answers },
+        }),
       )
       // A question, never a tool: no permission mode answers it for the person.
       emit(state, 'approval_requested', {
@@ -1970,13 +2002,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (!state || !pending) return []
       // A question is answered with the option its answer names, and skipped
       // (its reject option) when declined or answered with anything else.
-      const answer = pending.question === undefined ? undefined : input.answers?.[pending.question]
+      const question = pending.question
+      const given = question && input.approved ? input.answers?.[question.text] : undefined
+      const answer = question && typeof given === 'string' && question.answers.has(given) ? given : undefined
       const selected =
-        pending.question === undefined
+        question === undefined
           ? pending.options.find((option) => option.kind === (input.approved ? 'allow_once' : 'reject_once'))
-          : (input.approved &&
-              pending.options.find((option) => option.kind === 'allow_once' && option.name === answer)) ||
-            pending.options.find((option) => option.kind === 'reject_once')
+          : answer === undefined
+            ? pending.options.find((option) => option.kind === 'reject_once')
+            : pending.options.find((option) => option.optionId === question.answers.get(answer))
       // Never convert a once-only approval into an agent-wide persistent grant.
       pending.resolve(
         selected
@@ -1984,12 +2018,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           : { outcome: { outcome: 'cancelled' } },
       )
       state.pending.delete(input.requestId)
-      const answered = pending.question !== undefined && selected?.kind === 'allow_once'
       return [
         event(state, 'approval_resolved', {
           requestId: input.requestId,
-          approved: pending.question === undefined ? input.approved && Boolean(selected) : answered,
-          ...(answered ? { answers: { [pending.question!]: selected!.name } } : {}),
+          approved: question === undefined ? input.approved && Boolean(selected) : answer !== undefined,
+          ...(question && answer !== undefined ? { answers: { [question.text]: answer } } : {}),
         }),
       ]
     },

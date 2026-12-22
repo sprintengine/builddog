@@ -406,8 +406,13 @@ policies, its `yolo` is the Ask When Needed of `kimi --yolo` and its `auto` the
 Never Ask of `kimi --auto`, the other way round from the descriptions its ACP
 server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
-names it. Kimi asks its own questions as permission requests, one option per
-answer; the chat shows them as questions, answered from the list or skipped.
+names it.
+
+Kimi Code, Cursor and Antigravity ask their own questions as permission
+requests, with one "allow once" option for each answer. Any request with more
+than one such option is asked as a question, whichever agent sent it, because
+Allow could not say which answer it meant. A question is answered from its list
+or skipped. No preset answers one, Bypass included.
 
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched

@@ -14680,6 +14680,8 @@ export const en = {
     // src/main/providers/acp-conversation-provider.ts
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
+      // Shown as the question when an agent offers several answers and no words with them.
+      agentAsksYouToChoose: 'The agent asks you to choose one.',
       noModelSelection: "You can't choose a model for this agent. Use the default model.",
       // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
       antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',

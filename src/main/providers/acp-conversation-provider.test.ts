@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { looksLikePermissionSettingRefusal } from '../../shared/conversation/permissionModes'
+import { looksLikePermissionSettingRefusal, permissionModeAllows } from '../../shared/conversation/permissionModes'
 import { saveToolResultImagesUnder } from './tool-result-images'
 import { agentFailureOf } from './agent-failure-error'
 import {
@@ -101,6 +101,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ // A question sent as given, so a test can use the exact request an agent sends; the outcome is the reply.
+ if(text.startsWith('ask ')){const asked=await request('session/request_permission',{sessionId:'native',...JSON.parse(text.slice(4))});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify(asked.outcome)}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // A turn that waits on a permission request, and then says which mode the agent is in.
  if(text==='wait then mode'){await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'run',kind:'execute',title:'Bash',rawInput:{command:'make'}},options:[{kind:'allow_once',optionId:'allow',name:'Allow'},{kind:'reject_once',optionId:'deny',name:'Deny'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:String(mode)}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  if(text==='crash')process.exit(2);
@@ -2269,35 +2271,122 @@ test("Kimi Code's AskUserQuestion is asked as a question and answered with the o
   }
 })
 
-test('only a permission request titled AskUserQuestion, with text and answers, is read as a question', () => {
-  const request = (title: string, text: string, kinds: Array<'allow_once' | 'reject_once'>) => ({
+// Cursor's question, as the ACP module of cursor-agent 2026.12.04 builds it (`ask-question-handler`) when the
+// client has no `cursor/ask_question` method. Read in the installed CLI, not captured from a run.
+const CURSOR_QUESTION = {
+  toolCall: {
+    toolCallId: 'call-3ce8f3c2_q0',
+    title: 'Before I start',
+    kind: 'other',
+    status: 'pending',
+    content: [{ type: 'content', content: { type: 'text', text: 'Which database should I use?' } }],
+  },
+  options: [
+    { optionId: 'pg', name: 'Postgres', kind: 'allow_once' },
+    { optionId: 'sqlite', name: 'SQLite', kind: 'allow_once' },
+    { optionId: '__ask_question_skip__', name: 'Skip', kind: 'reject_once' },
+  ],
+}
+// Antigravity's, as another ACP client's recorded fixtures have it: the title is the question, there is no
+// way to skip, and only the call's id marks it.
+const ANTIGRAVITY_QUESTION = {
+  toolCall: {
+    toolCallId: 'interaction_9960062f',
+    status: 'pending',
+    title: 'Which result label should be used for the verification?',
+    rawInput: {},
+  },
+  options: [
+    { optionId: '1', name: 'Verified', kind: 'allow_once' },
+    { optionId: '2', name: 'Needs review', kind: 'allow_once' },
+  ],
+}
+
+test('an agent question sent as a permission request is asked as one in every preset, and nobody answers it for the person', async () => {
+  const cases = [
+    {
+      profile: 'cursor-agent',
+      request: CURSOR_QUESTION,
+      text: 'Which database should I use?',
+      pick: 'SQLite',
+      id: 'sqlite',
+    },
+    {
+      profile: 'antigravity-agent',
+      request: ANTIGRAVITY_QUESTION,
+      text: 'Which result label should be used for the verification?',
+      pick: 'Needs review',
+      id: '2',
+    },
+  ]
+  for (const { profile, request, text, pick, id } of cases) {
+    const presets = ACP_PROFILES.find((entry) => entry.id === profile)!.presets ?? {}
+    for (const preset of ['none', ...Object.keys(presets)] as ConversationPermissionPreset[]) {
+      const f = await presetFixture(profile, preset)
+      try {
+        const ask = async (respond: { approved: boolean; answers?: Record<string, string> }) => {
+          const events: ConversationEvent[] = []
+          for await (const event of await f.provider.sendTurn({
+            ...f.input,
+            turnId: 'turn',
+            requestId: 'request',
+            message: `ask ${JSON.stringify(request)}`,
+            // Ask mode refuses tools, and a question is not one.
+            mode: 'ask',
+          })) {
+            events.push(event)
+            if (event.type !== 'approval_requested') continue
+            const requestId = String(event.payload?.requestId)
+            await f.provider.resolveApproval({ ...f.input, turnId: 'turn', requestId, ...respond })
+          }
+          const card = events.find((event) => event.type === 'approval_requested')!.payload!
+          return { card, outcome: JSON.parse(String(events.at(-1)?.payload?.text)) as unknown }
+        }
+        const answered = await ask({ approved: true, answers: { [text]: pick } })
+        expect(answered.card).toMatchObject({ kind: 'question', summary: text })
+        expect(
+          permissionModeAllows(preset, { action: String(answered.card.action), requestKind: 'question' }, f.root),
+        ).toBe(false)
+        expect(answered.outcome).toEqual({ outcome: 'selected', optionId: id })
+        // An Allow that names no answer, or one that was not offered, picks none.
+        const skipped =
+          profile === 'cursor-agent'
+            ? { outcome: 'selected', optionId: '__ask_question_skip__' }
+            : { outcome: 'cancelled' }
+        expect((await ask({ approved: true })).outcome).toEqual(skipped)
+        expect((await ask({ approved: true, answers: { [text]: 'Something else' } })).outcome).toEqual(skipped)
+        expect((await ask({ approved: false })).outcome).toEqual(skipped)
+      } finally {
+        await f.cleanup()
+      }
+    }
+  }
+})
+
+test('a request with several answers is a question from any agent, and one with a single answer only by its own mark', () => {
+  const request = (title: string, text: string, kinds: Array<'allow_once' | 'allow_always' | 'reject_once'>) => ({
     sessionId: 'native',
     toolCall: {
       toolCallId: 'call',
       title,
       content: text ? [{ type: 'content' as const, content: { type: 'text' as const, text } }] : [],
     },
-    options: kinds.map((kind, index) => ({ optionId: `o${index}`, name: `Option ${index}`, kind })),
+    options: kinds.map((kind, index) => ({ optionId: `o${index}`, name: 'Go', kind })),
   })
-  expect(acpQuestionRequest(request('AskUserQuestion', 'Which?', ['allow_once', 'reject_once']))).toEqual({
-    question: 'Which?',
-    multiSelect: false,
-    allowFreeText: false,
-    options: [{ label: 'Option 0' }],
-  })
-  expect(acpQuestionRequest(request('Bash', 'Which?', ['allow_once', 'reject_once']))).toBeNull()
-  expect(acpQuestionRequest(request('AskUserQuestion', '', ['allow_once']))).toBeNull()
-  expect(acpQuestionRequest(request('AskUserQuestion', 'Which?', ['reject_once']))).toBeNull()
-})
-
-test('another ACP agent asking with the same title gets a tool approval card', async () => {
-  const f = await presetFixture('grok-agent', 'none')
-  try {
-    const events = await turn(f as Awaited<ReturnType<typeof fixture>>, 'question')
-    expect(events.find((event) => event.type === 'approval_requested')?.payload).toMatchObject({ kind: 'tool' })
-  } finally {
-    await f.cleanup()
-  }
+  const kimi = ACP_PROFILES.find((entry) => entry.id === 'kimi-code-agent')!.asksQuestion
+  // What Kimi Code sends for a question with one answer.
+  expect(
+    acpQuestionRequest(request('AskUserQuestion', 'Which?', ['allow_once', 'reject_once']), kimi)?.question,
+  ).toEqual({ question: 'Which?', multiSelect: false, allowFreeText: false, options: [{ label: 'Go' }] })
+  // The usual options of a tool approval, as OpenCode and Cursor send them.
+  expect(acpQuestionRequest(request('Bash', 'Run it', ['allow_once', 'allow_always', 'reject_once']), kimi)).toBeNull()
+  expect(acpQuestionRequest(request('AskUserQuestion', 'Which?', ['reject_once']), kimi)).toBeNull()
+  const several = acpQuestionRequest(request('AskUserQuestion', '', ['allow_once', 'allow_once']))!
+  expect(several.question.question).toBe('The agent asks you to choose one.')
+  expect([...several.answers]).toEqual([
+    ['Go', 'o0'],
+    ['Go (2)', 'o1'],
+  ])
 })
 
 test('an agent that offers no session modes runs every turn as it is', async () => {
