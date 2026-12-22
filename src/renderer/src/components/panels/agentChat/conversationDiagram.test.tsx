@@ -158,7 +158,7 @@ test('a renderer that did not load says so, and Retry asks for it again', async 
   act(() => root.render(<fresh.ConversationMarkdown text={diagram('Offline')} />))
   await settleUntil(() => container.querySelector('.ds-code-block__note') !== null)
   const note = container.querySelector('.ds-code-block__note')
-  expect(note?.textContent).toBe('Shown as source: The diagram renderer could not be loaded · Retry')
+  expect(note?.textContent).toBe('Shown as source: The diagram viewer couldn’t be loaded · Retry')
   expect(container.querySelector('pre')?.textContent).toContain('Offline --> B')
 
   vi.doMock('mermaid', () => ({ default: mermaid.api }))

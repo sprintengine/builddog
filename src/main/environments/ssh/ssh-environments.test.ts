@@ -126,7 +126,7 @@ test('a CLI Studio cannot sign in without a terminal is told the exact command, 
   const { signInOverSsh } = await import('./ssh-environments')
   assert.equal(
     signInOverSsh('opencode', { destination: 'dev@build-box.example.com:2222', label: 'build-box' }),
-    'Sign opencode in once on build-box over your own SSH session: ssh -t ssh://dev@build-box.example.com:2222 opencode auth login',
+    'Sign in to opencode once on build-box over your own SSH session: ssh -t ssh://dev@build-box.example.com:2222 opencode auth login',
   )
   assert.match(
     signInOverSsh('grok', { destination: 'build-box', label: 'build-box' }),
@@ -200,7 +200,7 @@ test('an empty pasted code, or one the login would not take, ends the sign-in in
   pasteTaken = false
   assert.deepEqual(await answerWith('abc'), {
     ok: false,
-    message: 'That code could not be sent to the sign-in. Try signing in again.',
+    message: 'Couldn’t send that code. Try signing in again.',
   })
   assert.deepEqual(ops, ['start', 'wait', 'paste', 'cancel'])
 })

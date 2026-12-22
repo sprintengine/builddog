@@ -109,7 +109,7 @@ test('conversation-runtime', async () => {
       // Refused before the provider is asked, naming the provider and the server.
       const refused = await runtime.startSession({ ...base, agentId: 'b', providerId: 'plain', mcpServers: [server] })
       assert.equal(refused.ok, false)
-      assert.match(refused.ok ? '' : refused.message, /A Plain chat cannot be started with MCP servers of its own/)
+      assert.match(refused.ok ? '' : refused.message, /A Plain chat can’t have its own MCP servers/)
       assert.match(refused.ok ? '' : refused.message, /"Railway"/)
       assert.equal(received.length, 1)
 
@@ -961,7 +961,7 @@ test('conversation-runtime', async () => {
         ok: false,
         code: 'busy',
         retryAfterMs: 1_000,
-        message: 'Conversation turn is already in progress.',
+        message: 'The agent is still working.',
       }
       assert.deepEqual(await runtime.sendTurn({ sessionId, message: 'and this too' }), busy)
       // A phone's send under its command id is answered the same, and its
@@ -1567,7 +1567,7 @@ test('conversation-runtime', async () => {
           providerId: 'mock-provider',
           modelId: 'mock-model',
         }),
-        { ok: false, message: 'Workspace path is unavailable.' },
+        { ok: false, message: 'Can’t open the project folder.' },
       )
       assert.deepEqual(
         await runtime.startSession({
@@ -1577,7 +1577,7 @@ test('conversation-runtime', async () => {
           providerId: 'missing-provider',
           modelId: 'mock-model',
         }),
-        { ok: false, message: 'Conversation provider is not installed.' },
+        { ok: false, message: 'This chat’s agent isn’t installed.' },
       )
       assert.deepEqual(
         await runtime.startSession({
@@ -1638,7 +1638,7 @@ test('conversation-runtime', async () => {
           providerId: 'openai-compatible',
           modelId: 'gpt-5',
         }),
-        { ok: false, message: 'Conversation provider secret is not configured.' },
+        { ok: false, message: 'This agent needs an API key. Add it in Settings.' },
       )
     } finally {
       await shutdownRuntimes()
@@ -1804,7 +1804,7 @@ test('conversation-runtime', async () => {
       // ...but a turn with neither text nor attachments is still rejected.
       assert.deepEqual(await runtime.sendTurn({ sessionId, message: '  ' }), {
         ok: false,
-        message: 'Conversation turn message is required.',
+        message: 'Write a message first.',
       })
 
       // History replayed to the provider stays text-only.
@@ -1936,7 +1936,7 @@ test('conversation-runtime', async () => {
       if (!fixed.ok) return
       assert.deepEqual(await runtime.setModel({ sessionId: fixed.session.sessionId, modelId: 'other-model' }), {
         ok: false,
-        message: 'This conversation provider cannot change models mid-conversation.',
+        message: 'This agent can’t change models once a chat has started.',
       })
     } finally {
       await shutdownRuntimes()
@@ -2030,14 +2030,14 @@ test('conversation-runtime', async () => {
       assert.equal(staticSession.session.permissionPreset, undefined, 'no preset chosen means none reported')
       assert.deepEqual(
         await runtime.setPermission({ sessionId: staticSession.session.sessionId, permissionPreset: 'bypass' }),
-        { ok: false, message: 'This conversation provider cannot change tool permissions mid-conversation.' },
+        { ok: false, message: 'This agent can’t change permissions once a chat has started.' },
       )
 
       const stopped = await runtime.stopSession({ sessionId })
       assert.equal(stopped.ok, true)
       assert.deepEqual(await runtime.setPermission({ sessionId, permissionPreset: 'none' }), {
         ok: false,
-        message: 'Conversation session is stopped.',
+        message: 'This chat has stopped.',
       })
     } finally {
       await shutdownRuntimes()

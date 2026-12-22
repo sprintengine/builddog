@@ -158,7 +158,7 @@ test('start refuses, in words: up to date, a development build, an administrator
   const current = updater(null)
   assert.deepEqual(await desktopStudioUpdates(current).start({ commandId: 'c5' }), {
     ok: false,
-    message: 'This BuildDog is up to date: it runs 1.0.0.',
+    message: 'This BuildDog is up to date (1.0.0).',
   })
   assert.deepEqual(current.steps, ['check'])
   const dev = updater('1.1.0', { packaged: false })
@@ -200,7 +200,7 @@ test('the same command asked again after the restart is answered as it was, not 
     // A new press is a new command: this one is up to date.
     assert.deepEqual(await restarted.start({ commandId: 'press-2' }), {
       ok: false,
-      message: 'This BuildDog is up to date: it runs 1.1.0.',
+      message: 'This BuildDog is up to date (1.1.0).',
     })
     // A refused command is not remembered: asked again, it is asked again.
     assert.deepEqual(after.steps, ['check'])

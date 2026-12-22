@@ -102,8 +102,8 @@ test('a full page says there may be more, and a failure is said in words with no
     cloneFolder: '/Users/dev/code',
   })
   assert.equal(refused.ok, false)
-  assert.match(refused.ok ? '' : refused.message, /GitLab did not list your repositories\. ERROR: 401 Unauthorized/u)
+  assert.match(refused.ok ? '' : refused.message, /GitLab couldn’t list your repositories\. ERROR: 401 Unauthorized/u)
 
   const missing = await listForgeRepositories('tea', 1, { runner: runner({ found: false }), cloneFolder: '/x' })
-  assert.match(missing.ok ? '' : missing.message, /tea is not installed/u)
+  assert.match(missing.ok ? '' : missing.message, /tea isn’t installed/u)
 })

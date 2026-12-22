@@ -75,13 +75,13 @@ test('a draft that cannot run is refused with the reason', () => {
   assert.equal(refused({ schedule: { cron: '0 9 * *', timezone: 'UTC' } })?.includes('five parts'), true)
   assert.equal(
     refused({ schedule: { cron: '0 9 * * *', timezone: 'Mars/Olympus' } }),
-    '"Mars/Olympus" is not a timezone this computer knows.',
+    'This computer doesn’t recognize the timezone "Mars/Olympus".',
   )
-  assert.equal(refused({ schedule: { cron: '0 0 30 2 *', timezone: 'UTC' } }), "Invalid date — this schedule won't run")
   assert.equal(
-    refused({ hostId: 'build-box' }),
-    'A scheduled agent runs on this machine or one of its WSL distributions.',
+    refused({ schedule: { cron: '0 0 30 2 *', timezone: 'UTC' } }),
+    "That date doesn't exist, so this won't run",
   )
+  assert.equal(refused({ hostId: 'build-box' }), 'A scheduled agent can only run on this machine or in WSL on it.')
   assert.equal(refused({ permissionPreset: 'sometimes' }), '"sometimes" is not a permission preset.')
 })
 

@@ -124,7 +124,7 @@ test('a run that ends on actions auto mode refused unchecked fails in words, not
   const failed = events.find((event) => event.type === 'turn_failed')
   expect(failed?.payload).toMatchObject({
     turnId: 'turn_1',
-    message: 'Auto mode’s safety check could not judge Bash and WebFetch, so Claude Code refused them.',
+    message: 'Claude Code couldn’t tell if Bash and WebFetch were safe, so it didn’t run them.',
     failure: { kind: 'auto_mode_unchecked', retryable: true, cli: 'claude-code' },
   })
   expect(events.some((event) => event.type === 'turn_completed')).toBe(false)

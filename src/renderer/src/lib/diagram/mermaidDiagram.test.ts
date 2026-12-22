@@ -274,7 +274,7 @@ test('a renderer that fails to load is asked for again, and says the failure is 
   })
   const fresh = await import('./mermaidDiagram')
   const failed = await fresh.drawDiagram('a', 'graph TD; offline')
-  expect(failed).toEqual({ error: 'The diagram renderer could not be loaded', retry: true })
+  expect(failed).toEqual({ error: 'The diagram viewer couldn’t be loaded', retry: true })
   expect(fresh.cachedDiagram('a', 'graph TD; offline')).toBeUndefined()
 
   vi.doMock('mermaid', () => ({ default: mermaid.api }))

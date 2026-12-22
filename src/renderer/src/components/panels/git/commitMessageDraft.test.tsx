@@ -70,7 +70,7 @@ test('no supported CLI says which ones would do', () => {
 test('a checkout on an SSH machine, or a window with no CLI of its own, cannot draft', () => {
   assert.equal(
     commitMessageDraftUnavailableReason({ ...READY, repoRoot: 'ssh://build-box/home/dev/app' }),
-    'not available for a checkout on another machine',
+    'not available for a project on another machine',
   )
   assert.equal(commitMessageDraftUnavailableReason({ ...READY, canDraft: false }), 'available in the desktop app')
   assert.equal(commitMessageDraftUnavailableReason({ ...READY, repoRoot: null }), 'no repository here')
@@ -129,11 +129,11 @@ test('a failure keeps what the person had and says why', async () => {
   const outcome = await runCommitMessageDraft({
     current: message.current,
     confirmReplace: message.confirm(true),
-    request: async () => ({ ok: false, code: 'timeout', message: 'claude-code did not answer in time.' }),
+    request: async () => ({ ok: false, code: 'timeout', message: 'claude-code didn’t respond in time.' }),
     stillCurrent: () => true,
     fill: message.fill,
   })
-  assert.deepEqual(outcome, { kind: 'failed', reason: 'claude-code did not answer in time.' })
+  assert.deepEqual(outcome, { kind: 'failed', reason: 'claude-code didn’t respond in time.' })
   assert.equal(message.text, 'My own words')
 })
 

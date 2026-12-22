@@ -106,7 +106,7 @@ test('a read-only mode is refused where the provider has no way to run it, never
   try {
     const asked = await f.send('ask')
     assert.equal(asked.ok, false)
-    assert.match(!asked.ok ? asked.message : '', /does not support ask mode/)
+    assert.match(!asked.ok ? asked.message : '', /doesn’t support ask mode/)
     assert.deepEqual(f.modes, [])
   } finally {
     await f.cleanup()

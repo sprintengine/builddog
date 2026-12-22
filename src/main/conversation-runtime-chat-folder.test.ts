@@ -53,7 +53,7 @@ test('a session start and each turn ask for the chat’s folder first, and a ref
     assert.ok(again.ok)
     assert.equal(asked.at(-1)?.fresh, false, 'a chat with a transcript is not fresh')
 
-    refusal = 'This chat’s worktree could not be brought back: the branch is checked out elsewhere.'
+    refusal = 'Couldn’t bring back this chat’s worktree: the branch is checked out elsewhere.'
     const refused = await runtime.sendTurn({ sessionId: again.session.sessionId, message: 'again' })
     assert.equal(refused.ok, false)
     assert.equal(refused.ok ? null : refused.message, refusal)
@@ -113,7 +113,7 @@ test('the chat’s folder is held from the folder check until the turn is under 
 
     const rested = new Promise<void>((resolve) => runtime.onSessionIdle(() => resolve()))
     assert.equal((await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello' })).ok, true)
-    assert.deepEqual(heldWhileAsked[1], ['a turn is starting in it'])
+    assert.deepEqual(heldWhileAsked[1], ['an agent is starting work in it'])
     assert.deepEqual(heldWhileRunning, [[]], 'let go once the turn is live, before the provider runs it')
     await rested
 
@@ -159,7 +159,7 @@ test('a turn whose folder is being returned waits for the return, then starts', 
     const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
     const started = await runtime.startSession({ ...key, providerId: 'mock-provider', modelId: 'mock-model' })
     assert.ok(started.ok)
-    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'the pool is returning this worktree'))
+    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'BuildDog is putting this worktree away'))
     let sent = false
     const sending = runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello' }).then((result) => {
       sent = true
@@ -187,7 +187,7 @@ test('a revert holds its folder for its whole length, and waits for a return und
   })
   try {
     const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
-    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'the pool is returning this worktree'))
+    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'BuildDog is putting this worktree away'))
     let done = false
     const reverting = runtime.revertToTurn({ key, turnSeq: 1 }).finally(() => (done = true))
     // Until the revert has asked for the folder: however long a loaded machine takes to get there.
@@ -197,7 +197,7 @@ test('a revert holds its folder for its whole length, and waits for a return und
     assert.deepEqual(
       (await leases.holders(workspaceRoot)).map(({ reason, waiting }) => ({ reason, waiting })),
       [
-        { reason: 'the pool is returning this worktree', waiting: false },
+        { reason: 'BuildDog is putting this worktree away', waiting: false },
         { reason: 'its chat is reverting files in it', waiting: true },
       ],
     )
@@ -229,7 +229,7 @@ test('stopping a chat abandons its turn’s wait for the folder, and quitting ab
     const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
     const started = await runtime.startSession({ ...key, providerId: 'mock-provider', modelId: 'mock-model' })
     assert.ok(started.ok)
-    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'the pool is returning this worktree'))
+    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'BuildDog is putting this worktree away'))
     const sending = runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello' })
     await new Promise((resolve) => setTimeout(resolve, 20))
     assert.equal((await runtime.stopSession({ sessionId: started.session.sessionId })).ok, true)
@@ -237,7 +237,7 @@ test('stopping a chat abandons its turn’s wait for the folder, and quitting ab
     assert.equal(sent.ok, false)
     assert.match(
       sent.ok ? '' : sent.message,
-      /Stopped waiting for the worktree \(the pool is returning this worktree\)/,
+      /Stopped waiting for the worktree \(BuildDog is putting this worktree away\)/,
     )
     assert.equal(asked, 1, 'the abandoned turn never asked for its folder')
 
@@ -283,7 +283,7 @@ test('Stop abandons a message waiting for its folder, and deleting a chat abando
     const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
     const started = await runtime.startSession({ ...key, providerId: 'mock-provider', modelId: 'mock-model' })
     assert.ok(started.ok)
-    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'the pool is returning this worktree'))
+    const returning = exclusive(await leases.tryExclusive(workspaceRoot, 'BuildDog is putting this worktree away'))
 
     const sending = runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello' })
     await pause()

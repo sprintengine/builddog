@@ -77,7 +77,9 @@ test('with no provider there is nothing to use, and a transcription is refused i
   expect(service.status()).toEqual({ providers: [], selected: null, polish: { available: false, enabled: false } })
   const refused = await transcribe()
   expect(refused).toMatchObject({ ok: false, code: 'speech_unavailable' })
-  expect(refused.ok ? '' : refused.message).toMatch(/none is installed/u)
+  expect(refused.ok ? '' : refused.message).toMatch(
+    /Dictation needs a speech engine, and this machine doesn’t have one\./u,
+  )
   expect(calls).toEqual([])
 })
 
@@ -94,7 +96,7 @@ test('of several providers, the one the person chose is used; with none chosen, 
   expect(service.status().selected).toBeNull()
   const refused = await transcribe()
   expect(refused).toMatchObject({ ok: false, code: 'speech_unavailable' })
-  expect(refused.ok ? '' : refused.message).toMatch(/Choose the one/u)
+  expect(refused.ok ? '' : refused.message).toMatch(/This machine has more than one speech engine\. Choose one for/u)
   setSettings({ provider: 'beta.voice/fast' })
   expect(service.status().selected).toBe('beta.voice/fast')
   await transcribe()
@@ -109,7 +111,9 @@ test('a chosen provider that is gone is never replaced by another one', async ()
   expect(service.status().selected).toBeNull()
   const refused = await transcribe()
   expect(refused).toMatchObject({ ok: false, code: 'speech_unavailable' })
-  expect(refused.ok ? '' : refused.message).toMatch(/no longer installed/u)
+  expect(refused.ok ? '' : refused.message).toMatch(
+    /The speech engine you chose for dictation was removed or turned off\./u,
+  )
   expect(calls).toEqual([])
 })
 
@@ -149,7 +153,7 @@ test('the file is removed when the provider fails too, and the failure is told i
   })
   const failed = await transcribe()
   expect(failed).toMatchObject({ ok: false, code: 'speech_failed' })
-  expect(failed.ok ? '' : failed.message).toMatch(/Speech acme\.speech\/main could not turn .* could not be reached/u)
+  expect(failed.ok ? '' : failed.message).toMatch(/Speech acme\.speech\/main couldn’t turn .* could not be reached/u)
   expect(existsSync(calls[0]!.params.audio.path)).toBe(false)
 })
 
@@ -228,7 +232,7 @@ test('polish runs only when the provider has it and the person turned it on, wit
 test('a polish that fails or times out gives the text without polish, and says why', async () => {
   const polishing = provider('acme.speech/main', { polishMethod: 'polish' })
   for (const polished of [
-    { ok: false, message: 'acme.speech did not answer within 30s.' } as const,
+    { ok: false, message: 'acme.speech didn’t answer within 30s.' } as const,
     { ok: true, result: { nope: true } } as const,
   ]) {
     const { transcribe } = setup({
@@ -238,7 +242,9 @@ test('a polish that fails or times out gives the text without polish, and says w
     })
     const answered = await transcribe()
     expect(answered).toMatchObject({ ok: true, result: { text: 'it works', polished: false } })
-    expect(answered.ok && answered.result.polishFailed).toMatch(/could not polish|when it polished/u)
+    expect(answered.ok && answered.result.polishFailed).toMatch(
+      /couldn’t tidy up the text, so this is exactly what it heard\./u,
+    )
   }
 })
 

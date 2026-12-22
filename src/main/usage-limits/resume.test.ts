@@ -479,7 +479,7 @@ test('a refused send while a turn started is tried again', async () => {
   h.resumer.update({ kind: 'auto', enabled: true })
   h.addChat()
   h.hit()
-  h.answerSends(() => ({ ok: false, code: 'busy', message: 'Conversation turn is already in progress.' }))
+  h.answerSends(() => ({ ok: false, code: 'busy', message: 'The agent is still working.' }))
   await h.advance(2 * HOUR + 2 * MINUTE)
   assert.equal(h.sent.length, 1)
   assert.ok(notice(h)!.resumeAt! > h.now(), 'rescheduled')
@@ -494,7 +494,7 @@ test('any other refusal stays on the chat as a notice saying why, and Retry send
   h.resumer.update({ kind: 'auto', enabled: true })
   h.addChat()
   h.hit()
-  h.answerSends(() => ({ ok: false, message: 'Conversation provider is unavailable.' }))
+  h.answerSends(() => ({ ok: false, message: 'This chat’s agent isn’t available.' }))
   await h.advance(2 * HOUR + 2 * MINUTE)
   assert.equal(h.sent.length, 1)
   assert.deepEqual(notice(h), {
@@ -504,11 +504,11 @@ test('any other refusal stays on the chat as a notice saying why, and Retry send
     resetsAt: T0 + 2 * HOUR,
     hitAt: T0,
     resumeAt: null,
-    failure: 'Conversation provider is unavailable',
+    failure: 'This chat’s agent isn’t available',
   })
   // It stays past the reset it was about: the person has not read it yet.
   await h.advance(6 * HOUR)
-  assert.equal(notice(h)?.failure, 'Conversation provider is unavailable')
+  assert.equal(notice(h)?.failure, 'This chat’s agent isn’t available')
   assert.equal(h.sent.length, 1, 'nothing is retried by itself')
 
   h.answerSends(() => ({ ok: true }))
@@ -658,7 +658,7 @@ test('a refused resume is still on the chat after a restart, and its Retry count
   first.resumer.update({ kind: 'auto', enabled: true })
   first.addChat()
   first.hit()
-  first.answerSends(() => ({ ok: false, message: 'Conversation provider is unavailable.' }))
+  first.answerSends(() => ({ ok: false, message: 'This chat’s agent isn’t available.' }))
   await first.advance(2 * HOUR + 2 * MINUTE)
   first.resumer.update({ kind: 'retry', ...CHAT })
   await first.advance(10_000)
@@ -668,7 +668,7 @@ test('a refused resume is still on the chat after a restart, and its Retry count
   const second = harness({ storage, now: first.now() + HOUR })
   second.addChat()
   await second.resumer.start()
-  assert.equal(notice(second)?.failure, 'Conversation provider is unavailable')
+  assert.equal(notice(second)?.failure, 'This chat’s agent isn’t available')
   second.resumer.update({ kind: 'retry', ...CHAT })
   await second.advance(30_000)
   assert.equal(second.sent.at(-1)?.commandId, `usage-limit-resume:${T0}:2`)
@@ -1035,7 +1035,7 @@ test('one stop is resumed at most three times, and then its notice waits for the
   assert.equal(h.sent.length, MAX_RESUME_ATTEMPTS)
   const waiting = notice(h)!
   assert.equal(waiting.resumeAt, null)
-  assert.match(waiting.failure ?? '', /each of the 3 times/)
+  assert.match(waiting.failure ?? '', /resumed 3 times and hit the usage limit each time/)
   // The person's Retry sends it, and starts the count again.
   h.resumer.update({ kind: 'retry', ...CHAT })
   await h.advance(MINUTE)

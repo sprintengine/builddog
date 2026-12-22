@@ -90,7 +90,7 @@ test("a change is written to the chat's record, and says it applies from the nex
   const f = await fixture()
   try {
     const set = await f.set('effort-1', 'high')
-    assert.deepEqual(set, { ok: true, notice: 'Reasoning effort applies from the next turn.' })
+    assert.deepEqual(set, { ok: true, notice: 'The new reasoning effort starts with your next message.' })
     assert.deepEqual(f.written, [{ conversationReasoningEffort: 'high' }])
     assert.equal((await f.host.list())[0]!.reasoningEffort, 'high')
     // Sent again after a dropped link, it writes the same level again.
@@ -110,10 +110,10 @@ test('a level the provider does not run, or a provider that runs none, is refuse
   try {
     const odd = await f.set('effort-1', 'max')
     assert.equal(odd.ok, false)
-    assert.match(odd.message ?? '', /does not run at max/)
+    assert.match(odd.message ?? '', /can't run at max effort/)
     const plain = await none.set('effort-1', 'high')
     assert.equal(plain.ok, false)
-    assert.match(plain.message ?? '', /no reasoning effort/)
+    assert.match(plain.message ?? '', /can't set the reasoning effort for this chat's agent/)
     assert.deepEqual([...f.written, ...none.written], [])
   } finally {
     await f.cleanup()

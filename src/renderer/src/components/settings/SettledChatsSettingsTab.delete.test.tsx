@@ -223,6 +223,6 @@ test('a chat main will not delete is not offered a confirmation; the toast says 
   expect(dialog()).toBeNull()
   expect(deleted).toEqual([])
   expect(fixtures.toasts).toEqual([
-    { tone: 'error', title: 'The chat was not deleted', description: 'An agent in it is working.' },
+    { tone: 'error', title: 'The chat wasn’t deleted', description: 'An agent in it is working.' },
   ])
 })

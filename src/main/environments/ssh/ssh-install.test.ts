@@ -72,7 +72,7 @@ test('a machine that the tree has no build for is sent none, and its notes say w
   assert.equal(await serverTreeCarriesPty(tree, 'linux-arm64'), false)
   assert.equal(
     terminalsNote({ label: 'build-box', target: 'linux-arm64', carried: false, libc: 'glibc-2.39' }),
-    "Terminals can't open on build-box: this copy of BuildDog has no terminal module for its kind of machine.",
+    "Terminals can't open on build-box: this copy of BuildDog doesn't support terminals on its kind of machine.",
   )
 })
 

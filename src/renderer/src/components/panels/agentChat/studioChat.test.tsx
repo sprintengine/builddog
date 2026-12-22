@@ -179,7 +179,7 @@ test('a picture goes up in pieces and reaches the runtime whole; the socket’s 
     const refused = await transport.services.providers.list({})
     expect(refused).toEqual({
       ok: false,
-      message: 'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.',
+      message: 'This window lost its connection to BuildDog. It will reconnect by itself. Try again in a moment.',
     })
   } finally {
     restore()
@@ -415,7 +415,10 @@ test('a fork is asked only of a Studio that says where its forks are, and an ans
   }
   // A Studio from before: its fork would leave a transcript no window lists.
   const older = await createStudioConversationParts(studio([], { ok: true })).fork!(fork)
-  expect(older).toEqual({ ok: false, message: expect.stringContaining('older than this window') })
+  expect(older).toEqual({
+    ok: false,
+    message: expect.stringContaining('This copy of BuildDog is too old to fork a chat. Update it, then try again.'),
+  })
   expect(asked).toEqual([])
   // One that forked but did not say where, or said another fork.
   for (const answer of [
@@ -591,7 +594,7 @@ test('a queued message is held by its Studio whole: its picture and its file go 
       }
       expect(method).toBe('conversation.send')
       expect(params.queue).toBe(true)
-      if (params.message === 'refuse me') throw new Error('This chat already holds as many queued messages as it can.')
+      if (params.message === 'refuse me') throw new Error('This chat’s queue is full.')
       held.push({
         message: params.message as string,
         carried: ((params.uploadIds as string[] | undefined) ?? []).map((id) => kept.get(id)!),
@@ -698,7 +701,7 @@ test('a push stream that cannot be followed waits longer each time, and a minute
     const start = Date.now()
     const client = async () => {
       attempts.push(Date.now() - start)
-      if (fail === 'refused') throw new StudioError('unavailable', 'The machine did not answer.')
+      if (fail === 'refused') throw new StudioError('unavailable', 'The machine didn’t answer.')
       if (fail === 'outdated') throw new StudioError('outdated', 'That BuildDog is older than the protocol.')
       // A client that opens, and whose connection then closes for good under the stream.
       const connected = {
@@ -750,8 +753,7 @@ test('a send refused busy that clears on the second try is sent once, under one 
       if (method === 'uploads.begin') return { uploadId: 'upload-1', chunkBytes: 65_536 }
       if (method === 'uploads.append') return { received: 8 }
       if (method === 'uploads.discard') return { discarded: 1 }
-      if (refusals-- > 0)
-        return { ok: false, code: 'busy', retryAfterMs: 10, message: 'Conversation turn is already in progress.' }
+      if (refusals-- > 0) return { ok: false, code: 'busy', retryAfterMs: 10, message: 'The agent is still working.' }
       return { ok: true, session: { sessionId: 'session', workspaceId: 'workspace', agentId: 'agent' } }
     },
   }
@@ -778,7 +780,7 @@ test("another machine's refusal as busy is waited out the same way, under one co
   const client = {
     request: async (_method: string, params: { commandId: string }) => {
       ids.push(params.commandId)
-      if (refusals-- > 0) throw new StudioError('busy', 'A conversation send is already in progress.', 10)
+      if (refusals-- > 0) throw new StudioError('busy', 'Another message is already being sent.', 10)
       return {}
     },
   }
@@ -803,13 +805,13 @@ test('a send that cannot go for the whole window says so: busy there, or that ma
     }
     const params = { key: { workspaceId: 'workspace', agentId: 'agent' }, message: 'look', commandId: 'command-1' }
     await expect(askToSend(async () => away as never, 'conversation.send', params as never)).rejects.toThrow(
-      'This window could not reach the machine that runs this chat for 30 seconds, so the message was not sent.',
+      'Couldn’t reach this chat’s machine for 30 seconds, so your message wasn’t sent.',
     )
     expect(tries).toBe(3)
     const busy = {
       request: async () => {
         vi.setSystemTime(Date.now() + SEND_RETRY_WINDOW_MS / 3)
-        return { ok: false, code: 'busy', retryAfterMs: 10, message: 'Conversation turn is already in progress.' }
+        return { ok: false, code: 'busy', retryAfterMs: 10, message: 'The agent is still working.' }
       },
     }
     // Said in words and with no busy code: nothing above starts the wait again.
@@ -817,7 +819,7 @@ test('a send that cannot go for the whole window says so: busy there, or that ma
       askToSend(async () => busy as never, 'session.send', { sessionId: 'session', message: 'look', commandId: 'c' }),
     ).resolves.toEqual({
       ok: false,
-      message: 'The chat was still busy after 30 seconds of trying, so the message was not sent.',
+      message: 'The chat stayed busy for 30 seconds, so your message wasn’t sent.',
     })
   } finally {
     vi.useRealTimers()

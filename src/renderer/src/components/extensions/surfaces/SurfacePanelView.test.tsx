@@ -159,8 +159,8 @@ test('a surface panel is drawn, refused and started again through the code that 
   expect(host.textContent).toContain('Nothing is done yet.')
 
   // The worker stopped: one sentence says so, over the panel as it was, which answers nothing.
-  act(() => studio.unavailable('Extension "local.tasks" was switched off, so its worker stopped.'))
-  expect(host.textContent).toContain('was switched off, so its worker stopped.')
+  act(() => studio.unavailable('Extension "local.tasks" was switched off, so it stopped.'))
+  expect(host.textContent).toContain('" was switched off, so it stopped.')
   expect(host.textContent).not.toContain('Nothing is done yet.')
 
   // It runs again: the new viewer's snapshot draws the panel afresh.
@@ -240,7 +240,7 @@ test('a panel that stopped is tried again by subscribing afresh with the newest 
       down: { surface: 'tasks', revision: 9, appliedEdit: 0, messages: [] },
     }),
   )
-  expect(host.textContent).toContain('could not read')
+  expect(host.textContent).toContain('This window couldn’t read what the panel sent.')
 
   // The person tries again: a fresh subscription, with the args that the panel was opened with last.
   act(() => session.reopen('second'))
@@ -290,7 +290,7 @@ test('a chat that this window cannot show is said in a sentence where the panel 
   const button = () => [...host.querySelectorAll('button')].find((each) => each.textContent === 'Open its chat')!
   act(() => click(button()))
   expect(asked).toEqual(['agent-9'])
-  expect(host.textContent).toContain('That chat is not open in this window, so it cannot be brought to the front.')
+  expect(host.textContent).toContain('That chat isn’t open in this window.')
 
   held = true
   now += 600

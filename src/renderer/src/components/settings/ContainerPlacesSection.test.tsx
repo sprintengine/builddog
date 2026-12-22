@@ -102,7 +102,7 @@ async function render(machines: SshEnvironmentSummary[] = []) {
 test('a place with Colima stopped says so in one line and offers Start Colima, which asks again', async () => {
   status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
   await render()
-  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
+  expect(host.textContent).toContain('Colima is installed but not running. Start it to make containers.')
   await act(async () => buttons('Start Colima')[0]!.click())
   await flush()
   expect(calls).toEqual([['start', { kind: 'local' }]])
@@ -113,7 +113,7 @@ test('a place with Colima stopped says so in one line and offers Start Colima, w
 test('a PC with Docker Desktop stopped says so and offers Start Docker Desktop', async () => {
   status = { state: 'stopped', words: '', imageReady: false, canStart: 'docker-desktop' }
   await render()
-  expect(host.textContent).toContain('Docker Desktop is installed but not running, so it cannot make containers yet.')
+  expect(host.textContent).toContain('Docker Desktop is installed but not running. Start it to make containers.')
   expect(buttons('Start Colima')).toEqual([])
   await act(async () => buttons('Start Docker Desktop')[0]!.click())
   await flush()
@@ -126,13 +126,13 @@ test('a Start that did not work says why on the place row', async () => {
   api.containerStartDocker = async () =>
     ({
       ...status,
-      words: 'Colima did not start: the VM could not boot. The log in Settings › Advanced has the rest.',
+      words: "Colima didn't start: the VM could not boot. See the log in Settings › Advanced for more.",
     }) as DockerStatus
   try {
     await render()
     await act(async () => buttons('Start Colima')[0]!.click())
     await flush()
-    expect(host.textContent).toContain('Colima did not start: the VM could not boot.')
+    expect(host.textContent).toContain("Colima didn't start: the VM could not boot.")
   } finally {
     api.containerStartDocker = start
   }
@@ -142,7 +142,7 @@ test('a Linux place with nothing installed is shown the command, and nothing is 
   status = { state: 'missing', words: '', imageReady: false, canStart: null, os: 'Linux' }
   await render()
   expect(host.textContent).toContain(
-    'Nothing that runs containers is installed. Install Docker with curl -fsSL https://get.docker.com | sh.',
+    'You need Docker to make containers, and it isn’t installed. Install Docker with curl -fsSL https://get.docker.com | sh.',
   )
   expect(host.querySelectorAll('button').length).toBe(0)
 })
@@ -162,7 +162,7 @@ test('the chat containers that no chat owns are listed with Delete, which says w
   await act(async () => buttons('Delete')[0]!.click())
   await flush()
   expect(calls).toEqual([['unpushed', '0123456789abcdef']])
-  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is in it.')
+  expect(document.body.textContent).toContain('BuildDog couldn’t check whether any chats are in it.')
   await act(async () => buttons('Delete container').at(-1)!.click())
   await flush()
   expect(calls).toEqual([
@@ -176,13 +176,13 @@ test('where Docker answers, the line says what the repository cache holds, and C
   cache = { bytes: 120 * 1024 * 1024, mirrors: 2 }
   await render()
   expect(host.textContent).toContain(
-    'Docker 29.2.1 is running (Colima), so it can make containers. Its repository cache holds 120 MB for 2 repositories.',
+    'Docker 29.2.1 is running (Colima), so it can make containers. Saved copies of 2 repositories take up 120 MB.',
   )
   await act(async () => buttons('Clear cache')[0]!.click())
   await flush()
   expect(calls).toEqual([['clear', { kind: 'local' }]])
   // Asked again: empty now, so neither the size nor Clear cache is shown.
-  expect(host.textContent).not.toContain('repository cache')
+  expect(host.textContent).not.toContain('Saved copies of')
   expect(buttons('Clear cache')).toEqual([])
 })
 

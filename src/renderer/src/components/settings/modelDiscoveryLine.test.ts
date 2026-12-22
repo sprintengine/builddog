@@ -31,7 +31,7 @@ test('a version line that names the CLI again does not stutter', () => {
 })
 
 test('no answer yet, or an empty one, says the CLI has not reported', () => {
-  const words = 'Codex has not reported its models.'
+  const words = "Codex hasn't listed its models yet."
   assert.equal(modelDiscoveryLine({ name: 'Codex', catalog: undefined, now }), words)
   assert.equal(modelDiscoveryLine({ name: 'Codex', catalog: catalog([]), now }), words)
 })
@@ -39,7 +39,7 @@ test('no answer yet, or an empty one, says the CLI has not reported', () => {
 test('while a refresh runs the line says what it is doing', () => {
   assert.equal(
     modelDiscoveryLine({ name: 'Codex', catalog: catalog([{ id: 'x' }]), refreshing: true, now }),
-    'Asking Codex for its models…',
+    'Getting models from Codex…',
   )
 })
 
@@ -49,13 +49,13 @@ test('a failed refresh over a list says the list stayed and points at typing', (
   assert.deepEqual(
     modelRefreshProblem({
       name: 'Claude Code',
-      outcome: { error: 'Claude Code did not list its models: exited with code 1', at: after },
+      outcome: { error: "Claude Code didn't list its models: exited with code 1", at: after },
       catalog: catalog([{ id: 'opus' }]),
       hasRows: true,
     }),
     {
-      title: 'Claude Code did not list its models.',
-      hint: 'The list below stays as it was. To use another model, type its id.',
+      title: "Claude Code didn't list its models.",
+      hint: 'The list below hasn’t changed. To use another model, type its id.',
       detail: 'exited with code 1',
     },
   )
@@ -76,11 +76,11 @@ test('a skipped CLI says why instead of saying nothing', () => {
   const base = { name: 'Kimi', catalog: undefined, hasRows: false }
   assert.equal(
     modelRefreshProblem({ ...base, outcome: { skipped: 'not-installed', at: after } })?.title,
-    'Kimi is not installed on this machine.',
+    "Kimi isn't installed on this machine.",
   )
   assert.equal(
     modelRefreshProblem({ ...base, outcome: { skipped: 'no-probe', at: after } })?.title,
-    'Kimi has no way to report its models.',
+    "Kimi can't tell BuildDog which models it has.",
   )
   assert.equal(modelRefreshProblem({ ...base, outcome: { skipped: 'fresh', at: after } }), null)
 })

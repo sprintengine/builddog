@@ -1643,7 +1643,7 @@ test('a send the log cannot take is not published and not recorded, so the same 
     const sent = { sessionId: started.session.sessionId, message: '/tools', commandId: 'phone-1' }
     const refused = await runtime.sendTurn(sent)
     assert.equal(refused.ok, false)
-    assert.match(refused.ok ? '' : refused.message, /could not be saved/)
+    assert.match(refused.ok ? '' : refused.message, /Your message wasn’t sent because the chat couldn’t be saved\./)
     assert.deepEqual(
       frames.filter((frame) => frame.type === 'event'),
       [],

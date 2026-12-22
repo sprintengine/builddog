@@ -198,7 +198,7 @@ test("git's stdin crosses to the distribution's Studio as base64, byte for byte"
     stdin: 'x'.repeat(800 * 1024),
   })
   assert.equal(big.spawnFailed, true)
-  assert.match(big.stderr, /too large to send/u)
+  assert.match(big.stderr, /This is too much for git to handle at once in/u)
   assert.equal(machine.asked.length, 2)
 })
 
@@ -463,7 +463,7 @@ test("a launch is prepared against the distribution's server, and a server that 
 
   // A server whose socket did not open: no launch that would report nowhere.
   socket = null
-  await assert.rejects(host.prepare(), /could not open the socket its terminal agents report to/u)
+  await assert.rejects(host.prepare(), /couldn't open the connection that shows what a terminal agent is/u)
 })
 
 test('a host with no distribution server prepares no launch, and still reads the home', async () => {

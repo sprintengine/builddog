@@ -117,7 +117,7 @@ test('plugin-lifecycle', async () => {
       assert.equal(result.ok, false)
       if (!result.ok) {
         assert.equal(result.classification, 'unsigned')
-        assert.match(result.message, /trust approval/)
+        assert.match(result.message, /Review and trust this plugin before you install it/)
       }
       assert.equal(existsSync(join(workspaceRoot, '.claude', 'skills', 'alpha')), false)
     })
@@ -467,7 +467,7 @@ test('plugin-lifecycle', async () => {
         })
         assert.equal(result.ok, false, JSON.stringify(result))
         if (result.ok) return
-        assert.match(result.message, /Could not copy plugin skill "alpha"/)
+        assert.match(result.message, /Couldn't copy the skill "alpha"/)
         assert.equal(existsSync(join(workspaceRoot, '.claude', 'skills', 'alpha')), false)
         assert.equal(existsSync(receiptStorePath), false)
       } finally {
@@ -544,7 +544,7 @@ test('plugin-lifecycle', async () => {
         })
         assert.equal(result.ok, false, JSON.stringify(result))
         if (result.ok) return
-        assert.match(result.message, /Could not write marketplace plugin install receipt/)
+        assert.match(result.message, /Couldn't save the record of this install/)
         assert.equal(existsSync(join(workspaceRoot, '.agents', 'skills', 'alpha')), false)
         assert.equal(existsSync(join(workspaceRoot, '.agents', 'skills', 'beta')), false)
       } finally {
@@ -671,7 +671,7 @@ test('plugin-lifecycle', async () => {
         workspaceRoot,
       })
       assert.equal(malformed.ok, false)
-      assert.match(malformed.message, /receipt store is invalid/)
+      assert.match(malformed.message, /BuildDog can't read its record of installed plugins/)
 
       const outsidePath = join(workspaceRoot, '.agents', 'outside')
       await mkdir(outsidePath, { recursive: true })

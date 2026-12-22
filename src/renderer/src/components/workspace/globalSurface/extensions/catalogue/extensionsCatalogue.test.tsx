@@ -84,7 +84,7 @@ test('extensionsCatalogue', async () => {
     name: STUDIO_SKILL_SOURCE_NAME,
     repo: 'sprintengine/studio-releases',
     monogram: 'SS',
-    blurb: 'The plugin and the skills BuildDog ships.',
+    blurb: 'The plugin and skills that come with BuildDog.',
     // Already read once, so the surface lists it from the store rather than
     // waiting for a tab — which is the state a machine that has opened the door
     // before is in.
@@ -355,7 +355,10 @@ test('extensionsCatalogue', async () => {
         keywords: [],
         origin: { kind: 'linked', repo: '', ref: '', sha: '', path: '', url: 'https://gitlab.com/acme/three' },
         componentsKnown: false,
-        readState: { status: 'unreadable', message: "Hosted on gitlab.com, which is not on this app's allowlist." },
+        readState: {
+          status: 'unreadable',
+          message: "It's on gitlab.com, and BuildDog isn't allowed to read from there.",
+        },
         components: {
           skills: [],
           commands: [],
@@ -669,7 +672,7 @@ test('extensionsCatalogue', async () => {
       assert.ok(body.includes('Searched 1 of 3 sources for “studio”'), 'and how much of the door the answer covers')
       assert.ok(body.includes('Studio skills'), 'a hit from the one scanned source is listed')
       assert.ok(
-        body.includes('2 sources not yet read: acme/skills, acme/hub.'),
+        body.includes('2 sources not loaded yet: acme/skills, acme/hub.'),
         'the sources it did not cover are named, not silently left out',
       )
       assert.equal(
@@ -777,7 +780,7 @@ test('extensionsCatalogue', async () => {
       // Not in the summary line: a row shows the description when there is one,
       // and every linked entry the official marketplace lists has one, so the
       // state has to be a chip or it is invisible.
-      assert.ok(text().includes('Could not be read'), 'the plugin nothing can read wears it')
+      assert.ok(text().includes('Couldn’t be read'), 'the plugin nothing can read wears it')
       assert.ok(text().includes('Not read yet'), 'and so does the one a later scan will read')
       assert.equal(
         text().includes('Read when opened'),
@@ -1129,7 +1132,7 @@ test('extensionsCatalogue', async () => {
       await settle()
       assert.equal(title(), 'Skills')
       assert.equal(dialog(), null)
-      assert.ok(text().includes('is not in your list any more'))
+      assert.ok(text().includes('isn’t in your list any more'))
       assert.ok(
         container.querySelector('[role="tab"][aria-selected="true"]'),
         'the view stands on a tab that exists rather than on nothing',
@@ -1148,7 +1151,7 @@ test('extensionsCatalogue', async () => {
       assert.equal(tabNamed('acme/skills')?.getAttribute('aria-selected'), 'true')
       assert.equal(dialog()?.querySelector('#skill-detail-title')?.textContent, 'skill-0')
       assert.equal(
-        text().includes('is not in your list any more'),
+        text().includes('isn’t in your list any more'),
         false,
         'a link that landed retires the notice the missed one before it left',
       )
@@ -1217,7 +1220,7 @@ test('extensionsCatalogue', async () => {
       assert.ok(scanCalls.includes(LATE_SOURCE.id), 'selecting the tab is what starts the read')
       assert.ok(lateText().includes('Reading late/plugins…'), 'the tab says it is reading')
       assert.equal(dialog(), null, 'nothing has opened yet')
-      assert.equal(lateText().includes('could not be opened'), false, 'and nothing has been declared missing')
+      assert.equal(lateText().includes('can’t be opened'), false, 'and nothing has been declared missing')
     })
 
     await run('and opens the plugin the moment the scan lands', async () => {

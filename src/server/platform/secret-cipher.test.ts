@@ -63,7 +63,7 @@ test('a damaged key file makes the cipher unavailable, says how to recover, and 
     writeFileSync(keyPath, contents)
     const cipher = createKeyFileSecretCipher({ keyPath })
     assert.equal(cipher.available(), false)
-    assert.throws(() => cipher.seal('value'), /is damaged .* Move it aside and restart/)
+    assert.throws(() => cipher.seal('value'), /\), so BuildDog can't save or read API keys and tokens\. Move the file/)
     assert.equal(readFileSync(keyPath, 'utf8'), contents, 'the damaged key is left for the owner to deal with')
   }
 })

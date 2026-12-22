@@ -105,13 +105,13 @@ test("the list says of an SSH machine that it opens through the desktop that add
   const sentences = Object.fromEntries(views.map((view) => [view.place.name, placeSentence(view)]));
   assert.deepEqual(sentences, {
     "build-box": "mac-mini added it. It opens through mac-mini.",
-    "linux-server": "mac-mini added it. This device is being introduced to it.",
+    "linux-server": "mac-mini added it. BuildDog is pairing this device with it.",
   });
   // A phone that is less than the owner's own on that desktop is not carried there, and has no SSH of its own.
   const guest = phonePlaceViews(shared, [{ ...desk, tailnetScopes: ["conversation:read"] }]);
   assert.equal(
     placeSentence(guest.find((view) => view.place.id === "env-box")),
-    "mac-mini added it, and this device cannot open an SSH machine.",
+    "mac-mini added it, but this device can't open SSH machines.",
   );
   // Once introduced, the machine is one of the phone's desktops.
   const known = phonePlaceViews(shared, [desk, { ...desk, deviceId: "tnd_linux", environmentId: "env-linux" }]);

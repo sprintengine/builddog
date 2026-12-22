@@ -118,7 +118,7 @@ test('a damaged file, or one that is not a database, stops the open in words and
     () => openStudioDatabase(dir),
     (error: unknown) => {
       assert.ok(error instanceof StudioDatabaseDamagedError)
-      assert.match(error.message, /damaged or is not a SQLite database/u)
+      assert.match(error.message, /is damaged or isn't a SQLite database, so BuildDog can't start\. To/u)
       assert.match(error.message, /-wal and -shm/u)
       return true
     },
@@ -171,7 +171,7 @@ test('a migration that fails is rolled back alone, and the next start carries on
     () => openStudioDatabase(dir, { migrations }),
     (error: unknown) => {
       assert.ok(error instanceof StudioDatabaseMigrationError)
-      assert.match(error.message, /\(migration 2 "two" failed and was rolled back\): the power went/u)
+      assert.match(error.message, /The update that failed \(2 "two"\) was undone: the power went/u)
       return true
     },
   )

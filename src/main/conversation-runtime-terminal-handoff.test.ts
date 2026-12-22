@@ -138,7 +138,7 @@ test('a chat with no turn yet has no CLI session for a terminal to resume', asyn
   const sessionId = listed.ok ? listed.sessions[0]!.sessionId : ''
   assert.deepEqual(await chat.runtime.terminalHandoffTarget({ sessionId }), {
     ok: false,
-    message: 'This chat has no CLI session yet. Send it a message first.',
+    message: 'This chat hasn’t started yet. Send it a message first.',
   })
 })
 
@@ -196,7 +196,7 @@ test('a terminal is never handed a CLI session another provider wrote', async ()
   assert.ok(started.ok)
   assert.deepEqual(await runtime.terminalHandoffTarget({ sessionId: started.session.sessionId }), {
     ok: false,
-    message: 'This chat has no CLI session yet. Send it a message first.',
+    message: 'This chat hasn’t started yet. Send it a message first.',
   })
 })
 
@@ -208,7 +208,10 @@ test('after Edit from here a terminal waits for the chat to take a turn from whe
   const sessionId = sessionOf(chat.runtime)
   const refused = await chat.runtime.terminalHandoffTarget({ sessionId })
   assert.equal(refused.ok, false)
-  assert.match(!refused.ok ? refused.message : '', /taken back to an earlier message/)
+  assert.match(
+    !refused.ok ? refused.message : '',
+    /This chat went back to an earlier message\. Send it a message first,/,
+  )
 
   await chat.send('two again')
   assert.equal((await chat.runtime.terminalHandoffTarget({ sessionId })).ok, true)
@@ -399,7 +402,7 @@ test('a handoff refused for any other reason leaves a working chat running', asy
   await chat.waitFor('session_updated')
   assert.deepEqual(await chat.handoff({ cliResumesSessions: false }), {
     ok: false,
-    message: 'A terminal cannot resume this kind of chat yet.',
+    message: 'This kind of chat can’t continue in a terminal yet.',
   })
   assert.equal(chat.record.interrupts, 0)
   assert.equal(chat.summary().status, 'active')

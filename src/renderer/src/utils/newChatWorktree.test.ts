@@ -52,7 +52,7 @@ test('a refused worktree says why and answers the same words', async () => {
   assert.deepEqual(made, { ok: false, message: 'branch already exists' })
   assert.deepEqual(
     diagnostics.map((entry) => entry.title),
-    ['Worktree failed'],
+    ['Couldn’t make the worktree'],
   )
 })
 
@@ -66,7 +66,7 @@ test('an IPC call that throws is a failure with a diagnostic, never a rejection'
   const made = await createNewChatWorktree('/Users/dev/app', '', null)
   assert.deepEqual(made, { ok: false, message: 'fetch timed out' })
   assert.deepEqual(diagnostics, [
-    { level: 'error', source: 'workspace', title: 'Worktree failed', message: 'fetch timed out' },
+    { level: 'error', source: 'workspace', title: 'Couldn’t make the worktree', message: 'fetch timed out' },
   ])
 
   stubApi({

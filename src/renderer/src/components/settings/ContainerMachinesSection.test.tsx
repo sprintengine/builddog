@@ -125,12 +125,12 @@ test('Delete container first lists what exists only in it, and deletes only when
   const items = [...document.querySelectorAll('[data-unpushed-work="true"] li')].map((each) => each.textContent)
   expect(document.body.textContent).toContain('All containers on this machine share them.')
   expect(items).toEqual([
-    'agent/fix in ~/work/app: 2 commits on no remote',
+    'agent/fix in ~/work/app: 2 commits not on any remote',
     '~/work/.builddog-worktrees/app/one: 3 files changed and not committed',
-    '~/work/.builddog-worktrees/app/two: 1 commit on a detached HEAD, on no branch or remote',
+    '~/work/.builddog-worktrees/app/two: 1 commit on a detached HEAD, not on any branch or remote',
     '~/work/app: 1 stash',
   ])
-  expect(document.body.textContent).toContain('1 chat is in it, and goes with it.')
+  expect(document.body.textContent).toContain('1 chat is in it and will be deleted too.')
   expect(calls).toEqual([['unpushed', '0123456789abcdef']])
   // The dialog's own Delete container confirms; the row's button is the first match.
   const confirmButtons = [...document.querySelectorAll<HTMLButtonElement>('button')].filter(
@@ -163,9 +163,9 @@ test('nothing found is said as what was looked at, not as everything pushed', as
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
-    'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees.',
+    'BuildDog found no unpushed commits, uncommitted changes or stashes in its repositories or their worktrees. It looked up to three folders deep in the home folder, and skipped hidden folders. Deleting the container deletes everything in it.',
   )
-  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is in it.')
+  expect(document.body.textContent).toContain('BuildDog couldn’t check whether any chats are in it.')
   expect(document.body.textContent).not.toContain('Every branch')
 })
 
@@ -235,7 +235,7 @@ test("an SSH machine's containers are each deleted the same way before it is for
   await flush()
   // The container's own warning, with what exists only in it.
   expect(document.querySelector('[data-unpushed-work="true"]')?.textContent).toBe(
-    'agent/fix in ~/work/app: 1 commit on no remote',
+    'agent/fix in ~/work/app: 1 commit not on any remote',
   )
   await act(async () => button('Delete container')!.click())
   await flush()

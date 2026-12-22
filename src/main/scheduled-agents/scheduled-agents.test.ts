@@ -557,7 +557,8 @@ test('a run that cannot start says why, and nothing starts', async () => {
     now: () => NOW,
   })
   assert.equal(notRepo.ok, false)
-  if (!notRepo.ok) assert.match(notRepo.message, /not a git repository/u)
+  if (!notRepo.ok)
+    assert.match(notRepo.message, /isn't a git repository, so BuildDog couldn't make a worktree for this/u)
 
   const refused = await runScheduledAgent(agent(), 'scheduled-run:test', {
     launchConversation: async () => ({ ok: false, code: 'cli_not_conversational', message: 'No chat runtime.' }),
@@ -591,7 +592,7 @@ test('the service validates every write and an extension reaches only its own', 
     service.onChanged((agents) => seen.push(agents.length))
 
     const bad = await service.create({ ...draft(), schedule: { cron: '0 25 * * *', timezone: 'UTC' } })
-    assert.deepEqual(bad, { ok: false, message: 'Hour 25 doesn’t exist — use 0–23.' })
+    assert.deepEqual(bad, { ok: false, message: 'Hour 25 doesn’t exist. Use 0–23.' })
     const never = await service.create({ ...draft(), schedule: { cron: '0 0 30 2 *', timezone: 'UTC' } })
     assert.equal(never.ok, false)
 
@@ -747,7 +748,7 @@ test('schedules that cannot be read refuse every write, rather than replacing th
       newId: () => 'sa-2',
     })
     await store.load()
-    await assert.rejects(store.create(draft()), /could not be read/u)
+    await assert.rejects(store.create(draft()), /Couldn't read your scheduled agents\. Changes won't be saved until/u)
     const scheduler = schedulerWithRunRecords({
       list: () => store.list(),
       run: async () => ({ at: NOW, ok: true, workspaceId: 'w' }),
@@ -786,7 +787,7 @@ test('a read that failed is tried again by the next change, and what it then rea
     })
     await store.load()
     assert.deepEqual(store.list(), [])
-    await assert.rejects(store.create(draft()), /could not be read/u)
+    await assert.rejects(store.create(draft()), /Couldn't read your scheduled agents\. Changes won't be saved until/u)
     // The database answers now: the next change reads, then saves on top of what was there.
     const created = await store.create(draft())
     assert.equal(created.id, 'sa-2')
@@ -813,8 +814,8 @@ test('schedules this build does not understand are never written over', async ()
     })
     await store.load()
     assert.deepEqual(store.list(), [])
-    assert.ok(warnings.some((message) => message.includes('does not read')))
-    await assert.rejects(store.create(draft()), /no change is saved/u)
+    assert.ok(warnings.some((message) => message.includes('saved by a version of BuildDog that this one can’t read')))
+    await assert.rejects(store.create(draft()), /changes won’t be saved/u)
     assert.equal(savedSchedules(file.path), newer)
   } finally {
     file.cleanup()
@@ -1007,7 +1008,7 @@ test('the list says what a waiting schedule waits for, and Run now says it in wo
     assert.equal(service.get('sa-1')?.waiting, 'Codex is not signed in on build-box')
     assert.deepEqual(await service.runNow('sa-1'), {
       ok: false,
-      message: 'It is waiting: Codex is not signed in on build-box.',
+      message: "It's waiting: Codex is not signed in on build-box.",
     })
   } finally {
     file.cleanup()
@@ -1016,8 +1017,16 @@ test('the list says what a waiting schedule waits for, and Run now says it in wo
 
 test('a schedule for another machine is refused in words, and nothing is saved: an SSH folder, or a WSL distribution on Windows', async () => {
   for (const [platform, extra, words] of [
-    ['darwin', { folderPath: 'ssh://build-box/home/dev/repo' }, /on build-box: make the schedule there/u],
-    ['win32', { folderPath: 'C:\\code\\repo', hostId: 'wsl:Ubuntu' }, /runs in Ubuntu: make the schedule there/u],
+    [
+      'darwin',
+      { folderPath: 'ssh://build-box/home/dev/repo' },
+      /on build-box\. Make the schedule in BuildDog on that machine/u,
+    ],
+    [
+      'win32',
+      { folderPath: 'C:\\code\\repo', hostId: 'wsl:Ubuntu' },
+      /runs in Ubuntu\. Make the schedule in BuildDog there/u,
+    ],
   ] as const) {
     const file = tempFile()
     try {

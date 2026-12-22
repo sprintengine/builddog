@@ -100,7 +100,7 @@ test("each entry says where it waits, and a refused one says why", () => {
 });
 
 test("a refused take-back says the desktop's words, or that the message is already on its way", () => {
-  assert.equal(cancelRefusal("That message is already on its way into the chat."), "That message is already on its way into the chat.");
+  assert.equal(cancelRefusal("That message is already being sent."), "That message is already being sent.");
   assert.match(cancelRefusal(undefined), /already on its way/);
   assert.match(cancelRefusal("  "), /already on its way/);
 });
@@ -127,7 +127,7 @@ test("a carried message goes without asking only while it is young, and one with
 });
 
 test("a sent message says whether it waits on a turn, and one not sent says when it was written", () => {
-  assert.equal(pendingLine({}, T0), "Pending delivery…");
+  assert.equal(pendingLine({}, T0), "Waiting to send…");
   assert.equal(pendingLine({ waiting: true }, T0), "Waiting for the agent's turn to end");
   assert.equal(pendingLine({ stale: true, queuedAt: T0 - 23 * HOUR }, T0), "Not sent · written 23h ago");
   assert.equal(pendingLine({ stale: true, waiting: true }, T0), "Not sent");

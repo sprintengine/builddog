@@ -231,7 +231,7 @@ test('ToastHost', async () => {
     bridge.approveCalls.length = 0
     const mounted = mount()
     fireTailnet(pairEvent('received', 'req-answer', 'sam-macbook-air'))
-    assert.match(mounted.innerHTML, /Type the code it is showing\./, 'the help line asks for the code')
+    assert.match(mounted.innerHTML, /Type the code shown on that device\./, 'the help line asks for the code')
     await typeInto(mounted.querySelector('input[inputmode="numeric"]'), '48 19 72')
     click(buttonNamed(mounted, /^Allow/))
     await flush()
@@ -304,7 +304,7 @@ test('ToastHost', async () => {
     assert.equal(titles().length, 0, 'someone turning remote off is not news')
 
     fireTailnet(listener(false, 'Tailnet remote control stopped: Tailscale is no longer up on this machine.'))
-    assert.deepEqual(titles(), ['Remote stopped serving'])
+    assert.deepEqual(titles(), ['Remote access stopped'])
     assert.match(mounted.innerHTML, /Tailscale is no longer up/, 'in main’s own words')
     assert.match(mounted.innerHTML, /role="alert"/, 'warn persists — the phone is not coming back on its own')
 
@@ -313,8 +313,8 @@ test('ToastHost', async () => {
     assert.equal(titles().length, 1)
 
     fireTailnet(listener(true))
-    assert.deepEqual(titles(), ['Remote is serving again'], 'the loss is retracted and the recovery announced')
-    assert.doesNotMatch(mounted.innerHTML, /stopped serving/)
+    assert.deepEqual(titles(), ['Remote access is working again'], 'the loss is retracted and the recovery announced')
+    assert.doesNotMatch(mounted.innerHTML, /Remote access stopped/)
 
     // Recovery is only news after a loss.
     reset()

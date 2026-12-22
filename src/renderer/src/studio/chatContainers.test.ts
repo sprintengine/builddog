@@ -33,7 +33,10 @@ test('a route reaches a chat’s container only where the list marks one', () =>
 test('the tray says a chat’s container is stopped, then starting, and nothing once it answers', () => {
   const stopped = environmentReachOf([entry({ stopped: true }, 'unknown')], 'ssh:abcdef0123456789', 'x')
   assert.equal(stopped?.kind, 'container-stopped')
-  assert.match(environmentReachWords(stopped, true, 'x') ?? '', /Sending a message starts it again/u)
+  assert.match(
+    environmentReachWords(stopped, true, 'x') ?? '',
+    /This chat's container is stopped while you're not using it\. Send a/u,
+  )
   const starting = environmentReachOf([entry({ stopped: false }, 'connecting')], 'ssh:abcdef0123456789', 'x')
   assert.match(environmentReachWords(starting, true, 'x') ?? '', /^Starting this chat's container/u)
   assert.equal(environmentReachWords(starting, false, 'x'), null)
@@ -64,14 +67,14 @@ test('a second agent on another CLI in a chat’s container is installed there f
   const api = {
     containerInstallAgent: async (id: string, cli: string) => {
       asked.push([id, cli])
-      return cli === 'codex' ? { ok: true as const } : { ok: false as const, message: 'Grok could not be installed.' }
+      return cli === 'codex' ? { ok: true as const } : { ok: false as const, message: 'Couldn’t install Grok.' }
     },
   }
   const containers = [entry({ stopped: false }, 'up')]
   assert.deepEqual(await installAgentInChatContainer('ssh:abcdef0123456789', 'codex', api, containers), { ok: true })
   assert.deepEqual(await installAgentInChatContainer('ssh:abcdef0123456789', 'grok', api, containers), {
     ok: false,
-    message: 'Grok could not be installed.',
+    message: 'Couldn’t install Grok.',
   })
   assert.equal(await installAgentInChatContainer('ssh:abcdef0123456789', 'codex', api, [entry(undefined, 'up')]), null)
   assert.deepEqual(asked, [

@@ -290,7 +290,7 @@ test('load-modules', async () => {
     await ready
     assert.deepEqual(report.loaded, [])
     assert.equal(report.errors.length, 1)
-    assert.match(report.errors[0]!.message, /^Extension "hung" did not finish starting within 0.005s\.$/)
+    assert.match(report.errors[0]!.message, /^Extension "hung" took longer than 0\.005s to start\.$/)
     assert.equal(kernel.startupHooks().length, 0)
     await kernel.runStartup()
     assert.equal(registeredHook, false)

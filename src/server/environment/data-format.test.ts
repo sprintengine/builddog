@@ -260,7 +260,7 @@ test('a folder that cannot be set aside by renames refuses in words, naming it, 
     (error: unknown) =>
       error instanceof StudioDataFolderNotSetAsideError &&
       error.message.includes(mounted) &&
-      /file system of its own.*by hand/su.test(error.message),
+      /file system of its own.*to another folder yourself/su.test(error.message),
   )
   assert.deepEqual(listed(mounted), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
   assert.equal(existsSync(join(mounted, SET_ASIDE_NOTE_FILENAME)), false, 'no move was begun')
@@ -273,7 +273,8 @@ test('a folder that cannot be set aside by renames refuses in words, naming it, 
     assert.throws(
       () => prepareDataFolder(locked, { version: '2.0.0', layout: SERVER, now: DAY }),
       (error: unknown) =>
-        error instanceof StudioDataFolderNotSetAsideError && /could not be made.*by hand/su.test(error.message),
+        error instanceof StudioDataFolderNotSetAsideError &&
+        /could not be made.*to another folder yourself/su.test(error.message),
     )
   } finally {
     chmodSync(join(locked, '..'), 0o700)

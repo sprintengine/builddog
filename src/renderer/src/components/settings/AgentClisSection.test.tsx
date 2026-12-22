@@ -275,7 +275,7 @@ test('an open row keeps its place when its own probe answers "missing"', async (
 
 test('a WSL probe that failed is said once, naming the machine', async () => {
   await renderSection(UBUNTU, { ...ubuntuProbe, map: {}, status: 'error', error: 'wsl.exe timed out', checkedAt: null })
-  expect(host.textContent).toContain('Agent CLIs could not be checked on WSL: Ubuntu: wsl.exe timed out')
+  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: wsl.exe timed out")
 })
 
 test('a WSL machine still being asked reads as checking, not as missing', async () => {
@@ -313,7 +313,7 @@ test('a CLI with a newer release wears its count beside its Update button', asyn
   const codexRow = nameSpan('Codex').closest('li')!
   const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update now')
   expect(update).toBeTruthy()
-  const badge = codexRow.querySelector('[role="status"][aria-label="Codex — update available: 0.41.0"]')
+  const badge = codexRow.querySelector('[role="status"][aria-label="Codex update available: 0.41.0"]')
   expect(badge?.textContent).toBe('1')
   // Beside the button, not on the mark: the two share one wrapper.
   expect(badge?.parentElement).toBe(update!.parentElement)
@@ -357,7 +357,7 @@ test('a WSL machine’s own advisories: its rows offer Update, wear their badge,
   await renderSection(UBUNTU, ubuntuProbe, new Set(['claude']))
   const claudeRow = nameSpan('Claude Code').closest('li')!
   expect(claudeRow.textContent).toContain('Update available · 0.41.0')
-  expect(claudeRow.querySelector('[role="status"][aria-label="Claude Code — update available: 0.41.0"]')).toBeTruthy()
+  expect(claudeRow.querySelector('[role="status"][aria-label="Claude Code update available: 0.41.0"]')).toBeTruthy()
   const buttons = Array.from(host.querySelectorAll('button')).filter((button) => button.textContent === 'Update now')
   expect(buttons).toHaveLength(1)
   // Codex is not installed on Ubuntu, so this PC's advisory for it does not leak in.
@@ -594,7 +594,7 @@ test('a Refresh that fails says so over the list and points at typing, asking on
   const section = await openModels()
   const refresh = Array.from(section.querySelectorAll('button')).find((button) => button.textContent === 'Refresh')!
   await act(async () => refresh.click())
-  expect(section.textContent).toContain('Codex did not list its models.')
+  expect(section.textContent).toContain("Codex didn't list its models.")
   expect(section.textContent).toContain('To use another model, type its id.')
   expect((calls[0] as { clis: string[]; force: boolean }).clis).toEqual(['codex'])
   // Nothing was lost: the CLI's last list is still shown and a custom id can still be added.
@@ -612,5 +612,5 @@ test('a Refresh that skipped the CLI says why, where it used to say nothing', as
   const section = await openModels()
   const refresh = Array.from(section.querySelectorAll('button')).find((button) => button.textContent === 'Refresh')!
   await act(async () => refresh.click())
-  expect(section.textContent).toContain('Codex is not installed on this machine.')
+  expect(section.textContent).toContain("Codex isn't installed on this machine.")
 })

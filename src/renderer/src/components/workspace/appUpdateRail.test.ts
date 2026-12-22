@@ -105,12 +105,12 @@ test('a downloaded release asks to restart, including after a refused restart', 
 test('the restart is asked first, and says Windows will ask when it will', () => {
   assert.deepEqual(appUpdateInstallConfirmation({ updateVersion: '0.7.0', installRequiresAdmin: false }), {
     title: 'Update to 0.7.0?',
-    body: 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
+    body: 'BuildDog restarts once the working agents finish, or after ten minutes at most.',
     confirmLabel: 'Restart to update',
   })
   assert.match(
     appUpdateInstallConfirmation({ updateVersion: null, installRequiresAdmin: true }).body,
-    /Windows asks for administrator permission at that point\.$/,
+    /Windows then asks for administrator permission\.$/,
   )
 })
 

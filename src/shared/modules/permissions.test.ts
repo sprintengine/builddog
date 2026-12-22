@@ -45,7 +45,7 @@ test('the approval says what each tier’s code can do, as this build enforces i
   assert.match(extensionApprovalCopy('worker'), /on this computer with full access/)
   // On the machine that it is installed on, named when its server says the name.
   assert.match(extensionApprovalCopy('worker', [], {}, 'build-box'), /runs on build-box with full access/)
-  assert.match(extensionApprovalCopy('worker'), /its own code is not limited/)
+  assert.match(extensionApprovalCopy('worker'), /It doesn’t limit what its own code does/)
   // A ui extension's code runs in sandboxed frames: what it is allowed is all it can do.
   assert.match(extensionApprovalCopy('ui'), /runs isolated and can do only what you allow/)
   assert.doesNotMatch(extensionApprovalCopy('ui'), /full access/)
@@ -59,7 +59,10 @@ test('the approval says what each tier’s code can do, as this build enforces i
   const local = extensionApprovalCopy('declarative', [], { localServers: true })
   assert.match(local, /agents will run its local MCP servers on this computer, with full access/)
   assert.doesNotMatch(local, /runs no code of its own/)
-  assert.match(extensionApprovalCopy('worker', [], { localServers: true }), /its own code is not limited\. Your agents/)
+  assert.match(
+    extensionApprovalCopy('worker', [], { localServers: true }),
+    /It doesn’t limit what its own code does\. Your agents/,
+  )
 })
 
 // The at-a-glance table Settings → Extensions draws its warning glyphs from.

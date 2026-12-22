@@ -99,6 +99,6 @@ test('a tab is not handed a pairing link: another browser asks, and is let in he
   await mount({ webDevicesStatus: async () => status })
   const buttons = [...(host?.querySelectorAll('button') ?? [])].map((button) => button.textContent)
   expect(buttons).not.toContain('Make a link')
-  expect(host?.textContent).toContain('Open http://127.0.0.1:4791 in it and ask to pair')
+  expect(host?.textContent).toContain('Open http://127.0.0.1:4791 in that browser and ask to pair')
   expect(host?.textContent).toContain('studio-server pair')
 })

@@ -80,7 +80,7 @@ test('background-mode-store', async () => {
         logDiagnostic: (input) => diagnostics.push(input.title),
       })
       store.set(true)
-      assert.deepEqual(diagnostics, ['Background mode setting not persisted'])
+      assert.deepEqual(diagnostics, ['Background mode setting not saved'])
       assert.equal(store.isEnabled(), true, 'the choice still applies for this session')
     })
 

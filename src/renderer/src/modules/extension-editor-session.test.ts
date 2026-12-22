@@ -289,7 +289,7 @@ test('a document past what one save can carry does not open, and an edit past it
   const tooBig = open(fakeDisk(big))
   await tooBig.session.start()
   assert.equal(tooBig.session.state().status, 'failed')
-  assert.match(tooBig.session.state().message ?? '', /at most 1 MiB of text/)
+  assert.match(tooBig.session.state().message ?? '', /larger than 1 MiB of text/)
 
   const { session } = open(fakeDisk('a\n'))
   await session.start()

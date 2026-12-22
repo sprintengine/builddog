@@ -217,7 +217,7 @@ test("every problem has a plain title and line", () => {
     assert.ok(message.title.length > 0 && message.description.length > 0, kind);
   }
   assert.match(updateProblemMessage("offline").description, /offline/);
-  assert.match(updateProblemMessage("hash").title, /checksum/);
+  assert.match(updateProblemMessage("hash").title, /The update failed a safety check/);
 });
 
 test("the glyph is there only while there is something to take, and says what a press does", () => {

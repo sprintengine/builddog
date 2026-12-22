@@ -147,7 +147,9 @@ test('a paired machine’s settled chat is deleted there after the person confir
   await settle()
   const dialog = document.body.querySelector('[role="dialog"], [role="alertdialog"]')
   expect(dialog?.textContent).toContain('Delete “Parser review”?')
-  expect(dialog?.textContent).toContain('It runs on mac-mini, and is deleted there, for every device that follows it.')
+  expect(dialog?.textContent).toContain(
+    "It's on mac-mini. It will be deleted there, and on every device that shows it.",
+  )
   expect(dialog?.textContent).toContain('chat-k_iq')
   await act(async () => confirmButton()!.click())
   expect(await done!).toEqual(['env-mini:rw4'])
@@ -218,7 +220,7 @@ test('two environments and this computer: one confirmation, each deleted where i
   await settle()
   const dialog = document.body.querySelector('[role="dialog"], [role="alertdialog"]')
   expect(dialog?.textContent).toContain('1 other chat can')
-  expect(dialog?.textContent).toContain('Chats on another machine are deleted there')
+  expect(dialog?.textContent).toContain(') will be deleted there, and on every device that shows them.')
   await act(async () => confirmButton()!.click())
   const deleted = await done!
   expect([...deleted].sort()).toEqual(['env-mini:rw4', 'w-here'])

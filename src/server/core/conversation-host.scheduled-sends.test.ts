@@ -151,7 +151,7 @@ test('a desktop that keeps no scheduled messages says so, and watches none', asy
       sendAt: Date.now() + HOUR,
     })
     assert.equal(refused.ok, false)
-    assert.match(refused.message ?? '', /does not schedule messages/)
+    assert.match(refused.message ?? '', /You can’t schedule messages on this desktop from another device\./)
   } finally {
     await f.cleanup()
   }

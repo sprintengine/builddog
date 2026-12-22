@@ -340,7 +340,7 @@ test('an entry that changed after verification is not served', async () => {
     assert.deepEqual(served.entries, [])
     assert.equal(
       served.failures['local.swapped'],
-      'A surface’s entry changed after the extension was verified, so it was not drawn.',
+      'Part of this extension changed after it was verified, so it wasn’t shown.',
     )
   })
 })
@@ -363,7 +363,7 @@ test('a graph used again is still read and checked: a file swapped for one of th
     const swapped = await readSurfaceModules(modules[0]!, 'panels', 'board')
     assert.deepEqual(swapped, {
       ok: false,
-      message: 'A surface’s entry changed after the extension was verified, so it was not drawn.',
+      message: 'Part of this extension changed after it was verified, so it wasn’t shown.',
     })
   })
 })

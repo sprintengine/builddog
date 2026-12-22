@@ -130,10 +130,10 @@ test('a pasted path is read to be attached, so a screenshot larger than a previe
     if (attached.ok) assert.equal(attached.files[0]?.size, 12 * 1024 * 1024)
     assert.deepEqual(read.mock.calls, [['/Users/dev/Desktop/Screenshot.png', { purpose: 'attach' }]])
     // One over the attachment's ceiling is refused in the words the server answered with.
-    read.mockRejectedValue(new Error('it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.'))
+    read.mockRejectedValue(new Error('it is 21.0 MiB, and the limit for images is 20.0 MiB.'))
     assert.deepEqual(await readPastedImagePaths(['/Users/dev/Desktop/Huge.png']), {
       ok: false,
-      message: "Couldn't attach Huge.png: it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.",
+      message: "Couldn't attach Huge.png: it is 21.0 MiB, and the limit for images is 20.0 MiB.",
     })
   } finally {
     read.mockRestore()
@@ -159,20 +159,20 @@ test('a file with no path is uploaded where the shell can, and refused by name w
     {
       clientCapabilities: ['file-uploads'],
       uploadFiles: async () => {
-        throw new Error('That file is over 50 MB, too large to upload.')
+        throw new Error('That file is too large to upload. The limit is 50 MB.')
       },
     },
     async () =>
       assert.deepEqual(await pathsForPathlessFiles([file]), {
         paths: [],
-        message: 'That file is over 50 MB, too large to upload.',
+        message: 'That file is too large to upload. The limit is 50 MB.',
       }),
   )
   // A desktop window has no uploads: the drop is refused as before.
   await withApi({}, async () => {
     const answer = await pathsForPathlessFiles([file])
     assert.deepEqual(answer.paths, [])
-    assert.match(answer.message ?? '', /report\.pdf has no path on disk/u)
+    assert.match(answer.message ?? '', /report\.pdf isn’t saved on this computer/u)
   })
 })
 

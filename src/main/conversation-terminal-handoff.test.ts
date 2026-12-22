@@ -123,16 +123,16 @@ test('the notice names the agents a handoff stopped with the chat', () => {
 })
 
 test('a chat that could not be stopped is not handed over, and sends are let through again', async () => {
-  const app = harness({ stop: { ok: false, message: 'Conversation provider is unavailable.' } })
+  const app = harness({ stop: { ok: false, message: 'This chat’s agent isn’t available.' } })
   assert.deepEqual(await app.handoff({ sessionId: 'conv-1' }), {
     ok: false,
-    message: 'Conversation provider is unavailable.',
+    message: 'This chat’s agent isn’t available.',
   })
   assert.deepEqual(app.steps, ['target', 'stop', 'end'])
 })
 
 test("a chat's refusal reaches the person, and nothing is stopped or launched", async () => {
-  const refused = 'This chat has no CLI session yet. Send it a message first.'
+  const refused = 'This chat hasn’t started yet. Send it a message first.'
   const app = harness({ target: { refused } })
   assert.deepEqual(await app.handoff({ sessionId: 'conv-1' }), { ok: false, message: refused })
   assert.deepEqual(app.steps, ['target'])
@@ -268,7 +268,7 @@ test('a chat with no session since the app started is started from its record, t
   const none = createConversationTerminalHandoff({ ...deps, chatStart: () => null })
   assert.deepEqual(await none.handoff({ workspaceId: 'ws-1', agentId: 'gone' }), {
     ok: false,
-    message: 'This chat has no CLI session yet. Send it a message first.',
+    message: 'This chat hasn’t started yet. Send it a message first.',
   })
 })
 

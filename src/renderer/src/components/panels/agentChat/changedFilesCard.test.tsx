@@ -398,7 +398,9 @@ test('undoing a revert that later work followed says it replaces that work, and 
     })
     await act(async () => button('Undo revert')!.click())
     expect(text()).toContain('Undo this revert and replace later changes?')
-    expect(text()).toContain('overwrites those later changes in the files below')
+    expect(text()).toContain(
+      'Files have changed since this revert. If you undo it, you’ll lose those later changes in the files below.',
+    )
     expect(text()).toContain('src/later.ts · +3 −1')
     await act(async () => button('Cancel')!.click())
     expect(calls.filter((call) => call.confirmed)).toEqual([])

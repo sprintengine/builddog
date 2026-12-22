@@ -61,7 +61,7 @@ test('a binary the install did not unpack is reported, with the path that was ex
     exists: () => false,
   })
   assert.equal(located.ok, false)
-  assert.match(!located.ok ? located.message : '', /ripgrep is missing from this install/)
+  assert.match(!located.ok ? located.message : '', /Search can't run: ripgrep is missing from this copy of BuildDog \(/)
   assert.match(!located.ok ? located.message : '', /app\.asar\.unpacked/)
 })
 

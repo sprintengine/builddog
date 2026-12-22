@@ -78,8 +78,7 @@ function clientsOf(byRoute: Record<string, () => Promise<StudioClient>>, names: 
     clientFor: async (route) => {
       asked.push(route)
       const open = byRoute[route]
-      if (!open)
-        return { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
+      if (!open) return { ok: false, code: 'unavailable', message: 'This computer can’t reach that machine.' }
       return { ok: true, client: await open(), name: names[route] ?? route }
     },
   }
@@ -140,7 +139,7 @@ test('a machine that is away is listed and said to be, and an SSH machine that i
       ['Ubuntu', 'WSL distribution', false, 'Not connected yet'],
       ['dev-macbook-air', 'paired desktop', false, 'Access revoked'],
       // A paired desktop is asked even when its last check found it away, and its own words are kept.
-      ['mac-mini', 'paired desktop', false, 'That machine cannot be reached from this computer.'],
+      ['mac-mini', 'paired desktop', false, 'This computer can’t reach that machine.'],
     ],
   )
   expect(asked).toEqual(['tailnet:conn-1'])
@@ -191,7 +190,7 @@ test('a machine whose grant reads only chats is listed from their threads, and o
   expect(answer.machines[1].reachable).toBe(false)
   // A pairing that reads nothing is said to be that, with where its owner widens it.
   expect(answer.machines[1].words).toMatch(
-    /^dev-macbook-air has not granted this computer that\..*workspace:read.*Settings › Remote/u,
+    /^dev-macbook-air doesn't let this computer do that\..*workspace:read.*Settings › Remote/u,
   )
 })
 

@@ -220,7 +220,7 @@ test('extensionsProvider', async () => {
     assert.equal(row?.name, 'Fresh')
     assert.equal(row?.sourceId, 'fresh')
     assert.equal(rowBadge(row as ExtensionSourceRow), SOURCE_NOT_READ_BADGE)
-    assert.match(row?.description ?? '', /Not read yet/)
+    assert.match(row?.description ?? '', /Open this in Extensions once to see its skills and plugins here\./)
   })
 
   // The registry leg is a conditional GET with a fifteen-second timeout; the

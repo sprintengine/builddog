@@ -88,7 +88,7 @@ test('a recorded send lets its bytes go but keeps that they were sent; an unreco
   assert.equal(retried.pictures[0].bytes.length, 3)
   uploads.settle('owner', 'owner:c2', true)
   const again = uploads.spend('owner', [picture], 'owner:c3')
-  assert.equal(!again.ok && again.message, 'A picture in this send was already sent with another message.')
+  assert.equal(!again.ok && again.message, 'A picture in this message was already sent with another one.')
   assert.equal(uploads.size(), 1)
 })
 

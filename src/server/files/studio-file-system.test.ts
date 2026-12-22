@@ -212,7 +212,7 @@ test('a Studio with no Trash says so rather than removing the file', async () =>
     await writeFile(join(root, 'keep.md'), 'keep')
     await assert.rejects(
       createStudioFileSystem({ readableRoots: () => [], writableRoots: () => [] }).trash(join(root, 'keep.md')),
-      /cannot reach a Trash/,
+      /BuildDog can’t use the Trash on its machine\. Delete the file there/,
     )
     assert.equal(await readFile(join(root, 'keep.md'), 'utf8'), 'keep')
   } finally {

@@ -183,7 +183,7 @@ test('tailnet-peers', async () => {
     const parsed = parseTailscaleStatus('not json at all')
     assert.equal(parsed.ok, false)
     if (parsed.ok) return
-    assert.match(parsed.reason, /could not read/u)
+    assert.match(parsed.reason, /BuildDog couldn't read Tailscale's status \(/u)
   })
 
   check('Tailscale being absent and being down are different, stated answers', async () => {

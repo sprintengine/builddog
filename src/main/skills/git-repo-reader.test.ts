@@ -641,7 +641,7 @@ test('git-repo-reader', async () => {
         (reason: unknown) => reason,
       )
       assert.ok(scoped instanceof GitRepoReadError)
-      assert.match(scoped.message, /refused the GitHub CLI's sign-in/)
+      assert.match(scoped.message, /didn't accept your GitHub sign-in/)
       assert.match(scoped.message, /gh auth refresh --hostname ghe\.example\.com --scopes repo/)
       assert.ok(!scoped.message.includes('gho_withoutTheRepoScope'))
     })
@@ -686,7 +686,7 @@ test('git-repo-reader', async () => {
       assert.deepEqual(asked, [], 'no token is even looked up for an ssh read')
       assert.ok(error instanceof GitRepoReadError)
       assert.equal(error.kind, 'unreadable', 'a refused key is not "offline", though git ends with "Could not read"')
-      assert.match(error.message, /refused this machine's ssh key/)
+      assert.match(error.message, /didn't accept this computer's SSH key/)
       assert.match(error.message, /git ls-remote ssh:\/\/git@git\.example\.com:7999\/proj\/widgets\.git/)
 
       const unknownHost = createGitRepoReader({
@@ -702,7 +702,7 @@ test('git-repo-reader', async () => {
         (reason: unknown) => reason,
       )
       assert.ok(trust instanceof GitRepoReadError)
-      assert.match(trust.message, /not been told to trust git\.example\.com's ssh host key/)
+      assert.match(trust.message, /doesn't trust git\.example\.com's SSH host key yet/)
 
       // …and a nested https path is cloned at its full path.
       const nested: string[][] = []
@@ -867,13 +867,14 @@ test('git-repo-reader', async () => {
         (error: unknown) =>
           error instanceof GitRepoReadError &&
           error.kind === 'unreadable' &&
-          /does not support partial clone/.test(error.message),
+          /can't send just part of a repository/.test(error.message),
         'a server that ignored --filter has just sent the whole repository',
       )
       const fetches = countFetches(watcher.calls)
       await assert.rejects(
         () => reads.readTree('acme/other', plain.sha),
-        (error: unknown) => error instanceof GitRepoReadError && /does not support partial clone/.test(error.message),
+        (error: unknown) =>
+          error instanceof GitRepoReadError && /can't send just part of a repository/.test(error.message),
       )
       assert.equal(countFetches(watcher.calls), fetches, 'the second repository on that host never fetched')
     })
@@ -895,7 +896,7 @@ test('git-repo-reader', async () => {
         (error: unknown) =>
           error instanceof GitRepoReadError &&
           error.kind === 'unreadable' &&
-          /no branch or tag points at/.test(error.message),
+          /, because no branch or tag points to it\./.test(error.message),
       )
     })
 

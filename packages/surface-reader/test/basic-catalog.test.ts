@@ -122,7 +122,7 @@ test('a basic component that ours cannot draw says so in a muted line of text', 
     ['Modal', copy.modal],
     ['DateTimeInput', copy.dateTimeInput],
     ['ChoicePicker', copy.severalChoices],
-    ['Carousel', 'A Carousel is not shown here.'],
+    ['Carousel', "A Carousel can't be shown here."],
   ] as const) {
     const component = { id: 'x', component: type, ...(type === 'ChoicePicker' ? { variant: 'multipleSelection' } : {}) }
     assert.deepEqual(translateBasicComponent(component, known, copy), [

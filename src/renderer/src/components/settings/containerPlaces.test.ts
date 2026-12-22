@@ -61,8 +61,10 @@ test("a place's line says whether it can make containers", () => {
   expect(placeLine(status({ state: 'ready', version: '28.0.0', context: 'default' }))).toBe(
     'Docker 28.0.0 is running, so it can make containers.',
   )
-  expect(placeLine(status({ state: 'stopped', canStart: 'colima' }))).toMatch(/^Colima is installed but stopped/u)
+  expect(placeLine(status({ state: 'stopped', canStart: 'colima' }))).toMatch(
+    /Colima is installed but not running\. Start it to make containers\./u,
+  )
   expect(placeLine(status({ state: 'not-running' }))).toMatch(/^Docker is installed but not running/u)
-  expect(placeLine(status({ state: 'missing' }))).toBe('Nothing that runs containers is installed.')
-  expect(placeLine(status({ state: 'unreachable' }))).toBe('BuildDog could not ask it about Docker.')
+  expect(placeLine(status({ state: 'missing' }))).toBe('You need Docker to make containers, and it isn’t installed.')
+  expect(placeLine(status({ state: 'unreachable' }))).toBe('BuildDog couldn’t check for Docker there.')
 })

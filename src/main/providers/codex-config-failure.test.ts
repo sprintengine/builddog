@@ -96,8 +96,8 @@ describe('explainCodexConfigLoadFailure', () => {
       },
     })
     expect(read).toEqual(['/Users/dev/app/.codex/config.toml'])
-    expect(message).toContain(`${STUDIO_PRODUCT_NAME} writes a managed block into this file`)
-    expect(message).toContain('deleting the block between its `# >>> … managed` markers is safe')
+    expect(message).toContain(`${STUDIO_PRODUCT_NAME} adds its own section to this file`)
+    expect(message).toContain('You can safely delete the section between the `# >>> … managed` markers')
   })
 
   test('uses a report already in hand instead of probing', async () => {

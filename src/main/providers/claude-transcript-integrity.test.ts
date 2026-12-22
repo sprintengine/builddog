@@ -61,7 +61,7 @@ test('an entry whose parent was never written is relinked to the entry before it
   expect(check).toMatchObject({ kind: 'repaired', links: 1, backupPath: `${path}.before-repair-42` })
   expect(parents(path)).toEqual([null, 'a', 'b', 'b', 'c'])
   expect(parents(`${path}.before-repair-42`)[3]).toBe('lost')
-  expect(transcriptCheckNote(check)).toMatch(/relinked/u)
+  expect(transcriptCheckNote(check)).toMatch(/A crash left a gap in Claude Code’s saved history for this chat, so/u)
   // Nothing else is left behind in the folder.
   expect(readdirSync(join(configDir, 'projects', claudeProjectDirName(cwd))).sort()).toEqual([
     `${sessionId}.jsonl`,

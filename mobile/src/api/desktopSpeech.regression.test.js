@@ -42,12 +42,12 @@ test("a desktop offers speech only with a provider that a transcription would us
 
 test("what the toast says when a desktop cannot transcribe", () => {
   assert.equal(speechRefusal("mac-mini", true, { providers: [{ key: "a/b" }], selected: "a/b" }), null);
-  assert.match(speechRefusal("mac-mini", true, { providers: [], selected: null }).title, /mac-mini has no speech provider/u);
+  assert.match(speechRefusal("mac-mini", true, { providers: [], selected: null }).title, /mac-mini can’t turn speech into text/u);
   assert.match(
     speechRefusal("mac-mini", true, { providers: [{ key: "a/b" }, { key: "c/d" }], selected: null }).message,
     /Choose which speech provider/u,
   );
-  assert.match(speechRefusal("mac-mini", false, null).message, /cannot dictate through mac-mini/u);
+  assert.match(speechRefusal("mac-mini", false, null).message, /can’t dictate through mac-mini/u);
 });
 
 test("the phone dictates through the desktop itself, never a chat container", () => {

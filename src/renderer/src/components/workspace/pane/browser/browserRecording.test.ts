@@ -191,6 +191,6 @@ test('a chunk that cannot be read ends the recording with why; nothing after the
   const outcome = await recording.finished
   assert.deepEqual(chunks, [3])
   assert.equal(recorder.stopCalls, 1)
-  assert.match(outcome.error ?? '', /could not be read: NotReadableError/)
+  assert.match(outcome.error ?? '', /Couldn’t read part of the video: NotReadableError/)
   assert.equal(track.stopped, true)
 })

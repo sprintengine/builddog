@@ -172,5 +172,5 @@ test('a pull request read that could not be made is refused in words', async () 
   }
   const result = await createStudioPhoneReads({ pullRequests: reader }).pullRequest(URL)
   assert.equal(result.ok ? null : result.code, 'unavailable')
-  assert.match(result.ok ? '' : result.message, /rate limit/)
+  assert.match(result.ok ? '' : result.message, /You've hit GitHub's request limit\. Try again later\./)
 })

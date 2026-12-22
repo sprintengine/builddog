@@ -117,7 +117,9 @@ test('a front door with the wrong token learns nothing and is refused; the serve
   const socket = await connectLoopback(doors.port!)
   await assert.rejects(
     enterFrontDoor(socket, { token: 'seown_some-other-token', purpose: 'studio' }),
-    (error: unknown) => error instanceof FrontDoorRefusedError && /could not prove/u.test(error.message),
+    (error: unknown) =>
+      error instanceof FrontDoorRefusedError &&
+      /Something other than the BuildDog server this app started answered\./u.test(error.message),
   )
   assert.equal(admitted.length, 0)
 })

@@ -53,18 +53,18 @@ test("a chat run in a WSL distribution is refused here, by its record's machine 
     message: string
   }
   // A chat of this computer whose terminals run there says where a chat agent can be started instead.
-  assert.match(drive.message, /terminals run in WSL: Ubuntu.*Start a new chat in WSL: Ubuntu/u)
+  assert.match(drive.message, /terminals run in WSL: Ubuntu.*start a new chat in WSL: Ubuntu/u)
   const copy = (await guarded.sendTurn!({
     key: { workspaceId: 'w2', workspaceRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev' },
   })) as {
     message: string
   }
-  assert.match(copy.message, /Start a new chat in WSL: Ubuntu/u)
+  assert.match(copy.message, /start a new chat in WSL: Ubuntu/u)
   // No record: the folder's share says.
   const share = (await guarded.sendTurn!({ key: { workspaceId: 'gone', workspaceRoot: '\\\\wsl$\\Debian\\srv' } })) as {
     message: string
   }
-  assert.match(share.message, /WSL: Debian's/u)
+  assert.match(share.message, /This chat is in WSL: Debian, and runs on the BuildDog server there/u)
   assert.deepEqual(calls, [])
   // Picked to run on This PC: this runtime's.
   assert.deepEqual(

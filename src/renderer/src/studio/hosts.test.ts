@@ -37,7 +37,7 @@ test('the list is asked of the window’s Studio with only the flags given', asy
     ['hosts.list', {}],
   ])
   windowStudio.supports.mockImplementation(() => false)
-  await expect(hostsApi.hostsList()).rejects.toThrow(/does not list/u)
+  await expect(hostsApi.hostsList()).rejects.toThrow(/This copy of BuildDog can't show your machines\./u)
 })
 
 test('a distribution’s home is its own Studio’s word, spelled as its share', async () => {

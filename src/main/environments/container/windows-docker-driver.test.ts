@@ -54,7 +54,7 @@ test('Docker on Windows set to Windows containers is not ready, and one that doe
   const windows = standInDocker([{ when: 'version', stdout: '29.1.3 windows\n' }])
   const asked = await windows.driver.status({ image: IMAGE, context: null, where: 'this PC' }, T)
   expect(asked.status.state).toBe('unusable')
-  expect(asked.status.words).toMatch(/needs Linux containers/u)
+  expect(asked.status.words).toMatch(/Docker on this PC is set to Windows containers, but BuildDog needs/u)
 
   const stopped = standInDocker([{ when: 'version', stderr: 'error during connect\n', code: 1 }])
   const notRunning = await stopped.driver.status({ image: IMAGE, context: null, where: 'this PC' }, T)
@@ -334,12 +334,12 @@ test('Start opens Docker Desktop and waits until Docker answers', async () => {
   expect(opened).toBe(1)
 
   const missing = standInDocker([], {
-    openDockerDesktop: () => Promise.reject(new Error('Docker Desktop was not found on this PC.')),
+    openDockerDesktop: () => Promise.reject(new Error('Couldn’t find Docker Desktop on this PC.')),
   })
   expect(await missing.driver.startDocker(T)).toEqual({
     ok: false,
     timedOut: false,
-    said: 'Docker Desktop was not found on this PC.',
+    said: 'Couldn’t find Docker Desktop on this PC.',
   })
 
   const never = standInDocker([{ when: 'version', stderr: 'error during connect\n', code: 1 }], {

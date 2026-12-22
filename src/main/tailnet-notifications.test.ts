@@ -69,7 +69,7 @@ test('tailnet-notifications', async () => {
       phase: 'approved',
       request: { ...request, reverseOffered: true },
     })
-    assert.match(both?.body ?? '', /Both ways/u)
+    assert.match(both?.body ?? '', /You can open its workspaces and chats here, and it can open this/u)
     assert.equal(
       meshNotice({ kind: 'pair-request', revision: 1, phase: 'denied', request })?.title,
       'sam-macbook-air declined',
@@ -101,7 +101,7 @@ test('tailnet-notifications', async () => {
       lastReachedAt: null,
       detail: 'Unauthorized.',
     })
-    assert.equal(revoked?.title, 'Mini revoked this device')
+    assert.equal(revoked?.title, 'Mini removed this device’s access')
     assert.equal(
       meshNotice({
         kind: 'machine-reachability',

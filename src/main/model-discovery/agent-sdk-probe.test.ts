@@ -108,7 +108,7 @@ test('a CLI that never answers is closed at the deadline and reported in words',
   await assert.rejects(
     probeAgentSdkModels({ ...CONTEXT, timeoutMs: 20 }, deps),
     (error: unknown) =>
-      error instanceof CliModelProbeError && error.message === 'Claude Code did not list its models within 0 s.',
+      error instanceof CliModelProbeError && error.message === 'Claude Code took longer than 0 s to list its models.',
   )
   assert.equal(session.closed, 1)
   assert.equal((session.options as { abortController: AbortController }).abortController.signal.aborted, true)
@@ -122,7 +122,7 @@ test('an SDK failure, a WSL runtime and an unresolved path are sentences', async
     probeAgentSdkModels(CONTEXT, deps),
     (error: unknown) =>
       error instanceof CliModelProbeError &&
-      error.message === 'Claude Code did not list its models: Claude Code process exited with code 1',
+      error.message === "Claude Code didn't list its models: Claude Code process exited with code 1",
   )
   assert.equal(session.closed, 1)
   await assert.rejects(probeAgentSdkModels({ ...CONTEXT, hostId: 'wsl:Ubuntu' }, deps), CliModelProbeError)
@@ -151,5 +151,5 @@ test('a probe drops the terminal override and turns the IDE lookup off', () => {
 
 test('a build that answers without a list fails in words, not with a type error', async () => {
   const { deps } = fakeSdk(async () => undefined as unknown as ModelInfo[])
-  await assert.rejects(probeAgentSdkModels(CONTEXT, deps), /answered without a model list/)
+  await assert.rejects(probeAgentSdkModels(CONTEXT, deps), /answered, but didn't list any models\./)
 })

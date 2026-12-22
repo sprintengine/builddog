@@ -69,7 +69,7 @@ test("a chat whose agent reads no pictures still takes a file, where the desktop
 test("photos and files share one limit, and the reason says attachments", () => {
   const full = composerOptions({ startAs: phone, attach: { held: 4, max: 4, busy: false, files: true } });
   assert.equal(full.length, 3);
-  for (const row of full) assert.equal(row.disabledReason, "4 attachments is the most one message takes.");
+  for (const row of full) assert.equal(row.disabledReason, "You can add up to 4 attachments to one message.");
   const busy = composerOptions({ startAs: phone, attach: { held: 1, max: 4, busy: true, files: true } });
   for (const row of busy) assert.equal(row.disabledReason, "Adding the last attachment…");
 });
@@ -82,7 +82,7 @@ test("where the chat's agent reads no pictures there is nothing behind the +, an
 test("a full tray, or a picture still being added, keeps the rows and says why they are off", () => {
   const full = composerOptions({ startAs: phone, attach: { held: 4, max: 4, busy: false } });
   assert.equal(full.length, 2);
-  for (const row of full) assert.equal(row.disabledReason, "4 pictures is the most one message takes.");
+  for (const row of full) assert.equal(row.disabledReason, "You can add up to 4 pictures to one message.");
   const busy = composerOptions({ startAs: phone, attach: { held: 1, max: 4, busy: true } });
   for (const row of busy) assert.equal(row.disabledReason, "Adding the last picture…");
 });
@@ -188,14 +188,14 @@ test("New's + ends with the Schedule switch, which takes words alone", () => {
   assert.deepEqual(rows.at(-1), { kind: "schedule", label: "Schedule", on: false, disabledReason: null });
   assert.equal(composerOptionsLabel(rows), "Attach or schedule");
   const holding = composerOptions({ startAs: phone, attach: { held: 1, max: 4, busy: false }, schedule: { on: false, busy: false } });
-  assert.equal(holding.at(-1).disabledReason, "Each run starts from words alone: remove the attachments to schedule it.");
+  assert.equal(holding.at(-1).disabledReason, "Scheduled runs can only use text. Remove the attachments to schedule this.");
   const adding = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: true }, schedule: { on: false, busy: true } });
   assert.equal(adding.at(-1).disabledReason, "Wait for the last attachment.");
   // On, it can always be turned off, and nothing can be attached meanwhile.
   const on = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false, files: true }, schedule: { on: true, busy: false } });
   assert.deepEqual(on.at(-1), { kind: "schedule", label: "Schedule", on: true, disabledReason: null });
   for (const row of on.filter((entry) => entry.kind === "attach")) {
-    assert.equal(row.disabledReason, "A scheduled run starts from words alone.");
+    assert.equal(row.disabledReason, "Scheduled runs can only use text.");
   }
   const alone = composerOptions({ startAs: phone, attach: null, schedule: { on: false, busy: false } });
   assert.equal(alone.length > 0, true);
@@ -247,14 +247,14 @@ test("New's fresh container is one row, which leaves nothing to attach and no sc
   assert.equal(composerOptionsLabel(off), "Options");
 
   const on = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: { on: false, busy: false }, container: container(true) });
-  assert.equal(on.find((row) => row.kind === "attach").disabledReason, "A fresh container has only its clone of the project.");
-  assert.equal(on.find((row) => row.kind === "schedule").disabledReason, "A scheduled run cannot start in a fresh container.");
+  assert.equal(on.find((row) => row.kind === "attach").disabledReason, "A fresh container only has its own copy of the project.");
+  assert.equal(on.find((row) => row.kind === "schedule").disabledReason, "Scheduled runs can’t start in a fresh container.");
   assert.equal(on.at(-1).disabledReason, null, "a picked container can always be put down");
 
   const holding = composerOptions({ startAs: phone, attach: { held: 1, max: 4, busy: false }, container: container(false) });
   assert.equal(holding.at(-1).disabledReason, "Remove the attachments to start in a fresh container.");
   const scheduled = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: { on: true, busy: false }, container: container(false) });
-  assert.equal(scheduled.at(-1).disabledReason, "A scheduled run cannot start in a fresh container.");
+  assert.equal(scheduled.at(-1).disabledReason, "Scheduled runs can’t start in a fresh container.");
   // A desktop that offers no containers has no row.
   assert.equal(composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, container: null }).some((row) => row.kind === "container"), false);
 });

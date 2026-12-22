@@ -40,14 +40,14 @@ test('each thing a watch waits on has its own words', () => {
 test('a watch its machine cannot read says what it waits for', () => {
   assert.equal(
     pullRequestWatchSentence(view({ waitingOn: 'checks', waiting: 'gh is not signed in on build-box' })),
-    'The watch is waiting: gh is not signed in on build-box. It reads the pull request again once it can.',
+    'BuildDog can’t check this right now: gh is not signed in on build-box. It’ll check again when it can.',
   )
 })
 
 test('a word a newer Studio sends reads as plain watching, and only failures are trouble', () => {
   const unknown = view({ waitingOn: 'merge-queue' as PullRequestWatchView['waitingOn'] })
   assert.equal(pullRequestWatchWords(unknown), 'Watching')
-  assert.match(pullRequestWatchSentence(unknown), /^BuildDog is watching it\./)
+  assert.match(pullRequestWatchSentence(unknown), /BuildDog is watching this\./)
   assert.equal(pullRequestWatchIsTrouble(view({ waitingOn: 'checks-failed' })), true)
   assert.equal(pullRequestWatchIsTrouble(view({ waitingOn: 'conflicts' })), true)
   assert.equal(pullRequestWatchIsTrouble(view({ waitingOn: 'behind' })), false)

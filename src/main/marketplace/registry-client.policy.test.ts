@@ -39,7 +39,10 @@ test('a marketplace that the policy switched off is never fetched', async () => 
   const result = await client.read({ forceRefresh: true })
   assert.equal(fetched, 0)
   assert.equal(result.ok, false)
-  assert.match(!result.ok ? (result.message ?? '') : '', /switched the marketplace off/u)
+  assert.match(
+    !result.ok ? (result.message ?? '') : '',
+    /Your organization has turned off the marketplace on this computer\./u,
+  )
 })
 
 test('under a policy the registry is read from its mirror, and not from the environment', () => {

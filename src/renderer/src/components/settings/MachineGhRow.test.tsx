@@ -35,7 +35,7 @@ test('a missing gh says why it is needed and where to install it, on a Mac SSH m
     />,
   )
   expect(text).toContain('GitHub CLI')
-  expect(text).toContain('Not installed — no gh on mac-mini.')
+  expect(text).toContain('Not installed. There’s no gh on mac-mini.')
   expect(text).toContain('brew install gh')
   expect(text).toContain(GH_NEEDED_FOR)
 })
@@ -140,6 +140,6 @@ test('the WSL section asks the machine, and asks again on a re-check', async () 
 test('a machine that does not answer is not called missing', async () => {
   ;(window as { api?: unknown }).api = { probeHostGh: async () => null }
   await act(async () => root.render(<WslGhSection hostId="wsl:Ubuntu" label="WSL: Ubuntu" recheck={0} />))
-  expect(host.textContent).toContain('WSL: Ubuntu did not say whether gh is installed.')
+  expect(host.textContent).toContain('WSL: Ubuntu couldn’t tell BuildDog whether gh is installed.')
   expect(host.textContent).not.toContain('Not installed')
 })

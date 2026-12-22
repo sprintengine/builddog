@@ -93,7 +93,10 @@ test('at most the cap of on-demand workers run; one more waits, and starts when 
   await pid('one')
   const second = ping('two')
   await until(() => harness!.workers.status('local.two')?.state === 'waiting', 5_000, 'the second to wait')
-  assert.match(harness.workers.status('local.two')?.message ?? '', /1 extension workers are running/)
+  assert.match(
+    harness.workers.status('local.two')?.message ?? '',
+    /1 extensions are running, the most BuildDog runs at once/,
+  )
   await harness.workers.reapIdle(Date.now() + 1)
   const answered = await second
   assert.ok(answered.ok && answered.answer.ok, 'it started once the first was reaped')
@@ -223,7 +226,7 @@ test('switching it off stops it at once, with no restart, and a call in flight e
   inFlight.catch(() => undefined)
   await new Promise((resolve) => setTimeout(resolve, 100))
   await harness.load.applyEnablement({ 'local.switch': false }, { liveModuleIds: ['local.switch'] })
-  await assert.rejects(inFlight, /was switched off, so its worker stopped/)
+  await assert.rejects(inFlight, /" was switched off, so it stopped\./)
   await until(() => !alive(running), 5_000, 'its process to exit')
   assert.equal(harness.workers.serves('local.switch'), false)
   const refused = await ping('switch')
@@ -241,7 +244,10 @@ test('uninstalling it, or a changed approval, stops it without a restart', async
   assert.equal(harness.workers.status('local.gone')?.state, 'stopped')
   assert.match(harness.workers.status('local.gone')?.message ?? '', /no longer approved/)
   assert.equal(harness.workers.status('local.changed')?.state, 'stopped')
-  assert.match(harness.workers.status('local.changed')?.message ?? '', /changed since its worker started/)
+  assert.match(
+    harness.workers.status('local.changed')?.message ?? '',
+    /" changed after it started, so it stopped\. BuildDog will load the new/,
+  )
   await new Promise((resolve) => setTimeout(resolve, 700))
   assert.equal(harness.workers.status('local.changed')?.state, 'stopped', 'and it is not restarted')
 })
@@ -337,7 +343,10 @@ test('a background worker whose folder was removed or changed stops, stays stopp
   harness.workers.reconcile()
   await until(() => pids.every((pid) => !alive(pid)), 5_000, 'both processes to exit')
   assert.match(harness.workers.status('local.removed')?.message ?? '', /no longer installed/)
-  assert.match(harness.workers.status('local.changed')?.message ?? '', /waits for your approval/)
+  assert.match(
+    harness.workers.status('local.changed')?.message ?? '',
+    /changed, so it stopped\. It needs your approval to run again/,
+  )
   assert.deepEqual(listed(), [], 'their tools leave the gateway')
   assert.ok(harness.toolsChanged() > changesBefore, 'MCP clients are told')
   await new Promise((resolve) => setTimeout(resolve, 700))
@@ -354,7 +363,7 @@ test('the bell row for a worker that keeps crashing names no place on this disk;
   assert.equal(harness.bell.length, 1)
   const body = harness.bell[0]!.input.body ?? ''
   assert.doesNotMatch(body, /\/Users\//)
-  assert.match(body, /crashed once\. Its log/)
+  assert.match(body, /crashed once\. To see why, open its log/)
   await flushWorkerLogs()
   assert.match(
     readFileSync(join(harness.logDir, 'local.leaky.log'), 'utf8'),

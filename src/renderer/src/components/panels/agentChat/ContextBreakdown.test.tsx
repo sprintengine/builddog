@@ -124,7 +124,7 @@ test('an agent with no breakdown opens on the total alone, said as such', async 
   expect(panel.textContent).toContain('31% · 61k of 200k')
   expect(panel.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('31')
   expect(panel.querySelector('[data-context-breakdown-note]')?.textContent).toBe(
-    'Codex reports how full the context window is, not what is in it.',
+    'Codex reports how full the context window is, but not what is in it.',
   )
 })
 

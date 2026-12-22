@@ -83,7 +83,7 @@ test('an install is refused before it starts, in words that name the organisatio
   )
   assert.match(
     policyInstallRefusal({ origin: 'folder' }, policy({ catalogueOnly: true })) ?? '',
-    /only from the BuildDog catalogue/u,
+    /only allows extensions from the BuildDog catalogue on this machine\./u,
   )
   assert.match(
     policyInstallRefusal({ origin: 'development' }, policy({ allowDevelopment: false })) ?? '',
@@ -101,7 +101,7 @@ test('an install is refused before it starts, in words that name the organisatio
   assert.equal(policyInstallRefusal({ origin: 'folder' }, policy({ allow: ['acme/*'] })), null)
   assert.match(
     policyInstallRefusal({ origin: 'folder' }, policy({ allow: ['acme/*'], catalogueOnly: true })) ?? '',
-    /only from the BuildDog catalogue/u,
+    /only allows extensions from the BuildDog catalogue on this machine\./u,
   )
 })
 

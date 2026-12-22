@@ -44,7 +44,7 @@ test("a dashed prompt rides inside Antigravity's `--prompt-interactive=` token, 
 test('a dashed prompt with no `--` in front of it is refused by the render', () => {
   assert.throws(
     () => renderAgentLaunchArgv({ cli: 'opencode', sessionId: 'sid_dash', initialPrompt: `  ${DASHED}` }),
-    /begins with a dash/u,
+    /This wasn’t sent because it starts with a dash, which the agent would/u,
   )
   assert.throws(
     () =>
@@ -52,7 +52,7 @@ test('a dashed prompt with no `--` in front of it is refused by the render', () 
         { cli: 'opencode', sessionId: 'sid_dash', initialPrompt: DASHED },
         { budget: LAUNCH_ARG_BUDGETS.darwin },
       ),
-    /begins with a dash/u,
+    /This wasn’t sent because it starts with a dash, which the agent would/u,
   )
   // An ordinary message, and one with a dash later on, render as they always did.
   const plain = renderAgentLaunchArgv({ cli: 'opencode', sessionId: 'sid_dash', initialPrompt: 'fix it - now' })

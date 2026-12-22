@@ -266,12 +266,12 @@ test('machines Studio cannot run on are named, with what was found', () => {
   assert.equal(assess({ machine: 'aarch64' }), 'ok linux-arm64')
   assert.equal(assess({ os: 'Darwin', machine: 'arm64', libc: 'darwin-15.1' }), 'ok darwin-arm64')
   assert.match(assess({ libc: 'musl' }), /musl \(as Alpine does\)/u)
-  assert.match(assess({ libc: 'glibc-2.17' }), /glibc 2\.17, and BuildDog's runtime needs 2\.28/u)
+  assert.match(assess({ libc: 'glibc-2.17' }), /glibc 2\.17, and BuildDog needs 2\.28 or later/u)
   assert.match(assess({ os: 'MINGW64_NT-10.0' }), /runs Windows.*use WSL/u)
   assert.match(assess({ machine: 'riscv64' }), /riscv64 machine/u)
   assert.match(assess({ exec: '0' }), /mounted noexec\). Choose an install directory/u)
   assert.match(assess({ exec: '0' }, '/opt/dev'), /from \/opt\/dev on build-box/u)
-  assert.match(assess({ writable: '0' }), /is not writable by you/u)
+  assert.match(assess({ writable: '0' }), /you can't write to \/home\/dev\/\.local\/share\/builddog/u)
   const kup = assessProbe(probeOfFields({ kill_user_processes: 'yes', user: 'dev' }), {
     label: 'build-box',
     nodeDigests: [],

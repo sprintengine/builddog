@@ -183,7 +183,7 @@ test('Docker on Windows set to Windows containers is not ready, and says that it
     }),
   )
   expect(status.state).toBe('unusable')
-  expect(status.words).toMatch(/needs Linux containers/u)
+  expect(status.words).toMatch(/Docker on this PC is set to Windows containers, but BuildDog needs/u)
 })
 
 test("Docker Desktop's stand-in is no answer, and the first distribution whose Docker answers is the one used", async () => {
@@ -224,7 +224,7 @@ test('with nothing that answers, the place says whether Docker is there at all',
   expect(inDistro.state).toBe('not-running')
 
   const none = await ask(probe({ distros: ['Ubuntu'], runner: shRunner({ Ubuntu: distro('ubuntu-bare', null) }) }))
-  expect(none).toMatchObject({ state: 'missing', words: 'Docker was not found on this PC.' })
+  expect(none).toMatchObject({ state: 'missing', words: "Couldn't find Docker on this PC." })
   // Windows's own system, so that the row links to Docker's installers, and never a distribution's.
   expect(none.os).toBe('Windows_NT')
 

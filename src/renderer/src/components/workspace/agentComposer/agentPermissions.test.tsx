@@ -61,7 +61,7 @@ test('a CLI the catalog has not listed gets the four presets in the app’s word
     ['Manual', 'Auto', 'Bypass permissions', 'No flag'],
   )
   const options = agentPermissionOptions([])
-  assert.match(options.find((option) => option.value === 'none')!.title, /configured permissions/)
+  assert.match(options.find((option) => option.value === 'none')!.title, /Uses the CLI’s own permission settings/)
 })
 
 test('each mode carries a one-line summary and a tooltip of its own', () => {

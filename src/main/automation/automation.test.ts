@@ -2308,7 +2308,7 @@ test('automation', async () => {
 
   async function testScheduleToolsPassServiceFailuresThrough(): Promise<void> {
     const { service } = fakeScheduledAgents({
-      create: () => ({ ok: false, message: 'Hour 25 doesn’t exist — use 0–23.' }),
+      create: () => ({ ok: false, message: 'Hour 25 doesn’t exist. Use 0–23.' }),
       runNow: () => ({ ok: true, run: { at: 0, ok: false, message: 'not a git repository' } }),
     })
     const tools = createAutomationTools(
@@ -3234,7 +3234,7 @@ test('automation', async () => {
       )
       assert.match(
         (answered.structuredContent as { error: { message: string } }).error.message,
-        /has not resolved its extensions yet/u,
+        /BuildDog is still loading its extensions\. Try again in a moment\./u,
         'the sentence is true on a server with no window too',
       )
     }

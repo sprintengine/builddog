@@ -191,7 +191,7 @@ test("only a path in this project's own container, named without climbing out of
   for (const candidate of refusals) {
     const refused = await restoreGitWorktree({ repoRoot: repo, path: candidate, branchName: 'agent/confined' })
     assert.equal(refused.ok, false, candidate)
-    assert.match(refused.ok ? '' : refused.message, /not one of the app's worktrees/)
+    assert.match(refused.ok ? '' : refused.message, /BuildDog didn't make a worktree at/)
     assert.equal('definitive' in refused && refused.definitive, true)
   }
   assert.equal(await exists(join(repo, 'escaped')), false)

@@ -68,7 +68,7 @@ test('source-updates', async () => {
       resolveHead: async (candidate) => {
         asked.push(candidate.repo)
         const head = heads.get(candidate.repo)
-        if (!head) throw new Error('GitHub replied with HTTP 404.')
+        if (!head) throw new Error('GitHub answered with an error (HTTP 404).')
         return head
       },
       now: () => new Date(clock),
@@ -142,7 +142,7 @@ test('source-updates', async () => {
     const skipMessage = threeHoursLater.skipped.find((entry) => entry.sourceId === 'github:pbakaus/impeccable')?.message
     assert.equal(
       skipMessage,
-      'Checked 3 hours ago; without a GitHub token the studio checks each source once a day.',
+      'Checked 3 hours ago. Without a GitHub token, BuildDog checks each source once a day.',
       'a manual Check now counts against the same window, and says so rather than looking broken',
     )
 
@@ -162,7 +162,7 @@ test('source-updates', async () => {
     assert.deepEqual(asked, ['broken/repo'], 'half an hour is still inside the hourly window')
     assert.equal(
       halfAnHourIn.skipped.find((entry) => entry.sourceId === 'github:pbakaus/impeccable')?.message,
-      'Checked 30 minutes ago; the studio checks each source once an hour.',
+      'Checked 30 minutes ago. BuildDog checks each source once an hour.',
       'with a token the reason no longer names one',
     )
 
@@ -248,7 +248,7 @@ test('source-updates', async () => {
     const message = inWindow.skipped.find(
       (entry) => entry.sourceId === 'github:anthropics/claude-plugins-official',
     )?.message
-    assert.equal(message, 'Checked 30 minutes ago; the studio checks each source once an hour over git.')
+    assert.equal(message, 'Checked 30 minutes ago. BuildDog checks each source once an hour.')
     assert.doesNotMatch(message ?? '', /token/, 'the token is not what decides this cadence')
 
     // Past the hour it is asked again, with no token anywhere in sight.
@@ -266,7 +266,7 @@ test('source-updates', async () => {
     assert.equal(sourceUpdateIntervalMs(false, 'api'), SOURCE_UPDATE_INTERVAL_ANONYMOUS_MS)
     assert.equal(
       sourceUpdateSkipMessage(2 * HOUR, false, 'api'),
-      'Checked 2 hours ago; without a GitHub token the studio checks each source once a day.',
+      'Checked 2 hours ago. Without a GitHub token, BuildDog checks each source once a day.',
       'the API fallback keeps every word it had',
     )
     assert.equal(sourceUpdateCadenceLine(false, 'git'), null, 'over git the token decides nothing, so nothing is said')

@@ -446,7 +446,7 @@ test('RemotePopover', async () => {
       // The card: the proven node and the declared name, each labelled.
       assert.match(markup, /sam-macbook-air/)
       assert.match(markup, /asks to pair/)
-      assert.match(markup, /Tailnet node/)
+      assert.match(markup, /Tailscale device/)
       assert.match(markup, /Calls itself/)
       assert.match(markup, /macbook-air/)
       // Phase 2: the code is TYPED here, not displayed — the digits live on the asker's screen.
@@ -529,8 +529,8 @@ test('RemotePopover', async () => {
     const decline = buttonNamed(mounted, /^Decline/)
     assert.ok(allow?.disabled, 'Allow is dead')
     assert.ok(decline?.disabled, 'Decline is dead')
-    assert.match(mounted.innerHTML, /Lapsed/)
-    assert.match(mounted.innerHTML, /lapsed before it was answered/)
+    assert.match(mounted.innerHTML, /Expired/)
+    assert.match(mounted.innerHTML, /This request ran out of time/)
     assert.match(
       mounted.innerHTML,
       /Address \(unverified\)/,
@@ -602,7 +602,7 @@ test('RemotePopover', async () => {
     await flush()
     const toast = useToastStore.getState().toasts[0]
     assert.equal(toast?.tone, 'error')
-    assert.match(toast?.title ?? '', /Could not revoke BuildDog Android/)
+    assert.match(toast?.title ?? '', /Couldn’t revoke BuildDog Android/)
     assert.equal(toast?.description, 'IPC went away')
     bridge.revokeFail = null
     unmount()
@@ -678,7 +678,11 @@ test('RemotePopover', async () => {
     assert.deepEqual(bridge.forgetCalls, ['conn-1'])
     const toast = useToastStore.getState().toasts[0]
     assert.match(toast?.title ?? '', /Sam’s MacBook Air disconnected/)
-    assert.match(toast?.description ?? '', /Revoke “mini”/, 'the grant over there is theirs to end')
+    assert.match(
+      toast?.description ?? '',
+      /revoke “mini” in Settings → Remote access on that machine/,
+      'the grant over there is theirs to end',
+    )
     unmount()
   })
 
@@ -752,7 +756,7 @@ test('RemotePopover', async () => {
       assert.match(markup, /Waiting for sam-macbook-air/)
       assert.match(markup, /481 972/, 'the code, grouped the way it is read aloud')
       assert.match(markup, /Type this code on sam-macbook-air to allow it/)
-      assert.match(markup, /also lets sam-macbook-air drive this device/, 'the reverse offer is said')
+      assert.match(markup, /If they allow it, sam-macbook-air can control this device too/, 'the reverse offer is said')
       click(buttonNamed(mounted, /Stop waiting/))
       await flush()
       assert.deepEqual(bridge.cancelCalls, ['tpr_9'])
@@ -817,7 +821,7 @@ test('RemotePopover', async () => {
         'how long it has been silent — not a second clause about when it last was not',
       )
       assert.doesNotMatch(markup, /last reached/)
-      assert.match(markup, /Revoked this device/)
+      assert.match(markup, /Access removed/)
       assert.match(markup, /aria-label="Pairing revoked"/)
       click(buttonLabelled(mounted, /^Check connection to Studio$/))
       await flush()

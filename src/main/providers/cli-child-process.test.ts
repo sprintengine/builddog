@@ -82,7 +82,7 @@ test('an npm launcher runs what it names directly, never through a shell, in a U
   // workspace folder could answer: with none on PATH the shim is refused.
   present.delete(nodeOnPath)
   present.add(`${cwd}\\node.exe`)
-  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow('cannot start one in')
+  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow("Windows can't start one in")
   present.add(nodeOnPath)
   present.add(`${npm}\\node.exe`)
   expect(cliSpawnTarget(shim, ['app-server'], deps).file).toBe(`${npm}\\node.exe`)
@@ -120,16 +120,16 @@ test('an npm launcher runs what it names directly, never through a shell, in a U
   // a hand-written batch file, a shim whose script is gone, one that runs
   // another program, or one that sets variables its program needs.
   files['C:\\tools\\agent.bat'] = '@echo off\r\nnode "%~dp0agent.js" %*\r\n'
-  expect(() => cliSpawnTarget('C:\\tools\\agent.bat', ['acp'], deps)).toThrow('cannot start one in')
+  expect(() => cliSpawnTarget('C:\\tools\\agent.bat', ['acp'], deps)).toThrow("Windows can't start one in")
   present.delete(script)
   files[shim] = NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*')
-  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow('cannot start one in')
+  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow("Windows can't start one in")
   present.add(script)
   files[shim] = NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*', 'sh')
-  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow('cannot start one in')
+  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow("Windows can't start one in")
   files[shim] =
     `@SET "NODE_PATH=%~dp0\\lib"\r\n${NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*')}`
-  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow('cannot start one in')
+  expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow("Windows can't start one in")
 
   // On a drive the command processor can run what is refused above, and an
   // executable is spawned directly wherever it runs.

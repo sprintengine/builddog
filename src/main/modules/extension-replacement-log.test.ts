@@ -61,7 +61,7 @@ test('the loser of two that replace one action hears so in its log, once', () =>
         'acme.later',
         'log',
         'studio',
-        '"notes.back" does not run in place of BuildDog\'s "workspace.history.back": zeta.first, installed first, replaces it. Yours runs only while that one does not.',
+        '"notes.back" doesn\'t replace BuildDog\'s "workspace.history.back", because zeta.first was installed first and already does. Yours runs only while that one doesn\'t.',
       ],
     ],
   )
@@ -99,9 +99,9 @@ test('a replacing call that refuses, throws or runs past 2 s is said in the exte
   assert.deepEqual(
     events.since(0).map((event) => event.message),
     [
-      'BuildDog ran its own "workspace.history.back": "notes.back" did not run: No history.',
-      'BuildDog ran its own "workspace.history.back": "notes.back" failed: worker gone.',
-      'BuildDog ran its own "workspace.history.back": "notes.back" had not answered within 2 s.',
+      'BuildDog ran its own "workspace.history.back", because "notes.back" didn\'t run: No history.',
+      'BuildDog ran its own "workspace.history.back", because "notes.back" failed: worker gone.',
+      'BuildDog ran its own "workspace.history.back", because "notes.back" took longer than 2 s to answer.',
     ],
   )
 })

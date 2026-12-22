@@ -229,7 +229,7 @@ test('background-presence', async () => {
     h.failTray()
     assert.equal(h.presence.onWindowAllClosed(), 'stay')
     assert.equal(h.presence.isTrayVisible(), false)
-    assert.ok(h.diagnostics.includes('Background tray unavailable'))
+    assert.ok(h.diagnostics.includes('Couldn’t show the tray icon'))
   }
 
   // a status read that throws must not take the process down with it
@@ -243,7 +243,7 @@ test('background-presence', async () => {
     h.intervals[0]?.()
     assert.deepEqual(labels(tray), lastGood, 'the menu holds its last good content')
     assert.equal(
-      h.diagnostics.filter((title) => title === 'Background tray status unavailable').length,
+      h.diagnostics.filter((title) => title === 'Couldn’t update the tray icon').length,
       1,
       'reported once, not once per tick',
     )

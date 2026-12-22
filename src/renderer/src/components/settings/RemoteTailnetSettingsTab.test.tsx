@@ -219,7 +219,7 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.equal(host.querySelectorAll('[data-machine]').length, 3, 'this machine, the paired desktop, the phone')
     assert.match(markup, /This device/, 'the self row carries the chip')
     assert.match(markup, /Windows/)
-    assert.match(markup, /2 scopes/, 'the scope count is the row’s one link')
+    assert.match(markup, /2 permissions/, 'the scope count is the row’s one link')
     assert.match(markup, /Live/)
     // Never the word "offline": an asleep machine is not in an error state.
     assert.doesNotMatch(markup, /Offline/)
@@ -231,7 +231,7 @@ test('RemoteTailnetSettingsTab', async () => {
 
   run('the scopes popover names what is missing, and Grant widens the device', async () => {
     const { host, unmount } = await mount()
-    const trigger = buttonNamed(host, /^2 scopes$/)
+    const trigger = buttonNamed(host, /^2 permissions$/)
     assert.ok(trigger, 'the count is a button')
     await act(async () => {
       trigger?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
@@ -240,9 +240,9 @@ test('RemoteTailnetSettingsTab', async () => {
     const surface = dom.window.document.body.querySelector('[role="dialog"]')
     assert.ok(surface, 'the popover opened')
     const text = surface?.textContent ?? ''
-    assert.match(text, /Granted scopes/)
+    assert.match(text, /What it can do here/)
     assert.match(text, /workspace:operate/)
-    assert.match(text, /Not granted/)
+    assert.match(text, /Not allowed/)
     assert.match(text, /conversation:read/)
     assert.match(text, /conversation:operate/)
     // What the missing conversation scopes cost, in a sentence.
@@ -285,7 +285,7 @@ test('RemoteTailnetSettingsTab', async () => {
 
     // Not granted: the line carries its own Grant, which adds it alone.
     let { host, unmount } = await mount()
-    let surface = await openScopes(host, /^2 scopes$/)
+    let surface = await openScopes(host, /^2 permissions$/)
     await click(surface?.querySelector('button[aria-label="Grant machine:operate"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1), {
       deviceId: 'tnd_1',
@@ -297,7 +297,7 @@ test('RemoteTailnetSettingsTab', async () => {
     // one-click Grant fills in the families without dropping it.
     DEVICE.scopes = [...held, 'machine:operate']
     ;({ host, unmount } = await mount())
-    surface = await openScopes(host, /^3 scopes$/)
+    surface = await openScopes(host, /^3 permissions$/)
     assert.equal(surface?.querySelector('button[aria-label="Grant machine:operate"]'), null)
     await click(surface?.querySelector('button[aria-label="Take back machine:operate"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, held)

@@ -49,14 +49,14 @@ test('mentions refuse escapes, symlinks, binary data and per-file overflow', asy
     await symlink('/tmp', join(workspaceRoot, 'outside'))
     await expect(
       resolveConversationMentions({ ...base, mentions: [{ path: '../outside', kind: 'file' }] }),
-    ).rejects.toThrow('outside')
+    ).rejects.toThrow('inside the project folder')
     await expect(
       resolveConversationMentions({ ...base, mentions: [{ path: 'outside', kind: 'folder' }] }),
-    ).rejects.toThrow('symbolic')
+    ).rejects.toThrow('reached through a link')
     await writeFile(join(workspaceRoot, 'binary'), Buffer.from([0, 1, 2]))
     await expect(
       resolveConversationMentions({ ...base, mentions: [{ path: 'binary', kind: 'file' }] }),
-    ).rejects.toThrow('binary')
+    ).rejects.toThrow("binary isn't a text file")
     await writeFile(join(workspaceRoot, 'large'), 'x'.repeat(64 * 1024 + 1))
     await expect(resolveConversationMentions({ ...base, mentions: [{ path: 'large', kind: 'file' }] })).rejects.toThrow(
       '64 KB',

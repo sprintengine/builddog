@@ -27,7 +27,7 @@ test('installed skill reader lists supporting files and only reads listed paths'
     expect(target.skill.files.map((file) => file.path)).toEqual(['SKILL.md', 'references/rules.md'])
     expect(await target.readFile!('references/rules.md')).toBe('# Review instructions')
     expect(readfile).toHaveBeenCalledWith('/Users/dev/project/.codex/skills/review/references/rules.md')
-    await expect(target.readFile!('../outside')).rejects.toThrow('not part of this skill')
+    await expect(target.readFile!('../outside')).rejects.toThrow('That file isn’t part of this skill.')
   } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous)
     else Reflect.deleteProperty(globalThis, 'window')

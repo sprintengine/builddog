@@ -76,7 +76,7 @@ test('a new chat refused by agent.launch.before does not start, and says which e
     const started = await start()
     assert.equal(started.ok, false)
     assert.ok(!started.ok)
-    assert.equal(started.message, 'The extension "Guard" (acme.guard) refused this: not here')
+    assert.equal(started.message, 'The extension "Guard" (acme.guard) blocked this: not here')
     assert.equal(heard.length, 1)
     assert.equal(heard[0]?.invoker, 'the chat’s starter')
     assert.deepEqual(heard[0]?.event, {
@@ -178,7 +178,7 @@ test('a message nobody typed meets agent.prompt.before; what a person types neve
     assert.deepEqual(refused, {
       ok: false,
       code: 'refused_by_extension',
-      message: 'The extension "Guard" (acme.guard) refused this: not here',
+      message: 'The extension "Guard" (acme.guard) blocked this: not here',
     })
     assert.equal(turns.length, before)
   } finally {

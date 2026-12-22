@@ -208,7 +208,10 @@ test('skills', async () => {
     assert.match(skillNameWarning('PDF-Processing', 'PDF-Processing'), /lowercase letters/)
     assert.match(skillNameWarning('-pdf', '-pdf'), /hyphen/)
     assert.match(skillNameWarning('pdf-', 'pdf-'), /hyphen/)
-    assert.match(skillNameWarning('pdf--processing', 'pdf--processing'), /doubled hyphen/)
+    assert.match(
+      skillNameWarning('pdf--processing', 'pdf--processing'),
+      /” has two hyphens in a row, which isn’t allowed for skills\./,
+    )
     assert.match(skillNameWarning('a'.repeat(65), 'a'.repeat(65)), /65 characters/)
     assert.equal(skillNameWarning('a'.repeat(64), 'a'.repeat(64)), '')
 
@@ -219,7 +222,7 @@ test('skills', async () => {
     assert.match(skillNameWarning('pdf processing', 'pdf processing'), /lowercase letters/)
 
     // The case anthropics/skills ships: `template/` declares `template-skill`.
-    assert.match(skillNameWarning('template-skill', 'template'), /directory name “template”/)
+    assert.match(skillNameWarning('template-skill', 'template'), /folder name, “template”/)
   }
 
   function identifiers(): void {

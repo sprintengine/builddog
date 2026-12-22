@@ -200,9 +200,9 @@ test('a browser tab in a window of its own says when the hand-off failed, rather
   const api = (dom.window as unknown as { api: Record<string, unknown> }).api
   const sent: string[] = []
   for (const [answer, says] of [
-    [{ accepted: false, refused: true }, 'The chat could not take the quote, so you can paste it in.'],
-    [null, 'The chat could not take the quote, so you can paste it in.'],
-    [{ accepted: false }, 'There is no chat here to quote it into.'],
+    [{ accepted: false, refused: true }, 'Couldn’t add the quote to the chat. You can paste it in instead.'],
+    [null, 'Couldn’t add the quote to the chat. You can paste it in instead.'],
+    [{ accepted: false }, 'There’s no chat here to add the quote to.'],
   ] as const) {
     api.sendDiffToChat = async (input: { text: string }) => {
       sent.push(input.text)

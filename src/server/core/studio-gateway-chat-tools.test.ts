@@ -178,7 +178,7 @@ function sshMachine() {
         }
       return route === SSH_ROUTE
         ? { ok: true, client, name: 'build-box' }
-        : { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
+        : { ok: false, code: 'unavailable', message: 'This computer can’t reach that machine.' }
     },
     onConnected: () => () => undefined,
   }
@@ -237,12 +237,12 @@ function pairedDesktop() {
   const clients: EnvironmentClients = {
     clientFor: async (route, capability) => {
       if (route !== PAIRED_ROUTE)
-        return { ok: false, code: 'unknown_route', message: 'That machine is not paired here.' }
+        return { ok: false, code: 'unknown_route', message: 'That machine isn’t paired with this one.' }
       if (capability && !(client.supports as (capability: string) => boolean)(capability))
         return {
           ok: false,
           code: 'outdated',
-          message: 'BuildDog on mac-mini is older than this app and cannot do that yet. Update it there.',
+          message: "BuildDog on mac-mini is older than this app and can't do that yet. Update it there.",
         }
       return { ok: true, client, name: 'mac-mini' }
     },
@@ -315,7 +315,7 @@ test("a tool given a link to an SSH machine's chat drives it there, and a paired
     desktop.grant.operate = false
     const narrowed = await call('conversation.send', { chat: 'env-paired:ws-p', message: 'Again.' })
     assert.equal(narrowed.isError, true)
-    assert.match(body(narrowed).error.message, /mac-mini has not granted this computer that/u)
+    assert.match(body(narrowed).error.message, /mac-mini doesn't let this computer do that/u)
     assert.match(body(narrowed).error.message, /conversation:operate/u)
     desktop.grant.operate = true
 

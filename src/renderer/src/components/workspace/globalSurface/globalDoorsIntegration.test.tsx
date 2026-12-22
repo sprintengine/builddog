@@ -345,7 +345,7 @@ test('globalDoorsIntegration', async () => {
         name: STUDIO_SKILL_SOURCE_NAME,
         repo: STUDIO_SKILL_SOURCE_REPO,
         monogram: 'SS',
-        blurb: 'The plugin and the skills BuildDog ships.',
+        blurb: 'The plugin and skills that come with BuildDog.',
         commitSha: '',
         scannedAt: '',
       }
@@ -480,10 +480,7 @@ test('globalDoorsIntegration', async () => {
       })
       await settle()
       const degradedText = container.textContent ?? ''
-      assert.ok(
-        degradedText.includes('The marketplace is unavailable.'),
-        'the failure is stated where the rows would be',
-      )
+      assert.ok(degradedText.includes('Can’t load the marketplace.'), 'the failure is stated where the rows would be')
       assert.ok(!/BuildDog\s*0/.test(degradedText), 'a half-down catalogue never renders as a zero count')
       await act(async () => {
         degradedRoot.unmount()

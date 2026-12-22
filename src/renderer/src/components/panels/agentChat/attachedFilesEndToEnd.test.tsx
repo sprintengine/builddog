@@ -219,6 +219,6 @@ test('a provider that is handed the history reads an earlier message’s files i
 test('a send whose files are not absolute paths is refused, not half-sent', async () => {
   const { runtime, provider, sessionId } = await chat('stateful')
   const refused = await runtime.sendTurn({ sessionId, message: 'Look', files: [{ path: 'notes.pdf' }] })
-  expect(refused).toMatchObject({ ok: false, message: 'Attached files must be absolute paths, at most 50.' })
+  expect(refused).toMatchObject({ ok: false, message: 'You can attach at most 50 files, each with its full path.' })
   expect(provider.handed).toHaveLength(0)
 })

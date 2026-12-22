@@ -169,11 +169,11 @@ test('each machine says where its figures came from, and why one is not counted'
   assert.deepEqual(line({ scanning: true }), ['Reading its logs…', 'muted', true])
   assert.deepEqual(line({ status: 'cached' }), ['Offline, figures from t2', 'warn', false])
   assert.deepEqual(line({ status: 'cached' }, true), ['Asking… (figures from t2)', 'muted', true])
-  assert.deepEqual(line({ status: 'offline', fetchedAt: null }), ['Offline, never counted here yet', 'warn', false])
+  assert.deepEqual(line({ status: 'offline', fetchedAt: null }), ['Offline, no figures yet', 'warn', false])
   assert.deepEqual(line({ status: 'offline' }, true), ['Asking…', 'muted', true])
   assert.deepEqual(line({ status: 'unsupported' }), ['Update BuildDog on mac-mini to include its usage', 'warn', false])
-  assert.deepEqual(line({ status: 'unauthorized' }), ['This pairing may not read its usage', 'warn', false])
-  assert.deepEqual(line({ status: 'error' }), ['Its usage could not be read', 'warn', false])
+  assert.deepEqual(line({ status: 'unauthorized' }), ['This device isn’t allowed to see its usage', 'warn', false])
+  assert.deepEqual(line({ status: 'error' }), ['Couldn’t load its usage', 'warn', false])
 })
 
 test('the cost splits by kind, dearest first, and by speed only when more than one was used', () => {

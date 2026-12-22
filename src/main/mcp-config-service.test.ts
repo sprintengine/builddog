@@ -94,7 +94,7 @@ test('mcp-config-service', async () => {
     assert.equal(
       codexFileConflictResult.ok === false &&
         codexFileConflictResult.message.includes('.codex') &&
-        codexFileConflictResult.message.includes('directory') &&
+        codexFileConflictResult.message.includes('should be a folder') &&
         codexFileConflictResult.message.includes('file'),
       true,
       `Codex config parent file conflict should be reported as an actionable sync failure, got: ${JSON.stringify(codexFileConflictResult)}`,

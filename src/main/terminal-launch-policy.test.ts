@@ -18,6 +18,6 @@ test('a terminal agent on a CLI that the managed policy does not allow does not 
   })
   assert.throws(
     () => getShellLaunchConfig(tmpdir(), 'session-1', false, 'codex'),
-    /Acme manages BuildDog on this computer, and does not allow codex/u,
+    /Acme manages BuildDog on this computer and doesn’t allow codex/u,
   )
 })

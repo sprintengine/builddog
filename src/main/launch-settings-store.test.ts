@@ -356,7 +356,7 @@ test('an unwritable store keeps its in-memory values and reports the failure', a
     )
     assert.equal((await store.getSnapshot()).persisted, false, 'nor the boot read')
     assert.equal(harness.diagnostics.length, 1)
-    assert.equal(harness.diagnostics[0]?.title, 'Agent launch settings not persisted')
+    assert.equal(harness.diagnostics[0]?.title, 'Agent launch settings not saved')
   })
 })
 

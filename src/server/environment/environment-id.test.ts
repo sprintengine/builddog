@@ -119,7 +119,7 @@ test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
     chmodSync(path, 0o600)
     assert.throws(
       () => readKeptStudioEnvironmentId(dir, { retryDelaysMs: [1, 1, 1, 1] }),
-      /already went by a temporary id/u,
+      /\)\. Nothing was changed\. Start BuildDog again\./u,
     )
     assert.equal(readStudioEnvironmentId(dir), temporary, 'the run keeps the one id it handed out')
   },

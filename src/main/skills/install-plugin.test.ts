@@ -117,8 +117,8 @@ test('install-plugin', async () => {
     }
     // The same components are unsupported everywhere; only Claude Code is told
     // WHY differently, because it is the one harness that has them.
-    assert.match(byHarness.get('codex')?.message ?? '', /hooks have no equivalent here/)
-    assert.match(byHarness.get('claude')?.message ?? '', /hooks are not installed/)
+    assert.match(byHarness.get('codex')?.message ?? '', /hooks can't be used here/)
+    assert.match(byHarness.get('claude')?.message ?? '', /hooks weren't installed/)
     assert.match(byHarness.get('claude')?.message ?? '', /claude plugin install/)
 
     // The settings file: merged, the other plugin and the permissions kept.
@@ -202,7 +202,7 @@ test('install-plugin', async () => {
     if (!result.ok) return
     assert.equal(existsSync(join(workspace, '.claude', 'skills', 'review', 'SKILL.md')), true)
     assert.equal(result.claudePluginKey, '', 'no key was written, and none is claimed')
-    assert.match(result.warnings.join(' '), /not valid JSON, so it was left alone/)
+    assert.match(result.warnings.join(' '), /isn't valid JSON, so BuildDog didn't change it/)
     // The file a person was mid-edit in is untouched.
     assert.equal(await readFile(join(workspace, CLAUDE_SETTINGS_RELATIVE_PATH), 'utf8'), '{ "permissions": ')
 
@@ -217,7 +217,7 @@ test('install-plugin', async () => {
     assert.equal(removed.ok, true)
     if (!removed.ok) return
     assert.equal(existsSync(join(workspace, '.claude', 'skills', 'review')), false)
-    assert.match(removed.warnings.join(' '), /not valid JSON/)
+    assert.match(removed.warnings.join(' '), /isn't valid JSON/)
   }
 
   /**
@@ -286,7 +286,7 @@ test('install-plugin', async () => {
     })
     assert.equal(result.ok, false)
     if (result.ok) return
-    assert.match(result.message, /hooks are Claude Code-format/)
+    assert.match(result.message, /hooks are made for Claude Code and can't be used here/)
 
     // An unread linked plugin refuses rather than installing an empty guess.
     const unread = await installPlugin({
@@ -324,8 +324,8 @@ test('install-plugin', async () => {
     })
     assert.equal(partial.ok, false)
     if (partial.ok) return
-    assert.match(partial.message, /hooks\/hooks\.json could not be read/)
-    assert.equal(/lists more plugins than one scan reads/.test(partial.message), false)
+    assert.match(partial.message, /hooks\/hooks\.json couldn’t be read/)
+    assert.equal(/has more plugins than BuildDog can read at once/.test(partial.message), false)
   }
 
   function shapes(): void {
@@ -350,7 +350,7 @@ test('install-plugin', async () => {
     assert.equal(stdio.riskLevel, 'local-command')
     assert.equal(stdio.command, 'npx')
     assert.equal(stdio.url, undefined)
-    assert.equal(stdio.description, 'Declared by the p plugin.')
+    assert.equal(stdio.description, 'Added by the p plugin.')
     assert.equal(stdio.source, 'custom', 'with no source reference it is a server nothing re-reads')
   }
 

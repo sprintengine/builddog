@@ -177,5 +177,5 @@ test('an extension that the managed policy blocks drops out, and its reason name
   assert.deepEqual(blocked.order, [])
   const error = blocked.errors.find((entry) => entry.id === 'acme.board')
   assert.equal(error?.code, 'policy_blocked')
-  assert.match(error?.message ?? '', /^Acme does not allow the extension "acme\.board"/u)
+  assert.match(error?.message ?? '', /^Acme doesn’t allow the extension "acme\.board"/u)
 })

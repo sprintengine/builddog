@@ -115,7 +115,7 @@ test('a paste-back: the code typed in the dialog goes to the login, which finish
   signIns.paste(again.id, 'not-it')
   const failed = await signIns.wait(again.id)
   assert.equal(failed.ok, false)
-  assert.match(failed.ok ? '' : failed.message, /^Claude Code did not sign in\. .*wrong code: not-it/u)
+  assert.match(failed.ok ? '' : failed.message, /^Couldn't sign in to Claude Code\. .*wrong code: not-it/u)
 })
 
 test("a failed login is told in the CLI's own words, without its link and its paste prompt", () => {

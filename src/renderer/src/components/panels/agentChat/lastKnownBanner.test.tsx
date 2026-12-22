@@ -62,7 +62,7 @@ test('a machine not answering is said to be not connected, with a Reconnect that
   const savedAt = Date.now() - 60_000
   const shown = await draw(savedAt)
   expect(shown.textContent).toContain(
-    `build-box is not connected. Showing the conversation as of ${formatClockTime(savedAt)}.`,
+    `build-box isn’t connected. Showing the conversation as of ${formatClockTime(savedAt)}.`,
   )
   const reconnect = Array.from(shown.querySelectorAll('button')).find((button) => button.textContent === 'Reconnect')
   await act(async () => reconnect!.click())
@@ -83,7 +83,7 @@ test('a machine being connected to says so, and offers nothing to press', async 
 test('a machine that turned this computer away says so', async () => {
   state = 'signed-out'
   try {
-    expect((await draw(Date.now())).textContent).toContain('build-box rejected this device.')
+    expect((await draw(Date.now())).textContent).toContain('build-box didn’t accept this device.')
   } finally {
     state = 'offline'
   }

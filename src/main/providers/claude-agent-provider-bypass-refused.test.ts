@@ -98,7 +98,7 @@ test('a bypass the CLI refused is said once, and the child is kept for the next 
   await chat.adapter.startSession({ ...TURN, permissionPreset: 'bypass' })
   const first = await chat.run({})
   expect(notes(first).map((event) => event.payload?.output)).toEqual([
-    'Claude Code’s settings turn off bypass permissions here, so actions will ask for approval.',
+    'Claude Code’s settings don’t allow bypassing permissions here, so you’ll be asked to approve actions.',
   ])
   const second = await chat.run({ turnId: 'turn_2', requestId: 'approval_2' })
   expect(notes(second)).toEqual([])

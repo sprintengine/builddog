@@ -224,7 +224,7 @@ test('an agent worktree whose branch would hide a remote’s is refused; one a p
     assert.equal(refused.ok, false, branch)
     assert.match(
       refused.ok ? '' : refused.message,
-      /would hide the branches of this repository’s remote “origin”|a name git keeps for itself/u,
+      /would clash with this repository’s remote “origin”|a name git keeps for itself/u,
     )
   }
   assert.equal(await git(shadow, 'branch', '--list', 'origin/*', 'ORIGIN/*', 'remotes/*'), '', 'nothing was made')

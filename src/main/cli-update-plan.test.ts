@@ -143,7 +143,7 @@ test('a Codex nothing can account for runs nothing, and offers its installer', (
   if (result.kind !== 'manual') return
   assert.equal(result.source, 'unknown')
   assert.match(result.command ?? '', /install\.sh/)
-  assert.match(result.reason, /cannot tell how Codex/)
+  assert.match(result.reason, /can't tell how Codex/)
 })
 
 test('a Claude Code from an unknown place still has its own updater, which knows every install', () => {

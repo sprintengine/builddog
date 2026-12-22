@@ -207,7 +207,7 @@ test('an image path from another machine says where it is instead of loading', (
     </RemoteFiles>,
   )
   expect(html).toContain('[Image: Screenshot]')
-  expect(html).toContain('the image is not on this machine')
+  expect(html).toContain('the image isn’t on this machine')
 })
 
 test('an image in the agent’s home folder is read on this machine, though a terminal never links one', () => {
@@ -240,7 +240,7 @@ test('an image in the home folder of a chat in WSL or on another machine is not 
       </ConversationLinkProvider>
     </RemoteFiles>,
   )
-  expect(remote).toContain('the image is not on this machine')
+  expect(remote).toContain('the image isn’t on this machine')
 })
 
 test('an image source is classified before anything is loaded', () => {

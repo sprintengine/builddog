@@ -417,7 +417,7 @@ test('ACP keeps its session when reopening it fails for a reason other than it b
     await writeFile(join(f.root, 'busy-session'), '')
     const events = await turn(f, 'second')
     expect(events.at(-1)).toMatchObject({ type: 'turn_failed' })
-    expect(events.some((event) => String(event.payload?.notice ?? '').includes('could not reopen'))).toBe(false)
+    expect(events.some((event) => String(event.payload?.notice ?? '').includes("couldn't reopen"))).toBe(false)
     await rm(join(f.root, 'busy-session'))
     const reopened = (await turn(f, 'argv')).find((event) => event.type === 'content_delta')?.payload?.text
     expect(JSON.parse(String(reopened)).opened).toBe('session/load')
@@ -567,7 +567,9 @@ test('ACP continues in a new session with replayed history when its stored sessi
   try {
     const notice = f.started.find((event) => event.type === 'session_updated')
     expect(notice?.payload).toMatchObject({ providerSessionId: 'native' })
-    expect(String(notice?.payload?.notice)).toContain('could not reopen its previous session')
+    expect(String(notice?.payload?.notice)).toContain(
+      "couldn't reopen its last session, so this chat continues in a new one. It was given the earlier messages as context.",
+    )
     const content = (await turn(f, 'inspect history')).find((event) => event.type === 'content_delta')?.payload?.text
     expect(content).toContain('persisted question')
     expect(content).toContain('inspect history')
@@ -627,7 +629,7 @@ test('ACP shutdown during executable discovery never spawns a late child', async
   })
   provider.disposeAll?.()
   finish(process.execPath)
-  await expect(pending).rejects.toThrow('stopped during startup')
+  await expect(pending).rejects.toThrow('The chat was stopped while it was starting.')
   expect(provider.listLiveSessions?.()).toEqual([])
 })
 async function failedTurnMessage(f: Awaited<ReturnType<typeof fixture>>, message: string) {
@@ -687,7 +689,7 @@ test('ACP reports a CLI that cannot be started without a misleading sign-in hint
     modelId: 'default',
     workspaceRoot: tmpdir(),
   })
-  await expect(pending).rejects.toThrow(/Missing could not be started from .*no-such-acp-agent: .*ENOENT/)
+  await expect(pending).rejects.toThrow(/Missing couldn't start from .*no-such-acp-agent: .*ENOENT/)
   await expect(pending).rejects.not.toThrow('login')
   expect(provider.listLiveSessions?.()).toEqual([])
 })
@@ -714,7 +716,7 @@ test('ACP handshake timeout disposes the child and cannot publish a late connect
       modelId: 'default',
       workspaceRoot: tmpdir(),
     }),
-  ).rejects.toThrow('timed out')
+  ).rejects.toThrow('The agent took too long to start.')
   expect(provider.listLiveSessions?.()).toEqual([])
   provider.disposeAll?.()
 })
@@ -791,7 +793,7 @@ test('ACP refuses permission presets that the selected CLI cannot enforce', asyn
     })
     await expect(
       f.provider.startSession({ ...f.input, sessionId: 'other', permissionPreset: 'bypass' }),
-    ).rejects.toThrow('cannot be held to this permission preset')
+    ).rejects.toThrow("can't follow this permission preset.")
   } finally {
     await f.cleanup()
   }
@@ -1235,7 +1237,7 @@ test('ACP takes a preset change mid-turn and launches the next turn under it', a
     }
     expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'manual' })).toEqual({
       ok: true,
-      notice: 'Grok takes the new permissions from your next message.',
+      notice: 'Grok will use the new permissions from your next message.',
     })
     expect(f.provider.listLiveSessions?.()[0]).toMatchObject({ hasChildProcess: true })
     await f.provider.interrupt?.({ ...f.input })
@@ -1963,7 +1965,7 @@ test("ACP opens the session with the chat's own MCP servers, and refuses one the
   const refused = await start({}, [http])
   try {
     await expect(refused.started).rejects.toThrow(
-      'Test agent does not connect to HTTP MCP servers, so it cannot run with "Linear".',
+      `Test agent can't connect to HTTP MCP servers, so it can't run with "Linear".`,
     )
     await expect(refused.started).rejects.not.toThrow('Configure test agent')
   } finally {
@@ -2264,7 +2266,7 @@ test('a Kimi Code build without the mode a preset runs in fails the turn as a re
       (event) => event.type === 'turn_failed',
     )
     const message = String(failed?.payload?.message)
-    expect(message).toContain('yolo session mode')
+    expect(message).toContain('needs the yolo mode, which is not supported')
     // So the runtime starts the chat again with no preset, as for a refused flag.
     expect(looksLikePermissionSettingRefusal(message)).toBe(true)
   } finally {

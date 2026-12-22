@@ -932,7 +932,7 @@ test('a preset change mid-turn is taken, and Codex runs it from the next turn', 
   await f.started
   expect(await f.adapter.setPermissionPreset?.({ ...f.input, permissionPreset: 'auto' })).toEqual({
     ok: true,
-    notice: 'Codex takes the new permissions from your next message.',
+    notice: 'The new permissions apply from your next message.',
   })
   expect(f.transports.closed).toBe(0)
   await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
@@ -1055,7 +1055,9 @@ test('OpenAI API keys never reach the Codex child, so a chat cannot bill API usa
   })
   await signedOut.adapter.startSession(signedOut.input)
   await signedOut.send()
-  expect(String(signedOut.events.at(-1)?.payload?.message)).toContain('not logged in')
+  expect(String(signedOut.events.at(-1)?.payload?.message)).toContain(
+    'Codex isn’t signed in. Run codex login in a terminal, then try again.',
+  )
 })
 
 test('a thread Codex no longer has continues in a new thread with the conversation replayed', async () => {
@@ -1079,7 +1081,9 @@ test('a thread Codex no longer has continues in a new thread with the conversati
   expect(f.calls.map((call) => call.method)).toContain('thread/resume')
   const update = f.events.find((event) => event.type === 'session_updated')
   expect(update?.payload?.providerSessionId).toBe('native-thread')
-  expect(String(update?.payload?.notice)).toContain('could not be resumed')
+  expect(String(update?.payload?.notice)).toContain(
+    'Codex couldn’t pick up its earlier session, so this chat continues in a new one. Codex was given the earlier messages.',
+  )
   const prompt = JSON.stringify(f.calls.find((call) => call.method === 'turn/start')?.params)
   expect(prompt).toContain('persisted question')
   expect(prompt).toContain('Make a change.')
@@ -1186,7 +1190,7 @@ test('a fork whose parent thread Codex no longer has continues in a new thread w
   await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
   await done
   expect(String(f.events.find((event) => event.type === 'session_updated')?.payload?.notice)).toContain(
-    'could not branch the thread this chat was forked from',
+    'Codex couldn’t fork the earlier chat at that point, so this one continues in a new session. Codex was given the earlier messages.',
   )
   expect(JSON.stringify(f.calls.find((call) => call.method === 'turn/start')?.params)).toContain('persisted question')
 })
@@ -1269,7 +1273,9 @@ test('an archived thread Codex will not unarchive continues in a new thread with
   expect(methods).toEqual(['thread/resume', 'thread/unarchive', 'thread/start', 'thread/goal/get'])
   const update = f.events.find((event) => event.type === 'session_updated')
   expect(update?.payload?.providerSessionId).toBe('native-thread')
-  expect(String(update?.payload?.notice)).toContain('could not be resumed')
+  expect(String(update?.payload?.notice)).toContain(
+    'Codex couldn’t pick up its earlier session, so this chat continues in a new one. Codex was given the earlier messages.',
+  )
   expect(JSON.stringify(f.calls.find((call) => call.method === 'turn/start')?.params)).toContain('persisted question')
 })
 
@@ -1315,7 +1321,9 @@ test('a start Codex never answers says what to run, and names a large log databa
   const words = JSON.stringify(failed.payload)
   expect(words).toContain("Codex didn't answer in 30 s. Run `codex` in a terminal on")
   expect(words).toContain("Codex's own log database is 2.5 GB, which can make it slow to start.")
-  expect(words).toContain('Moving `~/.codex/logs_*.sqlite*` aside fixes it.')
+  expect(words).toContain(
+    ', which can make it slow to start. To fix it, move `~/.codex/logs_*.sqlite*` to another folder.',
+  )
   // Read once, with the chat's own environment (its CODEX_HOME).
   expect(asked).toHaveLength(1)
 })
@@ -1500,7 +1508,7 @@ test('/compact with instructions, or before anything was said, is refused withou
   await f.send(undefined, undefined, '/compact keep the API notes')
   expect(f.events.at(-1)).toMatchObject({
     type: 'turn_failed',
-    payload: { message: 'Send /compact on its own: Codex compacts the conversation without instructions or images.' },
+    payload: { message: 'Send /compact on its own. Codex can’t take instructions or images with it.' },
   })
   await f.send(undefined, undefined, '/compact')
   expect(f.events.at(-1)).toMatchObject({
@@ -2000,7 +2008,7 @@ test('what Codex reports beside the reply is said in the turn, once', async () =
   const notes = payloads(f.events, 'command_output')
   expect(notes.every((payload) => payload.adapterNote === true && payload.turnId === 'turn')).toBe(true)
   expect(notes.map((payload) => payload.output)).toEqual([
-    expect.stringMatching(/^Codex could not run its tools: timed out negotiating with the code-mode host\. /),
+    expect.stringMatching(/^Codex couldn't run its tools: timed out negotiating with the code-mode host\. /),
     "Codex's MCP server “node_repl” did not start: No such file or directory (os error 2)",
     'Codex hit an error and is retrying: stream disconnected',
     'Approaching your usage limit.',
@@ -2085,7 +2093,7 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
   })
   // A dotted id would be read as a deeper config path: refused, never mis-set.
   expect(() => codexMcpServerArgs([{ id: 'acme.tools', name: 'Acme', transport: 'stdio', command: 'x' }], {})).toThrow(
-    /"acme\.tools" is not a Codex config key/,
+    /its id "acme\.tools" is empty or has a dot in it/,
   )
   expect(codexMcpServerArgs([], {})).toEqual({ args: [], env: {} })
 })

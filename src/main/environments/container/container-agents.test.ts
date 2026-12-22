@@ -96,7 +96,10 @@ test('a chat’s CLI is the agent for the command it runs; a shell needs none, a
   assert.equal(of('claude-code'), 'claude-code')
   assert.equal(of('kimi-claude'), 'claude-code')
   assert.equal(of('generic-shell'), null)
-  assert.equal(of('antigravity'), 'Antigravity has no Linux build BuildDog can install, so a container cannot run it.')
+  assert.equal(
+    of('antigravity'),
+    "Antigravity has no Linux version that BuildDog can install, so it can't run in a container.",
+  )
   // An id that Studio does not know is the container's server's to refuse.
   assert.equal(of('unknown'), null)
 })

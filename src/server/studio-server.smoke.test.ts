@@ -400,7 +400,7 @@ test('a server with a front door lets in only a proven front door, and serves it
 
   await assert.rejects(
     enterFrontDoor(await connectLoopback(ready.frontDoor.port), { token: 'seown_not-it', purpose: 'studio' }),
-    /could not prove/u,
+    /Something other than the BuildDog server this app started answered\./u,
   )
 
   child.stdin.write(`${JSON.stringify({ t: 'shutdown', drain: true, budgetMs: 8000 })}\n`)

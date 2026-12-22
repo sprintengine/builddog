@@ -19,7 +19,7 @@ test("sends are measured against the protocol's own message and request limits",
   const send = (message) => ({ kind: "send", message, uploadIds: [] });
   assert.equal(conversationSendProblem("c", send("hello")), null);
   assert.equal(conversationSendProblem("c", send("x".repeat(CONVERSATION_MAX_MESSAGE_CHARS))), null);
-  assert.match(conversationSendProblem("c", send("x".repeat(CONVERSATION_MAX_MESSAGE_CHARS + 1))), /at most 200,000/);
+  assert.match(conversationSendProblem("c", send("x".repeat(CONVERSATION_MAX_MESSAGE_CHARS + 1))), /most you can send is 200,000/);
   // Escaped control characters encode to six bytes each and still fit the frame cap by design.
   const escaped = "\u0001".repeat(CONVERSATION_MAX_MESSAGE_CHARS);
   assert.ok(Buffer.byteLength(JSON.stringify(send(escaped))) < CONVERSATION_MAX_CLIENT_FRAME_BYTES);

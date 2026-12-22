@@ -177,6 +177,24 @@ lists what the markers cover, with their reasons, and lists the blocks
 separately with their line counts, so that review can read them. If a person can see the text in a window, on the phone, in a
 notification, a menu or a chat, it is copy, and a marker is the wrong tool.
 
+## How the words are written
+
+Write for a smart friend who is new to the app (owner ruling 2026-12-22).
+
+- Say what happens to the person and what they can do next. Don't explain how
+  the app works inside.
+- Use short sentences and everyday words. Write "Couldn't save your theme", not
+  "The theme preference was not persisted".
+- Keep our internal words out: pool, lease, held, persisted, cache, payload,
+  runtime, transport, surface, harness, registry, "is invalid", "is
+  unavailable".
+- Words that people already use are fine: branch, commit, worktree, terminal,
+  plugin.
+- Never drop a fact that matters: what gets deleted, what is kept, what can't
+  be undone, or what something can access. Check the code, because simple but
+  wrong is worse than clumsy.
+- If it's already clear, leave it alone.
+
 ## No status dots
 
 The app draws no status dots (owner ruling 2026-09-28). A small disc has no

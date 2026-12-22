@@ -52,12 +52,12 @@ test("the notice's words are the desktop's", () => {
   const expiring = promptCacheState({ ttl: "1h", expiresAt: 200_000, recacheTokens: 412_000 }, 0);
   assert.deepEqual(promptCacheCopy(expiring, 0), {
     label: "Cache expires in 3m",
-    detail: "Then the next message re-sends ~412k tokens uncached. Compacting now is cheap.",
+    detail: "After that, your next message re-reads ~412k tokens at full price. Compacting now costs less.",
   });
   const cold = promptCacheState({ ttl: "5m", expiresAt: 100_000, recacheTokens: 412_000 }, 100_000 + 12 * 60_000);
   assert.deepEqual(promptCacheCopy(cold, 100_000 + 12 * 60_000), {
     label: "Cache expired 12m ago",
-    detail: "The next message re-sends ~412k tokens uncached, a compaction included. Compacting shrinks later messages.",
+    detail: "Your next message re-reads ~412k tokens at full price, even if you compact now. Compacting makes later messages cheaper.",
   });
   const never = promptCacheState({ ttl: null, expiresAt: null, recacheTokens: 412_000 }, 0);
   assert.equal(promptCacheCopy(never, 0).label, "Cache cold");
@@ -80,7 +80,7 @@ test("a chat the desktop compacts by itself is told so while its cache is about 
   const reading = { ttl: "1h", expiresAt: 3_600_000, recacheTokens: 310_000 };
   const expiring = promptCacheState(reading, 3_600_000 - 8 * 60_000);
   assert.equal(promptCacheCompactsByItself(expiring, reading, true), true);
-  assert.equal(promptCacheAutoCompactLine(expiring), "Auto-compacts before prompt cache expires · expires in 8m");
+  assert.equal(promptCacheAutoCompactLine(expiring), "Auto compact will run in 8m at most");
   assert.equal(promptCacheCompactsByItself(expiring, reading, false), false, "Auto compact off: the warning, as before");
   const small = { ...reading, recacheTokens: 80_000 };
   assert.equal(promptCacheCompactsByItself(promptCacheState(small, 3_600_000 - 8 * 60_000), small, true), false);

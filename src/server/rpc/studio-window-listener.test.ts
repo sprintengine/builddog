@@ -191,7 +191,7 @@ test('a hello that presents anything but its socket’s ticket is refused', asyn
       client: { name: 'Studio window' },
       reconnect: false,
     }),
-    /spent, expired or wrong/,
+    /This window couldn’t connect\. Its one-time pass was used, expired or/,
   )
 })
 

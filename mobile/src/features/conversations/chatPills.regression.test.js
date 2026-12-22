@@ -185,5 +185,5 @@ test("a pill is calm until its state needs the person, as on the desktop", () =>
     scheduledFailed: 1,
   });
   assert.deepEqual(phonePillAttention("workflow", failing), { tone: "error", why: "1 agent failed" });
-  assert.deepEqual(phonePillAttention("scheduled", failing), { tone: "error", why: "1 did not send" });
+  assert.deepEqual(phonePillAttention("scheduled", failing), { tone: "error", why: "1 didn’t send" });
 });

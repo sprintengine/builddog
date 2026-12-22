@@ -203,7 +203,7 @@ test('a handoff is refused while a turn runs', async () => {
     for (let attempt = 0; attempt < 2000 && !h.children[0]?.prompts.length; attempt++)
       await new Promise((resolve) => setTimeout(resolve, 5))
     const refused = await h.adapter.handoff!({ ...h.turn('x'), handoffPath: FILE })
-    assert.deepEqual(refused, { ok: false, message: 'Stop the running turn before handing the chat off.' })
+    assert.deepEqual(refused, { ok: false, message: 'Stop the agent before you hand the chat off.' })
     h.children[0]!.emit({ type: 'result', subtype: 'success', is_error: false, session_id: 'native-1' })
     await done
   } finally {

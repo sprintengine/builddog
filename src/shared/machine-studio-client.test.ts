@@ -80,7 +80,7 @@ test('a WSL distribution is never handed a folder it cannot open: it is refused 
   )
   const create = (workspaceRoot: string) =>
     unmounted.request('conversation.create', { workspaceId: 'w', agentId: 'a', workspaceRoot } as never)
-  await assert.rejects(create('C:\\code\\repo'), /mounts no Windows drives \(automount is off/u)
+  await assert.rejects(create('C:\\code\\repo'), /can’t run there\. Turn on automount in its \/etc\/wsl\.conf\./u)
   await assert.rejects(create('\\\\wsl.localhost\\Debian\\home\\dev'), /is in WSL: Debian, not in Ubuntu/u)
   await assert.rejects(create('\\\\fileserver\\share\\repo'), /network share/u)
   const sent: unknown[] = []
@@ -94,7 +94,7 @@ test('a WSL distribution is never handed a folder it cannot open: it is refused 
       agentId: 'a',
       workspaceRoot: 'C:\\code\\repo',
     }),
-    /automount is off/u,
+    /can’t run there\. Turn on automount in its \/etc\/wsl\.conf\./u,
   )
   assert.deepEqual(sent, [])
   // Its own share is its own; words naming a drive are only words.
