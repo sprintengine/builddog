@@ -4,8 +4,8 @@
 //
 //   node scripts/generate-brand-icons.mjs      (or: npm run brand:icons)
 //
-// The phone wears the same icon as the desktop app: the brand's orange hound
-// on its graphite tile with faint diagonal lines. Nothing is drawn here. The masters are read from
+// The phone wears the same icon as the desktop app: the brand's orange mark
+// on its charcoal tile. Nothing is drawn here. The masters are read from
 // scripts/brand/, which the desktop's icon generator (scripts/generate-icons.js
 // at the repository root) writes byte for byte from the kit's vector art
 // (resources/brand/). To change the icon, change the art there, run
@@ -16,7 +16,7 @@
 //                                  edges: what every launcher icon is cut from
 //   build-dog-foreground-1024.png  the hound alone on transparency, placed as
 //                                  on the card: Android's adaptive foreground
-//   build-dog-background-1024.png  the lined tile alone, RGB, the whole 108dp
+//   build-dog-background-1024.png  the tile alone, RGB, the whole 108dp
 //                                  layer: Android's adaptive background
 //   build-dog-hound-1024.png       the hound alone, centred: the splash logo
 //
@@ -27,31 +27,23 @@
 //
 // Outputs (all committed):
 //
-//   iOS  ios/BuildDog/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png
+//   iOS  ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png
 //        Full-bleed square, RGB with no alpha channel. iOS applies its own
 //        corner mask, and App Store Connect rejects an icon with transparency.
-//        ios/BuildDog/Images.xcassets/SplashScreenLogo.imageset/image{,-dark}{,@2x,@3x}.png
+//        ios/SprintEngine/Images.xcassets/SplashScreenLogo.imageset/image{,-dark}{,@2x,@3x}.png
 //        The hound, centred, for both appearances (see README-splash.md).
 //   Android  android/app/src/main/res/mipmap-<density>/
 //        ic_launcher.png             the rounded card, as on the Mac (API < 26)
 //        ic_launcher_round.png       the card clipped to a circle (API < 26)
 //        ic_launcher_foreground.png  the adaptive icon's foreground: the hound
 //                                    alone on transparency, see FOREGROUND below
-//        ic_launcher_tile.png        the adaptive icon's background: the tile's
-//                                    tones and lines, opaque, no hound
+//        ic_launcher_tile.png        the adaptive icon's background: the tile
+//                                    alone, opaque
 //        android/app/src/main/res/drawable{,-night}-<density>/splashscreen_logo.png
 //        The hound, centred, for both appearances.
 //   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
 //        128pt, the mark the welcome screen draws. (The header's hound,
 //        build-dog-figure*.png, comes from the desktop generator.)
-//        src/assets/brand/dog-portrait{,@2x,@3x}.png — Dog's face, the brand
-//        kit's still portrait (resources/brand/mascot/portrait.png) at 20pt,
-//        each of its pixels a whole square of device pixels, which the chat
-//        list's top bar draws as the way into his chat.
-//        src/assets/brand/dog-sprites{,@2x,@3x}.png — the brand kit's sprite
-//        sheet (resources/brand/mascot/sprites.png) with each of its pixels
-//        2pt square, as the desktop draws him in a chat, which the chat
-//        screen plays at the foot of Dog's own chat (features/dog/ChatDog.tsx).
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png,
 //        android-adaptive-background.png.
@@ -68,14 +60,10 @@ const MASTER = join(repoRoot, 'scripts/brand/build-dog-card-1024.png')
 const FOREGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-foreground-1024.png')
 const BACKGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-background-1024.png')
 const HOUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-hound-1024.png')
-const SPLASH = join(repoRoot, 'ios/BuildDog/Images.xcassets/SplashScreenLogo.imageset')
+const SPLASH = join(repoRoot, 'ios/SprintEngine/Images.xcassets/SplashScreenLogo.imageset')
 const RES = join(repoRoot, 'android/app/src/main/res')
-const IOS_ICON = join(repoRoot, 'ios/BuildDog/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
+const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
-const DOG_PORTRAIT = join(repoRoot, '../resources/brand/mascot/portrait.png')
-const DOG_SPRITES = join(repoRoot, '../resources/brand/mascot/sprites.png')
-/** Points per pixel of the sprite sheet: the desktop's `TRANSCRIPT_DOG_SCALE`. */
-const DOG_SPRITE_SCALE = 2
 
 const RADIUS_RATIO = 236 / 1024 // the desktop icon's corner
 const SS = 4 // coverage supersampling
@@ -226,25 +214,6 @@ function resample(layer, size) {
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 
-/**
- * A pixel-art master scaled up by a whole `factor`, each pixel to a square,
- * so that it stays crisp. Averaging would blur a picture this small.
- */
-function writePixelArt(file, master, factor) {
-  const { width, height, bpp, pixels } = decodePNG(readFileSync(master))
-  if (bpp !== 4) throw new Error(`${relative(repoRoot, master)} must have an alpha channel`)
-  const out = Buffer.alloc(width * factor * height * factor * 4)
-  for (let y = 0; y < height * factor; y++) {
-    for (let x = 0; x < width * factor; x++) {
-      const from = (Math.floor(y / factor) * width + Math.floor(x / factor)) * 4
-      pixels.copy(out, (y * width * factor + x) * 4, from, from + 4)
-    }
-  }
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, encodePNG(width * factor, height * factor, out, { channels: 4 }))
-  process.stdout.write(`  ${relative(repoRoot, file)}  (${width * factor}x${height * factor})\n`)
-}
-
 function write(file, layer, size, { opaque = false } = {}) {
   const rgba = resample(layer, size)
   let png
@@ -303,13 +272,6 @@ function main() {
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
     write(join(BRAND, `build-dog-card${suffix}.png`), rounded, 128 * factor)
-  }
-
-  for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
-    writePixelArt(join(BRAND, `dog-portrait${suffix}.png`), DOG_PORTRAIT, factor)
-  }
-  for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
-    writePixelArt(join(BRAND, `dog-sprites${suffix}.png`), DOG_SPRITES, factor * DOG_SPRITE_SCALE)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })
