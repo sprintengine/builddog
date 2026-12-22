@@ -15,12 +15,16 @@
 // panel's word, so the panel can open it again. Focus goes into the overlay as
 // it opens and back to what opened it as it closes, once: the modal does both.
 
-import { useEffect, useId, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import { CloseIconButton } from '../../ui/Buttons'
+import { OVERLAY_SCOPE_ATTR } from '../../ui/containedOverlay'
 import { Drawer } from '../../ui/Drawer'
+import { ScrollArea } from '../../ui/ScrollArea'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
+import { copy } from '../../../../../shared/copy'
 import { callbackOf, ColumnContext, editAckOf, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
 
@@ -147,11 +151,78 @@ export function DialogView({ node, path }: Props): JSX.Element {
   return <>{inOverlayLayer(view.overlayRoot, view.inert, dialog)}</>
 }
 
+/**
+ * A drawer beside the panel's content (design-system/components/side-pane): a
+ * column of the page, with no scrim, that leaves the content in reach. The
+ * person keeps their place in the content as it opens, so it takes no focus.
+ * Escape closes it from anywhere in the panel, unless what the key was pressed
+ * in has a use for it first.
+ */
+function BesidePane({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const pane = useRef<HTMLElement | null>(null)
+  const titleId = useId()
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    const scope = pane.current?.closest<HTMLElement>(`[${OVERLAY_SCOPE_ATTR}]`)
+    if (!scope) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      close.current()
+    }
+    scope.addEventListener('keydown', onKey)
+    return () => scope.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <aside
+      ref={pane}
+      aria-labelledby={titleId}
+      data-components-beside-pane=""
+      className="flex h-full w-[42%] min-w-[320px] max-w-[560px] shrink-0 flex-col border-l border-[color:var(--border-default)]"
+    >
+      <header className="flex shrink-0 items-start justify-between gap-3 px-4 pb-2 pt-3">
+        <h2
+          id={titleId}
+          className="min-w-0 text-[length:var(--text-size-md)] font-semibold tracking-tight text-[color:var(--text-strong)] [overflow-wrap:anywhere]"
+        >
+          {title}
+        </h2>
+        <CloseIconButton aria-label={copy.ui.drawer.close(title)} onClick={onClose} />
+      </header>
+      <ScrollArea className="flex-1 px-4 pb-4 pt-1 text-[length:var(--text-size-sm)] text-[color:var(--text-default)]">
+        {children}
+      </ScrollArea>
+    </aside>
+  )
+}
+
 export function DrawerView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const { open, close } = useOverlayOpen(node)
   const takeFocus = useTakesFocus(open)
   const title = String(node.props.title ?? '')
+  const body = (
+    <ColumnContext.Provider value={true}>
+      <div className="flex min-w-0 flex-col gap-2">{view.renderChildren(node.children, path)}</div>
+    </ColumnContext.Provider>
+  )
+  if (node.props.placement === 'beside' && view.besideRoot)
+    return (
+      <>
+        {open
+          ? inOverlayLayer(
+              view.besideRoot,
+              view.inert,
+              <BesidePane title={title} onClose={() => close?.()}>
+                {body}
+              </BesidePane>,
+            )
+          : null}
+      </>
+    )
   // The drawer keeps itself mounted while it slides shut, and gives focus back
   // to what opened it once the slide ends.
   const drawer = (
@@ -164,11 +235,7 @@ export function DrawerView({ node, path }: Props): JSX.Element {
       contained={view.overlayRoot !== null}
       takeFocus={takeFocus}
     >
-      <Drawer.Body>
-        <ColumnContext.Provider value={true}>
-          <div className="flex min-w-0 flex-col gap-2">{view.renderChildren(node.children, path)}</div>
-        </ColumnContext.Provider>
-      </Drawer.Body>
+      <Drawer.Body>{body}</Drawer.Body>
     </Drawer>
   )
   return <>{inOverlayLayer(view.overlayRoot, view.inert, drawer)}</>

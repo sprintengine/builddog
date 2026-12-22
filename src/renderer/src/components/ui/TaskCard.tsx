@@ -11,7 +11,7 @@ import { FOCUS_RING_CLASS, type Tone } from './tokens'
  * worklist reads as one family even when its layout differs:
  *
  * - `variant="row"` — single line; identifier and title share a baseline; title
- *   truncates to one line.
+ *   truncates to one line. A footer sits at the end of that line.
  * - `variant="card"` — the board card. The title clamps to two lines by
  *   default (pass `clampTitle={false}` to wrap fully), an optional supporting
  *   line clamps to two, and an optional footer row never wraps: its marks keep
@@ -49,7 +49,7 @@ export type TaskCardProps = {
   identifier?: React.ReactNode
   title: React.ReactNode
   supporting?: React.ReactNode
-  /** `card` variant only: the footer row. Display-only marks and short text;
+  /** The footer: a row under a card, the end of the line in a row. Display-only marks and short text;
    *  wrap the words that should truncate in `TaskCardFooterText`. */
   footer?: React.ReactNode
   /** Trailing slot (priority icon, role glyph). Display-only — must not host
@@ -135,8 +135,7 @@ export function TaskCard({
   const supportingId = `${ids}-supporting`
   const footerId = `${ids}-footer`
   const description =
-    [supporting ? supportingId : '', isCard && footer ? footerId : '', describedBy ?? ''].filter(Boolean).join(' ') ||
-    undefined
+    [supporting ? supportingId : '', footer ? footerId : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLLIElement>) => {
     if (event.target !== event.currentTarget) return
@@ -251,6 +250,15 @@ export function TaskCard({
               <span className="font-mono tabular-nums text-meta text-[color:var(--text-subtle)]">{identifier}</span>
             ) : null}
             <span className="min-w-0 flex-1 truncate text-body font-medium leading-[1.4]">{title}</span>
+            {footer ? (
+              <span
+                id={footerId}
+                data-task-card-footer=""
+                className="flex max-w-[50%] shrink-0 items-center gap-2 self-center overflow-hidden whitespace-nowrap text-meta tabular-nums text-[color:var(--text-subtle)]"
+              >
+                {footer}
+              </span>
+            ) : null}
           </div>
         )}
         {!isCard && supporting ? (
