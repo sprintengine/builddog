@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>BuildDog: your engineering environment, built your way</title>
 <meta name="description" content="BuildDog is a free, open-source app for running coding agents on every machine that you own, from any device. Extensions shape it to work the way you do." />
-<meta name="theme-color" content="#ffffff" />
+<meta name="theme-color" content="#f9f1df" />
 <link rel="icon" href="brand/hound-color.svg" type="image/svg+xml" />
 <link rel="preload" href="fonts/inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -16,87 +16,55 @@
 <link rel="stylesheet" href="app-clone-term.css" />
 <link rel="stylesheet" href="mb-scene.css" />
 <link rel="stylesheet" href="base.css" />
-<link rel="stylesheet" href="arch.css" />
 <link rel="stylesheet" href="agents.css" />
-<style>
-/* The look: the page is white, and each section is a card with soft round
-   corners that stands a little in from the page's edges, with white between
-   the cards. The nav is on the white, above the first card. The cards' grounds
-   take turns, so no card shares its colour with the one beside it. The hero
-   is on the orange gradient, with the app's window standing in the same card
-   under the words. The agents are on charcoal, the architecture is on cream, and
-   the closing card is on orange again. All type is Inter, as in the app, and
-   the headings are heavy and tightly spaced. */
-:root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f9f1df; --paper: #f5eddc; --coal: #191b1f; }
-body { background: #fff; color: var(--ink); }
-/* --inset is the white round each card and between two cards, and --round is
-   the radius of a card's corners. Both shrink on a phone. */
-:root { --inset: clamp(8px, 1.6vw, 24px); --round: clamp(22px, 2.8vw, 40px); }
-.card { margin: 0 var(--inset) var(--inset); border-radius: var(--round); overflow: clip; }
-.wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px); }
-h1, h2 { font-weight: 800; letter-spacing: -0.045em; }
-h1 { font-size: clamp(1.9rem, 0.7rem + 5.6vw, 5.2rem); line-height: 0.98; }
-h1 em { display: block; font-style: normal; color: var(--cream); }
-h2 { font-size: clamp(1.7rem, 1rem + 3vw, 3.3rem); line-height: 1.04; }
-
-.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: clamp(14px, 1.6vw, 22px) clamp(20px, 5vw, 56px); max-width: 1312px; margin: 0 auto; }
-.brand img { height: 24px; width: auto; }
-.nav nav { display: flex; gap: clamp(14px, 3vw, 28px); align-items: center; font-size: 0.95rem; font-weight: 500; }
-.nav nav a { text-decoration: none; white-space: nowrap; }
-@media (max-width: 480px) { .nav nav a[href^='#'] { display: none; } }
-@media (max-width: 359px) { .brand img { height: 20px; } }
-@media (min-width: 860px) { .brand img { height: 28px; } }
-
-.actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 0.8em 1.35em; border-radius: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; background: var(--ink); color: var(--cream); box-shadow: 0 10px 24px -10px rgba(60, 8, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12); transition: transform 0.15s ease, box-shadow 0.15s ease; }
-.btn:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -12px rgba(60, 8, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-.btn:active { transform: translateY(1px); }
-a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
-.dark a:focus-visible, .dark button:focus-visible { outline-color: var(--cream); }
-.nav nav a:hover, .link:hover, .foot a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
-@media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
-
-/* The hero's card is on one orange ground. The headline, the paragraph and
-   the button are at its top, and the app's window stands under them in the
-   same card, so that its top shows in the first screen. */
-.top { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
-.hero { position: relative; z-index: 1; max-width: 1312px; margin: 0 auto; padding: clamp(40px, 9vh, 112px) clamp(20px, 5vw, 56px) 0; }
-.hero p { margin-top: clamp(18px, 2.4vw, 30px); max-width: 39rem; font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.4rem); line-height: 1.45; color: rgba(25, 13, 8, 0.82); }
-.hero .actions { margin-top: clamp(22px, 2.8vw, 36px); }
-.free { font-size: 0.95rem; color: rgba(25, 13, 8, 0.82); }
-
-/* The closing section, on orange, with the footer at its foot. */
-.end { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(75% 60% at 50% 104%, #ff9050, transparent 68%), linear-gradient(28deg, #d82f18, #f84924 46%, #fb5a2a); text-align: center; padding: clamp(64px, 10vw, 130px) 0 0; }
-/* The hound is pressed into the orange, and the section's lines carry on down into the cut, a little to one side, because its floor is lower. */
-.end-hound { position: relative; display: block; width: clamp(88px, 11vw, 132px); aspect-ratio: 1700 / 1098.24; margin: 0 auto 26px; background: url(brand/hound-pressed-on-orange.svg) center / contain no-repeat; }
-.end-hound::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px) 5px 0; -webkit-mask: url(brand/hound-mono-on-light.svg) center / contain no-repeat; mask: url(brand/hound-mono-on-light.svg) center / contain no-repeat; }
-.end .actions { justify-content: center; margin-top: 28px; gap: 14px 24px; }
-.link { font-size: 0.98rem; font-weight: 500; text-underline-offset: 4px; }
-.foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; margin-top: clamp(64px, 10vw, 120px); padding-top: 22px; padding-bottom: 30px; border-top: 1px solid rgba(25, 13, 8, 0.18); font-size: 0.88rem; color: rgba(25, 13, 8, 0.78); text-align: left; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
-.foot a { text-decoration: none; }
-</style>
+<link rel="stylesheet" href="site.css" />
+<link rel="stylesheet" href="home.css" />
+<link rel="stylesheet" href="jigsaw.css" />
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <header class="nav" id="top">
-  <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
-  <nav><a href="#how">How it works</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
+  <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog"></a>
+  <nav><a href="how">How it works</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
 </header>
 <main>
-  <div class="top card">
+  <div class="card scene" id="scene">
+    <canvas aria-hidden="true"></canvas>
+    <div class="labels" aria-hidden="true"></div>
     <div class="hero">
-      <h1>Your engineering environment, <em>built your way.</em></h1>
-      <p>Run coding agents on every machine that you own, from any device. Then shape BuildDog with extensions until it works exactly the way you do.</p>
-      <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It’s free and open source.</span></div>
+      <h1>Build your own <em>engineering environment.</em></h1>
+      <p>BuildDog is an open platform for the tools that you and your agents work in. Snap in the ones you like, and build the ones that nobody has made yet.</p>
+      <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog/tree/main/packages/extension-sdk">Build an extension</a></div>
     </div>
-    <div class="mb-track">
+    <button class="again" type="button">Build a different one</button>
+  </div>
+  <section class="card art build-sec">
+    <img class="pt" src="art/day.webp" srcset="art/day-small.webp 1600w, art/day.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" />
+    <div class="wrap">
+      <h2 class="reveal">Ask for a tool, and it’s in your app.</h2>
+      <p class="reveal">Your agent builds the tool that you’re missing, and it opens right beside your chat. You’ll find it in your browser and on your phone too.</p>
+    </div>
+    <div class="mb-track" data-show="build"><div class="mb-stage"><div class="mb-view"><div class="mb-cam"></div></div></div></div>
+  </section>
+  <section class="top card reply-sec art">
+    <img class="pt" src="art/dusk.webp" srcset="art/dusk-small.webp 1600w, art/dusk.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" />
+    <div class="wrap">
+      <h2 class="reveal">Your agent can hand you a screen.</h2>
+      <p class="reveal">When words aren’t enough, it answers with a form, a chart or a button, made from the same components.</p>
+      <div class="rp" id="rp"><div class="rp-tabs" role="tablist"></div><div class="rp-win"></div></div>
+    </div>
+  </section>
+  <section class="card win-sec">
+    <div class="wrap"><h2 class="reveal">Your remote machines feel local.</h2><p class="win-p reveal">BuildDog has its own terminal multiplexer. Every terminal and every chat, from every machine that you own, sits in one window.</p></div>
+    <div class="mb-track" data-show="term">
       <div class="mb-stage">
         <div class="mb-view"><div class="mb-cam"></div></div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <section class="agents dark card" id="agents">
+  <section class="agents dark card art" id="agents">
+    <img class="pt" src="art/night.webp" srcset="art/night-small.webp 1600w, art/night.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" /><canvas class="pt agpic" aria-hidden="true"></canvas>
     <div class="wrap">
       <h2 class="reveal">Bring the agents you already use.</h2>
       <p class="ag-lede reveal">BuildDog runs them side by side, and one agent can hand work to another.</p>
@@ -104,43 +72,26 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
     <div class="ag-field" id="ag-field"></div>
   </section>
 
-  <section class="arch card" id="how">
-    <div class="wrap">
-      <h2 class="reveal">How it works</h2>
-    </div>
-    <div class="ar-stage-wrap">
-      <div class="ar-stage">
-        <svg aria-hidden="true"></svg>
-        <div class="ar-overlay" aria-hidden="true">
-          <div class="ar-bub"><img src="brand/hound-color.svg" alt="" /><p></p></div>
-        </div>
-      </div>
-    </div>
-    <div class="ar-cap"><div class="wrap">
-      <div class="ar-dots"></div>
-      <ul class="ar-lines"></ul>
-    </div></div>
-  </section>
-
-  <section class="end card">
-    <div class="wrap">
-      <span class="end-hound reveal" aria-hidden="true"></span>
-      <h2 class="reveal">Free and open source.</h2>
-      <div class="actions reveal"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog">Read the source on GitHub</a></div>
-      <footer class="foot"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></footer>
+  <section class="card jig" id="jig">
+    <div class="jig-pieces" aria-hidden="true"></div>
+    <div class="hero">
+      <h2>The missing piece <em>is the one you build.</em></h2>
+      <p>BuildDog is free and open source, and so is the kit for building on it. If the tool that you need doesn’t exist yet, make it.</p>
+      <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog">Read the source on GitHub</a></div>
     </div>
   </section>
+  <div class="wrap page-foot"><footer class="foot"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></footer></div>
 </main>
 
 <script defer src="app-clone-icons.js"></script>
-<script defer src="app-clone-chart.js"></script>
-<script defer src="app-clone-scenes.js"></script>
 <script defer src="app-clone-term.js"></script>
 <script defer src="app-clone.js"></script>
 <script defer src="app-clone-motion.js"></script>
 <script defer src="mb-scene.js"></script>
-<script defer src="arch.js"></script>
-<script defer src="agents.js"></script>
+<script type="module" src="agents.js"></script>
+<script defer src="reply.js"></script>
+<script type="module" src="hero.js"></script>
+<script type="module" src="jigsaw.js"></script>
 <script>
 // Headings rise into place as they are scrolled into view.
 {
