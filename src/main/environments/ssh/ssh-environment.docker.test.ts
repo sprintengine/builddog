@@ -395,7 +395,10 @@ test.skipIf(!DOCKER_TESTS)('a key the remote refuses, and a home mounted noexec,
     })
     await assert.rejects(env.connect({ interactive: true }))
     assert.equal(env.summary().state, 'unsupported')
-    assert.match(env.summary().stateText, /Can't run programs from your home on build-box \(it is mounted noexec\)/u)
+    assert.match(
+      env.summary().stateText,
+      /Can't run programs from your home folder on build-box \(it is mounted noexec\)/u,
+    )
     broker.close()
   } finally {
     noexec.stop()

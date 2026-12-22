@@ -790,7 +790,7 @@ test.skipIf(!DOCKER_TESTS)(
       assert.equal(failed.ok, false)
       assert.match(
         failed.ok ? '' : failed.message,
-        /^Codex could not be installed for the containers on this Mac: .+ It will be tried again the next time that a chat starts it\.$/u,
+        /^Couldn't install Codex for the containers on this Mac: .+ BuildDog will try again the next time a chat starts it\.$/u,
       )
       assert.equal(offline.machines.list().filter((entry) => entry.container).length, 0)
       assert.equal(
