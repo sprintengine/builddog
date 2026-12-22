@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { withPolicyAgentEnv } from '../agent-policy'
+import { randomUUID } from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -171,6 +172,10 @@ export type AcpProfile = {
   // where it should be, and choosing the model again would write it back over
   // a default the person has changed since.
   loadsOnDefaultModel?: boolean
+  // Set for an agent that leaves work running after its reply, and wakes by
+  // itself when the work is done, with no prompt open: which unfinished calls
+  // are such work. What it says then is a turn of its own (openContinuation).
+  keepsRunning?: (call: AcpToolReading) => boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -347,6 +352,8 @@ export const ACP_PROFILES: AcpProfile[] = [
     planMode: false,
     asksQuestion: (request) => request.toolCall.toolCallId.startsWith('interaction_'),
     readTool: readAntigravityToolCall,
+    // A command it stopped waiting for, or one of its timers.
+    keepsRunning: (call) => call.kind === 'execute' || /^run(?:ning)? schedule$/iu.test(call.title ?? ''),
     acceptsHttpMcp: true,
     // Asks Antigravity not to update itself as it starts. An update under a
     // chat's running child would replace the program it is running, and the
@@ -885,6 +892,15 @@ type State = {
   replyClosed: boolean
   // The preset changed while a turn ran; the next turn starts a new child.
   relaunch?: boolean
+  // The last turn this child was prompted for: what a turn the agent opens by
+  // itself takes its mode from. Unset until then, so that nothing said before
+  // the first prompt opens one.
+  prompted?: Pick<MockAdapterTurnInput, 'turnId' | 'mode'>
+  // The turn that the agent opened by itself, while it runs (openContinuation).
+  continuation?: { quiet?: ReturnType<typeof setTimeout>; replied: boolean }
+  // The calls still running after the turn that started them, by call id, with
+  // what each is (`AcpProfile.keepsRunning`).
+  leftRunning: Map<string, string>
 }
 // The largest protocol line an agent may print before it is taken for broken.
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
@@ -896,12 +912,18 @@ export const ACP_CANCEL_GRACE_MS = 5_000
 // How long an agent has to answer each request of its start. Reopening a long
 // conversation replays all of it, and starting its MCP servers can be slow.
 const ACP_STARTUP_REQUEST_MS = 90_000
+// Nothing in the protocol ends a turn that the agent opened by itself. It is
+// over once the agent has been quiet for a moment after it reported its usage,
+// which it does at the end of each reply, but before that reply's tool calls;
+// or for a good while, when it never reported any.
+const ACP_CONTINUATION_QUIET_MS = { replied: 2_000, silent: 60_000 }
 
 type Options = {
   detect?: (input: MockAdapterSessionInput) => Promise<string>
   buildEnv?: (input: MockAdapterSessionInput) => Promise<NodeJS.ProcessEnv>
   startupTimeoutMs?: number
   cancelGraceMs?: number
+  continuationQuietMs?: { replied: number; silent: number }
   // Starts the child; tests stand in to see what a chat would run.
   spawnChild?: typeof spawn
   // The app's MCP gateway on the machine the chat's CLI runs on. Null leaves
@@ -1196,8 +1218,113 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     for (const pending of state.pending.values()) pending.resolve({ outcome: { outcome: 'cancelled' } })
     state.pending.clear()
   }
-  const dispose = (state: State) => {
+  // Ends whichever turn is open: nothing said from here on belongs to it.
+  const closeTurn = (state: State) => {
     cancelPermissions(state)
+    // The turn's tool calls (diffs included) are only needed while it runs,
+    // but for those that run on.
+    for (const id of state.toolCalls.keys()) if (!state.leftRunning.has(id)) state.toolCalls.delete(id)
+    const queue = state.queue
+    state.turn = undefined
+    state.queue = undefined
+    // A preset chosen while this turn ran is a launch flag: the child it
+    // ran in is replaced now, once nothing it still says can reach a
+    // turn, and the next turn reloads the session under the new flags.
+    if (state.relaunch) {
+      state.relaunch = false
+      dispose(state)
+    }
+    queue?.end()
+  }
+  // What the agent still has running, as the chat names it above its composer.
+  // The list also keeps the runtime from ending an idle agent that is waiting
+  // on its own work.
+  const reportLeftRunning = (state: State) => {
+    const backgroundTasks = Array.from(state.leftRunning, ([taskId, description]) => ({
+      taskId,
+      kind: 'command',
+      description,
+    }))
+    if (state.turn) emit(state, 'session_updated', { backgroundTasks })
+    else if (!state.closed) state.input.onSessionEvent?.(event(state, 'session_updated', { backgroundTasks }))
+  }
+  // Notes the calls that outlive the turn that is ending.
+  const leaveRunning = (state: State) => {
+    let left = false
+    for (const [id, call] of state.toolCalls) {
+      const reading = readTool(call)
+      if (state.leftRunning.has(id) || callEnded(reading) || !profile.keepsRunning?.(reading)) continue
+      const command = (reading.rawInput as { command?: unknown } | null | undefined)?.command
+      state.leftRunning.set(id, typeof command === 'string' ? command : (reading.title ?? ''))
+      left = true
+    }
+    if (left) reportLeftRunning(state)
+  }
+  const endContinuation = (state: State, type: 'turn_completed' | 'turn_failed', payload: Record<string, unknown>) => {
+    const continuation = state.continuation
+    if (!continuation) return
+    state.continuation = undefined
+    clearTimeout(continuation.quiet)
+    const last = state.history.at(-1)
+    if (last && state.assistantText) last.assistant += `\n\n${state.assistantText}`
+    if (type === 'turn_completed') leaveRunning(state)
+    emit(state, type, payload)
+    closeTurn(state)
+  }
+  const completeContinuation = (state: State) =>
+    endContinuation(state, 'turn_completed', state.reply.trim() ? { text: state.reply } : {})
+  // Starts the wait for the agent to be done again. It is not done while it
+  // waits on the person, nor while a call that it has not replied past runs.
+  const waitForQuiet = (state: State) => {
+    const continuation = state.continuation
+    if (!continuation) return
+    clearTimeout(continuation.quiet)
+    if (state.pending.size) return
+    const running = Array.from(state.toolCalls).some(([id, call]) => !state.leftRunning.has(id) && !callEnded(call))
+    if (running && !continuation.replied) return
+    const quiet = options.continuationQuietMs ?? ACP_CONTINUATION_QUIET_MS
+    continuation.quiet = setTimeout(
+      () => completeContinuation(state),
+      continuation.replied ? quiet.replied : quiet.silent,
+    )
+    continuation.quiet.unref?.()
+  }
+  // Opens a turn for an agent that carries on with no prompt open: its
+  // background work has finished, and it says what came of it. The turn goes to
+  // the runtime on the session's own channel. Not after a Stop, until the
+  // person's next message.
+  const openContinuation = (state: State): boolean => {
+    const { prompted, queue: open } = state
+    const deliver = state.input.onSessionEvent
+    if (!profile.keepsRunning || !prompted || !deliver || open || state.cancelled || state.closed) return false
+    const queue = new Queue()
+    state.queue = queue
+    state.turn = {
+      ...state.input,
+      turnId: `${state.input.sessionId}_cont_${randomUUID()}`,
+      requestId: '',
+      message: '',
+      ...(prompted.mode ? { mode: prompted.mode } : {}),
+    }
+    state.assistantText = ''
+    state.reply = ''
+    state.replyClosed = false
+    state.continuation = { replied: false }
+    void (async () => {
+      for await (const next of queue) deliver(next)
+    })()
+    // It can start before the runtime has let go of the turn before it.
+    emit(state, 'turn_started', { providerSessionId: state.nativeId, follows: prompted.turnId })
+    return true
+  }
+  const dispose = (state: State) => {
+    endContinuation(state, 'turn_failed', { reason: 'interrupted' })
+    cancelPermissions(state)
+    state.prompted = undefined
+    if (state.leftRunning.size) {
+      state.leftRunning.clear()
+      reportLeftRunning(state)
+    }
     const child = state.child
     state.child = undefined
     state.connection = undefined
@@ -1216,7 +1343,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     cancelPermissions(state)
     const turn = state.turn
     if (!turn) return
-    if (!state.cancelWatchdog) {
+    // No prompt will answer for a turn that the agent opened by itself.
+    const continued = state.continuation !== undefined
+    endContinuation(state, 'turn_failed', { reason: 'interrupted' })
+    if (!continued && !state.cancelWatchdog) {
       state.cancelWatchdog = setTimeout(() => {
         state.cancelWatchdog = undefined
         if (state.turn === turn) dispose(state)
@@ -1227,8 +1357,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     await state.connection.cancel({ sessionId: state.nativeId }).catch(() => dispose(state))
   }
   const permission = (state: State, params: RequestPermissionRequest): Promise<RequestPermissionResponse> => {
-    if (!state.turn || state.cancelled || state.closed || params.sessionId !== state.nativeId)
+    if (
+      state.cancelled ||
+      state.closed ||
+      params.sessionId !== state.nativeId ||
+      !(state.turn || openContinuation(state))
+    )
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+    if (state.continuation) {
+      state.continuation.replied = false
+      clearTimeout(state.continuation.quiet)
+    }
     const asked = acpQuestionRequest(params, profile.asksQuestion)
     if (asked) {
       const { question, answers } = asked
@@ -1254,8 +1393,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       return answered
     }
     const call = readTool(acpRequestedToolCall(state.toolCalls.get(params.toolCall.toolCallId), params.toolCall))
-    if (state.turn.mode === 'ask' && !['read', 'search', 'fetch'].includes(call.kind ?? 'other'))
+    if (state.turn?.mode === 'ask' && !['read', 'search', 'fetch'].includes(call.kind ?? 'other')) {
+      waitForQuiet(state)
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+    }
     const requestId = `acp_permission_${++requestSequence}`
     const result = new Promise<RequestPermissionResponse>((resolve) =>
       state.pending.set(requestId, { options: params.options, resolve }),
@@ -1404,7 +1545,24 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     }
     // The agent named the session, often after a turn has ended.
     if (value.sessionUpdate === 'session_info_update') return reportTitle(state, value.title)
-    if (state.loading || !state.turn) return
+    if (state.loading) return
+    // A call left running by an earlier turn has ended.
+    const ended =
+      (value.sessionUpdate === 'tool_call' || value.sessionUpdate === 'tool_call_update') &&
+      callEnded(value) &&
+      state.leftRunning.has(value.toolCallId)
+    if (!state.turn && !((ended || opensContinuation(value)) && openContinuation(state)) && !ended) return
+    if (ended) {
+      state.leftRunning.delete(value.toolCallId)
+      reportLeftRunning(state)
+    }
+    if (!state.turn) return
+    if (state.continuation) state.continuation.replied = value.sessionUpdate === 'usage_update'
+    readUpdate(state, value, state.turn)
+    waitForQuiet(state)
+  }
+  // What an update adds to the turn that is open.
+  const readUpdate = (state: State, value: SessionUpdate, turn: MockAdapterTurnInput) => {
     if (value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') {
       if (value.content.type === 'text')
         emit(state, value.sessionUpdate === 'agent_message_chunk' ? 'content_delta' : 'reasoning_delta', {
@@ -1535,7 +1693,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       }
     } else if (value.sessionUpdate === 'plan') {
       state.replyClosed = true
-      const toolUseId = `plan_${state.turn.turnId}`
+      const toolUseId = `plan_${turn.turnId}`
       emit(state, 'tool_started', {
         toolUseId,
         toolCallId: toolUseId,
@@ -1653,11 +1811,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         if (state.child !== child) return
         state.child = undefined
         state.connection = undefined
+        state.prompted = undefined
+        // The runtime clears the list of what was running with the child.
+        state.leftRunning.clear()
+        const exited = {
+          message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
+        }
+        endContinuation(state, 'turn_failed', exited)
         cancelPermissions(state)
         if (state.queue) {
-          emit(state, 'turn_failed', {
-            message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
-          })
+          emit(state, 'turn_failed', exited)
           state.queue.end()
         }
         state.input.onChildExited?.()
@@ -1931,6 +2094,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         assistantText: '',
         reply: '',
         replyClosed: false,
+        leftRunning: new Map(),
       }
       sessions.set(input.sessionId, state)
       try {
@@ -1954,6 +2118,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // person's side: wait for it (the watchdog bounds the wait).
       if (state.turn && state.cancelled) await state.turnEnded
       if (state.closed) throw new Error(copy.server.acpConversationProvider.aCPSessionIsUnavailable)
+      // The person's message takes over from what the agent was saying by itself.
+      completeContinuation(state)
       if (state.turn) throw new Error(copy.server.acpConversationProvider.aCPTurnIsAlreadyActive)
       const queue = new Queue()
       let turnEnded = () => {}
@@ -2032,6 +2198,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             emit(state, 'turn_failed', { reason: 'interrupted' })
             return
           }
+          state.prompted = { turnId: input.turnId, mode: input.mode }
           const result = await state.connection!.prompt({ sessionId: state.nativeId!, prompt })
           // The agent has the conversation now. Until it answered the prompt
           // (a refused image, an agent that died on it) the conversation is
@@ -2077,6 +2244,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             })
             return
           }
+          if (!stopped) leaveRunning(state)
           const reply = state.reply.trim() ? state.reply : ''
           emit(
             state,
@@ -2097,21 +2265,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           })
         } finally {
           input.signal?.removeEventListener('abort', abort)
-          cancelPermissions(state)
           if (state.cancelWatchdog) clearTimeout(state.cancelWatchdog)
           state.cancelWatchdog = undefined
-          // The turn's tool calls (diffs included) are only needed while it runs.
-          state.toolCalls.clear()
-          state.turn = undefined
-          state.queue = undefined
-          // A preset chosen while this turn ran is a launch flag: the child it
-          // ran in is replaced now, once nothing it still says can reach a
-          // turn, and the next turn reloads the session under the new flags.
-          if (state.relaunch) {
-            state.relaunch = false
-            dispose(state)
-          }
-          queue.end()
+          closeTurn(state)
           turnEnded()
         }
       })()
@@ -2139,6 +2295,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           : { outcome: { outcome: 'cancelled' } },
       )
       state.pending.delete(input.requestId)
+      waitForQuiet(state)
       return [
         event(state, 'approval_resolved', {
           requestId: input.requestId,
@@ -2246,6 +2403,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (state) await cancelTurn(state)
       return []
     },
+    // The agent names no way to stop one command that it left running, so its
+    // process is ended, and the next message reopens the session.
+    stopBackgroundTasks(sessionId) {
+      const state = sessions.get(sessionId)
+      if (!state?.leftRunning.size) return Promise.resolve(false)
+      dispose(state)
+      return Promise.resolve(true)
+    },
     stopSession(input) {
       const state = sessions.get(input.sessionId)
       if (!state) return []
@@ -2289,6 +2454,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     },
   }
 }
+
+/** A call that has finished, one way or the other. */
+const callEnded = (call: { status?: string | null }): boolean => call.status === 'completed' || call.status === 'failed'
+
+/** An update that is the agent at work, rather than news about its session or the tail of a call. */
+const opensContinuation = (value: SessionUpdate): boolean =>
+  value.sessionUpdate === 'tool_call' ||
+  value.sessionUpdate === 'plan' ||
+  ((value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') &&
+    value.content.type === 'text' &&
+    value.content.text !== '')
 
 /** An MCP server this agent cannot connect to; see acpMcpServers. */
 class AcpMcpServerUnsupportedError extends Error {}

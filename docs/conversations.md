@@ -417,6 +417,17 @@ than one such option is asked as a question, whichever agent sent it, because
 Allow could not say which answer it meant. A question is answered from its list
 or skipped. No preset answers one, Bypass included.
 
+An Antigravity agent leaves commands and timers running after its reply, and
+carries on by itself when one is done, with no message to answer. That is a
+turn of its own in the chat, as Claude Code's is, and it may ask for
+permission. The protocol does not say where such a turn ends. It is over once
+the agent has been quiet for two seconds after it reported its usage, or for a
+minute when it reported none. A message or a Stop ends it at once. The commands
+that are still running are listed above the composer, which keeps the idle agent
+from being ended, and Stop between turns ends the agent's process with them.
+Which agents do this, and which of their calls run on, is `keepsRunning` in the
+profile (`src/main/providers/acp-conversation-provider.ts`).
+
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched
 through that option. The ACP documentation describes a thinking-level option

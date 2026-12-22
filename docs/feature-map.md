@@ -73,7 +73,8 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
 `src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
 `packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
-(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Turned on and off in Settings ▸ Chats
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). The running work of an ACP agent is what its
+profile says runs on after a reply (`keepsRunning`, `src/main/providers/acp-conversation-provider.ts`). Turned on and off in Settings ▸ Chats
 (`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.

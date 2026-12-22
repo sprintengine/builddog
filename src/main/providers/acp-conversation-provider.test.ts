@@ -110,7 +110,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'play <steps>' sends the steps as given, so a test can use the exact messages an agent sends: an update, or a permission request ('ask').
- if(text.startsWith('play ')){for(const step of JSON.parse(text.slice(5))){if(step.ask)await request('session/request_permission',{sessionId:'native',options:[{optionId:'allow-once',name:'Allow once',kind:'allow_once'},{optionId:'reject-once',name:'Reject',kind:'reject_once'}],...step.ask});else update(step)}result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ // A step of 'end' answers the prompt there, so what follows comes with no prompt open; 'wait' is a pause in milliseconds.
+ if(text.startsWith('play ')){for(const step of JSON.parse(text.slice(5))){if(step.wait){await new Promise(done=>setTimeout(done,step.wait));continue}if(step.end){result(m.id,{stopReason:'end_turn'});prompt=null;continue}if(step.ask)await request('session/request_permission',{sessionId:'native',options:[{optionId:'allow-once',name:'Allow once',kind:'allow_once'},{optionId:'reject-once',name:'Reject',kind:'reject_once'}],...step.ask});else update(step)}if(prompt===m.id)result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'fail <error>' refuses the prompt with the error as given; 'stop <reason>' ends it, part way into a reply, for that reason.
  if(text.startsWith('fail '))return send({id:m.id,error:JSON.parse(text.slice(5))});
  if(text.startsWith('stop ')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'half an ans'}});result(m.id,{stopReason:text.slice(5)});prompt=null;return}
@@ -225,6 +226,10 @@ async function presetFixture(
   permissionPreset: ConversationPermissionPreset,
   env: Record<string, string> = {},
   resumeSessionId?: string,
+  more: {
+    onSessionEvent?: (event: ConversationEvent) => void
+    options?: Parameters<typeof createAcpConversationProvider>[1]
+  } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), 'acp-preset-'))
   const support = await mkdtemp(join(tmpdir(), 'acp-preset-support-'))
@@ -247,9 +252,11 @@ async function presetFixture(
       detect: async () => process.execPath,
       buildEnv: async () => ({ PATH: process.env.PATH, ...env }),
       startupTimeoutMs: 2000,
+      ...more.options,
     },
   )
   const input = {
+    ...(more.onSessionEvent ? { onSessionEvent: more.onSessionEvent } : {}),
     sessionId: 'session',
     workspaceId: 'workspace',
     agentId: 'agent',
@@ -2134,6 +2141,164 @@ test('an agent that may keep every session is asked for its models on a bare ses
       provider.disposeAll?.()
       await rm(root, { recursive: true, force: true })
     }
+  }
+})
+
+// Antigravity's messages around work it leaves running: a command, its end, the reply that follows with no prompt
+// open and the usage that ends it. The shapes are another ACP client's fixtures of `agy acp`; none was at hand.
+const leftCommand = {
+  toolCallId: 'call_fetch',
+  kind: 'execute',
+  title: 'node fetch_throughput.mjs',
+  rawInput: { CommandLine: 'node fetch_throughput.mjs' },
+}
+const leaveCommand = { sessionUpdate: 'tool_call', ...leftCommand, status: 'in_progress' }
+const commandDone = {
+  sessionUpdate: 'tool_call_update',
+  ...leftCommand,
+  status: 'completed',
+  rawOutput: { output: 'Command exited with code 0.', exit_code: 0 },
+}
+const says = (text: string) => ({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
+const usage = { sessionUpdate: 'usage_update', used: 9000, size: 1_048_576 }
+
+async function wakingFixture(quiet = { replied: 60, silent: 5000 }) {
+  const heard: ConversationEvent[] = []
+  const f = await presetFixture('antigravity-agent', 'bypass', {}, undefined, {
+    onSessionEvent: (event) => heard.push(event),
+    options: { continuationQuietMs: quiet },
+  })
+  return { ...f, heard, types: () => heard.map((event) => event.type) }
+}
+const runningTasks = (events: ConversationEvent[]) =>
+  events.flatMap((event) => (event.payload?.backgroundTasks ? [event.payload.backgroundTasks] : []))
+
+test('work that an agent finishes after its reply is told in a turn of its own', async () => {
+  const f = await wakingFixture()
+  try {
+    const first = await play(f, [
+      leaveCommand,
+      says('Started it.'),
+      usage,
+      { end: true },
+      { wait: 80 },
+      commandDone,
+      says('It fetched 40 rows.'),
+      usage,
+    ])
+    expect(first.at(-1)).toMatchObject({ type: 'turn_completed', payload: { text: 'Started it.' } })
+    expect(runningTasks(first), 'named above the composer, and spared by the idle sweep').toEqual([
+      [{ taskId: 'call_fetch', kind: 'command', description: 'node fetch_throughput.mjs' }],
+    ])
+    await expect.poll(() => f.types().at(-1)).toBe('turn_completed')
+    const [started] = f.heard
+    expect(started).toMatchObject({ type: 'turn_started', payload: { follows: 'turn' } })
+    expect(started.payload?.turnId).not.toBe('turn')
+    expect(new Set(f.heard.map((event) => event.payload?.turnId)).size, 'one turn').toBe(1)
+    expect(runningTasks(f.heard)).toEqual([[]])
+    expect(f.heard.find((event) => event.type === 'tool_output')?.payload).toMatchObject({
+      toolUseId: 'call_fetch',
+      output: 'Command exited with code 0.',
+      status: 'success',
+    })
+    expect(f.heard.at(-1)?.payload).toMatchObject({ text: 'It fetched 40 rows.' })
+    expect(f.provider.listLiveSessions?.()[0]).toMatchObject({ turnActive: false })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a woken agent may ask for permission, and its usage does not end a turn whose steps follow', async () => {
+  const f = await wakingFixture()
+  const edit = { toolCallId: 'call_edit', kind: 'edit', title: 'Edit', rawInput: { TargetFile: 'notes.md' } }
+  try {
+    await play(f, [
+      says('Waiting.'),
+      { end: true },
+      { wait: 40 },
+      says('It is done, so I will note it.'),
+      usage,
+      { sessionUpdate: 'tool_call', ...edit, status: 'in_progress' },
+      { ask: { toolCall: edit } },
+      { sessionUpdate: 'tool_call_update', ...edit, status: 'completed' },
+      says('Noted.'),
+      usage,
+    ])
+    await expect.poll(() => f.types()).toContain('approval_requested')
+    await new Promise((done) => setTimeout(done, 200))
+    expect(f.types(), 'it waits for the person').not.toContain('turn_completed')
+    const asked = f.heard.find((event) => event.type === 'approval_requested')!
+    await f.provider.resolveApproval({
+      ...f.input,
+      turnId: String(asked.payload?.turnId),
+      requestId: String(asked.payload?.requestId),
+      approved: true,
+    })
+    await expect.poll(() => f.types().at(-1)).toBe('turn_completed')
+    expect(f.types().filter((type) => type === 'turn_started')).toHaveLength(1)
+    expect(f.heard.at(-1)?.payload).toMatchObject({ text: 'Noted.' })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a message, a Stop and the end of the agent each end the turn it opened by itself', async () => {
+  const f = await wakingFixture({ replied: 60_000, silent: 60_000 })
+  const wake = [says('Waiting.'), { end: true }, { wait: 30 }, says('Awake.')]
+  const awake = (count: number) =>
+    expect.poll(() => f.types().filter((type) => type === 'content_delta').length).toBe(count)
+  try {
+    await play(f, wake)
+    await awake(1)
+    // The person writes: their turn runs, after the agent's own is closed.
+    await play(f, [...wake, { wait: 150 }, says('More.')])
+    expect(f.types().slice(0, 3)).toEqual(['turn_started', 'content_delta', 'turn_completed'])
+    await awake(2)
+    // Stop: it is over at once, and what the agent still says is not a new turn.
+    await f.provider.interrupt({ ...f.input, turnId: 'turn', requestId: 'request' } as never)
+    await expect.poll(() => f.types().at(-1)).toBe('turn_failed')
+    expect(f.heard.at(-1)?.payload).toMatchObject({ reason: 'interrupted' })
+    const length = f.heard.length
+    await new Promise((done) => setTimeout(done, 300))
+    expect(f.heard).toHaveLength(length)
+    // The agent's process ends under one.
+    await play(f, wake)
+    await awake(3)
+    process.kill(f.provider.listLiveSessions!()[0].childPid!)
+    await expect.poll(() => f.types().at(-1)).toBe('turn_failed')
+    expect(String(f.heard.at(-1)?.payload?.message)).toContain('Antigravity')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('Stop between turns ends the commands an agent left running, and the next message still works', async () => {
+  const f = await wakingFixture()
+  try {
+    expect(await f.provider.stopBackgroundTasks?.('session'), 'nothing to stop').toBe(false)
+    await play(f, [leaveCommand, says('Started it.')])
+    expect(await f.provider.stopBackgroundTasks?.('session')).toBe(true)
+    expect(runningTasks(f.heard)).toEqual([[]])
+    expect(f.provider.listLiveSessions?.()[0]).toMatchObject({ hasChildProcess: false })
+    const next = await play(f, [says('Back.')])
+    expect(next.at(-1)).toMatchObject({ type: 'turn_completed', payload: { text: 'Back.' } })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an agent that is not known to carry on by itself opens no turn', async () => {
+  const heard: ConversationEvent[] = []
+  const f = await presetFixture('cursor-agent', 'bypass', {}, undefined, {
+    onSessionEvent: (event) => heard.push(event),
+  })
+  try {
+    const events = await play(f, [leaveCommand, says('Ok.'), { end: true }, { wait: 30 }, commandDone, says('Late.')])
+    await new Promise((done) => setTimeout(done, 200))
+    expect(runningTasks(events)).toEqual([])
+    expect(heard).toEqual([])
+  } finally {
+    await f.cleanup()
   }
 })
 
