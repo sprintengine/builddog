@@ -13,7 +13,7 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { CloseIcon, iconSize } from "../../components/glyphs";
 import { useReducedMotion } from "../../components/motion";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { fitPicture, type ToolPicture } from "./conversationImageLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -257,14 +257,12 @@ export function PictureViewer({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     figure: { alignSelf: "stretch", alignItems: "flex-start", gap: space.xs, paddingVertical: space.xs },
     frame: {
-      borderRadius: radius.overlay,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedCard(theme),
       overflow: "hidden",
     },
     placeholder: { width: "100%", height: PLACEHOLDER_HEIGHT },
@@ -278,3 +276,4 @@ const createStyles = ({ colors }: Theme) =>
     viewerCaption: { flexGrow: 0, maxHeight: 120, paddingHorizontal: space["2xl"], paddingTop: space.md },
     viewerCaptionText: { ...typography.body, color: colors.textDefault },
   });
+};

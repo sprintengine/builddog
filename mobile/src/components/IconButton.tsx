@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { hitTargetMin, radius, type Theme } from "../theme/tokens";
+import { hitTargetMin, radius, raisedControl, type Theme } from "../theme/tokens";
 
 interface IconButtonProps {
   /** Accessible name. The glyph itself is decorative here, so this is the only name. */
@@ -49,7 +49,7 @@ export function IconButton({ label, icon, onPress, disabled = false, variant = "
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     button: {
       // Positioning context for the focus ring, which is an absolutely-positioned
@@ -61,13 +61,9 @@ const createStyles = ({ colors }: Theme) =>
       justifyContent: "center",
       borderRadius: radius.control,
     },
-    outlined: {
-      borderWidth: 1,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurface,
-    },
+    outlined: raisedControl(theme),
     pressed: {
-      backgroundColor: colors.bgHover,
+      backgroundColor: theme.colors.bgHover,
     },
     disabled: {
       opacity: 0.4,

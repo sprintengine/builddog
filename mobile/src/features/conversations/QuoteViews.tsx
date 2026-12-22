@@ -9,7 +9,16 @@ import { ChevronIcon, QuoteIcon } from "../../components/glyphs";
 import { useReducedMotion } from "../../components/motion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, iconSize, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import {
+  fontWeight,
+  iconSize,
+  radius,
+  raisedControl,
+  space,
+  touchSlop,
+  typography,
+  type Theme,
+} from "../../theme/tokens";
 import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { messageParts } from "./quoteLogic";
 import { copy } from "../../../../src/shared/copy";
@@ -224,8 +233,9 @@ export function QuotePicker({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
     chip: {
       flexDirection: "row",
@@ -234,8 +244,10 @@ const createStyles = ({ colors }: Theme) =>
       maxWidth: "100%",
       minHeight: 32,
       paddingHorizontal: space.md,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       backgroundColor: colors.quoteTintSent,
+      borderColor: colors.quoteTint,
     },
     pressed: { opacity: 0.6 },
     chipLabel: { ...typography.meta, color: colors.quoteInk, flexShrink: 1 },
@@ -260,10 +272,8 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textPrimary,
       minHeight: 44,
       padding: space.md,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
     },
     commentText: { ...typography.body, color: colors.textDefault },
     pageWords: { ...typography.body, color: colors.textMuted },
@@ -277,12 +287,11 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textPrimary,
       textAlignVertical: "top",
       padding: space.lg,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurface,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
     },
   });
+};
 
 /** Beside a finished reply's Copy: quote from it into the next message. */
 export function QuoteReplyButton({ onPress }: { onPress: () => void }) {

@@ -32,7 +32,7 @@ import { copy } from "../../../../src/shared/copy";
 export type AgentGlyphState = "working" | "done" | "failed" | "stopped" | "unknown";
 
 const INK = {
-  working: "accentPrimary",
+  working: "toneGood",
   done: "textSubtle",
   failed: "toneError",
   stopped: "textSubtle",

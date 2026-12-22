@@ -2,16 +2,16 @@ import { Pressable, StyleSheet, Text } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { controlSize, radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
+import { controlSize, radius, raisedControl, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
 interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
   /**
-   * `primary` is the inverse-ink fill — the site's "Download now": neutral-900
-   * on the white page, neutral-100 on the black one. One per screen.
-   * `secondary` is the site's outlined "Learn more". `danger` is the same outline
-   * in danger ink. `ghost` is a bare label for tertiary actions (Sign out).
+   * `primary` is the raised fill: the accent in the BuildDog themes, the
+   * inverse ink in Dark and Light. One per screen. `secondary` is a raised
+   * control in the card's own colours, and `danger` is the same in danger ink.
+   * `ghost` is a bare label for a tertiary action.
    */
   variant?: "primary" | "secondary" | "danger" | "ghost";
   disabled?: boolean;
@@ -39,6 +39,7 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         styles[variant],
+        pressed && !disabled ? styles.pressed : null,
         pressed && !disabled ? pressedStyles[variant] : null,
         disabled ? styles.disabled : null,
       ]}
@@ -49,13 +50,15 @@ export function PrimaryButton({
   );
 }
 
-const createStyles = ({ colors }: Theme) => ({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return {
   styles: StyleSheet.create({
     button: {
       // The ring is an absolutely-positioned sibling, so the control must be its
       // positioning context.
       position: "relative",
-      minHeight: controlSize.sm,
+      minHeight: controlSize.md,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: radius.control,
@@ -64,23 +67,21 @@ const createStyles = ({ colors }: Theme) => ({
     },
     primary: {
       backgroundColor: colors.buttonBg,
+      boxShadow: depth.primary,
     },
-    secondary: {
-      backgroundColor: "transparent",
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
-    },
-    danger: {
-      backgroundColor: "transparent",
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
-    },
+    secondary: raisedControl(theme),
+    danger: raisedControl(theme),
     ghost: {
       backgroundColor: "transparent",
       paddingHorizontal: space.lg,
     },
+    // A control that cannot be pressed does not catch the light.
     disabled: {
       opacity: 0.45,
+      boxShadow: "none",
+    },
+    pressed: {
+      transform: [{ scale: 0.97 }],
     },
     label: {
       ...typography.body,
@@ -92,7 +93,7 @@ const createStyles = ({ colors }: Theme) => ({
       color: colors.buttonInk,
     },
     secondary: {
-      color: colors.textDefault,
+      color: colors.textPrimary,
     },
     danger: {
       color: colors.toneError,
@@ -103,10 +104,10 @@ const createStyles = ({ colors }: Theme) => ({
   }),
   pressedStyles: StyleSheet.create({
     primary: {
-      opacity: 0.85,
+      opacity: 0.9,
     },
     secondary: {
-      backgroundColor: colors.bgHover,
+      backgroundColor: colors.controlFillPressed,
     },
     danger: {
       backgroundColor: colors.toneErrorSoft,
@@ -115,4 +116,5 @@ const createStyles = ({ colors }: Theme) => ({
       backgroundColor: colors.bgHover,
     },
   }),
-});
+  };
+};

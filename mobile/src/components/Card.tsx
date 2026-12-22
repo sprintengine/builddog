@@ -5,18 +5,17 @@ import { FocusRing, useFocusRing } from "./FocusRing";
 import { ChevronIcon, iconSize, StatusShape } from "./glyphs";
 import { WorkingMark } from "./WorkingMark";
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
-import { cardShadow, radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
+import { radius, raisedCard, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
 /**
- * The card: the unit of every surface in the sprintengine.ai language. A white
- * card on the white page in Light, lifted by a faint ring and the site's soft
- * shadow; a neutral-900 card ringed in neutral-800 on the neutral-950 page in
- * Dark. A thread, a desktop, a setting group — each is
- * one of these, and lists are one `Card` of hairline-separated `CardRow`s.
+ * The card: the brightest paper, raised off the page by a hairline, a lit top
+ * edge and a small drop (`raisedCard`). A desktop, a setting group and a block
+ * of a pull request are each one of these, and lists are one `Card` of
+ * `CardRow`s with hairlines between them.
  *
- * `hero` is the site's landing card (`rounded-2xl p-8`): the one card on a
- * screen that carries the title and the primary action. `list` drops the
- * padding so rows can run edge to edge inside it.
+ * `hero` has more room inside: the one card on a screen that carries the title
+ * and the primary action. `list` drops the padding so rows can run edge to
+ * edge inside it.
  */
 export function Card({
   children,
@@ -174,37 +173,15 @@ export function StatusDot({
   );
 }
 
-/**
- * The card surface as a plain style object, for screens whose rows are
- * virtualized (a FlatList cannot be wrapped in one `Card`): each row wears the
- * same ring, radius and lift as a `Card`.
- */
-export function cardSurface({ colors, cardShadowOpacity }: Theme): ViewStyle {
-  return {
-    backgroundColor: colors.bgSurface,
-    borderRadius: radius.overlay,
-    borderWidth: 1,
-    borderColor: colors.cardRing,
-    shadowColor: colors.cardShadowColor,
-    shadowOpacity: cardShadowOpacity,
-    shadowOffset: cardShadow.offset,
-    shadowRadius: cardShadow.radius,
-    // Android has no soft shadow without elevation; a small one keeps the card
-    // lifted the same way in Light, and Dark's ring carries it alone.
-    elevation: cardShadowOpacity > 0 ? 2 : 0,
-  };
-}
-
 const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
     card: {
-      ...cardSurface(theme),
+      ...raisedCard(theme),
       paddingHorizontal: space.xl,
       paddingVertical: space.xl,
     },
     hero: {
-      borderRadius: radius.shell,
       paddingHorizontal: space["3xl"],
       paddingVertical: space["3xl"],
     },
@@ -227,7 +204,7 @@ const createStyles = (theme: Theme) => {
       borderTopColor: colors.borderSubtle,
     },
     rowSelected: {
-      backgroundColor: colors.bgSurfaceSelected,
+      backgroundColor: colors.bgSelected,
     },
     rowPressed: {
       backgroundColor: colors.bgHover,

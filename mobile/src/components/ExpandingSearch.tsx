@@ -116,7 +116,7 @@ const createStyles = ({ colors }: Theme) =>
       borderRadius: DISC / 2,
       borderWidth: 1,
       borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
     },
     rest: {
       flex: 1,

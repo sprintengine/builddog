@@ -1,18 +1,19 @@
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import iconCard from "../../assets/brand/build-dog-card.png";
-import { BuildDogWordmark } from "../../components/BuildDogWordmark";
+import { BuildDogLogo } from "../../components/BuildDogLogo";
+import { Card } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, type Theme, typography } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 
 /**
- * The first screen a phone with no paired desktop sees: the mark centred in the
- * space, and one door at the bottom where a thumb is.
+ * The first screen a phone with no paired desktop sees: the setup painting,
+ * which its route draws, and one raised card where a thumb is, with the logo
+ * and one door.
  *
  * One door, because there is one way in. The phone pairs with a desktop over
- * the tailnet, and that needs no account — possession of Studio's one-time
+ * the tailnet, and that needs no account: possession of Studio's one-time
  * link is the credential. There is no sign-in on this path.
  */
 export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }) {
@@ -20,24 +21,13 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
 
   return (
     <View style={styles.root}>
-      <View style={styles.centre}>
-        {/* The one place the app draws a mark, and it is the app icon itself:
-            the hound on its graphite tile that BuildDog wears on the Mac, cut
-            from the same master by scripts/generate-brand-icons.mjs. It is the
-            same dark tile in both themes, as the icon is. The wordmark under
-            it is the name, live text as everywhere else. */}
-        <View accessibilityLabel={copy.phone.pairing.welcomeScreen.buildDog} accessible style={styles.markGroup}>
-          <Image source={iconCard} style={styles.mark} accessibilityIgnoresInvertColors />
-          <View style={styles.wordmarkRow}>
-            <BuildDogWordmark size="header" />
-          </View>
+      <Card variant="hero" style={styles.card}>
+        <View style={styles.logo}>
+          <BuildDogLogo />
         </View>
-      </View>
-
-      <View style={styles.actions}>
         <Text style={styles.lead}>{copy.phone.pairing.welcomeScreen.pairWithStudioOnA}</Text>
         <PrimaryButton label={copy.phone.pairing.welcomeScreen.pairWithADesktop} onPress={onStartPairing} />
-      </View>
+      </Card>
     </View>
   );
 }
@@ -46,31 +36,13 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     root: {
       flex: 1,
-      paddingHorizontal: space["3xl"],
-      backgroundColor: colors.bgApp,
+      justifyContent: "flex-end",
+      padding: space.xl,
     },
-    centre: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    markGroup: {
-      alignItems: "center",
-      gap: space.xl,
-    },
-    mark: {
-      width: 128,
-      height: 128,
-    },
-    wordmarkRow: {
-      alignItems: "center",
-    },
-    actions: {
-      gap: space.md,
-      paddingBottom: space["4xl"] * 2,
-    },
+    card: { gap: space.xl },
+    logo: { paddingVertical: space.md },
     lead: {
-      ...typography.meta,
+      ...typography.body,
       color: colors.textMuted,
       textAlign: "center",
     },

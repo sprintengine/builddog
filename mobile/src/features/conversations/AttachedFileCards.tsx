@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FileTypeGlyph } from "../../components/glyphs";
 import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, iconSize, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { attachedFileName, attachedFileType, middleTruncateFileName, type AttachedFile } from "./attachedFiles";
 import { copy } from "../../../../src/shared/copy";
 
@@ -55,8 +55,9 @@ function AttachedFileCard({ path }: { path: string }) {
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     // The person's side of the transcript, as their bubble is.
     cards: {
       alignSelf: "flex-end",
@@ -74,13 +75,12 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.sm,
       paddingLeft: space.md,
       paddingRight: space.lg,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.agentInset,
     },
-    cardPressed: { backgroundColor: colors.bgHover },
+    cardPressed: { backgroundColor: colors.controlFillPressed },
     words: { flexShrink: 1, minWidth: 0 },
     name: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textPrimary },
     type: { ...typography.micro, color: colors.textSubtle },
   });
+};

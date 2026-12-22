@@ -157,9 +157,27 @@ last saw it until it is read again: read, never anything wrong.
 
 ## New
 
-New is the desktop's New chat composer: the prompt, the "+" for pictures,
-the model picker and send, with the strip tucked under the box saying where
-the chat runs: the machine, the project, Worktree, and the branch.
+New is laid out as the desktop's New chat. In the BuildDog themes the painting
+fills the window behind both system bars; Dark and Light have the same page on
+their plain ground. The brand's hound, or Dog where the chosen desktop runs
+him, and one line stand in the room above the composer (`NewChatGreeting.tsx`);
+when the keyboard leaves little room the hound goes first and then the line.
+The composer is the open chat's own, in the same place at the foot of the page,
+so nothing jumps when the chat starts, and the screen of a chat that is
+starting stands on the same painting. The keyboard opens when the box is
+tapped, not on arrival.
+
+Over the box, a row of raised pills says where the chat runs: the machine, the
+project, Worktree, and the branch (`ComposerStrip.tsx`). It is one line. What
+does not fit goes into a "⋮" at its end: the branch first, then the machine,
+then Worktree, and the project last (`composerStripLogic.ts`).
+
+The chat list's + opens New on the project that this phone last picked from
+Choose project or started a chat in, by whichever way New came to it, while its
+desktop still offers it (`useLastProject.ts`, read ahead so that the tap
+waits on nothing), and otherwise opens Choose project. The project pill opens
+Choose project over New, and a place chosen there comes back to the same New
+with its words kept.
 
 The "+" ends with **Schedule** where the pairing may operate the desktop
 (`workspace:operate`), as the desktop's "+" offers it: a switch that makes New
@@ -614,16 +632,22 @@ The chat's composer is New's: one box with the "+" (pictures, where the chat
 takes them), the model picker and send, or stop while a reply runs. The access
 preset is no longer a chip beside the model; it is the Access row in the model
 picker's sheet, as on New and the desktop. The chat and New stand on the
-conversation's ground (`agentSurface`, the theme's raised paper); the composer
-is one step above it (`composerSurface`) and the person's bubble and a
-command's output one step off it (`agentInset`).
+conversation's ground (`agentSurface`, which is the app's own ground); the
+composer is a raised card on it (`composerSurface`), and the person's bubble,
+the step cards, the pills and the controls are raised too. Words that scroll
+under the title, the pills and the composer fade into the ground.
+
+A request that the chat waits on takes the composer's place as one raised card:
+what is asked, its details, which scroll, and the answers stacked at full width
+with the main one in the accent. Where several requests wait, the card's head
+has the round buttons that step between them.
 
 The chat's box grows with the words to about six lines and then scrolls
 inside. Past that, an expand control sits in the box's top corner and opens
 the draft full screen: the same draft, collapse at the top left and the
 composer's send (queue, steer and the long press included) at the top right,
 clear of the keyboard. Sending collapses it, and so does the system back.
-New has none, since its box already takes the screen.
+New's box is the same one.
 
 Tucked under the composer, the strip says, on one line that never wraps: the
 machine's mark when the chat runs somewhere other than the paired desktop (its

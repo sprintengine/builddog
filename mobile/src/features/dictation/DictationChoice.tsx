@@ -1,4 +1,4 @@
-import { SettingsChoice } from "../../components/SettingsRow";
+import { SettingsCard, SettingsChoice } from "../../components/SettingsRow";
 import { useChatPref } from "../../storage/chatPrefs";
 import { dictationChoiceOffered, dictationChoiceShown } from "./machineDictationLogic";
 import { useSpeechDesktops } from "./useDesktopSpeech";
@@ -20,7 +20,7 @@ export function DictationChoice({ desktops }: { desktops: readonly DictationDesk
   const shown = dictationChoiceShown(choice, offering.length);
   const words = copy.phone.dictation.dictationChoice;
   return (
-    <>
+    <SettingsCard>
       <SettingsChoice
         accessibilityLabel={words.onThisPhone}
         label={words.onThisPhone}
@@ -34,6 +34,6 @@ export function DictationChoice({ desktops }: { desktops: readonly DictationDesk
         selected={shown === "machine"}
         {...(offering.length ? { sub: offering.join(", ") } : {})}
       />
-    </>
+    </SettingsCard>
   );
 }
