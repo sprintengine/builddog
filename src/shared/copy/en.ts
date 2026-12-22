@@ -7648,8 +7648,6 @@ export const en = {
           from: (what: unknown) => `from ${what}`,
           toolDetailIsUnavailableFor: 'Can’t show the details of this step',
           couldNotLoadToolOutput: 'Couldn’t load tool output',
-          refreshOutput: 'Refresh output',
-          showFinalOutput: 'Show final output',
           generatedImage: 'Generated image',
         },
         // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's

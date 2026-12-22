@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ConversationToolDetail, ConversationJsonValue } from '../../../../../../shared/conversation-runtime'
 import { presentToolItem, type ToolPresentation } from '../../../../../../shared/conversation/presentation'
 import { labelCommand } from '../../../../../../shared/conversation/commandLabel'
@@ -26,6 +26,7 @@ import { ConversationFileLink, conversationText, useConversationLinkContext } fr
 import { useConversationDisclosure } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { AnsiOutput } from '../AnsiOutput'
+import { isNearConversationEnd } from '../useStickToBottom'
 import { deriveEditHunks } from '../../../../../../shared/conversation/editHunks'
 import {
   lineCountedStep,
@@ -167,18 +168,26 @@ export function HighlightedCommand({ command }: { command: string }) {
 // scrolls the command out of sight; each has its own copy, because the one
 // wanted again is usually the command and the one pasted into a bug is the
 // output. The exit status sits on the header line in words the eye can skip —
-// quiet at 0, the error tone otherwise.
+// quiet at 0, the error tone otherwise. While the command runs, the output
+// follows its newest line, unless the reader has scrolled up from it.
 function CommandPanel({
   command,
   output,
   lines,
   exitCode,
+  running,
 }: {
   command: string
   output: string
   lines: AnsiLine[]
   exitCode?: number
+  running: boolean
 }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const following = useRef(running)
+  useLayoutEffect(() => {
+    if (following.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [output])
   return (
     <div className="group/tool-panel rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--terminal-bg)] font-mono text-meta leading-relaxed text-[color:var(--terminal-fg)]">
       <div className="flex items-start gap-2 py-1 pl-3 pr-1">
@@ -216,7 +225,14 @@ function CommandPanel({
           <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100">
             <CopyGlyphButton text={output} label={appCopy.panels.agentChat.toolRows.toolRow.copyOutput} size="xs" />
           </div>
-          <div className="max-h-72 overflow-auto px-3 py-2">
+          <div
+            ref={scroller}
+            data-command-output=""
+            className="max-h-72 overflow-auto px-3 py-2"
+            onScroll={({ currentTarget: { scrollTop, scrollHeight, clientHeight } }) => {
+              following.current = running && isNearConversationEnd(scrollTop, scrollHeight, clientHeight)
+            }}
+          >
             <AnsiOutput lines={lines} />
           </div>
         </div>
@@ -233,7 +249,10 @@ export function previewsAsImage(path: string): boolean {
 
 export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?: ConversationToolDetail }) {
   const input = object(detail?.input ?? tool.input)
-  const output = pretty(detail?.output ?? tool.output)
+  const running = tool.status === 'running'
+  // A running step's output is the one still arriving: a copy fetched while it
+  // ran is already behind it.
+  const output = pretty((running ? undefined : detail?.output) ?? tool.output)
   const presentation = presentToolItem(toolPresentationInput(tool))
   const kind = presentation.icon
   // Parsing megabytes of fetched output on every render (each streamed token
@@ -252,7 +271,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (kind === 'command') {
     const command = String(input.command ?? input.cmd ?? tool.summary ?? '')
     const exitCode = detail?.exitCode ?? tool.exitCode
-    return <CommandPanel command={command} output={output} lines={ansi ?? []} exitCode={exitCode} />
+    return <CommandPanel command={command} output={output} lines={ansi ?? []} exitCode={exitCode} running={running} />
   }
   if (tool.name === 'GenerateImage' && status !== 'error') {
     const prompt = String(input.prompt ?? '')
@@ -760,9 +779,9 @@ export const ToolRow = memo(function ToolRow({
   const detailKey = `${environment.id ?? environment.route ?? ''}:${key}:${tool.id}`
   // Open or closed is the view's, as every other row's is: filed by its key.
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `tool:${tool.id}`, false)
-  const [detail, setDetail] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
-  // Output fetched while the tool was still running is a snapshot of a moving
-  // target: it is shown but never cached, and can be fetched again.
+  const [fetched, setFetched] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
+  // What was fetched while the tool was still running is a snapshot of a moving
+  // target: it is never cached, and it is dropped once the tool has finished.
   const [partial, setPartial] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
@@ -770,6 +789,7 @@ export const ToolRow = memo(function ToolRow({
   // A tool an app gave agents says whose it is.
   const origin = useClientToolOrigin(tool.name)
   const running = tool.status === 'running'
+  const detail = partial && !running ? undefined : fetched
   const expandable = toolHasBody(tool, presentation.icon)
   const tone = running ? 'running' : presentation.tone
   const settledAt = running ? undefined : (tool.completedAt ?? tool.startedAt)
@@ -814,7 +834,7 @@ export const ToolRow = memo(function ToolRow({
         if (stillRunning) forgetDetail(detailKey)
         else cacheDetail(detailKey, result.detail)
         setPartial(stillRunning)
-        setDetail(result.detail)
+        setFetched(result.detail)
       } else setError(result.message)
     } catch (failure) {
       setError(
@@ -946,7 +966,9 @@ export const ToolRow = memo(function ToolRow({
           data-tool-step-body=""
           className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1.5 text-meta [&>*]:w-full"
         >
-          {heading?.body?.(detail?.output ?? tool.output) ?? <ToolBody tool={tool} detail={detail} />}
+          {heading?.body?.((running ? undefined : detail?.output) ?? tool.output) ?? (
+            <ToolBody tool={tool} detail={detail} />
+          )}
           {detail?.clipped ? (
             <InlineNotice tone="warn">{appCopy.panels.agentChat.toolRows.toolRow.outputTooLongShowingThe}</InlineNotice>
           ) : null}
@@ -963,16 +985,11 @@ export const ToolRow = memo(function ToolRow({
               {error}
             </InlineNotice>
           ) : null}
-          {!detail && !loading && (tool.truncated || tool.inputTruncated) ? (
+          {/* A running step shows its newest output as it arrives, so the
+              whole of it is offered once there is a whole. */}
+          {!detail && !loading && ((tool.truncated && !running) || tool.inputTruncated) ? (
             <GhostButton size="inline" onClick={() => void fetchDetail()}>
               {appCopy.panels.agentChat.toolRows.toolRow.showFullOutput}
-            </GhostButton>
-          ) : null}
-          {detail && partial && !loading ? (
-            <GhostButton size="inline" onClick={() => void fetchDetail()}>
-              {running
-                ? appCopy.panels.agentChat.toolRows.toolRow.refreshOutput
-                : appCopy.panels.agentChat.toolRows.toolRow.showFinalOutput}
             </GhostButton>
           ) : null}
         </div>

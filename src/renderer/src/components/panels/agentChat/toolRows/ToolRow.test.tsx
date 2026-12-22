@@ -600,26 +600,68 @@ test('fetched output is kept per environment: the same ids in another Studio are
   )
 })
 
-test('output fetched while the tool runs is not cached and can be fetched again once it finishes', async () => {
+test('a running command draws its newest output, and offers the whole of it once it has finished', async () => {
+  await withToolDetailDom(
+    () => ({ output: 'the whole output' }),
+    async ({ calls, show, click, expand, text }) => {
+      await show(truncatedCommand('live', { status: 'running', output: 'line 1' }))
+      await expand()
+      expect(text()).not.toContain('Show full output')
+      await show(truncatedCommand('live', { status: 'running', output: 'line 2' }))
+      expect(text()).toContain('line 2')
+      await show(truncatedCommand('live', { output: 'line 3' }))
+      await click('Show full output')
+      expect(text()).toContain('the whole output')
+      expect(calls).toHaveLength(1)
+    },
+  )
+})
+
+test('what was fetched while a step ran stands in for neither its newest output nor its last', async () => {
   let version = 0
   await withToolDetailDom(
-    () => ({ output: `output v${++version}` }),
-    async ({ calls, show, hide, click, expand, text }) => {
-      await show(truncatedCommand('live', { status: 'running' }))
+    () => ({ output: `fetched ${++version}` }),
+    async ({ show, click, expand, text }) => {
+      const cut = { inputTruncated: true }
+      await show(truncatedCommand('cut', { ...cut, status: 'running', output: 'line 1' }))
       await expand()
       await click('Show full output')
-      expect(text()).toContain('output v1')
-      await click('Refresh output')
-      expect(text()).toContain('output v2')
-      await show(truncatedCommand('live'))
-      await click('Show final output')
-      expect(text()).toContain('output v3')
-      expect(calls).toHaveLength(3)
-      // Only the finished output is kept for the row's next mount.
-      await hide()
-      await show(truncatedCommand('live'))
-      expect(text()).toContain('output v3')
-      expect(calls).toHaveLength(3)
+      await show(truncatedCommand('cut', { ...cut, status: 'running', output: 'line 2' }))
+      expect(text()).toContain('line 2')
+      expect(text()).not.toContain('fetched')
+      // Finished, it reads its whole detail again by itself, as a cut input does.
+      await show(truncatedCommand('cut', { ...cut, output: 'line 3' }))
+      expect(text()).toContain('fetched 2')
+    },
+  )
+})
+
+test('a running command keeps its newest line in view until the reader scrolls up, and again once they are back', async () => {
+  await withToolDetailDom(
+    () => ({ output: '' }),
+    async ({ show, expand }) => {
+      const run = (output: string, values: Partial<TranscriptToolEntry> = {}) =>
+        show(truncatedCommand('follow', { status: 'running', truncated: false, output, ...values }))
+      await run('line 1')
+      await expand()
+      const scroller = document.querySelector<HTMLElement>('[data-command-output]')!
+      let height = 500
+      Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => height })
+      Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 288 })
+      const scrollTo = (top: number) => {
+        scroller.scrollTop = top
+        scroller.dispatchEvent(new window.Event('scroll'))
+      }
+      await run('line 1\nline 2')
+      expect(scroller.scrollTop).toBe(500)
+      scrollTo(100)
+      height = 600
+      await run('line 1\nline 2\nline 3')
+      expect(scroller.scrollTop).toBe(100)
+      scrollTo(312)
+      height = 700
+      await run('line 1\nline 2\nline 3\nline 4')
+      expect(scroller.scrollTop).toBe(700)
     },
   )
 })
