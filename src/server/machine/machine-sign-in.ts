@@ -49,6 +49,8 @@ export type SignInFlow = {
   kind: 'device-code' | 'browser' | 'paste'
   /** How the one-time code looks, where it is not GitHub's `ABCD-1234`. */
   code?: RegExp
+  /** A refusal that the person can lift, as the CLI prints it, and what to do about it in plain words. */
+  refusal?: { printed: RegExp; says: string }
 }
 
 /** GitLab's sign-in, for first-run setup's clone step. */
@@ -73,7 +75,17 @@ export function giteaSignInFlow(host: string): SignInFlow | null {
 
 // not-copy-block: A table of the command-line tools that sign in here, whose names are product names and not words.
 export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
-  codex: { name: 'Codex', binary: 'codex', args: ['login', '--device-auth'], kind: 'device-code' },
+  codex: {
+    name: 'Codex',
+    binary: 'codex',
+    args: ['login', '--device-auth'],
+    kind: 'device-code',
+    // The account has sign-in by device code turned off: the CLI prints the first for a 404 and the second for a 403.
+    refusal: {
+      printed: /device code login is not enabled|device code request failed with status (?:403|404)\b/iu,
+      says: copy.server.machine.machineSignIn.codexDeviceCodeIsOff,
+    },
+  },
   cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },
   'claude-code': { name: 'Claude Code', binary: 'claude', args: ['auth', 'login'], kind: 'paste' },
   grok: { name: 'Grok', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
@@ -286,7 +298,11 @@ export function createSignIns(deps: SignInDeps) {
                 // Ended by a signal (timed out, cancelled): the CLI gave no reason.
                 message: copy.server.machine.machineSignIn.didNotSignIn(
                   flow.name,
-                  code === null ? '' : signInFailureReason(output),
+                  code === null
+                    ? ''
+                    : flow.refusal?.printed.test(output)
+                      ? flow.refusal.says
+                      : signInFailureReason(output),
                 ),
               },
         )

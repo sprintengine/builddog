@@ -141,6 +141,29 @@ test("a failed login is told in the CLI's own words, without its link and its pa
   )
 })
 
+test('an account that has device codes turned off is told where to turn them on, and any other refusal stays', async () => {
+  // What Codex printed when its server answered 404, 403 and 500.
+  const told = async (printed: string) => {
+    writeFileSync(join(dir, 'codex-refused'), `#!/bin/sh\necho "Error logging in: ${printed}" >&2\nexit 1\n`)
+    chmodSync(join(dir, 'codex-refused'), 0o755)
+    const started = await createSignIns({ resolve: async () => join(dir, 'codex-refused') }).start('codex')
+    return started.ok ? '' : started.message
+  }
+  const off =
+    "Couldn't sign in to Codex. Turn on device code sign-in for Codex in ChatGPT's security settings, then try again."
+  assert.equal(
+    await told(
+      'device code login is not enabled for this Codex server. Use the browser login or verify the server URL.',
+    ),
+    off,
+  )
+  assert.equal(await told('device code request failed with status 403 Forbidden'), off)
+  assert.match(
+    await told('device code request failed with status 500 Internal Server Error'),
+    /status 500 Internal Server Error$/u,
+  )
+})
+
 test('a browser link that is cancelled; a CLI that is missing; a CLI with no flow', async () => {
   const signIns = createSignIns({ resolve })
   const started = await signIns.start('cursor')
