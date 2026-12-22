@@ -225,13 +225,15 @@ export type ScheduledMessages = {
    * running), behind the ones the chat already waits on. `source` names the
    * command it came in on; the same one again is the same message, held once.
    * `carried` is what it brings beside its words, its pictures already copied
-   * to this disk.
+   * to this disk. A message from the person lets go what their Stop holds back;
+   * one that is not (`byPerson` false) goes ahead of it and leaves it held.
    */
   hold(
     chat: ScheduledMessageChat,
     text: string,
     source: string,
     carried?: ScheduledMessageCarried,
+    byPerson?: boolean,
   ): ScheduledMessageHoldResult
   /**
    * Send a held message ahead of the others its chat waits on: into the turn
@@ -641,6 +643,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     input: string,
     source: string,
     carrying?: ScheduledMessageCarried,
+    byPerson = true,
   ): ScheduledMessageHoldResult {
     const text = input.trim()
     const carried = carrying && carriesOf(carrying) ? carrying : undefined
@@ -678,13 +681,13 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       ...(carried ? { carried } : {}),
     }
     // A new message after a Stop goes ahead of what the Stop held back, which
-    // follows it.
+    // follows it when the person wrote it.
     place(
       entry,
       messages.find((candidate) => candidate.onHold && !candidate.sending && sameChat(candidate, chat)),
     )
     changed()
-    releaseChat(chat)
+    if (byPerson) releaseChat(chat)
     return { ok: true, id }
   }
 

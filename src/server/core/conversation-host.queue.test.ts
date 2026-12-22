@@ -374,6 +374,30 @@ test('a message scheduled for a time goes past a held queue, and does not let it
   }
 })
 
+test("another agent's queued message goes ahead of a held queue, and leaves it held", async () => {
+  const chat = await stopped()
+  try {
+    void chat.command({ kind: 'sendQueuedNow', queuedId: chat.of('One').id })
+    const one = await nextTurn(chat, 2)
+    // Queued, and held in place of a steer that this chat's agent does not take.
+    assert.equal((await chat.asAgent(queue('From an agent'))).ok, true)
+    assert.equal((await chat.asAgent({ kind: 'send', message: 'And again', steer: true })).ok, true)
+    assert.deepEqual(chat.texts(), ['From an agent', 'And again', 'Two', 'Three'])
+    assert.deepEqual(chat.held(), ['Two', 'Three'])
+    one.end()
+    const first = await nextTurn(chat, 3)
+    assert.equal(first.message, 'From an agent')
+    first.end()
+    const second = await nextTurn(chat, 4)
+    assert.equal(second.message, 'And again')
+    second.end()
+    await staysAt(chat, 4)
+    assert.deepEqual(chat.held(), ['Two', 'Three'])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
 test('a restart keeps a held queue held', async () => {
   const before = await stopped()
   const saved = await before.saved()

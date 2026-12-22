@@ -178,9 +178,9 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
       : null
   }
   return {
-    async hold(chat, text, source, attachments) {
+    async hold(chat, text, source, attachments, byPerson) {
       if (!attachments || (!attachments.images.length && !attachments.files.length)) {
-        const held = scheduled().hold(chat, text, source, attachments && carriedWords(attachments))
+        const held = scheduled().hold(chat, text, source, attachments && carriedWords(attachments), byPerson)
         return held.ok ? { ok: true } : { ok: false, message: held.reason }
       }
       if (scheduled().heldFrom(source) !== null) return { ok: true }
@@ -207,7 +207,7 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
           ),
         }
       }
-      const held = scheduled().hold(chat, text, source, carried)
+      const held = scheduled().hold(chat, text, source, carried, byPerson)
       // Refused, or held already under this command: what was made for it goes.
       if (!held.ok || held.repeat) {
         await rm(folder, { recursive: true, force: true }).catch(() => undefined)

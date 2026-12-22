@@ -845,13 +845,15 @@ export type ConversationHeldMessages = {
    * Hold `text` for the chat, with what it `carried` beside it
    * (`conversation-queued-attachments`), which the held messages make their
    * own before answering. `source` names the command it came in on: the same
-   * one twice is held once.
+   * one twice is held once. Only a message `byPerson` lets go what their Stop
+   * holds back.
    */
   hold(
     chat: ChatOf,
     text: string,
     source: string,
-    carried?: ConversationHeldAttachments,
+    carried: ConversationHeldAttachments | undefined,
+    byPerson: boolean,
   ): HeldAnswer | Promise<HeldAnswer>
   /**
    * Whether the command `source` was held already, still held or gone: sent
@@ -2236,7 +2238,7 @@ export function createConversationGatewayHost(
         if (heldMessages.heldBefore?.(source)) return { ok: true }
         const read = await carriedBy(key, deviceId, send)
         if (!read.ok) return read
-        const holding = await heldMessages.hold(chat, send.message, source, read.carried)
+        const holding = await heldMessages.hold(chat, send.message, source, read.carried, !registry.sendOrigin)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
