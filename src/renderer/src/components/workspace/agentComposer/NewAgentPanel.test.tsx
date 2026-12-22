@@ -1660,6 +1660,7 @@ test('NewAgentPanel', async () => {
       const view = await render()
       assert.equal(view.container.querySelector('h1')?.textContent, 'What should we build?')
       assert.ok(view.container.querySelector('img[data-new-chat-hound]'), 'with the hound over it')
+      assert.ok(view.container.querySelector('.new-chat-ground'), "and the theme's painting behind it")
       view.unmount()
     })
 

@@ -3608,8 +3608,18 @@ export default function NewAgentPanel({
               ? commandLine.message
               : appCopy.workspace.agentComposer.newAgentPanel.readingThisAgentsLaunchCommand
 
+  // A theme with a painting shows it behind the greeting (`.new-chat-ground` in
+  // index.css). Where the pane holds something to read on its own ground
+  // instead, such as the extension ideas or a schedule's runs, it stays plain.
+  const greets = !extensionMode && !terminalUnavailable && !containerSetup && !editing
+
   return (
-    <div ref={rootRef} className="relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)]">
+    <div
+      ref={rootRef}
+      className={`relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)] ${
+        greets ? 'new-chat-ground' : ''
+      }`}
+    >
       {showCloseButton ? (
         <div className="absolute right-3 top-3">
           <CloseIconButton onClick={onClose} aria-label={appCopy.workspace.agentComposer.newAgentPanel.cancel} />
@@ -4299,10 +4309,11 @@ export default function NewAgentPanel({
 }
 
 // The greeting gives way as the space above the box runs short (see
-// `.new-chat-greeting` in index.css): short at 5.5rem, and cramped at 2rem.
+// `.new-chat-greeting` in index.css): short at 8rem, and cramped at 4.5rem,
+// which is what the hound and the line need at the line's larger size.
 const GREETING_SIZES: SizeAttributes = {
-  'data-short': ({ height }) => height <= 88,
-  'data-cramped': ({ height }) => height <= 32,
+  'data-short': ({ height }) => height <= 128,
+  'data-cramped': ({ height }) => height <= 72,
 }
 
 // The extension ideas take two columns from 520px of the box's width.
