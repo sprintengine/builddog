@@ -4774,6 +4774,8 @@ export const en = {
       thisChatHasNoMessages: 'This chat has no messages to hand off yet.',
       theConversationCouldNotBe2: 'Couldn’t hand off the chat.',
       thatMessageIsNoLonger: 'That message is no longer in this chat.',
+      theMessagesBeforeThisOne:
+        'The reply before this message is too long for BuildDog to pass on to the agent, so the chat can’t go back to it.',
       thereIsNoRecordOf:
         'BuildDog didn’t save a point to return to before this message, so the chat can’t go back to it.',
       aForkNeedsAChat: 'A fork needs its own new chat.',

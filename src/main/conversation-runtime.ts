@@ -1243,9 +1243,13 @@ export class ConversationRuntime {
         .catch(() => undefined)
       if (first) this.updateExcerpts(session, first)
       for (const event of previousTranscript) this.updateExcerpts(session, event)
-      if (!stateful) session.history = completedHistory(previousTranscript)
-      else if (!ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id))
-        fallbackHistory = completedHistory(previousTranscript)
+      if (!stateful || !ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id)) {
+        // The turns that a rewind took out can fill the whole of this page.
+        const rewound = previousTranscript.some((event) => typeof event.payload?.rewoundFromSeq === 'number')
+        const history = rewound ? await this.readHistory(session) : completedHistory(previousTranscript)
+        if (stateful) fallbackHistory = history
+        else session.history = history
+      }
     }
     // The project's knowledge base: one line in the agent's standing
     // instructions, its folder readable, its MCP server started with the
@@ -4747,7 +4751,15 @@ export class ConversationRuntime {
   }
 
   private async readHistory(session: RuntimeSession): Promise<ConversationMessage[]> {
-    return completedHistory((await this.readRecentTranscript(session)) ?? [])
+    const standing = await this.readStanding(session).catch(() => null)
+    return completedHistory(standing?.events ?? [])
+  }
+
+  /** The end of a chat without what a rewind took out of it, or what stands before `beforeSeq`, bounded like a page. */
+  private async readStanding(key: ConversationTranscriptInput, beforeSeq?: number) {
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    await this.eventLog.flush(path)
+    return this.transcripts.standing(key.workspaceRoot, path, { bytes: this.transcriptLimits.pageBytes, beforeSeq })
   }
 
   /**
@@ -5130,11 +5142,12 @@ export class ConversationRuntime {
       if (!target.ok) return target
       const providerId = live[0]?.providerId ?? target.event.providerId
       const adapter = this.getAdapterForProviderId(providerId)
-      const history = adapter?.rewindsFromHistory
-        ? completedHistory(
-            ((await this.readRecentTranscript(key)) ?? []).filter((event) => event.seq! < target.fromSeq),
-          )
-        : undefined
+      const standing = adapter?.rewindsFromHistory ? await this.readStanding(key, target.fromSeq) : undefined
+      const history = standing && completedHistory(standing.events)
+      // More came before than could be read, and none of it is a whole turn:
+      // the agent would go on knowing nothing of what stays on the screen.
+      if (standing?.cut && !history?.length)
+        return { ok: false, message: copy.main.conversationRuntime.theMessagesBeforeThisOne }
       if (target.uncharted && !history) return { ok: false, message: copy.main.conversationRuntime.thereIsNoRecordOf }
       if (!adapter?.rewind || adapter.capabilities?.rewind !== true)
         return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
@@ -5899,8 +5912,7 @@ function withoutRewound(events: ConversationEvent[]): ConversationEvent[] {
   return events.filter(({ seq = 0 }) => !hidden.some((range) => seq >= range.from && seq < range.before))
 }
 
-function completedHistory(stored: ConversationEvent[]): ConversationMessage[] {
-  const events = withoutRewound(stored)
+function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined
   let assistant = ''

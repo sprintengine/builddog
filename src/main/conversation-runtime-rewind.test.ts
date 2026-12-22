@@ -63,7 +63,7 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 
 // A stateful provider whose every turn ends where a real one would say its
 // session stood: the next entry of one provider session.
-type ProviderOptions = { rewind?: boolean; cursors?: boolean; fromHistory?: boolean }
+type ProviderOptions = { rewind?: boolean; cursors?: boolean; fromHistory?: boolean; pageBytes?: number }
 function rewindingProvider(record: Calls, options: ProviderOptions = {}) {
   let entries = 0
   const adapter: ConversationProviderAdapter = {
@@ -116,6 +116,7 @@ async function setup(options: ProviderOptions = {}) {
       new ConversationRuntime({
         database: testChatDatabase(),
         adapters: [rewindingProvider(record, options)],
+        ...(options.pageBytes ? { transcriptLimits: { pageBytes: options.pageBytes } } : {}),
         getProviderById: () => undefined,
         secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
       })
@@ -277,4 +278,33 @@ test('what a rewind owes a fork is not taken back by the older mark the fork beg
   // Back at the start there is nothing to owe, whatever was owed before.
   await back('one')
   assert.deepEqual(await restart(), { seed: undefined, words: [] })
+})
+
+test('a long chat taken back far keeps the end of what stays, not of what goes', async () => {
+  // A page holds a turn or two of the long ones here.
+  const chat = await setup({ cursors: false, fromHistory: true, pageBytes: 16 * 1024 })
+  const long = (name: string) => `${name} ${'x'.repeat(3 * 1024)}`
+  const [taken, ...later] = ['taken', 'a', 'b', 'c', 'd', 'e'].map(long)
+  for (const message of ['one', 'two', taken!]) await chat.send(message)
+  const back = async (text: string) => chat.runtime.rewindToTurn({ key: chat.key, turnSeq: await chat.seqOf(text) })
+  // Taken back once before, and not in what is handed on.
+  assert.deepEqual(await back(taken!), { ok: true })
+  for (const message of ['three', ...later]) await chat.send(message)
+  assert.deepEqual(await back('three'), { ok: true })
+  const words = ['one', 'reply to one', 'two', 'reply to two']
+  assert.deepEqual(chat.record.handed.at(-1), { words })
+  await chat.runtime.shutdown()
+  await chat.open()
+  assert.deepEqual(chat.record.handed.at(-1), { seed: true, words })
+})
+
+test('a rewind is refused when none of what stays could be handed on', async () => {
+  const chat = await setup({ cursors: false, fromHistory: true, pageBytes: 2 * 1024 })
+  await chat.send(`one ${'x'.repeat(4 * 1024)}`)
+  await chat.send('two')
+  const before = await chat.events()
+  const refused = await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: await chat.seqOf('two') })
+  assert.match(refused.ok ? '' : refused.message, /too long/u)
+  assert.deepEqual(chat.record.rewinds, [])
+  assert.deepEqual(await chat.events(), before)
 })
