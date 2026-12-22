@@ -1,6 +1,7 @@
 import type { ColorValue } from "react-native";
-import Svg, { Path, Rect, type SvgProps } from "react-native-svg";
+import Svg, { Path, Rect, Text as SvgText, type SvgProps } from "react-native-svg";
 
+import { customAgentLetter, customAgentNameFromId } from "../../../../packages/studio-protocol/src/custom-agents";
 import { useTheme } from "../../theme/ThemeProvider";
 import { iconSize } from "./Glyph";
 import { resolveCliLogoKind } from "./cliLogoKind";
@@ -139,6 +140,18 @@ export function CliLogo({
 
     case "antigravity":
       return frame("22.5 28 134.4 124", <Path fill="currentColor" d={ANTIGRAVITY_PATH} />);
+
+    // An agent that the person added has no mark, so it wears its first letter.
+    case "letter":
+      return frame(
+        "0 0 24 24",
+        <>
+          <TileFrame />
+          <SvgText x={12} y={16} textAnchor="middle" fontSize={11} fontWeight="600" fill="currentColor">
+            {customAgentLetter(customAgentNameFromId(cli ?? ""))}
+          </SvgText>
+        </>,
+      );
 
     case "terminal":
       return frame(
