@@ -69,7 +69,7 @@ function rewindingProvider(record: Calls, options: ProviderOptions = {}) {
   const adapter: ConversationProviderAdapter = {
     id: 'rewinding',
     sessions: 'stateful',
-    capabilities: { ...CAPABILITIES, rewind: options.rewind !== false },
+    capabilities: { ...CAPABILITIES, rewind: options.rewind !== false, fork: options.fromHistory === true },
     listModels: () => ['model'],
     startSession: (input) => {
       record.starts.push({ resumeSessionId: input.resumeSessionId, resumeSessionAt: input.resumeSessionAt })
@@ -98,7 +98,10 @@ function rewindingProvider(record: Calls, options: ProviderOptions = {}) {
       if (options.fromHistory) record.handed.push({ words: input.keptHistory?.map((message) => message.content) })
       return { ok: true }
     }
-  if (options.fromHistory) adapter.rewindsFromHistory = true
+  if (options.fromHistory) {
+    adapter.rewindsFromHistory = true
+    adapter.fork = async () => ({ ok: true, cursor: null })
+  }
   return adapter
 }
 
@@ -107,15 +110,17 @@ async function setup(options: ProviderOptions = {}) {
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], rewinds: [], handed: [] }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
-  const open = async () => {
-    const runtime = new ConversationRuntime({
-      database: testChatDatabase(),
-      adapters: [rewindingProvider(record, options)],
-      getProviderById: () => undefined,
-      secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
-    })
+  const open = async (target = key, running?: ConversationRuntime) => {
+    const runtime =
+      running ??
+      new ConversationRuntime({
+        database: testChatDatabase(),
+        adapters: [rewindingProvider(record, options)],
+        getProviderById: () => undefined,
+        secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
+      })
     runtimes.add(runtime)
-    const started = await runtime.startSession({ ...key, providerId: 'rewinding', modelId: 'model' })
+    const started = await runtime.startSession({ ...target, providerId: 'rewinding', modelId: 'model' })
     assert.ok(started.ok)
     return { runtime, sessionId: started.session.sessionId }
   }
@@ -233,4 +238,43 @@ test('a provider that keeps no point to go back to starts afresh on the conversa
     seed: undefined,
     words: [...kept, 'two again', 'reply to two again'],
   })
+})
+
+test('what a rewind owes a fork is not taken back by the older mark the fork began with', async () => {
+  const chat = await setup({ cursors: false, fromHistory: true })
+  for (const message of ['one', 'two']) await chat.send(message)
+  const fork = { ...chat.key, agentId: 'fork' }
+  const reply = (await chat.events()).findLast((entry) => entry.type === 'turn_completed')
+  const turnId = String(reply?.payload?.turnId)
+  assert.ok((await chat.runtime.forkAtTurn({ key: chat.key, newAgentId: 'fork', side: 'assistant', turnId })).ok)
+  let runtime = chat.runtime
+  let { sessionId } = await chat.open(fork, runtime)
+  const send = async (message: string) => assert.ok((await runtime.sendTurn({ sessionId, message })).ok)
+  const back = async (text: string) => {
+    const transcript = await runtime.readTranscript(fork)
+    assert.ok(transcript.ok)
+    const at = transcript.events.findLast(({ type, payload }) => type === 'user_message' && payload?.text === text)
+    assert.deepEqual(await runtime.rewindToTurn({ key: fork, turnSeq: at!.seq! }), { ok: true })
+  }
+  const restart = async () => {
+    await runtime.shutdown()
+    ;({ runtime, sessionId } = await chat.open(fork))
+    return chat.record.handed.at(-1)
+  }
+  const kept = ['one', 'reply to one', 'two', 'reply to two']
+
+  await send('three')
+  await back('three')
+  assert.deepEqual(await restart(), { seed: true, words: kept })
+  // A command carries none of it, so the message after is owed it still.
+  await send('/status')
+  assert.equal((await restart())?.seed, true)
+  // Taken back twice, the second time to a message from before the fork.
+  await send('four')
+  await back('four')
+  await back('two')
+  assert.deepEqual(await restart(), { seed: true, words: ['one', 'reply to one'] })
+  // Back at the start there is nothing to owe, whatever was owed before.
+  await back('one')
+  assert.deepEqual(await restart(), { seed: undefined, words: [] })
 })

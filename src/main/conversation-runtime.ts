@@ -5171,8 +5171,9 @@ export class ConversationRuntime {
               // Back to the start of a handed-off session: its next message
               // points it at the file again.
               ...(target.handoffPath ? { handoffSeedOwed: target.handoffPath } : {}),
-              // A new session that is owed the conversation, as a fork's is.
-              ...(history?.length ? { seedFromHistory: true } : {}),
+              // Whether the new session is owed the conversation, as a fork's
+              // is: said either way, so that an older mark is not asked.
+              ...(history ? { seedFromHistory: history.length > 0 } : {}),
             },
           }
           this.sequences.set(path, event.seq!)
@@ -5757,11 +5758,12 @@ export class ConversationRuntime {
       settled: boolean
       completed: Set<string>
       forked: boolean
-      seed: boolean
+      // Whether the conversation is owed: unset until the newest event that says.
+      seed?: boolean
       handoff?: string
       handoffKnown: boolean
       hidden: Array<{ from: number; before: number }>
-    } = { settled: false, completed: new Set(), forked: false, seed: false, handoffKnown: false, hidden: [] }
+    } = { settled: false, completed: new Set(), forked: false, handoffKnown: false, hidden: [] }
     try {
       await this.eventLog.flush(this.transcriptPath(workspaceRoot, workspaceId, agentId))
       await this.transcripts.findLast(
@@ -5771,13 +5773,17 @@ export class ConversationRuntime {
           const turnId = typeof event.payload?.turnId === 'string' ? event.payload.turnId : undefined
           if (event.type === 'turn_completed' && turnId) walk.completed.add(turnId)
           const completedMessage = event.type === 'user_message' && turnId !== undefined && walk.completed.has(turnId)
-          if (completedMessage || event.payload?.historySeeded === true) walk.settled = true
-          // Gone back to a message that no provider session ends before: owed
-          // the conversation, unless a message sent since has carried it.
-          if (typeof event.payload?.rewoundFromSeq === 'number' && event.payload.seedFromHistory && !walk.settled) {
-            walk.seed = true
-            walk.settled = true
-          }
+          const seeded = event.payload?.historySeeded === true
+          if (completedMessage || seeded) walk.settled = true
+          // The newest of these says what is owed, whatever older marks said: a
+          // message that carried the conversation (a command carries none), a
+          // rewind to where no provider session ends, or the fork below.
+          if (seeded || (completedMessage && !opensWithSlash(event))) walk.seed ??= false
+          else if (
+            typeof event.payload?.rewoundFromSeq === 'number' &&
+            typeof event.payload.seedFromHistory === 'boolean'
+          )
+            walk.seed ??= event.payload.seedFromHistory
           if (!walk.found && isCursor(event)) walk.found = event
           // A rewind takes the turns from its message on out of the
           // conversation, and a handoff among them with them.
@@ -5792,10 +5798,10 @@ export class ConversationRuntime {
           }
           if (isForkMark(event)) {
             walk.forked = !walk.settled
-            walk.seed = !walk.settled && event.payload?.seedFromHistory === true
+            walk.seed ??= event.payload?.seedFromHistory === true
             return true
           }
-          return walk.found !== undefined && walk.settled && walk.handoffKnown
+          return walk.found !== undefined && walk.settled && walk.seed !== undefined && walk.handoffKnown
         },
       )
       const sessionId = text(walk.found?.payload?.providerSessionId)
