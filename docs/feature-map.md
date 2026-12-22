@@ -112,6 +112,11 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
+project's settings left off, and a line in the chat when one was too large to include):
+`src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:
+`src/main/providers/claude-agent-provider-project-instructions.test.ts`.
+
 **Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
 place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
 queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live

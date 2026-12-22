@@ -455,8 +455,19 @@ Chats on an API-key provider run no tools and have no permission control. Do
 not interpret a hidden approval control as a promise that a provider will ask
 for permission.
 
-A Claude chat loads only the person's user settings, never the project's, so
-the app's MCP gateway is handed to each Claude chat directly rather than read
+A Claude chat loads only the person's user settings, never the project's, and
+Claude Code reads a project's instructions only with its settings. So BuildDog
+reads them and puts them in the system prompt: `CLAUDE.md`,
+`.claude/CLAUDE.md`, the rules in `.claude/rules` and `CLAUDE.local.md`, each
+followed by the files it imports with `@path`, in Claude Code's own order and at
+most four imports deep. An import inside code or a comment is only words. A file
+is read only where it is inside the project once its links are followed, so a
+repository cannot put another file of the machine into the prompt. A file above
+64 KB, or one that would take the total above 192 KB, is left out, and the chat
+names it once. A rule for some paths only is not read, because Claude Code loads
+one when Claude opens a matching file.
+
+For the same reason, the app's MCP gateway is handed to each Claude chat directly rather than read
 from the workspace's `.mcp.json`. A scheduled agent's run that carries MCP
 servers starts its chat with them the same way: Claude through
 the SDK's `mcpServers`, Codex as `mcp_servers` config overrides for that chat's

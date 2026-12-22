@@ -40,7 +40,7 @@ import { randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openConfinedExistingFile, readBoundedConversationFile } from '../conversation-file-access'
+import { readProjectInstructions } from './claude-project-instructions'
 import {
   projectCommandsFingerprint,
   readProjectCommands,
@@ -419,9 +419,13 @@ type SessionState = {
   // The SDK reports cost as a running total for the life of one query() call;
   // the total already attributed to earlier turns of the live child.
   queryCostUsd: number
-  // What the check of a resumed session's file found that the conversation
-  // should be told, shown at the start of the turn that spawned the child.
-  resumeNote: string | null
+  // What starting the child found that the conversation should be told (a
+  // repaired session file, instructions left out for their size), shown at
+  // the start of the turn that spawned it.
+  startNotes: string[]
+  // The project instructions the chat has been told were left out for their
+  // size, so that each new child does not say so again.
+  instructionsLeftOut?: string
   // The live child's running Bash commands, read from the files it writes
   // their output to (claude-command-output.ts). Null for a child whose files
   // this machine cannot read.
@@ -1201,7 +1205,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }),
     )
     assertSpawnWanted(state, generation)
-    const instructions = await readWorkspaceInstructions(state.workspaceRoot)
+    const instructions = await readProjectInstructions(state.workspaceRoot)
+    const leftOut = instructions.tooLarge.join('\n')
+    if (leftOut && leftOut !== state.instructionsLeftOut)
+      state.startNotes.push(copy.main.providers.claudeAgentProvider.projectInstructionsTooLarge(instructions.tooLarge))
+    state.instructionsLeftOut = leftOut
     const studioGateway = await options.resolveStudioMcpServer?.().catch(() => null)
     const extensions = options.extensionContributions?.() ?? { mcpServers: [], pluginDirs: [] }
     const mcpServers = claudeMcpLaunch(
@@ -1220,7 +1228,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       VISUALS_INSTRUCTION,
       studioGateway ? SURFACES_INSTRUCTION : '',
       state.knowledgeBase?.instruction ?? '',
-      instructions,
+      instructions.text,
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -1251,7 +1259,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // which `claudeChatBaseEnv` set, or the volume folder in a container.
       const configDir = globalAgentConfigDir('claude', localAgentConfigContext(homedir(), env))
       const check = await ensureResumableTranscript(configDir, state.workspaceRoot, state.providerSessionId)
-      state.resumeNote = transcriptCheckNote(check)
+      const note = transcriptCheckNote(check)
+      if (note) state.startNotes.push(note)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
       // The chat's task list is held in memory, so a chat resumed after the
       // app restarted would start its next task tool row from an empty list:
@@ -1336,8 +1345,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // session on the CLI's default would show here, and hooks, which run
       // commands on this machine as soon as the session starts. Omitting the option loads every source,
       // so the list is always explicit. What the project contributes that the
-      // agent does need arrives another way: its CLAUDE.md through the system
-      // prompt above, attached skills as a plugin of their own, and the
+      // agent does need arrives another way: its CLAUDE.md, with what that
+      // imports and its rules, through the system prompt above
+      // (claude-project-instructions.ts), attached skills as a plugin of their own, and the
       // project's `.claude/commands` as another (claude-project-commands.ts).
       settingSources: ['user'],
       // Which is also why the app's MCP gateway is passed here rather than
@@ -1989,7 +1999,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         lastActivityAt: now(),
         stderrTail: '',
         queryCostUsd: 0,
-        resumeNote: null,
+        startNotes: [],
         spawning: null,
         spawnGeneration: 0,
         pendingSendUuids: new Set(),
@@ -2104,12 +2114,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       state.turn = turn
       state.lastActivityAt = now()
       for (const pendingEvent of state.pendingSessionEvents.splice(0)) turn.queue.push(pendingEvent)
-      if (state.resumeNote) {
-        turn.queue.push(
-          eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output: state.resumeNote }),
-        )
-        state.resumeNote = null
-      }
+      for (const output of state.startNotes.splice(0))
+        turn.queue.push(eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output }))
       if (waiting.length > 0)
         turn.queue.push(
           eventFor(state, 'session_updated', {
@@ -2800,33 +2806,6 @@ export async function sweepStaleSkillPlugins(tempDir: string): Promise<void> {
 
 function isRunning(pid: number): boolean {
   return pid === process.pid || processIsRunning(pid)
-}
-
-// The project instructions Claude Code would read from a trusted checkout. The
-// project setting source is off (see ensureQuery), so they are read here and
-// appended to the system prompt: instructions only, never settings.
-// agent-config-dir-allow: a project's own instructions.
-const INSTRUCTION_FILES = ['CLAUDE.md', join('.claude', 'CLAUDE.md')]
-const INSTRUCTION_BYTES = 64 * 1024
-
-async function readWorkspaceInstructions(workspaceRoot: string): Promise<string> {
-  const sections: string[] = []
-  for (const name of INSTRUCTION_FILES) {
-    try {
-      const file = await openConfinedExistingFile(workspaceRoot, name)
-      try {
-        if ((await file.stat()).size > INSTRUCTION_BYTES) continue
-        const text = (await readBoundedConversationFile(file, INSTRUCTION_BYTES)).toString('utf8').trim()
-        // not-copy: These project instructions are sent to the agent as part of its input.
-        if (text) sections.push(`Contents of ${join(workspaceRoot, name)} (project instructions):\n\n${text}`)
-      } finally {
-        await file.close()
-      }
-    } catch {
-      // Absent, a symlink, or unreadable: the session runs without it.
-    }
-  }
-  return sections.join('\n\n')
 }
 
 // How long a child has to answer a control request — a permission-mode switch,

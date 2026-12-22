@@ -2612,6 +2612,10 @@ export const en = {
     providers: {
       // src/main/providers/claude-agent-provider.ts
       claudeAgentProvider: {
+        projectInstructionsTooLarge: (files: readonly string[]) =>
+          files.length === 1
+            ? `Claude started without this project’s ${files[0]}, because the file is too large to include. Claude can still open it if you ask.`
+            : `Claude started without some of this project’s instructions, because they are too large to include: ${files.join(', ')}. Claude can still open them if you ask.`,
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
         bypassCannotRunAsRoot:
