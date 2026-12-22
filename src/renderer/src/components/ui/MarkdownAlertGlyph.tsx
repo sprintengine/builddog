@@ -1,6 +1,5 @@
 import type { JSX } from 'react'
-
-export type MarkdownAlertKind = 'note' | 'tip' | 'important' | 'warning' | 'caution'
+import type { MarkdownAlertKind } from '../../../../shared/conversation/markdownAlerts'
 
 // One mark per alert kind in a rendered document, so the urgency reads by shape
 // before the title is read and survives greyscale. 16-grid, 1.4 line work,

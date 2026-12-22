@@ -80,6 +80,7 @@ import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { test, vi } from 'vitest'
+import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
@@ -984,7 +985,19 @@ test('AgentChatView', async () => {
   const laneWindow = { api: { platform: 'darwin' } as Record<string, unknown> }
   vi.stubGlobal('window', laneWindow)
   await installStudioLoopback(laneWindow).welcomed()
-  const laneMarkup = renderToStaticMarkup(createElement(WorkTimeline, { tools: laneTools, live: true }))
+  const laneMarkup = renderToStaticMarkup(
+    createElement(
+      ConversationLinkProvider,
+      {
+        viewKey: 'view',
+        workspaceId: 'workspace',
+        workspaceRoot: '/repo',
+        cwd: '/repo',
+        agentId: 'agent',
+      } as Parameters<typeof ConversationLinkProvider>[0],
+      createElement(WorkTimeline, { tools: laneTools, live: true }),
+    ),
+  )
   vi.unstubAllGlobals()
   assert.ok(laneMarkup.includes('Explore agent'), 'a running lane names the agent that was spawned')
   assert.ok(laneMarkup.includes('general-purpose agent'), 'concurrent lanes both render')
