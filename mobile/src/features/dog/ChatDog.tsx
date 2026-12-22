@@ -19,12 +19,15 @@ export function ChatDog({
   awaitingApproval,
   entries,
   backgroundAgents,
+  size = SIZE,
 }: {
   activeTurn: boolean;
   awaitingApproval: boolean;
   entries: readonly TranscriptEntry[];
   /** Background subagents that are still running after the turn ended. */
   backgroundAgents?: number;
+  /** How wide he is, in points; New chat draws him larger. */
+  size?: number;
 }) {
   const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents });
   const [asleep, setAsleep] = useState(false);
@@ -52,7 +55,7 @@ export function ChatDog({
         setPetting(true);
       }}
     >
-      <DogFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} size={SIZE} onClipEnd={petted} />
+      <DogFigure key={petting ? `pet-${pets}` : "mood"} clip={clip} size={size} onClipEnd={petted} />
     </Pressable>
   );
 }

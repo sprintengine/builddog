@@ -45,7 +45,7 @@ test("radius carries the system's four semantic names, at the site's values, and
   // rounded-full chips, rounded-md controls, rounded-xl cards/sheets, rounded-2xl hero;
   // then the message box and the context strip under it, the desktop's
   // `--sem-radius-composer` and `--sem-radius-composer-strip`.
-  assert.deepEqual(radius, { chip: 999, control: 8, overlay: 12, shell: 16, composer: 22, composerStrip: 16 });
+  assert.deepEqual(radius, { chip: 999, control: 8, overlay: 12, shell: 16, composer: 22 });
 });
 
 // The pointer scale's control heights are mouse targets. Every touch control must

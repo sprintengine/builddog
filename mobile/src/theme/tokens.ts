@@ -679,13 +679,11 @@ export const radius = {
   overlay: 12,
   shell: 16,
   /**
-   * `--sem-radius-composer`: the message box, New's and the chat's alike
-   *. Rounder than a card, so the one place you
-   * write reads as its own thing.
+   * `--sem-radius-composer`: the message box, New's and the chat's
+   * alike. Rounder than a card, so the one place you write reads as its own
+   * thing.
    */
   composer: 22,
-  /** `--sem-radius-composer-strip`: the context strip tucked under New's box, rounded at the bottom only. */
-  composerStrip: 16,
 } as const;
 
 /**
