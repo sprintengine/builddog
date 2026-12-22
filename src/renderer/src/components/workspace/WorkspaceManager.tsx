@@ -4898,10 +4898,6 @@ export default function WorkspaceManager() {
   // does, so nothing handed to it may be rebuilt on a render that changed
   // nothing it shows. Handlers go through `useStableCallback`; the two slots
   // are memoized on what they render.
-  // Dragging the sidebar's edge past its narrowest hides it, except in Settings.
-  const setSidebarCollapsedByDrag = useStableCallback((collapsed: boolean) => {
-    if (!settingsOverlayOpen) setSidebarCollapsed(collapsed)
-  })
   const sidebarToggle = useStableCallback(() => runCommand('workspace.sidebar.toggle'))
   const sidebarNavigateBack = useStableCallback(() => runCommand('workspace.history.back'))
   const sidebarNavigateForward = useStableCallback(() => runCommand('workspace.history.forward'))
@@ -5295,7 +5291,8 @@ export default function WorkspaceManager() {
               onNewChatOnMachine={sidebarNewChatOnMachine}
               onRevealFolder={sidebarRevealFolder}
               onDeleteSettledChat={sidebarDeleteSettledChat}
-              onSetSidebarCollapsed={setSidebarCollapsedByDrag}
+              onSetSidebarCollapsed={setSidebarCollapsed}
+              canCollapse={!settingsOverlayOpen}
               sidebarWidth={sidebarWidth}
               onSetSidebarWidth={setSidebarWidth}
             />
