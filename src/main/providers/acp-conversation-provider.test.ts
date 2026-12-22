@@ -65,6 +65,11 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(process.env.FAIL_NEW&&m.method==='session/new')return send({id:m.id,error:{code:-32603,message:'Internal error'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
  if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
+ // REMEMBERS: as OpenCode 1.18.32 was measured on 2026-12-22. Its modes and models are config options, and a
+ // session loaded in a new process reports the mode and the model it was left in as the current ones.
+ const left=()=>{try{return JSON.parse(require('node:fs').readFileSync('left.json','utf8'))}catch{return {}}};
+ if(process.env.REMEMBERS&&(m.method==='session/new'||m.method==='session/load')){const was=m.method==='session/load'?left():{};model=was.model??'opencode/big-pickle';mode=was.mode??'build';opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:model,options:['opencode/big-pickle','opencode/other'].map(value=>({value,name:value}))},{id:'mode',name:'Session Mode',category:'mode',type:'select',currentValue:mode,options:[{value:'build',name:'build'},{value:'plan',name:'plan'}]}]})}
+ if(process.env.REMEMBERS&&m.method==='session/set_config_option'){if(p.configId==='model')model=p.value;else mode=p.value;require('node:fs').writeFileSync('left.json',JSON.stringify({model,mode}));return result(m.id,{configOptions:[]})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
@@ -72,7 +77,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
    // KIMI_MODES: Kimi Code's four session modes, which its presets are told as. NO_MODES: an agent with none.
    // LEGACY_MODELS: the models as agents reported them before config options, switched with session/set_model.
    // HANDSHAKE_MODELS: the same state named only in the handshake's metadata, as Grok names it.
-   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS||process.env.NO_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
+   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:process.env.KIMI_LEFT_IN??'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS||process.env.NO_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
    // Like Cursor and OpenCode: the command list follows the new session, outside any turn. STRAY
    // text goes first, so a test that has seen the list knows the text was read too.
    if(m.method==='session/new'){if(process.env.STRAY)update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'STRAY OUTSIDE A TURN'}});update({sessionUpdate:'available_commands_update',availableCommands:[{name:'review',description:'Review changes',input:{hint:'[commit|branch]'}},{name:'triage',description:'Sort the open issues. (builtin skill)'},{name:'changelog',description:'Draft a changelog entry. (global)'},{name:'always-approve',description:'Toggle approvals',input:{hint:'on|off'}},{name:'exit',description:'Leave'}]})}
@@ -150,16 +155,18 @@ async function fixture(
   extra: {
     onSessionEvent?: (event: ConversationEvent) => void
     knowledgeBase?: { instruction: string; folder?: string }
+    modelId?: string
   } = {},
+  folder?: string,
 ) {
-  const root = await mkdtemp(join(tmpdir(), 'acp-provider-'))
+  const root = folder ?? (await mkdtemp(join(tmpdir(), 'acp-provider-')))
   const input = {
     ...extra,
     sessionId: 'session',
     workspaceId: 'workspace',
     agentId: 'agent',
     providerId: 'test-acp',
-    modelId: 'default',
+    modelId: extra.modelId ?? 'default',
     workspaceRoot: root,
     ...(resume || lostSessionId
       ? {
@@ -209,6 +216,7 @@ async function presetFixture(
   profileId: string,
   permissionPreset: ConversationPermissionPreset,
   env: Record<string, string> = {},
+  resumeSessionId?: string,
 ) {
   const root = await mkdtemp(join(tmpdir(), 'acp-preset-'))
   const support = await mkdtemp(join(tmpdir(), 'acp-preset-support-'))
@@ -241,6 +249,7 @@ async function presetFixture(
     modelId: 'default',
     workspaceRoot: root,
     permissionPreset,
+    ...(resumeSessionId ? { resumeSessionId } : {}),
   }
   const started = (await provider.startSession(input)) as ConversationEvent[]
   return {
@@ -392,6 +401,78 @@ test('ACP reports a failed session reload as a failed turn instead of dropping i
     await f.cleanup()
   }
 })
+// A chat's turn in one of its own modes; the running agent says which mode and model it is on.
+async function modeTurn(f: Awaited<ReturnType<typeof fixture>>, mode: 'default' | 'plan') {
+  let said = ''
+  for await (const event of await f.provider.sendTurn({
+    ...f.input,
+    turnId: `turn-${mode}`,
+    requestId: 'request',
+    message: 'argv',
+    mode,
+  }))
+    if (event.type === 'content_delta') said += String(event.payload?.text)
+  const { opened, mode: ran, model } = JSON.parse(said) as { opened: string; mode: string; model: string }
+  return { opened, mode: ran, model }
+}
+
+test('a chat that planned before it was reopened runs its next ordinary turn out of Plan mode', async () => {
+  const f = await fixture(false, undefined, { REMEMBERS: '1' })
+  try {
+    expect((await modeTurn(f, 'plan')).mode).toBe('plan')
+    expect(f.provider.disposeChildProcess?.('session')).toBe(true)
+    expect(await modeTurn(f, 'default')).toMatchObject({ opened: 'session/load', mode: 'build' })
+  } finally {
+    await f.cleanup()
+  }
+  // After a restart of the app no new session has been seen in the folder.
+  const root = await mkdtemp(join(tmpdir(), 'acp-left-'))
+  await writeFile(join(root, 'left.json'), JSON.stringify({ mode: 'plan' }))
+  const restarted = await fixture(false, 'native', { REMEMBERS: '1' }, {}, {}, root)
+  try {
+    expect(await modeTurn(restarted, 'default')).toMatchObject({ opened: 'session/load', mode: 'build' })
+  } finally {
+    await restarted.cleanup()
+  }
+})
+
+test("Default is the agent's own default model after a reload, not the model the session was left on", async () => {
+  const f = await fixture(false, undefined, { REMEMBERS: '1' })
+  try {
+    await f.provider.setModel?.({ ...f.input, nextModelId: 'opencode/other' })
+    expect((await modeTurn(f, 'default')).model).toBe('opencode/other')
+    // Moved to Default while the child was away, so the reload is what applies it.
+    f.provider.disposeChildProcess?.('session')
+    await f.provider.setModel?.({ ...f.input, nextModelId: 'default' })
+    expect(await modeTurn(f, 'default')).toMatchObject({ opened: 'session/load', model: 'opencode/big-pickle' })
+  } finally {
+    await f.cleanup()
+  }
+  // After a restart the agent is asked, on a session of its own, before the switch.
+  const root = await mkdtemp(join(tmpdir(), 'acp-left-'))
+  await writeFile(join(root, 'left.json'), JSON.stringify({ model: 'opencode/other' }))
+  const restarted = await fixture(false, 'native', { REMEMBERS: '1' }, {}, { modelId: 'opencode/other' }, root)
+  try {
+    await restarted.provider.setModel?.({ ...restarted.input, nextModelId: 'default' })
+    expect((await modeTurn(restarted, 'default')).model).toBe('opencode/big-pickle')
+    expect((await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')).toEqual([
+      'session/load',
+      'session/new',
+    ])
+  } finally {
+    await restarted.cleanup()
+  }
+})
+
+test('a Kimi Code chat reopened after a restart in the mode of a looser preset does not keep it under No flag', async () => {
+  const f = await presetFixture('kimi-code-agent', 'none', { ...KIMI, KIMI_LEFT_IN: 'auto' }, 'native')
+  try {
+    expect((await launched(f)).mode).toBe('default')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('ACP keeps its session when reopening it fails for a reason other than it being gone', async () => {
   const f = await fixture()
   try {

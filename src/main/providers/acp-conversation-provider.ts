@@ -133,6 +133,11 @@ export type AcpProfile = {
   // only asked that way when its handshake says it can delete a session. Its
   // models otherwise come from the first real chat's own session.
   bareSessionNeedsDelete?: boolean
+  // Set for an agent that reopens a session on the default model of the moment
+  // rather than on the one the session ran. A chat on Default is then already
+  // where it should be, and choosing the model again would write it back over
+  // a default the person has changed since.
+  loadsOnDefaultModel?: boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -199,6 +204,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     asksQuestion: (request) => request.options.some((option) => option.optionId === '__ask_question_skip__'),
     authHint: copy.server.acpConversationProvider.runAgentLoginInA,
     authenticate: 'cursor_login',
+    loadsOnDefaultModel: true,
     images: true,
     planMode: true,
   },
@@ -804,12 +810,10 @@ type State = {
   modes: string[]
   defaultMode?: string
   modeConfigId?: string
-  // How the agent switches models (acpAgentModels), the value it started on
-  // (what the CLI's own default row maps back to), and the model the live
-  // session is on — a switch is applied at the start of the next turn when
-  // these disagree.
+  // How the agent switches models (acpAgentModels), and the model the live
+  // session is on: a switch is applied at the start of the next turn when the
+  // chat's differs.
   modelSwitch?: AcpModelSwitch
-  defaultModelValue?: string
   appliedModelId?: string
   // The model list last reported to the runtime, so a respawn or an update
   // that changes it is reported again and one that does not is not.
@@ -1010,7 +1014,7 @@ export async function probeAcpModels(
     timeoutMs?: number
     spawnChild?: typeof spawn
   },
-): Promise<ConversationWireModelOption[] | null> {
+): Promise<ReturnType<typeof acpAgentModels> | null> {
   const command = await options.detect()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
   const env = withAgentConfigDir(profile.cli, { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) })
@@ -1083,7 +1087,7 @@ export async function probeAcpModels(
       models = updated
     } else if (updated) models = updated
     if (deletes) await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
-    return models ? models.options : null
+    return models ?? null
   } finally {
     if (timer) clearTimeout(timer)
     child.stdin.end()
@@ -1099,6 +1103,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // last report from any folder answers an ask that names none.
   const knownModels = new Map<string, ConversationWireModelOption[]>()
   let latestModels: ConversationWireModelOption[] | undefined
+  // The mode and the model a new session starts on, by folder: what "no mode
+  // of the chat's own" and the Default model mean there. Learnt from a new
+  // session alone. A reopened one reports what it was left in (Plan, or a
+  // model since switched to), which is no default of anybody's. The mode can
+  // follow how the child was started too, so its key says that as well.
+  const defaultModes = new Map<string, string>()
+  const defaultModels = new Map<string, string>()
+  const folderOf = (state: State) => resolve(state.input.workspaceRoot!)
   // Discoveries under way, by folder, so a second ask waits on the first; and
   // when one last failed, so a list read again soon does not start another.
   const discovering = new Map<string, Promise<ConversationWireModelOption[] | null>>()
@@ -1213,7 +1225,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // An empty report is the agent offering none, and replaces the last list.
   const noteModels = (state: State, models: ConversationWireModelOption[]) => {
     state.capabilities = { ...state.capabilities, models }
-    knownModels.set(resolve(state.input.workspaceRoot!), models)
+    knownModels.set(folderOf(state), models)
     latestModels = models
   }
   // Asks the agent which models it offers in a folder without opening the
@@ -1237,7 +1249,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           modelId: 'default',
           workspaceRoot: folder,
         }
-        const models = await probeAcpModels(profile, folder, {
+        const probed = await probeAcpModels(profile, folder, {
           detect: () => (options.detect ?? ((value) => detectAcpCommand(profile, value.cliRuntimes)))(input),
           buildEnv: () => environment(input),
           ...(options.spawnChild ? { spawnChild: options.spawnChild } : {}),
@@ -1245,11 +1257,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         })
         // An agent that names no models it can switch between is asked again
         // no sooner than one that failed: a list read is not a reason to.
-        if (!models) {
+        if (!probed) {
           failedDiscovery.set(key, Date.now())
           return null
         }
-        if (scratch === null) knownModels.set(key, models)
+        const models = probed.options
+        if (scratch === null) {
+          knownModels.set(key, models)
+          if (probed.current) defaultModels.set(key, probed.current)
+        }
         latestModels = models
         failedDiscovery.delete(key)
         for (const listener of modelListeners) listener()
@@ -1291,11 +1307,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     else state.input.onSessionEvent?.(event(state, 'session_updated', payload))
   }
   // A model applied to the live session, by whichever call the agent switches
-  // with. The CLI's own default row maps back to the value the session opened on.
+  // with. The CLI's own default row maps back to the model a new session in the
+  // folder starts on. A chat reopened before any new session was seen there
+  // asks the agent for it (a bare session), rather than calling the model it
+  // was reopened on the default.
   const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
-    const value = modelId === 'default' ? state.defaultModelValue : modelId
     const via = state.modelSwitch
-    if (!via || !value) throw new Error(copy.server.acpConversationProvider.noModelSelection)
+    const folder = folderOf(state)
+    if (modelId === 'default' && via && !defaultModels.has(folder)) await discoverModels(folder)
+    const value = modelId === 'default' ? defaultModels.get(folder) : modelId
+    if (!via) throw new Error(copy.server.acpConversationProvider.noModelSelection)
+    if (!value) throw new Error(copy.server.acpConversationProvider.defaultModelUnknown(profile.displayName))
     const sessionId = state.nativeId!
     await selectModel(profile.displayName, modelId, () =>
       via === 'set_model'
@@ -1469,6 +1491,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         ...(value.cost?.currency === 'USD' ? { costUsd: value.cost.amount } : {}),
       })
     }
+  }
+  // What a session reopened with no new one seen in its folder goes back to: the
+  // mode it reports, unless that is one a turn or a preset put it in, which
+  // would hold an ordinary turn in Plan or run it looser than was asked for.
+  // Then it is the first mode on offer that is neither.
+  const reopenedMode = (modes: readonly string[], current: string | undefined): string | undefined => {
+    const chosen = new Set(['plan', 'ask', ...Object.values(profile.presets ?? {}).map((launch) => launch.mode)])
+    return [current, ...modes].find((mode) => mode !== undefined && !chosen.has(mode)) ?? current
   }
   // The agent's session mode for a turn: the chat's own (Plan) when it chose
   // one, else the mode the permission preset puts the agent in, else the one
@@ -1700,25 +1730,42 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         state.knowledgeOwed = Boolean(state.input.knowledgeBase) && began
         state.nativeId = 'sessionId' in session ? String(session.sessionId) : resumeId
         state.modes = session.modes?.availableModes.map((mode) => mode.id) ?? []
-        state.defaultMode = session.modes?.currentModeId
+        let currentMode = session.modes?.currentModeId
         const modeConfig = session.configOptions?.find((option) => option.category === 'mode')
         state.modeConfigId = modeConfig?.id
         if (!state.modes.length && modeConfig && 'options' in modeConfig) {
           state.modes = modeConfig.options.flatMap((option) =>
             'value' in option ? [option.value] : option.options.map((entry) => entry.value),
           )
-          state.defaultMode = modeConfig.currentValue
+          currentMode = modeConfig.currentValue
         }
+        const modeKey = JSON.stringify([
+          folderOf(state),
+          acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
+        ])
+        if (began && currentMode) defaultModes.set(modeKey, currentMode)
+        const knownMode = defaultModes.get(modeKey)
+        state.defaultMode =
+          knownMode && state.modes.includes(knownMode) ? knownMode : reopenedMode(state.modes, currentMode)
         state.capabilities.planMode = state.modes.includes('plan')
         // The agent's models, and the chat's applied to it. Applied after a
         // load too: Cursor reopens a session on its global default, not on the
         // model the session last ran.
         const models = acpAgentModels(session, state.handshakeModels)
         state.modelSwitch = models?.via
-        state.defaultModelValue = models?.current
+        if (began && models?.current) defaultModels.set(folderOf(state), models.current)
         state.appliedModelId = state.input.modelId
         noteModels(state, models?.options ?? [])
-        if (state.input.modelId !== 'default') await switchModel(state, connection, state.input.modelId)
+        // A chat moved to Default while its child was away reopens on the model
+        // it left.
+        const defaultModel = defaultModels.get(folderOf(state))
+        const leftBehind =
+          !began &&
+          !profile.loadsOnDefaultModel &&
+          defaultModel !== undefined &&
+          models?.current !== undefined &&
+          models.current !== defaultModel
+        if (state.input.modelId !== 'default' || leftBehind) await switchModel(state, connection, state.input.modelId)
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       try {

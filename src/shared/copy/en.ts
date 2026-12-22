@@ -14683,6 +14683,8 @@ export const en = {
       // Shown as the question when an agent offers several answers and no words with them.
       agentAsksYouToChoose: 'The agent asks you to choose one.',
       noModelSelection: "You can't choose a model for this agent. Use the default model.",
+      defaultModelUnknown: (agent: string) =>
+        `${agent} didn't say which model is its default. Choose a model by name, then send your message again.`,
       // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
       antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
       antigravityTooOld: (found: string, minimum: string) =>

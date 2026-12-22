@@ -377,7 +377,10 @@ empty report replaces it. When the agent has not said yet, opening the picker
 opened on no particular model and deleted where the agent can delete one. The
 chat's own session is never started for this: starting applies the chat's
 model, and Cursor keeps a model it is switched to as its global default. A chosen model is applied when the session opens and again
-after a reload, since Cursor reopens a session on its global default. The
+after a reload, since Cursor reopens a session on its global default. The mode
+and the model that a chat goes back to (Plan turned off, Default chosen) are
+the ones a new session in that folder starts on. A reopened session reports
+what it was left in, so it teaches neither. The
 commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,
 unless the agent advertises a `/model` of its own, which is then sent to it.
