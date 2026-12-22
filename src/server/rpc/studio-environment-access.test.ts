@@ -270,6 +270,7 @@ test('what stopping the Studio would end is told to the shell that holds it, and
     watches: [],
     messages: 1,
     resumes: 0,
+    compactions: 0,
     terminals: 0,
   }
   const started = await startTestServer({ work: () => work })

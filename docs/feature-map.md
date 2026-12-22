@@ -287,7 +287,8 @@ folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.t
 `src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
 
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
-`src/server/core/studio-auto-compact.ts`; an agent's own `conversation.compact` in
+`src/server/core/studio-auto-compact.ts`; a compaction that is due keeps a WSL or SSH server up
+(`src/server/core/background-work.ts`); an agent's own `conversation.compact` in
 `src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Chats
 (`src/renderer/src/components/settings/AutoCompactChatsSetting.tsx`); a chat's own switch is in its menu
 (`src/renderer/src/components/workspace/sidebar/contextMenus.tsx`). Whether a chat compacts by itself, which turns

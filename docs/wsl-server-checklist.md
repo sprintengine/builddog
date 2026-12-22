@@ -131,9 +131,14 @@ data folder and the distribution's are both in an older format.
 
 ## C. Lifetime (spec V2, V9)
 
-1. Leave the app idle, with no chat working, for ten minutes.
+1. Turn Settings › Chats › Auto compact chats by default off, and leave the app
+   idle, with no chat working, for ten minutes.
    **Expect:** **distro:** `ps -ef | grep server.cjs` shows nothing. The row
    says the server starts with the first chat.
+   Then turn it on, and take a Claude chat there past 100,000 tokens of context.
+   Leave it idle for an hour. **Expect:** `server.cjs` keeps running, and the
+   chat shows a compaction divider about 55 minutes after its last reply (about
+   4 minutes for an account whose prompt cache lives five minutes).
 2. Start a long reply. Mid-reply, **PowerShell:** `wsl --shutdown`.
    **Expect:** the turn shows as interrupted, and the row says "WSL was shut
    down…". **PowerShell:** `wsl -l -v` still shows the distribution
