@@ -1,3 +1,4 @@
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { AgentState } from '../agent-state'
 import type { ConversationSessionSummary } from '../conversation-runtime'
 import { conversationSummaryPhase } from './phase'
@@ -47,4 +48,27 @@ export function subagentLiveStatusOf(
   const phase = conversationSummaryPhase(summary)
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') return 'needs_input'
   return phase === 'running' ? 'working' : agent.subagentEnd.status
+}
+
+/**
+ * What kind of failure ended a sub-agent, for whoever draws it. A missing
+ * sign-in is said only while signing in would still carry its task on: once a
+ * person has written to it, that message is its next step, and what became of
+ * it is in its own chat.
+ */
+export function subagentFailureOf(
+  agent: Pick<AgentState, 'subagentEnd' | 'subagentRound'> | undefined,
+  summary: ConversationSessionSummary | undefined,
+): AgentFailure | undefined {
+  const end = agent?.subagentEnd
+  if (end?.failure?.kind !== 'auth_expired') return end?.failure
+  return (summary?.lastUserMessageAt ?? 0) > end.at ? undefined : end.failure
+}
+
+/** Whether a sub-agent's task waits for its CLI to be signed in. */
+export function subagentAwaitsSignIn(
+  agent: Pick<AgentState, 'subagentEnd' | 'subagentRound'> | undefined,
+  summary: ConversationSessionSummary | undefined,
+): boolean {
+  return subagentFailureOf(agent, summary)?.kind === 'auth_expired'
 }

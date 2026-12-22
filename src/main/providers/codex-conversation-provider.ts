@@ -1886,7 +1886,11 @@ export function createCodexConversationProvider(
         transport.notify('initialized', {})
         const account = record(await transport.request('account/read', { refreshToken: false }))
         if (account.requiresOpenaiAuth === true && !account.account)
-          throw new Error(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn)
+          throw new AgentFailureError(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn, {
+            kind: 'auth_expired',
+            retryable: false,
+            cli: 'codex',
+          })
         noteCodexAccount(state, transport, account)
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
         const config = await codexConfig(transport, state.input.workspaceRoot)
@@ -2856,6 +2860,10 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
   if (usageLimited) return { kind: 'usage_limit', retryable: false, cli }
   const info = record(error).codexErrorInfo
   const code = typeof info === 'string' ? info : info && typeof info === 'object' ? Object.keys(info)[0] : undefined
+  // A Codex that was never signed in reports the service's 401 as a connection
+  // that failed (`{"httpConnectionFailed":{"httpStatusCode":401}}`), and not
+  // as `unauthorized`: it is the sign-in that is missing, not the network.
+  if (code && record(record(info)[code]).httpStatusCode === 401) return { kind: 'auth_expired', retryable: false, cli }
   switch (code) {
     case 'usageLimitExceeded':
       return { kind: 'usage_limit', retryable: false, cli }

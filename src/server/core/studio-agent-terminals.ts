@@ -1,6 +1,9 @@
 import type { ExtensionHooks } from '../extensions/hooks/extension-hooks'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import type { AgentStarter } from '../../shared/agent-state'
+import { subagentAwaitsSignIn } from '../../shared/conversation/subagentStatus'
+import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { conversationSignInName } from '../../main/conversation-sign-in-name'
 import { guardTerminalSpawn, hookTerminalPrompt, spawnInvokerOf } from '../extensions/hooks/launch-hooks'
 import { controlPlaneHooks } from '../extensions/hooks/control-plane-hooks'
 import { ownerInvoker, type ExtensionInvoker } from '../../main/module-host/extension-invocation'
@@ -93,7 +96,9 @@ export type StudioAgentTerminalsDeps = {
   workspaceSyncService: WorkspaceSyncService
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
   conversations: ConversationBackend
-  subagents: Pick<SubagentLifecycle, 'result' | 'onStopped'>
+  subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
+  /** Whether the person is offered a sub-agent's sign-in that carries its task on (subagent-sign-in.ts). */
+  signInOffered: (chat: { workspaceId: string; agentId: string }) => boolean
   onChatIdle: (listener: (summary: { sessionId: string; workspaceId: string; agentId: string }) => void) => void
   setChatIdleThresholdMs: (value: unknown) => void
   host?: StudioTerminalHost
@@ -273,11 +278,24 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
       if (!agent?.subagentOf) return undefined
       const listed = conversations.listSessions({ workspaceId: child.workspaceId, agentId: child.agentId })
       const summary = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
-      if (!summary) return undefined
-      const phase = conversationSummaryPhase(summary)
+      const starting = deps.subagents.awaitsTask(child)
+      // One that never started has no session, and its record says how it ended.
+      if (!summary && !agent.subagentEnd && !starting) return undefined
+      const phase = summary ? conversationSummaryPhase(summary) : null
+      const cli = child.cli ?? cliForConversationProvider(agent.conversation?.providerId) ?? ''
       return {
         waiting: phase === 'waiting_for_approval' || phase === 'waiting_for_input',
-        ...(agent.subagentEnd ? { end: agent.subagentEnd } : {}),
+        ...(starting ? { starting } : {}),
+        ...(agent.subagentEnd
+          ? {
+              end: {
+                ...agent.subagentEnd,
+                ...(subagentAwaitsSignIn(agent, summary)
+                  ? { signIn: { name: conversationSignInName(cli), offered: deps.signInOffered(child) } }
+                  : {}),
+              },
+            }
+          : {}),
       }
     },
     usageLimit: (provider) => usageRateLimit(provider),

@@ -16,7 +16,8 @@
  *    caller is a person waiting on a pane that follows the turn live.
  *
  * A session that cannot start takes its record back out, so a refused launch
- * never leaves a chat nobody can open.
+ * never leaves a chat nobody can open. A sub-agent whose CLI is not signed in
+ * keeps its record: its parent's chat offers the sign-in beside it.
  *
  * A workspace here is one chat, and its name is the chat's title. So a caller
  * that means "a new chat in this project" — a phone's or a paired machine's
@@ -35,6 +36,8 @@
 import { ExtensionHookDenied, runExtensionHook, type ExtensionHooks } from '../server/extensions/hooks/extension-hooks'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { randomUUID } from 'crypto'
+
+import { readAgentFailure, type AgentFailure } from '../../packages/conversation-protocol/src/failure'
 
 import { newAgentIdSuffix } from '../shared/agent-ids'
 import { pickRandomAgentName } from '../shared/agent-names'
@@ -290,7 +293,7 @@ export type ConversationLaunchRequest = {
    * answered by then, so this is the only way a caller waiting on the chat's
    * first turn learns that none is coming.
    */
-  onFirstSendFailed?: (message: string) => void
+  onFirstSendFailed?: (message: string, failure?: AgentFailure) => void
   /**
    * The command id the first message goes under: a caller that wrote it down
    * before the launch (a scheduled run) can send that message again after a
@@ -324,7 +327,17 @@ export type ConversationLaunchResult =
        */
       worktree?: { path: string; branch: string | null }
     }
-  | { ok: false; code: string; message: string }
+  | {
+      ok: false
+      code: string
+      message: string
+      /**
+       * A sub-agent whose CLI is not signed in, and so could not start. Its
+       * record stays, for its parent's chat to offer the sign-in beside it,
+       * with `task` as what its first turn was to be.
+       */
+      signedOut?: { agentId: string; name: string; task: string; failure: AgentFailure }
+    }
 
 export type ConversationLaunchServiceDeps = {
   getWorkspace: (workspaceId: string) => ConversationLaunchWorkspace | null
@@ -1031,6 +1044,13 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }))
     if (!started.ok) {
       unkeep()
+      if (subagentOf && !newChat && prompt && started.failure?.kind === 'auth_expired')
+        return {
+          ok: false,
+          code: 'conversation_start_failed',
+          message: started.message,
+          signedOut: { agentId, name, task: prompt, failure: started.failure },
+        }
       if (newChat) deps.removeWorkspace(chatWorkspaceId)
       else deps.writeAgent(workspace.id, agentId, null)
       return { ok: false, code: 'conversation_start_failed', message: started.message }
@@ -1042,9 +1062,9 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
 
     if (prompt && request.sendFirst !== false) {
       const sessionId = started.session.sessionId
-      const failed = (message: string): void => {
+      const failed = (message: string, failure?: AgentFailure | null): void => {
         deps.warn?.(message)
-        request.onFirstSendFailed?.(message)
+        request.onFirstSendFailed?.(message, failure ?? undefined)
       }
       // The chat's worktree is still installing its dependencies: the chat
       // and its session are there, and say so (the chat view shows the
@@ -1095,7 +1115,11 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(request.promptHookAs ? { hookAs: { ...request.promptHookAs, starter: startedBy } } : {}),
           })
           const settled = await settle(sent)
-          if (!sent.ok) failed(copy.main.conversationLaunchService.firstMessageRefused(agentId, sent.message, settled))
+          if (!sent.ok)
+            failed(
+              copy.main.conversationLaunchService.firstMessageRefused(agentId, sent.message, settled),
+              readAgentFailure(sent.event?.payload?.failure),
+            )
           else request.onFirstSent?.()
         })
         .catch(async (error: unknown) => {

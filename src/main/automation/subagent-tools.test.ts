@@ -47,6 +47,8 @@ function harness(
     sent?: (agentId: string, message: string) => Promise<{ ok: true } | { ok: false; message: string }>
     /** Whether a provider's chats resume, for one with no session listed. */
     resumes?: (providerId: string) => boolean
+    /** Whether the person is offered a sub-agent's sign-in. */
+    signInOffered?: boolean
   } = {},
 ) {
   const agents: Record<string, AgentState> = { [PARENT]: chatRecord() }
@@ -63,7 +65,7 @@ function harness(
       requests.push(request)
       const agentId = `agent-child-${requests.length}`
       const answer = options.launched?.(request, agentId)
-      if (answer && !answer.ok) return answer
+      if (answer && !answer.ok && !answer.signedOut) return answer
       agents[agentId] = chatRecord({
         name: request.name ?? '',
         conversation: {
@@ -100,8 +102,9 @@ function harness(
       stop: async ({ agentId }) => {
         stops.push(agentId)
       },
-      fail: ({ agentId }, error) => {
-        agents[agentId] = { ...agents[agentId]!, subagentEnd: { at: clock, status: 'failed', error } }
+      fail: ({ agentId }, error, refused) => {
+        const failure = refused?.failure ? { failure: refused.failure, unsentTask: refused.task } : {}
+        agents[agentId] = { ...agents[agentId]!, subagentEnd: { at: clock, status: 'failed', error, ...failure } }
       },
       result: async () => options.result ?? null,
       // As the lifecycle does: only an ended sub-agent takes a round.
@@ -118,6 +121,7 @@ function harness(
       tasks.push({ agentId, message, starter })
       return options.sent ? options.sent(agentId, message) : { ok: true }
     },
+    signInOffered: () => options.signInOffered ?? false,
     providerResumes: (providerId) => options.resumes?.(providerId) ?? true,
     chats: {
       agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
@@ -618,4 +622,28 @@ test('a resumed sub-agent counts toward the limit while its round runs, and not 
   const other = await endedSubagent(h2, { task: 'Review', cli: 'codex' }, ended)
   for (let run = 0; run < 4; run += 1) await h2.call('subagent.start', { task: `Run ${run}` })
   assert.equal(code(await h2.call('subagent.resume', { subagentId: other, task: 'Round 2' })), 'too_many_subagents')
+})
+
+const notSignedIn = (_request: ConversationLaunchRequest, agentId: string): ConversationLaunchResult => ({
+  ok: false,
+  code: 'conversation_start_failed',
+  message: 'Authentication required.',
+  signedOut: { agentId, name: 'Grok', task: 'Review it', failure: { kind: 'auth_expired', retryable: false } },
+})
+
+test('a sub-agent whose CLI is not signed in answers so, and says whether the person was asked', async () => {
+  for (const signInOffered of [true, false]) {
+    const h = harness({ launched: notSignedIn, signInOffered, sessions: () => undefined })
+    const started = await h.call('subagent.start', { task: 'Review it', cli: 'grok', wait: true })
+    assert.equal(started.isError, undefined, JSON.stringify(started.structuredContent))
+    assert.equal(body(started).subagentId, 'agent-child-1')
+    assert.equal(body(started).status, 'failed')
+    assert.match(String(body(started).next), /is not signed in/)
+    assert.match(
+      String(body(started).next),
+      signInOffered ? /do not start this sub-agent again/ : /ask the person to sign in/,
+    )
+    assert.equal(h.agents['agent-child-1']?.subagentEnd?.unsentTask, 'Review it', 'kept for the sign-in')
+    assert.equal(h.links[0]?.child.agentId, 'agent-child-1', 'its result reaches the parent when it comes')
+  }
 })

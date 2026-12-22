@@ -651,6 +651,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
               parentAgentId: subagent.parentAgentId,
               parentName: subagent.parentName,
               onGoToParent: subagent.onGoToParent,
+              signedOut: subagent.row.failure?.kind === 'auth_expired',
               ...(access !== null && access !== 'operate'
                 ? { blocked: appCopy.panels.agentChat.listedChat.pairingReadOnlySubagent(machineName) }
                 : {}),
