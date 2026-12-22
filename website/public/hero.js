@@ -4,7 +4,7 @@
 // painted field.
 import * as THREE from 'three'
 import { dogkit } from './dogkit.js'
-import { painter, renderer } from './paint.js'
+import { pace, painter, renderer } from './paint.js'
 
 const host = document.getElementById('scene'), canvas = host.querySelector('canvas'), labels = host.querySelector('.labels')
 const gl = renderer(canvas, { antialias: false, alpha: false })
@@ -85,6 +85,7 @@ size(); build({}); if (still) herd()
 P.start()
 let seen = true, last = performance.now(); new IntersectionObserver((e) => { seen = e[0].isIntersecting }).observe(host)
 addEventListener('resize', () => { size(); if (still) paint() })
-const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!seen || !P.ready || document.hidden) return; if (still) { if (!loop.done) { step(0.001); paint(); loop.done = 1 } return } step(dt); paint() }
+const due = pace()
+const loop = (n) => { requestAnimationFrame(loop); if (!due(n)) return; const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!seen || !P.ready || document.hidden) return; if (still) { if (!loop.done) { step(0.001); paint(); loop.done = 1 } return } step(dt); paint() }
 requestAnimationFrame(loop)
 }

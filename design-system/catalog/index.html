@@ -6541,10 +6541,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
  * The edge, not the fill: an accent FILL would still be wrong, because the
  * accent's other job is "this is the action worth clicking" and a filled row
  * outranks the button beside it. An edge marks the row without claiming that
- * weight. It is also the same 2px accent border the focused terminal wears
- * (`terminal-focus-ring`), so the row in the rail and the surface it drives
- * carry one mark between them — which is the question this treatment exists
- * to answer.
+ * weight.
  *
  * `--resting` takes the fill and NOT the edge. That is the whole two-tier
  * rule made visible: exactly one edge on screen, on the pane with focus.
@@ -16439,27 +16436,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background: transparent;
   background-image: none !important;
 }
-.ds-surface-stage .terminal-focus-ring {
-  --terminal-ring-inset: 3px;
+.ds-surface-stage .terminal-pane {
+  --terminal-edge-inset: 3px;
+  outline: none;
 }
-.ds-surface-stage .terminal-focus-ring::after {
-  content: '';
-  position: absolute;
-  inset: var(--terminal-ring-inset);
-  border: var(--focus-ring);
-  border-radius: calc(var(--shell-card-radius) - var(--terminal-ring-inset));
-  opacity: 0;
-  pointer-events: none;
-}
-.ds-surface-stage .terminal-focus-ring:focus-within::after {
-  opacity: 1;
-}
-.ds-surface-stage .terminal-focus-ring > .working-edge {
-  inset: var(--terminal-ring-inset);
-  border-radius: calc(var(--shell-card-radius) - var(--terminal-ring-inset));
-}
-.ds-surface-stage .terminal-focus-ring:has(> .working-edge)::after {
-  opacity: 0;
+.ds-surface-stage .terminal-pane > .working-edge {
+  inset: var(--terminal-edge-inset);
+  border-radius: calc(var(--shell-card-radius) - var(--terminal-edge-inset));
 }
 .ds-surface-stage .flexlayout__splitter {
   background: transparent;
@@ -41993,10 +41976,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
  * The edge, not the fill: an accent FILL would still be wrong, because the
  * accent's other job is &quot;this is the action worth clicking&quot; and a filled row
  * outranks the button beside it. An edge marks the row without claiming that
- * weight. It is also the same 2px accent border the focused terminal wears
- * (`terminal-focus-ring`), so the row in the rail and the surface it drives
- * carry one mark between them — which is the question this treatment exists
- * to answer.
+ * weight.
  *
  * `--resting` takes the fill and NOT the edge. That is the whole two-tier
  * rule made visible: exactly one edge on screen, on the pane with focus.
@@ -61078,7 +61058,7 @@ measureAll()
 <h4>Anatomy</h4>
 <p>| Part | Class | Required | |---|---|---| | Edge | <code>.ds-working-edge</code> | yes. An empty element, last child of a positioned surface; it fills that surface's box and follows its radius | | Status | <code>role=&quot;status&quot;</code>, visually hidden | yes. One short phrase (&quot;Resuming agent&quot;) |</p>
 <p>The edge is a 2px ring: the element's border box with its padding box masked out. It is a faint <code>accent.soft</code> track all the way round with an <code>accent.primary</code> head that fades into the track behind it, and the head laps the ring once every 1800ms. Everything inside the ring is left alone.</p>
-<p>On a surface that wears a focus ring, the edge runs on the ring's own line (same inset, same radius) and stands in for it while it runs: an accent head travelling over a solid accent ring is the same colour on the same pixels, so it would not be seen. When the edge goes, the ring is back.</p>
+<p>On a terminal, the edge sits 3px inside the pane, and its corners run parallel to the pane's.</p>
 <h4>Variants</h4>
 <p>None. One surface, one edge, one colour. A second hue for &quot;resuming with problems&quot; would be status by colour alone; a problem is reported as a problem, by the surface or a notice, when it happens.</p>
 <h4>States</h4>

@@ -105,3 +105,10 @@ test("Import from Git is offered to the owner's grant where the desktop clones, 
   assert.equal(noSignIn.repositoryLists, true);
   assert.equal(noSignIn.githubSignIn, false);
 });
+
+test("the files that a reply names are read only by a pairing that the desktop lets read files", () => {
+  const studio = ["conversations", "conversation-sessions", "files-mention", "file-system"];
+  assert.equal(phoneChatOffers(welcome({ studio, scopes: ["conversation:read", "files:read"] })).linkedFiles, true);
+  assert.equal(phoneChatOffers(welcome({ studio, scopes: ["conversation:read"] })).linkedFiles, false);
+  assert.equal(phoneChatOffers(welcome({ studio: ["conversations"], scopes: ["conversation:read", "files:read"] })).linkedFiles, false);
+});

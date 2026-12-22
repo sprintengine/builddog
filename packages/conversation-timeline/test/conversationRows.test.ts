@@ -295,6 +295,16 @@ test("a workflow's agents are lanes to open, not cards under its call", () => {
   )
 })
 
+test("a step's row carries the pictures that it returned, so each is asked for by its place", () => {
+  const projection = projectConversation([
+    event('turn_started', 1, { turnId: 't' }),
+    event('tool_started', 2, { turnId: 't', toolUseId: 'x', name: 'browser_screenshot' }),
+    event('tool_output', 3, { turnId: 't', toolUseId: 'x', status: 'ok', images: ['/a.png', '/b.png'] }),
+  ])
+  const tools = deriveConversationRows(projection).rows.flatMap((row) => (row.kind === 'tools' ? row.tools : []))
+  assert.deepEqual(tools[0]?.images, ['/a.png', '/b.png'])
+})
+
 test('a question that no turn waits on stays open once its turn, or its session, has ended', () => {
   const asked = [
     event('turn_started', 1, { turnId: 't' }),

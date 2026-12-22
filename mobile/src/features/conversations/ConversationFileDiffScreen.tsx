@@ -3,7 +3,7 @@ import { FlatList, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } 
 
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
-import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
@@ -102,10 +102,7 @@ export function ConversationFileDiffScreen({
       <View style={styles.body}>
         {view.status === "loading" ? (
           <View style={styles.state} accessibilityLiveRegion="polite">
-            <View style={styles.loading}>
-              <WorkingMark label={copy.phone.conversations.conversationFileDiffScreen.loadingDiff} />
-              <Text style={styles.meta}>{copy.phone.conversations.conversationFileDiffScreen.loadingDiff2}</Text>
-            </View>
+            <SkeletonRows label={copy.phone.conversations.conversationFileDiffScreen.loadingDiff} />
           </View>
         ) : view.status === "offline" ? (
           <View style={styles.state}>
@@ -290,7 +287,6 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     body: { flex: 1 },
     state: { gap: space.sm, paddingHorizontal: space["2xl"], paddingTop: space.xl },
-    loading: { flexDirection: "row", alignItems: "center", gap: space.sm },
     meta: { ...typography.meta, color: colors.textMuted },
     message: { ...typography.body, color: colors.textPrimary },
     subtitle: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },

@@ -85,7 +85,9 @@ import { uploadEach } from "./photoPicks";
 import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
+import type { FileViewFile } from "./shownSteps";
 import { useChatEditorShown } from "./editorShown";
 import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
@@ -221,11 +223,11 @@ import { useSurfacePanels } from "../panels/useSurfacePanels";
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 
-// What the header says about the link while it is not live. Live says nothing:
-// the chat's own content is the evidence.
+// What the header says about a link that is down or refused. A chat that is
+// live, or on its way there, says nothing.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
-  connecting: appCopy.phone.conversations.conversationScreen.connecting,
-  synchronizing: appCopy.phone.conversations.conversationScreen.updating,
+  connecting: "",
+  synchronizing: "",
   live: "",
   offline: appCopy.phone.conversations.conversationScreen.offline,
   unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
@@ -244,34 +246,6 @@ const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
 // that gap, with two frames to spare. It holds for rows that arrive after the
 // chat opened too, which reach the list the same way. It was 180 ms.
 const LAND_QUIET_MS = 80;
-
-// Connecting and catching up are how every chat opens, so they are said only
-// when they take long enough to notice, and then held long enough to read.
-const SETTLING_NOTE_AFTER_MS = 200;
-const SETTLING_NOTE_HELD_MS = 400;
-
-/**
- * Whether the quiet note about a chat that is still connecting is shown. It
- * shows only once `settling` has lasted SETTLING_NOTE_AFTER_MS, so a chat that
- * goes live quickly never shows it, and once shown it stays for at least
- * SETTLING_NOTE_HELD_MS, so it never flickers. What it holds is tied to the
- * chat it was shown for, so one chat's note never shows on another.
- */
-function useSettlingNote(settling: boolean, chatKey: string): boolean {
-  const [shown, setShown] = useState<{ chatKey: string; at: number } | null>(null);
-  const shownHere = shown?.chatKey === chatKey ? shown : null;
-  useEffect(() => {
-    if (settling) {
-      if (shownHere) return;
-      const timer = setTimeout(() => setShown({ chatKey, at: Date.now() }), SETTLING_NOTE_AFTER_MS);
-      return () => clearTimeout(timer);
-    }
-    if (!shownHere) return;
-    const timer = setTimeout(() => setShown(null), Math.max(0, shownHere.at + SETTLING_NOTE_HELD_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [settling, chatKey, shownHere]);
-  return shownHere !== null;
-}
 
 // The skeleton's two exchanges: how wide the person's bubble is, then how
 // wide each line of the reply under it is.
@@ -323,6 +297,7 @@ export function ConversationScreen({
   onOpenPlan,
   onOpenChanges,
   onOpenEditorShown,
+  onOpenFile,
   onOpenPullRequest,
   onOpenPanel: openPanel,
   opening,
@@ -370,6 +345,8 @@ export function ConversationScreen({
   onOpenChanges?: (turnSeq: number) => void;
   /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
+  /** Opens a file that a reply links to, to read. */
+  onOpenFile?: (file: FileViewFile) => void;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -432,6 +409,9 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  // The files and pictures that its replies name, relative ones in the chat's folder.
+  const [replyFolder, setReplyFolder] = useState<string | null>(null);
+  const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -443,7 +423,7 @@ export function ConversationScreen({
   // rather than opening a second socket (see liveConversation.ts).
   usePublishConversation(
     { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-    { ...chat, deviceId, images, ...(parent ? { parent } : {}) },
+    { ...chat, deviceId, images, files, ...(parent ? { parent } : {}) },
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
@@ -666,6 +646,7 @@ export function ConversationScreen({
         setDogChat(workspace?.dog === true);
         setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
         setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
+        setReplyFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -1070,6 +1051,7 @@ export function ConversationScreen({
       onNotice: chat.setNotice,
       images,
       sentImages,
+      files,
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
@@ -1082,6 +1064,7 @@ export function ConversationScreen({
       chat.setNotice,
       images,
       sentImages,
+      files,
       stepChat,
       fileViews,
       session?.desktopName,
@@ -1134,21 +1117,10 @@ export function ConversationScreen({
   // The header says how the link is and nothing else. What went wrong with
   // an action is said where it happened: on its request's card, or in the
   // composer's tray, where it can be dismissed.
-  // Connecting and catching up are normal, so they are said quietly and only
-  // when they last (`useSettlingNote`). The words stay as they were while the
-  // note is held after the chat goes live. Only a link that is down or
-  // refused is said in the warning's ink, and at once.
-  const settling = chat.state === "connecting" || chat.state === "synchronizing";
-  const settlingWords = useRef("");
-  // A container that is stopped is started by the desktop first, which can take minutes.
-  if (settling)
-    settlingWords.current =
-      container && chat.state === "connecting"
-        ? appCopy.phone.conversations.conversationScreen.openingItsContainer
-        : CONNECTION_WORDS[chat.state];
-  const settlingNoteShown = useSettlingNote(settling, JSON.stringify([deviceId, thread.workspaceId, thread.agentId]));
-  const linkTrouble = !settling && chat.state !== "live";
-  const status = linkTrouble ? CONNECTION_WORDS[chat.state] : settlingNoteShown ? settlingWords.current : "";
+  // Connecting and catching up are how every chat opens, so they say nothing:
+  // the transcript, or its skeleton, is on screen meanwhile. Only a link that
+  // is down or refused is said, in the warning's ink.
+  const status = CONNECTION_WORDS[chat.state];
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
@@ -1790,7 +1762,7 @@ export function ConversationScreen({
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
             and where the chat is, what its agent touched, and what the More
-            menu held. The link's state, when it is not live, says itself
+            menu held. A link that is down or refused says so
             under the title. */}
         <View pointerEvents="box-none" style={styles.float}>
           <CircleButton
@@ -1812,7 +1784,7 @@ export function ConversationScreen({
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
             {status ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, linkTrouble ? styles.warnInk : null]}>
+              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
                 {status}
               </Text>
             ) : parent && onOpenParent ? (
@@ -2654,13 +2626,11 @@ export function StartingChatScreen({
                 {title}
               </Text>
             </View>
-            <Text accessibilityLiveRegion="polite" style={styles.floatStatus}>
-              {appCopy.phone.conversations.conversationScreen.startingOn(desktopName)}
-            </Text>
           </View>
         </View>
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
+          <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
         </ScrollView>
       </View>
     </ScreenFrame>
@@ -2780,6 +2750,8 @@ const ConversationItem = memo(function ConversationItem({
           reply
           streaming={streaming}
           onLinkBlocked={onLinkBlocked}
+          files={source.files}
+          message={row.id}
           marks={marks}
         />
       </View>
@@ -2800,7 +2772,7 @@ const ConversationItem = memo(function ConversationItem({
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
           <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
-            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} />
+            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
             {signInsAt([noticePlace(row.id, index)])}
           </Fragment>
         ))}
@@ -2877,7 +2849,7 @@ const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "sideQuestion")
     return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} />
+      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
     );
   if (row.kind === "command")
     return row.note ? (

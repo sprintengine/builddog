@@ -42,11 +42,9 @@ export type RowAccent = {
 // fill and an ink lift, which is one step of grey; the rows around it wearing
 // `needs-input` gold or `unseen-done` green were a hue, a whole-row wash AND a
 // ring. The loudest row on the rail was reliably not the one the person was in,
-// and the green ring in particular read as "you are here" because it is the
-// same mark the FOCUSED TERMINAL wears (`terminal-focus-ring`, a 2px
-// --border-focus border). So the two vocabularies are now split down the
-// middle: a tint says what happened on a row, an edge says which row you are
-// in, and the rail and the terminal it drives wear that edge together.
+// and the green ring in particular read as "you are here". So the two
+// vocabularies are now split down the middle: a tint says what happened on a
+// row, and an edge says which row you are in.
 //
 // `--selection-edge` rather than `--accent-primary` directly: the resting-tier
 // rules in assets/index.css rebind it to `transparent` on a pane that is not

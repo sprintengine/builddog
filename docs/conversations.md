@@ -574,6 +574,19 @@ takes what is typed. A message sent then waits as a queued message and goes
 once the machine answers again. A pairing that may only read the chat is the
 exception: nothing typed there could go.
 
+The sidebar reads each machine's list of chats on its own. A machine that is
+busy, such as a WSL distribution whose agents run a test suite, can leave one
+of those reads unanswered while its connection stands and its agents work. The
+window asks it again within seconds, and then at least once a minute
+(`retryDelayMs` in `studio/environmentChatsFreshness.ts`). The rows stay as they
+were, and say Offline only once no read has been answered for two minutes
+(`UNANSWERED_QUIET_MS`). A machine that refuses this device says so at once.
+
+The phone does the same: a desktop or a machine that leaves a read unanswered
+keeps its chats in the list and is asked again every ten seconds, and its chats
+leave the list only once it has not answered for two minutes
+(`CHAT_LIST_QUIET_MS` in the phone's `conversationListLogic.ts`).
+
 ## Remote connection over the tailnet
 
 Another machine follows and drives a conversation over Tailscale, and only over
@@ -695,7 +708,9 @@ this machine's own windows do; nothing in it is specific to a phone.
   there and never by a path of this computer's.
 - **Pictures a chat shows.** `conversation.picture` (`conversation:read`)
   answers one picture's bytes: a step's, by its `toolUseId` (the picture
-  Codex's `GenerateImage` made, or a file read of a picture), or one a person
+  Codex's `GenerateImage` made, or a file read of a picture; with `image`, one
+  of the pictures that the step returned, such as a screenshot, by its place
+  from 0 in the `images` of its `tool_output`), or one a person
   sent with a message, by the `ref` its `user_message` recorded. The chat's own
   record names the file, never the request: a step's file is followed through
   links to a regular file inside the chat's folders or BuildDog's picture folders,
@@ -704,6 +719,22 @@ this machine's own windows do; nothing in it is specific to a phone.
   GIF, under the type they say, at most 8 MB (`too_large`); anything else, a
   chat this machine does not have, or a step that shows no picture is
   `not_found`.
+- **Files and pictures that a reply names.** A client reads these by path from
+  the machine that runs the chat, with `files.stat`, `files.readText` and
+  `files.readImage`. They need `files:read`, which a pairing that may only read
+  chats does not hold: there a file stays text and a picture is named. Unless
+  the client holds the owner's grant, the path is also held to the folders that
+  the machine knows, and must be in that machine's own plain spelling. A
+  relative path is in the chat's folder, and the client spells it out before
+  it asks (`plainFilePath`). The desktop opens the file in its own file pane, and offers the external editor
+  and the file manager only for a file on this computer's disk. A machine that
+  another desktop carries has no spelling for that pane, so a file on it stays
+  text. The phone opens the file to read, and shows the picture. A picture on
+  the web is asked for only once the person taps it.
+- **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
+  `<sup>` and `<mark>` are drawn when they have no attributes and each has its
+  partner. All other HTML shows as the text it is, as does any HTML in a
+  message that a person typed.
 
 ### Sync
 

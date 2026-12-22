@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Card, CardRow } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
-import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
@@ -53,10 +53,7 @@ export function ConversationChangesScreen({
       onBack={onBack}
     >
       {view.status === "loading" ? (
-        <View style={styles.loading} accessibilityLiveRegion="polite">
-          <WorkingMark label={copy.phone.conversations.conversationChangesScreen.loadingChanges} />
-          <Text style={styles.meta}>{copy.phone.conversations.conversationChangesScreen.loadingChanges2}</Text>
-        </View>
+        <SkeletonRows label={copy.phone.conversations.conversationChangesScreen.loadingChanges} />
       ) : view.status === "offline" ? (
         <Text style={styles.meta}>
           {view.closed
@@ -165,7 +162,6 @@ const createStyles = ({ colors }: Theme) =>
     body: { ...typography.body, color: colors.textPrimary },
     summary: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
     block: { gap: space.sm, paddingTop: space.xl },
-    loading: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xl },
     emptyTitle: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
     name: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
     dir: { ...typography.meta, color: colors.textMuted },

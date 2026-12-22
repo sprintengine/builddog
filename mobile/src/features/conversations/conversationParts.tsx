@@ -6,6 +6,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import type { StudioSignInDone, StudioSignInStarted } from "../../../../packages/studio-protocol/src/public";
 import { useSecondsClock } from "../../components/useNow";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
+import type { ReplyFiles } from "../../components/document/replyFiles";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
@@ -58,6 +59,8 @@ import { copy } from "../../../../src/shared/copy";
 export type RequestDetail = ReturnType<typeof usePhoneConversation>["request"];
 /** What a step needs to open onto its detail: the desktop, when it is there to ask. */
 export type StepDetailSource = {
+  /** The files and pictures that the chat's replies name. */
+  files?: ReplyFiles | null;
   request: RequestDetail;
   live: boolean;
   onNotice: (message: string) => void;
@@ -202,9 +205,20 @@ export const ToolStepRow = memo(function ToolStepRow({
         <ConversationPicture images={source.images} picture={picture} toolUseId={tool.id} />
       ) : open && sources.length ? (
         <KnowledgeList items={sources} />
-      ) : open ? (
+      ) : open && !(source.images && tool.images?.length && !tool.output?.trim()) ? (
         <ToolOutputPanel tool={tool} detail={detail} state={fetchState} />
       ) : null}
+      {open && !expandsToPicture && source.images
+        ? tool.images?.map((path, index) => (
+            <ConversationPicture
+              key={index}
+              image={index}
+              images={source.images!}
+              picture={{ label: path.split(/[\\/]/u).at(-1) || path }}
+              toolUseId={tool.id}
+            />
+          ))
+        : null}
     </View>
   );
 });
@@ -467,11 +481,16 @@ export function SideQuestionRow({
   answer,
   truncated = false,
   onNotice,
+  files,
+  message,
 }: {
   question: string;
   answer: string;
   truncated?: boolean;
   onNotice: (message: string) => void;
+  files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -501,7 +520,7 @@ export function SideQuestionRow({
             {question}
           </Text>
           <View style={styles.prose}>
-            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+            <MarkdownDocument body={answer} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
           {truncated ? (
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.answerTooLongToKeep}</Text>
@@ -524,10 +543,15 @@ export function AgentNoticeRow({
   notice,
   at,
   onNotice,
+  files,
+  message,
 }: {
   notice: ConversationAgentNotice;
   at: number;
   onNotice: (message: string) => void;
+  files?: ReplyFiles | null;
+  /** What tells its reply from the chat's others (`MarkdownDocument`). */
+  message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -578,7 +602,7 @@ export function AgentNoticeRow({
             <Text style={styles.thoughtPreview}>{copy.phone.conversations.conversationParts.itsStartWasCutTo}</Text>
           ) : null}
           <View style={styles.prose}>
-            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} />
+            <MarkdownDocument body={reply} variant="chat" reply onLinkBlocked={onLinkBlocked} files={files} message={message} />
           </View>
         </View>
       ) : null}

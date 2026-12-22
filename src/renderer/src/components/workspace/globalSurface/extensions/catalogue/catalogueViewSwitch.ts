@@ -4,7 +4,7 @@ import type { CatalogueView } from '../extensionsSurfaceTarget'
 
 // Which of the two catalogues the catalogue page shows, and the way to the
 // other one (owner ruling 2026-11-03). The page holds both, so the switch sits
-// in its bar beside the name, but the bar is drawn by `CatalogueSurface`, two
+// beside its search, but that row is drawn by `CatalogueSurface`, two
 // catalogues down from the surface that owns the view. A context, so neither
 // catalogue has to carry a prop it only passes on.
 export type CatalogueViewSwitch = {

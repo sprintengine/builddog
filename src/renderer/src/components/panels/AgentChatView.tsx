@@ -5521,7 +5521,8 @@ function ConversationChatBodyAt({
         workspaceId={workspaceId}
         agentId={agentId}
         viewKey={conversationKey}
-        cwd={workspaceRoot ?? ''}
+        // Where the chat works on its own machine: what a relative path in it is read from.
+        cwd={workspaceRoot ?? chatFolder ?? ''}
         workspaceRoot={workspaceRoot ?? ''}
         providerId={agent.conversation.providerId}
       >

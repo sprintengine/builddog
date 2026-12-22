@@ -10,6 +10,11 @@
 // window coming back to the front no more than once in a while per
 // environment.
 //
+// A read that was not answered is usually a machine that is busy for a moment
+// (a WSL distribution running a test suite), so it is asked again within
+// seconds, and the rows say nothing of it unless no read is answered for a
+// while (`UNANSWERED_QUIET_MS`).
+//
 // A read that fails keeps the rows it had: a machine asleep, or one that no
 // longer takes this device, still has the chats a person was working in, and
 // a row that vanishes is worse than one that is old. The rows say which they
@@ -76,4 +81,22 @@ export function readDue(history: ReadHistory | undefined, trigger: 'clock' | 'fo
   if (!history) return true
   const wait = trigger === 'clock' ? rereadDelayMs(history.failures) : FOCUS_REREAD_GAP_MS
   return now - history.askedAt >= wait
+}
+
+/**
+ * How long an environment's reads may go unanswered before its rows say that
+ * it is offline. The agents there are usually still working, and the reads
+ * that follow bring the list up to date, so a person has nothing to do about it.
+ */
+export const UNANSWERED_QUIET_MS = 2 * 60_000
+
+const RETRY_MS = 5_000
+const RETRY_MAX_MS = 60_000
+
+/**
+ * How long after a read that was not answered an environment that is still
+ * connected is asked again: a few seconds, doubled for each failure in a row.
+ */
+export function retryDelayMs(failures: number): number {
+  return Math.min(RETRY_MS * 2 ** Math.max(0, failures - 1), RETRY_MAX_MS)
 }

@@ -25,6 +25,7 @@ import {
 import { motionDurations, useReducedMotion } from "../../components/motion";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
+import { SkeletonBlock, SkeletonRows } from "../../components/Skeleton";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
 import { useNow } from "../../components/useNow";
 import { REAL_BACKGROUND_MS, watchForeground } from "../../components/appForeground";
@@ -154,7 +155,6 @@ export function ConversationsScreen({
     pollAfterChange,
     followChanges,
     loaded,
-    refreshing,
     refresh,
     revalidate,
     openedAt,
@@ -235,7 +235,13 @@ export function ConversationsScreen({
       void revalidate();
     }, [markChatOpened, revalidate]),
   );
-  const refreshControl = useRefreshControl(() => void refresh(), refreshing);
+  // The pull's own spinner, only for a pull: a read the list makes by itself
+  // shows nothing over the chats, and the first one has the skeleton.
+  const [pulled, setPulled] = useState(false);
+  const refreshControl = useRefreshControl(() => {
+    setPulled(true);
+    void refresh().finally(() => setPulled(false));
+  }, pulled);
 
   // A desktop whose chats are last-known is not polled every few seconds for
   // them: its rows claim no live work, and its reads back off on the slow poll.
@@ -524,11 +530,12 @@ export function ConversationsScreen({
         scrollEnabled={!swiping}
         keyExtractor={(item) => JSON.stringify([item.deviceId, item.thread.workspaceId, item.thread.agentId])}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {!streamingDesktops
-              ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
-              : !loaded
-                ? appCopy.phone.conversations.conversationsScreen.loadingChats
+          streamingDesktops && !loaded ? (
+            <ChatListSkeleton line={chatRowStyle === "line"} />
+          ) : (
+            <Text style={styles.empty}>
+              {!streamingDesktops
+                ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
                 : trimmed
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
@@ -540,7 +547,8 @@ export function ConversationsScreen({
                       : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
-          </Text>
+            </Text>
+          )
         }
         ListHeaderComponent={
           // Only a desktop that no longer accepts this phone is named, beside
@@ -775,7 +783,7 @@ export function ConversationsScreen({
         visible={moveRow !== null}
       >
         {moveRow && moveTo === null ? (
-          <Text style={styles.empty}>{appCopy.phone.conversations.conversationsScreen.readingProjects}</Text>
+          <View style={styles.sheetLoading}><SkeletonRows label={appCopy.phone.conversations.conversationsScreen.readingProjects} /></View>
         ) : null}
         {moveRow && moveTo && "failed" in moveTo ? <Text style={styles.empty}>{moveTo.failed}</Text> : null}
         {moveRow && moveTo && "projects" in moveTo
@@ -1251,6 +1259,57 @@ const ChatRow = memo(function ChatRow({
   );
 });
 
+// How wide each placeholder row's project, title and model are. Fixed, so a
+// redraw never reshuffles them, and uneven, as real chats are.
+const SKELETON_CHATS: { project: `${number}%`; title: `${number}%`; model: `${number}%` }[] = [
+  { project: "28%", title: "72%", model: "24%" },
+  { project: "22%", title: "54%", model: "30%" },
+  { project: "34%", title: "83%", model: "24%" },
+  { project: "22%", title: "61%", model: "20%" },
+  { project: "28%", title: "46%", model: "30%" },
+  { project: "34%", title: "76%", model: "24%" },
+  { project: "22%", title: "58%", model: "20%" },
+];
+
+/**
+ * The chat list's shape while its first read is out: each row's project,
+ * title and model where a chat's will be, at a chat row's own height, in
+ * whichever row style Settings has. It carries no words on screen; a screen
+ * reader hears that the chats are loading.
+ */
+function ChatListSkeleton({ line }: { line: boolean }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View
+      accessible
+      accessibilityLabel={appCopy.phone.conversations.conversationsScreen.loadingChats}
+      accessibilityRole="progressbar"
+      pointerEvents="none"
+      style={styles.skeleton}
+    >
+      {SKELETON_CHATS.map((widths, index) => (
+        // A fixed placeholder that never reorders, so the index is its identity.
+        <View key={index} style={[styles.row, line ? styles.rowLine : null]}>
+          {line ? null : (
+            <View style={styles.skeletonMeta}>
+              <SkeletonBlock style={[styles.skeletonBar, { width: widths.project }]} />
+            </View>
+          )}
+          <View style={styles.skeletonTitle}>
+            <SkeletonBlock style={[styles.skeletonTitleBar, { width: widths.title }]} />
+          </View>
+          {line ? null : (
+            <View style={styles.detail}>
+              <SkeletonBlock style={styles.skeletonMark} />
+              <SkeletonBlock style={[styles.skeletonBar, { width: widths.model }]} />
+            </View>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The Snoozed shelf's fold: its name and how many sleep on it, opening and
  * closing the rows under it, as the desktop sidebar's fold row does.
@@ -1559,6 +1618,35 @@ const createStyles = ({ colors }: Theme) =>
     swatchNone: {
       borderWidth: 1.5,
       borderColor: colors.textSubtle,
+    },
+    // The placeholder rows, as far apart as the list sets its chats.
+    skeleton: {
+      gap: space["2xs"],
+    },
+    // Each bar sits in a box as tall as the words it stands in for.
+    skeletonMeta: {
+      height: typography.meta.lineHeight,
+      justifyContent: "center",
+    },
+    skeletonTitle: {
+      height: 21,
+      justifyContent: "center",
+    },
+    skeletonBar: {
+      height: 10,
+      borderRadius: radius.control,
+    },
+    skeletonTitleBar: {
+      height: 14,
+      borderRadius: radius.control,
+    },
+    skeletonMark: {
+      width: 20,
+      height: 20,
+      borderRadius: radius.chip,
+    },
+    sheetLoading: {
+      paddingHorizontal: space.lg,
     },
     empty: {
       ...typography.meta,

@@ -43,6 +43,25 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 `src/server/conversation-stream-shaping.test.ts`,
 `mobile/src/features/conversations/conversationLogic.regression.test.js`.
 
+**Files, pictures and Markdown in a reply**: a file link and its menu in
+`src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
+`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`; a step's screenshots and a running
+command's output, which follows its newest line, in
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. What a link or a picture names is read by
+`src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
+`ReplyFiles.tsx`; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
+`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
+an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
+(`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
+`mobile/src/components/document/rich/replyFolds.ts`).
+Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`. Doc: `docs/conversations.md`. Tests:
+`src/renderer/src/components/panels/agentChat/conversationLinksElsewhere.test.tsx`,
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.test.tsx`,
+`src/main/automation/tailnet/tailnet-studio-chat-host.test.ts`, `src/renderer/src/utils/markdownReplyTags.test.tsx`,
+`mobile/src/features/conversations/replyFileLogic.regression.test.js`,
+`mobile/src/components/document/markdownMarks.regression.test.js` and
+`mobile/src/components/document/rich/replyFolds.regression.test.js`.
+
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent

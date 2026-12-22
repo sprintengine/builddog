@@ -52,8 +52,6 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
   const note =
     state.kind === "running"
       ? appCopy.phone.conversations.toolOutputPanel.showingTheOutputAsIt
-      : state.kind === "loading"
-      ? appCopy.phone.conversations.toolOutputPanel.loadingTheFullOutput
       : state.kind === "failed"
         ? appCopy.phone.conversations.toolOutputPanel.couldNotLoadTheFullOutput(state.message)
         : state.kind === "offline" && !detail

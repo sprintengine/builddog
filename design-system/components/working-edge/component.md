@@ -26,10 +26,8 @@ out. It is a faint `accent.soft` track all the way round with an
 `accent.primary` head that fades into the track behind it, and the head laps
 the ring once every 1800ms. Everything inside the ring is left alone.
 
-On a surface that wears a focus ring, the edge runs on the ring's own line
-(same inset, same radius) and stands in for it while it runs: an accent head
-travelling over a solid accent ring is the same colour on the same pixels, so
-it would not be seen. When the edge goes, the ring is back.
+On a terminal, the edge sits 3px inside the pane, and its corners run parallel to
+the pane's.
 
 ## Variants
 
