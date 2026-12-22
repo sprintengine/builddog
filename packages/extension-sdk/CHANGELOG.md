@@ -2,6 +2,15 @@
 
 ## 0.15.0
 
+### Progress on a row of a door's sidebar list
+
+- A row of a door's list may have a `progress`, `{ done, inReview?,
+  inProgress?, remaining? }`. The window and the phone draw it as a bar, with
+  the share that is done, in place of the row's `detail`. In a door that is
+  joined across machines, a row of the whole door shows every machine's counts
+  together. An older BuildDog ignores `progress` and draws `detail`, so keep
+  both. The new type is `ExtensionDoorNavProgress`.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

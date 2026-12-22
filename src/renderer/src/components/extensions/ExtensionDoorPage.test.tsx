@@ -60,6 +60,30 @@ test('the rows stand in their sections, each where its first row is, and the loo
   )
 })
 
+test('a row that counts work shows the share that is done and a bar in place of its detail', async () => {
+  setDoorNav(DOOR, {
+    items: [
+      {
+        id: 'f1',
+        label: 'Shortcuts',
+        detail: '5 of 9 done',
+        progress: { done: 5, inReview: 1, inProgress: 1, remaining: 2 },
+      },
+      { id: 'f2', label: 'Sign-in', detail: 'No tasks yet', progress: { done: 0 } },
+    ],
+  })
+  await render(<DoorNavRail surfaceId={DOOR} title="Tasks" />)
+  const [some, none] = rows()
+  assert.ok(some!.textContent!.includes('5/9'))
+  assert.ok(!some!.textContent!.includes('5 of 9 done'))
+  assert.equal(
+    some!.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext'),
+    '5 done, 1 in review, 1 in progress, 2 remaining',
+  )
+  assert.ok(none!.textContent!.includes('No tasks yet'))
+  assert.equal(none!.querySelector('[role="progressbar"]'), null)
+})
+
 test('the list the door set last shows at once, and a press selects the row and tells the door', async () => {
   setDoorNav(DOOR, {
     items: [

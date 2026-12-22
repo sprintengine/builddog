@@ -93,7 +93,10 @@ type Card = { id: string; title: string }
 type Data = {
   lanes: { todo: Card[]; done: Card[] }
   projects: { value: string; label: string }[]
-  nav: { items: { id: string; label: string; detail?: string }[]; create?: { label: string } }
+  nav: {
+    items: { id: string; label: string; detail?: string; progress?: { done: number; remaining: number } }[]
+    create?: { label: string }
+  }
   view: Record<string, unknown>
 }
 
@@ -104,7 +107,12 @@ function boardData(cards: { todo: Card[]; done?: Card[] }, projects: string[]): 
     projects: projects.map((name) => ({ value: name, label: name })),
     nav: {
       items: [
-        { id: '*', label: 'All projects', detail: `${lanes.todo.length} to do` },
+        {
+          id: '*',
+          label: 'All projects',
+          detail: `${lanes.todo.length} to do`,
+          progress: { done: lanes.done.length, remaining: lanes.todo.length },
+        },
         ...projects.map((name) => ({ id: `p:${name}`, label: name })),
       ],
       create: { label: 'New feature' },
@@ -468,6 +476,8 @@ test("the sidebar shows the whole door's rows once, and each machine's rows unde
       ['website', 'dev-macbook-air', null],
     ],
   )
+  // The whole door's row counts the work of both machines.
+  assert.deepEqual(nav.items[0]!.progress, { done: 1, inReview: 0, inProgress: 0, remaining: 3 })
   assert.equal(nav.selected, '*')
   assert.deepEqual(nav.create, { label: 'New feature' })
   // Choosing one machine's row shows that machine's surface alone.

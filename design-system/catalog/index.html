@@ -10542,9 +10542,10 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   border-radius: var(--sem-radius-pill);
 }
 
-/* The four stages take the lifecycle's tones, so the bar agrees with the
- * glyphs on the lanes it summarises: done is good, in review waits on a
- * person, in progress is live, and what remains is the bare track. */
+/* Each stage has a status tone of its own: done is good, in review waits on a
+ * person, in progress is info, and what remains is the bare track. In progress
+ * is not the accent, because the accent is the same green as done, and in a
+ * 4px bar the two would read as one stage. */
 .ds-stacked-progress-segment--done {
   background: var(--sem-color-status-good);
 }
@@ -10554,7 +10555,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 
 .ds-stacked-progress-segment--progress {
-  background: var(--sem-color-accent-primary);
+  background: var(--sem-color-status-info);
 }
 
 .ds-stacked-progress-segment--remaining {
@@ -55532,11 +55533,11 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
 <p>A segment's share is its count, set as <code>--ds-stacked-progress-count</code> on the segment. A stage with nothing in it draws no segment, so a bar of finished work is one green rule rather than a green rule beside three empty slivers.</p>
 <p>The bar never carries its own numbers. The consumer says the counts in words beside it (&quot;3 of 12 done, 2 in review&quot;), and the bar's accessible value says them too.</p>
 <h4>Variants</h4>
-<ul><li><strong>Stages</strong> (default) — one segment per stage, each as wide as its count. The stages take the lifecycle's tones, so the bar agrees with the lane glyphs it summarises: <code>--done</code> in <code>status.good</code>, <code>--review</code> in <code>status.warn</code>, <code>--progress</code> in <code>accent.primary</code>, <code>--remaining</code> the bare track in <code>border.default</code>.</li><li><strong><code>--cells</code></strong> — one segment per item, every cell the same width, for a handful of things a person counts: the agents of a workflow. The order still runs done, in review, in progress, remaining.</li><li><strong><code>--ink</code></strong> — one identity ink, set as <code>--ds-stacked-progress-ink</code>, at falling strength: done in the full ink, in review at 70%, in progress at 45%, remaining the track. For a surface whose identity has a colour of its own, such as the workflow board's sand. It never takes a status tone as its ink.</li></ul>
+<ul><li><strong>Stages</strong> (default) — one segment per stage, each as wide as its count. Each stage has a status tone of its own: <code>--done</code> in <code>status.good</code>, <code>--review</code> in <code>status.warn</code>, <code>--progress</code> in <code>status.info</code>, <code>--remaining</code> the bare track in <code>border.default</code>.</li><li><strong><code>--cells</code></strong> — one segment per item, every cell the same width, for a handful of things a person counts: the agents of a workflow. The order still runs done, in review, in progress, remaining.</li><li><strong><code>--ink</code></strong> — one identity ink, set as <code>--ds-stacked-progress-ink</code>, at falling strength: done in the full ink, in review at 70%, in progress at 45%, remaining the track. For a surface whose identity has a colour of its own, such as the workflow board's sand. It never takes a status tone as its ink.</li></ul>
 <h4>States</h4>
 <p>| State | Treatment | |---|---| | Rest | Still | | <code>--live</code> | The in-progress share breathes (<code>motion.duration.progress-pulse</code>) while the work runs: the one motion the bar has, meaning alive right now | | Reduced motion | <code>--live</code> is still | | Empty | No items: the consumer draws nothing rather than an empty track |</p>
 <h4>Usage</h4>
-<ul><li><strong>The order is fixed.</strong> Done on the left, remaining on the right, so two bars compare at a glance. A board's own lane order does not reorder it.</li><li><strong>Four stages at most.</strong> A board with more lanes folds them into these four (a blocked lane counts as remaining, a lane of work waiting on a person as in review). A bar of seven colours is a legend nobody reads.</li><li><strong>Not an accent field.</strong> The in-progress share is the accent as ink marking a live process, inside the accent budget because the bar is a 4px rule.</li></ul>
+<ul><li><strong>The order is fixed.</strong> Done on the left, remaining on the right, so two bars compare at a glance. A board's own lane order does not reorder it.</li><li><strong>Four stages at most.</strong> A board with more lanes folds them into these four (a blocked lane counts as remaining, a lane of work waiting on a person as in review). A bar of seven colours is a legend nobody reads.</li><li><strong>Never the accent.</strong> The accent is the same green as done, so in a 4px bar work in progress would read as finished.</li></ul>
 <h4>Accessibility</h4>
 <ul><li>The bar is <code>role=&quot;progressbar&quot;</code> with <code>aria-valuemin</code> 0, <code>aria-valuemax</code> the total, <code>aria-valuenow</code> the done count, and an <code>aria-valuetext</code> that says every stage in words (&quot;3 done, 2 in review, 4 in progress, 3 remaining&quot;). It takes its name from the consumer (<code>aria-label</code> or <code>aria-labelledby</code>).</li><li>Where the same counts already stand beside it in words, the bar is decorative (<code>aria-hidden</code>) so that they are not read twice.</li><li>Colour is never the only carrier: the counts are in the value text and in the consumer's words, and the order of the segments is fixed.</li></ul>
 </div>
@@ -55564,9 +55565,10 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
   border-radius: var(--sem-radius-pill);
 }
 
-/* The four stages take the lifecycle's tones, so the bar agrees with the
- * glyphs on the lanes it summarises: done is good, in review waits on a
- * person, in progress is live, and what remains is the bare track. */
+/* Each stage has a status tone of its own: done is good, in review waits on a
+ * person, in progress is info, and what remains is the bare track. In progress
+ * is not the accent, because the accent is the same green as done, and in a
+ * 4px bar the two would read as one stage. */
 .ds-stacked-progress-segment--done {
   background: var(--sem-color-status-good);
 }
@@ -55576,7 +55578,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
 }
 
 .ds-stacked-progress-segment--progress {
-  background: var(--sem-color-accent-primary);
+  background: var(--sem-color-status-info);
 }
 
 .ds-stacked-progress-segment--remaining {
@@ -63984,10 +63986,10 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 <p class="catalog-surface-since">In the catalogue since version 5.</p>
 <div class="catalog-surface-pair">
 <div class="ds-surface-stage" data-mode="light" data-theme="light">
-<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span aria-hidden="true" class="text-meta text-[color:var(--text-muted)]">Sprint</span><div data-stacked-progress="stages" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="15" aria-valuenow="6" aria-valuetext="6 done, 2 in review, 3 in progress, 4 remaining" class="flex h-1 gap-0.5 "><i data-stage="done" class="min-w-0 rounded-full " style="flex: 6 1 0px; background: var(--tone-good);"></i><i data-stage="review" class="min-w-0 rounded-full " style="flex: 2 1 0px; background: var(--tone-warn);"></i><i data-stage="progress" class="min-w-0 rounded-full " style="flex: 3 1 0px; background: var(--accent-primary);"></i><i data-stage="remaining" class="min-w-0 rounded-full " style="flex: 4 1 0px; background: var(--border-default);"></i></div></div></div></div><div class="contents"></div></div>
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span aria-hidden="true" class="text-meta text-[color:var(--text-muted)]">Sprint</span><div data-stacked-progress="stages" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="15" aria-valuenow="6" aria-valuetext="6 done, 2 in review, 3 in progress, 4 remaining" class="flex h-1 gap-0.5 "><i data-stage="done" class="min-w-0 rounded-full " style="flex: 6 1 0px; background: var(--tone-good);"></i><i data-stage="review" class="min-w-0 rounded-full " style="flex: 2 1 0px; background: var(--tone-warn);"></i><i data-stage="progress" class="min-w-0 rounded-full " style="flex: 3 1 0px; background: var(--tone-info);"></i><i data-stage="remaining" class="min-w-0 rounded-full " style="flex: 4 1 0px; background: var(--border-default);"></i></div></div></div></div><div class="contents"></div></div>
 </div>
 <div class="ds-surface-stage" data-mode="dark" data-theme="dark">
-<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span aria-hidden="true" class="text-meta text-[color:var(--text-muted)]">Sprint</span><div data-stacked-progress="stages" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="15" aria-valuenow="6" aria-valuetext="6 done, 2 in review, 3 in progress, 4 remaining" class="flex h-1 gap-0.5 "><i data-stage="done" class="min-w-0 rounded-full " style="flex: 6 1 0px; background: var(--tone-good);"></i><i data-stage="review" class="min-w-0 rounded-full " style="flex: 2 1 0px; background: var(--tone-warn);"></i><i data-stage="progress" class="min-w-0 rounded-full " style="flex: 3 1 0px; background: var(--accent-primary);"></i><i data-stage="remaining" class="min-w-0 rounded-full " style="flex: 4 1 0px; background: var(--border-default);"></i></div></div></div></div><div class="contents"></div></div>
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span aria-hidden="true" class="text-meta text-[color:var(--text-muted)]">Sprint</span><div data-stacked-progress="stages" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="15" aria-valuenow="6" aria-valuetext="6 done, 2 in review, 3 in progress, 4 remaining" class="flex h-1 gap-0.5 "><i data-stage="done" class="min-w-0 rounded-full " style="flex: 6 1 0px; background: var(--tone-good);"></i><i data-stage="review" class="min-w-0 rounded-full " style="flex: 2 1 0px; background: var(--tone-warn);"></i><i data-stage="progress" class="min-w-0 rounded-full " style="flex: 3 1 0px; background: var(--tone-info);"></i><i data-stage="remaining" class="min-w-0 rounded-full " style="flex: 4 1 0px; background: var(--border-default);"></i></div></div></div></div><div class="contents"></div></div>
 </div>
 </div>
 <table class="catalog-surface-props"><tbody>
