@@ -2923,3 +2923,44 @@ test("a Codex server's tools carry the hints their server set, and a missing des
     { name: 'create_issue', description: 'Create an issue', readOnly: false, destructive: false },
   ])
 })
+
+// Codex 0.179.0's own shape for a piece of its thinking, with the ids changed.
+const thought = (itemId: string, summaryIndex: number, delta: string): RpcMessage => ({
+  method: 'item/reasoning/summaryTextDelta',
+  params: { threadId: 'native-thread', turnId: 'native-turn', itemId, delta, summaryIndex },
+})
+
+test('each part of the thinking Codex summarises starts a paragraph', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  await runTurn(f, [
+    thought('rs_1', 0, '**Enumerating valid'),
+    thought('rs_1', 0, ' arrangements**'),
+    thought('rs_1', 1, '**Counting them**'),
+    thought('rs_2', 0, '**Checking the count**'),
+    {
+      method: 'item/started',
+      params: { threadId: 'native-thread', item: { type: 'commandExecution', id: 'exec-1', command: 'ls' } },
+    },
+    thought('rs_3', 0, '**Reading the list**'),
+  ])
+  expect(payloads(f.events, 'reasoning_delta').map((payload) => payload.text)).toEqual([
+    '**Enumerating valid',
+    ' arrangements**',
+    '\n\n**Counting them**',
+    '\n\n**Checking the count**',
+    '**Reading the list**',
+  ])
+})
+
+test("a turn asks Codex to summarise its thinking, unless the person's own config says how", async () => {
+  for (const [config, summary] of [
+    [{}, 'auto'],
+    [{ model_reasoning_summary: 'none' }, undefined],
+  ] as const) {
+    const f = fixture({ configRead: () => ({ config }) })
+    await f.adapter.startSession(f.input)
+    await runTurn(f, [])
+    expect((f.calls.find((call) => call.method === 'turn/start')?.params as { summary?: string }).summary).toBe(summary)
+  }
+})

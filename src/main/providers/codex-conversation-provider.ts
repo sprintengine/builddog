@@ -170,6 +170,9 @@ type ActiveTurn = {
   textItems: Set<string>
   // The message whose text was streamed last, until a tool comes between.
   textItem: string | null
+  // The part of the thinking that streamed last, until text or a tool comes
+  // between.
+  thoughtPart: string | null
   items: Map<string, RecordValue>
   outputBytes: Map<string, number>
   deferredApprovals: Map<string, (item: RecordValue) => void>
@@ -261,6 +264,9 @@ type Session = {
   // The skills Codex listed for the chat's folder, latest asking first: what
   // a `$name` in a message is matched against at `turn/start`.
   skills?: Promise<CodexListedSkill[]>
+  // The person's own config says how Codex summarises its thinking, so no
+  // turn asks for anything else.
+  ownReasoningSummary?: boolean
 }
 export type CodexConversationProviderOptions = {
   resolveExecutable?: (input: MockAdapterSessionInput) => Promise<string>
@@ -477,6 +483,7 @@ export function createCodexConversationProvider(
       queue: new EventQueue(),
       textItems: new Set(),
       textItem: null,
+      thoughtPart: null,
       items: new Map(),
       outputBytes: new Map(),
       deferredApprovals: new Map(),
@@ -526,6 +533,7 @@ export function createCodexConversationProvider(
   function say(state: Session, turn: ActiveTurn, itemId: string, value: string) {
     turn.textItems.add(itemId)
     if (!value) return
+    turn.thoughtPart = null
     const seam = turn.textItem !== null && turn.textItem !== itemId
     turn.textItem = itemId
     if (turn.replyItem === itemId) turn.reply += value
@@ -534,6 +542,20 @@ export function createCodexConversationProvider(
       turn.reply = value
     }
     emit(state, 'content_delta', { text: seam ? `\n\n${value}` : value })
+  }
+  // Codex summarises its thinking in parts, each with a heading of its own. A
+  // part that follows another starts a paragraph, as a message does.
+  function think(state: Session, turn: ActiveTurn, part: string, value: string) {
+    if (!value) return
+    const seam = turn.thoughtPart !== null && turn.thoughtPart !== part
+    turn.thoughtPart = part
+    emit(state, 'reasoning_delta', { text: seam ? `\n\n${value}` : value })
+  }
+  // A tool comes between: the text and the thinking after it are laid out as
+  // blocks of their own already.
+  function breakText(turn: ActiveTurn) {
+    turn.textItem = null
+    turn.thoughtPart = null
   }
   // Closes the app-server so the next turn resumes the thread without the
   // approval and sandbox override an earlier turn left on it.
@@ -938,7 +960,12 @@ export function createCodexConversationProvider(
       return
     }
     if (method === 'item/reasoning/summaryTextDelta' || method === 'item/reasoning/textDelta') {
-      emit(state, 'reasoning_delta', { text: text(params.delta) })
+      think(
+        state,
+        turn,
+        `${text(params.itemId)}:${String(params.summaryIndex ?? params.contentIndex ?? 0)}`,
+        text(params.delta),
+      )
       return
     }
     if (method === 'item/commandExecution/outputDelta') {
@@ -996,7 +1023,7 @@ export function createCodexConversationProvider(
     // step of its own each time as with any agent's plan updates.
     if (method === 'turn/plan/updated') {
       const id = `${turn.id}:plan:${++turn.plans}`
-      turn.textItem = null
+      breakText(turn)
       emit(state, 'tool_started', {
         toolUseId: id,
         toolCallId: id,
@@ -1086,8 +1113,7 @@ export function createCodexConversationProvider(
     // picture's bytes among them, is not needed again once it is reported, and
     // an approval only ever asks about a step still running.
     turn.items.set(id, complete ? { id, type: item.type } : item)
-    // Text after a tool is laid out as a block of its own already.
-    if (!previous && !parentToolUseId) turn.textItem = null
+    if (!previous && !parentToolUseId) breakText(turn)
     const picture = item.type === 'imageGeneration' && complete ? await generatedImagePath(state, item) : null
     if (picture) mapped.input.path = picture
     // Completed file items may carry richer diff input than their start event,
@@ -1226,7 +1252,7 @@ export function createCodexConversationProvider(
     const model = text(runsOn?.model)
     const effort = text(runsOn?.reasoningEffort)
     state.children.set(threadId, { toolUseId, lastText: '', done: false })
-    if (state.turn) state.turn.textItem = null
+    if (state.turn) breakText(state.turn)
     emit(state, 'tool_started', {
       toolUseId,
       toolCallId: toolUseId,
@@ -1507,6 +1533,8 @@ export function createCodexConversationProvider(
           throw new Error(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn)
         noteCodexAccount(state, transport, account)
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
+        const config = await codexConfig(transport, state.input.workspaceRoot)
+        state.ownReasoningSummary = Boolean(config?.model_reasoning_summary)
         const threadParams = {
           cwd: state.input.workspaceRoot,
           ...(state.input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.input.modelId } : {}),
@@ -1517,13 +1545,12 @@ export function createCodexConversationProvider(
                 sandbox: policy.sandbox,
               }
             : {}),
-          ...(await codexDeveloperInstructions(
-            transport,
-            state.input.workspaceRoot,
+          ...codexDeveloperInstructions(
+            config,
             leasesWorktrees,
             Boolean(gateway),
             state.input.knowledgeBase?.instruction,
-          )),
+          ),
         }
         let resumeLost = false
         let forkLost = false
@@ -1781,6 +1808,10 @@ export function createCodexConversationProvider(
               threadId: state.threadId,
               ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
               ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
+              // Codex sends its thinking only when it is asked to summarise it,
+              // and its own default is not to. A turn's choice stays with the
+              // thread, and `auto` is what its terminal shows.
+              ...(state.ownReasoningSummary ? {} : { summary: 'auto' }),
               input: [
                 { type: 'text', text: withReplayedHistory(state, input.message), text_elements: [] },
                 ...skills,
@@ -2109,6 +2140,18 @@ export async function probeCodexConversationCommands(
   }
 }
 
+/** The configuration that Codex runs a folder with, or null when Codex cannot say. */
+async function codexConfig(
+  transport: Pick<CodexRpcTransport, 'request'>,
+  cwd: string | undefined,
+): Promise<RecordValue | null> {
+  try {
+    return record(record(await transport.request('config/read', { ...(cwd ? { cwd } : {}) })).config)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Studio's lines, as the thread's developer instructions (taken by
  * `thread/start`, `thread/resume` and `thread/fork` alike): how to show a
@@ -2118,16 +2161,16 @@ export async function probeCodexConversationCommands(
  * read first and kept ahead of Studio's. A Codex that cannot say what they
  * are is given nothing, rather than having them overwritten.
  */
-async function codexDeveloperInstructions(
-  transport: Pick<CodexRpcTransport, 'request'>,
-  cwd: string | undefined,
+function codexDeveloperInstructions(
+  config: RecordValue | null,
   leasesWorktrees: boolean,
   // Whether the agent has BuildDog's tools, and so draws surfaces in its chat.
   drawsSurfaces: boolean,
   // The project's knowledge base, in one line. Its folder needs no grant:
   // Codex's sandbox reads outside the workspace by default.
   knowledgeLine?: string,
-): Promise<{ developerInstructions?: string }> {
+): { developerInstructions?: string } {
+  if (!config) return {}
   const line = [
     leasesWorktrees ? worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS) : '',
     VISUALS_INSTRUCTION,
@@ -2136,13 +2179,8 @@ async function codexDeveloperInstructions(
   ]
     .filter(Boolean)
     .join('\n\n')
-  try {
-    const answer = record(await transport.request('config/read', { ...(cwd ? { cwd } : {}) }))
-    const own = text(record(answer.config).developer_instructions).trim()
-    return { developerInstructions: own ? `${own}\n\n${line}` : line }
-  } catch {
-    return {}
-  }
+  const own = text(config.developer_instructions).trim()
+  return { developerInstructions: own ? `${own}\n\n${line}` : line }
 }
 
 /**

@@ -451,6 +451,12 @@ on-request --sandbox read-only`, where every write and every request for the
 network has to ask to leave the sandbox. Codex's command line no longer takes
 `untrusted`, which its app-server still does.
 
+A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
+auto`), because Codex sends none unless it is asked. Codex writes one only for
+longer thinking, so a short turn can still have none. Where the person's own
+`config.toml` sets `model_reasoning_summary`, a chat asks for nothing and their
+setting stands.
+
 Chats on an API-key provider run no tools and have no permission control. Do
 not interpret a hidden approval control as a promise that a provider will ask
 for permission.
