@@ -1770,8 +1770,15 @@ export function ConversationScreen({
           windowSize={7}
           maintainVisibleContentPosition={away ? { minIndexForVisible: 0 } : undefined}
           onLayout={(event) => {
-            viewportHeight.current = event.nativeEvent.layout.height;
+            const { height } = event.nativeEvent.layout;
+            const changed = height !== viewportHeight.current;
+            viewportHeight.current = height;
             measureScrollable();
+            // The keyboard opened or closed under a reader who is at the end:
+            // they stay there. A frame later, as below.
+            if (changed && landed && following.current) {
+              requestAnimationFrame(() => list.current?.scrollToOffset({ offset: contentHeight.current, animated: false }));
+            }
           }}
           onScrollBeginDrag={() => {
             clearRelease();
