@@ -180,10 +180,10 @@ export function SegmentedControl<V extends string = string>({
               if (!checked) onChange(item.value)
             }}
             className={`
-              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-xs ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_CLASS}
+              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-[calc(var(--radius-sm)-2px)] ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_CLASS}
               ${
                 checked
-                  ? 'control-thumb bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
+                  ? 'control-thumb bg-[color:var(--composer-surface)] text-[color:var(--text-strong)]'
                   : 'bg-transparent text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent'
               }
               disabled:cursor-not-allowed disabled:opacity-45

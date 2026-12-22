@@ -406,7 +406,7 @@ function HitRow({
 }): JSX.Element {
   const addedAlreadyASource = copy.workspace.globalSurface.extensions.skills.skillsDiscover.addedAlreadyASource(repo)
   return (
-    <div className="flex items-stretch rounded-md transition-colors hover:bg-[color:var(--bg-hover)]">
+    <div className="flex items-stretch rounded-sm transition-colors hover:bg-[color:var(--bg-hover)]">
       {/* The kit's row button at `flush` density — the step it ships for one of
           two targets inside a wrapper that owns the fill. It draws no ground
           and no radius of its own in any state, and takes the ring INWARD,

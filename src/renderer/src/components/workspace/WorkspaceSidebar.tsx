@@ -3340,7 +3340,7 @@ function WorkspaceSidebar({
             setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
           }}
           // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
-          className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-md border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
+          className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
             flatProject ? 'pl-1.5' : 'pl-[26px]'
           } ${surface} ${FOCUS_RING_CLASS}`}
           role="treeitem"
@@ -4045,7 +4045,7 @@ function WorkspaceSidebar({
           {isFolderTabDropTarget ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-md ring-2 ring-[color:var(--accent-primary)]"
+              className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-sm ring-2 ring-[color:var(--accent-primary)]"
             />
           ) : null}
           <Tooltip
@@ -5668,7 +5668,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       {isTabDropTarget ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-md ring-2 ring-[color:var(--accent-primary)] ring-offset-0"
+          className="pointer-events-none absolute inset-0 rounded-sm ring-2 ring-[color:var(--accent-primary)] ring-offset-0"
         />
       ) : null}
 
@@ -5975,7 +5975,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       // Two-line row: a column now — line 1 is the title
       // + status cluster, line 2 the meta (heads · provenance · branch ·
       // diff). min-h keeps a metaless row exactly the height it always was.
-      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-md border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
+      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
         flatProject ? 'pl-1.5' : 'pl-[26px]'
       } ${FOCUS_RING_CLASS} ${
         needsAttention

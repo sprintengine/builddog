@@ -64,7 +64,7 @@ a select and a button sharing a row all sit on it. `md` is the overlay step.
 
 **`xs` (`size.control.xs`, 26px)** was added on 2026-09-08 for the dense numeric
 or mono box in a toolbar of 26px icon buttons — a viewport width, a browser
-address bar — where a 30px field is the tallest thing in the row. It is a ramp
+address bar — where a 32px field is the tallest thing in the row. It is a ramp
 step being *used*, not a height being invented, and the type drops with it to
 `font.size.meta`, which is what makes the cursor and its inset fit. It is not a
 licence to shrink a labelled form field, which stays at `sm`.

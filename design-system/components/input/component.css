@@ -26,6 +26,7 @@
   border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-default);
   font-family: inherit;
   font-size: var(--sem-font-size-body);
@@ -93,6 +94,7 @@
  * from. */
 .ds-input--well {
   background: var(--sem-color-bg-app);
+  box-shadow: none;
 }
 
 /* quiet — transparent ground, a border.subtle hairline, and NO hover lift. For
@@ -104,6 +106,7 @@
 .ds-input--quiet {
   border-color: var(--sem-color-border-subtle);
   background: transparent;
+  box-shadow: none;
 }
 
 .ds-input--quiet:hover:not(:disabled) {
@@ -128,6 +131,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--sem-color-text-primary);
   outline: none;
 }
@@ -149,6 +153,7 @@
   border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
 }
 
 .ds-field-box:hover {

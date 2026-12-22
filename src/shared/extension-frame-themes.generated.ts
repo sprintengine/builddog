@@ -44,8 +44,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
@@ -88,8 +88,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -132,8 +132,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -141,18 +141,18 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
   "light": {
     "colorScheme": "light",
     "tokens": {
-      "--bg-app": "#eaeef2",
-      "--bg-surface": "#ffffff",
+      "--bg-app": "#f0f0f4",
+      "--bg-surface": "#fafafb",
       "--bg-surface-raised": "#ffffff",
-      "--bg-hover": "#f0f0f4",
-      "--bg-selected": "#d8dce0",
+      "--bg-hover": "#f4f4f8",
+      "--bg-selected": "#e4e8ec",
       "--border-subtle": "rgba(32, 36, 40, 0.10)",
       "--border-default": "rgba(32, 36, 40, 0.20)",
       "--border-strong": "rgba(32, 36, 40, 0.30)",
       "--text-strong": "#1c2024",
       "--text-default": "#343c44",
       "--text-muted": "#646c78",
-      "--text-subtle": "#6e7682",
+      "--text-subtle": "#68707c",
       "--text-disabled": "#808894",
       "--text-on-accent": "#ffffff",
       "--accent-primary": "#2f6a4a",
@@ -176,8 +176,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
@@ -220,8 +220,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
@@ -264,8 +264,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
@@ -308,8 +308,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
@@ -352,8 +352,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -396,8 +396,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -440,8 +440,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -484,8 +484,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -528,8 +528,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -572,8 +572,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
@@ -616,8 +616,8 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--motion-normal": "180ms",
       "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       "--radius-xs": "4px",
-      "--radius-sm": "6px",
-      "--radius-md": "8px",
+      "--radius-sm": "8px",
+      "--radius-md": "12px",
       "--radius-lg": "12px",
       "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }

@@ -54,7 +54,7 @@ export function pagerSteps(page: number, pageCount: number, window = 2): PagerSt
 }
 
 const STEP_CLASS =
-  'inline-flex h-control-sm min-w-[30px] items-center justify-center rounded-md px-2 text-meta tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-control-sm min-w-[32px] items-center justify-center rounded-sm px-2 text-meta tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 /** The inline stepper's chevrons: square at the band's own control step, so the
  *  stepper sits level with the `ToolbarButton`s beside it rather than standing

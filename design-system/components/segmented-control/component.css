@@ -29,7 +29,7 @@
   border: 0;
   /* The thumb sits 2px inside the track's 7px corner, so it takes the chip
    * step: concentric rather than a second 7px curve crowding the first. */
-  border-radius: var(--sem-radius-chip);
+  border-radius: calc(var(--sem-radius-control) - var(--sem-space-3xs));
   background: transparent;
   color: var(--sem-color-text-muted);
   font-family: var(--sem-font-family-ui);
@@ -50,7 +50,7 @@
 /* The thumb: the selection fill over a small drop. A luminance step AND a
  * lift, which is why the checked segment survives grayscale. */
 .ds-segmented-control-segment[aria-checked='true'] {
-  background: var(--sem-color-bg-selected);
+  background: var(--sem-color-bg-surface-raised);
   box-shadow: var(--sem-shadow-control-thumb);
   color: var(--sem-color-text-primary);
 }

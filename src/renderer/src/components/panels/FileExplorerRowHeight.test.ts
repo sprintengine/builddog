@@ -20,7 +20,7 @@ test('FileExplorerRowHeight', async () => {
   const EXPLORER = readFileSync(join(process.cwd(), 'src/renderer/src/components/panels/FileExplorer.tsx'), 'utf8')
 
   const ROW_CLASS =
-    /group flex (min-h-\[[^\]]+\]) cursor-pointer select-none items-center gap-2 rounded-md (px-2) (py-[\d.]+) text-meta/g
+    /group flex (min-h-\[[^\]]+\]) cursor-pointer select-none items-center gap-2 rounded-sm (px-2) (py-[\d.]+) text-meta/g
   const rows = Array.from(SOURCE.matchAll(ROW_CLASS))
 
   assert.equal(rows.length, 2, 'the tree has exactly two row class strings: the root row and the entry row')

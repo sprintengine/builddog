@@ -168,7 +168,7 @@ export const INLINE_TITLE_EDIT_CLASS =
 
 /** The five grounds-and-edges, one entry per variant. See `InputVariant`. */
 const VARIANT: Record<InputVariant, string> = {
-  default: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field)]`,
+  default: `${BOXED} control-lift border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field)]`,
   well: `${BOXED} border-[color:var(--border-default)] hover:border-[color:var(--border-strong)] bg-[color:var(--bg-field-well)]`,
   // No hover lift: a second edge moving inside an already-bordered surface reads
   // as the surface itself changing.

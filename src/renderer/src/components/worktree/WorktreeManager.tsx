@@ -847,7 +847,7 @@ export default function WorktreeManager({
                 return (
                   <li
                     key={`${row.id}:${row.path}`}
-                    className="group/wt flex min-h-[36px] items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[color:var(--bg-hover)]"
+                    className="group/wt flex min-h-[36px] items-center gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-[color:var(--bg-hover)]"
                   >
                     <span
                       className="flex w-4 shrink-0 items-center justify-center self-start pt-1"

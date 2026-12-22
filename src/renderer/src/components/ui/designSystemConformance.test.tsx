@@ -1822,7 +1822,7 @@ test('designSystemConformance', async () => {
       const classes = classesOf(trigger)
       assert.ok(classes.includes('h-control-xs'), 'the ramp’s 26px step')
       assert.ok(classes.includes('text-meta'), 'and the type that drops with it')
-      assert.ok(classes.includes('bg-[color:var(--bg-surface-raised)]'), 'on the field’s own ground')
+      assert.ok(classes.includes('bg-[color:var(--composer-surface)]'), 'on the field’s own ground')
       assert.ok(
         !classes.some((token) => token.startsWith('hover:bg-')),
         'the ground does not change under the pointer: a trigger lifts its edge, as every trigger does',

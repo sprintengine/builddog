@@ -210,7 +210,7 @@
      The resting tier rebinds it to `transparent` near the end of this file,
      exactly as it rebinds the fill and the ink — so a pane that is not holding
      focus keeps its remembered choice and gives up the edge. */
-  --selection-edge: var(--border-subtle);
+  --selection-edge: transparent;
   /* Agent conversation panel canvas — and the new chat page, so starting a chat
      does not change the ground under the composer. The brightest paper the
      theme has: the conversation is the thing being read, so it is the one
@@ -314,7 +314,7 @@
      block below re-points this at a translucent tint inside the see-through
      columns, and only there. Normal windows are
      untouched — this token resolves to exactly what the field painted before. */
-  --bg-field: var(--bg-surface-raised);
+  --bg-field: var(--composer-surface);
   /* Fill for a field recessed into a settings row (the kit's `well` input): the
      app's own ground, a step under the card the row is on. A theme whose ground
      is another colour from its cards names a step of the card's own colour
@@ -623,6 +623,8 @@
      `.interactive` scale: a highlight that inverted under the finger was a
      second press metaphor for the same click. */
   --shadow-control-raised: var(--sem-shadow-control-raised);
+  --shadow-control-primary: var(--sem-shadow-control-primary);
+  --shadow-control-lift: var(--sem-shadow-control-lift);
   --shadow-control-thumb: var(--sem-shadow-control-thumb);
 
   /* The overlay stacking ladder, aliased from the bundle so there is ONE ladder
@@ -1613,12 +1615,20 @@ samp,
  * scale above), and a disabled control drops it: a control that cannot be
  * pressed does not catch the light. */
 .control-raised {
-  box-shadow: var(--shadow-control-raised);
+  box-shadow: var(--shadow-control-primary);
 }
 
 .control-raised:disabled,
-.control-raised[aria-disabled="true"] {
+.control-raised[aria-disabled="true"],
+.control-lift:disabled,
+.control-lift[aria-disabled="true"] {
   box-shadow: none;
+}
+
+/* The small drop under a secondary button, a field, a checkbox or a card,
+ * over `--composer-surface` and a hairline. */
+.control-lift {
+  box-shadow: var(--shadow-control-lift);
 }
 
 /* A segmented control's selected thumb: a small drop under the `bg.selected`
@@ -3025,14 +3035,14 @@ body[data-selection-pane-focused]
 
   .tab-pill--selected {
     border-color: var(--border-subtle);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-popover);
+    background: var(--composer-surface);
+    box-shadow: var(--shadow-control-lift);
     color: var(--text-strong);
     font-weight: 500;
   }
 
   .tab-pill--selected:hover {
-    background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface);
+    background: var(--composer-surface-hover);
   }
 }
 

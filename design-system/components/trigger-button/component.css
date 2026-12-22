@@ -18,6 +18,7 @@
   border: 1px solid var(--sem-color-border-default);
   border-radius: var(--sem-radius-control);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-default);
   font-family: var(--sem-font-family-ui);
   font-size: var(--sem-font-size-body);
@@ -95,6 +96,7 @@
 .ds-trigger--dashed {
   border-style: dashed;
   background: transparent;
+  box-shadow: none;
   color: var(--sem-color-text-muted);
 }
 
@@ -106,6 +108,7 @@
 .ds-trigger--ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--sem-color-text-muted);
 }
 

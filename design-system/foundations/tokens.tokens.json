@@ -61,25 +61,30 @@
         "$value": "#ffffff",
         "$description": "Pure white. Source: light --bg-surface / light --text-on-accent."
       },
+      "mist-50": {
+        "$type": "color",
+        "$value": "#fafafb",
+        "$description": "The off-white panel that white controls and cards stand on."
+      },
       "mist-100": {
         "$type": "color",
-        "$value": "#eaeef2",
+        "$value": "#f0f0f4",
         "$description": "Cool near-white canvas, a step greyer than white cards. Source: light --bg-app."
       },
       "mist-150": {
         "$type": "color",
-        "$value": "#f0f0f4",
-        "$description": "Light hover step. Source: light --bg-hover."
+        "$value": "#f4f4f8",
+        "$description": "Hover fill on light surfaces."
       },
       "mist-200": {
         "$type": "color",
-        "$value": "#e0e4e8",
-        "$description": "Light active step. Source: light --bg-active."
+        "$value": "#ececf0",
+        "$description": "Pressed fill on light surfaces."
       },
       "mist-250": {
         "$type": "color",
-        "$value": "#d8dce0",
-        "$description": "Light selected step. Source: light --bg-selected."
+        "$value": "#e4e8ec",
+        "$description": "Selected fill on light surfaces."
       },
       "slate-900": {
         "$type": "color",
@@ -183,13 +188,13 @@
       },
       "mist-225": {
         "$type": "color",
-        "$value": "#e4e8ec",
-        "$description": "Resting-selection surface in light mode."
+        "$value": "#f0f0f4",
+        "$description": "Selection in a pane that is not being driven, on light surfaces."
       },
       "slate-450": {
         "$type": "color",
-        "$value": "#6e7682",
-        "$description": "Subtle text ink on light surfaces. Sits between slate-500 (muted) and slate-400 (disabled) so the ramp orders identically in both modes."
+        "$value": "#68707c",
+        "$description": "Subtle text ink on light surfaces: clears 4.5:1 on the off-white panel."
       },
       "blue-600": {
         "$type": "color",
@@ -341,7 +346,7 @@
         },
         "surface": {
           "$type": "color",
-          "$value": "{ref.color.white}",
+          "$value": "{ref.color.mist-50}",
           "$description": "Panel, section, and default card surface \u2014 one step above the app canvas.",
           "$extensions": {
             "com.builddog": {
@@ -349,7 +354,7 @@
               "role": "surface",
               "use": "Panels, sections, cards \u2014 the default working surface.",
               "modes": {
-                "light": "{ref.color.white}",
+                "light": "{ref.color.mist-50}",
                 "dark": "{ref.color.ink-900}"
               }
             }
@@ -1723,6 +1728,40 @@
           }
         }
       },
+      "control-primary": {
+        "$type": "shadow",
+        "$value": "inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(16, 20, 24, 0.18)",
+        "$description": "The main button's soft depth: a lit top edge, a little shade toward the bottom, and a small drop.",
+        "$extensions": {
+          "com.builddog": {
+            "role": "elevation",
+            "use": "The filled primary, send and destructive buttons, through the app's .control-raised class. The shade darkens the fill and never lightens it, so a white label keeps its contrast.",
+            "doNotUse": "Secondary buttons and fields, which take shadow.control-lift.",
+            "components": ["button"],
+            "modes": {
+              "light": "inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(16, 20, 24, 0.18)",
+              "dark": "inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -12px 12px -10px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5)"
+            }
+          }
+        }
+      },
+      "control-lift": {
+        "$type": "shadow",
+        "$value": "0 1px 2px rgba(16, 20, 24, 0.08)",
+        "$description": "The small drop that lifts a secondary button, a field or a card off the panel.",
+        "$extensions": {
+          "com.builddog": {
+            "role": "elevation",
+            "use": "Outline and split buttons, text fields, selects, checkboxes and cards, over a lighter fill and a hairline, through the app's .control-lift class.",
+            "doNotUse": "Rows, tables, ghost buttons and running text, which stay flat so that the raised controls stand out.",
+            "components": ["button", "input", "select", "checkbox", "split-button", "trigger-button"],
+            "modes": {
+              "light": "0 1px 2px rgba(16, 20, 24, 0.08)",
+              "dark": "inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4)"
+            }
+          }
+        }
+      },
       "control-thumb": {
         "$type": "shadow",
         "$value": "0 1px 2px rgba(16, 20, 24, 0.1)",
@@ -2123,19 +2162,19 @@
       },
       "control": {
         "$type": "dimension",
-        "$value": "6px",
+        "$value": "8px",
         "$description": "Cards, rows, buttons, and inputs in panel chrome.",
         "$extensions": {
           "com.builddog": {
             "seeded": true,
             "role": "shape",
-            "use": "The default control radius: buttons, inputs, cards, rows \u2014 keep at most 2 radii per view. One step under radius.overlay on the 4/6/8/12/16 ramp (2026-11-04): the popover a control opens is the larger shape, so it reads as holding the control's choices rather than as a second control."
+            "use": "The default control radius: buttons, inputs, cards, rows \u2014 keep at most 2 radii per view. One step under radius.overlay (8 inside 12), so a control's corner sits evenly inside the menu or card that holds it."
           }
         }
       },
       "overlay": {
         "$type": "dimension",
-        "$value": "8px",
+        "$value": "12px",
         "$description": "Popovers and drawers.",
         "$extensions": {
           "com.builddog": {
@@ -2496,7 +2535,7 @@
         },
         "sm": {
           "$type": "dimension",
-          "$value": "30px",
+          "$value": "32px",
           "$description": "Default control height: buttons, inputs, selects.",
           "$extensions": {
             "com.builddog": {
@@ -2505,7 +2544,7 @@
               "platforms": {
                 "compact": {
                   "$value": "40px",
-                  "$description": "Touch. Pointer 30px + 10."
+                  "$description": "Touch. The default control height on a phone."
                 }
               }
             }
@@ -2513,8 +2552,8 @@
         },
         "md": {
           "$type": "dimension",
-          "$value": "34px",
-          "$description": "Comfortable control height for primary actions in overlays.",
+          "$value": "32px",
+          "$description": "The same height as sm, with a roomier label inset. Labelled controls have two heights: xs for toolbars, and this one everywhere else.",
           "$extensions": {
             "com.builddog": {
               "role": "sizing",
@@ -2522,7 +2561,7 @@
               "platforms": {
                 "compact": {
                   "$value": "44px",
-                  "$description": "Touch. Pointer 34px + 10, landing exactly ON the hit-target floor \u2014 the largest control IS the floor."
+                  "$description": "Touch. Exactly the hit-target floor: the largest control is the floor."
                 }
               },
               "doNotUse": "Inline chrome inside a modal \u2014 a row action or a section-header action in a settings tab is not the modal\u2019s primary action, and takes sm or xs."

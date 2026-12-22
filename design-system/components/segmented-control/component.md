@@ -33,7 +33,7 @@ The selected segment is a **thumb** on that well: the `bg.selected` fill — the
 same neutral every other selection in the system takes — over
 `shadow.control-thumb`, a small drop with no lit lip and no sheen. The drop is
 what makes the chosen segment read as a piece set on the track rather than as a
-tint of it. The thumb takes `radius.chip`, concentric inside the track's
+tint of it. The thumb takes a corner 2px under the track, concentric inside the track's
 `radius.control`. Unselected segments are bare ink on the well, with no
 separators: the thumb is what divides the strip.
 
@@ -85,7 +85,7 @@ retired.
 
 | State | Treatment |
 |---|---|
-| Selected | The thumb — `bg.selected` over `shadow.control-thumb` — label at `text.primary`. Exactly one, always. On `--icon-only` the glyph takes the ink lift; the thumb is the same |
+| Selected | The thumb — `bg.surface-raised` over `shadow.control-thumb` — label at `text.primary`. Exactly one, always. On `--icon-only` the glyph takes the ink lift; the thumb is the same |
 | Unselected | No ground of its own — the well shows through — label at `text.muted` |
 | Hover (unselected) | `bg.hover`, label lifts to `text.primary` |
 | Focus | `focus.ring` outline on the segment, on `:focus-visible` only |

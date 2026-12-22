@@ -90,7 +90,7 @@ export type ButtonSize = 'inline' | 'xs' | 'sm' | 'md'
 const SIZE: Record<ButtonSize, string> = {
   inline: 'rounded-xs px-1 text-meta',
   xs: 'rounded-sm h-control-xs px-2 text-meta',
-  sm: 'rounded-sm h-control-sm px-2 text-body',
+  sm: 'rounded-sm h-control-sm px-3 text-body',
   md: 'rounded-sm h-control-md px-3 text-body',
 }
 
@@ -466,7 +466,7 @@ export const OutlineButton = React.forwardRef<
         // The hairline is the whole edge, and it holds through every state:
         // only the ground and the ink move, so nothing appears under the
         // pointer and nothing reflows.
-        'border border-[color:var(--border-strong)]',
+        'border border-[color:var(--border-default)]',
         // The ground and the ink move together with `pressed`, in one
         // declaration each: a thrown chip takes the neutral selection fill and
         // holds it under the pointer, exactly as the icon toggle does. At rest
@@ -475,10 +475,10 @@ export const OutlineButton = React.forwardRef<
         pressed === true
           ? 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)] ' +
             'hover:bg-[color:var(--bg-selected)] disabled:hover:bg-[color:var(--bg-selected)]'
-          : 'bg-transparent ' +
+          : 'control-lift bg-[color:var(--composer-surface)] ' +
             OUTLINE_TONE[tone] +
-            ' hover:bg-[color:var(--bg-hover)] enabled:active:bg-[color:var(--bg-active)] ' +
-            'disabled:hover:bg-transparent',
+            ' hover:bg-[color:var(--composer-surface-hover)] enabled:active:bg-[color:var(--bg-active)] ' +
+            'disabled:hover:bg-[color:var(--composer-surface)]',
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
