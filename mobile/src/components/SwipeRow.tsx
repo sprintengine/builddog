@@ -184,6 +184,8 @@ export function SwipeRow({
           style={[styles.under, outermost.tone === "primary" ? styles.primary : styles.quiet, { opacity: moved }]}
         >
           <Animated.View style={[styles.strip, { width: actionsWidth, transform: [{ translateX: ride }] }]}>
+            {/* The first action's colour runs on under the row's round corners. */}
+            <View style={[styles.behindCorners, actions[0]?.tone === "primary" ? styles.primary : styles.quiet]} />
             {actions.map((action) => (
               <Pressable
                 key={action.key}
@@ -236,6 +238,13 @@ const createStyles = (theme: Theme) => {
       right: 0,
       flexDirection: "row",
     },
+    behindCorners: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: -radius.overlay,
+      width: radius.overlay,
+    },
     action: {
       width: SWIPE_ACTION_WIDTH,
       alignItems: "center",
@@ -266,12 +275,12 @@ const createStyles = (theme: Theme) => {
     front: {
       borderRadius: radius.overlay,
     },
-    // Opaque under the row's own tints while it moves, so the actions do not
-    // show through it. At rest the list's own ground shows.
+    // The raised paper under the row's own tints while it moves, opaque so that
+    // the actions do not show through it. At rest the list's own ground shows.
     slab: {
       ...StyleSheet.absoluteFillObject,
       borderRadius: radius.overlay,
-      backgroundColor: colors.bgApp,
+      backgroundColor: colors.bgSurfaceRaised,
     },
   });
 };

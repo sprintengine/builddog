@@ -148,15 +148,15 @@ test("a chat row's tinted states keep their titles readable: warn on warn wash, 
   assert.deepEqual(failures, [], `row-state text below ${textFloor}:1:\n  ${failures.join("\n  ")}`);
 });
 
-test("the working seat's accent ink is readable beside the working mark it sits with", () => {
+test("the working seat's green ink is readable beside the working mark it sits with", () => {
   // The one seat that stays is working: the working mark plus the elapsed time
-  // in accent ink. The number is 11px text on the untinted row, so it
+  // in green ink. The number is 11px text on the untinted row, so it
   // takes the small-text floor; the mark is non-text and takes 3:1.
   const failures = [];
   for (const [themeName, colors] of Object.entries(THEMES)) {
     for (const surface of ["bgApp", "bgSurface"]) {
-      const ratio = contrast(colors.accentPrimary, colors[surface]);
-      if (ratio < 4.5) failures.push(`${themeName} accent seat on ${surface} = ${ratio.toFixed(2)}:1`);
+      const ratio = contrast(colors.toneGood, colors[surface]);
+      if (ratio < 4.5) failures.push(`${themeName} working seat on ${surface} = ${ratio.toFixed(2)}:1`);
     }
   }
   assert.deepEqual(failures, [], `working seat below 4.5:1:\n  ${failures.join("\n  ")}`);

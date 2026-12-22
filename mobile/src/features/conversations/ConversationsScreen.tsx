@@ -1481,7 +1481,7 @@ const createStyles = (theme: Theme) => {
       color: colors.textSubtle,
     },
     activityWorking: {
-      color: colors.accentPrimary,
+      color: colors.toneGood,
     },
     activityWarn: {
       color: colors.toneWarn,
