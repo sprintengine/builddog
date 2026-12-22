@@ -1,7 +1,7 @@
 // How it works, as one painted place with four moments. Each machine carries a BuildDog cube.
 import * as THREE from 'three'
 import { dogkit } from './dogkit.js'
-import { painter, renderer } from './paint.js'
+import { pace, painter, renderer } from './paint.js'
 const host = document.getElementById('pic'), canvas = host.querySelector('canvas'), tale = document.getElementById('tale'), labels = host.querySelector('.labels'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
 // ---- the passages, which work without the picture too
 let stepN = 0, since = 0, now = 0; const secs = [...host.querySelectorAll('.words section')], dots = host.querySelector('.dots'); dots.innerHTML = secs.map((_, i) => `<button aria-label="Part ${i + 1}"></button>`).join('');[...dots.children].forEach((b, i) => { b.onclick = () => { const r = tale.getBoundingClientRect(), span = tale.offsetHeight - host.offsetHeight; scrollTo({ top: scrollY + r.top + span * (i + 0.5) / 4, behavior: still ? 'instant' : 'smooth' }) } })
@@ -59,6 +59,7 @@ function tick(dt) {
 }
 layout(); addEventListener('resize', () => { layout(); drawn = -1 }); P.start()
 let last = performance.now(), seen = true, drawn = -1; new IntersectionObserver((e) => { seen = e[0].isIntersecting }).observe(host)
-const loop = (n) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!seen || !P.ready || document.hidden) return; if (still) { if (drawn !== stepN) { drawn = stepN; for (let i = 0; i < 3; i++) tick(0.001); P.paint(1) } return } tick(dt); P.paint(now) }
+const due = pace()
+const loop = (n) => { requestAnimationFrame(loop); if (!due(n)) return; const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!seen || !P.ready || document.hidden) return; if (still) { if (drawn !== stepN) { drawn = stepN; for (let i = 0; i < 3; i++) tick(0.001); P.paint(1) } return } tick(dt); P.paint(now) }
 requestAnimationFrame(loop)
 }
