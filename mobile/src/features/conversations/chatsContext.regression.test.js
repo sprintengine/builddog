@@ -547,6 +547,22 @@ test("a settle the desktop took says so with Undo, which un-settles the chat and
   assert.equal(h.value().chats.length, 1, "the desktop lists it again and nothing here hides it");
 });
 
+test("a chat settled or snoozed on a desktop that then leaves a read unanswered stays as the person left it", async () => {
+  for (const act of ["settle", "snooze"]) {
+    const { h } = await lifecycleHarness();
+    const [row] = h.value().chats;
+    const until = Date.now() + 60 * MIN;
+    h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+    assert.equal(await (act === "settle" ? h.value().settleChat(row) : h.value().snoozeChat(row, until)), true);
+    await settle(h);
+    h.later(CHAT_LIST_RETRY_MS);
+    h.fireTimers();
+    await settle(h);
+    if (act === "settle") assert.equal(h.value().chats.length, 0, "the settled chat does not come back");
+    else assert.equal(h.value().chats[0].thread.snoozedUntil, until, "the snoozed chat stays on the shelf");
+  }
+});
+
 test("a snooze moves the row to the shelf at once, and Undo wakes it; a refusal puts it back and says why", async () => {
   const { h, lifecycle } = await lifecycleHarness();
   const [row] = h.value().chats;

@@ -562,6 +562,12 @@ export function ChatsProvider({
         )
         .map(({ session }) => session.deviceId),
     );
+    // The chats this read leaves as they were: a settle or a snooze of one is still waiting for its list.
+    const unread = new Set(
+      chatsRef.current
+        .filter((row) => !askedIds.has(chatListIdOf(row.deviceId)) || quietly.has(chatListIdOf(row.deviceId)))
+        .map(chatWorkspaceKey),
+    );
     if (quietly.size > 0) setQuietReads((count) => count + 1);
     // A desktop this phone knows has revoked it is not asked at all; its
     // chats are kept as last listed, and the list says it refused this phone.
@@ -600,8 +606,8 @@ export function ChatsProvider({
         chatKey,
       ),
     );
-    setSettles((current) => settlesAfterRead(current, startedAt));
-    setSnoozes((current) => snoozesAfterRead(current, startedAt));
+    setSettles((current) => settlesAfterRead(current, startedAt, unread));
+    setSnoozes((current) => snoozesAfterRead(current, startedAt, unread));
     // How old a kept list is; null when nothing was kept, so the line says only why.
     const sinceOf = (deviceId: string) => (kept(deviceId) ? (listedAt.current.get(deviceId) ?? null) : null);
     setStale((previous) => [
