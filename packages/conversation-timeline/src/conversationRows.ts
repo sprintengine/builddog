@@ -164,7 +164,7 @@ export type ConversationRow =
       postTokens?: number
     }
   /** The chat was handed off to a fresh session, pointed at a file of its messages, instead of being compacted. */
-  | { kind: 'handoff'; id: string; preTokens?: number }
+  | { kind: 'handoff'; id: string; preTokens?: number; sessionLost?: true }
   /** A side question the person asked about the chat, with the answer it got. */
   | { kind: 'sideQuestion'; id: string; question: string; answer: string; truncated?: true }
   /** What a command the CLI ran by itself printed (`/context`, `/usage`); a `note` is the desktop's own remark. */
@@ -452,6 +452,7 @@ export function deriveConversationRows(
         kind: 'handoff',
         id: entry.id,
         ...(entry.preTokens !== undefined ? { preTokens: entry.preTokens } : {}),
+        ...(entry.sessionLost ? { sessionLost: true as const } : {}),
       })
       continue
     }

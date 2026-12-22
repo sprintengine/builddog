@@ -112,6 +112,11 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**A project's instructions in a Claude chat** (its `CLAUDE.md` files, their `@path` imports and its rules, with the
+project's settings left off, and a line in the chat when one was too large to include):
+`src/main/providers/claude-project-instructions.ts`, called where `claude-agent-provider.ts` starts the child. Tests:
+`src/main/providers/claude-agent-provider-project-instructions.test.ts`.
+
 **Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
 place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
 queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
@@ -137,6 +142,25 @@ when picked. Which actions and which commands a chat has is
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
+**A chat whose saved session is gone** (a Claude chat whose session file was cleaned up goes on in a new session
+that is pointed at the chat's messages, with one line where that happened): found by `ensureResumableTranscript`
+(`src/main/providers/claude-transcript-integrity.ts`) as `claude-agent-provider.ts` starts the child, and handed off by
+`handOffLostSession` in `src/main/conversation-runtime.ts`, as a `context_handed_off` marked `sessionLost`. Tests:
+`src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
+`packages/conversation-timeline/test/handoff.test.ts`.
+
+**What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
+the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
+on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
+(`followSchedules`) and carried as a `scheduled` entry of `backgroundTasks`. Tests:
+`src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**A message steered in during a long command** (the shell command that a Claude chat's turn waits on goes to the
+background, so that the message is read at once): `moveWaitedOnCommandsToBackground` in
+`src/main/providers/claude-agent-provider.ts`, beside the same for a sub-agent. Tests:
+`src/main/providers/claude-agent-provider-steer-command.test.ts`, `claude-agent-provider-spare-agents.test.ts`.
 
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
