@@ -481,6 +481,12 @@ and the chat says so, as it does when the day is over. A cron task comes back
 when the next message starts the session again; a wakeup does not. Work that
 has to run days ahead belongs in a scheduled agent.
 
+A message steered into a Claude chat is read when the running tool round ends.
+A shell command that the turn waits on would hold it back for as long as it
+runs, so the command goes to the background, as Ctrl+B does in a terminal, and
+Claude reports on it when it finishes. A command that is over within a few
+seconds is left alone.
+
 A chat asks Claude Code for the words of its thinking, which current models
 otherwise leave out. Whether Claude thinks, and how hard, stays with the
 person's settings and the chat's effort.

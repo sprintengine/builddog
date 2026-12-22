@@ -277,7 +277,13 @@ type TrackedSubagent = {
 // A task the child reported that is not an agent: a shell, a monitor, a
 // workflow. `background` once it runs on past the call that started it; a
 // foreground one is the turn's own work and is not listed.
-type TrackedTask = { task: ConversationBackgroundTask; background: boolean }
+type TrackedTask = {
+  task: ConversationBackgroundTask
+  background: boolean
+  // The call that started it, and whether a steer has asked for it to be moved.
+  toolUseId?: string
+  moving?: boolean
+}
 
 /** The names Claude Code runs `/clear` under. */
 const CLEAR_COMMAND_NAMES: ReadonlySet<string> = new Set(['clear', 'reset', 'new'])
@@ -446,6 +452,8 @@ type SessionState = {
   scheduleLapseTold: boolean
   // When the chat was last sent a message.
   lastMessageAt: number
+  // A steered message waits for the turn's next tool round to end.
+  steerWaiting: boolean
   // The live child's running Bash commands, read from the files it writes
   // their output to (claude-command-output.ts). Null for a child whose files
   // this machine cannot read.
@@ -703,6 +711,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   function endTurn(state: SessionState): void {
     state.turn?.queue.end()
     state.turn = null
+    state.steerWaiting = false
     state.lastActivityAt = now()
   }
 
@@ -789,6 +798,28 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     })
     state.agentsMoving = moving
     return moving
+  }
+
+  // A steered message is read once the running tool round ends, so a command
+  // that the turn waits on, a build or a long test run, held it back for as
+  // long as it ran. It goes to the background, as Ctrl+B does in a terminal:
+  // its call returns at once, the message is read, and Claude hears of the
+  // command's end as of any background one. Claude Code reports a command only
+  // once it has run for a few seconds, and can move it only then, so one that
+  // is reported while the message still waits is moved as it is, and a short
+  // one never is. A child that refuses leaves the command where it was.
+  function moveWaitedOnCommandsToBackground(state: SessionState): void {
+    const query = state.query
+    if (!state.steerWaiting || !query || typeof query.backgroundTasks !== 'function') return
+    for (const tracked of state.tasks.values()) {
+      const { toolUseId } = tracked
+      if (tracked.background || tracked.moving || tracked.task.kind !== 'command') continue
+      if (!toolUseId || !state.openToolUseIds.has(toolUseId)) continue
+      tracked.moving = true
+      void Promise.resolve()
+        .then(() => query.backgroundTasks(toolUseId))
+        .catch(() => undefined)
+    }
   }
 
   // Stop, on a child that never acknowledges it, ends the child. A process
@@ -1076,6 +1107,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // A step's pictures are on disk before the step says where they are.
         if (state.toolImageWrites?.length) await Promise.all(state.toolImageWrites.splice(0))
         deliver(state, events)
+        if (message.type === 'user' && state.openToolUseIds.size === 0) state.steerWaiting = false
+        moveWaitedOnCommandsToBackground(state)
         followWorkflows(state)
         if (ends) endTurn(state)
         // The fork point a rewind asked for is not in the session: this child
@@ -2094,6 +2127,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         farSchedulesTold: new Set(),
         scheduleLapseTold: false,
         lastMessageAt: now(),
+        steerWaiting: false,
         spawning: null,
         spawnGeneration: 0,
         pendingSendUuids: new Set(),
@@ -2282,7 +2316,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // applied here, since a respawn would drop the work the message is meant
     // to redirect; the next ordinary send applies it. An agent the turn is
     // waiting on goes to the background first, so the next tool round is now
-    // rather than when the agent finishes, and the agent works on.
+    // rather than when the agent finishes, and the agent works on. So does a
+    // command that the turn waits on.
     async steer(input: MockAdapterSteerInput): Promise<ConversationProviderSteerResult> {
       const state = sessions.get(input.sessionId)
       if (!state)
@@ -2312,6 +2347,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         ),
       )
       state.lastActivityAt = now()
+      // After the message, so that it is there when the command's call returns.
+      state.steerWaiting = true
+      moveWaitedOnCommandsToBackground(state)
       return { ok: true, ...(sessionId && at ? { providerCursor: { sessionId, at } } : {}) }
     },
 
@@ -4456,6 +4494,7 @@ function mapBackgroundTaskMessage(
         },
         // Set for shells; a workflow or an MCP task always runs on its own.
         background: tasks.get(taskId)?.background === true || message.is_backgrounded !== false,
+        ...(toolUseId ? { toolUseId } : {}),
       })
       break
     }

@@ -157,6 +157,11 @@ on how long a process is kept, in `src/main/providers/claude-schedules.ts`, foll
 `src/main/providers/claude-agent-provider-schedules.test.ts`, `packages/conversation-timeline/test/backgroundTasks.test.ts`,
 `src/main/conversation-runtime-lifecycle.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**A message steered in during a long command** (the shell command that a Claude chat's turn waits on goes to the
+background, so that the message is read at once): `moveWaitedOnCommandsToBackground` in
+`src/main/providers/claude-agent-provider.ts`, beside the same for a sub-agent. Tests:
+`src/main/providers/claude-agent-provider-steer-command.test.ts`, `claude-agent-provider-spare-agents.test.ts`.
+
 **The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
 `ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
 `useKnowledgeBase` (`knowledgeBase.get` on the machine that runs the chat), which every reader in the window reads
