@@ -75,6 +75,7 @@ import type {
   PromptResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
+  ResumeSessionRequest,
   SessionNotification,
   SessionUpdate,
   SetSessionConfigOptionRequest,
@@ -848,6 +849,7 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
     authStatus: () => agent.request(methods.auth.status, {}),
     newSession: (params: NewSessionRequest) => agent.request(methods.session.new, params),
     loadSession: (params: LoadSessionRequest) => agent.request(methods.session.load, params),
+    resumeSession: (params: ResumeSessionRequest) => agent.request(methods.session.resume, params),
     forkSession: (params: ForkSessionRequest) => agent.request(methods.session.fork, params),
     setSessionMode: (params: SetSessionModeRequest) => agent.request(methods.session.setMode, params),
     setSessionConfigOption: (params: SetSessionConfigOptionRequest) =>
@@ -939,6 +941,8 @@ type State = {
   closed: boolean
   loading: boolean
   loadSupported: boolean
+  // It reopens one on `session/resume`, which replays nothing (`sessionCapabilities.resume`).
+  resumeSupported: boolean
   // The agent branches a session on `session/fork` (`sessionCapabilities.fork`).
   forkSupported: boolean
   // Where the session was opened, and with which servers, in the agent's own
@@ -959,6 +963,8 @@ type State = {
   capabilities: ConversationCapabilities
   modes: string[]
   defaultMode?: string
+  // The agent's own id for the mode that a Plan turn runs in.
+  planMode?: string
   modeConfigId?: string
   // How the agent switches models (acpAgentModels), and the model the live
   // session is on: a switch is applied at the start of the next turn when the
@@ -2023,8 +2029,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // would hold an ordinary turn in Plan or run it looser than was asked for.
   // Then it is the first mode on offer that is neither.
   const reopenedMode = (modes: readonly string[], current: string | undefined): string | undefined => {
-    const chosen = new Set(['plan', 'ask', ...Object.values(profile.presets ?? {}).map((launch) => launch.mode)])
-    return [current, ...modes].find((mode) => mode !== undefined && !chosen.has(mode)) ?? current
+    const chosen = new Set(['ask', ...Object.values(profile.presets ?? {}).map((launch) => launch.mode)])
+    return [current, ...modes].find((mode) => mode !== undefined && !isPlanMode(mode) && !chosen.has(mode)) ?? current
   }
   // The agent's session mode for a turn: the chat's own (Plan) when it chose
   // one, else the mode the permission preset puts the agent in, else the one
@@ -2032,7 +2038,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // reloaded in another mode, or switched from inside it, is put back.
   const applySessionMode = async (state: State, turnMode: MockAdapterTurnInput['mode']) => {
     const presetMode = acpPresetSessionMode(profile, state.input.permissionPreset, state.input.permissionMode)
-    const desired = !turnMode || turnMode === 'default' ? (presetMode ?? state.defaultMode) : turnMode
+    const desired =
+      !turnMode || turnMode === 'default'
+        ? (presetMode ?? state.defaultMode)
+        : turnMode === 'plan'
+          ? (state.planMode ?? turnMode)
+          : turnMode
     // No mode to ask for (an agent that offers no modes has no current one
     // either): the turn runs in whatever mode the agent is in.
     if (!desired) return
@@ -2234,11 +2245,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (Array.isArray(advertised)) publishCommands(state, advertised)
       state.handshakeModels = hello._meta?.modelState
       state.loadSupported = hello.agentCapabilities?.loadSession === true
+      state.resumeSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.resume)
       state.forkSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.fork)
       state.mcpCapabilities = hello.agentCapabilities?.mcpCapabilities ?? undefined
       state.capabilities = {
         ...baseCapabilities(profile),
-        resume: state.loadSupported,
+        resume: reopens(state),
         ...(state.side ? { questions: true } : {}),
         images: hello.agentCapabilities?.promptCapabilities?.image === true,
       }
@@ -2274,7 +2286,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     }
     const openSession = async (connection: AcpConnection, authMethods: readonly string[]) => {
       const resumeId = state.nativeId ?? state.input.resumeSessionId
-      state.replayHistory = Boolean(resumeId && !state.loadSupported) || state.seedPending
+      state.replayHistory = Boolean(resumeId && !reopens(state)) || state.seedPending
       // The app's gateway and the session's own servers, on a new session
       // and a reopened one alike. ACP names a server's environment outright,
       // so the gateway's entry carries this child's token itself: it travels
@@ -2305,10 +2317,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         began = true
         return signedIn(() => connection.newSession({ cwd, mcpServers }))
       }
-      let session: Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession']>>
-      if (resumeId && state.loadSupported) {
+      let session:
+        Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession' | 'resumeSession']>>
+      if (resumeId && reopens(state)) {
         try {
-          session = await signedIn(() => connection.loadSession({ sessionId: resumeId, cwd, mcpServers }))
+          const reopened = { sessionId: resumeId, cwd, mcpServers }
+          session = await signedIn(() =>
+            state.loadSupported ? connection.loadSession(reopened) : connection.resumeSession(reopened),
+          )
         } catch (error) {
           // The agent answered that it cannot load this session (it was
           // deleted, or the cursor came from another machine). Asking again
@@ -2338,6 +2354,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         )
         currentMode = modeConfig.currentValue
       }
+      state.planMode = state.modes.find((mode) => mode === 'plan') ?? state.modes.find(isPlanMode)
+      state.capabilities.planMode = state.planMode !== undefined
       const modeKey = JSON.stringify([
         placeOf(state),
         acpLaunchArgv(profile, state.input.permissionPreset, state.input.permissionMode),
@@ -2346,7 +2364,6 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const knownMode = defaultModes.get(modeKey)
       state.defaultMode =
         knownMode && state.modes.includes(knownMode) ? knownMode : reopenedMode(state.modes, currentMode)
-      state.capabilities.planMode = state.modes.includes('plan')
       // The agent's models, and the chat's applied to it. Applied after a
       // load too: Cursor reopens a session on its global default, not on the
       // model the session last ran.
@@ -2453,6 +2470,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         closed: false,
         loading: false,
         loadSupported: false,
+        resumeSupported: false,
         forkSupported: false,
         cancelled: false,
         pending: new Map(),
@@ -2661,7 +2679,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // point inside it, so it is used only for a fork made at the newest reply,
     // and only on the chat's own running agent: the branch is made now, while
     // the parent's session still ends there, and the fork's child opens it
-    // with `session/load` (an agent that cannot load could not reopen it).
+    // with `session/load` or `session/resume` (without either it could not).
     // Anything else, or a branch the agent refuses, starts the fork in a new
     // session handed the conversation as text.
     async fork(input) {
@@ -2676,7 +2694,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         state.turn ||
         state.closed ||
         !state.forkSupported ||
-        !state.loadSupported ||
+        !reopens(state) ||
         // A session still owed the conversation (a seeded fork not yet sent a
         // message, a reload that fell back to a new session) holds none of it:
         // a branch of it would be just as empty.
@@ -2807,6 +2825,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     },
   }
 }
+
+/** Whether the agent can reopen a session that it ran before. */
+const reopens = (state: State): boolean => state.loadSupported || state.resumeSupported
+
+// The protocol names its plan mode by an address that ends in the mode's name,
+// and some agents call the mode that plans `architect`.
+const isPlanMode = (mode: string): boolean => /(?:^|#)(?:plan|architect)$/u.test(mode)
 
 /** A call that has finished, one way or the other. */
 const callEnded = (call: { status?: string | null }): boolean => call.status === 'completed' || call.status === 'failed'

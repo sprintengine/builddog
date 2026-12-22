@@ -417,6 +417,12 @@ server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
 names it.
 
+A chat reopens an agent's session with `session/load`, or with `session/resume`
+for an agent that has only that. An agent with neither starts a new session,
+which is handed the conversation as text. A Plan turn runs in the agent's `plan`
+mode, or in the one it offers under another id for the same thing: `architect`,
+or an address that ends in `#plan` or `#architect`.
+
 Kimi Code, Cursor and Antigravity ask their own questions as permission
 requests, with one "allow once" option for each answer. Any request with more
 than one such option is asked as a question, whichever agent sent it, because

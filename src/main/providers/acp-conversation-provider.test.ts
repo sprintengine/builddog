@@ -59,7 +59,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
  // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
  if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.RESUMES?{resume:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
@@ -82,6 +82,11 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(process.env.EFFORTS&&(m.method==='session/new'||m.method==='session/load')){model='fake/m1';effort='low';return result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),configOptions:options()})}
  if(process.env.EFFORTS&&m.method==='session/set_config_option'){if(p.configId==='model'){model=p.value;effort='low'}else effort=p.value;return result(m.id,{configOptions:options().slice(0,model==='fake/plain'?1:2)})}
  if(process.env.EFFORTS&&m.method==='session/prompt'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:model+' '+effort}});return result(m.id,{stopReason:'end_turn'})}
+ // PLAN_ID: an agent that names its modes by the address of the protocol's page on them, or its plan mode in a word of its own.
+ if(process.env.PLAN_ID&&m.method==='session/new')return result(m.id,{sessionId:'native',modes:{currentModeId:process.env.PLAN_ID.replace(/plan$|architect$/,'agent'),availableModes:[process.env.PLAN_ID,process.env.PLAN_ID.replace(/plan$|architect$/,'agent')].map(id=>({id,name:id}))}});
+ // RESUMES: the agent reopens a session with session/resume, which replays nothing.
+ if(m.method==='session/resume'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
+ if(process.env.RESUMES&&m.method==='session/resume'){opened=m.method;return result(m.id,{})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
@@ -457,6 +462,38 @@ test('a chat that planned before it was reopened runs its next ordinary turn out
     expect(await modeTurn(restarted, 'default')).toMatchObject({ opened: 'session/load', mode: 'build' })
   } finally {
     await restarted.cleanup()
+  }
+})
+
+test("a Plan turn runs in the agent's own plan mode, whatever that is called", async () => {
+  // The address is the one that the protocol's session-modes page gives its plan mode.
+  for (const id of ['https://agentclientprotocol.com/protocol/session-modes#plan', 'architect']) {
+    const f = await fixture(false, undefined, { PLAN_ID: id })
+    try {
+      expect(f.started[0]?.payload?.capabilities).toMatchObject({ planMode: true })
+      expect((await modeTurn(f, 'plan')).mode).toBe(id)
+      expect((await modeTurn(f, 'default')).mode).toBe(id.replace(/plan$|architect$/u, 'agent'))
+    } finally {
+      await f.cleanup()
+    }
+  }
+})
+
+test('an agent that resumes a session without loading it keeps its session, and is not sent the conversation again', async () => {
+  const f = await fixture(true, 'native', { RESUMES: '1' })
+  try {
+    expect(f.started[0]?.payload).toMatchObject({ providerSessionId: 'native', capabilities: { resume: true } })
+    expect((await modeTurn(f, 'default')).opened).toBe('session/resume')
+    expect(payloads(await turn(f, 'inspect history'), 'content_delta')[0]?.text).toBe('inspect history')
+  } finally {
+    await f.cleanup()
+  }
+  const gone = await fixture(true, 'gone', { RESUMES: '1' })
+  try {
+    expect(gone.started[1]?.payload?.notice).toBeTruthy()
+    expect(payloads(await turn(gone, 'inspect history'), 'content_delta')[0]?.text).toContain('persisted question')
+  } finally {
+    await gone.cleanup()
   }
 })
 
