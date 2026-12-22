@@ -76,6 +76,8 @@ import {
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
+import { SignInWords } from './signInWords'
+import { TurnSubagentSignIns } from './SubagentSignIn'
 import {
   presentAgentFailure,
   type AgentFailureAction,
@@ -140,19 +142,6 @@ export type TimelineChrome = {
   onOpenAgentSettings?: () => void
   // Compacts the conversation, for a turn that no longer fit its context window.
   onCompact?: () => void
-}
-
-// Each CLI's own sign-in, as its maker documents it: what someone types in a
-// terminal to renew the login a chat turn failed on.
-// not-copy: Shell commands that are typed into a terminal, which the shell reads rather than a person.
-const CLI_SIGN_IN_COMMAND: Readonly<Record<string, string>> = {
-  'claude-code': 'claude auth login',
-  codex: 'codex login',
-  cursor: 'agent login',
-  opencode: 'opencode auth login',
-  grok: 'grok login',
-  'kimi-code': 'kimi login',
-  antigravity: 'agy acp --login',
 }
 
 // A message's actions (copy, clock, revert) rest hidden so a read-through is
@@ -532,6 +521,7 @@ export function AssistantTurnBlock({
         />
       ) : null}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
+      <TurnSubagentSignIns tools={tools} />
       {/* Thinking since the last step: the whole turn's when it ran none. */}
       {trailing && working ? (
         <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />
@@ -1196,28 +1186,13 @@ export function TurnErrorBlock({
       : undefined
   const detailsId = useId()
   const kept = words.messageIsKept
-  // Where Studio cannot open the sign-in itself, the copy names the command of
-  // the CLI this chat drives, set as code so it reads as something to type.
-  // A provider with no known command is told to sign in, not given another
-  // CLI's command that would do nothing for it.
-  const command = chrome.cli ? CLI_SIGN_IN_COMMAND[chrome.cli] : undefined
   const message: React.ReactNode =
     presented.kind !== 'auth_expired' ? (
       `${presented.sentence} ${kept}`
-    ) : command ? (
-      <>
-        {words.signInFailedRunCommand(
-          <code
-            key="command"
-            className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone"
-          >
-            {command}
-          </code>,
-        )}
-        {kept}
-      </>
     ) : (
-      `${words.signInFailedSignInTo(chrome.assistantName)} ${kept}`
+      <>
+        <SignInWords cli={chrome.cli} name={chrome.assistantName} /> {kept}
+      </>
     )
   const signIn = () => {
     if (!onSignIn || signingIn) return

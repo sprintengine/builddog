@@ -12,7 +12,6 @@
 // node-level coverage without rendering.
 
 import { paneSpellingOf } from '../../../../shared/machine-spelling'
-import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -82,12 +81,7 @@ import {
   TruncatedText,
 } from '../ui'
 import type { WorkspaceSkill } from '../../../../shared/electron-api'
-import {
-  CONVERSATION_DEFAULT_MODEL_ID,
-  cliForConversationProvider,
-  conversationSignIn,
-} from '../../../../shared/conversation-harness'
-import { agentSignInName } from '../../../../../packages/client-runtime/src/public'
+import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
@@ -134,7 +128,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { useChatEditorShown } from './agentChat/chatEditorShown'
-import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
+import { SubagentStopProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
@@ -147,7 +141,6 @@ import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
   ConversationTransportProvider,
   readOnlyConversationTransport,
-  localConversationTransport,
   useConversationTransport,
 } from './agentChat/conversationTransport'
 import { useEnvironmentConversationTransport } from './agentChat/environmentChat'
@@ -157,8 +150,9 @@ import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/s
 import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
-import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './agentChat/cliSignIn'
-import { ChatSignIn, type ChatSignInFlow } from './agentChat/ChatSignIn'
+import { ChatSignIn } from './agentChat/ChatSignIn'
+import { SignInOffer, TranscriptSubagentsProvider } from './agentChat/SubagentSignIn'
+import { useChatSignIn } from './agentChat/useChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
 import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useComposerDraft'
@@ -597,6 +591,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
             />
             <SubagentEndNotice
               error={row.error ?? null}
+              failure={row.failure}
               name={row.title}
               parentName={parentName}
               onOpenParent={onBack}
@@ -637,9 +632,10 @@ function LocalSubagentChat({
   const local = useLocalChatBinding(workspaceId, agentId)
   const subagents = useStudioSubagents(workspaceId, parentAgentId)
   const row = subagents.find((candidate) => candidate.id === agentId)
+  const signedOut = row?.failure?.kind === 'auth_expired'
   const binding = useMemo(
-    () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack } } : null),
-    [local, parentAgentId, parentName, onBack],
+    () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut } } : null),
+    [local, parentAgentId, parentName, onBack, signedOut],
   )
   if (!binding) return <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
   const cli = cliForConversationProvider(binding.agent.conversation.providerId)
@@ -654,6 +650,7 @@ function LocalSubagentChat({
       />
       <SubagentEndNotice
         error={row?.error ?? null}
+        failure={row?.failure}
         name={binding.agent.name}
         parentName={parentName}
         onOpenParent={onBack}
@@ -3238,88 +3235,33 @@ function ConversationChatBodyAt({
   // the one that the composer holds.
   const retryFailedSendRef = useRef(retryFailedSend)
   retryFailedSendRef.current = retryFailedSend
-  // Only this machine's chats on a CLI Studio can open a sign-in for (Claude
-  // Code, Kimi Code) sign in through it; a paired machine's chat would need
-  // signing in over there.
-  // A chat on an SSH machine or in a container signs in there, whichever CLI
-  // it runs (phase 8). Where this window reaches neither, such a chat has
-  // nowhere to sign in: this computer's CLI is not the one the chat runs.
-  const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
-  const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null // chat-locality-allow: an SSH machine's chat signs in by its saved id
-  // A chat in a WSL distribution signs in there, in a terminal this PC's
-  // Studio opens in the distribution: the distribution's own Studio has none.
-  const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
-  const signInProviderId = chatSignInProviderId({
-    providerId: conversation?.providerId,
-    machineId,
-    machinesOn: window.api?.containersEnabled === true,
-    providerSignIn: transport.capabilities.providerSignIn,
-    wslHostId: wslSignInHostId,
-    localSignIn: localConversationTransport.capabilities.providerSignIn,
-  })
-  // The agent's own sign-in, run with no terminal on the server that runs the
-  // chat, whichever machine that is: this computer, a WSL distribution, an
-  // SSH machine, a container or a paired desktop. That server points it at
-  // the config folder that the chat's agent uses. The other ways (`signIn`)
-  // are for a CLI that has no such sign-in, or a server too old to run one.
-  const signInCli = cliForConversationProvider(conversation?.providerId)
-  const signInFlowName = agentSignInName(signInCli)
-  const signInProvider = conversation?.providerId
-  const providerSource = transport.services.providers
-  const signInFlow = useMemo((): ChatSignInFlow | undefined => {
-    const { signInStart, signInPaste, signInWait, signInCancel } = providerSource
-    if (!transport.capabilities.providerSignInFlow || !signInFlowName || !signInProvider) return undefined
-    if (!signInStart || !signInPaste || !signInWait || !signInCancel) return undefined
-    // This PC's chat in a folder inside a WSL distribution runs its agent
-    // there, through wsl.exe. This PC's sign-in with no terminal is not told
-    // that host, so it would sign in to Windows' folder. Such a chat keeps the
-    // terminal that opens in the distribution (`onSignIn`).
-    if (wslSignInHostId && chatRoute?.kind !== 'wsl') return undefined // chat-locality-allow: a WSL folder's chat signs in inside the distribution
-    return {
-      name: signInFlowName,
-      start: () => signInStart({ providerId: signInProvider, workspaceId, agentId }),
-      paste: (id, code) => signInPaste({ id, code }),
-      wait: (id) => signInWait({ id }),
-      cancel: (id) => signInCancel({ id }),
-    }
-  }, [
-    providerSource,
-    transport.capabilities.providerSignInFlow,
-    signInFlowName,
-    signInProvider,
+  const {
+    flow: signInFlow,
+    open: openSignIn,
+    name: signInName,
+  } = useChatSignIn({
     workspaceId,
+    chatId,
     agentId,
-    wslSignInHostId,
-    chatRoute?.kind,
-  ])
+    providerId: conversation?.providerId,
+    chatHostId,
+    cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
+  })
   const signIn = useCallback(async () => {
-    if (!signInProviderId) return
     const failedTurn = signInRetryNow.current.failed
-    try {
-      const result = await openCliSignInTerminal({
-        workspaceId,
-        providerId: signInProviderId,
-        cliRuntimes: wslSignInHostId
-          ? wslSignInRuntimes(signInProviderId, wslSignInHostId, hostSettings)
-          : (cliRuntimes as ConversationCliRuntimeOverrides),
-        machineId,
-      })
-      // Said as what did not happen, with the reason after it, rather than
-      // the bare reason in the composer's error row.
-      if (!result.ok) setActionError(appCopy.panels.agentChatView.signInDidNotOpen(result.message))
-      // A machine's sign-in is answered once it has finished, so the message
-      // that failed goes again. A terminal's is answered once it has opened.
-      else if (machineId) retryAfterSignIn(failedTurn)
-    } catch (err) {
-      setActionError(
-        appCopy.panels.agentChatView.signInDidNotOpen(
-          err instanceof Error ? err.message : appCopy.panels.agentChatView.theTerminalCouldNotStart,
-        ),
-      )
-    }
-  }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings, retryAfterSignIn])
-  const onSignIn = signInProviderId ? signIn : undefined
-  const signInName = conversationSignIn(signInCli)?.name ?? signInFlowName ?? undefined
+    const result = await openSignIn?.()
+    if (!result) return
+    if (!result.ok) setActionError(result.message)
+    // A machine's sign-in is answered once it has finished, so the message
+    // that failed goes again. A terminal's is answered once it has opened.
+    else if (result.finished) retryAfterSignIn(failedTurn)
+  }, [openSignIn, retryAfterSignIn])
+  const onSignIn = openSignIn ? signIn : undefined
+  // A sub-agent whose CLI was not signed in is given its task again by the
+  // server that ran the sign-in, so this view sends nothing itself.
+  const signedOutSubagent = binding.subagent?.signedOut === true
+  const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
+  const onSshMachine = chatRoute?.kind === 'ssh' // chat-locality-allow: this Mac's own settings are not an SSH machine's
 
   // "Edit from here" went back to before a message: it returns to the
   // composer ahead of anything already typed there, with what it carried.
@@ -4444,7 +4386,7 @@ function ConversationChatBodyAt({
   // The Files and Folders setting is this Mac's, so only a chat that runs on
   // its disk, in a shell that can reach System Settings, offers to open it.
   const onOpenPrivacySettings =
-    shellReach.revealInFolder && !machineId && hostPlatform() === 'darwin' ? openMacosPrivacySettings : undefined
+    shellReach.revealInFolder && !onSshMachine && hostPlatform() === 'darwin' ? openMacosPrivacySettings : undefined
   // A side question is offered once the chat has a reply to ask about, and
   // carried on in a chat of its own where the chat can be forked here: from
   // its newest reply, once no turn runs, as Fork from here is.
@@ -4480,7 +4422,7 @@ function ConversationChatBodyAt({
     oldChrome.assistantName === assistantName &&
     oldChrome.signInFlow === signInFlow &&
     oldChrome.signInName === signInName &&
-    oldChrome.retryAfterSignIn === retryAfterSignIn &&
+    oldChrome.retryAfterSignIn === (signedOutSubagent ? undefined : retryAfterSignIn) &&
     oldChrome.latestTurnId === latestTurnId &&
     oldChrome.retryTurnId === lastFailedTurnId &&
     oldChrome.onRetry === retry &&
@@ -4504,7 +4446,7 @@ function ConversationChatBodyAt({
           onSignIn,
           signInFlow,
           signInName,
-          retryAfterSignIn,
+          retryAfterSignIn: signedOutSubagent ? undefined : retryAfterSignIn,
           onOpenPrivacySettings,
           platform: hostPlatform(),
           checkpointsEnabled: capabilities?.checkpoints === true && !isSubagent,
@@ -4588,6 +4530,7 @@ function ConversationChatBodyAt({
   // turn_failed with no turnId while nothing was streaming). Without this the
   // chat would look idle/successful with the only trace in Notifications.
   const hasFailedTurnEntry = shape.lastFailedTurnId !== undefined
+  const latestTurnFailed = hasFailedTurnEntry && shape.lastFailedTurnId === latestTurnId
   // Whether this chat's permission preset can be changed from its picker: the
   // same gate the separate pill used to have. A preset the provider cannot run
   // stays listed, dimmed, with the reason.
@@ -5144,6 +5087,16 @@ function ConversationChatBodyAt({
     () => (listedSubagents ? studioSubagentsOf(listedSubagents) : hereSubagents),
     [listedSubagents, hereSubagents],
   )
+  const turnSubagents = useMemo(
+    () => ({
+      subagents: pillSubagents,
+      workspaceId,
+      chatId,
+      chatHostId,
+      cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
+    }),
+    [pillSubagents, workspaceId, chatId, chatHostId, cliRuntimes],
+  )
   const pillBackgroundTasks =
     sessionId !== null && !projection.activeTurn ? projection.backgroundTasks : NO_BACKGROUND_TASKS
   const pillScheduled = useMemo(
@@ -5567,8 +5520,18 @@ function ConversationChatBodyAt({
         workspaceRoot={workspaceRoot ?? ''}
         providerId={agent.conversation.providerId}
       >
-        <SubagentTypesProvider value={projection.agentTypes}>
+        <TranscriptSubagentsProvider types={projection.agentTypes} chat={turnSubagents}>
           <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
+            {/* A sub-agent whose CLI never started has no failed turn to carry its sign-in. */}
+            {signedOutSubagent && !latestTurnFailed && (hydrated || sessionId === null) ? (
+              <div className="mx-3 mt-2 shrink-0">
+                <SignInOffer
+                  ways={{ flow: signInFlow, open: openSignIn, name: signInName }}
+                  cli={chatCli}
+                  name={assistantName}
+                />
+              </div>
+            ) : null}
             {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
             message over its own bubble. */}
@@ -6553,7 +6516,7 @@ function ConversationChatBodyAt({
               />
             ) : null}
           </ChatShell>
-        </SubagentTypesProvider>
+        </TranscriptSubagentsProvider>
         {skillReader.reader}
       </ConversationLinkProvider>
     </ConversationTransportProvider>
