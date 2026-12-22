@@ -15,20 +15,25 @@ import { useDesktopDoors, type DesktopDoor } from "../features/doors/useDesktopD
 import type { MobileSession } from "../api/types";
 import { usePairingLink } from "./PairingLinkContext";
 import { KeyboardRoom, useFootInset } from "../components/KeyboardRoom";
+import { Painting } from "../components/Painting";
 import { useSessionData, useSnapshot } from "./SessionDataProvider";
 
 /**
- * The gate screens have no header, so they take the safe-area insets as padding
- * rather than letting a header carry the top one.
+ * The gate screens stand on the setup painting, which fills the window behind
+ * both system bars. They have no header, so they take the safe-area insets as
+ * padding rather than letting a header carry the top one.
  */
 function Bleed({ children }: { children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const footInset = useFootInset();
   return (
-    <KeyboardRoom style={styles.bleed}>
-      <View style={[styles.inset, { paddingTop: insets.top, paddingBottom: footInset }]}>{children}</View>
-    </KeyboardRoom>
+    <View style={styles.bleed}>
+      <Painting kind="setup" />
+      <KeyboardRoom style={styles.inset}>
+        <View style={[styles.inset, { paddingTop: insets.top, paddingBottom: footInset }]}>{children}</View>
+      </KeyboardRoom>
+    </View>
   );
 }
 

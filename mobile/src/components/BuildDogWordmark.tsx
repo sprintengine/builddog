@@ -28,10 +28,10 @@ const WORDMARK_SIZE: Record<WordmarkSize, { fontSize: number; lineHeight: number
  *   colour, and it scales with the OS font-size setting like everything else.
  * - **One ink.** The name takes the text colour and nothing else; there is no
  *   accent on any part of it.
- * - **No mark glyph beside it.** The welcome screen shows the icon itself, as
- *   an image cut from the icon's master, never a mark redrawn beside the name.
+ * - **No mark glyph beside it.** The welcome screen draws the dog over the
+ *   name, never beside it.
  *
- * It appears under the icon on the welcome screen. The chat list's top bar,
+ * It appears under the dog on the welcome screen. The chat list's top bar,
  * where it wrapped onto two lines at phone width, wears the dog instead
  * (`BuildDogMark`), as the desktop's rail does.
  */
