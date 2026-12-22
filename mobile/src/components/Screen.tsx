@@ -1,11 +1,12 @@
 import { useContext, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { space, type Theme } from "../theme/tokens";
-import { ScreenHeader } from "./ScreenHeader";
+import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
+import { Painting } from "./Painting";
+import { ScreenHeader, type ScreenGround } from "./ScreenHeader";
 import { StaleSnapshotBanner } from "./StaleSnapshotBanner";
 
 interface ScreenChromeProps {
@@ -19,8 +20,12 @@ interface ScreenChromeProps {
   subtitle?: ReactNode;
   titleScale?: "nav" | "large";
   flush?: boolean;
-  /** `agent` for the conversation and New: the conversation's ground, header included. */
-  ground?: "app" | "agent";
+  /**
+   * `agent` for the conversation: its ground, header included. A painting's
+   * name (`PaintingKind`) stands the screen on that painting in the BuildDog
+   * themes, header included, and on the page in Dark and Light.
+   */
+  ground?: ScreenGround;
   /** Over the top bar's row: a search grown from a trailing button. */
   overlay?: ReactNode;
 }
@@ -74,26 +79,25 @@ export function ScreenFrame({
 
   return (
     <View style={[styles.root, chrome.ground === "agent" ? styles.agentGround : null]}>
+      {chrome.ground && chrome.ground !== "app" && chrome.ground !== "agent" ? <Painting kind={chrome.ground} /> : null}
       <ScreenHeader {...chrome} />
       {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
-      {/* Android resizes the window itself (`adjustResize` in the manifest), so
-          only iOS needs the padding behavior; passing one on Android
-          double-counts the keyboard. */}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>
+      <KeyboardRoom style={styles.body}>
         {children}
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </View>
   );
 }
 
 /**
  * The tab bar already reserves the home indicator; outside the tabs (the auth,
- * pairing, and session-status gate) the screen must reserve it itself.
+ * pairing, and session-status gate) the screen must reserve it itself. It is 0
+ * while the keyboard is up, which covers that strip.
  */
 export function useScreenBottomInset(): number {
   const tabBarHeight = useContext(BottomTabBarHeightContext);
-  const insets = useSafeAreaInsets();
-  return tabBarHeight ?? insets.bottom;
+  const footInset = useFootInset();
+  return tabBarHeight ?? footInset;
 }
 
 /** Themed pull-to-refresh, or `undefined` when the screen has nothing to refresh. */
@@ -138,10 +142,11 @@ const createStyles = ({ colors }: Theme) =>
     body: {
       flex: 1,
     },
+    // No ground of its own: the frame's shows, painting or page.
     scroll: {
-      backgroundColor: colors.bgApp,
+      flex: 1,
     },
-    // The site's page: a 20px gutter and 12px between cards.
+    // A 20px gutter and 12px between cards.
     content: {
       gap: space.lg,
       paddingHorizontal: space["2xl"],

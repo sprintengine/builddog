@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { CheckIcon, iconSize } from "./glyphs";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
@@ -10,12 +9,8 @@ export interface SegmentOption<TValue extends string> {
 }
 
 /**
- * The two-segment pill, which the notices screen uses to split what needs
- * you from what can wait.
- *
- * Distinct from Settings' small segmented control: this one is 48pt, outlined
- * as one pill rather than sunk into a tray, and marks the chosen half with the
- * accent tick as well as the soft fill — state never reads by colour alone.
+ * The segmented control: a soft well with the chosen segment raised on it. The
+ * lift and the stronger ink mark the choice, so it never reads by colour alone.
  */
 export function SegmentedToggle<TValue extends string>({
   options,
@@ -45,7 +40,6 @@ export function SegmentedToggle<TValue extends string>({
               pressed && !selected ? styles.segmentPressed : null,
             ]}
           >
-            {selected ? <CheckIcon size={iconSize.sm} tone="accentPrimary" /> : null}
             <Text numberOfLines={1} style={[styles.label, selected ? styles.labelOn : null]}>
               {option.label}
             </Text>
@@ -56,25 +50,25 @@ export function SegmentedToggle<TValue extends string>({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = ({ colors, depth }: Theme) =>
   StyleSheet.create({
     group: {
       flexDirection: "row",
       height: 48,
+      padding: space["3xs"],
       borderRadius: radius.chip,
-      borderWidth: 1.5,
-      borderColor: colors.buttonOutline,
-      overflow: "hidden",
+      backgroundColor: colors.bgWell,
     },
     segment: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: space.xs,
+      borderRadius: radius.chip,
     },
     segmentOn: {
-      backgroundColor: colors.accentPrimarySoft,
+      backgroundColor: colors.thumbFill,
+      boxShadow: depth.thumb,
     },
     segmentPressed: {
       backgroundColor: colors.bgHover,

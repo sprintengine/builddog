@@ -62,7 +62,6 @@ import {
 import type { McpSettings } from '../../../../shared/workspace'
 import { CursorErrorPopover } from '../ui/CursorErrorPopover'
 import { TerminalMount } from '../terminal/TerminalMount'
-import { FOCUS_RING_TERMINAL_CLASS } from '../ui/tokens'
 import { TerminalLinkMenu } from '../terminal/TerminalLinkMenu'
 import type { TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { workspaceSyncClient } from '../../store/workspaceSyncClient'
@@ -1613,7 +1612,7 @@ function TerminalViewOnThisComputer({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(event) => void handleDrop(event)}
-      className={`${FOCUS_RING_TERMINAL_CLASS} absolute inset-0 overflow-hidden bg-[color:var(--terminal-bg)] p-2 cursor-text`}
+      className="terminal-pane absolute inset-0 overflow-hidden bg-[color:var(--terminal-bg)] p-2 cursor-text"
       // Marks this as a terminal surface, so a ⌘F pressed anywhere in it —
       // including in the find bar — activates the `terminal` command scope.
       {...{ [TERMINAL_SURFACE_ATTRIBUTE]: '' }}

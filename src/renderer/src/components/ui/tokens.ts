@@ -141,30 +141,6 @@ export const FOCUS_RING_WITHIN_TEXTAREA_CLASS = 'has-[textarea:focus]:focus-ring
 export const FOCUS_RING_WITHIN_EDITOR_CLASS = 'has-[.cm-content:focus]:focus-ring'
 
 /**
- * The terminal variant, and the only member of this family that is a hand-written
- * rule rather than the shared utility: `.terminal-focus-ring` in
- * assets/index.css. It exists here — beside the four above, not privately in the
- * two panels that use it — because a focus treatment declared inside a component
- * is how a second idiom starts.
- *
- * Two things about a terminal put it outside the four:
- *   - The tab stop is not the element that should light up. xterm owns a hidden
- *     `<textarea>` inside the canvas, so focus lands on a descendant and
- *     `:focus-visible` on the container never matches. The rule keys off
- *     `:focus-within`, which covers both that textarea and the container's own
- *     `tabIndex={0}`. `has-[input:focus]` cannot stand in: it is a textarea.
- *   - An outline at the panel edge is clipped. The canvas fills a FlexLayout tab
- *     whose rounded corners and top border cut it off, so the indicator is drawn
- *     as an inset `::after` overlay sitting inside the panel padding, clear of
- *     the terminal's first row.
- *
- * What it is NOT is a second treatment: the rule takes its border from
- * `var(--focus-ring)`, the same 2px in the theme's own `--border-focus` that the
- * utility applies, so moving the indicator still means editing one value.
- */
-export const FOCUS_RING_TERMINAL_CLASS = 'terminal-focus-ring'
-
-/**
  * The list CURSOR mark — a leading rule on the row a keyboard cursor rests on.
  *
  * A cursor is not focus. `foundations/principles.md` rules the offset ring the

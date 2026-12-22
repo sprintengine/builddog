@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import type { ComponentChild, ComponentNode, UnsupportedNode } from "../../../../../packages/extension-sdk/src/components/tree";
 import { COMPONENT_SETTLE_MS } from "../../../../../packages/surface-reader/src/stationary";
+import { useScreenBottomInset } from "../../../components/Screen";
 import { space } from "../../../theme/tokens";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { isAwayItem, phoneDraws, type PhoneDrawnComponent } from "../panelLogic";
@@ -195,11 +196,12 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
     [send, grantGesture, openLink, inert, locale, run, runtimes, pendingEdits],
   );
 
+  const footInset = useScreenBottomInset();
   return (
     <PanelViewContext.Provider value={value}>
       <PhoneGesturesContext.Provider value={gestures}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: space["4xl"] + footInset }]}
           keyboardShouldPersistTaps="handled"
           onScroll={(event) => gestures.geometry.setScroll(event.nativeEvent.contentOffset.y)}
           scrollEnabled={!held}
@@ -218,7 +220,7 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.xl, gap: space.lg, paddingBottom: space["4xl"] },
+  content: { padding: space.xl, gap: space.lg },
   inert: { opacity: 0.6 },
   away: { opacity: 0.5 },
 });

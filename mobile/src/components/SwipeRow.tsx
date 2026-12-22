@@ -170,16 +170,22 @@ export function SwipeRow({
     extrapolate: "clamp",
   });
   const outermost = actions[actions.length - 1];
+  // The actions and the slab over them are drawn only while the row is off its
+  // rest. Drawn at rest, the actions' bright fill showed through the smoothed
+  // edge of the row's round corners as four faint arcs.
+  const moved = translateX.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: "clamp" });
 
   return (
     <View onLayout={(event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width)} style={styles.frame}>
       {outermost ? (
-        <View
+        <Animated.View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.under, outermost.tone === "primary" ? styles.primary : styles.quiet]}
+          style={[styles.under, outermost.tone === "primary" ? styles.primary : styles.quiet, { opacity: moved }]}
         >
           <Animated.View style={[styles.strip, { width: actionsWidth, transform: [{ translateX: ride }] }]}>
+            {/* The first action's colour runs on under the row's round corners. */}
+            <View style={[styles.behindCorners, actions[0]?.tone === "primary" ? styles.primary : styles.quiet]} />
             {actions.map((action) => (
               <Pressable
                 key={action.key}
@@ -203,9 +209,10 @@ export function SwipeRow({
               </Pressable>
             ))}
           </Animated.View>
-        </View>
+        </Animated.View>
       ) : null}
       <Animated.View {...responder.panHandlers} style={[styles.front, { transform: [{ translateX }] }]}>
+        <Animated.View pointerEvents="none" style={[styles.slab, { opacity: moved }]} />
         {children}
         {/* While open, a tap on the row shuts it rather than opening the chat. */}
         {open ? <Pressable accessible={false} onPress={shut} style={StyleSheet.absoluteFill} /> : null}
@@ -230,6 +237,13 @@ const createStyles = (theme: Theme) => {
       bottom: 0,
       right: 0,
       flexDirection: "row",
+    },
+    behindCorners: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: -radius.overlay,
+      width: radius.overlay,
     },
     action: {
       width: SWIPE_ACTION_WIDTH,
@@ -258,10 +272,15 @@ const createStyles = (theme: Theme) => {
     primaryLabel: {
       color: colors.buttonInk,
     },
-    // Opaque under the row's own tints, so the actions do not show through it.
     front: {
-      backgroundColor: colors.bgApp,
       borderRadius: radius.overlay,
+    },
+    // The raised paper under the row's own tints while it moves, opaque so that
+    // the actions do not show through it. At rest the list's own ground shows.
+    slab: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: radius.overlay,
+      backgroundColor: colors.bgSurfaceRaised,
     },
   });
 };

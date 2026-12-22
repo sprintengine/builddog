@@ -24,7 +24,7 @@ const VIEW_BOX = drawing.viewBox.join(" ");
 const EYES: Record<string, { line: boolean; path: string }> = drawing.eyes;
 
 /** The mark's orange and the light of its eyes, which no theme changes. */
-const ORANGE = "#F84924"; // design-tokens-allow: the brand mark's own colour
+export const DOG_ORANGE = "#F84924"; // design-tokens-allow: the brand mark's own colour
 const EYE = "#FFFAF0"; // design-tokens-allow: the brand mark's own colour
 
 /** Steps that each move between two poses is cut into: the native driver takes no easing between them. */
@@ -141,7 +141,7 @@ export function DogFigure({
 function Block({ path }: { path: string }) {
   return (
     <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
-      <Path d={path} fill={ORANGE} />
+      <Path d={path} fill={DOG_ORANGE} />
     </Svg>
   );
 }

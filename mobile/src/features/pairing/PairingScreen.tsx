@@ -9,7 +9,7 @@ import { Card } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, space, type Theme, typography } from "../../theme/tokens";
+import { radius, raisedControl, space, type Theme, typography } from "../../theme/tokens";
 import { createMobileSessionFromTailnetPairing } from "./pairingSession";
 import { isPairingDeepLink, parsePairingPayload, type TailnetPairingPayload } from "./pairingPayload";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -138,15 +138,14 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
 
   return (
     <View style={styles.root}>
-      <View style={styles.content}>
-        {/* A task screen, not a brand moment: one title, one line of where the
-            link comes from, the link field in a card. */}
+      {/* A task, not a brand moment: one title, one line of where the link
+          comes from, and the link, all on one card over the painting. */}
+      <Card variant="hero">
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>{appCopy.phone.pairing.pairingScreen.pairThisPhone}</Text>
           <Text style={styles.subtitle}>{appCopy.phone.pairing.pairingScreen.scanTheSquareInStudio}</Text>
         </View>
 
-        <Card>
         <TextInput
           ref={payloadInputRef}
           accessibilityLabel={appCopy.phone.pairing.pairingScreen.pairingLink}
@@ -189,8 +188,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
           />
           <PrimaryButton label={appCopy.phone.pairing.pairingScreen.cancel} onPress={onCancel} variant="ghost" disabled={isPairing} />
         </View>
-        </Card>
-      </View>
+      </Card>
 
       {/* A trust decision is a modal decision: the shared sheet contains focus
           and takes over the screen until the user answers. */}
@@ -227,22 +225,17 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
 
 const defaultDeviceName = appCopy.phone.pairing.pairingScreen.defaultDeviceName(Platform.OS);
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     root: {
       flex: 1,
-      backgroundColor: colors.bgApp,
-    },
-    content: {
-      flex: 1,
-      justifyContent: "center",
-      gap: space.xl,
-      paddingHorizontal: space["2xl"],
-      paddingBottom: space["4xl"] * 2,
+      justifyContent: "flex-end",
+      padding: space.xl,
     },
     header: {
-      gap: space["2xs"],
-      paddingHorizontal: space["2xs"],
+      gap: space.xs,
+      marginBottom: space.xl,
     },
     title: {
       ...typography.title,
@@ -264,10 +257,8 @@ const createStyles = ({ colors }: Theme) =>
     pairingInput: {
       ...typography.body,
       minHeight: 48,
-      borderWidth: 1,
-      borderColor: colors.buttonOutline,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      backgroundColor: colors.bgSurface,
       color: colors.textPrimary,
       fontFamily: monoFontFamily,
       paddingHorizontal: space.lg,
@@ -289,3 +280,4 @@ const createStyles = ({ colors }: Theme) =>
       marginTop: space.lg,
     },
   });
+};

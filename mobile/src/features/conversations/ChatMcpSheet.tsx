@@ -273,7 +273,8 @@ function ServerDetail({
   );
 }
 
-function createStyles({ colors }: Theme) {
+function createStyles(theme: Theme) {
+  const { colors } = theme;
   return StyleSheet.create({
     server: { paddingTop: space.xs },
     serverRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },

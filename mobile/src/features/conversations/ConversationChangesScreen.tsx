@@ -6,7 +6,7 @@ import { Screen } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { diffTotals, splitPath, type ChangedFile } from "../diff/unifiedDiff";
 import { useTurnFiles } from "../diff/useTurnDiff";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
@@ -137,7 +137,7 @@ export function StatusTile({ status }: { status: ChangedFile["status"] }) {
       <Text
         style={[
           styles.tileLetter,
-          status === "added" ? styles.goodInk : status === "deleted" ? styles.errorInk : styles.accentInk,
+          status === "added" ? styles.goodInk : status === "deleted" ? styles.errorInk : styles.changedInk,
         ]}
       >
         {STATUS_LETTER[status]}
@@ -168,7 +168,7 @@ const createStyles = ({ colors }: Theme) =>
     counts: { ...typography.meta, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     goodInk: { color: colors.toneGood },
     errorInk: { color: colors.toneError },
-    accentInk: { color: colors.accentPrimary },
+    changedInk: { color: colors.markBlue },
     tile: {
       width: 26,
       height: 26,
@@ -177,7 +177,7 @@ const createStyles = ({ colors }: Theme) =>
       justifyContent: "center",
     },
     tileAdded: { backgroundColor: colors.toneGoodSoft },
-    tileModified: { backgroundColor: colors.accentPrimarySoft },
+    tileModified: { backgroundColor: withAlpha(colors.markBlue, 0.14) },
     tileDeleted: { backgroundColor: colors.toneErrorSoft },
     tileLetter: { fontFamily: monoFontFamily, fontSize: 13, fontWeight: fontWeight.emphasis },
   });
