@@ -1,34 +1,22 @@
-// The homepage's window: the BuildDog window from the app clone, drawn large
-// under the headline so that it can be read, with the rail, the chat list
-// and a wide chat. It plays three scenes in a loop:
-//   1. An agent answers a question about performance with BuildDog's own
-//      components: number tiles, a bar chart and a table that sorts.
-//   2. Two terminals: Claude Code on a server that BuildDog reaches over SSH,
-//      and the dev server running the tests beside it.
-//   3. An agent fills a board extension from the chat. The board opens full
-//      screen from its glyph on the rail, and a phone comes up in front of
-//      the window with the same board on it.
-// As a scene plays, a white card points at the thing that matters.
+// The app's window, drawn large so that it can be read: the rail, the chat
+// list and the work beside it. The page has two of them.
+//   data-show="build": the person asks for a tool, the agent makes it, and it
+//      opens in the same window, where the person uses it.
+//   data-show="term": Claude Code in a terminal on another machine, with the
+//      dev server and its tests beside it.
 //
 // It reuses the clone's icons, rail, chat list, terminals and clock
 // (app-clone-*.js). The page supplies .mb-track > .mb-stage, with
 // .mb-view > .mb-cam inside it.
 
-ICON.container = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.6 13.6 4.8 8 8 2.4 4.8Z" fill="currentColor" fill-opacity=".45"/><path d="M13.6 4.8V11.2L8 14.4V8Z" fill="currentColor" fill-opacity=".18"/><path d="M8 1.6 13.6 4.8V11.2L8 14.4 2.4 11.2V4.8ZM2.4 4.8 8 8 13.6 4.8M8 8V14.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 ICON.plug = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2v3M10.5 2v3M3.5 5h9v2.5a4.5 4.5 0 0 1-9 0zM8 12v2"/></svg>'
 ICON.sparkle = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5 8.2 6l3.3 1-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1zM12 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg>'
-ICON.check = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>'
-ICON.ext = { board: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="3" height="11" rx="1"/><rect x="6.5" y="2.5" width="3" height="7" rx="1"/><rect x="10.5" y="2.5" width="3" height="9" rx="1"/></svg>', notes: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>', gauge: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4"/></svg>' }
+ICON.ext = { board: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="3" height="11" rx="1"/><rect x="6.5" y="2.5" width="3" height="7" rx="1"/><rect x="10.5" y="2.5" width="3" height="9" rx="1"/></svg>' }
 
-const TITLES = {
-  perf: 'What changed in frame times',
-  term: '',
-  board: 'Plan release 2.4',
-}
+const TITLES = { build: 'Build a deploys tool', term: '' }
 
 // The composer as the app draws it today: the plus, the plug with its count
-// of plugins, the skills spark, the container that the chat runs in, and the
-// model.
+// of plugins, the skills spark and the model.
 function mbComposer(model = 'Fable 5.2') {
   return `
   <div class="ac-composer">
@@ -37,7 +25,6 @@ function mbComposer(model = 'Fable 5.2') {
       <span class="ac-plus">${ICON.plus}</span>
       <span class="ac-tool"><i>${ICON.plug}</i><b>3</b></span>
       <span class="ac-tool"><i>${ICON.sparkle}</i></span>
-      <span class="mb-chip"><i>${ICON.container}</i>orbit-dev</span>
       <span class="ac-grow"></span>
       <span class="ac-model"><span class="ac-model-logo">${ICON.claude}</span>${model}</span>
       <span class="ac-send">${ICON.send}</span>
@@ -45,164 +32,67 @@ function mbComposer(model = 'Fable 5.2') {
   </div>`
 }
 
-const prPill = (n, add) => `<span class="ac-pill" style="--pill: var(--sem-color-pill-pr)"><span class="ac-pill-glyph">${ICON.pr}</span>#${n}<span class="mb-ci ok"><i></i>${ICON.check}</span><em class="mb-add">+${add}</em></span>`
-const chevronPill = `<span class="ac-pill-min">${ICON.minimise}</span>`
-
-function mbDock(pills) {
-  return `<div class="ac-column ac-dock mb-dock"><div class="ac-pills">${pills}</div>${mbComposer()}</div>`
+function stepRow(glyph, title, path, time) {
+  return `<div class="ac-step">${glyph}<span class="ac-step-title">${title}</span><span class="ac-step-path">${path}</span><span class="ac-step-time">${time}</span>${ICON.chevron}</div>`
 }
 
-// Scene 1. The agent's answer is a surface: a description in data that the
-// window draws with its own components. These are the ones that it uses:
-// tiles, a bar chart, a table whose columns sort, and buttons.
-const DAYS = [['Mon', 11.8], ['Tue', 11.7], ['Wed', 11.6], ['Thu', 10.2], ['Fri', 9.9], ['Sat', 9.3], ['Sun', 9.1]]
-function barsHtml() {
-  const W = 760, H = 150, L = 28, R = 4, T = 22, B = 22
-  const slot = (W - L - R) / DAYS.length, bw = slot * 0.5
-  const y = (v) => T + (1 - v / 14) * (H - T - B)
-  const grid = [0, 4, 8, 12].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end">${v}</text>`).join('')
-  const bars = DAYS.map(([day, ms], i) => {
-    const x = L + slot * i + (slot - bw) / 2
-    return `<rect class="mb-bar" style="--k:${i}" x="${x.toFixed(1)}" y="${y(ms).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(ms)).toFixed(1)}" rx="4"/><text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${day}</text>${i === DAYS.length - 1 || i === 0 ? `<text class="mb-bar-val" style="--k:${i}" x="${(x + bw / 2).toFixed(1)}" y="${(y(ms) - 7).toFixed(1)}" text-anchor="middle">${ms} ms</text>` : ''}`
-  }).join('')
-  return `<div class="mb-surf-chart"><b>Median frame time, day by day</b><svg viewBox="0 0 ${W} ${H}" class="ac-chart-plot" aria-hidden="true">${grid}${bars}</svg></div>`
-}
-
-// The slowest frames, which the person can sort by another column.
-const SLOW = [
-  { at: '1:52', ms: 25.8, cause: 'Autosave' },
-  { at: '0:40', ms: 23.5, cause: 'Autosave' },
-  { at: '1:20', ms: 21.4, cause: 'Autosave' },
-  { at: '1:07', ms: 12.9, cause: 'Shader compile' },
-]
-function tableHtml() {
-  return `<div class="mb-table"><div class="mb-tr mb-th"><span data-col="at">Time</span><span data-col="ms" class="sorted">Frame<i></i></span><span>Cause</span></div>${SLOW.map((r, i) => `<div class="mb-tr" data-at="${r.at}" style="--i:${i}"><span>${r.at}</span><span><b style="--w:${(r.ms / 28) * 100}%"></b>${r.ms.toFixed(1)} ms</span><span>${r.cause}</span></div>`).join('')}</div>`
-}
-
-function surfaceHtml() {
-  return `
-  <div class="mb-surf" data-beat="3">
-    <div class="mb-tiles"><span><b>9.1 ms</b>median frame</span><span><b class="mb-good">−23%</b>since last Monday</span><span><b>3</b>frames over budget</span></div>
-    ${barsHtml()}
-    ${tableHtml()}
-    <div class="mb-actions"><span class="mb-btn primary">Move the autosave off the main thread</span><span class="mb-btn">Run the soak again</span></div>
-  </div>`
-}
-
-function perfScene() {
-  return `
-  <div class="ac-chat">
-    <div class="ac-column ac-transcript ac-follow">
-      <div class="ac-ask" data-beat="1"><div class="ac-bubble">What did last week’s changes do to performance?</div></div>
-      <div class="ac-turn">
-        <div class="ac-fold" data-beat="2">${ICON.prompt}<span class="ac-fold-label">Ran the overnight soak on build-box</span>${ICON.chevron}</div>
-        <p class="ac-reply" data-beat="2">Frames got faster all week. The median is down by almost a quarter, and the three frames that still miss the budget all follow an autosave.</p>
-        ${surfaceHtml()}
-        <div class="ac-turn-meta" data-beat="4">Fable 5.2 · 41s · 3 steps · 10:21</div>
-      </div>
-    </div>
-    ${mbDock(`${prPill(214, 64)}${chevronPill}`)}
-  </div>`
-}
-
-// Scene 2. Claude Code in one terminal, on gpu-box, and the dev server in
+// The terminals. Claude Code in one terminal, on gpu-box, and the dev server in
 // the other, where the tests stream their results.
 function termsHtml() {
   return `<div class="ac-terms">${termCard('claude · gpu-box', `<span class="ac-term-glyph">${ICON.claude}</span>`, claudeTuiHtml(), true)}${termCard('npm run dev · gpu-box', `<span class="ac-term-glyph">${ICON.terminal}</span>`, devServerHtml(), false)}</div>`
 }
 
-// Scene 3. The agent fills the board through the extension's tools.
-const BOARD_CARDS = [
-  { id: 'retry', title: 'Retry uploads when the connection drops', tag: '#212' },
-  { id: 'notes', title: 'Write the release notes', tag: 'docs' },
-  { id: 'soak', title: 'Run the overnight soak', tag: 'perf' },
-  { id: 'freeze', title: 'Freeze the feature list', tag: 'plan' },
+// The build scene. The person asks for a tool, the agent makes it, and it
+// opens in the same window, where the person uses it.
+ICON.ext.deploys = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.2V3M4 7l4-4 4 4"/></svg>'
+const DEPLOYS = [
+  ['2.4.1', 'Retry uploads in chunks', '6 minutes ago'],
+  ['2.4.0', 'New sign-in page', '2 hours ago'],
+  ['2.3.9', 'Faster search', 'Yesterday'],
+  ['2.3.8', 'Shorter invoices', 'Monday'],
 ]
-function boardScene() {
+function buildScene() {
+  const row = ([v, what, when]) => `<div class="dp-row" data-v="${v}"><i class="dp-dot"></i><b>${v}</b><span>${what}</span><em>${when}</em><span class="dp-end"><span class="dp-live">Live</span><span class="dp-back">Roll back</span></span></div>`
   return `
-  <div class="ac-chat">
-    <div class="ac-column ac-transcript ac-follow">
-      <div class="ac-ask" data-beat="1"><div class="ac-bubble">Put release 2.4 on the board and start on the first card.</div></div>
-      <div class="ac-turn">
-        <div class="ac-fold open" data-beat="2">${ICON.mcp}<span class="ac-fold-label">Called 4 tools</span>${ICON.chevron}</div>
-        <div class="ac-steps">
-          <div data-beat="2">${stepRow(ICON.mcp, 'Sprint board: add', 'Retry uploads', '0.1s')}</div>
-          <div data-beat="3">${stepRow(ICON.mcp, 'Sprint board: add', '2 more cards', '0.1s')}</div>
-          <div data-beat="4">${stepRow(ICON.mcp, 'Sprint board: move', 'Retry uploads to Doing', '0.1s')}</div>
-          <div data-beat="5">${stepRow(ICON.mcp, 'Sprint board: move', 'Soak to Done', '0.1s')}</div>
+  <div class="mb-build">
+    <div class="ac-chat">
+      <div class="ac-column ac-transcript ac-follow">
+        <div class="ac-ask" data-beat="1"><div class="ac-bubble">Build me a tool that shows our deploys, and lets me roll one back.</div></div>
+        <div class="ac-turn">
+          <p class="ac-reply" data-beat="2">I’ll make it an extension, so that it sits beside your other tools.</p>
+          <div class="ac-steps">
+            <div data-beat="3">${stepRow(ICON.terminal, 'Read', 'deploy.yml', '0.1s')}</div>
+            <div data-beat="4">${stepRow(ICON.terminal, 'Wrote', 'deploys/panel.ts', '9s')}</div>
+            <div data-beat="5">${stepRow(ICON.terminal, 'Installed', 'Deploys', '1s')}</div>
+          </div>
+          <p class="ac-reply" data-beat="6">It’s ready, and it’s on your rail.</p>
         </div>
-        <p class="ac-reply" data-beat="6">The release is on the board. I took the retry card, and the soak run from last night is already done.</p>
-        <div class="ac-turn-meta" data-beat="6">Fable 5.2 · 11s · 4 steps · 10:31</div>
       </div>
+      <div class="ac-column ac-dock mb-dock">${mbComposer()}</div>
     </div>
-    ${mbDock(`${prPill(212, 10)}${chevronPill}`)}
+    <div class="dp"><div class="dp-in">
+      <div class="dp-top"><span class="dp-glyph">${ICON.ext.deploys}</span>Deploys</div>
+      <div class="dp-now"><strong>2.4.1</strong><p><b class="dp-rate">4.8%</b> of requests are failing</p></div>
+      <div class="dp-bars">${'<i></i>'.repeat(44)}</div>
+      <div class="dp-rows">${DEPLOYS.map(row).join('')}</div>
+    </div></div>
   </div>`
 }
 
-const lanesHtml = () => [['next', 'Up next'], ['doing', 'Doing'], ['done', 'Done']].map(([id, name]) => `<div class="mb-col" data-lane="${id}"><div class="mb-col-head">${name}<b>0</b></div><div class="mb-col-cards"></div></div>`).join('')
-const boardHeadHtml = () => `<div class="mb-board-head"><h3>Release 2.4</h3><span class="mb-badge"><span class="mb-open">0</span> open</span></div><div class="mb-progress"><i></i></div>`
-
-// The board extension's door, which fills the window when its glyph on the
-// rail is pressed, as the app opens a door. Its list takes the sidebar's
-// place: a row back to the chats, its "New board" row, and the boards of
-// every machine that has the extension, under each machine's name. Its page
-// takes the rest of the window, under a bar that names the door and the board.
-function doorHtml() {
-  const row = (label, sel = false) => `<div class="mb-drow${sel ? ' sel' : ''}"><i></i><span>${label}</span></div>`
-  return `
-  <section class="mb-door">
-    <div class="mb-dlist">
-      <div class="ac-side-chrome"><span>${ICON.back}</span><span>${ICON.forward}</span><span>${ICON.search}</span><span>${ICON.sidebar}</span></div>
-      <div class="mb-drow">${ICON.back}<span>Chats</span></div>
-      <div class="mb-drow">${ICON.newChat}<span>New board</span></div>
-      <div class="mb-dsecs">
-        <div class="mb-dsec"><h5>build-box</h5>${row('Release 2.4', true)}${row('Release 2.3')}</div>
-        <div class="mb-dsec"><h5>This Mac</h5>${row('Website refresh')}</div>
-      </div>
-    </div>
-    <div class="mb-dpage">
-      <div class="mb-dbar"><span>Sprint board</span>${ICON.chevron}<b>Release 2.4</b></div>
-      <div class="mb-board">${boardHeadHtml()}<div class="mb-cols">${lanesHtml()}</div></div>
-    </div>
-  </section>`
-}
-
-// The phone, with the same board open full screen in the phone app.
-function phoneHtml() {
-  const bars = '<svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>'
-  const wifi = '<svg viewBox="0 0 17 12" width="17" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M1.5 4.2a10 10 0 0 1 14 0M4 7a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor" stroke="none"/></svg>'
-  const battery = '<svg viewBox="0 0 28 13" width="27" height="12.5" fill="none"><rect x=".7" y=".7" width="23" height="11.6" rx="3.6" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.4" width="17" height="8.2" rx="2" fill="currentColor"/><path d="M25.6 4.4v4.2" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/></svg>'
-  return `
-  <div class="ph" aria-hidden="true"><div class="ph-body">
-    <i class="ph-btn a"></i><i class="ph-btn b"></i><i class="ph-btn c"></i><i class="ph-btn d"></i>
-    <div class="ph-screen ac" data-mode="tokyo">
-      <div class="ph-status"><b>10:32</b><i class="ph-island"></i><span>${bars}${wifi}${battery}</span></div>
-      <div class="ph-head"><span class="ph-back">${ICON.back}</span><span class="ph-title">${ICON.ext.board}Sprint board</span></div>
-      <div class="ph-board">${boardHeadHtml()}${lanesHtml()}</div>
-      <i class="ph-tap"></i>
-      <i class="ph-home"></i>
-    </div>
-    <i class="ph-glare"></i>
-  </div></div>
-  <div class="ph-note" aria-hidden="true"><div class="mb-call-card"><img src="brand/hound-color.svg" alt="" /><p>Your phone opens the same board, and a change on either one shows on both.</p></div></div>`
-}
-
-function mbWindowHtml() {
-  const scenes = { perf: perfScene(), term: termsHtml(), board: boardScene() }
+function mbWindowHtml(id) {
   return `
   <div class="ac-win mb-win">
     ${railHtml()}
     ${sidebarHtml()}
     <section class="ac-work">
       <div class="ac-band"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.claude}</span><span class="ac-tab-title mb-title"></span><i class="ac-notch"></i></span><span class="ac-band-end">${ICON.sidebar}</span></div>
-      ${Object.entries(scenes).map(([id, html]) => `<div class="ac-scene mb-scene" data-s="${id}">${html}</div>`).join('')}
+      <div class="ac-scene mb-scene" data-s="${id}">${id === 'build' ? buildScene() : termsHtml()}</div>
     </section>
-    ${doorHtml()}
   </div>`
 }
 
-{
-  const track = document.querySelector('.mb-track')
+document.querySelectorAll('.mb-track').forEach((track) => {
+  const id = track.dataset.show
   const stage = track.querySelector('.mb-stage')
   const view = stage.querySelector('.mb-view')
   const cam = stage.querySelector('.mb-cam')
@@ -210,18 +100,20 @@ function mbWindowHtml() {
 
   cam.innerHTML = `
   <div class="mb">
-    <div class="mb-screen ac" id="clone" data-mode="builddog-dark" data-scene="perf">${mbWindowHtml()}<div class="mb-co"></div><i class="mb-cursor"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15.5l4.2-3.6 2.6 6 2.9-1.3-2.6-5.9H16z" fill="#fff" stroke="#0a0807" stroke-width="1.5" stroke-linejoin="round"/></svg></i></div>
+    <div class="mb-screen ac" data-mode="builddog-dark" data-scene="${id}">${mbWindowHtml(id)}<div class="mb-co"></div><i class="mb-cursor"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15.5l4.2-3.6 2.6 6 2.9-1.3-2.6-5.9H16z" fill="#fff" stroke="#0a0807" stroke-width="1.5" stroke-linejoin="round"/></svg></i></div>
   </div>`
 
-  stage.insertAdjacentHTML('beforeend', phoneHtml())
-  const ph = stage.querySelector('.ph')
-  const note = stage.querySelector('.ph-note')
   const mb = cam.querySelector('.mb')
   const clone = cam.querySelector('.mb-screen')
   const win = clone.querySelector('.mb-win')
   const $$ = (sel) => [...clone.querySelectorAll(sel)]
   clone.querySelector('.ac-rail-stack').insertAdjacentHTML('beforeend', `<span class="ac-rail-btn mb-rail-door">${ICON.ext.board}</span>`)
-  const sceneEl = (id) => clone.querySelector(`.mb-scene[data-s="${id}"]`)
+  if (id === 'build') {
+    clone.querySelector('.ac-rail-stack').insertAdjacentHTML('beforeend', `<span class="ac-rail-btn mb-rail-new">${ICON.ext.deploys}</span>`)
+    const first = clone.querySelector('.ac-row'); first.dataset.chat = 'build'
+    first.innerHTML = first.innerHTML.replace('What changed in frame times', TITLES.build).replace('agent/soak-report', 'agent/deploys')
+  }
+  const sceneEl = clone.querySelector('.mb-scene')
 
   // The window in its own units: the rail, the chat list, and the chat.
   const WW = 1180, WH = 740, SIDE = 56 + 240
@@ -240,34 +132,20 @@ function mbWindowHtml() {
       const vh = Math.round(wh * s)
       view.style.height = `${vh}px`
       mb.style.transform = `translate(${(-SIDE * s).toFixed(2)}px, 0) scale(${s.toFixed(4)})`
-      // The phone stands in the middle, in front of the crop, with its
-      // sentence under it.
-      const ps = Math.min(0.72, (vh - 78) / 790)
-      ph.style.transform = `translate(${((vw - 372 * ps) / 2).toFixed(1)}px, 4px) scale(${ps.toFixed(4)})`
-      ph.style.setProperty('--ph-tilt', '0deg')
-      note.style.cssText = `top:${Math.round(790 * ps + 14)}px`
     } else {
       ww = WW; wh = WH
       const s = Math.min(vw, 1240) / WW
       const x0 = (vw - WW * s) / 2
       view.style.height = `${Math.round((WH + 56) * s)}px`
       mb.style.transform = `translate(${x0.toFixed(2)}px, 0) scale(${s.toFixed(4)})`
-      // The phone stands in front of the window's lower right corner, inside
-      // the window's width with room for its tilt, and its sentence is on the
-      // window beside it.
-      const ps = s * 0.8, px = x0 + (WW - 360) * s, py = (WH + 56 - 790 * 0.8) * s
-      ph.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) scale(${ps.toFixed(4)})`
-      ph.style.removeProperty('--ph-tilt')
-      note.style.cssText = `right:${(vw - px + 22 * s).toFixed(1)}px;top:${(py + 170 * s).toFixed(1)}px;transform:scale(${s.toFixed(4)})`
     }
     mb.style.width = `${ww}px`; mb.style.height = `${wh}px`
-    note.classList.toggle('small', narrow)
     view.classList.toggle('mb-crop', narrow)
   }
-  const relayout = () => { layout(); follow(); if (reduce.matches) stillCallout() }
+  const relayout = () => { layout(); follow(); }
   addEventListener('resize', relayout)
 
-  // A callout: a white card with one sentence, a thick line from it, and at
+  // A callout: a cream card with one sentence, a thick line from it, and at
   // the line's end either a ring with a pulsing dot, for one small thing, or
   // a box round a larger area. It is drawn in the window's own units, inside
   // the window, so it stays attached to the window however that is drawn.
@@ -331,12 +209,6 @@ function mbWindowHtml() {
     try { await wait(hold, pass) } finally { hideCallout(co) }
     await wait(380, pass)
   }
-  const SURFACE_SAYS = 'Agents answer with live components: tiles, charts and tables that you can click.'
-  function stillCallout() {
-    clearCallouts()
-    showCallout('.mb-scene.on .mb-surf-chart', SURFACE_SAYS, 'box', 'left')
-  }
-
   // The pointer that clicks the rail.
   const cursor = clone.querySelector('.mb-cursor')
   function point(sel, show = true) {
@@ -354,70 +226,35 @@ function mbWindowHtml() {
     })
   }
 
-  // Which glyph on the rail is lit: Home, or the board's door.
-  function door(open) {
-    win.classList.toggle('mb-door-on', open)
-    const rail = $$('.ac-rail-stack .ac-rail-btn')
-    rail.forEach((el, n) => el.classList.toggle('sel', n === (open ? 2 : 0)))
-  }
-
-  function setScene(id) {
-    clone.dataset.scene = id
-    $$('.mb-scene').forEach((el) => el.classList.toggle('on', el.dataset.s === id))
+  function setScene() {
+    clone.querySelector('.mb-scene').classList.add('on')
     $$('.ac-row').forEach((r) => r.classList.toggle('sel', r.dataset.chat === id))
     clone.querySelector('.mb-title').textContent = TITLES[id]
-    door(false)
+    $$('.ac-rail-stack .ac-rail-btn').forEach((el, n) => el.classList.toggle('sel', n === 0))
     clearCallouts()
   }
 
-  const show = (id, n) => {
-    sceneEl(id).querySelectorAll(`[data-beat="${n}"]`).forEach((el) => { el.hidden = false; el.classList.add('ac-enter') })
+  const show = (n) => {
+    sceneEl.querySelectorAll(`[data-beat="${n}"]`).forEach((el) => { el.hidden = false; el.classList.add('ac-enter') })
     follow(true)
   }
-  const reset = (id) => sceneEl(id).querySelectorAll('[data-beat]').forEach((el) => { el.hidden = true; el.classList.remove('ac-enter') })
+  const reset = () => sceneEl.querySelectorAll('[data-beat]').forEach((el) => { el.hidden = true; el.classList.remove('ac-enter') })
 
-  // Scene 1: the agent answers with a surface. Its bars grow, and its table
-  // sorts by another column, as a click on the column would sort it.
-  const sortTable = (root, by) => {
-    const order = [...SLOW].sort((a, b) => (by === 'at' ? a.at.localeCompare(b.at) : b.ms - a.ms)).map((r) => r.at)
-    root.querySelectorAll('.mb-tr[data-at]').forEach((row) => row.style.setProperty('--i', order.indexOf(row.dataset.at)))
-    root.querySelectorAll('.mb-th span').forEach((h) => h.classList.toggle('sorted', h.dataset.col === by))
-    root.querySelectorAll('.mb-th i').forEach((i) => i.remove())
-    root.querySelector(`.mb-th [data-col="${by}"]`).insertAdjacentHTML('beforeend', '<i></i>')
-  }
-  $$('.mb-table').forEach((table) => table.querySelectorAll('.mb-th [data-col]').forEach((h) => h.addEventListener('click', () => sortTable(table, h.dataset.col))))
-  async function playPerf(pass, wait) {
-    const el = sceneEl('perf')
-    reset('perf'); el.classList.remove('ac-drawn'); sortTable(el, 'ms')
-    await wait(600, pass); show('perf', 1)
-    await wait(900, pass)
-    await say(pass, wait, '.ac-side-card .ac-rows', 'Chats from every machine that you own, on your tailnet or over SSH, in one list.', 'box', 'right', 3000)
-    show('perf', 2)
-    await wait(1400, pass); show('perf', 3)
-    await wait(300, pass); el.classList.add('ac-drawn')
-    await wait(1600, pass)
-    await say(pass, wait, '.mb-scene.on .mb-surf-chart', SURFACE_SAYS, 'box', 'left', 3200)
-    show('perf', 4)
-    await wait(800, pass); sortTable(el, 'at')
-    await say(pass, wait, '.mb-scene.on .mb-th .sorted', 'This table sorts when you click a column.', 'ring', 'left', 2400)
-    sortTable(el, 'ms')
-    await say(pass, wait, '.mb-scene.on .mb-btn.primary', 'A press on a button goes back to the agent as your answer.', 'ring', 'left', 2800)
-    await wait(600, pass)
-  }
-
-  // Scene 2: Claude Code on gpu-box, with the dev server beside it.
+  // The terminals: Claude Code on gpu-box, with the dev server beside it.
   async function typeOut(el, pass, wait) {
     const text = el.dataset.text
     for (let i = 1; i <= text.length; i++) { await wait(26, pass); el.textContent = text.slice(0, i) }
     el.classList.add('done')
   }
   async function playTerm(pass, wait) {
-    const el = sceneEl('term')
+    const el = sceneEl
     const lines = [...el.querySelectorAll('.tl')].sort((a, b) => a.dataset.t - b.dataset.t)
     lines.forEach((l) => { l.hidden = true })
     el.querySelectorAll('.t-type').forEach((t) => { t.textContent = ''; t.classList.remove('done') })
     el.querySelectorAll('.until-4').forEach((u) => { u.hidden = false })
     let at = 0, told = false
+    await wait(500, pass)
+    await say(pass, wait, '.ac-side-card .ac-rows', 'Chats from every machine that you own, on your tailnet or over SSH, in one list.', 'box', 'right', 3000)
     for (const l of lines) {
       await wait((+l.dataset.t - at) * 800, pass)
       at = +l.dataset.t
@@ -428,8 +265,8 @@ function mbWindowHtml() {
       follow()
       if (!told && at >= 2.4) {
         told = true
-        const co = showCallout('.mb-scene.on .ac-term.focused .ac-term-tab', 'These terminals run on gpu-box, which BuildDog reaches over SSH.', 'ring', 'below')
-        setTimeout(() => hideCallout(co), 3400)
+        const co = showCallout('.mb-scene.on .ac-term.focused .ac-term-tab', 'This terminal runs on gpu-box, and it feels local.', 'ring', 'below')
+        setTimeout(() => hideCallout(co), 4600)
       }
     }
     await wait(600, pass)
@@ -437,89 +274,71 @@ function mbWindowHtml() {
     await wait(400, pass)
   }
 
-  // Scene 3: the board. Each tool call that the agent makes changes the
-  // board's data, and the window and the phone both draw the change.
-  const boards = [clone.querySelector('.mb-door'), ph.querySelector('.ph-board')]
-  const cardHtml = (c, working) => `<div class="mb-card ac-enter" data-card="${c.id}"><span>${c.title}</span><small><code>${c.tag}</code>${working ? `<span class="mb-working">${ICON.claude}${WORKING}</span>` : ''}</small></div>`
-  function board(state) {
-    for (const root of boards) {
-      let open = 0, total = 0
-      for (const id of ['next', 'doing', 'done']) {
-        const col = root.querySelector(`[data-lane="${id}"]`)
-        const ids = state[id] || []
-        const box = col.querySelector('.mb-col-cards')
-        const have = [...box.children].map((c) => c.dataset.card)
-        if (have.join() !== ids.join()) box.innerHTML = ids.map((cid) => cardHtml(BOARD_CARDS.find((c) => c.id === cid), id === 'doing' && cid === 'retry')).join('')
-        col.querySelector('b').textContent = ids.length
-        total += ids.length
-        if (id !== 'done') open += ids.length
-      }
-      root.querySelector('.mb-open').textContent = open
-      root.querySelector('.mb-progress i').style.width = `${total ? ((total - open) / total) * 100 : 0}%`
-    }
+  // The build scene. The bars are the share of requests that failed, minute by
+  // minute. They climb after 2.4.1 goes out, and fall when it is rolled back.
+  const quiet = (i) => 5 + ((i * 37) % 11) * 0.6
+  const spike = (i) => 34 + (i - 34) * 6 + ((i * 53) % 9)
+  let bars = []
+  function drawBars() { $$('.dp-bars i').forEach((el, i) => { el.style.height = `${Math.min(100, bars[i])}%`; el.classList.toggle('bad', bars[i] > 20) }) }
+  function deploy(live) {
+    const bad = live === '2.4.1'
+    $$('.dp-row').forEach((el) => { el.classList.toggle('live', el.dataset.v === live); el.classList.toggle('bad', bad && el.dataset.v === live) })
+    clone.querySelector('.dp-now strong').textContent = live
+    clone.querySelector('.dp-now').classList.toggle('bad', bad)
+    clone.querySelector('.dp-rate').textContent = bad ? '4.8%' : '0.1%'
   }
-  const tap = ph.querySelector('.ph-tap')
-  function tapOn(sel) {
-    const el = ph.querySelector(sel), r = el.getBoundingClientRect(), sr = ph.querySelector('.ph-screen').getBoundingClientRect(), k = sr.width / 350
-    tap.style.left = `${((r.left + r.width * 0.5 - sr.left) / k).toFixed(1)}px`; tap.style.top = `${((r.top + r.height * 0.5 - sr.top) / k).toFixed(1)}px`
-    tap.classList.remove('on'); void tap.offsetWidth; tap.classList.add('on')
+  function resetBuild() {
+    bars = Array.from({ length: 44 }, (_, i) => (i < 34 ? quiet(i) : spike(i)))
+    drawBars(); deploy('2.4.1')
+    sceneEl.classList.remove('open')
+    const g = clone.querySelector('.mb-rail-new'); g.classList.remove('on', 'sel')
+    $$('.dp-back').forEach((b) => b.classList.remove('press'))
   }
-  function resetPhone() {
-    ph.classList.remove('on'); note.classList.remove('on'); stage.classList.remove('ph-over'); tap.classList.remove('on')
-  }
-  async function playBoard(pass, wait) {
-    reset('board'); resetPhone(); board({ done: ['freeze'] })
-    await wait(600, pass); show('board', 1)
-    await wait(1100, pass); show('board', 2); board({ next: ['retry'], done: ['freeze'] })
-    await wait(1000, pass); show('board', 3); board({ next: ['retry', 'notes', 'soak'], done: ['freeze'] })
-    await wait(900, pass)
-    await say(pass, wait, '.mb-scene.on .ac-steps', 'The agent works the board through the extension’s tools.', 'box', 'right', 2600)
-    point('.mb-rail-door')
-    await wait(1000, pass); click()
-    await wait(250, pass); door(true)
-    await wait(700, pass); cursor.classList.remove('on')
-    await say(pass, wait, '.mb-rail-door', 'Extensions open full screen, from their own place on the rail.', 'ring', 'right', 2800)
-    show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'], done: ['freeze'] })
-    await wait(900, pass)
-    await say(pass, wait, '.mb-door [data-lane="doing"] .mb-card', 'The agent moves the cards while you watch.', 'box', 'right', 2600)
-    await say(pass, wait, '.mb-door .mb-dsecs', 'Its list joins the boards from every machine that you own.', 'box', 'right', 3000)
-    // The phone comes up with the same board. The agent's next move shows on
-    // both, and then a tap on the phone moves a card on both.
-    ph.classList.add('on'); stage.classList.add('ph-over')
-    await wait(1300, pass); note.classList.add('on')
-    await wait(1200, pass); show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
-    await wait(1800, pass); tapOn('[data-card="notes"]')
-    await wait(450, pass); board({ doing: ['retry', 'notes'], done: ['soak', 'freeze'] })
-    await wait(2600, pass); show('board', 6)
-    note.classList.remove('on')
-    await wait(300, pass); ph.classList.remove('on'); stage.classList.remove('ph-over')
-    await wait(1300, pass)
+  const openTool = () => { sceneEl.classList.add('open'); $$('.ac-rail-stack .ac-rail-btn').forEach((el) => el.classList.toggle('sel', el.classList.contains('mb-rail-new'))) }
+  async function playBuild(pass, wait) {
+    reset(); resetBuild(); cursor.classList.remove('on')
+    await wait(500, pass); show(1)
+    await wait(1200, pass); show(2)
+    await wait(800, pass); show(3)
+    await wait(600, pass); show(4)
+    await wait(1100, pass); show(5)
+    await wait(500, pass); clone.querySelector('.mb-rail-new').classList.add('on')
+    await wait(500, pass); show(6); point('.mb-rail-new')
+    await wait(1500, pass); click()
+    await wait(260, pass); openTool()
+    await wait(1900, pass); point('.dp-row[data-v="2.4.0"] .dp-back')
+    await wait(1500, pass); click(); sceneEl.querySelector('[data-v="2.4.0"] .dp-back').classList.add('press')
+    await wait(420, pass); deploy('2.4.0')
+    for (let n = 0; n < 22; n++) { bars = [...bars.slice(1), n < 3 ? 40 - n * 14 : quiet(n)]; drawBars(); if (n === 3) cursor.classList.remove('on'); await wait(170, pass) }
+    await wait(5200, pass)
   }
 
-  // The still that the window rests in with reduced motion: the answer with
-  // its surface, finished.
+  // The still that the window rests in with reduced motion: the scene, finished.
   function still() {
-    resetPhone()
-    for (const id of ['perf', 'board']) for (let n = 1; n <= 6; n++) show(id, n)
-    sceneEl('perf').classList.add('ac-drawn')
-    board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
-    setScene('perf')
+    setScene()
+    if (id === 'build') {
+      resetBuild()
+      for (let n = 1; n <= 6; n++) show(n)
+      clone.querySelector('.mb-rail-new').classList.add('on')
+      openTool()
+    } else {
+      sceneEl.querySelectorAll('.tl').forEach((l) => { l.hidden = false })
+      sceneEl.querySelectorAll('.t-type').forEach((t) => { t.textContent = t.dataset.text; t.classList.add('done') })
+      sceneEl.querySelectorAll('.until-4').forEach((u) => { u.hidden = true })
+    }
     follow()
     cursor.classList.remove('on')
-    stillCallout()
   }
 
   layout()
-  resetPhone()
-  setScene('perf')
+  setScene()
   scenePlayer(stage, {
     still,
     async play(pass, wait) {
       for (;;) {
-        setScene('perf'); await playPerf(pass, wait)
-        setScene('term'); await playTerm(pass, wait)
-        setScene('board'); await playBoard(pass, wait)
+        setScene()
+        await (id === 'build' ? playBuild : playTerm)(pass, wait)
       }
     },
   })
-}
+})

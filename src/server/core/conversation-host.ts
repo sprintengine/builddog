@@ -2205,10 +2205,15 @@ export function createConversationGatewayHost(
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
         let session = sessionFor(key)
         // A send, or a preset switch, reaches a conversation with no live
-        // session by resuming it; the switch then applies to that session.
+        // session by resuming it; the switch then applies to that session. So
+        // does an answer, which a question that no turn waits on takes later.
         if (
           !session &&
-          (command.kind === 'send' || command.kind === 'setPermissionPreset' || command.kind === 'messageSubagent')
+          (command.kind === 'send' ||
+            command.kind === 'setPermissionPreset' ||
+            command.kind === 'messageSubagent' ||
+            command.kind === 'answerQuestion' ||
+            command.kind === 'resolveApproval')
         ) {
           const resumed = await ensureSession(key)
           if (!resumed.ok) return resumed

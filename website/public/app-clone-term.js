@@ -1,4 +1,4 @@
-// Scene 2: a workspace with two terminals side by side. The left one runs
+// The terminals: two of them, side by side. The left one runs
 // Claude Code, which writes a test. The right one runs the dev server, and
 // the tests stream their results under it. Each line carries `data-t`, the
 // moment in the scene (in seconds) when it appears.
@@ -84,20 +84,5 @@ function termCard(title, glyph, body, focused) {
   <div class="ac-term${focused ? ' focused' : ''}">
     <div class="ac-term-strip"><span class="ac-term-tab">${glyph}${title}</span></div>
     <div class="ac-term-screen">${body}</div>
-  </div>`
-}
-
-// Claude Code runs where the chat was, in the app window.
-function termSceneHtml() {
-  return `<div class="ac-terms">${termCard('claude', `<span class="ac-term-glyph">${ICON.claude}</span>`, claudeTuiHtml(), true)}</div>`
-}
-
-// The dev server runs in a second, smaller app window that stands in front
-// of the first, lower down and to the right, and runs off the card's edge.
-function devWindowHtml() {
-  return `
-  <div class="ac-devwin">
-    <div class="ac-lights"><i></i><i></i><i></i></div>
-    ${termCard('npm run dev', `<span class="ac-term-glyph">${ICON.terminal}</span>`, devServerHtml(), false)}
   </div>`
 }

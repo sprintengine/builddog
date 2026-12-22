@@ -12,6 +12,14 @@
 
 ### Added
 
+- **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
+  stays open until the work ends, for a provider whose background command is the
+  step that started it. A reader built before it ignores the member.
+- **`blocking` on an `approval_requested`.** It is `false` on a question that
+  the agent does not wait for: the agent works on, and the question stays open
+  after its turn has completed. It is answered as any question is, and the
+  desktop passes the answer to the agent as a message. A reader built before it
+  shows the question as one that the turn waits on.
 - **`scheduled`, a kind of `ConversationBackgroundTask`**: a run that the agent
   set for later in its own process, with `nextRunAt` where the provider says
   when. A reader built before it leaves the entry out.

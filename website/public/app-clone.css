@@ -1,10 +1,7 @@
-/* The clone of the BuildDog window on the homepage, in the app's light theme.
-   This file draws the card it sits on, the window frame, the rail and the
-   chat list. app-clone-chat.css draws the conversation, app-clone-term.css
-   and the terminals. Values come from the
-   app's components and the tokens in app-clone-tokens.css. */
-
-.shot { overflow: hidden; padding: 0; }
+/* The clone of the app's window on the homepage, in the BuildDog Dark theme.
+   This file draws the frame, the rail and the chat list. app-clone-chat.css
+   draws the chat, and app-clone-term.css draws the terminals. Values come from
+   the app's components and the tokens in app-clone-tokens.css. */
 
 .ac { position: absolute; inset: 0; font-family: var(--sem-font-family-ui); color: var(--sem-color-text-default); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
 .ac svg { display: block; width: 100%; height: 100%; }
@@ -33,7 +30,6 @@
 .ac-badge { position: absolute; top: -4px; right: -4px; height: 16px; min-width: 16px; padding: 0 4px; border-radius: var(--sem-radius-pill); display: grid; place-items: center; font-size: var(--sem-font-size-micro); font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; line-height: 1; color: var(--sem-color-text-on-accent); border: 1px solid var(--sem-color-bg-surface); box-sizing: content-box; }
 .ac-badge.warn { background: var(--sem-color-status-warn); }
 .ac-badge.good { background: var(--sem-color-status-good); }
-.ac-avatar { width: 30px; height: 30px; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center; border: 1px solid var(--sem-color-status-good); background: var(--sem-color-status-good-soft); color: var(--sem-color-status-good); font-size: var(--sem-font-size-body); font-weight: 600; }
 
 /* The chat list: a card on the side ground with a 4px gap of window black
    between it and the workspace. */
@@ -97,9 +93,7 @@
 @keyframes ac-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-3px); } }
 
 /* The workspace is one card on the chat's black, rounded against the
-   sidebar's grey: the chat at the left, and a pane beside it behind one
-   hairline. The band on top holds the chat's tab, and one scene at a time
-   plays below it. */
+   sidebar's grey. The band on top holds the chat's tab. */
 .ac-work { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-radius: 12px 0 0 12px; margin-bottom: 4px; }
 .ac-band { position: relative; z-index: 3; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ac-band-end { position: absolute; right: 6px; top: 5px; width: 26px; height: 26px; display: grid; place-items: center; color: var(--sem-color-text-subtle); }
@@ -108,22 +102,3 @@
 .ac-tab-glyph { width: 13px; height: 13px; flex: none; color: var(--sem-color-text-muted); }
 .ac-notch { position: absolute; right: -8px; top: 3px; bottom: 3px; width: 6px; border-radius: 0 999px 999px 0; border: 1px solid var(--sem-color-border-default); border-left: 0; background: var(--sem-color-bg-hover); }
 .ac-scene { position: absolute; inset: 0; transition: opacity 0.6s ease, filter 0.6s ease; }
-.ac[data-scene='chat'] .ac-scene-term, .ac[data-scene='term'] .ac-scene-chat { opacity: 0; filter: blur(6px); pointer-events: none; }
-
-/* The browser pane beside the chat, on the same black behind a hairline. */
-.ac-aside { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-left: 1px solid var(--sem-color-border-subtle); border-radius: 0 12px 12px 0; margin: 0 4px 4px 0; overflow: hidden; }
-.ac-aside-strip { height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
-.ac-aside .ac-tab { font-weight: 500; }
-.ac-address { display: flex; align-items: center; gap: var(--sem-space-sm); margin: 0 var(--sem-space-lg) var(--sem-space-lg); height: 30px; padding: 0 var(--sem-space-md); border-radius: var(--sem-radius-overlay); background: var(--sem-color-bg-hover); color: var(--sem-color-text-subtle); }
-.ac-address span { width: 14px; height: 14px; }
-.ac-address code { font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
-.ac-page { flex: 1; margin: 0 var(--sem-space-lg) var(--sem-space-lg); padding: var(--sem-space-3xl); border-radius: var(--sem-radius-overlay); border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface); }
-.ac-page h3 { font-size: var(--sem-font-size-title); font-weight: 600; color: var(--sem-color-text-primary); margin-bottom: var(--sem-space-xl); }
-.ac-page .ac-chart { max-width: 720px; }
-.ac-page .ac-line { stroke-dashoffset: 0; transition: none; }
-.ac-page .ac-area, .ac-page .ac-peak { opacity: 1; }
-
-/* In the light theme the chat and the pane are white like the frame, so a
-   hairline draws the workspace card's edge. */
-.ac[data-mode='light'] .ac-work { box-shadow: inset 1px 0 0 var(--sem-color-border-subtle), inset 0 1px 0 var(--sem-color-border-subtle), inset 0 -1px 0 var(--sem-color-border-subtle); }
-.ac[data-mode='light'] .ac-aside { border-top: 1px solid var(--sem-color-border-subtle); border-bottom: 1px solid var(--sem-color-border-subtle); }

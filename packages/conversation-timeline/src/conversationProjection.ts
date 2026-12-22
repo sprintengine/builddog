@@ -237,6 +237,8 @@ export type TranscriptEntry =
       // plain permission row.
       requestKind?: ConversationApprovalKind
       questions?: ConversationQuestion[]
+      // False on a question that the agent works on without waiting for.
+      blocking?: false
       plan?: string
       // Where the agent keeps that plan, when it keeps one (Claude Code's plan
       // file). Only ever a path on the machine the agent ran on.
@@ -990,7 +992,10 @@ export function projectConversation(
       tool.completedAt = at
       tool.outputStatus ??= 'stopped'
     }
-    for (const approval of approvals.values()) if (approval.status === 'pending') approval.status = 'cancelled'
+    for (const approval of approvals.values())
+      // A question that no turn waits on is answered with a message, which
+      // starts the session again.
+      if (approval.status === 'pending' && approval.blocking !== false) approval.status = 'cancelled'
   }
 
   // A reasoning run closes at the next non-reasoning signal of the turn; the
@@ -1352,6 +1357,7 @@ export function projectConversation(
           status: 'pending',
           requestKind,
           questions: requestKind === 'question' ? readQuestions(event.payload) : undefined,
+          ...(readBoolean(event.payload, 'blocking') === false ? { blocking: false as const } : {}),
           plan: requestKind === 'plan' ? (readString(event.payload, 'plan') ?? '') : undefined,
           planFilePath: requestKind === 'plan' ? readPlanFilePath(event.payload) : undefined,
           ...(readBoolean(event.payload, 'rememberable') !== undefined
@@ -1580,7 +1586,10 @@ export function projectConversation(
 
   // A message still waiting for its turn is work begun.
   const activeTurn = awaitingTurn.length > 0 || turnOrder.some((id) => turns.get(id)?.status === 'streaming')
-  const awaitingApproval = approvalOrder.some((id) => approvals.get(id)?.status === 'pending')
+  const awaitingApproval = approvalOrder.some((id) => {
+    const approval = approvals.get(id)
+    return approval?.status === 'pending' && approval.blocking !== false
+  })
 
   // Interleave: each user turn precedes the assistant turn it triggered. When
   // the event stream carries `user_message` events (persisted transcripts),
