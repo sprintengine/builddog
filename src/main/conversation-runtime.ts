@@ -187,6 +187,8 @@ import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { workspaceStorePath } from './workspace-store'
+import { ConversationSecretStream } from './conversation-secret-stream'
+import type { SecretMask } from '../server/agent-secrets/secret-mask'
 import {
   ConversationEventLog,
   isMergeableDelta,
@@ -415,6 +417,8 @@ export type ConversationRuntimeOptions = {
    * (upload-references.ts).
    */
   uploadRoots?: string[]
+  /** The values that people gave this server's agents, which no chat's record may hold. */
+  secretMask?: SecretMask
   planStore?: ConversationPlanStore
   resolveSkills?: ConversationSkillsResolver
   adapters?: ConversationProviderAdapter[]
@@ -518,6 +522,8 @@ type EmitOptions = {
   prepared?: boolean
   // Lines committed in the same write as the event: a command's receipt.
   records?: ConversationLogRecord[]
+  /** Hears an event that went out ahead of the one emitted: text held back until it was known to hold no secret. */
+  ahead?: (stamped: ConversationEvent | null) => void
 }
 
 /**
@@ -716,6 +722,8 @@ export class ConversationRuntime {
   private readonly sideQuestions = new Map<string, AbortController>()
   private readonly sequenceInitializations = new Map<string, Promise<boolean>>()
   private readonly listeners = new Set<ConversationRuntimeListener>()
+  private readonly secretMask: SecretMask | undefined
+  private readonly secretStream: ConversationSecretStream | null
   // The text deltas of one log batch that have been published but not yet
   // handed to listeners, merged into one delta (`notify`).
   private liveDeltaRun: ConversationEvent | null = null
@@ -761,6 +769,8 @@ export class ConversationRuntime {
 
   constructor(options: ConversationRuntimeOptions) {
     this.secretStore = options.secretStore ?? new ProviderSecretStore()
+    this.secretMask = options.secretMask
+    this.secretStream = options.secretMask ? new ConversationSecretStream(options.secretMask) : null
     this.getProviderById = options.getProviderById ?? getConversationProviderById
     // Every CLI chat is handed the app's gateway at launch, whichever agent runs it.
     const studioGateway = options.resolveStudioMcpServer
@@ -3440,7 +3450,7 @@ export class ConversationRuntime {
     events: ConversationProviderEventStream,
     options: { turnId?: string; allowCanceledTurnId?: string | null; collectText?: boolean } = {},
   ): Promise<EmittedSummary> {
-    const { collectText, ...emitOptions } = options
+    const { collectText, ...emitting } = options
     const emitted: EmittedSummary = {
       approvalsRequested: 0,
       approvalsResolved: 0,
@@ -3456,6 +3466,7 @@ export class ConversationRuntime {
       else if (collectText && stamped?.type === 'content_delta' && typeof stamped.payload?.text === 'string')
         emitted.text += stamped.payload.text
     }
+    const emitOptions: EmitOptions = { ...emitting, ahead: count }
     const resolved = await events
     if (isAsyncIterable(resolved)) {
       for await (const event of resolved) count(await this.emit(session, event, emitOptions))
@@ -3473,7 +3484,16 @@ export class ConversationRuntime {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     const result = (this.emissionTails.get(path) ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => this.emitNow(session, event, options))
+      .then(async () => {
+        const events = this.secretStream?.take(path, event) ?? [event]
+        let last: ConversationEvent | null = null
+        for (const [index, each] of events.entries()) {
+          const stamped = await this.emitNow(session, each, options)
+          if (index < events.length - 1) options.ahead?.(stamped)
+          else last = stamped
+        }
+        return last
+      })
       .finally(() => this.noteSettled(session))
     this.emissionTails.set(path, result)
     return result
@@ -5688,7 +5708,9 @@ export class ConversationRuntime {
           ...(input.title?.trim() ? { conversationTitle: input.title.trim().slice(0, 200), titleSource: 'user' } : {}),
         },
       })
-      const appended = events.map((event) => this.eventLog.append(path, redactEvent(event), key.workspaceRoot))
+      const appended = events.map((event) =>
+        this.eventLog.append(path, redactEvent(this.secretMask?.deep(event) ?? event), key.workspaceRoot),
+      )
       await this.eventLog.flush(path)
       if ((await Promise.all(appended)).includes('failed')) {
         await this.eventLog.close(path)
