@@ -1539,7 +1539,6 @@ test('a queued message is a row of the composer tray, not a bubble over the tran
     const row = chat.host.querySelector<HTMLElement>('[aria-label="Queued message"]')!
     expect(row.closest('[data-composer-tray]'), 'in the tray above the composer').not.toBeNull()
     expect(row.closest('[role="log"]'), 'not over the transcript').toBeNull()
-    expect(row.textContent).toContain('Queued')
     expect(row.textContent).toContain('Use the staging config')
     expect(turn.sendTurn).toHaveBeenCalledOnce()
   } finally {
@@ -1794,6 +1793,77 @@ async function sendBehindRunningTurn(chat: Awaited<ReturnType<typeof mountChat>>
 async function steerQueued(chat: Awaited<ReturnType<typeof mountChat>>) {
   await chat.act(async () => chat.button('Send now')!.click())
 }
+
+test('messages queued in the view go one at a time, in order, each as a turn of its own', async () => {
+  const calls: string[] = []
+  const releases: Array<() => void> = []
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return { ok: true }
+  })
+  const chat = await mountChat({ sendTurn })
+  try {
+    for (const text of ['One', '/compact', 'Three']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(calls).toEqual(['One'])
+    await chat.act(async () => releases[0]!())
+    expect(calls, 'a command is joined to nothing').toEqual(['One', '/compact'])
+    await chat.act(async () => releases[1]!())
+    expect(calls).toEqual(['One', '/compact', 'Three'])
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).toBeNull()
+  } finally {
+    for (const release of releases) release()
+    await chat.unmount()
+  }
+})
+
+test('a queued message that is refused comes back to the composer, and the next does not go ahead of it', async () => {
+  const calls: string[] = []
+  let end = () => undefined as void
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    if (calls.length === 1) await new Promise<void>((resolve) => (end = resolve))
+    return calls.length === 2 ? { ok: false, message: 'The model is not available.' } : { ok: true }
+  })
+  const chat = await mountChat({ sendTurn })
+  try {
+    for (const text of ['One', 'Two', 'Three']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    await chat.act(async () => end())
+    expect(calls).toEqual(['One', 'Two'])
+    expect(chat.draft()).toBe('Two')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Three')
+    await chat.act(async () => chat.enter())
+    expect(calls, 'sent again, it goes first and the queue goes on').toEqual(['One', 'Two', 'Two', 'Three'])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a command sent into the turn waits in the queue at once, with no error', async () => {
+  const turn = runningTurnSend()
+  const sendTurn = vi.fn<SendTurn>(async (input) =>
+    (input as { steer?: boolean }).steer
+      ? { ok: false, code: 'busy', untilTurnEnds: true, message: 'A command can’t join work that’s already going' }
+      : turn.sendTurn(input),
+  )
+  const chat = await mountChat({ capabilities: { steer: true }, sendTurn })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await steerQueued(chat)
+    expect(sendTurn, 'not asked again while the turn runs').toHaveBeenCalledTimes(2)
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
+    expect(chat.host.textContent).not.toContain('A command can’t join')
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
 
 test('a steer that fails after its message landed reports the failure and is not sent a second time', async () => {
   const calls: Array<Record<string, unknown>> = []
@@ -3589,7 +3659,7 @@ test('a sent message moves the chat up the sidebar while its agent is still star
   }
 })
 
-test('a reply queued behind a New chat’s first message comes back after it when the worktree fails', async () => {
+test('a reply queued behind a New chat’s first message waits for it when the worktree fails', async () => {
   const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
   const worktree = deferredWorktree()
   const chat = await mountPendingChat({
@@ -3605,7 +3675,8 @@ test('a reply queued behind a New chat’s first message comes back after it whe
     expect(chat.draft()).toBe('')
     await chat.act(async () => worktree.settle({ ok: false, message: 'Could not fetch origin.' }))
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(chat.draft(), 'the first message, then the reply').toBe('fix the login\nand the signup page')
+    expect(chat.draft(), 'the first message, joined to nothing').toBe('fix the login')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('and the signup page')
     expect(sendTurn).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()

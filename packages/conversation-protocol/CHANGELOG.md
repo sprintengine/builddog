@@ -12,6 +12,18 @@
 
 ### Added
 
+- **One queued message can be sent now or moved.** `sendQueuedNow` with a
+  `queuedId` sends a message that the desktop holds ahead of the others: into
+  the running turn where the provider takes one, else in place of it.
+  `moveQueued` puts one before `beforeId`, or last without it. Both go with
+  `conversation-queued-sends`. A desktop now sends each held message as a turn
+  of its own, in the order of the `queued` frame, where it used to join them.
+- **`command` on a `ConversationQueuedMessage`**: the message opens with a slash
+  command, so it is never sent into a running turn. A reader built before it
+  ignores the member.
+- **`untilTurnEnds` on a refused `ConversationSessionActionResult`**: a `busy`
+  that lasts as long as the turn does, given to a slash command that was sent to
+  go into the turn. A reader built before it asks again, as for any `busy`.
 - **`onConversationBranch` on a listed chat's pull request.** It is present when
   the pull request is from the branch that the chat's checkout is on now. A
   chat keeps the pull requests that it opened on a branch it has since left,

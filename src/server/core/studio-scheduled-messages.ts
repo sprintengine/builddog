@@ -103,12 +103,19 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
     // and the chat counts them as their last message. A held message's
     // pictures and files go from where they are kept here, and its skills and
     // mentions as a device's send names them.
-    send: async (chat, text, commandId, carried) => {
+    send: async (chat, text, commandId, carried, options) => {
       host ??= deps.createHost()
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
       if (!key) return { ok: false, message: copy.server.core.studioScheduledMessages.theChatHasNoFolder }
       const [command, held] = heldMessageSend(text, carried)
-      return host.command(key, STUDIO_SCHEDULED_MESSAGE_CLIENT_ID, commandId, command, undefined, { carried: held })
+      return host.command(
+        key,
+        STUDIO_SCHEDULED_MESSAGE_CLIENT_ID,
+        commandId,
+        options?.steer ? { ...command, steer: true } : command,
+        undefined,
+        { carried: held, ...(options?.steer ? { heldAlready: true as const } : {}) },
+      )
     },
     release: (carried, sent) => releaseCarried(deps.dataDir, carried, sent, deps.log),
     ...(deps.now ? { now: deps.now } : {}),
@@ -162,6 +169,14 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
         (message) => message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
       )
   const uploadsRoot = join(dataDir, TAILNET_UPLOADS_DIRNAME)
+  /** Why a held message can no longer be acted on, or null while it waits. */
+  const notWaiting = (chat: { workspaceId: string; agentId: string }, id: string) => {
+    const message = heldIn(chat).find((entry) => entry.id === id)
+    if (!message) return { ok: false as const, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger }
+    return message.sending
+      ? { ok: false as const, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
+      : null
+  }
   return {
     async hold(chat, text, source, attachments) {
       if (!attachments || (!attachments.images.length && !attachments.files.length)) {
@@ -211,17 +226,27 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
       return scheduled().heldFrom(source) !== null
     },
     cancel(chat, id) {
-      const message = heldIn(chat).find((entry) => entry.id === id)
-      if (!message) return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger }
-      if (message.sending)
-        return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
+      const refused = notWaiting(chat, id)
+      if (refused) return refused
       scheduled().update({ kind: 'delete', id })
       return { ok: true }
     },
+    sendNow(chat, id, steer) {
+      const refused = notWaiting(chat, id)
+      if (refused) return refused
+      scheduled().sendHeldNow(id, steer)
+      return { ok: true }
+    },
+    move(chat, id, beforeId) {
+      const refused = notWaiting(chat, id) ?? (beforeId === undefined ? null : notWaiting(chat, beforeId))
+      if (refused) return refused
+      scheduled().moveHeld(id, beforeId)
+      return { ok: true }
+    },
+    // In the order they go, which the scheduled messages keep.
     list(chat) {
       return heldIn(chat)
         .filter((message) => !message.sending)
-        .sort((a, b) => a.createdAt - b.createdAt)
         .map((message) => ({
           id: message.id,
           text: message.text,

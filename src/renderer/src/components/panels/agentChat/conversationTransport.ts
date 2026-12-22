@@ -89,7 +89,8 @@ type ConversationTransportResult =
   | { ok: true; session?: ConversationSessionSummary; notice?: string }
   // `code` as the runtime names a refusal (`session_not_found`: the session is
   // gone there; `busy`: a turn runs there, to send again after `retryAfterMs`).
-  | { ok: false; message: string; code?: string; retryAfterMs?: number }
+  // `untilTurnEnds`: a busy one that stays so for as long as the turn runs.
+  | { ok: false; message: string; code?: string; retryAfterMs?: number; untilTurnEnds?: true }
 
 /**
  * The environment a chat runs in, as its server names it: what a chat view
@@ -183,6 +184,14 @@ export type ConversationTransport = {
   ): Promise<ConversationTransportResult>
   /** Take back a message that server holds, by its id there. */
   cancelQueued?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
+  /** Send a message that server holds ahead of the others: into the running turn, or in place of it. */
+  sendQueuedNow?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
+  /** Put a message that server holds before another it holds, or last with none named. */
+  moveQueued?(input: {
+    key: ConversationKey
+    queuedId: string
+    beforeId?: string
+  }): Promise<ConversationTransportResult>
   /**
    * Stop the server the chat runs on watching one of its pull requests
    * (`pullRequests.unwatch` on its Studio). A server whose Studio does not
@@ -553,6 +562,8 @@ function studioCalls(
       ? { pullRequestHost: (key: ConversationKey) => implementation.pullRequestHost!(key) }
       : {}),
     cancelQueued: (input) => parts().cancelQueued(input),
+    sendQueuedNow: (input) => parts().sendQueuedNow(input),
+    moveQueued: (input) => parts().moveQueued(input),
     scheduleSend: (input) => parts().scheduleSend(input),
     sendScheduledNow: (input) => parts().sendScheduledNow(input),
     cancelScheduled: (input) => parts().cancelScheduled(input),

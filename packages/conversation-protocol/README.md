@@ -126,8 +126,10 @@ and adds, each behind its capability:
 - `conversation-queued-sends`: a `send` with `queue: true` (its words alone,
   never beside `uploadIds`, `skills` or `mentions` unless the desktop also
   advertises `conversation-queued-attachments`) is held by the desktop and sent when the chat's
-  turn ends, answered once it is held; `cancelQueued` with a `queuedId` takes
-  one back; and `{ type: 'watchQueued', requestId }` has the desktop send a
+  turn ends, answered once it is held, each held message as a turn of its own;
+  `cancelQueued` with a `queuedId` takes one back, `sendQueuedNow` sends it
+  ahead of the others, into the running turn or in place of it, and
+  `moveQueued` puts it before `beforeId`, or last; and `{ type: 'watchQueued', requestId }` has the desktop send a
   `queued` frame (`ConversationQueuedFrame`: the chat's `key` and its held
   `messages`, whole each time) now and whenever what it holds changes. A
   desktop without it drops `queue`, so a send made while a turn runs is

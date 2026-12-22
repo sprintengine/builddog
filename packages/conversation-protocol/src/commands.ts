@@ -94,6 +94,14 @@ export type ConversationQuestionAnswers = Record<string, string>
  * - `cancelQueued` takes back a message the desktop holds (`queued` frames
  *   name each by `id`), refused once it is on its way into the chat. Needs
  *   `conversation-queued-sends` too.
+ * - `sendQueuedNow` sends a held message ahead of the others that wait in the
+ *   chat, named by its `id`. Where the chat's provider takes a message mid-turn
+ *   it goes into the turn that is running, whole; elsewhere the running turn is
+ *   stopped, and the message goes as the next one. A message that opens with a
+ *   slash command (`command` in its frame) always takes the second way. Refused
+ *   while the agent waits on an answer, and once the message is on its way.
+ *   `moveQueued` puts a held message before `beforeId`, another held one, or
+ *   last without it. Both need `conversation-queued-sends`.
  * - `stopSubagent` stops one agent the chat spawned, named by the call that
  *   spawned it (the `toolUseId` its `subagent_status` events carry), and
  *   leaves the chat, its turn and its other agents running; between turns
@@ -247,6 +255,8 @@ export type ConversationCommand =
   | { kind: 'resolveApproval'; requestId: string; decision: ConversationApprovalDecision }
   | { kind: 'resolvePlan'; requestId: string; decision: ConversationPlanDecision }
   | { kind: 'cancelQueued'; queuedId: string }
+  | { kind: 'sendQueuedNow'; queuedId: string }
+  | { kind: 'moveQueued'; queuedId: string; beforeId?: string }
   | { kind: 'stopSubagent'; toolUseId: string }
   | { kind: 'messageSubagent'; toolUseId: string; message: string }
   | { kind: 'handoff' }
@@ -358,6 +368,8 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
   'setPermissionPreset',
   'setModel',
   'cancelQueued',
+  'sendQueuedNow',
+  'moveQueued',
   'stopSubagent',
   'messageSubagent',
   'handoff',
@@ -385,8 +397,13 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
 /** One message the desktop holds for a chat until its turn ends. */
 export type ConversationQueuedMessage = {
   id: string
-  /** The message as it will be sent: several queued in one turn read as one, a line apiece. */
+  /** The message as it will be sent, in a turn of its own. */
   text: string
+  /**
+   * It opens with a slash command of the chat's CLI, so it is never sent into
+   * a running turn: sending it now (`sendQueuedNow`) stops the turn first.
+   */
+  command?: true
   /** When it was first held (epoch ms). */
   createdAt: number
   /**
@@ -410,7 +427,7 @@ export type ConversationQueuedMessage = {
 /** What a desktop holds for one chat, at most this many. */
 export const CONVERSATION_MAX_QUEUED_MESSAGES = 20
 
-/** What the desktop holds for `key`, whole each time: an empty list once nothing is held. */
+/** What the desktop holds for `key`, whole each time, in the order it goes: an empty list once nothing is held. */
 export type ConversationQueuedFrame = {
   type: 'queued'
   key: ConversationWireKey

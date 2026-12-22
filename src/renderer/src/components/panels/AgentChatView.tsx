@@ -304,7 +304,7 @@ import {
   SubagentViewHeader,
   type SubagentChatLayer,
 } from './agentChat/SubagentChatHost'
-import { heldMessageCarries, QueuedTurnRow, queuedTurnSendNow } from './agentChat/queuedTurnBubble'
+import { heldMessageCarries, QueuedMessageRows, queuedTurnSendNow } from './agentChat/queuedTurnBubble'
 import { followUpSendPresentation, primaryClickModifier, resolveComposerDispatch } from './agentChat/followUpDispatch'
 import { FollowUpSendButton } from './agentChat/FollowUpSendButton'
 import { ComposerTray, ComposerTrayRow } from './agentChat/composerTray'
@@ -375,6 +375,7 @@ import {
   composerSendAction,
   draftAfterRetried,
   isConversationBusy,
+  moveQueuedTurn,
   QUEUED_BUSY_RETRIES,
   queueComposerDraft,
   queuedBusyRetryDelay,
@@ -456,7 +457,7 @@ const COMPOSER_TOOL_SIZES: SizeAttributes = { 'data-tight': ({ width }) => width
 // refused image, a clipboard write, a search that lost its row. A send that did
 // not go carries the send, so Retry repeats exactly that message and only
 // appears when there is one to repeat.
-type ComposerActionError = string | { message: string; retry: QueuedTurn }
+type ComposerActionError = string | { message: string; retry: Omit<QueuedTurn, 'id'> }
 
 // Whether two carets in the same text sit in the same trigger word, with the
 // same part of it before the caret: the composer's menus show the same thing
@@ -953,39 +954,67 @@ function ConversationChatBodyAt({
   const takePickedFilesRef = useRef<(files: File[]) => void>(() => undefined)
   const onPickedFiles = useCallback((files: File[]) => takePickedFilesRef.current(files), [])
   const attachmentSeqRef = useRef(0)
-  // Type-ahead queue (D6/1776): a message the user committed while the session
-  // was busy. It holds until the turn unlocks, then auto-sends as a follow-up
-  // turn. Null when nothing is queued; a second commit while busy appends so no
-  // typed intent is dropped. Attachments ride the queue too — dropping them at
-  // the queue boundary would silently lose what the user staged.
-  const [queuedTurn, setQueuedTurn] = useState<QueuedTurn | null>(null)
-  // A message left in the queue when a view of this chat closed (a pane
-  // switched away, a reload, a quit) comes back to the composer, ahead of
-  // anything typed since, to be sent again: it never went. Declared before
-  // the effect below that keeps the queue, so that it is read first.
+  // Type-ahead queue (D6/1776): the messages the user committed while the
+  // session was busy and its server could not hold them. They go one at a
+  // time, in order, each as a turn of its own once the session is free.
+  // Attachments ride the queue too: dropping them at the queue boundary would
+  // silently lose what the user staged.
+  const [queuedTurns, setQueuedTurns] = useState<QueuedTurn[]>([])
+  // The queue stands still until the person sends a message or presses Send
+  // now on one of these: a message ahead of the rest is back in the composer,
+  // or they are left from a view that closed.
+  const [queueHeld, setQueueHeld] = useState(false)
+  // What was left in the queue when a view of this chat closed (a pane
+  // switched away, a reload, a quit) never went, and does not go by itself
+  // now. One message comes back to the composer, ahead of anything typed
+  // since. Several come back as the rows that they were, each still a message
+  // of its own. Declared before the effect below that keeps the queue, so that
+  // it is read first.
   useEffect(() => {
     const left = takeQueued()
-    if (!left) return
-    setDraft((current) => [left.text, current].filter(Boolean).join('\n'))
+    if (!left.length) return
+    const picturesNotKept = left.reduce((count, turn) => count + turn.picturesNotKept, 0)
+    if (left.length > 1) {
+      setQueuedTurns((current) => [
+        ...left.map(
+          ({ text, attachments, skillIds, mentions, files }) =>
+            queueComposerDraft(text, attachments, { skillIds, mentions, files }).turn,
+        ),
+        ...current,
+      ])
+      setQueueHeld(true)
+      showToast({
+        tone: 'warn',
+        title: appCopy.panels.agentChatView.yourQueuedMessagesWereNot,
+        description: appCopy.panels.agentChatView.theyWaitAboveThe(picturesNotKept),
+      })
+      return
+    }
+    const [turn] = left
+    setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
     setDraftMetadata((current) => ({
-      skillIds: [...new Set([...left.skillIds, ...current.skillIds])],
-      mentions: [...left.mentions, ...current.mentions],
-      files: [...new Set([...left.files, ...current.files])],
+      skillIds: [...new Set([...turn.skillIds, ...current.skillIds])],
+      mentions: [...turn.mentions, ...current.mentions],
+      files: [...new Set([...turn.files, ...current.files])],
     }))
-    if (left.attachments.length > 0)
-      setAttachments((current) => [...left.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
+    if (turn.attachments.length > 0)
+      setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
     showToast({
       tone: 'warn',
       title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
-      description: appCopy.panels.agentChatView.itSBackInThe(left.picturesNotKept),
+      description: appCopy.panels.agentChatView.itSBackInThe(picturesNotKept),
     })
   }, [takeQueued, setDraft, setDraftMetadata])
   // The queue lives in this view, and is kept in the draft store beside it,
   // so that a message waiting for a machine that is away is not lost with
   // the view (`QueuedComposerTurn`).
   useEffect(() => {
-    keepQueued(queuedTurn)
-  }, [keepQueued, queuedTurn])
+    keepQueued(queuedTurns)
+  }, [keepQueued, queuedTurns])
+  // Nothing left to hold back.
+  useEffect(() => {
+    if (queueHeld && !queuedTurns.length) setQueueHeld(false)
+  }, [queueHeld, queuedTurns.length])
   // When the draft is to be sent, picked from the "+" (Schedule); null sends
   // it as usual. While set, Enter and the send button schedule the draft
   // instead: main keeps it and sends it into this chat at that time, whether
@@ -1908,7 +1937,8 @@ function ConversationChatBodyAt({
       // the composer and the error line as they are. False or absent, the
       // refusal is handled as any other.
       onBusy?: (retryAfterMs: number | undefined) => boolean,
-    ) => {
+      // Answers false when the message is back in the composer, refused.
+    ): Promise<boolean> => {
       const metadata = supportsSkills ? requestedMetadata : { ...requestedMetadata, skillIds: [] }
       const text = message.trim()
       // The files attached by path travel beside the words, as a list: main
@@ -1925,7 +1955,7 @@ function ConversationChatBodyAt({
         pending ||
         sendInFlightRef.current
       )
-        return
+        return true
       sendInFlightRef.current = true
       setSendInFlight(true)
       setActionError(null)
@@ -2006,7 +2036,7 @@ function ConversationChatBodyAt({
         if (turnAttachments.length > 0) {
           setAttachments((current) => (current.length === 0 ? turnAttachments : current))
         }
-        return
+        return false
       }
       setPending('sending')
       try {
@@ -2046,7 +2076,7 @@ function ConversationChatBodyAt({
           setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
           setTurnRequestedAt(null)
           if (pendingUserScrollIdRef.current === `user:${localTurnId}`) pendingUserScrollIdRef.current = null
-          return
+          return true
         }
         // A failed send keeps the mode and effort the user chose. Rolling them
         // back would quietly turn a plan-mode resend into one that can write.
@@ -2064,6 +2094,7 @@ function ConversationChatBodyAt({
             }))
           }
         }
+        return result.ok
       } catch (err) {
         finishDraftSend(draftSend, false)
         setUserTurns((current) => current.filter((turn) => turn.id !== localTurnId))
@@ -2081,6 +2112,7 @@ function ConversationChatBodyAt({
           message: err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage,
           retry: thisSend,
         })
+        return false
       } finally {
         unlandedDraftSendsRef.current.delete(localTurnId)
         sendInFlightRef.current = false
@@ -2144,43 +2176,52 @@ function ConversationChatBodyAt({
   // that holds words only is handed words only: a message carrying more waits
   // here and goes with it when the turn ends, as before. And only while the
   // queue here is empty: a message refused there waits here, and what follows
-  // it joins it here, so one message is never split between the two machines.
+  // it waits behind it here, so that they go in the order they were written.
   const hostQueue = transport.capabilities.hostQueue && transport.queue ? (binding.hostQueue ?? null) : null
   // Messages on their way to that machine, until it answers that it holds them.
   const [handingOff, setHandingOff] = useState<QueuedTurn[]>([])
-  // The held messages an Edit is taking back, so a second click asks once.
+  // One goes over at a time, so that they are held in the order they were
+  // written however long the pictures of one take. Answers whether the last
+  // one was held: once one was not, those behind it stay here with it.
+  const handOffsRef = useRef<{ last: Promise<boolean>; left: number }>({ last: Promise.resolve(true), left: 0 })
+  // The held messages that a click is acting on, so a second click asks once.
   const takingBackRef = useRef(new Set<string>())
   const handToHost = useCallback(
     async (turn: QueuedTurn): Promise<boolean> => {
       const queue = transport.queue
       if (!queue) return false
       setHandingOff((current) => [...current, turn])
-      let result: { ok: true } | { ok: false; message: string }
-      try {
+      const handOffs = handOffsRef.current
+      const before = handOffs.left > 0 ? handOffs.last : Promise.resolve(true)
+      handOffs.left += 1
+      const held = before.then(async (inOrder): Promise<{ ok: true } | { ok: false; message: string }> => {
+        if (!inOrder) return { ok: false, message: appCopy.panels.agentChatView.oneAheadOfItWaits }
         const files = attachedFilesOf(turn.metadata.files)
-        result = await queue({
-          key: chatKey,
-          message: turn.text,
-          ...(turn.attachments.length ? { attachments: turn.attachments } : {}),
-          ...(turn.metadata.skillIds.length ? { skills: turn.metadata.skillIds.map((id) => ({ id })) } : {}),
-          ...(turn.metadata.mentions.length ? { mentions: turn.metadata.mentions } : {}),
-          ...(files.length ? { files } : {}),
-        })
-      } catch (err) {
-        result = {
-          ok: false,
-          message: err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageDidNotReach,
+        try {
+          return await queue({
+            key: chatKey,
+            message: turn.text,
+            ...(turn.attachments.length ? { attachments: turn.attachments } : {}),
+            ...(turn.metadata.skillIds.length ? { skills: turn.metadata.skillIds.map((id) => ({ id })) } : {}),
+            ...(turn.metadata.mentions.length ? { mentions: turn.metadata.mentions } : {}),
+            ...(files.length ? { files } : {}),
+          })
+        } catch (err) {
+          return {
+            ok: false,
+            message: err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageDidNotReach,
+          }
         }
-      }
+      })
+      handOffs.last = held.then((result) => result.ok)
+      const result = await held
+      handOffs.left -= 1
       setHandingOff((current) => current.filter((entry) => entry !== turn))
       if (result.ok) return true
-      // Not held there: it waits here, whole, as every queued message did
-      // before, ahead of anything queued since — never lost. Nothing is said
-      // above the composer: the Queued row already shows it waiting. Why it
-      // stayed is for the diagnostics log.
-      setQueuedTurn((current) =>
-        current ? queueComposerDraft(turn, current.text, current.attachments, current.metadata).turn : turn,
-      )
+      // Not held there: it waits here, whole, ahead of anything written since,
+      // and is never lost. Nothing is said above the composer: its row already
+      // shows it waiting. Why it stayed is for the diagnostics log.
+      setQueuedTurns((current) => [...current, turn])
       publishDiagnosticSync({
         level: 'info',
         source: 'workspace',
@@ -2196,24 +2237,29 @@ function ConversationChatBodyAt({
   // Whether a commit while the turn runs is handed to the machine running the chat.
   const handsQueueToHost =
     hostQueue !== null &&
-    queuedTurn === null &&
+    queuedTurns.length === 0 &&
     (transport.capabilities.hostQueueAttachments ||
       (attachments.length === 0 &&
         !draftMetadata.mentions.length &&
         !draftMetadata.skillIds.length &&
         !draftMetadata.files.length))
 
-  // What "send it now" does for the queued message: a steer where both the
+  // Messages that go before anything written now: on their way to the server
+  // that will hold them, or held there. One that it could not send blocks none.
+  const hostHasWaiting =
+    handingOff.length > 0 || Boolean(hostQueue?.messages.some((message) => message.failure === undefined))
+
+  // What "send it now" does for a queued message: a steer where both the
   // transport and the provider take one, else stop the turn and let the queue
   // send it the moment the session is free.
   const canSteer = transport.capabilities.steer && capabilities?.steer === true
-  const queuedSendNow = queuedTurnSendNow({
-    canSteer,
+  const turnTakes = {
     activeTurn: projection.activeTurn,
     awaitingApproval: projection.awaitingApproval,
     stopping: pending === 'stopping',
     steering: steeringTurnId !== null,
-  })
+  }
+  const queuedSendNow = queuedTurnSendNow({ ...turnTakes, canSteer })
   // Whether a message committed now may go into the turn, or stop it, rather
   // than wait for it: the person's choice decides which only while this holds.
   const sendNowAvailable = operate && !queuedSendNow.disabled
@@ -2247,8 +2293,8 @@ function ConversationChatBodyAt({
       if (readiness.kind !== 'ready') {
         if (!(startupHolding || waitsForMachine) || (!text && attachments.length === 0 && !draftMetadata.files.length))
           return false
-        const { turn, dropped } = queueComposerDraft(queuedTurn, text, attachments, draftMetadata)
-        setQueuedTurn(turn)
+        const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
+        setQueuedTurns((current) => [...current, turn])
         clearDraft()
         setAttachments([])
         setActionError(queuedDropNotice(dropped))
@@ -2270,7 +2316,16 @@ function ConversationChatBodyAt({
       // A command Studio answers itself, or one it will not send, is handled
       // here whatever the turn is doing: it never reaches the CLI or the queue.
       if (runAppCommandRef.current(text, attachments.length + draftMetadata.files.length)) return true
-      if (isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending) || steeringTurnId !== null) {
+      // The person sent a message: a queue that stood still goes on after it.
+      setQueueHeld(false)
+      // A turn is running, or messages written before this one still wait: it
+      // goes behind them.
+      if (
+        isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending) ||
+        steeringTurnId !== null ||
+        hostHasWaiting ||
+        (queuedTurns.length > 0 && !queueHeld)
+      ) {
         const dispatch = forceQueue
           ? 'queue'
           : resolveComposerDispatch({
@@ -2280,33 +2335,23 @@ function ConversationChatBodyAt({
               canSteer,
               sendNowAvailable,
             })
-        if (dispatch === 'steer') {
-          // The draft alone: a message already queued keeps its place.
-          const { turn, dropped } = queueComposerDraft(null, text, attachments, draftMetadata)
-          clearDraft()
-          setAttachments([])
-          setActionError(queuedDropNotice(dropped))
-          void steerTurnRef.current(turn)
-          return true
-        }
-        if (handsQueueToHost) {
-          const { turn, dropped } = queueComposerDraft(null, text, attachments, draftMetadata)
-          clearDraft()
-          setAttachments([])
-          setActionError(queuedDropNotice(dropped))
-          void handToHost(turn)
-          return true
-        }
         // The cap is the IPC boundary's; trimming to it is right, hiding the trim
         // is not — the user must know which images did not make the queue.
-        const { turn, dropped } = queueComposerDraft(queuedTurn, text, attachments, draftMetadata)
-        setQueuedTurn(turn)
+        const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
         clearDraft()
         setAttachments([])
         setActionError(queuedDropNotice(dropped))
+        // The draft alone: a message already queued keeps its place.
+        if (dispatch === 'steer') void steerTurnRef.current(turn)
+        else if (handsQueueToHost) void handToHost(turn)
+        // Ahead of a queue that stood still, as when nothing runs.
+        else setQueuedTurns((current) => (queueHeld ? [turn, ...current] : [...current, turn]))
         return true
       }
-      void sendTurn(text, attachments, draftMetadata, true)
+      void sendTurn(text, attachments, draftMetadata, true).then((went) => {
+        // Back in the composer, refused: what is queued does not go ahead of it.
+        if (!went) setQueueHeld(true)
+      })
       setAttachments([])
       return true
     },
@@ -2321,7 +2366,9 @@ function ConversationChatBodyAt({
       projection.activeTurn,
       projection.awaitingApproval,
       pending,
-      queuedTurn,
+      queuedTurns.length,
+      queueHeld,
+      hostHasWaiting,
       steeringTurnId,
       sendTurn,
       sendAt,
@@ -2389,11 +2436,15 @@ function ConversationChatBodyAt({
     [],
   )
 
-  // Auto-send the queued message as a follow-up turn once the session idles.
+  // Auto-send the first queued message as a follow-up turn once the session
+  // idles; the next one waits for that turn's end, and goes the same way.
   // Gated on the same busy signal the submit uses, so it never races the guard;
   // sendTurn's own `pending` guard prevents a re-entrant double send.
   useEffect(() => {
-    if (queuedTurn === null || readiness.kind !== 'ready') return
+    const turn = queuedTurns[0]
+    if (!turn || queueHeld || readiness.kind !== 'ready') return
+    // What the server holds, or is being handed, was written before it.
+    if (hostHasWaiting) return
     // New chat's first message goes first; what was queued behind it waits for its turn.
     if (startupPending) return
     if (isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending)) return
@@ -2405,9 +2456,8 @@ function ConversationChatBodyAt({
     if (sendInFlight || sendInFlightRef.current) return
     // Refused busy a moment ago: it goes again once the wait is up.
     if (queuedRetryWaiting) return
-    const turn = queuedTurn
     const { text, attachments: queuedAttachments, metadata } = turn
-    setQueuedTurn(null)
+    setQueuedTurns((current) => current.filter((entry) => entry.id !== turn.id))
     let refusedBusy = false
     // The turn's end reaches this view before the chat there has let go of
     // it, for a turn this view did not send (Studio's own compaction, another
@@ -2421,9 +2471,7 @@ function ConversationChatBodyAt({
       }
       queuedBusyRefusalsRef.current += 1
       refusedBusy = true
-      setQueuedTurn((current) =>
-        current ? queueComposerDraft(turn, current.text, current.attachments, current.metadata).turn : turn,
-      )
+      setQueuedTurns((current) => [turn, ...current])
       setQueuedRetryWaiting(true)
       if (queuedRetryTimerRef.current !== null) window.clearTimeout(queuedRetryTimerRef.current)
       queuedRetryTimerRef.current = window.setTimeout(() => {
@@ -2432,11 +2480,15 @@ function ConversationChatBodyAt({
       }, queuedBusyRetryDelay(retryAfterMs))
       return true
     }
-    void sendTurn(text, queuedAttachments, metadata, false, true, false, keepQueued).then(() => {
+    void sendTurn(text, queuedAttachments, metadata, false, true, false, keepQueued).then((went) => {
       if (!refusedBusy) queuedBusyRefusalsRef.current = 0
+      // Back in the composer, refused: the next one does not go ahead of it.
+      if (!went) setQueueHeld(true)
     })
   }, [
-    queuedTurn,
+    queuedTurns,
+    queueHeld,
+    hostHasWaiting,
     queuedRetryWaiting,
     readiness.kind,
     startupPending,
@@ -2551,20 +2603,12 @@ function ConversationChatBodyAt({
     updateBinding,
   ])
 
-  // A reply queued behind a New chat's first message, whose worktree then
-  // could not be made: the first message is back in the composer, and the
-  // reply follows it there rather than going ahead of it on the next send.
+  // Replies queued behind a New chat's first message, whose worktree then
+  // could not be made: the first message is back in the composer, and they
+  // wait for it to be sent rather than going ahead of it.
   useEffect(() => {
-    if (readiness.kind !== 'worktree-failed' || !queuedTurn) return
-    setQueuedTurn(null)
-    setDraft((current) => [current, queuedTurn.text].filter(Boolean).join('\n'))
-    setDraftMetadata((current) => ({
-      skillIds: [...new Set([...current.skillIds, ...queuedTurn.metadata.skillIds])],
-      mentions: [...current.mentions, ...queuedTurn.metadata.mentions],
-      files: [...new Set([...current.files, ...queuedTurn.metadata.files])],
-    }))
-    setAttachments((current) => [...current, ...queuedTurn.attachments].slice(0, MAX_ATTACHMENTS_PER_TURN))
-  }, [readiness.kind, queuedTurn, setDraft, setDraftMetadata])
+    if (readiness.kind === 'worktree-failed' && queuedTurns.length) setQueueHeld(true)
+  }, [readiness.kind, queuedTurns.length])
 
   // Stage images for the next turn. Each file is read and resampled on its own
   // so one unreadable file never drops the rest of a multi-image paste; the
@@ -2803,12 +2847,7 @@ function ConversationChatBodyAt({
   // is optimistic as any send's is, and lands where the runtime delivered it.
   // A refused steer goes back to the head of the queue, so it still goes when
   // the turn ends rather than being lost.
-  const putBackQueued = (turn: QueuedTurn) => {
-    setQueuedTurn((current) => {
-      if (!current) return turn
-      return queueComposerDraft(turn, current.text, current.attachments, current.metadata).turn
-    })
-  }
+  const putBackQueued = (turn: QueuedTurn) => setQueuedTurns((current) => [turn, ...current])
   const steerTurn = async (turn: QueuedTurn) => {
     // The queue was emptied to hand this message over; with no session to
     // take it, it goes back rather than vanishing.
@@ -2872,9 +2911,18 @@ function ConversationChatBodyAt({
           return startSession()
         },
       })
-      if (!result.ok) {
+      if (!result.ok && 'untilTurnEnds' in result && result.untilTurnEnds) {
+        // A command, which never goes into a running turn: it waits in the
+        // queue as if it had been queued, which its row shows.
+        setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
+        if (handsQueueToHost) void handToHost(turn)
+        else putBackQueued(turn)
+      } else if (!result.ok) {
         forgetLostSession(result)
         requeue(result.message)
+      } else if ('notice' in result && result.notice && !landedSteerIdsRef.current.has(localTurnId)) {
+        // The turn could not take it, and its server holds it for the turn's end.
+        setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       }
     } catch (err) {
       requeue(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage)
@@ -2898,74 +2946,71 @@ function ConversationChatBodyAt({
     setSteeringTurnId(null)
   }, [steeringTurnId, shapeEntries])
 
-  // The first queued message, sent now as its row's Send now sends it: ⌘↵
-  // with nothing typed, and `chat.queued.sendNow`.
-  const sendFirstQueuedNow = () => {
-    if (queuedTurn) sendQueuedNow(queuedTurn)
-    // What the machine running the chat holds goes now as its row's Send
-    // now sends it: steered in, or the turn stopped where it takes no steer.
-    else sendHostQueuedNow(hostQueue?.messages.find((message) => message.failure === undefined))
-  }
-  const sendFirstQueuedNowRef = useRef(sendFirstQueuedNow)
-  sendFirstQueuedNowRef.current = sendFirstQueuedNow
-
-  const sendQueuedNow = (turn: QueuedTurn) => {
-    if (queuedSendNow.disabled || !operate) {
-      setQueuedTurn(turn)
-      return
-    }
-    if (queuedSendNow.kind === 'steer') {
-      setQueuedTurn(null)
-      void steerTurn(turn)
-      return
-    }
-    setQueuedTurn(turn)
-    void interrupt()
-  }
-
-  // "Stop and send" for a message the machine running the chat holds, where
-  // that machine takes no steer: it sends what it holds once the turn ends,
-  // so stopping the turn is all that is asked of it from here.
-  const stopForHostQueue = () => {
-    if (queuedSendNow.disabled || !operate) return
-    void interrupt()
-  }
-  // "Send now" for a message that machine holds. Where it takes a steer the
-  // message is taken back from what it holds and steered into the turn, which
-  // goes on, its agents with it; a steer the turn cannot take is held there
-  // again, as any is. The row says "Send now" then, so it must not stop the
-  // turn (owner report 2026-10-24: a held message sent now ended the turn and
-  // the helper it was running). Elsewhere it is Stop and send.
-  // One carrying pictures or files is let go by stopping the turn instead:
-  // they are on that machine, which sends them with it, and taken back to be
-  // steered from here they would be lost.
-  const sendHostQueuedNow = (message: MeshQueuedMessage | undefined) => {
-    if (!message || queuedSendNow.disabled || !operate) return
-    const keptThere = Boolean(message.images?.length || message.files?.length)
-    if (queuedSendNow.kind === 'steer' && transport.cancelQueued && !keptThere) void steerHostQueued(message)
-    else stopForHostQueue()
-  }
-  const steerHostQueued = async (message: MeshQueuedMessage) => {
-    if (!transport.cancelQueued || takingBackRef.current.has(message.id)) return
+  // What a server that holds a message is asked to do with it, once at a time.
+  // One already on its way stays where it is, and the refusal says so.
+  const askHost = async (
+    message: MeshQueuedMessage,
+    act: (held: { key: typeof chatKey; queuedId: string }) => Promise<{ ok: true } | { ok: false; message: string }>,
+    couldNot: string,
+  ): Promise<boolean> => {
+    if (takingBackRef.current.has(message.id)) return false
     takingBackRef.current.add(message.id)
     try {
-      const result = await transport.cancelQueued({ key: chatKey, queuedId: message.id })
-      if (!result.ok) {
-        setActionError(result.message)
-        return
-      }
-      await steerTurn({
-        text: message.text,
-        attachments: [],
-        metadata: { skillIds: [...(message.skills ?? [])], mentions: [...(message.mentions ?? [])], files: [] },
-      })
+      const result = await act({ key: chatKey, queuedId: message.id })
+      if (!result.ok) setActionError(result.message)
+      return result.ok
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageCouldNotBe)
+      setActionError(err instanceof Error ? err.message : couldNot)
+      return false
     } finally {
       takingBackRef.current.delete(message.id)
     }
   }
-  // Edit on the queued message: its words, skills, mentions, files and
+
+  // What Send now does for a message its server holds, and for one held here
+  // while nothing runs (`queueHeld`).
+  const hostSendNow = (message: MeshQueuedMessage) =>
+    queuedTurnSendNow({ ...turnTakes, canSteer: canSteer && !message.command })
+  const heldSendNow = queuedTurnSendNow({ ...turnTakes, canSteer, held: queueHeld })
+
+  // The first message to go, sent now as its row's Send now sends it: ⌘↵
+  // with nothing typed, and `chat.queued.sendNow`.
+  const sendFirstQueuedNow = () => {
+    const held = hostQueue?.messages.find((message) => message.failure === undefined)
+    if (held) sendHostQueuedNow(held)
+    else if (queuedTurns[0]) sendQueuedNow(queuedTurns[0])
+  }
+  const sendFirstQueuedNowRef = useRef(sendFirstQueuedNow)
+  sendFirstQueuedNowRef.current = sendFirstQueuedNow
+
+  // One message now, whether it waits in the queue here or was only just
+  // written; the others keep their places.
+  const sendQueuedNow = (turn: QueuedTurn) => {
+    const others = (current: QueuedTurn[]) => current.filter((entry) => entry.id !== turn.id)
+    if (heldSendNow.disabled || !operate) {
+      setQueuedTurns((current) => (current.includes(turn) ? current : [...current, turn]))
+      return
+    }
+    setQueueHeld(false)
+    if (projection.activeTurn && heldSendNow.kind === 'steer') {
+      setQueuedTurns(others)
+      void steerTurn(turn)
+      return
+    }
+    setQueuedTurns((current) => [turn, ...others(current)])
+    if (projection.activeTurn) void interrupt()
+  }
+
+  // The server sends the message it holds: into the turn, which goes on with
+  // its agents (owner report 2026-10-24: a held message sent now ended the
+  // turn and the helper it was running), or in place of it where the row says
+  // "Stop and send". It goes from there whole, its pictures and files with it.
+  const sendHostQueuedNow = (message: MeshQueuedMessage) => {
+    const { sendQueuedNow: send } = transport
+    if (!send || hostSendNow(message).disabled || !operate) return
+    void askHost(message, send, appCopy.panels.agentChatView.theMessageCouldNotBe)
+  }
+  // A click on a queued message: its words, skills, mentions, files and
   // pictures come back into the composer, ahead of what is typed there.
   const editQueuedTurn = (turn: QueuedTurn) => {
     setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
@@ -2975,66 +3020,83 @@ function ConversationChatBodyAt({
       files: [...new Set([...turn.metadata.files, ...draftMetadata.files])],
     })
     setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
-    setQueuedTurn(null)
+    removeQueuedTurn(turn)
     composerRef.current?.focus()
   }
-  // ⌥↑ in the composer (`chat.queued.editLast`): the Edit of the last queued
-  // message, the lowest row above the field. Whether there was one to edit.
+  const removeQueuedTurn = (turn: QueuedTurn) =>
+    setQueuedTurns((current) => current.filter((entry) => entry.id !== turn.id))
+  // ⌥↑ in the composer (`chat.queued.editLast`): the last queued message, the
+  // lowest row above the field, taken back. Whether there was one to edit.
   const editLastQueued = (): boolean => {
-    const held = operate && transport.cancelQueued ? hostQueue?.messages.at(-1) : undefined
-    if (held) {
-      void takeBackHostQueued(held)
+    const last = queuedTurns.at(-1)
+    if (last) {
+      editQueuedTurn(last)
       return true
     }
-    if (!queuedTurn) return false
-    editQueuedTurn(queuedTurn)
+    const held = operate && transport.cancelQueued ? hostQueue?.messages.at(-1) : undefined
+    if (!held) return false
+    void takeBackHostQueued(held)
     return true
   }
 
-  // Edit on a message that machine holds: taken back there first, so it cannot
-  // go as well as come back here. One already on its way stays where it is,
-  // and the refusal says so. Its words, skills and mentions come back into the
-  // composer; its pictures and files are that machine's copies, which go with
+  // Taken back from the server that holds it first, so that it cannot go as
+  // well as be let go of here.
+  const removeHostQueued = async (message: MeshQueuedMessage): Promise<boolean> =>
+    transport.cancelQueued
+      ? askHost(message, transport.cancelQueued, appCopy.panels.agentChatView.couldNotRemoveQueuedMessage)
+      : false
+  // A click on one: its words, skills and mentions come back into the
+  // composer. Its pictures and files are that server's copies, which go with
   // the held message, so the line says to attach them again.
   const takeBackHostQueued = async (message: MeshQueuedMessage) => {
-    if (!transport.cancelQueued || takingBackRef.current.has(message.id)) return
-    takingBackRef.current.add(message.id)
-    try {
-      const result = await transport.cancelQueued({ key: chatKey, queuedId: message.id })
-      if (!result.ok) {
-        setActionError(result.message)
-        return
-      }
-      setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
-      if (message.skills?.length || message.mentions?.length)
-        setDraftMetadata((current) => ({
-          ...current,
-          skillIds: [...new Set([...(message.skills ?? []), ...current.skillIds])],
-          mentions: [...(message.mentions ?? []), ...current.mentions],
-        }))
-      const left = heldMessageCarries({ images: message.images, files: message.files })
-      if (left)
-        setActionError(
-          appCopy.panels.agentChatView.couldNotRestoreAttachments(
-            left,
-            hostQueue?.machineName ?? appCopy.panels.agentChatView.theOtherMachine,
-          ),
-        )
-      composerRef.current?.focus()
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRemoveQueuedMessage)
-    } finally {
-      takingBackRef.current.delete(message.id)
-    }
+    if (!(await removeHostQueued(message))) return
+    setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
+    if (message.skills?.length || message.mentions?.length)
+      setDraftMetadata((current) => ({
+        ...current,
+        skillIds: [...new Set([...(message.skills ?? []), ...current.skillIds])],
+        mentions: [...(message.mentions ?? []), ...current.mentions],
+      }))
+    const left = heldMessageCarries({ images: message.images, files: message.files })
+    if (left)
+      setActionError(
+        appCopy.panels.agentChatView.couldNotRestoreAttachments(
+          left,
+          hostQueue?.machineName ?? appCopy.panels.agentChatView.theOtherMachine,
+        ),
+      )
+    composerRef.current?.focus()
   }
+  const moveHostQueued = (id: string, beforeId?: string) => {
+    const message = hostQueue?.messages.find((entry) => entry.id === id)
+    if (!message || !transport.moveQueued) return
+    const { moveQueued } = transport
+    void askHost(
+      message,
+      (held) => moveQueued({ ...held, ...(beforeId === undefined ? {} : { beforeId }) }),
+      appCopy.panels.agentChatView.couldNotMoveQueuedMessage,
+    )
+  }
+
+  // A draft handed to the server to go now, in place of the turn: named there
+  // only once the server lists it, so it is sent on as soon as it does.
+  const sendOnceHeldRef = useRef<{ text: string; before: Set<string> } | null>(null)
+  useEffect(() => {
+    const awaited = sendOnceHeldRef.current
+    if (!awaited) return
+    const message = hostQueue?.messages.find((entry) => !awaited.before.has(entry.id) && entry.text === awaited.text)
+    if (!message) return
+    sendOnceHeldRef.current = null
+    sendHostQueuedNow(message)
+  })
 
   // ⌘↵ / Ctrl+↵ (and a Primary-click on send): the other of what Enter does
   // while the agent works. Idle, the message is sent and the window moves on
   // to the next chat, as the chat step (`workspace.switch.next`) does, to
   // fire off one task and go to the next. With Steer chosen, the draft queues.
-  // Otherwise the draft joins the queue and the queue goes at once: steered
-  // into the turn, or, where the provider cannot take it, sent once the turn
-  // is stopped. With nothing typed, the queue goes now.
+  // Otherwise the draft goes at once, ahead of the queue: steered into the
+  // turn, or, where the provider cannot take it, sent once the turn is
+  // stopped. With nothing typed, the first queued message goes so.
   const commitComposerNow = () => {
     if (dictationRef.current && !dictationRef.current.requestSend('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
@@ -3068,22 +3130,22 @@ function ConversationChatBodyAt({
       sendFirstQueuedNow()
       return
     }
-    // Held by the machine running the chat, then let go by stopping its turn.
-    // A steer goes into that turn instead, through the queue below.
-    if (handsQueueToHost && dispatch !== 'steer') {
-      const { turn, dropped } = queueComposerDraft(null, text, attachments, draftMetadata)
-      clearDraft()
-      setAttachments([])
-      setActionError(queuedDropNotice(dropped))
-      void handToHost(turn).then((held) => {
-        if (held) stopForHostQueue()
-      })
-      return
-    }
-    const { turn, dropped } = queueComposerDraft(queuedTurn, text, attachments, draftMetadata)
+    const { turn, dropped } = queueComposerDraft(text, attachments, draftMetadata)
     clearDraft()
     setAttachments([])
     setActionError(queuedDropNotice(dropped))
+    // Held by the server that runs the chat, which then stops the turn for it.
+    // A steer goes into that turn instead.
+    if (handsQueueToHost && dispatch !== 'steer') {
+      sendOnceHeldRef.current = {
+        text: turn.text,
+        before: new Set(hostQueue?.messages.map((message) => message.id)),
+      }
+      void handToHost(turn).then((held) => {
+        if (!held) sendOnceHeldRef.current = null
+      })
+      return
+    }
     sendQueuedNow(turn)
   }
   // Dictation into this composer (agentChat/dictation/): on the chat's own
@@ -3577,7 +3639,7 @@ function ConversationChatBodyAt({
     // are not read; a number one of them used can come round again, which the
     // marks and the agent's block tell apart by the passage (chat-quotes.ts).
     pendingTexts: () => [
-      ...(queuedTurn?.text ? [queuedTurn.text] : []),
+      ...queuedTurns.map((turn) => turn.text),
       ...handingOff.map((turn) => turn.text),
       ...(hostQueue?.messages.map((message) => message.text) ?? []),
       ...(binding.hostSchedule?.messages.map((message) => message.text) ?? []),
@@ -5971,88 +6033,83 @@ function ConversationChatBodyAt({
                 )}
 
                 {/*
-                 * Queued message: the user typed ahead and committed while the turn
-                 * was busy. It auto-sends the moment the session unlocks; Send now
-                 * hands it to the running turn (or stops the turn, where the
-                 * provider cannot take it mid-turn), and Edit takes it back into
-                 * the composer. Kept truthful so a queued turn is never a silent,
-                 * invisible pending action.
+                 * The messages that wait, in the order they go: what the chat's
+                 * server holds, what is on its way there, then what waits in
+                 * this view. Each goes as a turn of its own; Send now hands one
+                 * to the running turn (or stops the turn, where the provider
+                 * cannot take it), and a click takes it back into the composer.
                  */}
-                {queuedTurn ? (
-                  <QueuedTurnRow
-                    // The files it carries are named after the words, as the line
-                    // has no room for their cards.
-                    text={[queuedTurn.text, ...queuedTurn.metadata.files.map(attachedFileName)]
-                      .filter(Boolean)
-                      .join(' ')}
-                    attachments={queuedTurn.attachments}
-                    sendNow={operate ? queuedSendNow : { ...queuedSendNow, disabled: true }}
+                {hostQueue?.messages.length ? (
+                  <QueuedMessageRows
                     shortcutLabel={sendNowShortcutLabel}
-                    onSendNow={() => sendQueuedNow(queuedTurn)}
-                    onEdit={() => editQueuedTurn(queuedTurn)}
-                  />
-                ) : null}
-
-                {/*
-                 * A chat on another machine that holds its own queue: what is on
-                 * its way there, then what that machine says it holds. It sends
-                 * them when the turn ends, whether or not this machine is awake
-                 * then. Stop and send stops the turn, which is what lets them go;
-                 * Edit takes one back from there into this composer.
-                 */}
-                {hostQueue && handingOff.length > 0 ? (
-                  <QueuedTurnRow
-                    text={handingOff
-                      .map((turn) => turn.text)
-                      .filter(Boolean)
-                      .join('\n')}
-                    attachments={handingOff.flatMap((turn) => turn.attachments)}
-                    carries={heldMessageCarries({
-                      files: handingOff.flatMap((turn) => turn.metadata.files),
-                      skills: handingOff.flatMap((turn) => turn.metadata.skillIds),
-                      mentions: handingOff.flatMap((turn) => turn.metadata.mentions),
+                    {...(operate && transport.moveQueued ? { onMove: moveHostQueued } : {})}
+                    rows={hostQueue.messages.map((message) => {
+                      const failed = message.failure !== undefined
+                      const sendNow = failed || !transport.sendQueuedNow ? null : hostSendNow(message)
+                      return {
+                        id: message.id,
+                        text: message.text,
+                        attachments: [],
+                        carries: heldMessageCarries(message),
+                        sendNow: sendNow && !operate ? { ...sendNow, disabled: true } : sendNow,
+                        onSendNow: () => sendHostQueuedNow(message),
+                        ...(message.images?.length || message.files?.length
+                          ? { editHint: appCopy.panels.agentChatView.takeItBackIntoThe }
+                          : {}),
+                        ...(operate && transport.cancelQueued
+                          ? {
+                              onEdit: () => void takeBackHostQueued(message),
+                              onRemove: () => void removeHostQueued(message),
+                            }
+                          : {}),
+                        ...(message.failure !== undefined
+                          ? {
+                              failed,
+                              status: appCopy.panels.agentChatView.couldntSend(message.failure),
+                              statusHint: appCopy.panels.agentChatView.couldnTSendIt(hostQueue.machineName),
+                            }
+                          : {}),
+                      }
                     })}
-                    sendNow={null}
-                    shortcutLabel={sendNowShortcutLabel}
-                    onSendNow={() => undefined}
-                    status={appCopy.panels.agentChatView.queuing}
-                    statusHint={appCopy.panels.agentChatView.onItsWayToSends(hostQueue.machineName)}
                   />
                 ) : null}
-                {hostQueue?.messages.map((message) => (
-                  <QueuedTurnRow
-                    key={message.id}
-                    text={message.text}
-                    attachments={[]}
-                    carries={heldMessageCarries(message)}
-                    {...(message.images?.length || message.files?.length
-                      ? {
-                          editHint: appCopy.panels.agentChatView.takeItBackIntoThe,
-                        }
-                      : {})}
-                    sendNow={
-                      message.failure !== undefined
-                        ? null
-                        : operate
-                          ? queuedSendNow
-                          : { ...queuedSendNow, disabled: true }
-                    }
+                {handingOff.length > 0 ? (
+                  <QueuedMessageRows
                     shortcutLabel={sendNowShortcutLabel}
-                    onSendNow={() => sendHostQueuedNow(message)}
-                    {...(operate && transport.cancelQueued ? { onEdit: () => void takeBackHostQueued(message) } : {})}
-                    failed={message.failure !== undefined}
-                    status={
-                      message.failure !== undefined
-                        ? appCopy.panels.agentChatView.couldntSend(message.failure)
-                        : appCopy.panels.agentChatView.queued
-                    }
-                    statusHint={
-                      message.failure !== undefined
-                        ? appCopy.panels.agentChatView.couldnTSendIt(hostQueue.machineName)
-                        : appCopy.panels.agentChatView.sendsItAfterThisTurn(hostQueue.machineName)
-                    }
+                    rows={handingOff.map((turn) => ({
+                      id: turn.id,
+                      text: turn.text,
+                      attachments: turn.attachments,
+                      carries: heldMessageCarries({
+                        files: turn.metadata.files,
+                        skills: turn.metadata.skillIds,
+                        mentions: turn.metadata.mentions,
+                      }),
+                      sendNow: null,
+                      status: appCopy.panels.agentChatView.queuing,
+                      ...(hostQueue
+                        ? { statusHint: appCopy.panels.agentChatView.onItsWayToSends(hostQueue.machineName) }
+                        : {}),
+                    }))}
                   />
-                ))}
+                ) : null}
+                {queuedTurns.length > 0 ? (
+                  <QueuedMessageRows
+                    shortcutLabel={sendNowShortcutLabel}
+                    onMove={(id, beforeId) => setQueuedTurns((current) => moveQueuedTurn(current, id, beforeId))}
+                    rows={queuedTurns.map((turn) => ({
+                      id: turn.id,
+                      // The files it carries are named after the words, as the line
+                      // has no room for their cards.
+                      text: [turn.text, ...turn.metadata.files.map(attachedFileName)].filter(Boolean).join(' '),
+                      attachments: turn.attachments,
+                      sendNow: operate ? heldSendNow : { ...heldSendNow, disabled: true },
+                      onSendNow: () => sendQueuedNow(turn),
+                      onEdit: () => editQueuedTurn(turn),
+                      onRemove: () => removeQueuedTurn(turn),
+                    }))}
+                  />
+                ) : null}
 
                 {/* A turn a usage limit stopped: when the limit resets, and
                 the resume the chat's server can send it then. */}

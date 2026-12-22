@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (one message of a chat's queue)
+
+- `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and
+  `conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`), under
+  `conversation:operate` and `conversation-queued-sends`, send a held message
+  ahead of the others and change the order that they go in.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

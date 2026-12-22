@@ -36,6 +36,8 @@ async function fixture(options: { steer?: boolean; held?: boolean } = {}) {
       return { ok: true }
     },
     cancel: () => ({ ok: false, message: 'Nothing is held.' }),
+    sendNow: () => ({ ok: true }),
+    move: () => ({ ok: true }),
     list: () => [],
     onChanged: () => () => undefined,
   }

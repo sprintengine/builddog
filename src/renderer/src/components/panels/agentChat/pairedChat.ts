@@ -268,6 +268,8 @@ export function createPairedChatTransport(input: {
     fork: (fork) => parts.fork(fork),
     revert: (turn) => parts.revert(turn),
     cancelQueued: (held) => parts.cancelQueued(held),
+    sendQueuedNow: (held) => parts.sendQueuedNow(held),
+    moveQueued: (held) => parts.moveQueued(held),
     scheduleSend: (scheduled) => parts.scheduleSend(scheduled),
     sendScheduledNow: (scheduled) => parts.sendScheduledNow(scheduled),
     cancelScheduled: (scheduled) => parts.cancelScheduled(scheduled),

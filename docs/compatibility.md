@@ -1094,6 +1094,14 @@ its transcript and the pictures its messages attached) and answered in pages of
 about 4 MB, the events and then the pictures, `nextOffset` null on the last. The
 first page reads the chat and holds it for that client and export id for five
 minutes from its last page; a later page of one no longer held is `not_found`.
+`conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and
+`conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`)
+(2026-12-22, `conversation:operate`) act on one message that a chat's queue holds,
+under `conversation-queued-sends`; no capability was added, since every peer runs
+the same build. A message in the `conversation.queued` frame has `command: true`
+when it opens with a slash command. The file that keeps the queue
+(`scheduled-messages`) did not change shape: the order of its entries is the order
+that they go in, and entries that an older version joined go as they were joined.
 What a follower of one chat reads and does beside its stream, by the chat's key,
 as the tailnet lane served it (2026-11-12, `followed.ts`): the per-chat push
 topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and

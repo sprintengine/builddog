@@ -72,6 +72,7 @@ import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { leadingCommandFor } from '../../main/conversation-commands/leading-command'
 import type { FileSearchResult } from '../../shared/ipc/filesystem'
 import { openConfinedExistingFile } from '../../main/conversation-file-access'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
@@ -420,6 +421,8 @@ function relay(
 /** What a command carries beside itself (`ConversationGatewayHost.command`). */
 export type ConversationCommandOptions = {
   carried?: ConversationHeldSend
+  /** The send is a held message's own: a steer the turn cannot take is answered `busy`, never held a second time. */
+  heldAlready?: true
   limit?: ConversationPermissionPreset
 }
 
@@ -434,6 +437,7 @@ export function drivesChat(command: ConversationCommand): boolean {
     // A message scheduled, or sent early, is a send all the same.
     case 'scheduleSend':
     case 'sendScheduledNow':
+    case 'sendQueuedNow':
       return true
     case 'resolveApproval':
       return command.decision !== 'deny'
@@ -852,7 +856,14 @@ export type ConversationHeldMessages = {
   heldBefore?(source: string): boolean
   /** Take a held message back; refused once it is on its way into the chat. */
   cancel(chat: ChatOf, id: string): { ok: true } | { ok: false; message: string }
-  /** What the chat has held now, oldest first, leaving out one already on its way. */
+  /**
+   * Send a held message ahead of the others: into the running turn (`steer`),
+   * else as the chat's next turn. Refused once it is on its way.
+   */
+  sendNow(chat: ChatOf, id: string, steer: boolean): HeldAnswer
+  /** Put a held message before another, or last with none named. Refused once either is on its way. */
+  move(chat: ChatOf, id: string, beforeId?: string): HeldAnswer
+  /** What the chat has held now, in the order it goes, leaving out one already on its way. */
   list(chat: ChatOf): ConversationQueuedMessage[]
   /** Something held changed, for some chat. */
   onChanged(listener: () => void): () => void
@@ -1217,7 +1228,7 @@ export function createConversationGatewayHost(
     string,
     { commandId: string; deviceId: string; promise: Promise<ConversationGatewayCommandResult> }
   >()
-  const sessionFor = (key: ConversationKey) => {
+  const sessionFor = (key: ChatOf) => {
     const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
     return listed.ok
       ? listed.sessions.find(
@@ -1228,6 +1239,39 @@ export function createConversationGatewayHost(
             session.status !== 'failed',
         )
       : undefined
+  }
+  // Whether the chat's agent runs a message as a slash command, judged as the
+  // runtime judges the message when it is sent.
+  const opensWithCommand = (chat: ChatOf, text: string): boolean => {
+    const session = sessionFor(chat)
+    return (
+      leadingCommandFor(text, {
+        cli: session ? cliForConversationProvider(session.providerId) : null,
+        cwd: resolveWorkspaceRoot(chat.workspaceId),
+      }) !== null
+    )
+  }
+  // Send now, for a message held here: into the turn that is running where the
+  // chat's provider takes one, else as the next turn, with the running one
+  // stopped for it. A command is never sent into a turn, so it stops it too.
+  const sendQueuedNow = async (
+    key: ConversationKey,
+    commandId: string,
+    queuedId: string,
+  ): Promise<ConversationGatewayCommandResult> => {
+    const held = registry.heldMessages
+    if (!held) return { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued }
+    const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
+    const live = sessionFor(key)
+    if (live?.status === 'awaiting_approval')
+      return { ok: false, message: copy.server.core.conversationHost.answerTheAgentFirst }
+    const working = live?.status === 'active'
+    const text = held.list(chat).find((message) => message.id === queuedId)?.text ?? ''
+    const steer = working && live.capabilities?.steer === true && !opensWithCommand(chat, text)
+    const sent = held.sendNow(chat, queuedId, steer)
+    if (!sent.ok || !working || steer) return sent
+    // The turn's end is what lets the message go, at the head of the others.
+    return relay(await api.interrupt({ sessionId: live.sessionId, commandId }))
   }
   // How loose the chat runs, for a caller's limit: its newest session's
   // preset, else the one its record resumes it on, as its listed thread says
@@ -1983,7 +2027,16 @@ export function createConversationGatewayHost(
       for (const id of [...uploads.keys()]) discardUpload(id)
     },
     ...(registry.heldMessages
-      ? { watchQueued: (key, listener) => watchHeld(registry.heldMessages!, key, listener) }
+      ? {
+          watchQueued: (key, listener) => {
+            const held = registry.heldMessages!
+            const list = (chat: ChatOf): ConversationQueuedMessage[] =>
+              held
+                .list(chat)
+                .map((message) => (opensWithCommand(chat, message.text) ? { ...message, command: true } : message))
+            return watchHeld({ list, onChanged: (changed) => held.onChanged(changed) }, key, listener)
+          },
+        }
       : {}),
     // As the chat view's /btw asks one: of the chat's session, started first
     // when there is none, as a send would start it, and kept out of the chat.
@@ -2100,6 +2153,13 @@ export function createConversationGatewayHost(
             ? held.cancel(chat, command.queuedId)
             : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
         )
+      if (command.kind === 'moveQueued')
+        return Promise.resolve(
+          held
+            ? held.move(chat, command.queuedId, command.beforeId)
+            : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
+        )
+      if (command.kind === 'sendQueuedNow') return sendQueuedNow(key, commandId, command.queuedId)
       // As this machine's own Edit from here and Revert: the runtime refuses
       // either in words while a turn runs, and neither needs a live session,
       // so neither resumes a chat at rest: after a rewind, the next message,
@@ -2176,7 +2236,7 @@ export function createConversationGatewayHost(
         // Not one in a mode of its own: held, it would go in the default one.
         // Refused busy, which a phone sends again as it does any send made
         // mid-turn.
-        if (command.kind !== 'send' || !held || command.mode)
+        if (command.kind !== 'send' || !held || command.mode || options?.heldAlready)
           return { ok: false, code: 'busy', retryAfterMs: SEND_BUSY_RETRY_MS, message: reason }
         const stale = staleHold()
         if (stale) return stale

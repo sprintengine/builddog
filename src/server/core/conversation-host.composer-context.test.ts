@@ -206,6 +206,8 @@ test('a steer with mentions that the turn cannot take is held with its mentions,
           return { ok: true }
         },
         cancel: () => ({ ok: true }),
+        sendNow: () => ({ ok: true }),
+        move: () => ({ ok: true }),
         list: () => [],
         onChanged: () => () => undefined,
       },

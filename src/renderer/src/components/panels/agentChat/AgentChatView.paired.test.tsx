@@ -174,6 +174,8 @@ function farMethods(
     })),
     'conversation.send': typed('conversation.send', () => ({})),
     'conversation.cancelQueued': typed('conversation.cancelQueued', () => ({})),
+    'conversation.sendQueuedNow': typed('conversation.sendQueuedNow', () => ({})),
+    'conversation.moveQueued': typed('conversation.moveQueued', () => ({})),
     'conversation.resolveApproval': typed('conversation.resolveApproval', () => ({})),
     'conversation.answerQuestion': typed('conversation.answerQuestion', () => ({})),
     'conversation.interrupt': typed('conversation.interrupt', () => ({})),
@@ -871,7 +873,7 @@ test('a send goes to the machine that holds the conversation, with no session st
     // lets it through, as it would on the desktop itself.
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
-    expect(chat.host.textContent).toContain('Queued')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
     expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
@@ -930,7 +932,6 @@ test('a message queued for a machine that holds its own queue is handed to it at
       }),
     )
     const row = chat.host.querySelector('[aria-label="Queued message"]')
-    expect(row?.textContent).toContain('Queued')
     expect(row?.textContent).toContain('Try it with --runInBand')
     // The turn ending here sends nothing from here: that machine sends it.
     await chat.act(async () => {
@@ -938,8 +939,8 @@ test('a message queued for a machine that holds its own queue is handed to it at
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
-    // Edit takes it back from there into this composer.
-    await chat.act(async () => chat.button('Edit')!.click())
+    // A click on it takes it back from there into this composer.
+    await chat.act(async () => chat.button('Try it with --runInBand')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('Try it with --runInBand')
     await chat.act(async () => chat.emit({ type: 'queued', messages: [] }))
@@ -976,17 +977,12 @@ async function holdingMessage(options: { steerSends: boolean }) {
   return chat
 }
 
-test('Send now on a message the machine holds takes it back and steers it in, and the turn is not stopped', async () => {
+test('Send now on a message the machine holds is asked of that machine, and the turn is not stopped from here', async () => {
   const chat = await holdingMessage({ steerSends: true })
   try {
     await chat.act(async () => chat.button('Send now')!.click())
-    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
-    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({
-      key: ref,
-      message: 'Keep the print styles square',
-      steer: true,
-      localTurnId: expect.any(String),
-    })
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
     expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
@@ -1033,22 +1029,17 @@ test('Primary+Enter with nothing typed steers in the message the machine holds',
         }),
       ),
     )
-    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
-    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({
-      key: ref,
-      message: 'Keep the print styles square',
-      steer: true,
-      localTurnId: expect.any(String),
-    })
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
     expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
   }
 })
 
-test('a held message that could not be taken back is left to that machine, and the turn is not stopped', async () => {
+test('a held message that could not be sent now is left to that machine, and the turn is not stopped', async () => {
   const chat = await holdingMessage({ steerSends: true })
-  chat.far['conversation.cancelQueued'].mockImplementationOnce(() =>
+  chat.far['conversation.sendQueuedNow'].mockImplementationOnce(() =>
     refused('conflict', 'That message is already being sent.'),
   )
   try {
@@ -1061,12 +1052,87 @@ test('a held message that could not be taken back is left to that machine, and t
   }
 })
 
-test('a machine that takes no steer offers Stop and send for the message it holds, which stops the turn', async () => {
+test('several held messages are a row each, and one is moved, removed or, as a command, never steered', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    const at = 1_700_000_000_000
+    await chat.act(async () =>
+      chat.emit({
+        type: 'queued',
+        messages: [
+          { id: 'sm-1', text: 'First', createdAt: at },
+          { id: 'sm-2', text: '/compact', createdAt: at + 1, command: true },
+          { id: 'sm-3', text: 'Last', createdAt: at + 2 },
+        ],
+      }),
+    )
+    const rows = () => [...chat.host.querySelectorAll<HTMLElement>('[aria-label="Queued message"]')]
+    const buttons = (row: HTMLElement) => [...row.querySelectorAll('button')].map((button) => button.textContent)
+    expect(rows().map((row) => buttons(row).slice(0, 2))).toEqual([
+      ['First', 'Send now'],
+      ['/compact', 'Stop and send'],
+      ['Last', 'Send now'],
+    ])
+    const up = new chat.document.defaultView!.KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true })
+    await chat.act(async () => void chat.button('Last')!.dispatchEvent(up))
+    expect(chat.far['conversation.moveQueued']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      queuedId: 'sm-3',
+      beforeId: 'sm-2',
+    })
+    await chat.act(async () => rows()[0]!.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!.click())
+    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.draft(), 'let go of, not taken back').toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('two messages queued in a row are handed over one at a time, and one behind a refused one waits behind it here', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    let refuse = () => undefined as void
+    chat.far['conversation.send'].mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new StudioError('unavailable', 'This chat’s queue is full.'))
+        }) as never,
+    )
+    for (const text of ['First', 'Second']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(chat.far['conversation.send'], 'the second waits for the first').toHaveBeenCalledTimes(1)
+    await chat.act(async () => refuse())
+    const rows = [...chat.host.querySelectorAll('[aria-label="Queued message"]')].map((row) => row.textContent)
+    expect(rows.map((text) => text?.replace(/Send now|Stop and send/u, ''))).toEqual(['First', 'Second'])
+    expect(chat.far['conversation.send'], 'nor does it go ahead of it').toHaveBeenCalledTimes(1)
+  } finally {
+    await chat.act(async () => {
+      for (const button of chat.host.querySelectorAll<HTMLButtonElement>('button[aria-label="Remove"]')) button.click()
+    })
+    await chat.unmount()
+  }
+})
+
+test('a message written while the machine still holds others goes behind them, though no turn runs', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    await chat.act(async () => chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) }))
+    await chat.act(async () => chat.type('And then this'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({ key: ref, message: 'And then this', queue: true })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that takes no steer offers Stop and send for the message it holds, and stops the turn itself', async () => {
   const chat = await holdingMessage({ steerSends: false })
   try {
     expect(chat.button('Send now')).toBeUndefined()
     await chat.act(async () => chat.button('Stop and send')!.click())
-    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
@@ -2112,8 +2178,8 @@ test('a message with a picture queued for a machine that holds it whole goes ove
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
-    // Edit brings back the words and the skill, and says the picture did not come.
-    await chat.act(async () => chat.button('Edit')!.click())
+    // A click on it brings back the words and the skill, and says the picture did not come.
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('And this one')
     expect(chat.host.textContent).toContain("Couldn't restore 1 picture from mac-mini. Attach them again to send.")
@@ -2137,7 +2203,7 @@ test('a message with a picture waits here for a machine that holds words only', 
   }
 })
 
-test('Send now on a held message carrying a picture stops the turn there, rather than take it back without it', async () => {
+test('Send now on a held message carrying a picture leaves it whole on the machine that sends it', async () => {
   const chat = await mountRemote({
     access: 'operate',
     queuedSends: true,
@@ -2157,7 +2223,7 @@ test('Send now on a held message carrying a picture stops the turn there, rather
     )
     await chat.act(async () => chat.button('Send now')!.click())
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
-    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
   } finally {
     await chat.unmount()
   }

@@ -59,9 +59,15 @@ import { copy } from '../../shared/copy'
 // send it only if it were still awake when the turn ended (owner report
 // 2026-10-08: "if I send that message and then I close my laptop, it's not
 // gonna go through"). It is due from the moment it is held, so it takes the
-// same wait on the turn a scheduled message that came due mid-turn takes,
-// and several queued in one turn go as one message, as the composer's own
-// queue sends them.
+// same wait on the turn a scheduled message that came due mid-turn takes.
+//
+// Each held message goes as a turn of its own, in the order of the list: a
+// chat's next one is looked at only once the one before it has gone. They were
+// joined into one message once, which lost a slash command: a CLI runs one
+// only when the message opens with it, and reads everything after it as its
+// arguments. The order is the person's: they may move one (`moveHeld`), or
+// send one ahead of the rest (`sendHeldNow`). One that the chat refused waits
+// on the person and holds back none of the others.
 //
 // A paired machine may schedule a message into a chat here too
 // (`scheduleFrom`): the person picked a time in that machine's composer, and
@@ -78,8 +84,7 @@ import { copy } from '../../shared/copy'
 // is spent within the hour; a file stays where its upload put it, as a file
 // sent at once does. Both are kept by their paths in the file, and let go
 // (`release`) once the message has gone: sent, its pictures' copies go and its
-// files stay the message's; deleted, both go. Several held in one turn join as
-// one message only while what they carry together still fits one message.
+// files stay the message's; deleted, both go.
 //
 // A held message keeps the commands it came in on (`sources`) in the file, and
 // once it has gone (sent, deleted, or its chat with it) they are remembered a
@@ -140,7 +145,11 @@ type Pending = ScheduledMessage & {
   retryAt?: number
   /** How many times it was sent again after a refusal; each send needs a command id of its own. */
   attempt?: number
-  /** A held message: the commands it came in on, several when queued ones were joined. Kept in the file. */
+  /**
+   * A held message: the commands it came in on, kept in the file. Several in
+   * one that an older version joined from what was queued in one turn; it goes
+   * as it was joined, since its lines no longer say where each one began.
+   */
   sources?: string[]
 }
 
@@ -167,12 +176,15 @@ export type ScheduledMessagesDeps = {
   /**
    * Send a turn through the chat's normal send path, resuming its session
    * when none is live, with what a held message carries beside its words.
+   * `steer` sends it into the turn that is running; one that the turn cannot
+   * take is answered `busy`, and the message keeps its place here.
    */
   send: (
     chat: ScheduledMessageChat,
     text: string,
     commandId: string,
     carried?: ScheduledMessageCarried,
+    options?: { steer: true },
   ) => Promise<ScheduledMessageSendResult>
   /**
    * A held message that carried pictures or files has gone: `sent` into its
@@ -200,11 +212,10 @@ export type ScheduledMessages = {
   loaded(): Promise<void>
   /**
    * Hold a message for the end of the chat's turn (at once, when none is
-   * running): one a paired machine queued. It joins the chat's held message
-   * that has not gone yet, a line of its own, as the composer's queue joins
-   * them. `source` names the command it came in on; the same one again is
-   * the same message, held once. `carried` is what it brings beside its words,
-   * its pictures already copied to this disk.
+   * running), behind the ones the chat already waits on. `source` names the
+   * command it came in on; the same one again is the same message, held once.
+   * `carried` is what it brings beside its words, its pictures already copied
+   * to this disk.
    */
   hold(
     chat: ScheduledMessageChat,
@@ -212,6 +223,17 @@ export type ScheduledMessages = {
     source: string,
     carried?: ScheduledMessageCarried,
   ): ScheduledMessageHoldResult
+  /**
+   * Send a held message ahead of the others its chat waits on: into the turn
+   * that is running (`steer`), or as the chat's next turn, which starts at once
+   * when none is running. False when it is not waiting here.
+   */
+  sendHeldNow(id: string, steer: boolean): boolean
+  /**
+   * Put a held message before another one of its chat's, or last with none
+   * named. False when either is not waiting here.
+   */
+  moveHeld(id: string, beforeId?: string): boolean
   /** The held message the command `source` went into, still held or gone; null for a command never held. */
   heldFrom(source: string): string | null
   /** What a message still here carries beside its words, by where it is on this disk; null for none. */
@@ -354,9 +376,16 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   // ── When one comes due ───────────────────────────────────────────────────
 
-  /** When a message is next looked at; null for one that waits on the person (failed) or is on its way. */
+  /** Whether a held message waits for one ahead of it in its chat: still to go, or on its way. */
+  const isBehind = (entry: Pending): boolean =>
+    entry.queued === true &&
+    messages
+      .slice(0, messages.indexOf(entry))
+      .some((ahead) => ahead.queued && ahead.failure === undefined && sameChat(ahead, entry))
+
+  /** When a message is next looked at; null for one that waits on the person (failed) or another, or is on its way. */
   const dueAt = (entry: Pending): number | null =>
-    entry.failure !== undefined || entry.sending ? null : Math.max(entry.sendAt, entry.retryAt ?? 0)
+    entry.failure !== undefined || entry.sending || isBehind(entry) ? null : Math.max(entry.sendAt, entry.retryAt ?? 0)
 
   function arm(): void {
     if (timer !== null) clearTimer(timer)
@@ -423,10 +452,14 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     // Only a send holds the next one back: a look that found the chat busy
     // sent nothing.
     quietUntil = Math.max(quietUntil, at + STAGGER_MS)
+    dispatch(entry)
+  }
+
+  function dispatch(entry: Pending, steer = false): void {
     entry.sending = true
     entry.retryAt = undefined
     changed()
-    void send(entry)
+    void send(entry, steer)
   }
 
   function wait(entry: Pending, at: number, retryMs: number): void {
@@ -437,7 +470,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     changed()
   }
 
-  async function send(entry: Pending): Promise<void> {
+  async function send(entry: Pending, steer: boolean): Promise<void> {
     let result: ScheduledMessageSendResult
     try {
       result = await deps.send(
@@ -446,7 +479,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
         // A retry is a new command: the first one's receipt answers its own id
         // with its refusal.
         `scheduled-message:${entry.id}${entry.attempt ? `:${entry.attempt}` : ''}`,
-        ...(entry.carried ? [entry.carried] : []),
+        entry.carried,
+        ...(steer ? [{ steer: true } as const] : []),
       )
     } catch (error) {
       result = { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -494,6 +528,13 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   // ── What a window asks ───────────────────────────────────────────────────
 
+  /** The person asked for it again: looked at afresh, a refused one under a command id of its own. */
+  function readyAgain(entry: Pending): void {
+    if (entry.failure !== undefined) entry.attempt = (entry.attempt ?? 0) + 1
+    entry.failure = undefined
+    entry.retryAt = undefined
+  }
+
   function update(input: ScheduledMessageUpdate): ScheduledMessagesState {
     if (input.kind === 'schedule') {
       messages = [
@@ -520,10 +561,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     }
     // One already on its way cannot be moved or sent again.
     if (entry.sending) return state()
-    if (entry.failure !== undefined) entry.attempt = (entry.attempt ?? 0) + 1
-    entry.failure = undefined
+    readyAgain(entry)
     entry.waitingSince = undefined
-    entry.retryAt = undefined
     if (input.kind === 'reschedule') {
       // A time the person picked: no longer waiting on the limit.
       entry.untilLimitReset = undefined
@@ -563,54 +602,71 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     if (known !== null) return { ok: true, id: known, repeat: true }
     if (!deps.chatExists(chat))
       return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.theChatIsNotOn }
+    if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
+      return {
+        ok: false,
+        reason: copy.main.scheduledMessages.scheduledMessages.aQueuedMessageHoldsAt(MAX_SCHEDULED_MESSAGE_LENGTH),
+      }
+    if (messages.filter((entry) => entry.queued && sameChat(entry, chat)).length >= MAX_HELD_PER_CHAT)
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.thisChatAlreadyHoldsAs }
     const at = now()
-    // Only one that has not gone yet takes more: one on its way has been read,
-    // and one refused waits on the person. And only while the two together
-    // are still one message a chat takes.
-    const joined = messages.find(
-      (entry) =>
-        entry.queued &&
-        sameChat(entry, chat) &&
-        !entry.sending &&
-        entry.failure === undefined &&
-        entry.text.length + 1 + text.length <= MAX_SCHEDULED_MESSAGE_LENGTH &&
-        joinCarried(entry.carried, carried) !== null,
-    )
-    let id: string
-    if (joined) {
-      joined.text = [joined.text, text].filter(Boolean).join('\n')
-      if (carried) joined.carried = joinCarried(joined.carried, carried) ?? joined.carried
-      joined.sources = [...(joined.sources ?? []), source]
-      id = joined.id
-    } else {
-      if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
-        return {
-          ok: false,
-          reason: copy.main.scheduledMessages.scheduledMessages.aQueuedMessageHoldsAt(MAX_SCHEDULED_MESSAGE_LENGTH),
-        }
-      if (messages.filter((entry) => entry.queued && sameChat(entry, chat)).length >= MAX_HELD_PER_CHAT)
-        return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.thisChatAlreadyHoldsAs }
-      id = newId()
-      messages = [
-        ...messages,
-        {
-          id,
-          workspaceId: chat.workspaceId,
-          agentId: chat.agentId,
-          text,
-          sendAt: at,
-          createdAt: at,
-          // Due now and, as far as the machine that queued it knew, behind a
-          // running turn: the tray says it waits on the turn from the start.
-          waitingSince: at,
-          queued: true,
-          sources: [source],
-          ...(carried ? { carried } : {}),
-        },
-      ]
-    }
+    const id = newId()
+    messages = [
+      ...messages,
+      {
+        id,
+        workspaceId: chat.workspaceId,
+        agentId: chat.agentId,
+        text,
+        sendAt: at,
+        createdAt: at,
+        // Due now and, as far as the machine that queued it knew, behind a
+        // running turn: the tray says it waits on the turn from the start.
+        waitingSince: at,
+        queued: true,
+        sources: [source],
+        ...(carried ? { carried } : {}),
+      },
+    ]
     changed()
     return { ok: true, id }
+  }
+
+  /** A held message that has not left yet; undefined for any other. */
+  const waitingHeld = (id: string): Pending | undefined =>
+    messages.find((entry) => entry.id === id && entry.queued && !entry.sending)
+
+  /** Put a held message before `before` in the list, or at its end. */
+  function place(entry: Pending, before: Pending | undefined): void {
+    const others = messages.filter((candidate) => candidate !== entry)
+    const at = before ? others.indexOf(before) : others.length
+    messages = [...others.slice(0, at), entry, ...others.slice(at)]
+  }
+
+  function sendHeldNow(id: string, steer: boolean): boolean {
+    const entry = waitingHeld(id)
+    if (!entry) return false
+    const first = messages.find(
+      (candidate) => candidate !== entry && candidate.queued && !candidate.sending && sameChat(candidate, entry),
+    )
+    if (first && messages.indexOf(first) < messages.indexOf(entry)) place(entry, first)
+    readyAgain(entry)
+    // Asked for, so the start's grace and the stagger do not hold it back.
+    if (running && steer) dispatch(entry, true)
+    else if (running && !isBehind(entry)) fire(entry, now())
+    else changed()
+    return true
+  }
+
+  function moveHeld(id: string, beforeId?: string): boolean {
+    const entry = waitingHeld(id)
+    const before = beforeId === undefined ? undefined : waitingHeld(beforeId)
+    if (!entry || (beforeId !== undefined && (!before || !sameChat(before, entry)))) return false
+    if (before === entry) return true
+    place(entry, before)
+    entry.retryAt = undefined
+    changed()
+    return true
   }
 
   function scheduleFrom(
@@ -706,6 +762,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     start,
     loaded: () => loadedOnce,
     hold,
+    sendHeldNow,
+    moveHeld,
     heldFrom,
     carriedOf: (id) => messages.find((entry) => entry.id === id)?.carried ?? null,
     scheduleFrom,
@@ -812,34 +870,13 @@ function carriesOf(carried: ScheduledMessageCarried | undefined): ScheduledMessa
   return Object.keys(carries).length ? carries : null
 }
 
-/**
- * What two held messages carry as one, or null when that is more than one
- * message takes: pictures and files together as a send's attachments are
- * bounded, skills and mentions as a send's are.
- */
-function joinCarried(
-  held: ScheduledMessageCarried | undefined,
-  more: ScheduledMessageCarried | undefined,
-): ScheduledMessageCarried | null {
-  if (!more) return held ?? {}
-  const images = [...(held?.images ?? []), ...(more.images ?? [])]
-  const files = [...(held?.files ?? []), ...(more.files ?? [])]
-  const skills = [...new Set([...(held?.skills ?? []), ...(more.skills ?? [])])]
-  const seen = new Set<string>()
-  const mentions = [...(held?.mentions ?? []), ...(more.mentions ?? [])].filter((mention) => {
-    const named = JSON.stringify([mention.path, mention.kind, mention.line, mention.endLine])
-    if (seen.has(named)) return false
-    seen.add(named)
-    return true
-  })
-  if (images.length + files.length > MAX_ATTACHMENTS_PER_TURN) return null
-  if (skills.length > CONVERSATION_MAX_SEND_SKILLS || mentions.length > CONVERSATION_MAX_SEND_MENTIONS) return null
-  return {
-    ...(images.length ? { images } : {}),
-    ...(files.length ? { files } : {}),
-    ...(skills.length ? { skills } : {}),
-    ...(mentions.length ? { mentions } : {}),
-  }
+/** Whether what a held message carries is no more than one message takes. */
+function fitsOneMessage(carried: ScheduledMessageCarried): boolean {
+  return (
+    (carried.images?.length ?? 0) + (carried.files?.length ?? 0) <= MAX_ATTACHMENTS_PER_TURN &&
+    (carried.skills?.length ?? 0) <= CONVERSATION_MAX_SEND_SKILLS &&
+    (carried.mentions?.length ?? 0) <= CONVERSATION_MAX_SEND_MENTIONS
+  )
 }
 
 function carriedPath(value: unknown): value is string {
@@ -873,8 +910,13 @@ function readCarried(raw: unknown): ScheduledMessageCarried | undefined {
     (skill: unknown): skill is string => typeof skill === 'string' && isId(skill),
   )
   const mentions = raw.mentions === undefined ? [] : (parseConversationWireMentions(raw.mentions) ?? [])
-  const carried = joinCarried(undefined, { images, files, skills, mentions })
-  return carried && carriesOf(carried) ? carried : undefined
+  const carried: ScheduledMessageCarried = {
+    ...(images.length ? { images } : {}),
+    ...(files.length ? { files } : {}),
+    ...(skills.length ? { skills } : {}),
+    ...(mentions.length ? { mentions } : {}),
+  }
+  return fitsOneMessage(carried) && carriesOf(carried) ? carried : undefined
 }
 
 /** A refusal in a few words, one line, as the tray shows it. */

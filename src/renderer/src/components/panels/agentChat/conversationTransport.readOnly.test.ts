@@ -32,6 +32,8 @@ const WRITES = [
   'setModel',
   'setReasoningEffort',
   'cancelQueued',
+  'sendQueuedNow',
+  'moveQueued',
   'unwatchPullRequest',
   'scheduleSend',
   'sendScheduledNow',

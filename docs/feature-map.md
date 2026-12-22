@@ -54,6 +54,13 @@ Its draft, and how each conversation was left, are kept on this device by the ch
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
+**Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
+server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
+(`sendQueuedNow`, `moveQueued`) and `studio-scheduled-messages.ts`; the desktop's rows are
+`src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
+hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts`, and its side question is
+`mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
+`src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
 **Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
 first picture with its words; a paste of pictures with words attaches the pictures and types the words):
 `src/renderer/src/utils/clipboardImage.ts` and `copyToClipboardWithToast.ts`, written by main's

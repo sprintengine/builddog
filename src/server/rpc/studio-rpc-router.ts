@@ -1373,6 +1373,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return done.ok ? { ok: true, result: { modelId: p.modelId, ...done.answer } } : done
     },
     'conversation.cancelQueued': (p, asking) => plainCommand(asking, p, { kind: 'cancelQueued', ...members(p) }),
+    'conversation.sendQueuedNow': (p, asking) => plainCommand(asking, p, { kind: 'sendQueuedNow', ...members(p) }),
+    'conversation.moveQueued': (p, asking) => plainCommand(asking, p, { kind: 'moveQueued', ...members(p) }),
     'conversation.stopSubagent': (p, asking) => plainCommand(asking, p, { kind: 'stopSubagent', ...members(p) }),
     'conversation.messageSubagent': (p, asking) => plainCommand(asking, p, { kind: 'messageSubagent', ...members(p) }),
     'conversation.setReasoningEffort': (p, asking) =>
