@@ -4,7 +4,7 @@ A row of pills above a chat's composer that says what the chat has going on:
 its live sub-agents, the agent's task list, its pull request, what it left
 running, and the messages scheduled into it. A last pill says where its
 knowledge base is. Each pill is drawn only while it has something to say, and
-opens one card above the row. The right-hand panel keeps the full detail; a
+opens one card above the row. The agent's card keeps the full detail; a
 pill is the glance.
 
 What the chat can use, its MCP servers and its skills, is not a pill. Each is

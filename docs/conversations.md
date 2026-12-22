@@ -1461,9 +1461,8 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   pairing that may only follow sees the notice without its buttons; a machine
   without the capability draws neither, as before.
 - **Its sub-agents are the other machine's** (2026-11-07). Where the machine
-  advertises `conversation-subagents`, the right-hand panel's Subagents section
-  lists a chat's sub-agents as that machine's own panel does, each with its
-  harness's logo and how it stands, live (the `conversation.subagents` topic).
+  advertises `conversation-subagents`, the agent's card lists a
+  chat's sub-agents as that machine's own card does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).
   The row in the transcript opens the same one. Opened, a sub-agent is followed
   as a chat of its own, on the window's same connection, in the main pane, so its steps,
   its report and what it asks are read from it and answered there, and a message

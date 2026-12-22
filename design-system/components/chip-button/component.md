@@ -106,7 +106,7 @@ sliver. From 2026-10-01 to 2026-10-04 the conversation composer folded its
 secondary chips behind a chevron; it no longer needs to. Its row is now the New
 chat composer's — the "+", the attached tags, the engine chip and send — short
 enough to wrap only in a pane narrower than any it is drawn in, and its
-facts moved to the right-hand panel beside the chat
+facts moved to the agent's card over the chat
 (`src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`). The rules
 the fold kept still hold for whatever answers a narrow row next:
 

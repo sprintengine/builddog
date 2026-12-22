@@ -1,7 +1,7 @@
-// The facts of a chat's page that are controls of their own, as the desktop's
-// right-hand panel lists them under its activity (`ChatPanelFactRows.tsx`):
+// The facts of a chat's page that are controls of their own, as the agent's
+// card on the desktop lists them (`ChatPanelFactRows.tsx`):
 // branch, pull request, local servers, permissions, context and usage. Moved
-// off the strip under the desktop's composer into its panel, they are rows of
+// off the strip under the desktop's composer into that card, they are rows of
 // the phone's chat page here, in the phone's own words and shapes. No
 // react-native import, so `node --test` can pin it.
 
