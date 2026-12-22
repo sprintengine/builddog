@@ -30,8 +30,8 @@ const toggle = () => host.querySelector<HTMLElement>('[role="switch"]')!
 
 test('the row says it is a default and what Auto compact does', () => {
   expect(host.textContent).toContain('Auto compact chats by default')
-  expect(host.textContent).toContain('just before its prompt cache expires')
-  expect(host.textContent).toContain('A chat’s own menu can switch it for that chat.')
+  expect(host.textContent).toContain('so your next message costs less')
+  expect(host.textContent).toContain('You can change this for each chat in its menu.')
   expect(toggle().getAttribute('aria-checked')).toBe('false')
 })
 

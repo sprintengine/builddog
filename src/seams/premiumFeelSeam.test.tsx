@@ -606,7 +606,7 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /Not installed — brew install git/)
         // …and a non-answer never borrows it. Collapsing these two would send an
         // operator to install something that is already there.
-        assert.match(rendered.text, /Availability unknown — the check did not complete/)
+        assert.match(rendered.text, /Couldn’t check if this is available/)
         assert.doesNotMatch(
           rendered.text,
           /Not installed — brew install gh/,
@@ -631,7 +631,7 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /probe exploded/, 'with the real reason behind it')
         // Every row with no answer reads unknown — never "not installed", and
         // never a silently empty list.
-        assert.equal((rendered.text.match(/Availability unknown — the check did not complete/g) ?? []).length, 4)
+        assert.equal((rendered.text.match(/Couldn’t check if this is available/g) ?? []).length, 4)
       } finally {
         await rendered.unmount()
       }

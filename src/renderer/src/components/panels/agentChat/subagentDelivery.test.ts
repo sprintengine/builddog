@@ -27,7 +27,7 @@ test('a running agent and a finished one take a message: both were proven with t
 test.each([
   ['a stopped agent, which the CLI refuses', lane({ outputStatus: 'stopped' }, { state: 'stopped' }), 'stopped'],
   ['a failed agent, which nothing proved', lane({ outputStatus: 'error' }, { state: 'failed' }), 'failed'],
-  ['one whose end was never recorded', lane({}, { state: 'unknown' }), 'never recorded'],
+  ['one whose end was never recorded', lane({}, { state: 'unknown' }), 'doesn’t know how this ended'],
   ['one the harness says cannot go on', lane({}, { canContinue: false }), 'cannot be continued'],
   ['one with no address', lane({}, { taskId: undefined }), 'no way to reach'],
   ['a declined one', lane({ outputStatus: 'declined' }), 'declined'],

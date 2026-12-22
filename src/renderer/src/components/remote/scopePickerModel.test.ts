@@ -60,8 +60,8 @@ test('scopePickerModel', async () => {
     assert.equal(row('conversation:operate').title, 'Operate conversations')
     // The owner's own device: it leads with what is given, and says the pairing controls are not.
     assert.equal(row('machine:operate').title, 'Operate this machine')
-    assert.match(row('machine:operate').description, /^Run commands and change files on this machine/u)
-    assert.match(row('machine:operate').description, /pairing controls are not offered/u)
+    assert.match(row('machine:operate').description, /^Run commands and change files, just as you can on this machine/u)
+    assert.match(row('machine:operate').description, /can’t manage pairing/u)
     assert.equal(SCOPE_ROWS.length, 5)
   })
 

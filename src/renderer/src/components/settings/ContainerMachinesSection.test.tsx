@@ -123,7 +123,7 @@ test('Delete container first lists what exists only in it, and deletes only when
   await act(async () => button('Delete container')!.click())
   await flush()
   const items = [...document.querySelectorAll('[data-unpushed-work="true"] li')].map((each) => each.textContent)
-  expect(document.body.textContent).toContain("What stays is on this machine's logins volume")
+  expect(document.body.textContent).toContain('All containers on this machine share them.')
   expect(items).toEqual([
     'agent/fix in ~/work/app: 2 commits on no remote',
     '~/work/.builddog-worktrees/app/one: 3 files changed and not committed',
