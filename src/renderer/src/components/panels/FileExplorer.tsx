@@ -2115,7 +2115,6 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     return (
       <Input
         ref={renameInputRef}
-        variant="well"
         size="none"
         value={renameDraft.value}
         onChange={(event) =>

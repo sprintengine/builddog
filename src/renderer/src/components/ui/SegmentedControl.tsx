@@ -71,9 +71,9 @@ type SegmentedControlProps<V extends string = string> = {
 //
 // The TRACK carries the ramp height; segments fill it. A track and a thumb
 // (owner ruling 2026-10-04): the strip is a plain `bg.well` with no hairline and
-// no inset shadow, and the chosen segment is a thumb on it — the `bg.selected`
-// fill every selection takes, over `.control-thumb`, a small drop with no lip
-// and no sheen, so it reads as a piece set on the track rather than a tint of
+// no inset shadow, and the chosen segment is a thumb on it: `--bg-thumb`, which
+// is white in a light theme and the selection fill in a dark one, over
+// `.control-thumb`, a small drop with no lip and no sheen, so it reads as a piece set on the track rather than a tint of
 // it. The 2026-10-01 version sank the track as a groove and stood a bevelled
 // thumb out of it; before that, a strip of hairline separators over one flat
 // fill read as a row of cells rather than as a switch.
@@ -180,10 +180,10 @@ export function SegmentedControl<V extends string = string>({
               if (!checked) onChange(item.value)
             }}
             className={`
-              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-xs ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_CLASS}
+              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-[calc(var(--radius-sm)-2px)] ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_CLASS}
               ${
                 checked
-                  ? 'control-thumb bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
+                  ? 'control-thumb bg-[color:var(--bg-thumb)] text-[color:var(--text-strong)]'
                   : 'bg-transparent text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent'
               }
               disabled:cursor-not-allowed disabled:opacity-45

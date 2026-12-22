@@ -271,7 +271,7 @@ export function SplitButton({
     // stood on a raised ground and sank as one piece under either half.
     quiet
       ? 'h-[var(--hit-target-min)] rounded-xs'
-      : 'h-control-sm rounded-sm border border-[color:var(--border-strong)] bg-transparent',
+      : 'control-lift h-control-sm rounded-sm border border-[color:var(--border-default)] bg-[color:var(--composer-surface)]',
   ].join(' ')
 
   const primaryButton = (

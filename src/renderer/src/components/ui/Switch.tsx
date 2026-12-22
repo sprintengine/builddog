@@ -17,7 +17,7 @@ type SwitchProps = {
 
 // The 12px thumb, shared by `Switch` and `SwitchGlyph` so the ruled geometry is
 // spelled once.
-const SWITCH_THUMB_CLASS = 'switch-thumb inline-block h-3 w-3 rounded-full'
+const SWITCH_THUMB_CLASS = 'switch-thumb control-thumb inline-block h-3 w-3 rounded-full'
 
 export function Switch({
   checked,

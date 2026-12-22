@@ -940,12 +940,12 @@ export function CliModelPickerButton({
         surfaceClassName="overflow-hidden"
         renderTrigger={({ ref, triggerProps, togglePopover }) => (
           <Tooltip content={copy.ui.cliModelPicker.agentRuntime(runtimeLabel)} wrapperClassName="inline-flex min-w-0">
-            {/* The kit's trigger at the 26px step (design-system/components/
+            {/* The kit's trigger at the 32px step (design-system/components/
                 cli-model-picker): the field chrome, a ground that does not
                 change on hover, and the open fill while the surface is up. */}
             <TriggerButton
               ref={ref}
-              size="xs"
+              size="sm"
               open={open}
               aria-label={`${ariaLabel}: ${runtimeLabel}`}
               disabled={disabled}

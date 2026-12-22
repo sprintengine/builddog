@@ -95,7 +95,7 @@ export function BrowserDeviceToolbar({ viewport, onChange, onClose }: BrowserDev
   }
 
   return (
-    <div className="flex h-control-md shrink-0 items-center gap-1.5 border-b border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-1.5">
+    <div className="flex h-[36px] shrink-0 items-center gap-1.5 border-b border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-1.5">
       <Select
         ariaLabel={copy.workspace.pane.browser.browserDeviceToolbar.device}
         items={items}

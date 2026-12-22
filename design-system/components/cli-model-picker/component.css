@@ -3,13 +3,13 @@
  * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
  * (src/renderer/src/components/ui/CliModelPicker.tsx).
  *
- * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * Two pieces: a trigger, which is a trigger button at the 32px step with the
  * runtime's mark before the model's name, and the surface it opens inside a
  * popover: a rail of runtime marks down the left, and beside it a search row,
  * the list of models and one trailing row for the effort control. */
 
 /* ── Trigger ───────────────────────────────────────────────────────────────
- * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * The chrome is .ds-trigger (components/trigger-button). These
  * are only the parts inside it. */
 .ds-cli-model-trigger {
   max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */

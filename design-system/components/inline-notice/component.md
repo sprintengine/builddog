@@ -28,9 +28,8 @@ which is why the notice survives grayscale.
 
 A 2px colored stripe down one edge is decoration wearing a hairline's
 clothes: it **doubles the card's own border**, it **breaks the 1px hairline
-rule**, and it leaves the tone **carried by color alone**. It is on the
-reject-on-sight list in `foundations/principles.md`, and this component is
-where the temptation arises — so it is stated here too.
+rule**, and it leaves the tone **carried by color alone**. This component is
+where the temptation arises, so it is stated here.
 
 The glyphs are the app's lifecycle vocabulary, not a new icon set: `failed`
 (ring + ×) for danger, `needs_input` (ring + !) for warn. A notice and a row

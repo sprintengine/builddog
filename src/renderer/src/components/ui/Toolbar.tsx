@@ -1,10 +1,8 @@
 // Toolbar — a band of icon controls that acts on the region directly beneath
 // it, and belongs to that region rather than to the pane around it.
 //
-// Spec: design-system/components/toolbar/component.md, which carries the
-// amendment to the five-controls ceiling that lets the Git panel's band hold
-// nine (principles.md → "Quantified restraint", 2026-09-09). Read it before
-// adding a tenth item.
+// Spec: design-system/components/toolbar/component.md, which says why the
+// Git panel's band holds nine items. Read it before adding a tenth.
 //
 // It composes rather than restyles: every item is the button family's icon
 // species — a 26px square, borderless, a 16px glyph, the shared focus ring, an

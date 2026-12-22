@@ -209,7 +209,6 @@ export function CliModelList({
           spellCheck={false}
           onChange={(event) => setFilter(event.target.value)}
           size="sm"
-          variant="well"
           fullWidth={false}
           className="min-w-0 flex-1"
         />
@@ -248,7 +247,6 @@ export function CliModelList({
                 }
               }}
               size="md"
-              variant="well"
               fullWidth={false}
               className="min-w-0 flex-1 font-mono"
             />

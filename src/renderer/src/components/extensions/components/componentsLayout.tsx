@@ -164,7 +164,7 @@ export function CardView({ node, path }: Props): JSX.Element {
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className="flex min-w-0 flex-col gap-2 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)] p-3"
+      className="flex min-w-0 flex-col gap-2 control-lift rounded-md border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] p-3"
     >
       {title || description ? (
         <div className="flex flex-col gap-0.5">

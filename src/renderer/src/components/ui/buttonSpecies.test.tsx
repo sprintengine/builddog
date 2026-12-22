@@ -386,7 +386,7 @@ test('buttonSpecies', async () => {
       for (const density of ['row', 'nav'] as const) {
         const classes = classesOf(<RowButton density={density}>Row</RowButton>)
         assert.match(classes, /focus-visible:focus-ring(?!-inset)/)
-        assert.match(classes, /rounded-md/)
+        assert.match(classes, /rounded-sm/)
       }
     })
 
@@ -520,9 +520,9 @@ test('buttonSpecies', async () => {
 
     run('the trigger is a field, not a pressable control', () => {
       const classes = classesOf(<TriggerButton>Pick a role</TriggerButton>)
-      assert.ok(!/control-raised|control-thumb|shadow/.test(classes), 'a field does not stand off the page')
+      assert.match(classes, /(?:^|\s)control-lift(?:\s|$)/, 'a field is raised, as an input is')
       assert.match(classes, /justify-between/, 'value on one side, chevron on the other')
-      assert.match(classes, /bg-\[color:var\(--bg-surface-raised\)\]/, 'the Select trigger’s ground')
+      assert.match(classes, /bg-\[color:var\(--composer-surface\)\]/, 'the Select trigger’s ground')
       assert.match(classes, /h-control-sm/, 'and its height, so it matches the input beside it')
     })
 
@@ -557,7 +557,7 @@ test('buttonSpecies', async () => {
     run('a tile changes its GROUND on hover and nothing else', () => {
       for (const variant of ['plain', 'bordered'] as const) {
         const classes = classesOf(<CardButton variant={variant}>Tile</CardButton>)
-        assert.match(classes, /hover:bg-\[color:var\(--bg-hover\)\]/)
+        assert.match(classes, /hover:bg-\[color:var\(--(?:bg|composer-surface)-hover\)\]/)
         assert.ok(!/hover:shadow|shadow-/.test(classes), 'no elevation: a grid must not reflow')
         assert.ok(!/interactive/.test(classes), 'and no press scale, for the same reason')
         assert.ok(!/h-control-|justify-center/.test(classes), 'the composition sets the box')
@@ -643,7 +643,7 @@ test('buttonSpecies', async () => {
     })
 
     run('the overlay chip is the floating form and takes the overlay radius', () => {
-      assert.match(classesOf(<ChipButton variant="overlay">100%</ChipButton>), /rounded-md/)
+      assert.match(classesOf(<ChipButton variant="overlay">100%</ChipButton>), /rounded-sm/)
       assert.match(classesOf(<ChipButton>100%</ChipButton>), /rounded-xs/)
     })
 
@@ -728,7 +728,7 @@ test('buttonSpecies', async () => {
     })
 
     run('every input variant declares one ground, one edge and one ink', () => {
-      for (const variant of ['default', 'well', 'quiet', 'seamless', 'composer', 'inline'] as const) {
+      for (const variant of ['default', 'quiet', 'seamless', 'composer', 'inline'] as const) {
         assert.deepEqual(
           duplicateUtilities(classesOf(<Input variant={variant} />)),
           [],
@@ -759,11 +759,11 @@ test('buttonSpecies', async () => {
       control.unmount()
     })
 
-    // ── Control tiers (owner ruling 2026-10-04) ─────────────────────────────
+    // ── Control depth (owner ruling 2026-12-22) ─────────────────────────────
     //
-    // Tier 1, the primary action, carries the one faint highlight. Tier 2, a
-    // standalone secondary, is flat on a hairline. Tier 3, a control inside a
-    // surface, is ghost. Every tier presses by the shared `.interactive` scale,
+    // Tier 1, the primary action, is filled and softly shaded. Tier 2, a
+    // standalone secondary, a field or a tile, is raised: a lighter fill, a
+    // hairline and a small drop. Tier 3, a control inside a surface, is ghost. Every tier presses by the shared `.interactive` scale,
     // except the grid tile, which presses by its ground.
 
     const depthOf = (classes: string): string[] =>
@@ -776,7 +776,6 @@ test('buttonSpecies', async () => {
         assert.match(classes, /(?:^|\s)interactive(?:\s|$)/, 'and the shared press scale, not a bevel swap')
       }
       for (const node of [
-        <OutlineButton key="o">Cancel</OutlineButton>,
         <GhostButton key="g">Stash</GhostButton>,
         <IconButton key="i" aria-label="Refresh">
           R
@@ -784,24 +783,29 @@ test('buttonSpecies', async () => {
         <ChipButton key="c" variant="raised">
           Group
         </ChipButton>,
-        <TriggerButton key="t">Role</TriggerButton>,
         <TriggerButton key="tg" variant="ghost">
           main
         </TriggerButton>,
+      ]) {
+        assert.deepEqual(depthOf(classesOf(node)), [], 'a control inside a surface is flat')
+      }
+      for (const node of [
+        <OutlineButton key="o">Cancel</OutlineButton>,
+        <TriggerButton key="t">Role</TriggerButton>,
         <CardButton key="k" variant="raised">
           Terminal
         </CardButton>,
       ]) {
-        assert.deepEqual(depthOf(classesOf(node)), [], 'below tier 1 a control carries no depth at all')
+        assert.deepEqual(depthOf(classesOf(node)), ['control-lift'], 'a secondary takes the small drop, and only that')
       }
     })
 
-    run('tier 2: the outline is flat on the strong hairline, and steps its ground under the press', () => {
+    run('tier 2: the outline is raised on a hairline, and steps its ground under the press', () => {
       const classes = classesOf(<OutlineButton>Cancel</OutlineButton>)
-      assert.match(classes, /(?:^|\s)border-\[color:var\(--border-strong\)\]/, 'the strong hairline, at rest')
-      assert.match(classes, /(?:^|\s)bg-transparent(?:\s|$)/, 'over a transparent ground')
+      assert.match(classes, /(?:^|\s)border-\[color:var\(--border-default\)\]/, 'the hairline, at rest')
+      assert.match(classes, /(?:^|\s)bg-\[color:var\(--composer-surface\)\]/, 'over the raised fill')
       assert.ok(!/hover:border-/.test(classes), 'the hairline holds; only the ground and the ink move')
-      assert.match(classes, /hover:bg-\[color:var\(--bg-hover\)\]/)
+      assert.match(classes, /hover:bg-\[color:var\(--composer-surface-hover\)\]/)
       assert.match(classes, /enabled:active:bg-\[color:var\(--bg-active\)\]/)
       assert.match(classes, /(?:^|\s)interactive(?:\s|$)/, 'and the shared press scale')
       assert.deepEqual(duplicateUtilities(classes), [])
@@ -828,7 +832,7 @@ test('buttonSpecies', async () => {
     run('tier 2: the launcher tile keeps its hairline and ground, and presses by its ground', () => {
       const classes = classesOf(<CardButton variant="raised">Terminal</CardButton>)
       assert.match(classes, /(?:^|\s)border-\[color:var\(--border-default\)\]/)
-      assert.match(classes, /(?:^|\s)bg-\[color:var\(--bg-surface-raised\)\]/)
+      assert.match(classes, /(?:^|\s)bg-\[color:var\(--composer-surface\)\]/)
       assert.match(classes, /enabled:active:bg-\[color:var\(--bg-active\)\]/)
       assert.ok(!/(?:^|\s)interactive(?:\s|$)/.test(classes), 'no scale: a grid tile that shrank would leave its row')
       assert.deepEqual(duplicateUtilities(classes), [])
@@ -895,7 +899,7 @@ test('buttonSpecies', async () => {
         /prefers-reduced-motion: reduce[\s\S]*\.interactive:active:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{\s*transform: none;/,
         'and stands still under reduced motion',
       )
-      assert.equal(block('.control-raised').trim(), '.control-raised {\n  box-shadow: var(--shadow-control-raised);')
+      assert.equal(block('.control-raised').trim(), '.control-raised {\n  box-shadow: var(--shadow-control-primary);')
       assert.match(block('.control-thumb'), /box-shadow: var\(--shadow-control-thumb\);/)
       for (const retired of ['control-edge', 'control-track', 'control-pressed', 'control-sheen', 'raised-sheen']) {
         assert.ok(!css.includes(retired), `the retired ${retired} is gone from the app stylesheet`)

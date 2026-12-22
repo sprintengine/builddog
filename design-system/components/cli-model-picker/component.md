@@ -25,7 +25,7 @@ surface's foot, not on a second control beside the trigger.
 
 | Part | Class | Required |
 |---|---|---|
-| Trigger | `.ds-trigger.ds-trigger--xs.ds-cli-model-trigger` | yes — a [trigger button](../trigger-button/component.md) at the 26px step |
+| Trigger | `.ds-trigger.ds-cli-model-trigger` | yes — a [trigger button](../trigger-button/component.md) at the 32px step |
 | Trigger mark | `.ds-cli-model-trigger-mark` | yes — the runtime's mark, `icon.size.sm`, `text.muted` |
 | Trigger value | `.ds-trigger-value` | yes — the model's name, else the runtime's; truncates |
 | Trigger chevron | `.ds-trigger-chevron` | yes — `text.disabled`, `aria-hidden` |
@@ -47,8 +47,8 @@ surface's foot, not on a second control beside the trigger.
 
 ### Trigger
 
-A trigger button at the `xs` step (26px), so it sits level with the other 26px
-controls in a row. Its face is the runtime's mark, then the model's name, then
+A trigger button at the 32px step, so it sits level with the fields and buttons
+around it in a form. Its face is the runtime's mark, then the model's name, then
 the chevron. The name is the model's, not the runtime's: the mark already says
 which runtime it is, and repeating "Claude Code ·" would spend the row's width
 on a fact the mark states. A runtime with no model choice shows its own name. A

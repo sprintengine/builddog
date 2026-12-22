@@ -145,7 +145,7 @@ function restingInk(variant: ChipVariant, tone: ChipTone): string {
 const SHAPE: Record<ChipVariant, string> = {
   ghost: 'rounded-xs px-1.5 py-0.5 gap-1 text-micro',
   outline: 'rounded-xs px-1.5 py-0.5 gap-1 text-micro',
-  overlay: 'rounded-md px-1.5 py-0.5 gap-1 text-micro',
+  overlay: 'rounded-sm px-1.5 py-0.5 gap-1 text-micro',
   raised: 'rounded-sm h-control-xs px-2 gap-1.5 text-meta',
   // The filter pill (owner ruling 2026-11-03): a line of sources or
   // categories over a gallery. A control-ramp height like `raised`, because

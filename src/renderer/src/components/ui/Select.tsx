@@ -271,7 +271,7 @@ export function Select<V extends string = string>({
             'rounded-sm border text-left',
             selectedTone
               ? 'border-transparent'
-              : 'border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)]',
+              : 'control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)]',
             'disabled:cursor-not-allowed disabled:opacity-45',
             FOCUS_RING_CLASS,
           ].join(' ')}

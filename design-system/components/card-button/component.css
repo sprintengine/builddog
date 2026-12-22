@@ -44,7 +44,8 @@
  * present AT REST, so it appears at no point and moves nothing. */
 .ds-card-button--bordered {
   border: 1px solid var(--sem-color-border-default);
-  background: var(--sem-color-bg-surface);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
 }
 
 .ds-card-button--bordered:hover:not(:disabled):not([aria-pressed='true']) {
@@ -60,6 +61,7 @@
 .ds-card-button--raised {
   border: 1px solid var(--sem-color-border-default);
   background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
 }
 
 .ds-card-button--raised:hover:not(:disabled):not([aria-pressed='true']) {

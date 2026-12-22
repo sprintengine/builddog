@@ -46,14 +46,14 @@ export type CardVariant = 'plain' | 'bordered' | 'raised'
 const RESTING: Record<CardVariant, string> = {
   plain: 'bg-transparent hover:bg-[color:var(--bg-hover)] ' + 'disabled:hover:bg-transparent',
   bordered:
-    'border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] ' +
-    'hover:border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)] ' +
-    'disabled:hover:border-[color:var(--border-default)] disabled:hover:bg-[color:var(--bg-surface)]',
+    'control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] ' +
+    'hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] ' +
+    'disabled:hover:border-[color:var(--border-default)] disabled:hover:bg-[color:var(--composer-surface)]',
   raised:
-    'border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] ' +
+    'control-lift border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] ' +
     'hover:border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)] ' +
     'enabled:active:border-[color:var(--border-strong)] enabled:active:bg-[color:var(--bg-active)] ' +
-    'disabled:hover:border-[color:var(--border-default)] disabled:hover:bg-[color:var(--bg-surface-raised)]',
+    'disabled:hover:border-[color:var(--border-default)] disabled:hover:bg-[color:var(--composer-surface)]',
 }
 
 // Selection on a tile is the same neutral canon a row takes — the fill, the ink
