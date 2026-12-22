@@ -21,7 +21,10 @@ import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 //   cursor-agent login          a link (NO_OPEN_BROWSER keeps it from opening a
 //                               browser here); finishes on its own
 //   claude auth login           a link, then "Paste code here if prompted >":
-//                               the code the browser shows is pasted back
+//                               the code the browser shows is pasted back. It
+//                               opens a browser here too, whose page finishes
+//                               the login with no code, so that is kept from
+//                               opening only when the person is elsewhere
 //   grok login --device-auth    a link and a one-time code; finishes on its own
 //   kimi login                  a link and a one-time code; finishes on its own
 //   muse login                  a link and a one-time code; finishes on its own
@@ -46,6 +49,8 @@ export type SignInFlow = {
   binary: string
   args: readonly string[]
   env?: Readonly<Record<string, string>>
+  /** Added when the person who signs in is at another machine, where a page opened on this one is seen by nobody. */
+  elsewhereEnv?: Readonly<Record<string, string>>
   kind: 'device-code' | 'browser' | 'paste'
   /** How the one-time code looks, where it is not GitHub's `ABCD-1234`. */
   code?: RegExp
@@ -87,7 +92,14 @@ export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
     },
   },
   cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },
-  'claude-code': { name: 'Claude Code', binary: 'claude', args: ['auth', 'login'], kind: 'paste' },
+  'claude-code': {
+    name: 'Claude Code',
+    binary: 'claude',
+    args: ['auth', 'login'],
+    // The command that it opens its page with: `true` does nothing, and the link is printed all the same.
+    elsewhereEnv: { BROWSER: 'true' },
+    kind: 'paste',
+  },
   grok: { name: 'Grok', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
   'kimi-code': { name: 'Kimi Code', binary: 'kimi', args: ['login'], kind: 'device-code' },
   muse: { name: 'Muse', binary: 'muse', args: ['login'], kind: 'device-code' },
@@ -238,9 +250,15 @@ export function createSignIns(deps: SignInDeps) {
   /**
    * Start `cli`'s login. It signs in where the agents that BuildDog starts
    * look for the sign-in: the runtime's folder in `setup`, which is a chat's
-   * own setup where a chat asked, and otherwise this machine's.
+   * own setup where a chat asked, and otherwise this machine's. `elsewhere`
+   * says that the person who asked is at another machine.
    */
-  async function start(cli: string, setup?: AgentSetupMode): Promise<SignInStarted> {
+  async function start(
+    cli: string,
+    setup?: AgentSetupMode,
+    _chat?: SignInChat,
+    elsewhere = false,
+  ): Promise<SignInStarted> {
     const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
     const binary = await deps.resolve(flow.binary, cli)
@@ -249,6 +267,8 @@ export function createSignIns(deps: SignInDeps) {
     const env = {
       ...base,
       ...flow.env,
+      // Windows has no `true` to run, so its page opens as before.
+      ...(elsewhere && platform !== 'win32' ? flow.elsewhereEnv : {}),
       ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
     }
     // On Windows a CLI is often the launcher that its package manager wrote
@@ -369,13 +389,11 @@ export function createSignIns(deps: SignInDeps) {
 }
 
 /**
- * The logins as the BuildDog protocol runs them. `chat` is the chat that asked,
- * where one did, for whoever hears that its CLI is signed in
+ * The logins as the BuildDog protocol runs them. `start` is told the chat that
+ * asked, where one did, for whoever hears that its CLI is signed in
  * (`signInsHeardByChats`).
  */
-export type SignIns = Omit<ReturnType<typeof createSignIns>, 'start'> & {
-  start(cli: string, setup?: AgentSetupMode, chat?: SignInChat): Promise<SignInStarted>
-}
+export type SignIns = ReturnType<typeof createSignIns>
 
 export type SignInChat = { workspaceId: string; agentId: string }
 
@@ -387,8 +405,8 @@ export type SignInChat = { workspaceId: string; agentId: string }
 export function signInsHeardByChats(signIns: SignIns, signedIn: (chat: SignInChat) => void): SignIns {
   return {
     ...signIns,
-    async start(cli, setup, chat) {
-      const started = await signIns.start(cli, setup, chat)
+    async start(cli, setup, chat, elsewhere) {
+      const started = await signIns.start(cli, setup, chat, elsewhere)
       if (started.ok && chat)
         void signIns.wait(started.id).then((done) => {
           if (done.ok) signedIn(chat)

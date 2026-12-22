@@ -141,6 +141,28 @@ test("a failed login is told in the CLI's own words, without its link and its pa
   )
 })
 
+test.skipIf(process.platform === 'win32')(
+  'Claude Code opens its page on this machine only for a person who may be sitting at it',
+  async () => {
+    // A stand-in that opens the page with `$BROWSER`, as Claude Code does, and says whether it was left to.
+    writeFileSync(
+      join(dir, 'claude-browser'),
+      `#!/bin/sh\necho "visit: https://claude.ai/oauth/authorize?browser=\${BROWSER:-own}"\nprintf 'Paste code here if prompted > '\nread code\n`,
+    )
+    chmodSync(join(dir, 'claude-browser'), 0o755)
+    const env = { ...process.env }
+    delete env.BROWSER
+    const signIns = createSignIns({ resolve: async () => join(dir, 'claude-browser'), env: () => env })
+    const page = async (elsewhere?: boolean) => {
+      const started = await signIns.start('claude-code', undefined, undefined, elsewhere)
+      if (started.ok) signIns.cancel(started.id)
+      return started.ok ? started.url.split('browser=')[1] : started.message
+    }
+    assert.equal(await page(), 'own')
+    assert.equal(await page(true), 'true')
+  },
+)
+
 test('an account that has device codes turned off is told where to turn them on, and any other refusal stays', async () => {
   // What Codex printed when its server answered 404, 403 and 500.
   const told = async (printed: string) => {
