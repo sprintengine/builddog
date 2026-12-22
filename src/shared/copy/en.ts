@@ -10400,7 +10400,7 @@ export const en = {
       tooLarge: 'This panel is too big to show on this phone.',
       ended: 'This panel is no longer available here.',
       away: 'Can’t reach the desktop. This panel comes back when the desktop does.',
-      unreadable: 'This phone can’t show what this panel sent.',
+      unreadable: 'This phone couldn’t read what the panel sent.',
       chatNotHere: 'Couldn’t open that chat on this phone.',
       fileNotHere: 'Files open on the desktop, not on this phone.',
       loading: 'Opening the panel',

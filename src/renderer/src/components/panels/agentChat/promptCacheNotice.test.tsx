@@ -99,7 +99,7 @@ test('a chat that compacts by itself is told so while its cache is about to go, 
   render(expiring, true, true)
   const row = host.querySelector<HTMLElement>('[data-tray-tone]')
   expect(row?.dataset.trayTone).toBe('neutral')
-  expect(host.textContent).toContain('Auto-compacts before prompt cache expires · expires in')
+  expect(host.textContent).toContain('Auto compact will run in under a minute at most')
   expect(host.textContent).not.toContain('tokens cached')
   expect(labelled('Compact')).toBeUndefined()
   expect(host.querySelector('.text-\\[color\\:var\\(--tone-info\\)\\]')).not.toBeNull()
