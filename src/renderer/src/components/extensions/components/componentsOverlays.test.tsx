@@ -370,6 +370,15 @@ test('a Drawer placed beside is a column of the page, and a drawer again where t
   expect(document.getElementById(pane.getAttribute('aria-labelledby')!)?.textContent).toBe('Task')
   // It covers nothing: no dialog, no scrim.
   expect(scope.querySelector('[role="dialog"]')).toBeNull()
+  // A control that takes Escape for itself, such as an open picker, keeps the pane open.
+  const picker = wide.host.appendChild(document.createElement('button'))
+  scope.appendChild(wide.host)
+  picker.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
+  key(picker, 'Escape')
+  expect(besideRoot.querySelector('aside')).not.toBeNull()
+  // Nor does the key close it from outside the panel.
+  key(document.body, 'Escape')
+  expect(besideRoot.querySelector('aside')).not.toBeNull()
   // Escape closes it from the content beside it.
   key(layer, 'Escape')
   expect(wide.sent.map(({ callback }) => callback)).toEqual(['close'])

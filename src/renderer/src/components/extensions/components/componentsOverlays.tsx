@@ -170,11 +170,14 @@ function BesidePane({ title, onClose, children }: { title: string; onClose: () =
     if (!scope) return undefined
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (!(event.target instanceof Node) || !scope.contains(event.target)) return
       event.preventDefault()
       close.current()
     }
-    scope.addEventListener('keydown', onKey)
-    return () => scope.removeEventListener('keydown', onKey)
+    // On the document, which hears the key after React's handlers do, so an
+    // open menu or picker in the panel has taken it by then.
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [])
   return (
     <aside
