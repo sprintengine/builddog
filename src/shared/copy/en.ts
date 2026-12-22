@@ -2612,6 +2612,14 @@ export const en = {
     providers: {
       // src/main/providers/claude-agent-provider.ts
       claudeAgentProvider: {
+        projectInstructionsTooLarge: (files: readonly string[]) =>
+          files.length === 1
+            ? `Claude started without this project’s ${files[0]}, because the file is too large to include. Claude can still open it if you ask.`
+            : `Claude started without some of this project’s instructions, because they are too large to include: ${files.join(', ')}. Claude can still open them if you ask.`,
+        scheduleTooFarOff:
+          'Claude scheduled something for more than two hours from now. BuildDog may close Claude Code before then to save memory, and it would not run. For something that far off, ask Claude for a scheduled agent.',
+        schedulesLapsed:
+          'BuildDog no longer keeps Claude Code open for what Claude scheduled here, because nobody has sent a message for a day. Send one to keep it open again.',
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
         bypassCannotRunAsRoot:
@@ -2709,6 +2717,10 @@ export const en = {
         codexConversationIsNotActive: 'Codex conversation is not active.',
         codexIsAlreadyRunningA: 'Codex is already working.',
         thisCodexConnectionDoesNot: 'This Codex can’t use plan mode.',
+        stopCodexBeforeYouEdit: 'Stop Codex before you edit an earlier message.',
+        codexDidNotSaveAPoint: 'Codex didn’t save a point to go back to before that message.',
+        theAgentStoppedWhenYouWentBack: 'The agent stopped when the chat went back to an earlier message.',
+        codexCannotTakeThisNow: 'Codex can’t take a message right now.',
         thisCodexApprovalIsNo: 'Codex is no longer waiting for this approval.',
         codexIsNotRunningFor: 'Codex is not running for this chat.',
         codexSwitchesItsMCPServers: 'To turn a Codex MCP server on or off, edit its config.toml.',
@@ -4153,6 +4165,10 @@ export const en = {
           `Sub-agent "${agentId}" is still working. Wait for it with subagent.status, or cancel it first.`,
         subAgentIsNotOne: (agentId: unknown) => `Sub-agent "${agentId}" is not one that has ended.`,
         theTaskDidNotReach: 'The task did not reach the sub-agent.',
+        notSignedInAndAsked: (cli: string) =>
+          `${cli} is not signed in, and the person has been shown a sign-in, so do not start this sub-agent again: its result reaches you as a notice if they sign in.`,
+        notSignedIn: (cli: string) =>
+          `${cli} is not signed in, so ask the person to sign in, then give this sub-agent its task again with subagent.resume.`,
         itsResultReachesYouAs2:
           'Its result reaches you as a notice when this round ends; end your turn or call subagent.status with wait.',
         reasonMustBeAtMost: (max: unknown) => `"reason" must be at most ${max} characters.`,
@@ -4820,7 +4836,7 @@ export const en = {
       anAgentThisChatStarted:
         'An agent that this chat started is still working. Wait for it to finish, or stop it, then hand off the chat.',
       aShellOrMonitorThis:
-        'A shell or monitor that this chat started is still running. Wait for it to finish, or stop it, then hand off the chat.',
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then hand off the chat.',
       aSideQuestionAboutThis: 'A side question about this chat is still open.',
     },
     // src/main/studio-mcp-sync.ts
@@ -5935,6 +5951,8 @@ export const en = {
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
+      // Beside a sub-agent's name, in its parent's chat.
+      isNotSignedIn: (cli: string) => `${cli} isn't signed in.`,
       theCallDidNotCome:
         'The call did not come from an agent of this app, so there is no session to tell; read agent.status instead.',
       thisBuildDogDoesNotTell:
@@ -6573,22 +6591,30 @@ export const en = {
           more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
         stopWatching: 'Stop watching',
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
         servers: 'Servers',
         serverMenu: (title: string) => `${title}: open, copy or stop`,
         backgroundWork: 'Shells and monitors',
-        stopBackgroundWork: 'Stop the shells and monitors',
+        stopBackgroundWork: 'Stop the shells, monitors and scheduled runs',
         wakesTheAgent: 'Wakes the agent',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         stopping: 'Stopping…',
         scheduled: 'Scheduled',
@@ -6848,6 +6874,8 @@ export const en = {
         round: (round: number) => `Round ${round}`,
         failedAfter: (took: unknown) => `Failed after ${took}`,
         failed: 'Failed',
+        // A sub-agent whose CLI is not signed in.
+        notSignedIn: 'Not signed in',
         stoppedAfter: (took: unknown) => `Stopped after ${took}`,
         stopped: 'Stopped',
         doneIn: (took: unknown) => `Done in ${took}`,
@@ -7698,6 +7726,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
       usageLimitResume: {
@@ -9336,17 +9365,25 @@ export const en = {
         pullRequestPill: (number: number, more: number) =>
           more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
         running: 'Running',
-        runningPill: (servers: number, tasks: number) =>
-          [
+        runningPill: (servers: number, tasks: number, scheduled: number) => {
+          const running = [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
             tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ].filter(Boolean)
+          return [
+            running.length > 0 ? `${running.join(' and ')} running` : null,
+            scheduled > 0 ? (scheduled === 1 ? '1 scheduled run' : `${scheduled} scheduled runs`) : null,
           ]
             .filter(Boolean)
-            .join(' and ') + ' running',
-        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
-          'command' | 'monitor' | 'task',
-          string
-        >,
+            .join(', ')
+        },
+        runsAt: (time: string) => `Runs at ${time}`,
+        taskKind: {
+          command: 'Command',
+          monitor: 'Monitor',
+          task: 'Background task',
+          scheduled: 'Scheduled',
+        } as Record<'command' | 'monitor' | 'task' | 'scheduled', string>,
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
@@ -9430,7 +9467,6 @@ export const en = {
       conversationChangesScreen: {
         changedFiles: 'Changed files',
         loadingChanges: 'Loading changes',
-        loadingChanges2: 'Loading changes…',
         tryAgain: 'Try again',
         fileCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
         binary: 'binary',
@@ -9447,7 +9483,6 @@ export const en = {
       conversationFileDiffScreen: {
         changedFiles: 'Changed files',
         loadingDiff: 'Loading diff',
-        loadingDiff2: 'Loading diff…',
         tryAgain: 'Try again',
         previousFile: 'Previous file',
         nextFile: 'Next file',
@@ -9564,6 +9599,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
         defaultModel2: 'Default model',
@@ -9682,6 +9718,7 @@ export const en = {
         requestedByASubagent: 'Requested by a subagent',
         approvePlan: 'Approve plan',
         deny: 'Deny',
+        dismiss: 'Dismiss',
         answer: (label: unknown) => `Answer: ${label}`,
         yourAnswer: 'Your answer',
         back: 'Back',
@@ -9717,9 +9754,6 @@ export const en = {
           `Marks its latest reply as new, here and on ${desktop ?? 'the desktop'}.`,
         settleSub: (desktop: string | null | undefined) =>
           `Takes it off the list and moves it to Settled on ${desktop ?? 'the desktop'}.`,
-        connecting: 'Connecting…',
-        updating: 'Updating…',
-        openingItsContainer: "Opening this chat's container. This can take a few minutes if it was stopped.",
         startingOn: (desktopName: unknown) => `Starting on ${desktopName}`,
         offline: 'Offline',
         unavailable: 'Unavailable',
@@ -10058,7 +10092,6 @@ export const en = {
         showAllLines: (count: number) => `Show all ${count} lines`,
         couldNotLoadTheFullOutput: (message: string) => `Couldn't load the full output: ${message}`,
         showingTheOutputAsIt: 'Showing the output as it arrives. The full output loads when the step finishes.',
-        loadingTheFullOutput: 'Loading the full output…',
         theFullOutputLoadsWhen: 'The full output loads when the desktop is connected.',
         theDesktopKeptTheStart: 'This output was too long to keep in full. The middle was cut.',
         newFile: 'New file',
@@ -10443,7 +10476,6 @@ export const en = {
       pullRequestFileScreen: {
         filesChanged: 'Files changed',
         loadingDiff: 'Loading diff',
-        loadingDiff2: 'Loading diff…',
         tryAgain: 'Try again',
         loading: 'Loading…',
         showMore: 'Show more',
@@ -10460,7 +10492,6 @@ export const en = {
         pullRequest: 'Pull request',
         back: 'Back',
         loadingPullRequest: 'Loading pull request',
-        loadingPullRequest2: 'Loading pull request…',
         tryAgain: 'Try again',
         openOnGitHub: 'Open on GitHub',
         checks: 'Checks',
@@ -16384,6 +16415,7 @@ export const en = {
         isNotInstalledOnThis: (binary: unknown) => `${binary} is not installed on this machine.`,
         couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
         didNotSignIn: (name: unknown, reason: string) => `Couldn't sign in to ${name}.${reason ? ` ${reason}` : ''}`,
+        codexDeviceCodeIsOff: "Turn on device code sign-in for Codex in ChatGPT's security settings, then try again.",
         printedNoSignInLink: (binary: unknown) => `${binary} didn't give a sign-in link.`,
         thatSignInHasAlready: 'That sign-in has already ended.',
       },

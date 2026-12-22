@@ -56,6 +56,11 @@ test("Codex's codexErrorInfo becomes a kind, the objects among them too", () => 
   assert.equal(codexTurnFailure({ codexErrorInfo: 'serverOverloaded' })?.kind, 'overloaded')
   assert.equal(codexTurnFailure({ codexErrorInfo: 'unauthorized' })?.kind, 'auth_expired')
   assert.equal(
+    codexTurnFailure({ codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 401 } } })?.kind,
+    'auth_expired',
+    'a Codex that was never signed in reports the refused connection, not `unauthorized`',
+  )
+  assert.equal(
     codexTurnFailure({ codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } } })?.kind,
     'unreachable',
   )

@@ -1,5 +1,6 @@
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
@@ -387,6 +388,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // A resumed sub-agent's next task goes as its first did: Studio's
       // message, through the send that resumes a resting chat.
       sendTask: subagentTaskSender(core),
+      signInOffered: core.subagentSignInOffered,
       providerResumes: (providerId) => core.conversations.getProviderCapabilities(providerId)?.resume === true,
       chats: {
         ...chats,
@@ -664,6 +666,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // An agent's models, learned by asking it for a chat that had no session,
   // are on the list's rows for a device's model picker.
   conversations.onAgentModelsChanged?.(() => conversationsChanged())
+  // Each row says whether its chat compacts by itself, which a chat that left
+  // that unset takes from this machine's settings. In a WSL distribution those
+  // arrive from the desktop, so no window there would hear of it otherwise.
+  core.agentLaunchSettings.subscribe(() => conversationsChanged())
   conversations.onEvent((event) => {
     if (conversationEventMovesList(event)) conversationsChanged()
     // An interrupted turn stops what it was waiting on in a client too.
@@ -986,7 +992,7 @@ function subagentTaskSender(core: StudioCore) {
     chat: { workspaceId: string; agentId: string },
     message: string,
     starter: AgentStarter,
-  ): Promise<{ ok: true } | { ok: false; message: string }> => {
+  ): Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }> => {
     const host = core.createConversationHost({
       origin: SUBAGENT_TASK_ORIGIN,
       hookAs: { inputKind: 'subagent', from: 'agent', starter },
@@ -996,7 +1002,11 @@ function subagentTaskSender(core: StudioCore) {
     const sent = await host.command(key, SUBAGENT_TASK_CLIENT_ID, randomUUID(), { kind: 'send', message })
     return sent.ok
       ? { ok: true }
-      : { ok: false, message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot }
+      : {
+          ok: false,
+          message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot,
+          ...(sent.failure ? { failure: sent.failure } : {}),
+        }
   }
 }
 

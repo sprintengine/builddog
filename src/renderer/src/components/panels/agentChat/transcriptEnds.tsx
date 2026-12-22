@@ -45,8 +45,8 @@ export const TRANSCRIPT_FOOT = (
   <div aria-hidden="true" data-transcript-foot="" className="pb-[calc(var(--float-clearance,0px)+1rem)]" />
 )
 
-/** How many screen pixels each pixel of Dog's sprite takes at the transcript's foot. */
-export const TRANSCRIPT_DOG_SCALE = 2
+/** How wide Dog is at the transcript's foot, in pixels. */
+export const TRANSCRIPT_DOG_SIZE = 34
 
 /**
  * Dog at the bottom left of the transcript, after the last message, with the

@@ -322,6 +322,10 @@ type RuntimeSession = ConversationSessionSummary & {
   // every message.
   invokedSkills?: Set<string>
   approvalRequests: Map<string, PermissionModeRequest>
+  // Never among the pending requests, which a turn waits on.
+  openQuestions: Map<string, OpenQuestion>
+  // The mode and the effort that the last turn ran in.
+  lastTurnRan?: Pick<OpenQuestion, 'mode' | 'reasoningEffort'>
   automaticApprovals: Map<string, string>
   // Requests an answer has been sent for, by the person, a remembered rule or
   // the chat's mode, whose resolution the provider has not reported yet. A
@@ -525,6 +529,17 @@ type EmitOptions = {
  * gave none) and what the caller said it was. A turn command commits its
  * receipt with the message that opens its turn.
  */
+// A question the agent asked without waiting for the answer. It stays open
+// past its turn, so it is kept from the log, and carries what the message that
+// answers it runs under when no turn is left to steer.
+type OpenQuestion = {
+  seq: number
+  turnId?: string
+  questions: string[]
+  mode?: ConversationSendTurnInput['mode']
+  reasoningEffort?: string
+  answering?: boolean
+}
 type CommandInFlight = {
   id: string
   // The caller named the id (a message's `commandId` says it, for the caller
@@ -1213,6 +1228,7 @@ export class ConversationRuntime {
       approvalRequests: new Map(),
       automaticApprovals: new Map(),
       answeredApprovals: new Set(),
+      openQuestions: new Map(),
       unpublishedApprovals: new Set(),
       cliRuntimes: input.cliRuntimes,
       permissionPreset: input.permissionPreset,
@@ -1296,6 +1312,8 @@ export class ConversationRuntime {
           // A child that ends by itself (a crash, or exiting while the chat sat
           // idle) leaves the session holding no process.
           onChildExited: () => this.childExited(session),
+          // The provider session is gone from the machine: the messages go to a new one.
+          onSessionLost: () => this.handOffLostSession(session),
           onBeforeTool: (name) => this.captureBeforeTool(session, name),
           ...(this.extensionHooks ? { toolHooks: this.toolHooksFor(session) } : {}),
         }),
@@ -1356,6 +1374,18 @@ export class ConversationRuntime {
       }
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
+      for (const task of session.backgroundTasks ?? [])
+        if (task.toolUseId)
+          await this.emit(
+            session,
+            this.eventForSession(session, 'tool_output', {
+              toolUseId: task.toolUseId,
+              output: '',
+              outputMode: 'append',
+              status: 'stopped',
+            }),
+            {},
+          )
       if (session.backgroundTasks)
         await this.emit(session, this.eventForSession(session, 'session_updated', { backgroundTasks: [] }), {})
       for (const agent of Array.from(session.runningSubagents.values()))
@@ -1369,7 +1399,7 @@ export class ConversationRuntime {
           {},
         )
       session.status = 'ready'
-      session.phase = 'idle'
+      session.phase = session.openQuestions.size > 0 ? 'waiting_for_input' : 'idle'
       session.updatedAt = this.now()
       return { ok: true, session: this.toSummary(session) }
     } catch (error) {
@@ -1846,6 +1876,10 @@ export class ConversationRuntime {
         const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
         // From here a steer can join this turn: the provider is being handed it.
         if (session.activeTurnId === turnId) session.providerTurn = providerTurn
+        session.lastTurnRan = {
+          ...(mode ? { mode } : {}),
+          ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
+        }
         // Attachments are carried live into the turn call; only vision-capable
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
@@ -2332,6 +2366,8 @@ export class ConversationRuntime {
   private async respondNow(input: ConversationRespondToRequestInput): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
+    const open = session.openQuestions.get(input.requestId)
+    if (open) return this.answerOpenQuestion(session, open, input)
     const requestIsPending =
       session.pendingRequestId === input.requestId || session.pendingApprovalRequestIds.has(input.requestId)
     if (!session.activeTurnId || !requestIsPending) {
@@ -2442,6 +2478,91 @@ export class ConversationRuntime {
     session.updatedAt = this.now()
     this.noteSettled(session)
     return { ok: true, session: this.toSummary(session) }
+  }
+
+  /**
+   * Answer a question that the agent is not waiting for: the answer goes to it
+   * as a message, into the turn that is running or, with none, as the next
+   * one. The card closes once the message is in the chat's log, so an answer
+   * the chat could not send leaves the question open to answer again.
+   */
+  private async answerOpenQuestion(
+    session: RuntimeSession,
+    open: OpenQuestion,
+    input: ConversationRespondToRequestInput,
+  ): Promise<ConversationSessionActionResult> {
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
+    if (open.answering) return { ok: false, message: copy.main.conversationRuntime.thisRequestHasAlreadyBeen }
+    if (input.requestKind && input.requestKind !== 'question')
+      return {
+        ok: false,
+        message: copy.main.conversationRuntime.thisRequestIsNot(
+          REQUEST_KIND_NAMES.question,
+          REQUEST_KIND_NAMES[input.requestKind],
+        ),
+      }
+    const answers = input.approved && input.decision !== 'deny' ? input.answers : undefined
+    const answered = open.questions.filter((question) => answers?.[question]?.trim())
+    const message =
+      open.questions.length === 1
+        ? (answers?.[open.questions[0]!]?.trim() ?? '')
+        : answered.map((question) => `${question}\n${answers![question]!.trim()}`).join('\n\n')
+    open.answering = true
+    try {
+      if (message) {
+        const refused = await this.sendAccepted(session, {
+          sessionId: session.sessionId,
+          message,
+          steer: true,
+          ...(open.mode ? { mode: open.mode } : {}),
+          ...(open.reasoningEffort ? { reasoningEffort: open.reasoningEffort } : {}),
+          ...(input.limit ? { limit: input.limit } : {}),
+        })
+        if (refused) return refused
+      }
+      await this.emit(
+        session,
+        this.eventForSession(session, 'approval_resolved', {
+          requestId: input.requestId,
+          approved: Boolean(message),
+          ...(message ? { answers } : {}),
+        }),
+        {},
+      )
+      return { ok: true, session: this.toSummary(session) }
+    } finally {
+      open.answering = false
+    }
+  }
+
+  /**
+   * Send a message and settle once it is in the chat's log, where `sendTurn`
+   * settles with the turn that it opens or joins. Answers with the refusal of
+   * a message that was not taken.
+   */
+  private async sendAccepted(
+    session: RuntimeSession,
+    input: ConversationSendTurnInput,
+  ): Promise<Extract<ConversationSessionActionResult, { ok: false }> | null> {
+    const commandId = `cmd_${randomUUID()}`
+    let unsubscribe = () => {}
+    const accepted = new Promise<null>((resolve) => {
+      unsubscribe = this.onEvent((event) => {
+        if (
+          event.type === 'user_message' &&
+          event.sessionId === session.sessionId &&
+          event.payload?.commandId === commandId
+        )
+          resolve(null)
+      })
+    })
+    try {
+      const outcome = await Promise.race([accepted, this.sendTurn({ ...input, commandId })])
+      return outcome && !outcome.ok ? outcome : null
+    } finally {
+      unsubscribe()
+    }
   }
 
   // Change tool-permission behavior on a session that is already running. The
@@ -3543,7 +3664,8 @@ export class ConversationRuntime {
     }
     this.trackStatefulSessionEvent(session, stamped)
     let automaticRequestId: string | undefined
-    if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
+    if (isOpenQuestion(stamped)) stamped.payload = { ...stamped.payload, ...session.lastTurnRan }
+    else if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
       const request: PermissionModeRequest = {
         action: String(stamped.payload.action ?? ''),
         input: stamped.payload.input,
@@ -3726,10 +3848,22 @@ export class ConversationRuntime {
       // Another card is still up: the turn is still waiting on a person.
       const remaining = session.approvalRequests.get(Array.from(session.pendingApprovalRequestIds).at(-1)!)
       session.phase = remaining?.requestKind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
-    } else if (event.type === 'turn_started' || event.type === 'user_message' || event.type === 'approval_resolved')
+    } else if (
+      event.type === 'approval_resolved' &&
+      !session.activeTurnId &&
+      session.openQuestions.has(String(event.payload?.requestId))
+    )
+      // Answered or dismissed once its turn was over.
+      session.phase = 'completed'
+    else if (event.type === 'turn_started' || event.type === 'user_message' || event.type === 'approval_resolved')
       session.phase = 'running'
     else if (event.type === 'approval_requested')
       session.phase = event.payload?.kind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
+    this.trackOpenQuestions(session, event)
+    // A question nobody has answered yet still waits on the person, whatever
+    // the agent goes on to do meanwhile.
+    if (session.openQuestions.size > 0 && (session.phase === 'running' || session.phase === 'completed'))
+      session.phase = 'waiting_for_input'
     // When it started waiting on the person, for "the next chat that needs
     // you" to visit the longest-waiting first.
     if (!isWaitingPhase(session.phase)) session.waitingSince = undefined
@@ -3780,6 +3914,34 @@ export class ConversationRuntime {
       session.lastAssistantTail = ((session.lastAssistantTail ?? '') + event.payload.text).slice(
         -LAST_ASSISTANT_TAIL_CHARS,
       )
+    }
+  }
+
+  // The questions that no turn waits on, read off the events so that a session
+  // started again still knows them. A turn that failed or was stopped takes its
+  // own with it, as the chat's cards do, and a rewind takes those it hides.
+  private trackOpenQuestions(session: RuntimeSession, event: ConversationEvent): void {
+    const payload = event.payload
+    const requestId = typeof payload?.requestId === 'string' ? payload.requestId : null
+    if (requestId && isOpenQuestion(event))
+      session.openQuestions.set(requestId, {
+        seq: event.seq ?? 0,
+        ...(typeof payload?.turnId === 'string' ? { turnId: payload.turnId } : {}),
+        questions: Array.isArray(payload?.questions)
+          ? payload.questions.flatMap((asked: { question?: unknown }) =>
+              typeof asked?.question === 'string' ? [asked.question] : [],
+            )
+          : [],
+        ...(payload?.mode === 'ask' || payload?.mode === 'plan' ? { mode: payload.mode } : {}),
+        ...(typeof payload?.reasoningEffort === 'string' ? { reasoningEffort: payload.reasoningEffort } : {}),
+      })
+    else if (requestId && event.type === 'approval_resolved') session.openQuestions.delete(requestId)
+    else if (event.type === 'turn_failed') {
+      for (const [id, open] of session.openQuestions)
+        if (open.turnId === payload?.turnId) session.openQuestions.delete(id)
+    } else if (typeof payload?.rewoundFromSeq === 'number') {
+      for (const [id, open] of session.openQuestions)
+        if (open.seq >= payload.rewoundFromSeq) session.openQuestions.delete(id)
     }
   }
 
@@ -4021,7 +4183,8 @@ export class ConversationRuntime {
   // pending-request cursor has to follow the events rather than the
   // end-of-stream summary that stateless turns use.
   private trackStatefulSessionEvent(session: RuntimeSession, event: ConversationEvent): void {
-    if (!session.stateful) return
+    if (!session.stateful || isOpenQuestion(event) || session.openQuestions.has(String(event.payload?.requestId)))
+      return
     if (event.type === 'approval_requested') {
       const requestId = typeof event.payload?.requestId === 'string' ? event.payload.requestId : null
       if (requestId) {
@@ -4088,7 +4251,9 @@ export class ConversationRuntime {
         follows &&
         before &&
         !before.continuation &&
-        session.activeTurnId === follows &&
+        // By the turn it was sent as: a steer has moved the chat on to a later
+        // one, which the provider knows by the first one's id.
+        session.activeTurnId === before.turnId &&
         before.streamTurnId === follows
       ) {
         await before.ended
@@ -4547,6 +4712,13 @@ export class ConversationRuntime {
           ? 'error'
           : 'ok'
     payload.output = payload.preview
+    // The end of a step whose stream closed with the turn it outlived, with
+    // nothing new to say: the row keeps the preview it has.
+    if (append && !partial && stream!.chars === 0) {
+      delete payload.output
+      delete payload.preview
+      delete payload.truncated
+    }
     payload.totalBytes = totalBytes
     payload.status = status
 
@@ -5258,28 +5430,8 @@ export class ConversationRuntime {
       if (cursor?.handoffPath && !cursor.sessionId)
         return { ok: false, message: copy.main.conversationRuntime.thisChatIsHandedOff }
       const at = this.now()
-      // Loaded when a chat is handed off, not with the runtime: it reads
-      // replies with the export's Markdown parser, which a server checks for
-      // only once it is serving.
-      const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
-      const written = writeHandoffMarkdown(
-        stored,
-        {
-          title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
-          project: basename(key.workspaceRoot) || null,
-          engine: adapter.displayName ?? null,
-          model: modelId || null,
-          workspaceRoot: key.workspaceRoot,
-          exportedAt: at,
-          ...handoffClock(),
-        },
-        // The tail is the newest part of a transcript longer than its budget
-        // when it does not open on the transcript's first event.
-        { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
-      )
-      if (written.messages === 0) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
-      const file = this.handoffFilePath(key, at)
-      await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+      const file = await this.writeHandoffFile(key, stored, adapter.displayName, modelId, at)
+      if (!file) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
       // Only now, with the file on disk, does the session go.
       for (const session of live) {
         const handed = await adapter.handoff({ ...session, handoffPath: file })
@@ -5325,6 +5477,73 @@ export class ConversationRuntime {
       }
     } finally {
       this.rewindingTranscripts.delete(path)
+    }
+  }
+
+  // The file of a chat's messages that a new provider session is pointed at.
+  // Null when the chat has none.
+  private async writeHandoffFile(
+    key: ConversationTranscriptInput,
+    stored: readonly ConversationEvent[],
+    engine: string | undefined,
+    modelId: string,
+    at: number,
+  ): Promise<string | null> {
+    // Loaded when a chat is handed off, not with the runtime: it reads
+    // replies with the export's Markdown parser, which a server checks for
+    // only once it is serving.
+    const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
+    const written = writeHandoffMarkdown(
+      stored,
+      {
+        title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
+        project: basename(key.workspaceRoot) || null,
+        engine: engine ?? null,
+        model: modelId || null,
+        workspaceRoot: key.workspaceRoot,
+        exportedAt: at,
+        ...handoffClock(),
+      },
+      // The tail is the newest part of a transcript longer than its budget
+      // when it does not open on the transcript's first event.
+      { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
+    )
+    if (written.messages === 0) return null
+    const file = this.handoffFilePath(key, at)
+    await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+    return file
+  }
+
+  // A provider about to resume a session found it gone from the machine. The
+  // chat's messages are saved as a handoff saves them, without the message
+  // whose turn asked (the new session is sent that one), and the same event
+  // replaces the resume cursor, so the next start resumes the new session.
+  private async handOffLostSession(session: RuntimeSession): Promise<{ handoffPath: string } | null> {
+    const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
+    const turnId = session.activeTurnId
+    try {
+      await this.eventLog.flush(path)
+      const stored = await this.transcripts.tail(session.workspaceRoot, path)
+      const earlier = turnId ? stored.filter((event) => event.payload?.turnId !== turnId) : stored
+      const adapter = this.getAdapterForProviderId(session.providerId)
+      const file = await this.writeHandoffFile(session, earlier, adapter?.displayName, session.modelId, this.now())
+      if (!file) return null
+      await this.emit(
+        session,
+        this.eventForSession(session, 'context_handed_off', {
+          path: file,
+          seedOwed: true,
+          providerSessionId: null,
+          sessionLost: true,
+          ...(turnId ? { turnId } : {}),
+        }),
+      )
+      return { handoffPath: file }
+    } catch (error) {
+      console.warn(
+        `[conversation-runtime] a lost session's messages could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      return null
     }
   }
 
@@ -5878,6 +6097,11 @@ export class ConversationRuntime {
   }
 }
 
+/** A question that the agent asked and did not wait for. */
+function isOpenQuestion(event: ConversationEvent): boolean {
+  return event.type === 'approval_requested' && event.payload?.blocking === false
+}
+
 function isWaitingPhase(phase: ConversationSessionSummary['phase']): boolean {
   return phase === 'waiting_for_approval' || phase === 'waiting_for_input'
 }
@@ -5912,6 +6136,7 @@ function withoutRewound(events: ConversationEvent[]): ConversationEvent[] {
   return events.filter(({ seq = 0 }) => !hidden.some((range) => seq >= range.from && seq < range.before))
 }
 
+/** The finished exchanges of `events`, which no longer hold any turn that a rewind took out. */
 function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined

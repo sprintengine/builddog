@@ -290,6 +290,11 @@ test('the idle sweep leaves a chat whose shell or monitor is still running, and 
       assert.equal(conversationSummaryPhase(summary()!), 'completed', 'a dev server left running is not work')
       assert.deepEqual(runtime.sweepIdleSessions(clock + 10 * 60_000), [], 'but it is still being served')
 
+      provider.tasks([{ taskId: 'a9bf32ce', kind: 'scheduled', description: 'Check CI', nextRunAt: clock + 60_000 }])
+      await until(() => summary()?.backgroundTasks?.[0]?.kind === 'scheduled')
+      assert.equal(conversationSummaryPhase(summary()!), 'completed', 'a chat waiting for its next run rests')
+      assert.deepEqual(runtime.sweepIdleSessions(clock + 10 * 60_000), [], 'but its process stays to make it')
+
       provider.tasks([])
       await until(() => summary()?.backgroundTasks === undefined)
       assert.deepEqual(runtime.sweepIdleSessions(clock + 10 * 60_000), [sessionId])

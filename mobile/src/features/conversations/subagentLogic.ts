@@ -10,9 +10,10 @@ import {
   type ConversationSubagentStatus,
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
-import type { AgentLane } from "../../../../packages/conversation-timeline/src/public";
+import type { AgentLane, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
+import { placeSubagentSignIns, type SubagentMention } from "../../../../src/shared/subagent-sign-in-place";
 
 export type SubagentTone = "working" | "waiting" | "failed" | "quiet";
 
@@ -29,10 +30,14 @@ export function subagentEnded(status: ConversationSubagentStatus): boolean {
  * runs, then "Done in 1m 4s", "Failed after 9s" (error ink) or "Stopped after
  * 3m". One its parent resumed leads with its round ("Round 2 · Done in 40s")
  * and is timed from that round. One that a usage limit stopped, and that the
- * desktop resumes at the reset, says until when it waits, in the warn tone.
+ * desktop resumes at the reset, says until when it waits, in the warn tone, and
+ * one whose CLI is not signed in says that.
  */
 export function chatSubagentStatus(
-  subagent: Pick<ConversationSubagent, "status" | "startedAt" | "endedAt" | "round" | "roundStartedAt" | "resumeAt">,
+  subagent: Pick<
+    ConversationSubagent,
+    "status" | "startedAt" | "endedAt" | "round" | "roundStartedAt" | "resumeAt" | "failure"
+  >,
   now: number,
 ): { text: string; tone: SubagentTone } {
   const { status, endedAt } = subagent;
@@ -53,10 +58,42 @@ export function chatSubagentStatus(
   // A usage limit stopped it, and the desktop resumes it when the limit resets.
   if (subagent.resumeAt !== undefined && status !== "completed")
     return words(copy.panels.agentChat.chatSubagents.waitsForLimit(resumeClock(subagent.resumeAt, now)), "waiting");
+  if (status === "failed" && subagentSignedOut(subagent))
+    return words(copy.panels.agentChat.chatSubagents.notSignedIn, "waiting");
   if (status === "failed") return words(took ? statusWords.failedAfter(took) : statusWords.failed, "failed");
   if (status === "stopped") return words(took ? statusWords.stoppedAfter(took) : statusWords.stopped, "quiet");
   return words(took ? statusWords.doneIn(took) : statusWords.done, "quiet");
 }
+
+/** Whether a subagent's task waits for its CLI to be signed in; the desktop carries on with it once it is. */
+export function subagentSignedOut(subagent: Pick<ConversationSubagent, "failure">): boolean {
+  return subagent.failure?.kind === "auth_expired";
+}
+
+/**
+ * Where the chat shows each sign-in that its subagents wait for, as the
+ * desktop places it (`placeSubagentSignIns`): by the id of the step that
+ * started one, or by the news of its failure.
+ */
+export function subagentSignInPlaces(
+  rows: readonly ConversationRow[],
+  subagents: readonly ConversationSubagent[],
+): ReadonlyMap<string, ConversationSubagent> {
+  const waiting = new Map(subagents.filter(subagentSignedOut).map((subagent) => [subagent.agentId, subagent]));
+  if (waiting.size === 0) return NO_PLACES;
+  return placeSubagentSignIns(
+    rows.flatMap((row): SubagentMention[] => {
+      if (row.kind === "tools")
+        return row.tools
+          .filter(isSubagentStart)
+          .map((tool) => ({ step: tool.id, subagentId: subagentStartFacts(tool, null).subagentId }));
+      return row.kind === "studio" && row.notices?.length ? [{ row: row.id, notices: row.notices }] : [];
+    }),
+    waiting,
+  );
+}
+
+const NO_PLACES: ReadonlyMap<string, ConversationSubagent> = new Map();
 
 /** When a resume goes out: the time today, else the day and the time. */
 function resumeClock(at: number, now: number): string {
@@ -109,7 +146,13 @@ export function subagentThread(subagent: ConversationSubagent, parent: Conversat
  * The chat a subagent chat was started from, which its screen links back to.
  * `main` when that chat is the one at the top, not a subagent itself.
  */
-export type SubagentChatParent = { agentId: string; name: string; main: boolean };
+export type SubagentChatParent = {
+  agentId: string;
+  name: string;
+  main: boolean;
+  /** Set where the subagent's CLI was not signed in when it was opened: a chat that never started has no turn to say so. */
+  signedOut?: boolean;
+};
 
 /** Who a subagent's screen leads back to: the chat or agent it was started from. */
 export type SubagentParent =

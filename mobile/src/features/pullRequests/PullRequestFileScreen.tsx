@@ -5,7 +5,7 @@ import { createPullRequestApi, joinDiffPages, type PullRequestDiffPage } from ".
 import type { MobileSession } from "../../api/types";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
-import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { UnifiedDiff } from "../conversations/ConversationFileDiffScreen";
@@ -90,10 +90,7 @@ export function PullRequestFileScreen({
           <UnifiedDiff bottomInset={progress.more || error ? space.xl : inset + space.xl} patch={patch} />
         ) : loading ? (
           <View accessibilityLiveRegion="polite" style={styles.state}>
-            <View style={styles.loading}>
-              <WorkingMark label={copy.phone.pullRequests.pullRequestFileScreen.loadingDiff} />
-              <Text style={styles.meta}>{copy.phone.pullRequests.pullRequestFileScreen.loadingDiff2}</Text>
-            </View>
+            <SkeletonRows label={copy.phone.pullRequests.pullRequestFileScreen.loadingDiff} />
           </View>
         ) : null}
         {!pages.length && error ? (
@@ -132,7 +129,6 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     body: { flex: 1 },
     state: { gap: space.sm, paddingHorizontal: space["2xl"], paddingTop: space.xl },
-    loading: { flexDirection: "row", alignItems: "center", gap: space.sm },
     meta: { ...typography.meta, color: colors.textMuted },
     message: { ...typography.body, color: colors.textPrimary },
     footer: {

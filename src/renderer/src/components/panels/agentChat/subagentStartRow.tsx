@@ -21,6 +21,12 @@ function inputOf(tool: TranscriptToolEntry): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input) ? input : {}
 }
 
+/** The sub-agent that a `subagent.start` or `subagent.resume` call gave its task to, once it has answered. */
+export function subagentTasked(tool: TranscriptToolEntry): string | null {
+  const resumed = studioToolName(tool) === 'subagent_resume' || tool.name.endsWith('subagent.resume')
+  return isSubagentStart(tool) || resumed ? answerOf(tool).subagentId : null
+}
+
 // The call's answer, when it came back whole: a long reply reaches the
 // transcript cut, so the id is looked for in the text as well, and the reply
 // is left to its own chat.

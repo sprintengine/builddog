@@ -278,12 +278,18 @@ export type ConversationTurnRetryingPayload = {
  * file; the desktop records the delivery as a `session_updated` carrying
  * `historySeeded: true`. `providerSessionId` is null: the next message starts
  * the provider afresh, which is also the chat's resume cursor.
+ *
+ * `sessionLost` marks a handoff that nobody asked for: the provider session
+ * was gone from the machine when a message came for it. It then happens inside
+ * that message's turn, which `turnId` names, and stands before the message.
  */
 export type ConversationHandoffPayload = {
   path: string
   preTokens?: number
   seedOwed: true
   providerSessionId: null
+  sessionLost?: true
+  turnId?: string
 }
 
 /**
@@ -543,9 +549,10 @@ export type ConversationSubagentStatusPayload = {
  * (a dev server, a watcher): the agent is done with it and may leave it for
  * hours. A `monitor` reports to the agent as it goes and wakes it when it has
  * something to say. A `task` is any other kind the provider names, a workflow
- * or a backgrounded MCP call, which wakes the agent when it ends.
+ * or a backgrounded MCP call, which wakes the agent when it ends. `scheduled`
+ * is a run that the agent set for later, which its process waits for.
  */
-export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task'
+export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task' | 'scheduled'
 
 /**
  * Where one agent of a workflow stands. `queued` is waiting for a slot (the
@@ -636,6 +643,10 @@ export type ConversationBackgroundTask = {
   description?: string
   /** A monitor with no deadline: it watches until it is stopped or the process ends. */
   persistent?: boolean
+  /** The step that this is, where that step's row stays open until the work ends. */
+  toolUseId?: string
+  /** When a `scheduled` one runs next, where the provider says. */
+  nextRunAt?: number
 }
 
 /**
@@ -695,6 +706,12 @@ export type ConversationApprovalRequestedPayload = {
   questions?: ConversationQuestion[]
   /** Present on a `plan`: the plan the agent proposes. */
   plan?: string
+  /**
+   * False on a `question` that the agent does not wait for: it works on, and
+   * the question stays open after the turn that asked it has completed. Its
+   * answer reaches the agent as a message. Absent, the turn waits.
+   */
+  blocking?: false
 }
 
 /** Payload carried on `approval_resolved`: how a request was answered. */

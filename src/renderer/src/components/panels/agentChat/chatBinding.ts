@@ -133,6 +133,8 @@ export type ChatBinding = {
     onGoToParent: () => void
     /** Why it cannot take a message from this view, where it cannot: the bar is drawn for the box. */
     blocked?: string
+    /** Its task waits for its CLI to be signed in, and its server carries on with it once it is. */
+    signedOut?: boolean
   }
   listed?: {
     branch: string | null

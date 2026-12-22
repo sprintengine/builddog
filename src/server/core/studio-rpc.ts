@@ -332,6 +332,7 @@ export function createStudioRpc(
         .flatMap((connection) => connection.environmentId ?? [])
       void removedPlaces.release(held)
     })
+  const signIns = options.signIns
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     ...(machineMarkSync ? { machineMarkSync } : {}),
@@ -368,7 +369,18 @@ export function createStudioRpc(
     ...(options.modules ? { modules: options.modules } : {}),
     // A surface's `studio.on`, held to its extension's approval and its client's grant.
     extensionEvents: core.extensionEvents,
-    ...(options.signIns ? { signIns: options.signIns } : {}),
+    // A sub-agent whose CLI was not signed in goes on with its task once it is.
+    ...(signIns
+      ? {
+          signIns: async () => {
+            const [table, { signInsHeardByChats }] = await Promise.all([
+              signIns(),
+              import('../machine/machine-sign-in'),
+            ])
+            return signInsHeardByChats(table, (chat) => void core.subagentSignIns.signedIn(chat))
+          },
+        }
+      : {}),
     // A WSL distribution's gateway knows the desktop's terminal agents that run
     // inside it by their launch tokens, which the desktop says by digest.
     ...(options.hostKind === 'wsl'

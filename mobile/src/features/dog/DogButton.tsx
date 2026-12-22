@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Image } from "react-native";
 
-import portrait from "../../assets/brand/dog-portrait.png";
 import { dogOffered, openDogChat, watchDogOn } from "../../api/dogChat";
 import { desktopStudio, desktopWelcome, onDesktopWelcome, studioTargetOf, type DesktopTarget } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
 import { CircleButton } from "../../components/CircleButton";
+import { iconSize } from "../../components/glyphs/Glyph";
 import { useToast } from "../../components/Toast";
+import { useTheme } from "../../theme/ThemeProvider";
 import type { ConversationTarget } from "../conversations/conversationLogic";
 import { copy } from "../../../../src/shared/copy";
+import { DogGlyph } from "./DogFigure";
 
 // Dog's face in the chat list's top bar: the way into his chat, as his face on
 // the desktop's app rail is. He is not a row in the list, since he is not one
@@ -21,9 +22,6 @@ import { copy } from "../../../../src/shared/copy";
 // device there, and Dog is turned on there; otherwise there is nothing to
 // press (`dogOffered`, `watchDogOn`). A press asks the desktop for his chat,
 // which it makes the first time, and opens it in the phone's own chat screen.
-
-/** The portrait's size: each of its 20 pixels a whole point, so it stays crisp at every density. */
-const PORTRAIT_SIZE = 20;
 
 /** Whether the desktop's Studio, by its latest welcome, offers Dog to this pairing. */
 function useDogOffered(target: DesktopTarget | null): boolean {
@@ -56,6 +54,7 @@ export function DogButton({
   onOpen: (target: ConversationTarget) => void;
 }) {
   const toast = useToast();
+  const { colors } = useTheme();
   const usable = session && session.status !== "revoked" && !session.container ? session : null;
   const offered = useDogOffered(usable);
   const baseUrl = usable?.baseUrl;
@@ -86,13 +85,7 @@ export function DogButton({
   return (
     <CircleButton
       active={opening}
-      icon={
-        <Image
-          source={portrait}
-          style={{ width: PORTRAIT_SIZE, height: PORTRAIT_SIZE }}
-          accessibilityIgnoresInvertColors
-        />
-      }
+      icon={<DogGlyph size={iconSize.lg} color={colors.textPrimary} />}
       label={copy.phone.dog.dogButton.dog}
       onPress={() => void open()}
     />

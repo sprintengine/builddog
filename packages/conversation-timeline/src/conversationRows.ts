@@ -164,7 +164,7 @@ export type ConversationRow =
       postTokens?: number
     }
   /** The chat was handed off to a fresh session, pointed at a file of its messages, instead of being compacted. */
-  | { kind: 'handoff'; id: string; preTokens?: number }
+  | { kind: 'handoff'; id: string; preTokens?: number; sessionLost?: true }
   /** A side question the person asked about the chat, with the answer it got. */
   | { kind: 'sideQuestion'; id: string; question: string; answer: string; truncated?: true }
   /** What a command the CLI ran by itself printed (`/context`, `/usage`); a `note` is the desktop's own remark. */
@@ -390,8 +390,10 @@ export function deriveConversationRows(
     for (const child of tool.children ?? []) collectLanes(child)
   }
   const requestOf = (approval: Extract<TranscriptEntry, { kind: 'approval' }>, live: boolean) => {
-    // A request outlives nothing: once its turn has ended it can no longer be answered.
-    const status: PlanStatus = approval.status === 'pending' && !live ? 'cancelled' : approval.status
+    // Once its turn has ended, a request can no longer be answered, except a
+    // question that no turn waits on: its answer goes to the agent as a message.
+    const status: PlanStatus =
+      approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
     if (approval.requestKind !== 'plan') return
     toolGroup = undefined
@@ -452,6 +454,7 @@ export function deriveConversationRows(
         kind: 'handoff',
         id: entry.id,
         ...(entry.preTokens !== undefined ? { preTokens: entry.preTokens } : {}),
+        ...(entry.sessionLost ? { sessionLost: true as const } : {}),
       })
       continue
     }

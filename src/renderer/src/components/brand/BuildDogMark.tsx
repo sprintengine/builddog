@@ -8,8 +8,8 @@
 // scripts/generate-icons.js; never edit it by hand.
 //
 // The stable mark is not themed: the hound keeps its orange in both modes, as
-// the application icon does. The nightly's hound is white, lit by a soft
-// gradient, and white would vanish on a light theme's rail. So a light theme
+// the application icon does. The nightly's hound is cream,
+// and cream would vanish on a light theme's rail. So a light theme
 // draws the same hound in ink, the way the nightly icon draws it on its cream.
 // Both images are in the page and the stylesheet shows one by the theme's
 // mode, so a theme change swaps them with no render.
