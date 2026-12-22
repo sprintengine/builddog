@@ -126,8 +126,11 @@ export function readCursorToolCall(call: AcpToolCall): AcpToolReading {
 // ── Antigravity ───────────────────────────────────────────────────────────
 
 const ANTIGRAVITY_COMMAND_KEYS = ['CommandLine', 'command_line', 'commandLine']
+// not-copy: these are the names of an agent's own input fields.
 const ANTIGRAVITY_CWD_KEYS = ['Cwd', 'WorkingDirectory', 'working_dir', 'workingDir']
+// not-copy: these are the names of an agent's own input fields.
 const ANTIGRAVITY_EDITED_KEYS = ['TargetFile', 'target_file', 'AbsolutePath', 'absolute_path', 'Path']
+// not-copy: these are the names of an agent's own input fields.
 const ANTIGRAVITY_READ_KEYS = ['AbsolutePath', 'absolute_path', 'Path', 'File', 'DirectoryPath']
 
 /** The first of `keys` the input names, moved to `shared`; an input that already uses the shared name keeps it. */

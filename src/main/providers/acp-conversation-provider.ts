@@ -153,6 +153,9 @@ export type AcpProfile = {
   // asked as a question (acpQuestionRequest); this also catches the one whose
   // question has a single answer.
   asksQuestion?: (request: RequestPermissionRequest) => boolean
+  // Requests that Auto leaves to the person though it would answer their like
+  // itself: ones the agent's own rules held back on purpose.
+  asksPerson?: (call: AcpToolReading) => boolean
   // Environment every launch of the child adds, whatever the preset.
   env?: Record<string, string>
   // The agent takes HTTP MCP servers though its handshake does not say so.
@@ -184,11 +187,13 @@ export type AcpProfile = {
 // matching rule wins. So the wildcard comes first and every tool OpenCode
 // names follows it, each overriding the person's rule for the same tool;
 // reads, searches, listings and the to-do list run, and `external_directory`
-// (anything outside the project) asks.
+// (anything outside the project) asks. A file of secrets asks before it is read,
+// as it does by OpenCode's own default, which a plain `allow` would replace.
+type OpencodeRules = Record<string, string | Record<string, string>>
 function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
   return opencodeRules({
     '*': 'ask',
-    read: 'allow',
+    read: { '*': 'allow', '*.env': 'ask', '*.env.*': 'ask', '*.env.example': 'allow' },
     glob: 'allow',
     grep: 'allow',
     list: 'allow',
@@ -213,7 +218,7 @@ function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
 // `shell` and `subagent`. Measured live against 1.18.32 and 2.0.32 on
 // 2026-10-17. The document is merged with whatever else says to it (the
 // person's own export), never replaced: see the launch below.
-function opencodeRules(rules: Record<string, string>): Record<string, string> {
+function opencodeRules(rules: OpencodeRules): Record<string, string> {
   return {
     OPENCODE_PERMISSION: JSON.stringify(rules),
     OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: rules }),
@@ -259,6 +264,9 @@ export const ACP_PROFILES: AcpProfile[] = [
       // A wildcard allow is what `--auto` does for the TUI.
       bypass: { env: opencodeRules({ '*': 'allow' }) },
     },
+    // The rules let it read anything but a file of secrets, so a read that it
+    // does ask about is one of those.
+    asksPerson: (call) => call.kind === 'read',
     authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
@@ -1408,6 +1416,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       action: call.name ?? call.title ?? call.kind ?? 'Tool',
       input: acpApprovalInput(withRequestedAcpDiffs(call.rawInput, acpDiffs(call)), call.locations),
       toolKind: acpToolKind(call.kind),
+      ...(profile.asksPerson?.(call) ? { suppressAlwaysAllowRule: true } : {}),
       toolUseId: params.toolCall.toolCallId,
       cwd: state.input.workspaceRoot,
     })

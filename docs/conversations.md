@@ -417,6 +417,10 @@ than one such option is asked as a question, whichever agent sent it, because
 Allow could not say which answer it meant. A question is answered from its list
 or skipped. No preset answers one, Bypass included.
 
+OpenCode asks before it reads a `.env` file, by its own default. Manual and
+Auto keep that rule, and Auto leaves the question to the person even inside the
+workspace (`asksPerson` in the profile). `.env.example` is read freely.
+
 No ACP chat has an effort picker yet. Where an agent's thinking level option
 offers `default`, the session is put on it as it opens and after every model
 switch, because OpenCode 1.x otherwise runs a model at its lowest level.

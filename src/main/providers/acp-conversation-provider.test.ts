@@ -1548,8 +1548,12 @@ test("ACP launches each preset through the CLI's own switch, and Cursor offers n
   const auto = JSON.parse(acpLaunchEnv(opencode, 'auto').OPENCODE_PERMISSION!)
   // The wildcard leads, so each named tool after it is the rule that wins.
   expect(Object.keys(manual)[0]).toBe('*')
-  expect(manual).toMatchObject({ '*': 'ask', read: 'allow', grep: 'allow', edit: 'ask', bash: 'ask', webfetch: 'ask' })
-  expect(auto).toMatchObject({ '*': 'ask', read: 'allow', edit: 'allow', bash: 'ask', external_directory: 'ask' })
+  // A file of secrets asks before it is read, as it does by OpenCode's own default; the last match wins.
+  const read = { '*': 'allow', '*.env': 'ask', '*.env.*': 'ask', '*.env.example': 'allow' }
+  expect(manual.read).toEqual(read)
+  expect(Object.keys(manual.read)).toEqual(Object.keys(read))
+  expect(manual).toMatchObject({ '*': 'ask', grep: 'allow', edit: 'ask', bash: 'ask', webfetch: 'ask' })
+  expect(auto).toMatchObject({ '*': 'ask', read, edit: 'allow', bash: 'ask', external_directory: 'ask' })
 })
 
 test('every OpenCode preset carries its rule set in the config document OpenCode 2 reads, as well as in the variable 1.x reads', () => {
@@ -1560,6 +1564,30 @@ test('every OpenCode preset carries its rule set in the config document OpenCode
     expect(content).toEqual({ permission: JSON.parse(env.OPENCODE_PERMISSION!) })
     // Key order is the rule order: the wildcard still leads.
     expect(Object.keys(content.permission)[0]).toBe('*')
+  }
+})
+
+test('a file of secrets that OpenCode asks to read is asked of the person under Auto, and read under Bypass', async () => {
+  // The request as OpenCode 1.18.32 sent it live on 2026-12-22, for a .env file inside the project.
+  const f = await presetFixture('opencode-agent', 'auto')
+  const filePath = join(f.root, '.env')
+  const call = { toolCallId: 'call_env', title: 'read', kind: 'read', rawInput: { filePath } }
+  try {
+    const [asked] = payloads(
+      await play(f, [{ sessionUpdate: 'tool_call', status: 'pending', ...call }, { ask: { toolCall: call } }]),
+      'approval_requested',
+    )
+    const request = {
+      action: String(asked.action),
+      input: asked.input as never,
+      toolKind: asked.toolKind as never,
+      suppressAlwaysAllowRule: asked.suppressAlwaysAllowRule === true,
+    }
+    expect(permissionModeAllows('auto', request, f.root)).toBe(false)
+    expect(permissionModeAllows('auto', { ...request, suppressAlwaysAllowRule: false }, f.root)).toBe(true)
+    expect(permissionModeAllows('bypass', request, f.root)).toBe(true)
+  } finally {
+    await f.cleanup()
   }
 })
 

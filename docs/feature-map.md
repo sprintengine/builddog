@@ -1829,6 +1829,13 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
+**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok, Kimi Code and Antigravity): one provider,
+`src/main/providers/acp-conversation-provider.ts`, with a row for each agent in its `ACP_PROFILES`, which holds
+everything that differs between them. How an agent's own tool calls are read is
+`src/main/providers/acp-tool-calls.ts`, its errors `acp-failures.ts`, and the model list kept for an agent that
+cannot be asked for one `acp-model-memory.ts`. The behaviour is written up in `docs/conversations.md`. Tests:
+`src/main/providers/acp-conversation-provider.test.ts`, `acp-conversation-provider-gateway.test.ts`.
+
 **Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
 of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
 `unauthorized`, an ACP agent's `auth_required`, or Cursor's own sentence for it sent as a reply, read in
