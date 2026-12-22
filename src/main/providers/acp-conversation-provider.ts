@@ -22,6 +22,7 @@ import {
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { createAcpModelMemory, type AcpModelMemory } from './acp-model-memory'
 import {
   acpErrorFailure,
   acpErrorText,
@@ -162,7 +163,8 @@ export type AcpProfile = {
   // Asking for the models opens a bare session that nobody chats in. An agent
   // that may keep every session it opens, in a history the person sees, is
   // only asked that way when its handshake says it can delete a session. Its
-  // models otherwise come from the first real chat's own session.
+  // models otherwise come from the last chat's own session, kept across
+  // restarts (acp-model-memory.ts).
   bareSessionNeedsDelete?: boolean
   // Set for an agent that reopens a session on the default model of the moment
   // rather than on the one the session ran. A chat on Default is then already
@@ -905,6 +907,9 @@ type Options = {
   // The app's MCP gateway on the machine the chat's CLI runs on. Null leaves
   // it out; the chat runs without Studio's tools rather than not at all.
   resolveStudioMcpServer?: StudioMcpServerResolver
+  // Keeps the last model list of an agent that cannot be asked for it; in the
+  // app's data folder unless a test stands in.
+  modelMemory?: AcpModelMemory
   // Writes a step's pictures; the app's data folder unless a test stands in.
   saveToolImages?: SaveToolResultImages
 }
@@ -1161,6 +1166,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   const failedDiscovery = new Map<string, number>()
   const modelListeners = new Set<() => void>()
   let requestSequence = 0
+  const modelMemory = profile.bareSessionNeedsDelete ? (options.modelMemory ?? createAcpModelMemory()) : null
   const readTool = (call: AcpToolCall): AcpToolReading => profile.readTool?.(call) ?? call
   const event = (
     state: State,
@@ -1392,6 +1398,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if (!models) return
       state.modelSwitch = models.via
       noteModels(state, models.options)
+      void modelMemory?.write(profile.id, models.options)
       reportModels(state)
       return
     }
@@ -1822,6 +1829,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         if (began && models?.current) defaultModels.set(folderOf(state), models.current)
         state.appliedModelId = state.input.modelId
         noteModels(state, models?.options ?? [])
+        if (models) void modelMemory?.write(profile.id, models.options)
         // A chat moved to Default while its child was away reopens on the model
         // it left.
         const defaultModel = defaultModels.get(folderOf(state))
@@ -1884,7 +1892,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     listModels: () => ['default', ...(latestModels ?? []).map((model) => model.id)],
     async listAgentModels(input) {
       const known = input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))
-      if (known || !input.probe) return known ?? null
+      if (known) return known
+      const saved = await modelMemory?.read(profile.id)
+      if (saved) return saved
+      if (!input.probe) return null
       const failedAt = failedDiscovery.get(input.cwd === undefined ? '' : resolve(input.cwd))
       if (failedAt !== undefined && Date.now() - failedAt < DISCOVERY_RETRY_MS) return null
       return discoverModels(input.cwd)

@@ -25,6 +25,7 @@ import {
   createAcpConversationProvider,
   probeAcpConversationCommands,
 } from './acp-conversation-provider'
+import { createAcpModelMemory } from './acp-model-memory'
 import { withRequestedAcpDiffs } from './acp-tool-calls'
 import { approvalRuleCandidate } from '../../shared/conversation/approvalRules'
 import { deriveEditHunks } from '../../shared/conversation/editHunks'
@@ -2116,6 +2117,7 @@ test('an agent that may keep every session is asked for its models on a bare ses
         detect: async () => process.execPath,
         buildEnv: async () => ({ PATH: process.env.PATH, ...(deletes ? { DELETES: '1' } : {}) }),
         startupTimeoutMs: 5000,
+        modelMemory: createAcpModelMemory(() => join(root, 'models.json')),
       },
     )
     try {
@@ -2133,6 +2135,42 @@ test('an agent that may keep every session is asked for its models on a bare ses
       await rm(root, { recursive: true, force: true })
     }
   }
+})
+
+test('an agent that cannot be asked for its models offers the ones it last reported, after a restart too', async () => {
+  // Antigravity's page lists load, resume, list, fork and close, and no delete; the session's model option is the
+  // shape of another ACP client's fixtures, with stand-in ids.
+  const root = await mkdtemp(join(tmpdir(), 'acp-memory-'))
+  const antigravity = ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')!
+  const run = () =>
+    createAcpConversationProvider(
+      { ...antigravity, argv: ['-e', agent] },
+      {
+        detect: async () => process.execPath,
+        buildEnv: async () => ({ PATH: process.env.PATH, AGY_MODELS: '1' }),
+        modelMemory: createAcpModelMemory(() => join(root, 'models.json')),
+      },
+    )
+  const models = [
+    { id: 'agy-model-one', label: 'Model One' },
+    { id: 'agy-model-two', label: 'Model Two' },
+  ]
+  const first = run()
+  expect(await first.listAgentModels?.({ cwd: root, probe: true }), 'nothing said yet').toBeNull()
+  await first.startSession({
+    sessionId: 'session',
+    workspaceId: 'workspace',
+    agentId: 'agent',
+    providerId: antigravity.id,
+    modelId: 'default',
+    workspaceRoot: root,
+  })
+  first.disposeAll?.()
+  await expect.poll(() => existsSync(join(root, 'models.json'))).toBe(true)
+  const restarted = run()
+  expect(await restarted.listAgentModels?.({ cwd: join(root, 'elsewhere') })).toEqual(models)
+  expect(await restarted.listAgentModels?.({})).toEqual(models)
+  restarted.disposeAll?.()
 })
 
 test('an agent that reports no models is not asked again on the next read', async () => {

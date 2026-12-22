@@ -425,7 +425,9 @@ an effort channel yet. In a terminal, `agy models` lists each reasoning level of
 a model as an id of its own, and that is the list a terminal agent picks from.
 Whether `agy acp` keeps a session in the person's history is not documented, so
 BuildDog opens no bare session to read the models unless the handshake says
-that a session can be deleted. Otherwise the list fills in from the first chat.
+that a session can be deleted. Otherwise the list is the one that a chat last
+reported on this machine, which is kept across restarts
+(`src/main/providers/acp-model-memory.ts`), and is empty before the first chat.
 It refuses the mode names other agents use for looser
 levels, so Bypass is its documented flag. Manual and Auto would be its own
 session modes, set before every turn as Kimi Code's are, but the ids that
