@@ -140,7 +140,9 @@ test('a press on the row ground goes through the label button, and a portalled c
 test('collapsed file subtitles are independent links, never nested inside the disclosure button', async () => {
   const html = await onWindowStudio(() =>
     renderToStaticMarkup(
-      <ToolRow tool={tool({ name: 'Read', toolKind: 'file_read', input: { path: 'src/app.ts' } })} />,
+      <ConversationLinkProvider viewKey="view" workspaceId="w" workspaceRoot="/repo" cwd="/repo">
+        <ToolRow tool={tool({ name: 'Read', toolKind: 'file_read', input: { path: 'src/app.ts' } })} />
+      </ConversationLinkProvider>,
     ),
   )
   const document = new JSDOM(html).window.document
