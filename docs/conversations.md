@@ -1636,6 +1636,24 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   on the person is refused `subagent_busy`, and one on a CLI whose chats cannot
   resume their session `resume_unsupported`. It counts toward its parent's four
   running sub-agents only while its round runs.
+- One whose CLI is not signed in keeps the kind of its failure
+  (`subagentEnd.failure`, `failure` on the `conversation-subagents` row), and
+  one whose CLI could not even start keeps its record and the task that never
+  went (`unsentTask`). Its row says "Not signed in", and the CLI's own sign-in
+  button is under the row that says it failed ("Sub-agent Codex failed"), or
+  under the turn that started it while there is no such row. Each CLI has one
+  button, under the newest of those rows, however many wait for it, and there is
+  one in the sub-agent's own view. The button signs in on the server that runs the
+  chat, in the config folder of the setup that the sub-agent used. That server
+  hears the sign-in finish (`signInsHeardByChats`), once however many windows
+  watch it, and gives every sub-agent of the same parent that waited for that
+  CLI its task again as a new round (`subagent-sign-in.ts`), so the result
+  reaches the parent as any round's does. One that was stopped or deleted, that
+  has had another task since, or that the person has written to since is left as
+  it is. The parent is told that the person has been shown a sign-in, so that it
+  does not start the sub-agent again. A CLI with no such sign-in keeps the
+  terminal or the command in words, and its parent is told to ask the person and
+  then resume the sub-agent.
 - An agent a chat's CLI spawned is a lane, read through its owner's session as a
   conversation (`laneTranscript`). What it asks the person is answered in the
   normal dock. One whose launch is on a page not read yet, but whose statuses,

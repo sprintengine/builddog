@@ -4165,6 +4165,10 @@ export const en = {
           `Sub-agent "${agentId}" is still working. Wait for it with subagent.status, or cancel it first.`,
         subAgentIsNotOne: (agentId: unknown) => `Sub-agent "${agentId}" is not one that has ended.`,
         theTaskDidNotReach: 'The task did not reach the sub-agent.',
+        notSignedInAndAsked: (cli: string) =>
+          `${cli} is not signed in, and the person has been shown a sign-in, so do not start this sub-agent again: its result reaches you as a notice if they sign in.`,
+        notSignedIn: (cli: string) =>
+          `${cli} is not signed in, so ask the person to sign in, then give this sub-agent its task again with subagent.resume.`,
         itsResultReachesYouAs2:
           'Its result reaches you as a notice when this round ends; end your turn or call subagent.status with wait.',
         reasonMustBeAtMost: (max: unknown) => `"reason" must be at most ${max} characters.`,
@@ -5945,6 +5949,8 @@ export const en = {
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
+      // Beside a sub-agent's name, in its parent's chat.
+      isNotSignedIn: (cli: string) => `${cli} isn't signed in.`,
       theCallDidNotCome:
         'The call did not come from an agent of this app, so there is no session to tell; read agent.status instead.',
       thisBuildDogDoesNotTell:
@@ -6866,6 +6872,8 @@ export const en = {
         round: (round: number) => `Round ${round}`,
         failedAfter: (took: unknown) => `Failed after ${took}`,
         failed: 'Failed',
+        // A sub-agent whose CLI is not signed in.
+        notSignedIn: 'Not signed in',
         stoppedAfter: (took: unknown) => `Stopped after ${took}`,
         stopped: 'Stopped',
         doneIn: (took: unknown) => `Done in ${took}`,
@@ -16384,6 +16392,7 @@ export const en = {
         isNotInstalledOnThis: (binary: unknown) => `${binary} is not installed on this machine.`,
         couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
         didNotSignIn: (name: unknown, reason: string) => `Couldn't sign in to ${name}.${reason ? ` ${reason}` : ''}`,
+        codexDeviceCodeIsOff: "Turn on device code sign-in for Codex in ChatGPT's security settings, then try again.",
         printedNoSignInLink: (binary: unknown) => `${binary} didn't give a sign-in link.`,
         thatSignInHasAlready: 'That sign-in has already ended.',
       },
