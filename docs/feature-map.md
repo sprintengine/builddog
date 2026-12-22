@@ -350,6 +350,20 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 (section 16). Tests: `src/server/agent-surfaces/agent-surfaces.test.ts`,
 `src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.test.tsx`.
 
+**Secrets that a chat's agent asks for** (`secret.ask`, `secret.fetch`): the asks, where a value is kept and
+for how long, and the tools in `src/server/agent-secrets/`; the request that carries a value in
+`src/main/module-host/secret-request.ts`, shared with the extensions' secrets (`src/main/module-host/module-secrets.ts`);
+the masking of a saved value in what a chat records in `src/server/agent-secrets/secret-mask.ts` and
+`src/main/conversation-secret-stream.ts`. The card is
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx`, and the phone's is
+`mobile/src/features/conversations/SecretAskCard.tsx`. Wire: `agentSecrets.*` (capability `agent-secrets`,
+`packages/studio-protocol/src/agent-secrets.ts`). An extension's own box is the catalogue's SecretField
+(`src/renderer/src/components/extensions/components/componentsSecret.tsx`), saved with `surfaces.saveSecret`.
+Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-secret-stream.test.ts`,
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsSecret.test.tsx`, and end to end in
+`src/seams/studioRpcSeam.test.ts`.
+
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another

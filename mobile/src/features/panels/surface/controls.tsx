@@ -192,7 +192,7 @@ export function ListItemView({ node, path }: Props) {
 }
 
 /** A field's label above it, or kept as its name alone (`labelHidden`). */
-function Labelled({ label, hidden, aside, children }: { label: string; hidden: boolean; aside?: ReactNode; children: ReactNode }) {
+export function Labelled({ label, hidden, aside, children }: { label: string; hidden: boolean; aside?: ReactNode; children: ReactNode }) {
   const { colors } = useTheme();
   // In a row, a field takes the room that is left and gives it back, so the buttons after it stay on screen.
   const inColumn = useContext(ColumnContext);
@@ -217,7 +217,7 @@ function useValueSend(node: ComponentNode, change = "onChange") {
   return { view, callback, send };
 }
 
-function useInputLook(invalid: boolean, disabled: boolean): TextStyle {
+export function useInputLook(invalid: boolean, disabled: boolean): TextStyle {
   const { colors } = useTheme();
   return {
     ...typography.body,
@@ -604,3 +604,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
 });
+
+/** The look of a box that is typed in, for a control with a file of its own. */
+export const controlStyles = { input: styles.input };

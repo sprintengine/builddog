@@ -41,6 +41,7 @@ import {
   subagentStartFacts,
 } from "./subagentLogic";
 import { cliForChatProvider } from "./launchLogic";
+import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
 import { knowledgeSearchHead, knowledgeSourceCount, knowledgeStepRuns } from "./knowledgeStepLogic";
@@ -69,6 +70,8 @@ export type StepDetailSource = {
   chat: string;
   /** The files the chat's agent showed, read from the desktop; null or absent where it does not serve them. */
   fileViews?: ChatFileViews | null;
+  /** What the chat's agent asks the person for; null or absent where the desktop does not keep it. */
+  secretAsks?: ChatSecretAsks | null;
   /** The paired desktop's name, where a card says something is done there. */
   desktopName?: string | null;
   /** The workflows the chat's agent started, for a Workflow call's row. */
@@ -299,7 +302,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
         <ToolStepRow key={tool.id} tool={tool} source={source} />
       ))}
       {cards.map((tool) => (
-        <ShownStepCard key={tool.id} tool={tool} source={source} />
+        <ShownStepCard key={tool.id} tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
       ))}
     </View>
   );

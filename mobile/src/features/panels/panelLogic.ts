@@ -106,6 +106,7 @@ export const PHONE_DRAWN_COMPONENTS = [
   "Dialog",
   "Drawer",
   "DateTimeInput",
+  "SecretField",
 ] as const;
 
 export type PhoneDrawnComponent = (typeof PHONE_DRAWN_COMPONENTS)[number];

@@ -85,6 +85,7 @@ import { uploadEach } from "./photoPicks";
 import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useChatSecretAsks } from "./SecretAskCard";
 import { useChatFileViews } from "./ShownStepCards";
 import { useChatEditorShown } from "./editorShown";
 import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
@@ -404,6 +405,7 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -1044,6 +1046,7 @@ export function ConversationScreen({
       sentImages,
       chat: stepChat,
       fileViews,
+      secretAsks,
       desktopName: session?.desktopName ?? null,
       workflows: chat.pills.workflows,
       ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
@@ -1056,6 +1059,7 @@ export function ConversationScreen({
       sentImages,
       stepChat,
       fileViews,
+      secretAsks,
       session?.desktopName,
       chat.pills.workflows,
       onOpenWorkflow,
