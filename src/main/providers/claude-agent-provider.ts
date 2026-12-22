@@ -502,6 +502,8 @@ type SessionState = {
   // Shells, monitors and workflows the child runs, by task. The background
   // ones are what `session_updated` lists as `backgroundTasks`.
   tasks: Map<string, TrackedTask>
+  // The newest run of each task the live child has reported (isLateTaskMessage).
+  taskRuns: Map<string, string>
   // The workflows the child runs (claude-workflows.ts), and the timer that
   // reads on in their agents' transcripts while any has something to read.
   workflows: ClaudeWorkflows
@@ -934,6 +936,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   function stopTrackedTasks(state: SessionState): void {
     const listed = backgroundWorkList(state)
     state.tasks.clear()
+    state.taskRuns.clear()
     state.schedules = []
     state.keptSchedules = []
     if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
@@ -2138,6 +2141,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         agentsMoving: null,
         agentLanes: new Map(input.knownSubagentLanes),
         tasks: new Map(),
+        taskRuns: new Map(),
         workflows: new ClaudeWorkflows({ now }),
         workflowPoll: null,
         monitorCalls: new Map(),
@@ -3461,6 +3465,7 @@ export function mapSdkMessage(
     subagents?: Map<string, TrackedSubagent>
     agentLanes?: Map<string, string>
     tasks?: Map<string, TrackedTask>
+    taskRuns?: Map<string, string>
     workflows?: ClaudeWorkflows
     monitorCalls?: Map<string, { persistent: boolean }>
     lastChainUuid?: string | null
@@ -3772,6 +3777,7 @@ export function mapSdkMessage(
       if (message.subtype !== 'compact_boundary') {
         // Spawned agents report through `task_*` system messages, and so do
         // the shells and monitors the child runs in the background.
+        if (isLateTaskMessage(state.taskRuns, message)) break
         events.push(...mapTaskMessage(state, message))
         events.push(...mapBackgroundTaskMessage(state, message))
         const workflow = state.workflows?.noteTaskMessage(message)
@@ -4297,6 +4303,20 @@ export function mapSdkMessage(
       break
   }
   return events
+}
+
+// Whether a task message is from an earlier run of its task than one already
+// seen. A resumed agent keeps its task id and gets a new `run_id`, and a notice
+// of the run before it that comes late would close the lane it works in. The
+// run ids of one task sort in the order the runs began; a Claude Code older
+// than them sends none, and nothing of its is late.
+function isLateTaskMessage(runs: Map<string, string> | undefined, message: Record<string, unknown>): boolean {
+  const { task_id: taskId, run_id: run } = message
+  if (!runs || typeof taskId !== 'string' || typeof run !== 'string' || !run) return false
+  const newest = runs.get(taskId)
+  if (newest !== undefined && run < newest) return true
+  runs.set(taskId, run)
+  return false
 }
 
 // Claude Code reports each spawned agent through `task_*` system messages:
