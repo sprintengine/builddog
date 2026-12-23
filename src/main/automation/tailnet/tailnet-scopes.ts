@@ -172,6 +172,7 @@ function needsCallingAgent(toolName: string): boolean {
     toolName.startsWith('plugin.') ||
     toolName.startsWith('worktree.') ||
     toolName.startsWith('subagent.') ||
+    toolName.startsWith('secret.') ||
     toolName === 'conversation.compact'
   )
 }
@@ -204,6 +205,9 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   }
   if (toolName.startsWith('file.')) {
     return copy.main.automation.tailnet.tailnetScopes.showsFilesInTheCalling(toolName)
+  }
+  if (toolName.startsWith('secret.')) {
+    return copy.server.agentSecrets.localOnly(toolName)
   }
   if (toolName.startsWith('surface.')) {
     return copy.server.agentSurfaces.localOnly(toolName)

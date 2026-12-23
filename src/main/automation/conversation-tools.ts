@@ -357,9 +357,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         "whose project installs its dependencies first (an opt-in in this machine's Settings) answers while the " +
         'install runs, with "dependencyInstall" saying so: the chat and its session are there, and `prompt` is ' +
         'sent once the install ends, however it ends. With "container", the chat starts in a fresh container of ' +
-        'its own. Each call makes a new container. The first container at a place can take several minutes, ' +
-        'because the image is downloaded or built there first, and so can the first chat there on each agent CLI, which is ' +
-        'installed there once.',
+        'its own.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -468,9 +466,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           name: { type: 'string', description: 'Agent display name; one from the name pool when omitted.' },
           notifyParent: {
             type: 'boolean',
-            description:
-              'Tell the calling agent when the chat finishes a turn, fails or closes, with a short notice that ' +
-              'arrives as a new message once the caller is idle. Defaults to true.',
+            description: 'Whether the calling agent gets that notice. Defaults to true.',
           },
           container: {
             type: 'object',

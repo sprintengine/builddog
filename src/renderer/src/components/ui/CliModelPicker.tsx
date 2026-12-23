@@ -28,6 +28,8 @@ import type { AgentCli } from '../../../../shared/workspace'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { copy } from '../../../../shared/copy'
+import { isCustomAgentCli } from '../../../../shared/custom-agents'
+import { customAgentName } from '../../utils/customAgentNames'
 
 export type { CliRuntimeOption, CliRuntimePickerOption } from './cliRuntimeCatalog'
 
@@ -896,7 +898,9 @@ export function CliModelPickerButton({
   const [open, setOpen] = React.useState(false)
   const resolvedOptions = React.useMemo(() => {
     const normalized = normalizeCliRuntimeOptions(options, cli)
-    return normalized.some((option) => option.value === cli) ? normalized : [{ value: cli, label: cli }, ...normalized]
+    if (normalized.some((option) => option.value === cli)) return normalized
+    // One that the person added keeps its name in its chats after it was removed.
+    return [{ value: cli, label: isCustomAgentCli(cli) ? customAgentName(cli) : cli }, ...normalized]
   }, [options, cli])
   const selected = resolvedOptions.find((option) => option.value === cli) ?? resolvedOptions[0]
   if (!selected) return null

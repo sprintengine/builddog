@@ -1547,7 +1547,8 @@ export default function WorkspaceManager() {
   // spawn menu, New workspace roster). Driven by the installed-plugin catalog
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
   // agents instead of a hardcoded list. While the registry is loading or after a
-  // registry error this falls back to the legacy bundled options.
+  // registry error this falls back to the legacy bundled options. Only the ones
+  // that run in a terminal, which is what every spawn below starts.
   const cliModelManifest = useCliModelManifest()
   const agentCliCatalog = useMemo(
     () =>
@@ -1562,7 +1563,7 @@ export default function WorkspaceManager() {
         cliModelCatalog,
         Date.now(),
         cliModelManifest,
-      ),
+      ).filter((option) => !option.chatOnly),
     [
       pluginCatalogStatus,
       pluginCatalogEntries,

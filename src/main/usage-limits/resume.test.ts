@@ -888,6 +888,20 @@ test('a restart writes down only the chats that were working, and sends each one
   assert.deepEqual(after.resumer.state().notices, [])
 })
 
+test('a chat that only waits on the person after its turn was not cut off by a restart; one that waits inside its turn was', async () => {
+  const before = await started({ storage: memoryStorage() })
+  const afterTurn = chatN(1)
+  const insideTurn = chatN(2)
+  before.addChat(afterTurn, { phase: 'waiting_for_input', status: 'ready' })
+  before.addChat(insideTurn, { phase: 'waiting_for_input', status: 'awaiting_approval' })
+  await before.resumer.recordRestart()
+  assert.deepEqual(
+    before.resumer.state().notices.map((notice) => notice.agentId),
+    [insideTurn.agentId],
+  )
+  await before.resumer.dispose()
+})
+
 test('a chat that the person stops while its resume runs is not sent on again', async () => {
   const storage = memoryStorage()
   const before = await started({ storage })

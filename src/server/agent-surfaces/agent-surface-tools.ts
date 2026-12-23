@@ -1,5 +1,6 @@
 import { jsonValueProblem, type JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { JsonObject } from '../../../packages/extension-sdk/src/surfaces/model'
+import { COMPONENT_CATALOG_ID } from '../../../packages/extension-sdk/src/components/surface-catalog'
 import { isStudioAgentSurfaceId } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import {
@@ -39,7 +40,7 @@ const MAX_DESCRIBED = 12
 export type AgentSurfaceToolsDeps = { surfaces: AgentSurfaces }
 
 const FORMAT =
-  'A surface is A2UI 1.0 for BuildDog’s components catalogue (`builddog/catalog/7`): a flat list of components, each ' +
+  `A surface is A2UI 1.0 for BuildDog’s components catalogue (\`${COMPONENT_CATALOG_ID}\`): a flat list of components, each ` +
   '`{ "id": "go", "component": "Button", ...props }`, with one whose id is `root`. A component that holds text takes ' +
   '`text`; one that holds others takes `children`, their ids in order, or a template `{ "componentId": "row", ' +
   '"path": "/items", "key": "id" }` that draws `row` once for each item of the list at `path` (paths inside it are ' +
@@ -48,7 +49,7 @@ const FORMAT =
   'DateTimeInput writes what the person enters into the data on their side. A press sends an action, ' +
   '`"onPress": { "event": { "name": "deploy", "context": { "env": { "@path": "/form/env" } } } }`, and you receive ' +
   'its name, its context and the pressed control’s text: put every value that you need in the context, and give ' +
-  'no other prop (such as onChange) an event. A Dialog or Drawer opens from a path under `/view`. Components: ' +
+  'no other prop (such as onChange) an event. Never ask for a password or a key in a surface: use secret.ask. A Dialog or Drawer opens from a path under `/view`. Components: ' +
   `${surfaceComponentNames().join(', ')}. surface.check lists a component’s props and checks a surface without ` +
   'showing it; an error names the component, the prop and what it takes.'
 

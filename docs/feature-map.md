@@ -140,6 +140,15 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**The person's own MCP servers in every chat** (each one that is switched on and added for every project reaches a chat of
+any agent that takes MCP servers; one that the agent cannot connect to is left out, and the card says why): which servers
+is `userWideChatMcpServers` in `src/main/conversation-launch-service.ts`, handed out by `src/main/conversation-runtime.ts`.
+Claude and Codex chats take them with the extensions' servers. An ACP agent takes them as its session opens
+(`addedServers` and `acpMcpServers` in `src/main/providers/acp-conversation-provider.ts`), is started once more without them
+when it does not open a session with them, and reopens its session when they change. An agent that the person added takes
+them too. Tests:
+`src/main/providers/acp-added-mcp-servers.test.ts`, `src/main/user-wide-mcp-servers.test.ts`.
+
 **Signing in to an MCP server of a chat on another machine** (the page opens in this device's browser, which ends on an
 address that does not load here, and the person pastes that address back): the check and the request on the machine that
 runs the chat are `src/main/mcp-sign-in-return.ts`, called from `mcpServerAction` in `src/main/conversation-runtime.ts`. The
@@ -396,6 +405,24 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 (section 16). Tests: `src/server/agent-surfaces/agent-surfaces.test.ts`,
 `src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.test.tsx`.
 
+**Secrets that a chat's agent asks for** (`secret.ask`, `secret.fetch`): the asks, where a value is kept and
+for how long, and the tools in `src/server/agent-secrets/`; the request that carries a value in
+`src/main/module-host/secret-request.ts`, shared with the extensions' secrets (`src/main/module-host/module-secrets.ts`);
+the masking of a saved value in what a chat records in `src/server/agent-secrets/secret-mask.ts` and
+`src/main/conversation-secret-stream.ts`. The card is
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx`, and the phone's is
+`mobile/src/features/conversations/SecretAskCard.tsx`. Wire: `agentSecrets.*` (capability `agent-secrets`,
+`packages/studio-protocol/src/agent-secrets.ts`). An extension's own box is the catalogue's SecretField
+(`src/renderer/src/components/extensions/components/componentsSecret.tsx`), saved with `surfaces.saveSecret`.
+While an ask waits, the chat's phase is `waiting_for_input`, as with an open question: `waitingSince` in
+`agent-secrets.ts`, read by `src/main/conversation-runtime.ts` (`personAwaitedSince`) and wired in
+`src/server/core/studio-core.ts`, which also gives such a chat its session again after a restart.
+Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-secret-stream.test.ts`,
+`src/main/conversation-runtime-person-awaited.test.ts`, `src/server/core/studio-secret-waits.test.ts`,
+`src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsSecret.test.tsx`, and end to end in
+`src/seams/studioRpcSeam.test.ts`.
+
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
@@ -547,6 +574,12 @@ mutation classes in
 A tool that waits (`subagent.*` and `conversation.wait` with a wait, `surface.ask`) starts with `beginGatewayWait` in
 `src/server/tools/client-tool-gateway.ts`, which cuts the wait to what the agent's CLI holds a call open for and says when
 the agent gave up. Codex's limit is set in `src/main/codex-mcp-overrides.ts`. Tests: `src/main/automation/mcp-dispatch.test.ts`.
+
+**The short list of tools** (an agent that sends its model every tool it is given is listed a few of ours and
+`tool_search`, which adds the tools it finds to that connection's own list, so each is then called, asked about, shown and
+audited by its own name; OpenCode 1.x): `src/main/automation/short-tool-list.ts`, used by `mcp-dispatch.ts`. The profile's
+`shortToolList` in `src/main/providers/acp-conversation-provider.ts` switches it on, and the stdio bridge declares it on
+connect. Tests: `src/main/automation/short-tool-list.test.ts`.
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
@@ -1920,6 +1953,21 @@ and started from its package manager's launcher in `src/main/providers/cli-child
 `src/main/cli-update-settle.test.ts`, `src/main/command-on-path.test.ts`,
 `src/main/providers/cli-child-process.windows.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 
+**Agents that the person adds** (Settings ▸ Agents ▸ Agents you add: any program that speaks the Agent Client
+Protocol): what such an agent is, and the rule that tells one from its id alone (`acp-<name>`, with the chat provider
+`acp-<name>-agent`), in `packages/studio-protocol/src/custom-agents.ts`. The server keeps them in
+`src/server/custom-agents/custom-agent-store.ts`, with their variables sealed, and `custom-agent-service.ts` starts one
+before it saves it. `agent-registry.ts` reads and checks the public registry's list, and `agent-installer.ts` installs a
+version of an agent from it. A chat on one runs on the shared provider with the profile in
+`src/main/providers/custom-agent-profile.ts`. The list and its form are
+`src/renderer/src/components/settings/CustomAgentsSection.tsx`, and the registry's search is `AgentRegistryList.tsx`
+beside it. An agent wears its first letter, on the desktop
+(`CliIcon.tsx`) and the phone (`mobile/src/components/glyphs/CliLogo.tsx`). Wire: `customAgents.*`, an owner's alone
+(`packages/studio-protocol/src/agent-settings.ts`). A managed policy turns them off with `limits.agents.allowCustom`.
+Tests: `src/server/custom-agents/custom-agent-service.test.ts`, `agent-registry.test.ts` and `agent-installer.test.ts`
+beside it, `packages/studio-protocol/test/custom-agents.test.ts`,
+`src/renderer/src/components/settings/CustomAgentsSection.test.tsx`.
+
 **Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI
 reports, the model manifest and the person's own ids in `src/shared/cli-model-catalog.ts`; the manifest in
 `src/shared/cli-model-manifest.json` (refreshed from the repository by
@@ -1938,7 +1986,8 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
-**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code and Antigravity): one provider,
+**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code, Antigravity and the agents that the
+person adds): one provider,
 `src/main/providers/acp-conversation-provider.ts`, with a row for each agent in its `ACP_PROFILES`, which holds
 everything that differs between them. How an agent's own tool calls are read is
 `src/main/providers/acp-tool-calls.ts`, its errors `acp-failures.ts`, and the model list kept for an agent that

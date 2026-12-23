@@ -2,11 +2,13 @@ import { createContext, useContext, useState, type JSX } from 'react'
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { copy } from '../../../../../shared/copy'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
 import { placeSubagentSignIns, type SubagentMention } from '../../../../../shared/subagent-sign-in-place'
 import { showToast } from '../../../store/toastStore'
 import { OutlineButton } from '../../ui'
 import { ChatSignIn } from './ChatSignIn'
 import type { StudioSubagent } from './chatSubagents'
+import { failureSignsIn } from './cliSignIn'
 import type { TranscriptEntry } from './conversationProjection'
 import { SignInWords } from './signInWords'
 import { harnessName } from './subagentIcon'
@@ -58,24 +60,27 @@ export function subagentSignInPlaces(
 
 const NO_PLACES: ReturnType<typeof subagentSignInPlaces> = new Map()
 
-/** One sign-in, by the best way there is: its own button, else a terminal's, else the command in words. */
+/**
+ * One sign-in, by the best way there is: its own button, else a terminal's,
+ * else the agent's own words where `says` has them, else the command in words.
+ */
 export function SignInOffer({
   ways,
   cli,
   name,
+  says,
 }: {
   ways: ChatSignInWays
   cli: string | null
   name: string
+  says?: string | null
 }): JSX.Element {
   const [opening, setOpening] = useState(false)
   const { flow, open } = ways
   if (flow) return <ChatSignIn flow={flow} onSignedIn={() => undefined} />
   if (!open)
     return (
-      <p className="mt-1 text-meta text-[color:var(--text-muted)]">
-        <SignInWords cli={cli} name={name} />
-      </p>
+      <p className="mt-1 text-meta text-[color:var(--text-muted)]">{says || <SignInWords cli={cli} name={name} />}</p>
     )
   const signIn = async () => {
     setOpening(true)
@@ -92,9 +97,24 @@ export function SignInOffer({
   )
 }
 
+/** The ways that can help with a sub-agent's failure, and the words of an agent that the person added. */
+export function subagentSignInOffer(
+  ways: ChatSignInWays,
+  { cli, failure, error }: Pick<StudioSubagent, 'cli' | 'failure' | 'error'>,
+): { ways: ChatSignInWays; says?: string | null } {
+  if (!isCustomAgentCli(cli)) return { ways }
+  return { ways: failureSignsIn(cli, failure) ? ways : { ...ways, open: undefined }, says: error }
+}
+
 function SubagentSignIn({ subagent, chat }: { subagent: StudioSubagent; chat: ChatSubagents }): JSX.Element {
   const ways = useChatSignIn({ ...chat, agentId: subagent.id, providerId: subagent.providerId })
-  return <SignInOffer ways={ways} cli={subagent.cli} name={subagent.cli ? harnessName(subagent.cli) : subagent.name} />
+  return (
+    <SignInOffer
+      {...subagentSignInOffer(ways, subagent)}
+      cli={subagent.cli}
+      name={subagent.cli ? harnessName(subagent.cli) : subagent.name}
+    />
+  )
 }
 
 /** The sign-ins that belong at these places of the chat, by a step's id or by `noticePlace`. */

@@ -1,7 +1,7 @@
 # Secrets and GitHub: brokered credentials
 
-An extension never holds an API key or a token. It hands a secret to the host
-once, and afterwards asks the host to make the request that needs it; for
+An extension need never hold an API key or a token. The person saves one with
+the host, and the extension asks the host to make the request that needs it; for
 GitHub, the host uses the person's own sign-in. Both live in the worker.
 Check `studio.supports('secrets')` / `studio.supports('github')` first.
 
@@ -19,15 +19,6 @@ export function activate(studio: MainHost): void {
       : { ok: false as const, message: `Give a ${name}.` }
 
   studio.registerMethods({
-    // A surface collects the key in a password field and sends it once.
-    'key.set': {
-      access: 'operate',
-      params: text('key'),
-      handler: async (key) => {
-        const stored = await secrets.set('weather-api', key, { allowedOrigins: ['https://api.weather.example'] })
-        return stored.ok ? { ok: true, result: null } : stored
-      },
-    },
     forecast: {
       access: 'read',
       params: text('city'),
@@ -45,8 +36,13 @@ export function activate(studio: MainHost): void {
 }
 ```
 
-- `set(name, value, { allowedOrigins })` binds the secret to origins at the
-  moment it is stored. `fetchWithSecret` refuses any other origin
+- **Ask for a key with a `SecretField`** in a surface panel (the `components`
+  topic). It saves straight into these secrets, under the name and for the
+  sites that you give it, and your code is told only that a value was saved.
+- `set(name, value, { allowedOrigins })` is for a value that your code already
+  has, such as a token that a sign-in answered with, and for a panel that draws
+  its own page. The value passes through your code on the way. It is bound to
+  its origins at the moment it is stored. `fetchWithSecret` refuses any other origin
   (`origin_not_allowed`), and only `https:` origins are accepted.
 - `placement` says where the host puts it: a header (`{ header, scheme? }`,
   scheme `Bearer` | `token` | `Basic` | `''`) or a query parameter

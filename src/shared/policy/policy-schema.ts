@@ -104,6 +104,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
             modelManifest: feed(words.feedModelManifest),
             marketplace: feed(words.feedMarketplace),
             extensionCatalogue: feed(words.feedExtensionCatalogue),
+            agentRegistry: feed(words.feedAgentRegistry),
           },
         },
         extensions: {
@@ -135,6 +136,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
           doc: words.agents,
           fields: {
             allow: { kind: 'list', doc: words.agentsAllow },
+            allowCustom: { kind: 'boolean', doc: words.agentsAllowCustom },
             env: { kind: 'record', doc: words.agentsEnv, of: { kind: 'map', doc: words.agentsEnvVariables } },
             maxPermissionMode: { kind: 'enum', doc: words.agentsMaxPermissionMode, values: POLICY_PERMISSION_CAPS },
           },
@@ -163,6 +165,7 @@ export type ManagedPolicy = {
       modelManifest?: PolicyFeed
       marketplace?: PolicyFeed
       extensionCatalogue?: PolicyFeed
+      agentRegistry?: PolicyFeed
     }
     extensions?: {
       enabled?: boolean
@@ -179,6 +182,7 @@ export type ManagedPolicy = {
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }
     agents?: {
       allow?: string[]
+      allowCustom?: boolean
       env?: Record<string, Record<string, string>>
       maxPermissionMode?: PolicyPermissionCap
     }
@@ -187,5 +191,11 @@ export type ManagedPolicy = {
 }
 
 /** The hosted feeds that a policy can switch off or mirror. */
-export const POLICY_FEEDS = ['skillSources', 'modelManifest', 'marketplace', 'extensionCatalogue'] as const
+export const POLICY_FEEDS = [
+  'skillSources',
+  'modelManifest',
+  'marketplace',
+  'extensionCatalogue',
+  'agentRegistry',
+] as const
 export type PolicyFeedId = (typeof POLICY_FEEDS)[number]

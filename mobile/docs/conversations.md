@@ -794,6 +794,16 @@ device holds, and it runs the plugin's servers there, so the card says to
 install it in Studio on that desktop. A call that failed, or whose answer
 names no plugin, is its step.
 
+A password, a key or another secret that the agent asks for with
+`secret.ask` is a card to answer (`SecretAskCard.tsx`): what it is for, the
+page where you find it, a box, and BuildDog's own line about where the value
+goes. What you type stays in the card until you save it, and goes up with
+`agentSecrets.save`. It is in no draft and in none of the phone's caches. An
+answer given on the desktop, or on another device, shows here at once. The
+card is drawn where the desktop advertises `agent-secrets`; a pairing that
+may only read the chat sees it without the box, and on an older desktop the
+call is its step.
+
 ### A message queued on the desktop
 
 A desktop that advertises `conversation-queued-sends` holds a message queued

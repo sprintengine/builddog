@@ -26,6 +26,7 @@ export function stepShownToUser(tool: TranscriptToolEntry): boolean {
     isCliToolOffer(tool) ||
     isFileView(tool) ||
     agentSurfaceCall(tool) !== null ||
+    secretAskCall(tool) !== null ||
     isWorkflowCall(tool)
   )
 }
@@ -115,6 +116,19 @@ export function agentSurfaceCall(
     tool.inputTruncated === true ||
     (typeof input === 'object' && input !== null && !Array.isArray(input) && 'components' in input)
   return drawn[1] === 'show' || draws ? (drawn[1] as 'show' | 'ask') : null
+}
+
+/**
+ * The name of the password, key or other secret that a call of Studio's
+ * `secret.ask` asks the person for, under any runtime's spelling of the tool.
+ * Null for any other call, and for a `secret.ask` that gives only the name,
+ * which reads what came of an ask and so is a step of the work.
+ */
+export function secretAskCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverName' | 'input'>): string | null {
+  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
+  if (!studio || !/(?:^|[_./])secret[._]ask$/u.test(tool.name)) return null
+  const input = tool.input as Record<string, unknown> | undefined
+  return typeof input?.name === 'string' && typeof input.title === 'string' ? input.name : null
 }
 
 /** The agents a turn spawned, drawn as cards outside its runs' folds. */

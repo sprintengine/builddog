@@ -201,6 +201,14 @@ export const STUDIO_EXTENSION_UPLOAD_CAPABILITY = 'extension-upload' as const
 export const STUDIO_SURFACE_PANELS_CAPABILITY = 'surface-panels' as const
 
 /**
+ * This Studio takes what a person types in a surface panel's SecretField
+ * (`surfaces.saveSecret`), which it saves into the extension's own secrets. A
+ * client of a Studio without it draws no box there, and says that BuildDog on
+ * that machine must be updated.
+ */
+export const STUDIO_SURFACE_SECRETS_CAPABILITY = 'surface-secrets' as const
+
+/**
  * This Studio keeps the surfaces that its chats' agents draw in their chats
  * (`agent-surfaces.ts`): the `agentSurfaces.surface` stream and
  * `agentSurfaces.act`. A surface is data that the chat's record holds, which
@@ -208,6 +216,14 @@ export const STUDIO_SURFACE_PANELS_CAPABILITY = 'surface-panels' as const
  * them.
  */
 export const STUDIO_AGENT_SURFACES_CAPABILITY = 'agent-surfaces' as const
+
+/**
+ * This Studio keeps what its chats' agents ask the person for in secret
+ * (`agent-secrets.ts`): the `agentSecrets.asks` stream, `agentSecrets.save`
+ * and `agentSecrets.dismiss`. A client of a Studio without it draws no card,
+ * so nobody types a password into a form that cannot be sent.
+ */
+export const STUDIO_AGENT_SECRETS_CAPABILITY = 'agent-secrets' as const
 
 /**
  * The agent CLIs on the Studio's machine: `cliRuntimes.*` (detect, install,
@@ -749,6 +765,23 @@ export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as cons
 export const STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY = 'layout-templates-sync' as const
 
 /**
+ * The agents that the person added themselves on this machine
+ * (`customAgents.list`, `customAgents.save`, `customAgents.remove`,
+ * 2026-12-22). Only an owner's connection is answered. A client needs it to
+ * edit them, not to run them: `cliRuntimes.list` and `providers.list` name
+ * them as they name any other agent.
+ */
+export const STUDIO_CUSTOM_AGENTS_CAPABILITY = 'custom-agents' as const
+
+/**
+ * Agents of the public ACP registry can be installed on this machine
+ * (`customAgents.registry`, `customAgents.install`, 2026-12-23). Only an
+ * owner's connection is answered. A client that does not find it offers the
+ * form for a command alone.
+ */
+export const STUDIO_AGENT_REGISTRY_CAPABILITY = 'agent-registry' as const
+
+/**
  * This Studio turns a recording into text with a speech provider that one of
  * its extensions contributes (`speech.ts`): `speech.status`, the
  * `speech.changed` push and `speech.transcribe`, and `uploads.begin` takes
@@ -828,7 +861,9 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
+  STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
   STUDIO_BROWSER_TABS_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
@@ -860,6 +895,8 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
+  STUDIO_CUSTOM_AGENTS_CAPABILITY,
+  STUDIO_AGENT_REGISTRY_CAPABILITY,
 ] as const
 
 /**

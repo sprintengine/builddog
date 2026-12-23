@@ -1169,15 +1169,15 @@ function forEveryProject(server: McpServerConfig): boolean {
 }
 
 /**
- * The servers that the person added for every project and that a chat of
- * `client` gets: each one switched on and meant for that CLI.
+ * The servers that the person added for every project and that every chat gets,
+ * whichever agent runs it: each one that is switched on. A server's `clients`
+ * are only the CLIs whose own config files a terminal launch writes it into.
  */
 export function userWideChatMcpServers(
   servers: Readonly<Record<string, McpServerConfig>> | undefined,
-  client: string,
 ): ConversationMcpServer[] {
   return Object.values(servers ?? {})
-    .filter((server) => server.enabled && forEveryProject(server) && server.clients.includes(client))
+    .filter((server) => server.enabled && forEveryProject(server))
     .map((server) => ({ ...conversationMcpServer(server), addedByPerson: true as const }))
 }
 

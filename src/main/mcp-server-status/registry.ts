@@ -17,7 +17,8 @@ import type { AgentMcpServerStatus, AgentMcpTool } from '../../shared/skills'
 
 export type McpServerReport = {
   id: string
-  status: AgentMcpServerStatus
+  /** Absent for an agent that does not say how its servers connected (an ACP one). */
+  status?: AgentMcpServerStatus
   error?: string
   toolCount?: number
   /** The tools a connected server brought, where the CLI lists them. */

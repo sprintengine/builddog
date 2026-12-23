@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
+import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { meshConversationSessionId } from '../../../../../shared/tailnet-mesh'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
@@ -651,7 +652,15 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
               parentAgentId: subagent.parentAgentId,
               parentName: subagent.parentName,
               onGoToParent: subagent.onGoToParent,
-              signedOut: subagent.row.failure?.kind === 'auth_expired',
+              ...(subagent.row.failure?.kind === 'auth_expired'
+                ? {
+                    signedOut: {
+                      cli: cliForConversationProvider(subagent.row.providerId),
+                      failure: subagent.row.failure,
+                      error: subagent.row.error ?? null,
+                    },
+                  }
+                : {}),
               ...(access !== null && access !== 'operate'
                 ? { blocked: appCopy.panels.agentChat.listedChat.pairingReadOnlySubagent(machineName) }
                 : {}),

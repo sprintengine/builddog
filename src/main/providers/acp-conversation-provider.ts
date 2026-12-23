@@ -23,6 +23,7 @@ import {
 } from './acp-tool-calls'
 import { AgentFailureError } from './agent-failure-error'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import type { OfferedSignIn } from './custom-agent-profile'
 import { answerAcpForm, distinctNames } from './acp-questions'
 import { grokContextUsed, grokContextWindow, grokTurnUsage, readGrokToolCall } from './grok-messages'
 import {
@@ -36,6 +37,8 @@ import {
   acpErrorFailure,
   acpErrorText,
   acpRetryReason,
+  withoutValues,
+  type CleanText,
   acpSignInRequired,
   acpUnfinishedReply,
   cursorReplyFailure,
@@ -43,17 +46,16 @@ import {
   type AcpReplyFailure,
 } from './acp-failures'
 import { copy } from '../../shared/copy'
+import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
+import { SHORT_TOOL_LIST_ENV } from '../../shared/studio-env'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
 import { cliHostSpawn, localLaunchToken, spawnCliHostChild, type CliChannelToken } from './cli-host-child'
-import {
-  isStudioGatewayName,
-  studioGatewayForChat,
-  withStudioGateway,
-  type StudioMcpServerResolver,
-} from './studio-gateway-entry'
+import { isStudioGatewayName, studioGatewayForChat, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 import { publishConversationCommands } from '../conversation-commands/registry'
+import { publishMcpServerStatus } from '../mcp-server-status/registry'
+import { handedExtensionServers } from './extension-mcp-servers'
 import { acpConversationCommands } from '../conversation-commands/acp'
 import { leadingCommandFor } from '../conversation-commands/leading-command'
 import type { ConversationCommand } from '../../shared/conversation/commands'
@@ -67,6 +69,7 @@ import type {
   CreateElicitationRequest,
   CreateElicitationResponse,
   InitializeRequest,
+  InitializeResponse,
   LoadSessionRequest,
   McpCapabilities,
   McpServer,
@@ -140,12 +143,12 @@ export type AcpProfile = {
   // One marked `retired` is no longer offered, and says how a chat saved on it runs.
   ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset; retired?: true }>
   unsupported?: Partial<Record<EnforcedPreset, string>>
-  // Set when running an `unsupported` preset as anything else would be unsafe:
+  // Set for an `unsupported` preset that would be unsafe to run as anything else:
   // a chat asked for one fails with these words and is marked so that the
   // runtime never starts it again under No flag (`permissionRefusedFinal`).
-  // Without it, a refusal is marked `permissionRefused`, and the runtime may
+  // Without them, a refusal is marked `permissionRefused`, and the runtime may
   // start the chat again with no flag and say so.
-  unsupportedIsFinal?: string
+  unsupportedIsFinal?: Partial<Record<EnforcedPreset, string>>
   // Turns this agent's own names for its tools, their input and their results
   // into the shared ones, for its steps and its approvals alike.
   readTool?: (call: AcpToolCall) => AcpToolReading
@@ -168,6 +171,17 @@ export type AcpProfile = {
   // inside the conversation, where the permission picker cannot see it.
   permissionCommands?: Record<string, EnforcedPreset>
   authHint: string
+  // For an agent that BuildDog knows only by its command: it is told the ways
+  // to sign in that each handshake names, and gives back the words for a
+  // failed sign-in, and whether BuildDog can open it in a terminal. In place
+  // of `authHint`, and said only when a sign-in is what failed.
+  handshakeSignIn?: {
+    offered: (methods: readonly OfferedSignIn[], clean: CleanText) => void
+    failure: () => { hint: string; terminal: boolean }
+  }
+  // The variables of its environment whose values are secret: no failure that
+  // the agent reports is shown or stored with one of them in it.
+  secretEnv?: readonly string[]
   authenticate?: string
   // The sign-in method to name when the agent refuses a session for want of one,
   // from those its handshake offers and what its environment holds. Only one
@@ -220,6 +234,11 @@ export type AcpProfile = {
   // by the version its handshake reports. ACP does not say what a second prompt
   // does, and others stop the running turn for it.
   promptsJoin?: (version: string | undefined) => boolean
+  // Set for an agent that sends its model every tool it is given, and reads its
+  // list again when it is told in the middle of a turn that the list changed, by
+  // the version its handshake reports. The gateway lists it a few tools, and a
+  // search adds the rest as it needs them (automation/short-tool-list.ts).
+  shortToolList?: (version: string | undefined) => boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -244,6 +263,8 @@ function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
     edit,
     bash: 'ask',
     task: 'ask',
+    // It only names our tools. Each one that it finds asks for itself.
+    [`${STUDIO_MCP_SERVER_ID}_tool_search`]: 'allow',
     webfetch: 'ask',
     websearch: 'ask',
     codesearch: 'ask',
@@ -315,6 +336,8 @@ export const ACP_PROFILES: AcpProfile[] = [
     // Seen on 1.18.32: the running turn takes the message at its next step, and
     // both prompts are answered when it ends.
     promptsJoin: (version) => version?.startsWith('1.') === true,
+    // Measured on 1.18.32: our whole list was 33,000 tokens of its first request.
+    shortToolList: (version) => version?.startsWith('1.') === true,
     authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
@@ -416,7 +439,10 @@ export const ACP_PROFILES: AcpProfile[] = [
     // No flag is agy's own startup mode, which the modes page says is auto
     // wherever auto is available, so falling back to it from Manual would
     // run looser than the person asked for.
-    unsupportedIsFinal: copy.server.acpConversationProvider.antigravityPresetRefused,
+    unsupportedIsFinal: {
+      manual: copy.server.acpConversationProvider.antigravityPresetRefused,
+      auto: copy.server.acpConversationProvider.antigravityPresetRefused,
+    },
     // Not signed in, every request fails with "Authentication required"
     // (-32000), shown with this hint. Signing in through the protocol's
     // `authenticate` would open Google's sign-in from a child nobody sees, so
@@ -510,6 +536,10 @@ function sameAcpLaunch(
     ])
   return launch(from) === launch(to)
 }
+
+/** The words for a preset that must never run as another one, or undefined when it may. */
+const finalRefusal = (profile: AcpProfile, preset: ConversationPermissionPreset | undefined): string | undefined =>
+  preset && preset !== 'none' ? profile.unsupportedIsFinal?.[preset] : undefined
 
 /** Why a CLI cannot run a preset, or null when it can. */
 function presetRefusal(profile: AcpProfile, preset: ConversationPermissionPreset): string | null {
@@ -805,10 +835,24 @@ const STDERR_TAIL_CHARS = 4000
  * the line refusing its permission setting when there is one, however much
  * usage text came after it, else its last lines (`cliStderrSummary`).
  */
-function withStderrTail(message: string, stderrTail: string): string {
-  const tail = cliStderrSummary(stderrTail)
+function withStderrTail(message: string, stderrTail: string, secrets: readonly string[]): string {
+  const tail = cliStderrSummary(withoutValues(stderrTail, secrets, stderrTail.length >= STDERR_TAIL_CHARS))
   return tail ? `${message} (${tail})` : message
 }
+
+/** The secret values that a process of the agent was started with (`AcpProfile.secretEnv`). */
+const secretValues = (profile: AcpProfile, env: NodeJS.ProcessEnv): string[] =>
+  (profile.secretEnv ?? []).flatMap((name) => env[name] ?? [])
+
+// A shorter one is a setting (`1`, `true`), and hiding it would only spoil the words around it.
+const SHORTEST_SERVER_SECRET = 8
+
+/** The values that MCP servers are handed and an agent must not be shown repeating: a header's without its scheme. */
+const serverSecretValues = (servers: readonly McpServer[]): string[] =>
+  servers
+    .flatMap((server) => ('env' in server ? server.env : 'headers' in server ? server.headers : []))
+    .map(({ value }) => value.replace(/^(?:Bearer|Basic|Token)\s+/iu, ''))
+    .filter((value) => value.length >= SHORTEST_SERVER_SECRET)
 
 type AcpSdk = typeof import('@agentclientprotocol/sdk/unstable')
 
@@ -827,6 +871,9 @@ const ACP_CLIENT_CAPABILITIES: ClientCapabilities = {
 // A chat also takes a form, which its question card asks. A check has nobody to
 // ask. A link to open is not offered: it would come from the agent alone.
 const ACP_CHAT_CAPABILITIES: ClientCapabilities = { ...ACP_CLIENT_CAPABILITIES, elicitation: { form: {} } }
+// Said to an agent whose sign-in is read off its handshake alone: it may name
+// one that runs the agent itself in a terminal, which BuildDog opens.
+const ACP_TERMINAL_SIGN_IN: ClientCapabilities = { auth: { terminal: true } }
 
 /** What this client answers when the agent asks it something. */
 type AcpClientHandlers = {
@@ -879,6 +926,9 @@ type AcpConnection = ReturnType<typeof acpConnection>
 class AcpRequestTimeoutError extends Error {}
 /** The child's side channel could not be opened, so it is started again without one. */
 class AcpSideChannelError extends Error {}
+
+/** The agent did not open its session with the added MCP servers, so it is started again without them. */
+class AcpAddedServersError extends Error {}
 
 /** The same connection, with each request given up on after `ms`. */
 function timedAcpConnection(connection: AcpConnection, ms: number): AcpConnection {
@@ -945,6 +995,8 @@ type State = {
   // The child's second channel, while it is open (`AcpProfile.sideChannel`).
   side?: AcpSideChannel
   starting?: Promise<void>
+  // Takes the secret values that the child was started with out of what it says of a failure.
+  clean?: CleanText
   nativeId?: string
   closed: boolean
   loading: boolean
@@ -955,7 +1007,12 @@ type State = {
   forkSupported: boolean
   // Where the session was opened, and with which servers, in the agent's own
   // terms: a branch of it opens in the same.
-  opened?: { cwd: string; mcpServers: ReturnType<typeof acpMcpServers> }
+  opened?: { cwd: string; mcpServers: McpServer[] }
+  // The generation (`handedExtensionServers`) of the MCP servers beside the
+  // gateway that the session was opened with, and of those that the agent
+  // would not open a session with, which are left out until they change.
+  addedServers?: string
+  refusedServers?: string
   queue?: Queue
   turn?: MockAdapterTurnInput
   // The messages sent into the running turn that it has still to answer, while
@@ -1050,6 +1107,9 @@ type Options = {
   // The app's MCP gateway on the machine the chat's CLI runs on. Null leaves
   // it out; the chat runs without Studio's tools rather than not at all.
   resolveStudioMcpServer?: StudioMcpServerResolver
+  // The MCP servers that the person added for every project. Read when a
+  // session opens and at each turn's start.
+  addedMcpServers?: () => readonly ConversationMcpServer[]
   // Keeps the last model list of an agent that cannot be asked for it; in the
   // app's data folder unless a test stands in.
   modelMemory?: AcpModelMemory
@@ -1103,7 +1163,8 @@ function withAgentConfigDir(
   return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)) }
 }
 
-async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
+/** The environment that a chat's child starts from: a terminal's, without what names the app's own chat. */
+export async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
     Object.entries(getTerminalEnv()).filter(
@@ -1185,6 +1246,12 @@ export async function probeAcpConversationCommands(
   }
 }
 
+/** An agent that said it is not signed in, as the refusal that every client offers a sign-in for. */
+const signedOutError = (profile: AcpProfile): Error =>
+  Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
+    signInRequired: true,
+  })
+
 // How long a folder whose discovery failed (the agent signed out, or not
 // answering) waits before a list read asks again.
 const DISCOVERY_RETRY_MS = 5 * 60_000
@@ -1207,6 +1274,10 @@ export async function probeAcpModels(
     spawnChild?: typeof spawn
     // The setup to ask in, which this machine's stands in for.
     setup?: AgentSetupMode
+    // Told what the agent said of itself, before a session is asked of it.
+    onHandshake?: (hello: InitializeResponse) => void
+    // Told each piece of what the process prints, on either stream.
+    onOutput?: (stream: 'stdout' | 'stderr', text: string) => void
   },
 ): Promise<ReturnType<typeof acpAgentModels> | null> {
   // An agent that cannot delete a session over ACP may over its side channel;
@@ -1238,7 +1309,7 @@ async function probeAcpModelsWith(
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: [...profile.argv, ...(side?.args ?? [])], cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
-  child.stderr.on('data', () => undefined)
+  child.stderr.on('data', (data: Buffer | string) => options.onOutput?.('stderr', data.toString()))
   child.stdin.on('error', () => undefined)
   const failed = new Promise<never>((_, reject) => {
     child.on('error', reject)
@@ -1271,6 +1342,8 @@ async function probeAcpModelsWith(
     },
     sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
   )
+  if (options.onOutput)
+    child.stdout.on('data', (data: Buffer | string) => options.onOutput?.('stdout', data.toString()))
   let channel: AcpSideChannel | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -1286,12 +1359,26 @@ async function probeAcpModelsWith(
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: ACP_CLIENT_CAPABILITIES,
+        clientCapabilities: profile.handshakeSignIn
+          ? { ...ACP_CLIENT_CAPABILITIES, ...ACP_TERMINAL_SIGN_IN }
+          : ACP_CLIENT_CAPABILITIES,
       }),
     ).catch((error: unknown) => {
       // The child may have refused the channel's own options.
       throw side ? new AcpSideChannelError() : error
     })
+    if (options.onHandshake) {
+      if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
+        throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
+      options.onHandshake(hello)
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [], (text) =>
+        withoutValues(text, secretValues(profile, env)),
+      )
+      if (hello.agentCapabilities?.auth?.status) {
+        const status = await answer(connection.authStatus()).catch(() => null)
+        if (status?.state === 'unauthenticated') throw signedOutError(profile)
+      }
+    }
     if (side) {
       if (!profile.sideChannel?.speaks(hello.agentInfo?.version ?? undefined)) throw new AcpSideChannelError()
       // Nothing is asked of the person before a chat exists.
@@ -2072,10 +2159,19 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
     else await state.connection!.setSessionMode({ sessionId: state.nativeId!, modeId: desired })
   }
-  const signedOut = () =>
-    Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
-      signInRequired: true,
-    })
+  // A failure of the start with how to sign in added to it. An agent that
+  // BuildDog knows only by its command is given its own words for that, and
+  // only when a sign-in is what failed.
+  const withSignIn = (message: string, failure: AgentFailure | null) => {
+    if (!profile.handshakeSignIn) return { message: `${message} ${profile.authHint}`, failure }
+    if (failure?.kind !== 'auth_expired') return { message, failure }
+    const { hint, terminal } = profile.handshakeSignIn.failure()
+    return {
+      message: hint ? `${message} ${hint}` : message,
+      failure: terminal ? { ...failure, terminalSignIn: true as const } : failure,
+    }
+  }
+  const signedOut = () => signedOutError(profile)
   const environment = async (input: MockAdapterSessionInput): Promise<NodeJS.ProcessEnv> =>
     (options.buildEnv ?? acpEnvironment)(input)
   const ensure = async (state: State) => {
@@ -2083,18 +2179,49 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.setup = chatAgentSetup(state.input)
     state.starting = (async () => {
-      const side = await openSideChannel()
-      if (side)
+      try {
+        await startAgent(state)
+      } catch (error) {
+        if (!(error instanceof AcpAddedServersError)) throw error
+        state.refusedServers = handedExtensionServers(addedServers(state)).generation
         try {
-          return await startChild(state, side)
-        } catch (error) {
-          if (!(error instanceof AcpSideChannelError)) throw error
+          await startAgent(state)
+        } catch (without) {
+          // It does not start without them either, so they are not the reason.
+          state.refusedServers = undefined
+          throw without
         }
-      await startChild(state, null)
+      }
     })().finally(() => {
       state.starting = undefined
     })
     return state.starting
+  }
+  const startAgent = async (state: State): Promise<void> => {
+    const side = await openSideChannel()
+    if (side)
+      try {
+        return await startChild(state, side)
+      } catch (error) {
+        if (!(error instanceof AcpSideChannelError)) throw error
+      }
+    await startChild(state, null)
+  }
+  // The MCP servers a session is opened with beside the gateway: the ones
+  // picked for this chat, then the person's for every project.
+  const addedServers = (state: State): ConversationMcpServer[] => {
+    const picked = (state.input.mcpServers ?? []).filter((server) => !isStudioGatewayName(server.id))
+    const everyProject = (options.addedMcpServers?.() ?? []).filter(
+      ({ id }) => !isStudioGatewayName(id) && !picked.some((server) => server.id === id),
+    )
+    return [...picked, ...everyProject]
+  }
+  // A server that the person switched on, off or changed since the session was
+  // opened. ACP cannot change a session's servers, so its agent is started
+  // again and reopens it, unless it still runs something of its own.
+  const followAddedServers = (state: State) => {
+    if (!state.connection || state.leftRunning.size) return
+    if (state.addedServers !== handedExtensionServers(addedServers(state)).generation) dispose(state)
   }
   // An agent found to have no side channel (another major version) is not
   // offered one again until the app restarts.
@@ -2116,6 +2243,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     ))
       env[key] = mergeJsonEnvValue(env[key], value)
     for (const [key, value] of Object.entries(side?.env ?? {})) env[key] = mergeJsonEnvValue(env[key], value)
+    const secrets = secretValues(profile, env)
+    const clean: CleanText = (text) => withoutValues(text, secrets)
+    state.clean = clean
     const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
     if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
     const sdk = await import('@agentclientprotocol/sdk/unstable')
@@ -2161,8 +2291,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     )
     spawnFailed.catch(() => undefined)
     child.stdin.on('error', () => undefined)
+    // Set while the agent is asked to open a session with the added servers.
+    let openingWithAdded = false
+    // Set when the agent ended by itself, rather than by `dispose`.
+    let endedByItself = false
     child.on('close', () => {
       if (state.child !== child) return
+      endedByItself = true
       state.child = undefined
       state.connection = undefined
       // It never answered with the channel's options, and is started again without them.
@@ -2173,7 +2308,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // The runtime clears the list of what was running with the child.
       state.leftRunning.clear()
       const exited = {
-        message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
+        message: withStderrTail(
+          copy.server.acpConversationProvider.processExited(profile.displayName),
+          stderrTail,
+          secrets,
+        ),
       }
       endContinuation(state, 'turn_failed', exited)
       cancelPermissions(state)
@@ -2231,11 +2370,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const hello = await starting.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
         clientInfo: { name: 'builddog', version: '1' },
-        clientCapabilities: ACP_CHAT_CAPABILITIES,
+        clientCapabilities: profile.handshakeSignIn
+          ? { ...ACP_CHAT_CAPABILITIES, ...ACP_TERMINAL_SIGN_IN }
+          : ACP_CHAT_CAPABILITIES,
         ...(profile.handshakeMeta ? { _meta: profile.handshakeMeta } : {}),
       })
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
         throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [], clean)
       const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
       if (tooOld) throw new AcpAgentVersionError(tooOld)
       if (profile.sideChannel && !profile.sideChannel.speaks(hello.agentInfo?.version ?? undefined)) {
@@ -2289,6 +2431,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         await openSession(
           starting,
           (hello.authMethods ?? []).map((method) => method.id),
+          profile.shortToolList?.(hello.agentInfo?.version ?? undefined) === true,
         )
       } finally {
         state.loading = false
@@ -2297,7 +2440,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
       state.connection = connection
     }
-    const openSession = async (connection: AcpConnection, authMethods: readonly string[]) => {
+    const openSession = async (connection: AcpConnection, authMethods: readonly string[], shortToolList: boolean) => {
       const resumeId = state.nativeId ?? state.input.resumeSessionId
       state.replayHistory = Boolean(resumeId && !reopens(state)) || state.seedPending
       // The app's gateway and the session's own servers, on a new session
@@ -2307,23 +2450,30 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // or in a file. Under the name a terminal launch pins the gateway into
       // the workspace's config with, so an agent that also reads that file
       // runs the session's in its place.
-      const servers = withStudioGateway(
-        gateway
-          ? studioGatewayForChat(
-              gateway,
-              { workspaceId: state.input.workspaceId, agentId: state.input.agentId, cli: profile.cli },
-              launch ? { value: launch.token } : null,
-            )
-          : null,
-        state.input.mcpServers ?? [],
-      )
-      const mcpServers = acpMcpServers(
-        servers,
+      const gatewayEntry = gateway
+        ? studioGatewayForChat(
+            gateway,
+            { workspaceId: state.input.workspaceId, agentId: state.input.agentId, cli: profile.cli },
+            launch ? { value: launch.token } : null,
+          )
+        : null
+      if (gatewayEntry && shortToolList) gatewayEntry.env = { ...gatewayEntry.env, [SHORT_TOOL_LIST_ENV]: '1' }
+      const added = addedServers(state)
+      const { generation } = handedExtensionServers(added)
+      const refused = generation === state.refusedServers
+      const reachable = acpMcpServers(
+        added,
         { ...state.mcpCapabilities, ...(profile.acceptsHttpMcp ? { http: true } : {}) },
-        profile.displayName,
+        env,
       )
+      secrets.push(...serverSecretValues(reachable.servers))
+      const mcpServers = [
+        ...acpMcpServers(gatewayEntry ? [gatewayEntry] : [], undefined, env).servers,
+        ...(refused ? [] : reachable.servers),
+      ]
       const cwd = state.input.workspaceRoot!
       state.opened = { cwd, mcpServers }
+      openingWithAdded = !refused && reachable.servers.length > 0
       let began = false
       const signedIn = <T>(open: () => Promise<T>) => withQuietSignIn(profile, connection, authMethods, env, open)
       const fresh = () => {
@@ -2352,6 +2502,25 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           state.resumeNotice = copy.server.acpConversationProvider.couldNotReopenItsPrevious(profile.displayName)
         }
       } else session = await fresh()
+      openingWithAdded = false
+      state.addedServers = generation
+      // Another set opened, so the refused one is tried again when it is back.
+      if (!refused) state.refusedServers = undefined
+      // For the chat's MCP card. ACP does not say how a server connected, so
+      // one that was handed over has no state.
+      const words = copy.server.acpConversationProvider
+      const leftOut = new Map(reachable.leftOut.map((server) => [server.id, server.transport.toUpperCase()]))
+      publishMcpServerStatus({
+        cli: profile.cli,
+        cwd,
+        replace: true,
+        servers: added.map(({ id }) => {
+          const transport = leftOut.get(id)
+          if (transport)
+            return { id, status: 'failed', error: words.cannotConnectToMcpServer(profile.displayName, transport) }
+          return refused ? { id, status: 'failed', error: words.didNotOpenWithMcpServers(profile.displayName) } : { id }
+        }),
+      })
       // An agent with no channel for standing instructions is told where
       // the knowledge base is at the top of the first message its session
       // is sent; a session reopened was told when it began.
@@ -2403,6 +2572,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       await Promise.race([initialize(), spawnFailed])
     } catch (error) {
       const sideOpened = state.side !== undefined
+      // A Stop, or a chat that was settled, ended this start: nothing was
+      // refused, and no other agent is wanted.
+      const calledOff = state.cancelled || state.closed || (state.child !== child && !endedByItself)
       dispose(state)
       // Whatever stopped it before the channel was open may be the channel's
       // own options, so it is tried without them, which says any other reason.
@@ -2410,7 +2582,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         side &&
         !sideOpened &&
         child.pid !== undefined &&
-        !state.closed &&
+        !calledOff &&
         !(error instanceof AcpRequestTimeoutError) &&
         !(error instanceof AcpAgentVersionError)
       )
@@ -2421,16 +2593,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           copy.server.acpConversationProvider.couldNotBeStartedFrom(profile.displayName, command, spawnError?.message),
         )
       }
+      // An added server may be why the session did not open, so the chat is
+      // tried without them, unless the agent gave another reason.
+      if (openingWithAdded && !calledOff && !acpErrorFailure(error, profile)) throw new AcpAddedServersError()
       // Not a sign-in problem, so without the sign-in hint.
-      if (
-        error instanceof AcpMcpServerUnsupportedError ||
-        error instanceof AcpModelSelectionError ||
-        error instanceof AcpAgentVersionError
-      )
-        throw error
+      if (error instanceof AcpModelSelectionError || error instanceof AcpAgentVersionError) throw error
       // What it printed as it went is all read once it has closed.
       await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
-      const message = withStderrTail(acpErrorText(error), stderrTail)
+      const message = withStderrTail(acpErrorText(error, clean), stderrTail, secrets)
       // Nor is an agent that took too long.
       if (error instanceof AcpRequestTimeoutError)
         throw new AgentFailureError(message, { kind: 'unknown', retryable: true, cli: profile.cli })
@@ -2439,15 +2609,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // failure keeps the hint in its words but is marked as not a sign-in,
       // or the hint alone would read as one and send the person round a
       // sign-in that cannot help.
-      throw new AgentFailureError(
-        `${message} ${profile.authHint}`,
-        acpErrorFailure(error, profile) ?? { kind: 'unknown', retryable: true, cli: profile.cli },
-      )
+      const { message: said, failure } = withSignIn(message, acpErrorFailure(error, profile))
+      throw new AgentFailureError(said, failure ?? { kind: 'unknown', retryable: true, cli: profile.cli })
     }
   }
   return {
     id: profile.id,
-    displayName: profile.displayName,
+    // Read each time: a person can rename an agent that they added.
+    get displayName() {
+      return profile.displayName
+    },
     capabilities: baseCapabilities(profile),
     sessions: 'stateful',
     acceptsMcpServers: true,
@@ -2474,8 +2645,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
       // Manual) and may start the chat again with no flag; or, for a CLI
       // where that would be unsafe (Antigravity's Manual), that it must not.
-      if (refused && profile.unsupportedIsFinal)
-        throw Object.assign(new Error(profile.unsupportedIsFinal), { permissionRefusedFinal: true })
+      const final = finalRefusal(profile, input.permissionPreset)
+      if (refused && final) throw Object.assign(new Error(final), { permissionRefusedFinal: true })
       if (refused) throw Object.assign(new Error(refused), { permissionRefused: true })
       const state: State = {
         input,
@@ -2549,6 +2720,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             return
           }
           const previousId = state.nativeId
+          followAddedServers(state)
           await ensure(state)
           // A reconnect can land in a different session; record it as the
           // resume cursor, or the next restart would try the old one again.
@@ -2673,9 +2845,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 },
           )
         } catch (error) {
-          const failure = state.cancelled ? null : acpErrorFailure(error, profile)
+          // One that comes from the start of a new child already says how to sign in.
+          const told = error instanceof AgentFailureError || !profile.handshakeSignIn
+          const kind = state.cancelled ? null : acpErrorFailure(error, profile)
+          const said = acpErrorText(error, state.clean)
+          const { message, failure } = told ? { message: said, failure: kind } : withSignIn(said, kind)
           emit(state, 'turn_failed', {
-            message: state.cancelled ? 'interrupted' : acpErrorText(error),
+            message: state.cancelled ? 'interrupted' : message,
             ...(failure ? { failure } : {}),
           })
         } finally {
@@ -2810,7 +2986,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const state = sessions.get(input.sessionId)
       if (!state) return { ok: false, message: copy.server.acpConversationProvider.aCPSessionIsUnavailable }
       const refused = presetRefusal(profile, input.permissionPreset)
-      if (refused) return { ok: false, message: profile.unsupportedIsFinal ?? refused }
+      if (refused) return { ok: false, message: finalRefusal(profile, input.permissionPreset) ?? refused }
       const before = { preset: state.input.permissionPreset, mode: state.input.permissionMode }
       state.input.permissionPreset = input.permissionPreset
       if (input.permissionMode) state.input.permissionMode = input.permissionMode
@@ -2880,6 +3056,20 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       dispose(state)
       return true
     },
+    // What the person saved for the agent has changed. A running turn keeps its
+    // process, and the next turn starts one from what is saved now.
+    launchChanged() {
+      knownModels.clear()
+      latestModels.clear()
+      defaultModes.clear()
+      defaultModels.clear()
+      failedDiscovery.clear()
+      void modelMemory?.write(profile.id, null)
+      for (const state of sessions.values()) {
+        if (state.turn && (state.child || state.starting)) state.relaunch = true
+        else dispose(state)
+      }
+    },
     listLiveSessions() {
       return Array.from(sessions.values(), (state) => ({
         sessionId: state.input.sessionId,
@@ -2915,9 +3105,6 @@ const opensContinuation = (value: SessionUpdate): boolean =>
   ((value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') &&
     value.content.type === 'text' &&
     value.content.text !== '')
-
-/** An MCP server this agent cannot connect to; see acpMcpServers. */
-class AcpMcpServerUnsupportedError extends Error {}
 
 /** An agent refused the model the chat asked it for. */
 class AcpModelSelectionError extends Error {}
@@ -3067,49 +3254,55 @@ async function selectModel(agent: string, modelId: string, write: () => Promise<
 }
 
 /**
- * A session's MCP servers as ACP's `session/new` takes them. Every agent takes
- * a stdio server; HTTP and SSE only when its handshake says so, and a server
- * it cannot take refuses the start rather than being left out. ACP names an
- * environment explicitly, so the variables a server's entry names
- * (`envVarNames`) are read from this app's own environment here, as is an
- * HTTP server's bearer token.
+ * A session's MCP servers as ACP's `session/new` takes them, and those that it
+ * cannot take. Every agent takes a stdio server, and HTTP and SSE only when its
+ * handshake says so. ACP names an environment explicitly, so the variables a
+ * server's entry names (`envVarNames`) are read from this app's own environment
+ * here, as is an HTTP server's bearer token. An agent does not expand the
+ * `${NAME}` references of a server that the person added, so those are filled
+ * in from `env`, the agent's own environment.
  */
 export function acpMcpServers(
   servers: readonly ConversationMcpServer[],
   capabilities: McpCapabilities | undefined,
-  agentName: string,
-): McpServer[] {
+  env: Readonly<Record<string, string | undefined>>,
+): { servers: McpServer[]; leftOut: ConversationMcpServer[] } {
   const fromEnv = (names: readonly string[] | undefined) =>
     (names ?? []).flatMap((name) => {
       const value = process.env[name]
       return value ? [{ name, value }] : []
     })
-  return servers.map((server): McpServer => {
+  const taken: McpServer[] = []
+  const leftOut: ConversationMcpServer[] = []
+  for (const server of servers) {
+    const filled = (value: string) =>
+      server.addedByPerson
+        ? value.replace(
+            /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/gu,
+            (reference, name: string, fallback?: string) => env[name] ?? fallback ?? reference,
+          )
+        : value
+    const named = (values: Readonly<Record<string, string>> | undefined) =>
+      Object.entries(values ?? {}).map(([name, value]) => ({ name, value: filled(value) }))
     if (server.transport === 'stdio') {
-      return {
+      taken.push({
         name: server.id,
-        command: server.command ?? '',
-        args: server.args ?? [],
-        env: [
-          ...Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value })),
-          ...fromEnv(server.envVarNames),
-        ],
-      }
+        command: filled(server.command ?? ''),
+        args: (server.args ?? []).map(filled),
+        env: [...named(server.env), ...fromEnv(server.envVarNames)],
+      })
+      continue
     }
     if (!capabilities?.[server.transport]) {
-      throw new AcpMcpServerUnsupportedError(
-        copy.server.acpConversationProvider.doesNotConnectToMCP(
-          agentName,
-          server.transport.toUpperCase(),
-          server.name || server.id,
-        ),
-      )
+      leftOut.push(server)
+      continue
     }
-    const headers = Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value }))
+    const headers = named(server.headers)
     const token = server.envVarNames?.[0] ? process.env[server.envVarNames[0]] : undefined
     // not-copy: this is the name of an HTTP header, which the MCP server reads.
     if (token && !headers.some((header) => header.name.toLowerCase() === 'authorization'))
       headers.push({ name: 'Authorization', value: `Bearer ${token}` })
-    return { type: server.transport, name: server.id, url: server.url ?? '', headers }
-  })
+    taken.push({ type: server.transport, name: server.id, url: filled(server.url ?? ''), headers })
+  }
+  return { servers: taken, leftOut }
 }

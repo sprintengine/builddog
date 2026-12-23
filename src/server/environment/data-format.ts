@@ -288,6 +288,8 @@ export function serverKeeps(dataDir: string, logsDir: string): string[] {
 // code writes there to this list or to `DESKTOP_LEFT_IN_PLACE`.
 const DESKTOP_STUDIO_ENTRIES = new Set([
   // Folders.
+  // The agents that were installed from the public registry (custom-agents/agent-installer.ts).
+  'acp-agents',
   'agent-prompts',
   'artifacts',
   'cloudflare',
@@ -335,6 +337,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'studio.sqlite-wal',
   'studio.sqlite-shm',
   // Files.
+  // The public registry's list as it was last read (custom-agents/agent-registry.ts).
+  'acp-registry.json',
   'agent-browser-tools.json',
   'agent-chat-sessions.json',
   'agent-launch-settings.json',
@@ -362,6 +366,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'conversation-commands-cache.json',
   'conversation-first-messages.json',
   'conversation-outbox.json',
+  // The agents that the person added (custom-agents/custom-agent-store.ts).
+  'custom-agents.json',
   'desktop-identity.json',
   'embeds.json',
   'environment-adoptions.json',

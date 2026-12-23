@@ -112,7 +112,9 @@ message (Claude Code) or takes its policy per turn (Codex) shows the failure.
 The failed attempt is dropped, the chip reads No flag, and a warning over the
 chat box names the mode that failed and the runtime's error. The agent record
 keeps the person's choice, so the next start tries it again. A runtime that
-fails with no flag as well keeps its mode and reports its first failure.
+fails with no flag as well keeps its mode and reports its first failure. A
+start whose second attempt fails for another reason, such as a sign-in that is
+missing, reports that reason instead.
 
 Every surface that starts an agent takes all four modes (owner ruling
 2026-09-27, extended 2026-09-30): the launcher, a launch on a paired machine,
@@ -620,6 +622,55 @@ An ACP agent reads and edits files with its own tools, under its own
 permissions. The handshake offers it no file calls of the client's: BuildDog
 has no unsaved text to hand it, and OpenCode, offered them, asked twice for one
 edit and could have the file put back to older text by the second answer.
+
+### Agents that a person adds
+
+A person can add any program that speaks the Agent Client Protocol over its
+standard input and output, in Settings, under Agents. They give a name, a
+command, its arguments and its variables. BuildDog starts the command itself,
+with no shell, and passes each argument as it was typed. Before it saves the
+agent it starts it once in an empty folder and waits up to 30 seconds for the
+protocol's handshake. A program that does not answer is not saved, and the last
+lines that it printed are shown.
+
+They can also install one from the protocol's public registry. The list is
+fetched when the person opens it, and leaves out the agents that BuildDog has
+already. An agent from it is started and saved in the same way.
+
+- **What is installed.** A binary, only with the SHA-256 that the registry gives
+  for this computer, or an npm package at its exact version, without running any
+  install script. An agent with neither opens its own page, and the person adds
+  its command. A hash says that the download is the one that was published. It
+  does not say that the program is safe, and nothing holds the program in a
+  sandbox.
+- **Updates.** Nothing updates by itself. When the list that was last read has
+  another version, the agent's row says so, and the person installs it. The old
+  version is deleted once no chat runs the agent. A version that does not answer
+  changes nothing.
+- **Who may.** Only an owner's connection lists, adds, edits or removes one
+  (`customAgents.*`). An agent has no tool for it, and a paired device is
+  refused.
+- **Where it runs.** On the machine where it was added. New chat lists it there,
+  and so do a paired desktop and the phone when they start a chat on that
+  machine. A chat can start one as a sub-agent. It has no terminal of its own,
+  so a terminal agent, Dog and the model that writes titles do not offer it.
+- **Its variables.** The values are sealed with the machine's secret storage,
+  and no client is ever sent one. Editing an agent without typing a value again
+  keeps the saved one. A variable that decides which code a process loads
+  (`PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`) cannot be set.
+- **Permissions.** The protocol has no way to make an agent ask first, so such
+  an agent runs on No flag, where its own settings decide what it asks, or on
+  Bypass, where BuildDog approves what it asks. Manual is refused with the
+  reason. A chat that starts on Auto because the app's default is Auto runs on
+  No flag, and the chat says so.
+- **Signing in.** When the agent answers that nobody is signed in, the chat shows
+  the agent's own words for how to sign in. Where the agent names a sign-in for
+  a terminal, the chat on the agent's own machine has a button that opens it. An
+  agent with saved variables has no button, because the command would spell
+  their values out.
+- **Editing and removing.** An edit counts from the next message. Removing an
+  agent stops its running chats. Those chats can still be read, and adding an
+  agent with the same name again lets them carry on.
 
 ### Chats on a WSL machine
 

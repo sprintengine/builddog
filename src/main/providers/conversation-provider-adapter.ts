@@ -61,6 +61,9 @@ export type ConversationProviderAdapter = {
   listAgentModels?(input: { cwd?: string; probe?: boolean }): Promise<ConversationWireModelOption[] | null>
   // Hear that an ask (`probe`) learned a list nothing had reported.
   onAgentModelsChanged?(listener: () => void): () => void
+  // What the person saved for this agent has changed: a process that is not in
+  // a turn is ended, and the next one starts from what is saved now.
+  launchChanged?(): void
   // 'stateless' (default when absent): the runtime owns chat history and
   // replays `[...history, user]` every turn. 'stateful': the adapter owns a
   // long-lived provider session (history, native resume, mid-turn approvals);

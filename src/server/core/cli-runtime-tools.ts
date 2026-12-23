@@ -26,6 +26,7 @@ export function createCliRuntimeTools(deps: CliRuntimeToolsDeps): McpToolRegistr
       'offers. Read it before passing `cli`/`cliModel` to agent.launch — those are otherwise blind strings. Only rows with `agentSelectable: ' +
       'true` may be launched as agents (the CLI reports agent state via lifecycle hooks); ' +
       'a false row is registry-held for install/detect only and every launch door refuses it. ' +
+      'A row whose `source` is `custom` is an agent that the person added: it runs as a chat or a sub-agent, never in a terminal. ' +
       '`supportsModelSelection` says whether a model can be passed at all; a CLI whose `allowCustomModelId` ' +
       'is true also accepts model ids its catalog does not list. A level outside `reasoningLevels` is ' +
       'refused by the CLI itself. This reports what the registry HOLDS, not what is installed on this ' +

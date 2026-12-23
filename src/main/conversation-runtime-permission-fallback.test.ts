@@ -8,6 +8,7 @@ import { afterEach, test } from 'vitest'
 import { ConversationRuntime } from './conversation-runtime'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
 import { copy } from '../shared/copy'
+import { AgentFailureError } from './providers/agent-failure-error'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/conversation-provider-adapter'
 import type {
   ConversationEvent,
@@ -43,8 +44,10 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
   }
 }
 
+const SIGNED_OUT = { kind: 'auth_expired' as const, retryable: false }
+
 type Refuses = {
-  start?: 'flag' | 'always' | 'marked' | 'final' | 'transient'
+  start?: 'flag' | 'flag-then-signed-out' | 'always' | 'marked' | 'final' | 'transient'
   turn?: 'flag' | 'always' | 'after-output' | 'refused-here' | 'transient' | 'marked'
 }
 
@@ -69,7 +72,10 @@ function refusingProvider(refuses: Refuses, hooks: { beforeTurnFails?: () => Pro
     startSession: (input) => {
       starts.push(input.permissionPreset)
       preset = input.permissionPreset ?? 'none'
-      if (refused(refuses.start, preset)) throw new Error("error: unknown option '--permission-mode'")
+      if (refuses.start === 'flag-then-signed-out' && preset === 'none')
+        throw new AgentFailureError('Not signed in.', SIGNED_OUT)
+      if (refused(refuses.start, preset) || refuses.start === 'flag-then-signed-out')
+        throw new Error("error: unknown option '--permission-mode'")
       // The provider's own refusal of the preset, in words that name no flag.
       if (refuses.start === 'marked' && preset !== 'none')
         throw Object.assign(new Error('Cursor cannot be held to Manual.'), { permissionRefused: true })
@@ -392,6 +398,14 @@ test('a session that will not start with no flag either reports the first failur
   assert.equal(chat.started.ok, false)
   assert.match(chat.started.ok ? '' : chat.started.message, /unknown option/)
   assert.deepEqual(chat.provider.starts, ['bypass', 'none'])
+  assert.deepEqual(notices(chat.events), [])
+})
+
+test('a session that no flag gets past the refusal, and that fails for a reason of its own, reports that reason', async () => {
+  const chat = await start({ start: 'flag-then-signed-out' }, 'auto')
+
+  assert.deepEqual(chat.started, { ok: false, message: 'Not signed in.', failure: SIGNED_OUT })
+  assert.deepEqual(chat.provider.starts, ['auto', 'none'])
   assert.deepEqual(notices(chat.events), [])
 })
 

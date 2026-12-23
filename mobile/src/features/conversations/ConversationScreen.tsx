@@ -88,6 +88,7 @@ import { uploadEach } from "./photoPicks";
 import { pastedTextFile, pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads, type PickedFile } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useChatSecretAsks } from "./SecretAskCard";
 import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
 import type { FileViewFile } from "./shownSteps";
@@ -417,6 +418,7 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread);
   // The files and pictures that its replies name, relative ones in the chat's folder.
   const [replyFolder, setReplyFolder] = useState<string | null>(null);
   const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
@@ -1130,6 +1132,7 @@ export function ConversationScreen({
       files,
       chat: stepChat,
       fileViews,
+      secretAsks,
       desktopName: session?.desktopName ?? null,
       workflows: chat.pills.workflows,
       ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
@@ -1143,6 +1146,7 @@ export function ConversationScreen({
       files,
       stepChat,
       fileViews,
+      secretAsks,
       session?.desktopName,
       chat.pills.workflows,
       onOpenWorkflow,

@@ -2,6 +2,7 @@ import { isDraft, original } from 'immer'
 
 import type { PluginCatalogEntry, PluginCatalogStatus } from '../../../../shared/workspace'
 import { reuseUnchanged } from '../../utils/reuseUnchanged'
+import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { extensionsApi, type ExtensionsApi, windowHasStudio } from '../../studio/extensions'
 import { copy } from '../../../../shared/copy'
 
@@ -88,6 +89,12 @@ export function createPluginsSlice(
 
     try {
       const result = await api.pluginsList()
+      if (result.ok)
+        rememberCustomAgentNames(
+          result.plugins.flatMap(({ id, displayName, source }) =>
+            source === 'custom' ? [{ id, name: displayName }] : [],
+          ),
+        )
       set((state) => {
         if (result.ok) {
           // Main hands back the whole answer on every read, and a background
