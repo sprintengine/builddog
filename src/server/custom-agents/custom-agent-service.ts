@@ -45,7 +45,7 @@ import type { AgentRegistry } from './agent-registry'
 import { customAgentStore, type CustomAgentStore } from './custom-agent-store'
 
 export type CustomAgentService = {
-  list(): CustomAgentListing[]
+  list(): Promise<CustomAgentListing[]>
   save(input: CustomAgentInput): Promise<CustomAgentSaveResult>
   remove(id: string): Promise<{ removed: boolean }>
   /** The public registry's agents. */
@@ -307,9 +307,9 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
   }
 
   return {
-    list: () => {
+    list: async () => {
       sweep()
-      const known = new Map(deps.registry.known().map((entry) => [entry.id, entry]))
+      const known = new Map((await deps.registry.known()).map((entry) => [entry.id, entry]))
       return store()
         .list()
         .map((agent) => {

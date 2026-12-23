@@ -7,7 +7,7 @@
 // kept in the data folder, for when the registry cannot be reached and to tell
 // that an installed agent has a newer version.
 
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -115,6 +115,9 @@ export function readRegistry(raw: unknown, url: string, platform: string | null)
     // An author is a name, and sometimes a mail address after it.
     const author = Array.isArray(agent.authors) ? line(agent.authors[0], 200).replace(/\s*<[^>]*>$/, '') : ''
     const page = webPage(agent.website, agent.repository)
+    const build = buildFor(agent.distribution, platform)
+    // Nothing to install and nowhere to go for it.
+    if (!build && !page) continue
     const ownIcon = typeof icon === 'string' && URL.canParse(icon) && new URL(icon).origin === new URL(url).origin
     entries.set(id, {
       id,
@@ -124,7 +127,7 @@ export function readRegistry(raw: unknown, url: string, platform: string | null)
       publisher: author || name,
       ...(ownIcon ? { icon } : {}),
       ...(page ? { page } : {}),
-      build: buildFor(agent.distribution, platform),
+      build,
     })
   }
   return [...entries.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -134,7 +137,7 @@ export type AgentRegistry = {
   /** The list, read from the registry unless that was done in the last minutes. Null when the policy turns it off. */
   read(): Promise<RegistryEntry[] | null>
   /** The list as it was last read, asking nobody. */
-  known(): RegistryEntry[]
+  known(): Promise<RegistryEntry[]>
 }
 
 export function createAgentRegistry(options: {
@@ -154,10 +157,10 @@ export function createAgentRegistry(options: {
   let last: { url: string; at: number; entries: RegistryEntry[] } | null = null
 
   /** What is kept of the list at `url`; another address's list is not it. */
-  const kept = (url: string) => {
+  const kept = async (url: string) => {
     if (last?.url === url) return last
     try {
-      const file: unknown = JSON.parse(readFileSync(path, 'utf8'))
+      const file: unknown = JSON.parse(await readFile(path, 'utf8'))
       if (isRecord(file) && file.url === url) return (last = { url, at: 0, entries: parse(file.registry, url) })
     } catch {
       // No list was kept, or it cannot be read: the next one that is fetched replaces it.
@@ -169,7 +172,7 @@ export function createAgentRegistry(options: {
     async read() {
       const url = address()
       if (!url) return null
-      const before = kept(url)
+      const before = await kept(url)
       if (before && now() - before.at < FRESH_MS) return before.entries
       try {
         const registry = await fetchCatalogueJson(url, MAX_BYTES, options.readFile)
@@ -183,9 +186,9 @@ export function createAgentRegistry(options: {
         throw error
       }
     },
-    known() {
+    async known() {
       const url = address()
-      return (url && kept(url)?.entries) || []
+      return (url && (await kept(url))?.entries) || []
     },
   }
 }

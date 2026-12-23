@@ -1,6 +1,7 @@
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   type StudioCapability,
   type StudioMethod,
@@ -31,6 +32,7 @@ import type {
   CustomAgentInput,
   CustomAgentListing,
   CustomAgentSaveResult,
+  RegistryAgentsResult,
   ExecutionHostId,
   TextGenerationResult,
   TextGenerationSettings,
@@ -73,6 +75,10 @@ export type AgentSettingsApi = {
   /** Start an agent once and save it when it answers. */
   customAgentsSave(agent: CustomAgentInput): Promise<CustomAgentSaveResult>
   customAgentsRemove(id: string): Promise<void>
+  /** The public registry's agents. Neither a list nor a message means that there is no registry here. */
+  customAgentsRegistry(): Promise<RegistryAgentsResult>
+  /** Install one of them, or bring an installed one to the registry's version. */
+  customAgentsInstall(agentId: string, version: string): Promise<CustomAgentSaveResult>
   /** The Studio's launch settings: the record (null before any write) and the settings in force. */
   launchSettingsGet(): Promise<AgentLaunchSettingsSnapshot>
   /** A partial write; the answer carries the record the Studio now holds. */
@@ -195,6 +201,13 @@ export const agentSettingsApi: AgentSettingsApi = {
   customAgentsRemove: async (id) => {
     await call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.remove', { commandId: randomId(), id })
   },
+  customAgentsRegistry: async () => {
+    const client = await windowStudioClient()
+    if (!client.supports(STUDIO_AGENT_REGISTRY_CAPABILITY)) return { agents: null }
+    return client.request('customAgents.registry', {})
+  },
+  customAgentsInstall: (agentId, version) =>
+    call(STUDIO_AGENT_REGISTRY_CAPABILITY, 'customAgents.install', { commandId: randomId(), agentId, version }),
   launchSettingsGet: () => settings('launchSettings.get', {}),
   launchSettingsUpdate: (patch) => settings('launchSettings.update', { commandId: randomId(), patch }),
   onLaunchSettingsChanged: (cb) =>

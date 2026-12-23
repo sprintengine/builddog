@@ -11129,6 +11129,24 @@ export const en = {
       removeStops: (running: number) =>
         `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
       notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+      registry: {
+        agents: 'Agents that you can install',
+        search: 'Search for an agent',
+        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        noneFound: 'No agent matches your search.',
+        byHand: (description: string) =>
+          `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
+        ownCommand: 'Add an agent by its command',
+        fromTheRegistry: 'From the public list of agents',
+        installIt: (name: string) => `Install ${name}?`,
+        runsCodeFrom: (publisher: string) =>
+          `This runs code from ${publisher} on this computer, with access to your files and the network.`,
+        install: 'Install',
+        installing: (name: string) => `Installing ${name}…`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        updateAvailable: (version: string) => `Update available · ${version}`,
+        update: 'Update now',
+      },
     },
     agentClisSection: {
       machine: 'Machine',

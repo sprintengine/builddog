@@ -91,8 +91,8 @@ export function createStudioAgentSettingsHandlers(
       settings.applyPersonSettings(chosen)
       return ok({})
     },
-    'customAgents.list': () =>
-      settings?.customAgents ? ok({ agents: settings.customAgents.list() }) : unserved('customAgents.list'),
+    'customAgents.list': async () =>
+      settings?.customAgents ? ok({ agents: await settings.customAgents.list() }) : unserved('customAgents.list'),
     'customAgents.save': async ({ agent }) =>
       settings?.customAgents ? ok(await settings.customAgents.save(agent)) : unserved('customAgents.save'),
     'customAgents.registry': async () =>
