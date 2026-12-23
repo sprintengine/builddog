@@ -11,10 +11,8 @@ import { AgentSetupImportRows } from './AgentSetupImportRows'
 
 // The choice between BuildDog's own setup for the agents on a machine and the
 // person's existing global setup, as two tiles side by side. Settings ▸ Agents
-// shows this machine's above the sync section, which shows only while
-// BuildDog's own setup is chosen (`children`), because a machine in global
-// mode does not sync. A paired desktop's row in Settings ▸ Machines shows that
-// machine's (`target`).
+// shows this machine's, and a paired desktop's row in Settings ▸ Machines shows
+// that machine's (`target`).
 //
 // Nothing is drawn until the machine has answered. A machine that answers
 // that this window may not choose shows the tiles, without letting them be
@@ -36,12 +34,9 @@ const CHOICES: ReadonlyArray<{ setup: AgentSetupMode; title: string; line: strin
 
 export function AgentSetupChoice({
   target = null,
-  children,
 }: {
   /** A paired machine; this window's own machine when absent. */
   target?: EnvironmentTarget | null
-  /** What shows below the choice while BuildDog's own setup is chosen. */
-  children?: React.ReactNode
 }): React.JSX.Element | null {
   const [view, setView] = useState<AgentSetupView | null>(null)
   const [importRows, setImportRows] = useState<readonly AgentSetupImportRuntime[] | null>(null)
@@ -133,7 +128,6 @@ export function AgentSetupChoice({
       {view.setup === 'builddog' && importRows ? (
         <AgentSetupImportRows runtimes={importRows} onAnswered={() => setImportRows(null)} />
       ) : null}
-      {view.setup === 'builddog' ? children : null}
     </>
   )
 }

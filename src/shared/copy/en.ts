@@ -110,11 +110,6 @@ export const en = {
       turnsAndCommits: 'Turns and commits',
       chatIsInAnotherRepository: 'This chat works in another repository.',
     },
-    // src/renderer/src/components/auxWindows/setupCompareSource.ts
-    setupCompareSource: {
-      thisMachine: 'This machine',
-      title: (runtime: string) => `${runtime} setup`,
-    },
     // src/renderer/src/components/auxWindows/editDiffSource.ts
     editDiffSource: {
       title: (fileName: string) => `Edit to ${fileName}`,
@@ -146,8 +141,6 @@ export const en = {
     },
     // src/renderer/src/components/auxWindows/DiffViewer.tsx
     diffViewer: {
-      acceptLeft: 'Accept Left',
-      acceptRight: 'Accept Right',
       thisFileCannotBeRead: 'This file can’t be read from here.',
       showInTheApp: 'Show in the app',
       diffSettings: 'Diff settings',
@@ -11333,7 +11326,7 @@ export const en = {
         `${latest} is out. BuildDog can't update this copy of ${displayName}. Run this yourself:`,
       orRunItYourself: 'Or run this yourself:',
     },
-    // src/renderer/src/components/settings/AgentSyncSection.tsx
+    // src/renderer/src/components/settings/AgentSetupChoice.tsx
     agentSetupChoice: {
       whichSetup: 'Which setup your agents use',
       own: "Use BuildDog's own setup",
@@ -11347,8 +11340,8 @@ export const en = {
       importSetup: 'Import',
       couldNotImport: (why: string) => `BuildDog couldn't import your setup. ${why}`,
     },
+    // src/shared/agent-sync-words.ts
     agentSyncSection: {
-      syncSetup: "Keep your agents' setup the same on your paired machines",
       runtimeNames: {
         'claude-code': 'Claude Code',
         codex: 'Codex',
@@ -11357,7 +11350,6 @@ export const en = {
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
-      agents: 'Agents',
       inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
       notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
       updatingFrom: (machine: string) => `Updating from ${machine}`,
@@ -11368,7 +11360,6 @@ export const en = {
       skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
       plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
       mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
-      couldNotChange: (why: string) => `Couldn't change the setting. ${why}`,
       // A setup that waits on the person: two machines that first met with different setups, or one changed on both.
       chooseSource: (machine: string) => `Different here and on ${machine}. Choose which one to keep.`,
       chooseSourceThere: (there: string, machine: string) =>
@@ -11381,11 +11372,6 @@ export const en = {
         `Different on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
       inConflictOnDesktop: (there: string, machine: string) =>
         `Changed on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
-      keepThisMachines: "Keep this machine's",
-      keepMachines: (machine: string) => `Keep ${machine}'s`,
-      takeMachines: (machine: string) => `Take ${machine}'s`,
-      compare: 'Compare',
-      couldNotSettle: (why: string) => `Nothing changed. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -20086,24 +20072,6 @@ export const en = {
         commandTooltip: (pid: unknown, command: unknown) => `Process ${pid}: ${command}`,
         inFolder: (cwd: unknown) => `In ${cwd}`,
       },
-    },
-    // src/renderer/src/components/workspace/useAgentSyncWaitingToast.tsx
-    useAgentSyncWaitingToast: {
-      sourceTitle: (runtime: string, machine: string) => `${runtime}'s setup is different here and on ${machine}`,
-      conflictTitle: (runtime: string, machine: string) => `${runtime}'s setup was changed here and on ${machine}`,
-      description: 'Choose which one to keep. Nothing syncs until you do, and the other copy is saved.',
-      keepThisMachines: "Keep this machine's",
-      takeMachines: (machine: string) => `Take ${machine}'s`,
-      compare: 'Compare the two setups',
-      couldNotSettle: 'Your choice didn’t go through',
-    },
-    // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx
-    useAgentSyncTakenToast: {
-      tookSetupFrom: (machine: string) => `Took the agent setup from ${machine}`,
-      keptYourCopy: "Your own copy is kept in BuildDog's data folder, in agent-sync-replaced.",
-      oneFileUpdated: (file: string, machine: string) => `Your ${file} was updated from ${machine}`,
-      filesUpdated: (count: number, machine: string) => `${count} agent files were updated from ${machine}`,
-      andMore: (count: number) => (count === 1 ? 'and 1 more file' : `and ${count} more files`),
     },
     // src/renderer/src/components/workspace/useConversationPullRequests.ts
     useConversationPullRequests: {

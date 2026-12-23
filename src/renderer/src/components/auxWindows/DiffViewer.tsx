@@ -1171,25 +1171,6 @@ export function DiffSourceViewer({
     },
     [variant, paneHost, workspaceId, source.chatAgentId],
   )
-  // Accept Left and Accept Right, where the source can settle its two sides.
-  // One runs at a time, and a refusal is said in the band.
-  const accept = source.accept ?? null
-  const [accepting, setAccepting] = useState<'left' | 'right' | null>(null)
-  const runAccept = useCallback(
-    (side: 'left' | 'right') => {
-      if (!accept) return
-      setBandError(null)
-      setAccepting(side)
-      accept[side].run().then(
-        () => setAccepting(null),
-        (error: unknown) => {
-          setAccepting(null)
-          setBandError(error instanceof Error ? error.message : String(error))
-        },
-      )
-    },
-    [accept],
-  )
   const handBack = source.showInApp
   const showInApp = useCallback(() => {
     if (!handBack) return
@@ -1958,21 +1939,6 @@ export function DiffSourceViewer({
                 disabled={contentFingerprint === null}
                 onChange={toggleViewed}
               />
-            </span>
-          ) : null}
-          {accept ? (
-            <span className="app-no-drag flex shrink-0 items-center gap-1 px-1">
-              {(['left', 'right'] as const).map((side) => (
-                <OutlineButton
-                  key={side}
-                  size="xs"
-                  busy={accepting === side}
-                  disabled={accepting !== null}
-                  onClick={() => runAccept(side)}
-                >
-                  {accept[side].label}
-                </OutlineButton>
-              ))}
             </span>
           ) : null}
           {/* Not a live region: the file steppers already announce every move. */}

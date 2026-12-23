@@ -124,7 +124,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     label: words.agentClisSection.agentCLIs,
     terms: 'claude codex cursor opencode gemini grok install command model',
   },
-  { tab: 'agents', label: words.agentSyncSection.syncSetup, terms: 'agents.md claude.md skills mcp sync setup' },
   { tab: 'agents', label: words.textGenerationSettingsSection.textGeneration, terms: 'titles commit messages' },
   { tab: 'agents', label: words.textGenerationSettingsSection.nameChatsWithYourAgent, terms: 'title rename' },
   { tab: 'agents', label: words.textGenerationSettingsSection.textGenerationModel },
