@@ -3760,6 +3760,14 @@ export const en = {
         },
       },
       // src/main/automation/mcp-dispatch.ts
+      shortToolList: {
+        searchTool:
+          'Find more of BuildDog’s tools. What a search finds is added to your list of tools, and you then call it by its own name. Search before you tell the person that BuildDog cannot do something. These are the tools, by family (“schedule: create” is the tool schedule.create):',
+        query: 'The full names of tools, separated by spaces, or words for what you want to do.',
+        found: 'These tools are in your list now:',
+        nothingFound: (query: string) =>
+          `No tool matches “${query}”. Search for a full name from this tool’s description.`,
+      },
       mcpDispatch: {
         cancelledBeforeItStarted: (name: string) => `${name} was cancelled before it started, so nothing was done.`,
         wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
@@ -14875,8 +14883,10 @@ export const en = {
       thisACPAgentDoesNot: "This agent can't read images.",
       didNotAcceptTheModel: (agent: unknown, modelId: unknown) =>
         `${agent} did not accept the model "${modelId}". Choose another model, then send your message again.`,
-      doesNotConnectToMCP: (agentName: unknown, transport: unknown, server: unknown) =>
-        `${agentName} can't connect to ${transport} MCP servers, so it can't run with "${server}". Choose a CLI that can, such as Claude Code or Codex.`,
+      cannotConnectToMcpServer: (agent: string, transport: string) =>
+        `${agent} can't connect to ${transport} servers, so this chat runs without this one.`,
+      didNotOpenWithMcpServers: (agent: string) =>
+        `${agent} couldn't open this chat with the MCP servers that you added, so it runs without them. Check that each one works, or switch off the one that doesn't.`,
       chooseAnotherPermissionPreset: (reason: string | undefined, displayName: string) =>
         `${reason ?? `${displayName} can't follow this permission preset.`} Choose another permission preset.`,
       wouldChangeSPermissionsFrom: (command: unknown, displayName: unknown) =>

@@ -459,10 +459,9 @@ export type ConversationRuntimeOptions = {
   // servers and their skills' plugin folders. Read at each start; the default
   // reads the extensions' projection in this machine's data folder.
   extensionContributions?: () => ChatExtensionContributions
-  // The MCP servers that the person added for every project, for chats of one
-  // CLI. They ride with the extensions' servers, so a chat that is already
-  // running picks up one added since at its next turn.
-  userMcpServers?: (client: 'claude-code' | 'codex') => ConversationMcpServer[]
+  // The MCP servers that the person added for every project, for every CLI chat.
+  // A chat that is already running picks up one added since at its next turn.
+  userMcpServers?: () => ConversationMcpServer[]
   // Asked before a session starts and before every turn: brings the chat's
   // folder back when the worktree pool gave it back while the chat sat idle
   // (worktree-pool/chat-folder-guard.ts), so the agent never runs in a folder
@@ -802,16 +801,16 @@ export class ConversationRuntime {
       ? { resolveStudioMcpServer: options.resolveStudioMcpServer }
       : {}
     // And what the installed extensions hand agents (Claude Code and Codex
-    // chats), with the servers that the person added for every project.
+    // chats), with the servers that the person added for every project, which
+    // an ACP agent is handed too.
     const contributions = options.extensionContributions ?? defaultChatExtensionContributions
-    const extensionContributionsFor = (client: 'claude-code' | 'codex') => ({
-      extensionContributions: () => withUserMcpServers(contributions(), options.userMcpServers?.(client) ?? []),
-    })
+    const addedMcpServers = () => options.userMcpServers?.() ?? []
+    const extensionContributions = () => withUserMcpServers(contributions(), addedMcpServers())
     const defaultAdapters = [
       createMockConversationProvider(),
-      createClaudeAgentProvider({ ...studioGateway, ...extensionContributionsFor('claude-code') }),
-      createCodexConversationProvider({ ...studioGateway, ...extensionContributionsFor('codex') }),
-      ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, studioGateway)),
+      createClaudeAgentProvider({ ...studioGateway, extensionContributions }),
+      createCodexConversationProvider({ ...studioGateway, extensionContributions }),
+      ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, { ...studioGateway, addedMcpServers })),
     ]
     for (const adapter of options.adapters ?? defaultAdapters) {
       this.adapters.set(adapter.id, adapter)
@@ -819,6 +818,7 @@ export class ConversationRuntime {
     this.createCustomAdapter = (cli) =>
       createAcpConversationProvider(customAgentProfile(cli), {
         ...studioGateway,
+        addedMcpServers,
         buildEnv: () => customAgentEnvironment(cli),
       })
     this.stat = options.stat ?? stat

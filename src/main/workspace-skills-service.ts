@@ -221,7 +221,7 @@ export function withReportedStatus(
     if (!report) return server
     return {
       ...server,
-      status: report.status,
+      ...(report.status ? { status: report.status } : {}),
       ...(report.error ? { error: report.error } : {}),
       ...(server.toolCount === undefined && report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
       ...(report.tools ? { tools: report.tools } : {}),
@@ -235,7 +235,7 @@ export function withReportedStatus(
       id: report.id,
       transport: '',
       scope: 'session',
-      status: report.status,
+      ...(report.status ? { status: report.status } : {}),
       ...(report.error ? { error: report.error } : {}),
       ...(report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
       ...(report.tools ? { tools: report.tools } : {}),
