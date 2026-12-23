@@ -15,8 +15,8 @@ that accepts or supersedes a record.
 BuildDog is one app that runs across all of a person's machines. A window, a
 browser tab or the phone connects to each machine's server and shows
 everything as if it were one computer: every chat and every extension, from
-every machine. Servers do not know about each other. The client does the
-joining. (Record 0001.)
+every machine. Servers do not know about each other, but for the person's
+settings. The client does the joining. (Records 0001 and 0003.)
 
 ## The pieces
 
@@ -53,7 +53,8 @@ desktop carries a paired device's socket to its own WSL distributions, SSH
 machines and chat containers. It does not read what it carries. (Record 0001.)
 Beside that, a desktop holds an owner connection of its own to each of those
 servers, on which it hands them the person's settings ("Settings that belong
-to the person", below).
+to the person", below). A desktop's server also asks one other server for
+something: the home machine's, for the person's settings. (Record 0003.)
 
 **A server** runs on every machine that BuildDog works on: inside the desktop
 app, inside each WSL distribution, on each SSH machine, in each chat
@@ -72,13 +73,13 @@ filters and what it showed last. (Record 0001.)
 A client names each way to a server as a route
 (`packages/studio-protocol/src/environment.ts`):
 
-| Route                  | What it reaches                                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `local`                | This machine's own server.                                                                              |
-| `wsl:<distro>`         | The server inside a WSL distribution of this PC.                                                        |
-| `tailnet:<pairing>`    | A desktop that is paired over Tailscale, at `/tailnet/v1/studio`, with the pairing's token and scopes.  |
-| `ssh:<machine>`        | The server on an SSH machine that this client saved.                                                    |
-| `relay:<pairing>.<id>` | A WSL distribution, an SSH machine or a container of a paired desktop, carried by that desktop.         |
+| Route                  | What it reaches                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `local`                | This machine's own server.                                                                             |
+| `wsl:<distro>`         | The server inside a WSL distribution of this PC.                                                       |
+| `tailnet:<pairing>`    | A desktop that is paired over Tailscale, at `/tailnet/v1/studio`, with the pairing's token and scopes. |
+| `ssh:<machine>`        | The server on an SSH machine that this client saved.                                                   |
+| `relay:<pairing>.<id>` | A WSL distribution, an SSH machine or a container of a paired desktop, carried by that desktop.        |
 
 The server checks the pairing's grant on every call. A device is carried
 further than the desktop only when it is the owner's own device on that
@@ -107,9 +108,18 @@ distribution, each SSH machine and each chat container. It does so when one of
 them connects, and again whenever one of the settings changes. That server
 takes them as its own, in place of what it held. A WSL distribution is also
 handed its own entry from Settings ▸ Machines, which is the command that runs
-each CLI there and the environment that every launch there exports. Paired
-desktops are not sent them, because each is the person's other computer with
-its own Settings.
+each CLI there and the environment that every launch there exports.
+
+The person's other desktops keep the same settings through **the home
+machine**, which is the one desktop that the person chose. (Record 0003.) Its
+copy counts. Every other desktop sends it what changed there and takes the
+rest: the agents' setups, the names of machines, the saved layouts and the
+preferences above, except for which setup the agents read. Where both changed
+the same thing, the home machine wins, and the other desktop keeps a backup.
+Two desktops that are not the home machine trade only the choice of which
+machine is home. While it is away, a desktop works from its own copy and its
+changes wait. Until the person chooses one, nothing syncs.
+`docs/design/home-machine.md` describes the rule and the wire.
 
 `src/shared/person-settings.ts` is the one list of which settings travel and
 which stay on their machine, and the type check fails for a launch setting

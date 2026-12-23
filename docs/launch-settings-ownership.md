@@ -140,22 +140,22 @@ settings is in it, and the type check fails for a field that is not, so a new
 setting cannot be added without deciding where it belongs. The stores beside
 the launch settings that travel are listed there too, member by member.
 
-| Setting                                                                        | Where it belongs                                           |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                                      |
-| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                                      |
-| `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                                      |
-| `cliRuntimes[cli].command`                                                     | The machine's: stays                                       |
-| `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone            |
-| The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                                       |
-| `machineMarks`                                                                 | Traded between the owner's desktops by `machineMarks.*`    |
-| `layoutTemplates`                                                              | Traded between the owner's desktops by `layoutTemplates.*` |
-| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                                       |
-| `mcp`                                                                          | Not decided: stays for now                                 |
-| Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                                      |
-| Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                                      |
-| The usage-limit resume switch                                                  | The person's: travels                                      |
-| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                                      |
+| Setting                                                                        | Where it belongs                                  |
+| ------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `autoCompactChats`, `worktreeBranchPrefix`, `lastSelectedCli`, `speech`        | The person's: travels                             |
+| `lastAgentSpawnPermissionPreset`, `cliPermissionPresets`, `cliPermissionModes` | The person's: travels                             |
+| `cliRuntimes[cli].models` and `.removedModels`                                 | The person's: travels                             |
+| `cliRuntimes[cli].command`                                                     | The machine's: stays                              |
+| `hosts['wsl:<distro>'].cliCommands` and `.env`                                 | That distribution's: handed to its server alone   |
+| The rest of a `hosts` entry (`enabled`, `shell`, `serverTransport`)            | The desktop's: stays                              |
+| `machineMarks`, `layoutTemplates`                                              | Items of the home machine's own, not in this push |
+| `projectKnowledgeRoots`, `projectUsage`, `projectNewChatWorktree`, `dog`       | The machine's: stays                              |
+| `residents`, and the agents that the person added                              | The machine's: stays                              |
+| `mcp`                                                                          | Not decided: stays for now                        |
+| Model-written titles and the writing style (`textGeneration`)                  | The person's: travels                             |
+| Settled chats (auto-settle, settle on merge, keep chats with open PRs)         | The person's: travels                             |
+| The usage-limit resume switch                                                  | The person's: travels                             |
+| Which setup the agents read (BuildDog's own or the global one)                 | The person's: travels                             |
 
 How it moves:
 
@@ -167,7 +167,7 @@ How it moves:
   What it last sent is remembered for each server, so a change elsewhere in
   the same stores sends nothing. A push that failed goes again with the next
   change, or when the server connects again. Paired desktops are not sent
-  anything: each is the person's other computer, with its own Settings.
+  this push. They keep the same settings through the home machine, below.
 - The server takes the settings as `system` writes to its own stores
   (`server/core/person-settings-receiver.ts`). The desktop is the source, so a
   later push replaces an earlier one. The person's launch fields are replaced
@@ -198,6 +198,20 @@ How it moves:
   on. The desktop follows each server's resumes, and when one that it told
   "off" turns its switch on, it turns its own on too. The next push then
   carries that to every server, and Settings shows it.
+
+The person's other desktops keep the same settings through the home machine
+(`docs/design/home-machine.md`). Each setting that is the person's is an item
+there under a name of its own (`src/shared/person-preferences.ts`), so two
+desktops that change different settings never conflict. The one exception is
+which setup the agents read. It travels in the push above and not to another
+desktop, because a desktop in the global setup shares no setup files. What a
+desktop takes from the home machine it writes to its own stores, so the push
+then carries it on to the servers that it owns.
+
+The desktop's server is also the one that keeps the titles setting, the
+writing style and Settled chats. A window reads them with
+`personSettings.held`, follows `personSettings.changed`, and gives the server
+its own copy only when the server has none.
 
 A known limit: an SSH machine that two desktops reach takes the settings of
 whichever desktop pushed last. Its list of chats on screen is kept for each

@@ -257,97 +257,46 @@ in the chat (never moved past the BuildDog's own clock). The chat's BuildDog
 refuses the change `conflict` when the chat reads otherwise now or has had
 activity since.
 
-Each agent runtime's global instructions file is kept the same across the
-paired machines that turned sync on (capability `agent-sync`, 2026-12-06).
-A machine reads another's sync with `agentSync.versions`, which answers
-whether sync is on there and, for each item, its version: an id of its own,
-a SHA-256 checksum, up to 64 earlier versions with their checksums
-(`lineage`, its parent first), the ids of versions on other machines that
-held the same contents (`aliases`), and when it was made. Versions are told
-apart by id, so contents that go back to an earlier state are still a newer
-version. A version names no machine. `agentSync.read` gives one
-instructions file's text, and only a file of UTF-8 text up to 1 MB is
-synced. Both need `workspaces:read` (a device's `workspace:read`), and a
-machine with sync off answers no versions and no file. Items are named
-`<kind>:<name>`, as `instructions:claude-code`.
+The owner's desktops keep the person's settings the same through one of them,
+the home machine (capability `home-machine`, 2026-12-23,
+`docs/design/home-machine.md`). Each synced thing is an item with an id: one
+file of an agent runtime's setup (`setup/<runtime>/<path>`), the name, kind and
+colour of a machine (`name/<machine>`), a saved layout template (`layout/<id>`)
+or one of the person's preferences (`preference/<field>`). Between two desktops,
+`homeMachine.list` answers what the home machine has and which groups of items
+it covers, `homeMachine.read` gives the content of the items named, and
+`homeMachine.send` spends an upload (`uploads.begin` with `purpose: 'file'`)
+whose items each name the checksum that the sender last knew there. An item
+that has another checksum now is answered `changed` and left as it is. A
+machine that is not home refuses the three with `conflict`.
+`homeMachine.trade` gives and answers the choice of home machine, of which the
+later one wins, and `homeMachine.poke` says that something changed, with no
+content. Settings and the phone read `homeMachine.state` and its push
+`homeMachine.changed`, and change it with `homeMachine.choose` and
+`homeMachine.setTakesPart`. The push `homeMachine.replaced` names what a sync
+wrote over and the folder that holds the backup. All of them are an owner's,
+because a setup holds the keys of MCP servers and hooks that run commands. A
+setup's content is bytes in base64, and `home` is the sending machine's home
+folder, which the reader swaps for its own in full paths. Logins, history,
+sessions and caches are never items.
 
-Each agent runtime's whole setup is kept the same across those machines
-(capability `agent-sync-setups`, 2026-12-14). A setup is one item, named
-`setup:<runtime>`, whose version is a checksum over a fixed list of files in
-that runtime's folder in BuildDog's own setup. `agentSync.readSetup` (`{ item }`
-to `{ version, home, files }`) gives every file at once, each as a path relative
-to the folder, its bytes in base64 (so a file need not be UTF-8 text), and
-whether it is executable, up to 8 MB and 4000 files. The executable bit is not
-part of the checksum, because Windows reports none. A machine that takes a setup
-sets the bit where it arrives set, and never clears it. Symbolic links are
-neither offered nor followed. `links` lists the paths that are links on the
-sending machine, and the machine that takes the setup leaves its own files under
-those paths as they are. `home` is the sending machine's home folder, which the
-machine that takes the setup swaps for its own in full paths. Logins, history,
-sessions and caches are never in a setup, nor are the entries that BuildDog
-writes for itself, nor the settings that stay on each machine (Codex's trusted
-projects, the parts of `.claude.json` other than `mcpServers`, Claude's plugin
-records, since Claude installs plugins from `settings.json`, and the `synced`
-and `.trash` folders in Claude's `skills`, since Claude downloads the skills of
-the signed-in account itself). It is an
-owner's (`files:read`, with `machine:operate`), because a setup holds the keys
-of MCP servers and hooks that run commands. Matching checksums write nothing.
+The home machine replaced three older ways of keeping settings the same, and
+nothing stands in for them with a BuildDog from before it: agent sync (the
+capabilities `agent-sync`, `agent-sync-setups`, `agent-sync-taken` and
+`agent-sync-settle`), the machine marks (`machine-marks-sync`) and the layout
+templates (`layout-templates-sync`). An older BuildDog finds none of those
+capabilities here, so it skips this machine. A desktop whose home machine is
+older than `home-machine` syncs nothing and says that the home machine needs an
+update (`needs_update`). The files that the older ways kept in the data folder
+are left there and are not read.
 
-`agentSync.state` and its push `agentSync.changed`, and
-`agentSync.setSettings`, are an owner's too, and a paired desktop or phone
-reads and changes a machine's sync with them. `agentSync.setSettings` takes
-`enabled` only. A remote machine never writes a file. The machine that has the
-setup reads the other's and writes its own. When it takes a setup that was
-changed apart from its own, it first copies the files that it loses into
-`agent-sync-replaced` in its data folder, and keeps the last ten such takes of
-each runtime.
-
-Time does not decide which setup wins (owner ruling 2026-12-19, capability
-`agent-sync-settle`). An update, a version that descends from this machine's,
-is taken. A version says `shared: true` once it has been shared with another
-machine: taken from one, found the same as one's, or settled with one. An edit
-of a shared version is shared too, and a version that was only ever edited on
-its own machine is not. A machine that joins, whose version was never shared,
-takes a shared version, and keeps its own copy as above. The push
-`agentSync.taken` then carries `kept: true`. Two versions that were never
-shared, and that differ, are the first meeting of two machines, whatever
-either one edited meanwhile, and wait for the person to choose which machine
-is the source. Two shared versions that were both changed from the same point
-are a conflict, and wait for the person to keep one side. A machine from
-before `shared` sends no such field, so its versions read as never shared,
-and the item waits for the person rather than being taken. While
-an item waits, each machine keeps its own and the item does not sync, and
-`agentSync.state` says so for the other machine with `waiting` (`source` or
-`conflict`). `agentSync.settle` (`{ commandId, item, machineName, keep }`, where
-`keep` is `mine` or `theirs`) gives the answer. It is an owner's
-(`settings:write`). The machine that answers keeps the side that loses in its
-`agent-sync-replaced`, and records the side that it keeps as a version that
-descends from both, so the other machine takes it as an update when it next
-asks. An item that no longer waits is left as it is. A setup past the limits
-on either machine is not synced, so it waits on no one, and an answer for it
-is refused and changes nothing. Keeping this machine's side is refused too
-while a take into it has stopped part way, because what it holds is then a mix
-of both sides. Taking the other's again is the retry. The answer itself is
-not announced with `agentSync.taken`, because the person just gave it.
-`agentSync.compare` (`{ item, machineName }` to `{ files }`, an owner's on
-`files:read`) reads both sides now and gives each file that differs with both
-texts, null where a side has no such file, and `notText` for a file that is
-not UTF-8 text. A machine from before
-`agent-sync-settle` still settles such a setup by time, and it keeps what it
-loses in the same way, so nothing is lost while two machines run different
-builds. An item that is synced only as an instructions file, with a machine
-from before whole setups, waits in the same way but has no answer, and stays
-unsynced.
-
-A machine says which files sync took from a paired machine and wrote there
-(capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries
-`{ machineName, files }`, once for each sync that changed files, with each file
-as a full path on that machine and the name that a person reads, which is the
-path from the agents' folder in BuildDog's setup (`claude/CLAUDE.md`). A file
-that the take left the same is not listed, and neither is one that it removed.
-It is an owner's (`files:read`), as the rest of sync's state is, and the
-desktop's own window is the one that follows it, to show the files and open
-them.
+A server keeps the titles setting, the writing style and Settled chats, and a
+window follows them (capability `held-settings`, 2026-12-23).
+`personSettings.held` answers them, with null for what the server was never
+told, and the push `personSettings.changed` carries them on each change. A
+window writes its own copy only for one that is null. A server from before the
+capability does not say what it holds, and a window sends it only what changes
+in the window.
 
 A machine's first-run setup can bring the person's existing agent setup into
 BuildDog's own folders, once (capability `agent-setup-import`, 2026-12-14).
@@ -377,19 +326,21 @@ A chat's container takes the agents' setups of the desktop that made it
 that BuildDog made offers it. The desktop stages the setups as one upload
 (`uploads.begin` with `purpose: 'file'` and the media type `application/json`),
 whose JSON is `{ home, setups }`. Each setup is `{ item, folder, files, links?
-}`, with `files` and `links` as in `agentSync.readSetup`, and `folder` the
-runtime's folder on the desktop. `agentSync.receiveSetups` (`{ commandId,
+}`: `item` is `setup:<runtime>`, `folder` is the runtime's folder on the desktop,
+and each of `files` is a path in that folder, its bytes in base64 and whether it
+is executable, up to 8 MB and 4000 files. `links` names the paths that are left
+as they are in the container. `agentSync.receiveSetups` (`{ commandId,
 uploadId }` to `{ applied, failed }`) spends the upload, once per command id.
 The container writes each setup into the folder that its agents read, which is
 in the volume of sign-ins that the containers on its Docker host share. It
-writes the files as a machine that takes a synced setup does, and swaps the
+writes the files as a desktop that takes them from the home machine does, and swaps the
 desktop's home folder for its own. A full path, or a path from `~` or `$HOME`,
 that names the runtime's folder on the desktop is written as the runtime's
 folder in the container. Logins and the other parts that stay on each machine
 are kept, and a runtime that is not listed is left as it is. It is the owner's
 alone (`settings:write`), because the desktop reaches its container as the owner
 and a setup holds the keys of MCP servers and hooks that run commands. The
-desktop sends what sync would offer, so a desktop in global mode sends nothing.
+desktop sends what the home machine would share, so a desktop in global mode sends nothing.
 A container never sends a setup back. A symbolic link in the desktop's setup is
 sent as the file or folder that it leads to, since a container has none of the
 person's dotfiles. The desktop's settings go into its containers whole, so a
@@ -422,47 +373,13 @@ It never takes another machine's copy of its own list. A WSL distribution's or
 an SSH machine's BuildDog does not list the capability. The list only names
 places.
 
-The owner's desktops keep the same name, kind and colour for each machine
-(capability `machine-marks-sync`, 2026-12-14). `machineMarks.list` (`{}` → `{
-entries }`) answers every mark that a desktop trades, and `machineMarks.offer`
-(`{ commandId, entries }` → `{ taken }`) hands a desktop marks that changed
-elsewhere. An entry is `{ id, mark, at }`: the machine's id as the sender keys
-it, its mark or null for one returned to its defaults, and the time of its last
-change. The sender names itself `tailnet:<its short host name>`, and a desktop
-reads that id as its own (`local`). Only paired machines (`tailnet:`) and SSH
-machines (`ssh:`) are traded; a WSL distribution's id names a different machine
-on each Windows desktop. For each machine the later change wins, and a time more
-than five minutes ahead of the reader's clock is not taken. A mark set before
-the capability has no time: it counts as older than any change, so it spreads to
-a desktop that has no mark for that machine and replaces none. Both methods are
-the owner's own connections' only. A desktop's server offers each change at once
-to the paired machines on which it holds `machine:operate`, and lists their
-marks each time one is reached. The times are kept in `machine-mark-sync.json`
-in its data folder. A phone renames its desktop with `launchSettings.update`,
-which the desktop then offers on. A WSL distribution's or an SSH machine's
-BuildDog does not list the capability.
-
-The owner's desktops keep the same saved layout templates (capability
-`layout-templates-sync`, 2026-12-21), in the same way as the machine marks.
-`layoutTemplates.list` (`{}` → `{ entries }`) answers every template that a
-desktop trades, deletes included, and `layoutTemplates.offer` (`{ commandId,
-entries }` → `{ taken }`) hands a desktop templates that changed elsewhere. An
-entry is `{ id, template, at }`: the template's id, which is the same on every
-desktop, the template (`{ name, layout }`) or null once it is deleted, and the
-time of its last change. A delete keeps its time, so an older edit that
-arrives after it does not bring the template back. For each template the later
-change wins, and a time more than five minutes ahead of the reader's clock is
-not taken. A template that the reader cannot read is left alone rather than
-taken as deleted. Both methods are the owner's own connections' only, with the
-same scopes as `machineMarks.*`. The times are kept in
-`layout-template-sync.json` in the desktop's data folder. The templates
-themselves are in the launch settings as `layoutTemplates`
-(`{ [id]: { name, layout } }`, optional), and `launchSettings.update` sets or
-deletes one by id. A window from before kept them in its own settings, and
-moves them to the launch settings once. A BuildDog from before the capability
-does not list it, so a desktop skips it, and its templates stay its own. A WSL
-distribution's or an SSH machine's BuildDog does not list the capability. The
-phone draws no layouts and does not read them.
+A machine's mark, which is its name, kind and colour, is in the launch settings
+as `machineMarks`, and a saved layout template as `layoutTemplates`
+(`{ [id]: { name, layout } }`, optional). `launchSettings.update` sets or
+deletes one of either by id, which is how a phone renames its desktop, and the
+home machine keeps both the same on the owner's desktops. A window from before
+kept its templates in its own settings, and moves them to the launch settings
+once. The phone draws no layouts and does not read them.
 
 A desktop that learns a machine on the tailnet from the list asks to be
 introduced to it (`places.introduce` and `places.admit`, under the same

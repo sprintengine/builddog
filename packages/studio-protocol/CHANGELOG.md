@@ -17,6 +17,30 @@
   whole) and `homeMachine.replaced` (what a sync wrote over, and the folder that
   holds the backup).
 
+- `HomeMachineWaiting.reason` is `needs_update` when the home machine's BuildDog
+  has no `home-machine`, and `away`, without a message, when it did not answer.
+
+### Added (the settings that a Studio keeps for its windows)
+
+- `personSettings.held` (`{}` → `{ textGeneration, settledChats }`, each null
+  until the Studio is told) and the push `personSettings.changed`, the owner's,
+  under the new capability `held-settings`. A window shows what the Studio
+  holds, and sends its own copy only for one that is null.
+
+### Removed (what the home machine replaces)
+
+- Agent sync between paired machines: `agentSync.versions`, `agentSync.read`,
+  `agentSync.readSetup`, `agentSync.state`, `agentSync.setSettings`,
+  `agentSync.settle` and `agentSync.compare`, the topics `agentSync.changed` and
+  `agentSync.taken`, their types, and the capabilities `agent-sync`,
+  `agent-sync-setups`, `agent-sync-taken` and `agent-sync-settle`. The rest of
+  `agentSync.*` stays: the choice of setup, the one-time import and the setups
+  of a chat's container.
+- `machineMarks.list`, `machineMarks.offer` and `machine-marks-sync`, and
+  `layoutTemplates.list`, `layoutTemplates.offer` and `layout-templates-sync`.
+  The marks and the templates stay in the launch settings.
+- An older Studio finds none of these capabilities, so it skips this one.
+
 ### Changed (the agent CLIs' catalogue is on every Studio)
 
 - `cliPlugins.list`, `cliPlugins.availability` and `cliPlugins.launchPreview`

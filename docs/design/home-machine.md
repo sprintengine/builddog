@@ -8,37 +8,77 @@ and its reasons are in `docs/decisions/0003-one-home-machine-for-settings.md`.
 Every synced thing is an **item**: an id and some content. A checksum of the
 content says whether two copies are the same.
 
-| Item id                       | Content                                                                                 |
-| ----------------------------- | --------------------------------------------------------------------------------------- |
-| `setup/<runtime>/<path>`      | One file of an agent runtime's setup, as `readSetup` lists them                         |
-| `name/<machine>`              | The name, kind and colour that the person gave a machine                                |
-| `layout/<id>`                 | One saved layout template                                                               |
-| `preference/<field>`          | One of the person's settings that `shared/person-settings.ts` marks as `person`         |
+| Item id                  | Content                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `setup/<runtime>/<path>` | One file of an agent runtime's setup, from the list in `src/server/agent-sync/runtime-setups.ts` |
+| `name/<machine>`         | The name, kind and colour that the person gave a machine                                         |
+| `layout/<id>`            | One saved layout template                                                                        |
+| `preference/<field>`     | One of the person's settings that `shared/person-settings.ts` marks as `person`                  |
 
 An item is a single file or a single field, so two machines that change
 different files, or different preferences, never conflict.
 
-A machine whose agents use the person's own global folders has no `setup/`
-items. It still syncs the rest. Full paths in the home folder are rewritten for
-the machine that takes them, and the checksum is taken over the rewritten form,
-as `setupChecksum` does today, so the same file has the same checksum on two
-machines whose home folders differ.
+A login file, a token, a history or a cache is never an item. A setup can
+still hold the keys of MCP servers, where the person wrote them into a setup
+file themselves, which is why only the owner's own connections read or send.
+The values that BuildDog keeps sealed for an MCP server or an agent are in no
+item, and neither is the record of those servers and agents.
+
+Full paths in the home folder are rewritten for the machine that takes them,
+and the checksum is taken over the rewritten form, so the same file has the
+same checksum on two machines whose home folders differ.
+
+A preference that is at its default counts as missing. A desktop where nothing
+was ever chosen therefore has nothing to say about it, and a preference that is
+put back to its default travels as a delete.
+
+Which setup the agents read (BuildDog's own folders or the person's global
+ones) is not synced, though a desktop does hand it to the servers that it owns.
+A desktop in global mode shares no setup files, so one desktop's choice would
+silently stop, or start, the sync of every other one's agents.
+
+The server keeps the titles setting, the writing style and Settled chats. A
+window shows what its server holds (`personSettings.held` and the push
+`personSettings.changed`), and it sends the server a copy of its own only when
+the server has none. So an old copy in a second window or in a browser tab
+cannot undo what a sync brought.
+
+## What a machine covers
+
+Something that a machine does not sync must never look as if it was deleted
+there. So the home machine's list carries its **groups** beside its items: the
+starts of ids that it covers, such as `setup/codex/` or `name/`. An item that
+either side does not cover is left alone on both, and it keeps its base for the
+day that it is covered again.
+
+- A machine whose agents use the person's own global folders covers no
+  `setup/` group. It still syncs the rest.
+- A setup that is past the size limits (8 MB or 4000 files) is a group that is
+  marked `tooLarge`. None of its files travel, and the desktop says so.
+- A group names the paths that the machine keeps to itself (`apart`): a
+  symbolic link, a skill that BuildDog copied in, and a file or a folder that
+  could not be read just now. A file that is only unreadable is not a delete.
+- A machine does not cover `name/` until it knows its own name on the tailnet,
+  because the names are kept by it.
 
 ## The rule
 
 The home machine keeps no record of the others. Its state is what is on it.
 
 Each other desktop keeps, for each item, the checksum that it and the home
-machine last agreed on. This is the item's **base**. On a sync it compares
+machine last agreed on. This is the item's **base**. It is two checksums, the
+one that each side read the item back with, because a machine can write a file
+in its own way: a settings file keeps the parts that belong to that machine.
+They are nearly always equal. On a sync it compares
 three checksums: its own, the base, and the home machine's. A missing item
 counts as a value like any other, so a delete travels as a change does.
 
-| Own copy          | Home machine's copy | What happens                                                      |
-| ----------------- | ------------------- | ----------------------------------------------------------------- |
-| same as home      | same as own         | The base becomes that checksum.                                   |
-| same as base      | changed             | Take the home machine's.                                          |
-| changed           | same as base        | Send its own, naming the base.                                    |
-| changed           | changed             | Keep a backup of its own, then take the home machine's.           |
+| Own copy     | Home machine's copy | What happens                                            |
+| ------------ | ------------------- | ------------------------------------------------------- |
+| same as home | same as own         | The base becomes the two checksums.                     |
+| same as base | changed             | Take the home machine's.                                |
+| changed      | same as base        | Send its own, naming the base.                          |
+| changed      | changed             | Keep a backup of its own, then take the home machine's. |
 
 The home machine accepts a sent item only if its own copy still has the
 checksum that the sender named. Otherwise it answers with what it has now, and
@@ -81,6 +121,17 @@ A desktop can be set to keep its own settings. It then neither sends nor takes.
 The home machine cannot be set that way.
 
 ## What the person sees
+
+Something can wait for one of these reasons (`HomeMachineWaitingReason`):
+
+- `away`: the home machine did not answer, or its answer could not be read. It
+  carries no message, and the details are in the log.
+- `needs_update`: the home machine answers, but its BuildDog has no
+  `home-machine` capability.
+- `not_paired`: this desktop has no pairing of the owner's own to it.
+- `too_large`: a setup is past the limits, here or on the home machine.
+- `cannot_write`: an item could not be written, here or on the home machine,
+  with why.
 
 Settings ▸ Machines says which machine is home and lets the person choose
 another. It says, for this desktop and for each paired one, whether it is up to

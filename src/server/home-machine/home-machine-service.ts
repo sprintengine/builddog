@@ -300,6 +300,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       .catch((error: unknown) => {
         throw new HomeAway(messageOf(error))
       })
+    // not-copy: only the log has this. The window has words of its own for `needs_update`.
     if (!answer) throw new HomeOutdated(`${peer.machineName} does not support ${STUDIO_HOME_MACHINE_CAPABILITY}`)
     return answer.value
   }
@@ -391,7 +392,9 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     const ask = <T>(work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T> =>
       askPeer(peer, work, timeoutMs)
     // Between two copies of one build this is a bug, so it is only logged. The next sync tries again.
-    const unreadable = (): HomeAway => new HomeAway(`${peer.machineName} sent settings that could not be read`)
+    // not-copy: only the log has this. The window has words of its own for `away`.
+    const notRead = `${peer.machineName} sent settings that could not be read`
+    const unreadable = (): HomeAway => new HomeAway(notRead)
     /** Bases are this home machine's alone, so nothing of a sync is kept once another one is chosen. */
     const going = (): void => {
       const { choice: held, takesPart } = store.read()

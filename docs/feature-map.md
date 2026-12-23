@@ -685,14 +685,12 @@ keep them the same, and a phone shows the name that its desktop sends): the iden
 `src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote access
 (`src/renderer/src/components/remote/MachineRow.tsx`), on this device's own row there, and in the popover that a machine's mark opens in Settings ▸ Machines
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
-`src/main/automation/tailnet/tailnet-conversation-machine.ts`. The sync between the owner's desktops, which keeps
-when each mark changed and trades it (`machineMarks.list`, `machineMarks.offer` under `machine-marks-sync` in
-`packages/studio-protocol/src/agent-settings.ts`): `src/server/machine/machine-mark-sync.ts`, the first kind of record
-on the engine in `src/server/settings-sync/synced-records.ts`. The phone takes its
+`src/main/automation/tailnet/tailnet-conversation-machine.ts`. The home machine keeps the
+marks the same on the owner's desktops (`src/server/home-machine/items.ts`). The phone takes its
 desktop's name in `withDesktopName` (`mobile/src/api/tailnetTransport.ts`) and sends a rename with `renameDesktop`
 (`mobile/src/api/desktopReads.ts`). Doc: `docs/compatibility.md`. Tests:
 `src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
-`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`, `src/server/machine/machine-mark-sync.test.ts`.
+`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
 
 **Where each agent runtime keeps its config folder**: `src/server/platform/agent-config-dirs.ts` answers it for
 every runtime that BuildDog starts, both for the agents that BuildDog starts and for the person's own global folder,
@@ -705,19 +703,28 @@ launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/provi
 keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
 **The home machine** (which one of the owner's desktops the others copy their settings from, and how each one stands
-with it): the wire is `packages/studio-protocol/src/home-machine.ts`, under `home-machine`, and the server's side is
-`src/server/home-machine/`. The window reads and sets it, for its own desktop and for a paired one over its connection
+with it): the wire is `packages/studio-protocol/src/home-machine.ts`, under `home-machine`, answered in
+`src/server/rpc/studio-home-machine.ts`. The server's side is `src/server/home-machine/`: `home-machine-service.ts` for
+the choice, the sync and what waits, `compare.ts` for the rule, `items.ts` for what this machine has of each item,
+`home-store.ts` for the choice and the bases in the data folder, and `replaced-items.ts` for the backup of what a sync
+wrote over. The files of each runtime's setup are listed in `src/server/agent-sync/runtime-setups.ts`, and read and
+written in `src/server/agent-sync/setup-files.ts`, which swaps home folders and leaves out BuildDog's own entries. Each
+preference has a name of its own in `src/shared/person-preferences.ts`. The titles setting, the writing style and
+Settled chats are the server's, and a window follows them with `src/renderer/src/utils/heldSettingSync.ts`. The window reads and sets it, for its own desktop and for a paired one over its connection
 to it, through `src/renderer/src/studio/homeMachine.ts`. The card in Settings ▸ Machines and the lines on a paired
 desktop's row are `src/renderer/src/components/settings/HomeMachineSection.tsx`. The toast for what a sync replaced, and
 the one suggestion to choose a home machine, are `src/renderer/src/components/workspace/useHomeMachineToasts.ts`. The
 words are `settings.homeMachineSection` and `workspace.useHomeMachineToasts` in `src/shared/copy/en.ts`. Doc:
-`docs/design/home-machine.md`. Tests: `src/renderer/src/components/settings/HomeMachineSection.test.tsx`,
+`docs/design/home-machine.md`. Tests: `src/server/home-machine/home-machine.test.ts` (two and three desktops in one
+process), `src/server/home-machine/compare.test.ts`, `src/server/rpc/studio-home-machine.test.ts`,
+`src/shared/person-preferences.test.ts`, `src/renderer/src/utils/heldSettingSync.test.ts`, two real servers in
+`tests/cross-client/home-machine.ts`, `src/renderer/src/components/settings/HomeMachineSection.test.tsx`,
 `src/renderer/src/components/workspace/useHomeMachineToasts.test.tsx`.
 
 **Which setup a machine's agents use** (BuildDog's own, the default, or the person's existing global setup, which
 does not sync): the setting in `src/server/platform/agent-setup-mode.ts`, kept in the data folder and read by every
-launch through the context that `agent-config-dirs.ts` takes; the service and the gate that keeps sync out of global
-mode in `src/server/machine/agent-setup-mode-service.ts`; `agentSync.setup`, `agentSync.setSetup` and the push
+launch through the context that `agent-config-dirs.ts` takes; the service, which keeps a machine in global mode from sharing
+its setup files, in `src/server/machine/agent-setup-mode-service.ts`; `agentSync.setup`, `agentSync.setSetup` and the push
 `agentSync.setupChanged` under `agent-sync-setup` in `packages/studio-protocol/src/agent-sync.ts`. Each chat records
 the setup that it started in on its agent record (`AgentState.agentSetup`, written in `src/server/core/studio-core.ts`).
 Switching back to BuildDog's own setup takes BuildDog's entries out of the global folders (`removeFromGlobalFolders` in
@@ -763,23 +770,14 @@ and its reads and changes over `homeMachine.*` in `mobile/src/api/desktopReads.t
 Tests: `mobile/src/features/settings/desktopHomeMachine.regression.test.js`,
 `mobile/src/api/desktopReads.regression.test.js`.
 
-**Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
-off until a machine turns it on): the service that takes checksums, keeps versions, takes
-updates and settles a setup that waits on the person in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
-runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
-BuildDog's own entries, `replaced-files.ts` for the copy of what a conflict overwrites, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
-folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
-`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; and the phone's card
-in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
-Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
-`packages/studio-protocol/test/agent-sync.test.ts`.
-A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
-them and sends them when it makes the container, each time that it connects to it again, and each time that sync
-reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
+**A container's agent setups** (a chat's own container takes the desktop's, whether a home machine is chosen or not):
+the desktop reads them as the home machine shares them and sends them when it makes the container, each time that it
+connects to it again, and each time that it reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
 `agents.setups-changed` event). The container's server writes them into its agents' folders in the volume of
 sign-ins, beside the logins, through `agentSync.receiveSetups` under `container-agent-setups`
 (`src/server/agent-sync/container-setups.ts`). A desktop in global mode sends nothing. Tests:
-`src/server/agent-sync/container-setups.test.ts` and
+`src/server/agent-sync/container-setups.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
+`packages/studio-protocol/test/agent-sync.test.ts` and
 `src/main/environments/container/container-agent-setups.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
@@ -1126,10 +1124,8 @@ kind through `openPaneTab` and writes the layout, is
 machines, and its reader, are `parseStudioChatLayout` in `packages/studio-protocol/src/chat-layout.ts`. Saved
 templates are kept in the desktop's launch settings as `layoutTemplates`, by id (`src/shared/layout-templates.ts`), so
 every window and the web client read the same ones, in order of their names (`normalizeLayoutTemplates` in
-`src/renderer/src/store/slices/settingsSlice.ts`). The owner's desktops keep them the same: each keeps when each
-template last changed, a delete included, and trades them on `layoutTemplates.list` and `layoutTemplates.offer` under
-`layout-templates-sync`, where the later change wins (`src/server/settings-sync/layout-template-sync.ts`, on the engine
-in `src/server/settings-sync/synced-records.ts` that the machine names use too). Templates that a window kept in its
+`src/renderer/src/store/slices/settingsSlice.ts`). The home machine keeps them the same on the
+owner's desktops (`src/server/home-machine/items.ts`). Templates that a window kept in its
 own settings before then move to the desktop once (`src/renderer/src/store/layoutTemplateMove.ts`). Which template a
 device last picked, and the layout that a schedule keeps, stay that device's and that schedule's own. New
 chat's door picks one from its "+" menu (`src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`),
@@ -1160,8 +1156,7 @@ Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 `src/main/scheduled-agents/scheduled-agent-runs.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`, `src/main/app-menu.test.ts` and
 `src/renderer/src/components/palette/layoutTemplateCommands.test.ts`,
-`src/shared/layout-templates.test.ts`, `src/renderer/src/store/layoutTemplateMove.test.ts` and
-`src/server/settings-sync/layout-template-sync.test.ts`.
+`src/shared/layout-templates.test.ts` and `src/renderer/src/store/layoutTemplateMove.test.ts`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
