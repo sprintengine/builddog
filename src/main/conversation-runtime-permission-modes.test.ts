@@ -348,12 +348,26 @@ test('a saved secret in a request is masked in what is recorded, and never chang
   assert.deepEqual(chat.provider.answers, [{ requestId: 'inside', approved: true }])
   assert.deepEqual(chat.requested('outside')?.payload?.input, { file_path: '[redacted]/todo.md' })
 
-  // A rule names a command's first word, so one that is a secret is not kept.
-  await chat.ask('keyed', { ...bash, input: { command: 'deploy made-up-key-1' } })
-  assert.equal(chat.requested('keyed')?.payload?.rememberable, false)
+  // A rule names a command's first word and the tool, whose name can be the
+  // whole call, so one that would hold a secret is not kept.
   const { sessionId } = chat
-  const kept = { sessionId, requestId: 'keyed', approved: true, decision: 'always' as const }
-  assert.equal((await chat.runtime.respondToRequest(kept)).ok, false)
+  const command = 'deploy staging --key made-up-key-1'
+  const secretRules = {
+    word: { ...bash, input: { command: 'deploy made-up-key-1' } },
+    title: { ...bash, action: command, input: { command } },
+    file: {
+      action: 'Write made-up-key-1.txt',
+      toolKind: 'file_write',
+      mustAsk: true,
+      input: { file_path: `${chat.workspaceRoot}/a.txt` },
+    },
+  }
+  for (const [requestId, request] of Object.entries(secretRules)) {
+    await chat.ask(requestId, request)
+    assert.equal(chat.requested(requestId)?.payload?.rememberable, false, requestId)
+    const kept = { sessionId, requestId, approved: true, decision: 'conversation' as const }
+    assert.equal((await chat.runtime.respondToRequest(kept)).ok, false, requestId)
+  }
 
   await chat.ask('plain', { ...bash, input: { command: 'deploy staging --key made-up-key-1' } })
   assert.equal(chat.requested('plain')?.payload?.rememberable, true)
@@ -364,7 +378,7 @@ test('a saved secret in a request is masked in what is recorded, and never chang
   await chat.ask('again', { ...bash, input: { command: 'deploy staging' } })
   await until(() => Boolean(chat.resolved('again')), 'the rule to answer')
   assert.doesNotMatch(JSON.stringify(chat.events), /made-up-key-1|opt\/notes/u)
-  for (const requestId of ['outside', 'keyed'])
+  for (const requestId of ['outside', ...Object.keys(secretRules)])
     await chat.runtime.respondToRequest({ sessionId, requestId, approved: false })
   await chat.done()
 })

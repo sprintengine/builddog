@@ -4076,12 +4076,14 @@ export class ConversationRuntime {
     return this.secretMask?.deep(value) ?? value
   }
 
-  /** Whether a rule for `request` would write a saved secret to disk, as a command's first word for example. */
+  /** Whether a rule for `request` would write a saved secret to disk, as a command's first word or a tool's name. */
   private keepsSecret(request: PermissionModeRequest, workspaceRoot: string): boolean {
     const rule = approvalRuleCandidate(request, workspaceRoot)
-    // A rule for files names the chat's own folder and nothing of the request.
-    if (!rule || rule.matcher.type === 'path') return false
-    return this.masked(rule.matcher) !== rule.matcher
+    if (!rule) return false
+    // The tool's name can be a whole command, and the label is made from these
+    // two. A rule for files matches the chat's own folder, which is no secret.
+    const written = [rule.toolName, rule.matcher.type === 'path' ? null : rule.matcher]
+    return this.masked(written) !== written
   }
 
   /** The rule that "allow for this conversation" would keep, or null when there is none. */
