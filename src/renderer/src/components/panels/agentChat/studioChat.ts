@@ -515,7 +515,8 @@ export function createStudioChatServices(
         if (!('isFile' in stat)) throw new Error(copy.panels.agentChat.studioChat.buildDogAnsweredThatStatIn)
         return stat
       },
-      readImage: async (path) => (await ask(client, 'files.readImage', { path })).dataUrl,
+      readImage: async (path, purpose) =>
+        (await ask(client, 'files.readImage', { path, ...(purpose ? { purpose } : {}) })).dataUrl,
       repoRoot: async (folderPath, hostId) =>
         (await ask(client, 'files.repoRoot', { folderPath, ...(hostId === undefined ? {} : { hostId }) })).repoRoot,
     },
@@ -564,6 +565,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       ConversationTransport,
       | 'setModel'
       | 'setFastMode'
+      | 'switchAgent'
       | 'attachment'
       | 'rewind'
       | 'handoff'
@@ -806,6 +808,16 @@ export function createStudioConversationParts(
       commanded(() =>
         ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
       ),
+    switchAgent: (input) =>
+      outcome(async () => {
+        const { notice } = await ask(client, 'conversation.setModel', {
+          key: refOf(input.key),
+          commandId: commandId(),
+          cli: input.cli,
+          modelId: input.modelId,
+        })
+        return { ok: true as const, ...(notice ? { notice } : {}) }
+      }),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>
       outcome(() =>

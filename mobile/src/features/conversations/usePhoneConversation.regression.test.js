@@ -565,6 +565,20 @@ test("a model switch goes out as setModel, and the thread names the new model on
   assert.equal(listed, 1, "the list is read again to confirm the model");
   h.unmount();
 });
+test("a model of another agent goes out with that agent's CLI, and the list says which agent has the chat", async () => {
+  const h = fixture();
+  h.list(async () => [{ ...thread(), providerId: "codex-agent", modelId: "gpt-6" }]);
+  h.render({ ...thread(), modelId: "model-a" });
+  await settle();
+  const switching = h.render().setModel("gpt-6", "codex");
+  const sent = h.commands.at(-1);
+  assert.equal(JSON.stringify(sent.command), JSON.stringify({ kind: "setModel", modelId: "gpt-6", cli: "codex" }));
+  h.connections[0].handlers.onFrame({ type: "commandResult", commandId: sent.id, ok: true });
+  assert.equal((await switching).ok, true);
+  await settle();
+  assert.equal(h.render().effectiveThread.providerId, "codex-agent");
+  h.unmount();
+});
 test("a refused model switch says why and leaves the model where it was", async () => {
   const h = fixture();
   h.render({ ...thread(), modelId: "model-a" });

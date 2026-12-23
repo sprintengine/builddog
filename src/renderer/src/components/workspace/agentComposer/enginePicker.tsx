@@ -34,8 +34,8 @@ export type EnginePickerChipProps = {
   onSelectReasoning: (cli: AgentCli, reasoning: string | null) => void
   /** The permission control for the highlighted row's CLI, on the trailing row beside effort. */
   permissions: (cli: AgentCli, model: string | null) => React.ReactNode
-  /** A quiet line over one CLI's models — a chat uses it to say its model is fixed once it has started. */
-  groupNote?: { cli: AgentCli; note: string }
+  /** A quiet line over a CLI's models — a chat uses it to say its model is fixed, or what moving to that CLI does. */
+  groupNote?: (cli: AgentCli) => string | null
   /** Which side the picker opens on; it flips when there is no room. */
   placement?: 'bottom-start' | 'top-start'
   /** The rendered shortcut that toggles the picker, for the chip's tip; absent when unbound. */

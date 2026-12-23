@@ -560,6 +560,25 @@ test("the same path on two machines is two files on the phone, though both are a
   closeDesktopStudios();
 });
 
+test("a video that a reply names is asked for to be played, and kept under its own ending", async () => {
+  const f = fixture({
+    answer: (method, params) =>
+      params.path === "/work/long.mp4" && method === "files.readImage"
+        ? { error: { code: "too_large", message: "Too large." } }
+        : method === "files.stat"
+          ? { stat: { isFile: true, isDirectory: false, sizeBytes: 5, modifiedAt: "", modifiedAtMs: 1 } }
+          : { dataUrl: `data:video/mp4;base64,${Buffer.from("video").toString("base64")}` },
+  });
+  const read = await f.api.linkedMedia("/work/demo.MP4");
+  assert.match(read.uri, /^file:\/\/\/cache\/chat-pictures\/[0-9a-f]{16}\.mp4$/u);
+  assert.equal(Buffer.from(files.get(read.uri), "base64").toString(), "video");
+  assert.deepEqual(f.sent("files.readImage")[0].params, { path: "/work/demo.MP4", purpose: "play" });
+  assert.deepEqual(await f.api.linkedMedia("/work/demo.MP4"), read);
+  assert.equal(f.sent("files.readImage").length, 1);
+  assert.deepEqual(await f.api.linkedMedia("/work/long.mp4"), { ok: false, problem: "too_large" });
+  closeDesktopStudios();
+});
+
 test("a file that a reply links to is read by its path, or says why it was not", async () => {
   const f = fixture({
     answer: (_method, params) =>

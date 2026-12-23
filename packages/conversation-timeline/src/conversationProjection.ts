@@ -19,6 +19,7 @@ import type {
   ConversationKnowledgeStep,
 } from './protocol.js'
 import {
+  movesToAnotherAgent,
   readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
@@ -305,6 +306,9 @@ export type HandoffEntry = {
   preTokens?: number
   // Nobody asked for it: the old session was gone from the machine.
   sessionLost?: true
+  // The chat moved to another agent here: what that agent is called, or empty
+  // where the event does not say.
+  movedTo?: string
   createdAt: number
 }
 
@@ -993,9 +997,15 @@ export function projectConversation(
       tool.completedAt = at
       tool.outputStatus ??= 'stopped'
     }
+    // A question that no turn waits on is answered with a message, which
+    // starts the session again.
+    cancelOpenRequests()
+  }
+
+  // A turn that ended takes every request with it, one from an earlier turn that
+  // a steer moved on included: nobody can answer it once the agent has stopped.
+  const cancelOpenRequests = (): void => {
     for (const approval of approvals.values())
-      // A question that no turn waits on is answered with a message, which
-      // starts the session again.
       if (approval.status === 'pending' && approval.blocking !== false) approval.status = 'cancelled'
   }
 
@@ -1379,7 +1389,7 @@ export function projectConversation(
         const approval = requestId ? approvals.get(requestId) : undefined
         if (approval) {
           const approved = event.payload?.approved === true
-          approval.status = approved ? 'approved' : 'denied'
+          approval.status = approved ? 'approved' : event.payload?.cancelled === true ? 'cancelled' : 'denied'
           approval.answers = readAnswers(event.payload)
           approval.autoApproved = readBoolean(event.payload, 'autoApproved')
           approval.ruleLabel = readString(event.payload, 'ruleLabel')
@@ -1449,13 +1459,23 @@ export function projectConversation(
         const path = readString(event.payload, 'path')
         if (!path) break
         const preTokens = readNumber(event.payload, 'preTokens')
+        const moved = movesToAnotherAgent(event)
         const handoff: HandoffEntry = {
           kind: 'handoff',
           id: event.id,
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
           ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
+          ...(moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
           createdAt: event.createdAt,
+        }
+        // Another agent has a window of its own, and none of what the one
+        // before it said of itself.
+        if (moved) {
+          usage = null
+          goal = null
+          apiKeySource = null
+          for (const name of Object.keys(agentTypes)) delete agentTypes[name]
         }
         // The new session holds nothing yet, so the window keeps its size
         // and reads empty until the next request says what fills it. Left
@@ -1517,6 +1537,7 @@ export function projectConversation(
         break
       }
       case 'turn_completed': {
+        if (event.payload?.steered !== true) cancelOpenRequests()
         if (turnId) {
           const turn = ensureTurn(turnId)
           closeReasoning(turn, event.createdAt)
@@ -1571,6 +1592,7 @@ export function projectConversation(
             if (approval?.status === 'pending') approval.status = 'cancelled'
           }
         }
+        cancelOpenRequests()
         if (!interrupted) {
           lastError = reason ?? 'The turn failed.'
           lastErrorDetail = readString(event.payload, 'message') ?? null

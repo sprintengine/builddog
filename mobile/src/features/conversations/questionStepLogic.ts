@@ -30,6 +30,15 @@ export function questionDismissable(request: PendingRequest, canOperate: boolean
   return canOperate && request.entry.requestKind === "question" && request.entry.blocking === false;
 }
 
+/**
+ * Whether words sent while this request waits decline it: a permission or a
+ * plan. The composer then stays under its card. A question is answered on its
+ * own card, which takes the composer's place.
+ */
+export function declinedWithWords(request: PendingRequest | undefined): boolean {
+  return request !== undefined && request.entry.requestKind !== "question";
+}
+
 export type QuestionStep = {
   /** The part shown, held inside the questions there are. */
   index: number;

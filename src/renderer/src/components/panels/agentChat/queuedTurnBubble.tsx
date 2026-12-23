@@ -7,7 +7,7 @@
 
 import React, { useState } from 'react'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
-import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
+import { attachmentCountLabel, AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { CloseIconButton, GhostButton, LinkButton, Tooltip, TruncatedText } from '../../ui'
 import { ComposerTrayRow } from './composerTray'
 import { quotesToInlineText } from '../../../../../shared/chat-quotes'
@@ -213,12 +213,11 @@ function QueuedMessageRowView({
       (sendNow.kind === 'steer' ? words.giveThisToTheAgent(shortcutLabel) : words.stopTheReplyAndSend(shortcutLabel)))
     : null
   const said = quotesToInlineText(text)
+  // A message of pictures alone still says something to press: they open, and the words take it back.
+  const aside = carries ?? (!text && attachments.length ? attachmentCountLabel(attachments.length) : null)
   const message = (
     <>
-      {attachments.map((attachment) => (
-        <AttachmentThumbnail key={attachment.id} attachment={attachment} className="size-icon-md shrink-0" />
-      ))}
-      {carries ? <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">{carries}</span> : null}
+      {aside ? <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">{aside}</span> : null}
       {text ? <TruncatedText as="span" text={said} className="min-w-0" /> : null}
     </>
   )
@@ -249,6 +248,10 @@ function QueuedMessageRowView({
             <span className="shrink-0">{status}</span>
           </Tooltip>
         ) : null}
+        {/* Beside the button that takes the message back, since each opens its own picture. */}
+        {attachments.map((attachment) => (
+          <AttachmentThumbnail key={attachment.id} attachment={attachment} className="size-icon-md shrink-0" />
+        ))}
         {onEdit ? (
           <Tooltip
             content={row.editHint ?? words.takeItBackIntoThe}
@@ -258,7 +261,7 @@ function QueuedMessageRowView({
             <LinkButton
               ink="name"
               layout="row"
-              aria-label={words.editMessage([carries, said].filter(Boolean).join(' '))}
+              aria-label={words.editMessage([aside, said].filter(Boolean).join(' '))}
               // not-copy: key names, which assistive technology reads as keys and says in its own words.
               {...(movable ? { 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown' } : {})}
               className="min-w-0 gap-2"

@@ -1,4 +1,5 @@
-import { resolveSnoozePresets, type SnoozePresetId } from '../../../utils/workspaceSnooze'
+import { type SnoozeAction } from '../../../utils/workspaceSnooze'
+import { SNOOZE_PAGE, snoozePage } from './snoozePages'
 import { ContextMenu, DescribedMenuItem, MenuDivider, SlidingMenu, SlidingMenuRow, StarGlyph } from '../../ui'
 import { copy } from '../../../../../shared/copy'
 
@@ -11,8 +12,7 @@ import { copy } from '../../../../../shared/copy'
 // may not take it: one still working is not settled or snoozed, one that is
 // not a conversation has no title to regenerate.
 
-export type BulkChatAction =
-  'settle' | `snooze:${SnoozePresetId}` | 'regenerate-titles' | 'mark-unread' | 'star' | 'unstar'
+export type BulkChatAction = 'settle' | SnoozeAction | 'regenerate-titles' | 'mark-unread' | 'star' | 'unstar'
 
 /** How many of the selection each item reaches. */
 export type BulkChatReach = {
@@ -29,8 +29,6 @@ export type BulkChatReach = {
 function reachHint(reached: number, selected: number): string | undefined {
   return reached === selected ? undefined : `${reached} of ${selected}`
 }
-
-const SNOOZE_PAGE = 'snooze'
 
 const chats = (count: number) => `${count} ${count === 1 ? 'chat' : 'chats'}`
 
@@ -62,24 +60,12 @@ export function BulkChatContextMenu({
       <SlidingMenu
         // The wake times are a page of the menu, as a chat's own menu has them.
         page={(id) =>
-          id === SNOOZE_PAGE
-            ? {
-                title: copy.workspace.sidebar.bulkChatContextMenu.snooze2(chats(selected)),
-                content: resolveSnoozePresets(Date.now()).map((preset) => (
-                  <DescribedMenuItem
-                    key={preset.id}
-                    hint={preset.whenLabel}
-                    tooltip={copy.workspace.sidebar.bulkChatContextMenu.snoozeUntil(
-                      preset.label.toLowerCase(),
-                      preset.whenLabel,
-                    )}
-                    onClick={() => onSelect(`snooze:${preset.id}`)}
-                  >
-                    {preset.label}
-                  </DescribedMenuItem>
-                )),
-              }
-            : null
+          snoozePage(id, {
+            title: copy.workspace.sidebar.bulkChatContextMenu.snooze2(chats(selected)),
+            tooltip: (preset) =>
+              copy.workspace.sidebar.bulkChatContextMenu.snoozeUntil(preset.label.toLowerCase(), preset.whenLabel),
+            onSelect,
+          })
         }
         root={
           <>

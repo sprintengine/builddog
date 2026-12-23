@@ -8,7 +8,8 @@ import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { LoadedPicture } from "./ConversationImage";
-import { replyLinkedFile, replyPictureSource, type ReplyPictureSource } from "./replyFileLogic";
+import { ReplyMedia } from "./ReplyMedia";
+import { replyLinkedFile, replyMediaSource, replyPictureSource, type ReplyPictureSource } from "./replyFileLogic";
 import type { FileViewFile } from "./shownSteps";
 
 /**
@@ -36,6 +37,8 @@ export function useReplyFiles(
         return file !== null;
       },
       picture(src, alt, message) {
+        const media = served ? replyMediaSource(src, folder) : null;
+        if (media && served) return <ReplyMedia key={media.path} media={media} alt={alt} api={served} />;
         const source = replyPictureSource(src, folder);
         if (!source || (source.kind === "path" && !served)) return null;
         return <ReplyPicture source={source} alt={alt} api={served} reply={`${chat}\n${message}`} />;

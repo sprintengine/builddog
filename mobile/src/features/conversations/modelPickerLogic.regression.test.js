@@ -26,6 +26,7 @@ const {
   meaningfulModelId,
   modelFamilies,
   newChatProviders,
+  otherChatProviders,
   normalizeModelPicks,
   parseModelWindow,
   pickedWindowLabel,
@@ -212,6 +213,29 @@ test("New's rail: the conversational CLIs with the catalog, each with its provid
   );
   assert.deepEqual(providers[2].levels.map((level) => level.id), ["low", "medium", "xhigh"]);
   assert.equal(providers[2].defaultLevel, "medium");
+});
+
+test("an open chat's other agents: one that names its own models is offered at its default alone", () => {
+  const listed = readCliRuntimes({
+    clis: ["claude-code", "codex", "cursor"].map((id) => ({
+      id,
+      displayName: id,
+      agentSelectable: true,
+      catalog: {
+        conversational: true,
+        providerLabel: id,
+        models: [{ id: `${id}-model`, family: id, familyDefault: true }],
+        ...(id === "cursor" ? { chatNamesModels: true } : {}),
+      },
+    })),
+  });
+  assert.deepEqual(
+    otherChatProviders(listed, "claude-code").map((provider) => [provider.cli, provider.rows.length]),
+    [
+      ["codex", 2],
+      ["cursor", 1],
+    ],
+  );
 });
 
 test("a query searches every provider at once; without one the list is the rail's provider", () => {

@@ -135,6 +135,7 @@ export function createPairedChatTransport(input: {
       | 'attachments'
       | 'mode'
       | 'steer'
+      | 'declines'
       | 'composedAt'
       | 'confirmedStale'
       | 'commandId'
@@ -160,7 +161,7 @@ export function createPairedChatTransport(input: {
       ...(turn.localTurnId ? { localTurnId: turn.localTurnId } : {}),
       ...(turn.skills?.length ? { skills: turn.skills.map((skill) => skill.id) } : {}),
       ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
-      ...(turn.steer ? { steer: true as const } : {}),
+      ...(turn.steer ? { steer: true as const, ...(turn.declines ? { declines: turn.declines } : {}) } : {}),
       ...(turn.queue ? { queue: true as const } : {}),
       ...(turn.mode && turn.mode !== 'default' ? { mode: turn.mode } : {}),
       ...(turn.composedAt !== undefined ? { composedAt: turn.composedAt } : {}),
@@ -307,6 +308,7 @@ export function createPairedChatTransport(input: {
         ...(change.permissionMode ? { permissionMode: change.permissionMode } : {}),
       }),
     setModel: (change) => command('conversation.setModel', { modelId: change.modelId }),
+    switchAgent: ({ cli, modelId }) => command('conversation.setModel', { modelId, cli }),
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),

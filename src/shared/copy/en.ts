@@ -2641,6 +2641,7 @@ export const en = {
         theUserDismissedTheQuestion: 'The user dismissed the question without answering.',
         theUserRejectedThisPlan: 'The user rejected this plan. Revise it and keep planning.',
         theUserDeniedThisTool: 'The user denied this tool use in BuildDog.',
+        andTheyWrote: (reason: string) => ` They wrote:\n\n${reason}`,
         claudeCodeCouldNotBe: 'Claude Code could not be started.',
         conversationSessionIsNotRegistered: 'Conversation session is not registered with the Claude provider.',
         theAgentIsNotWorking: 'The agent isn’t working on that any more.',
@@ -4877,6 +4878,16 @@ export const en = {
       aShellOrMonitorThis:
         'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then hand off the chat.',
       aSideQuestionAboutThis: 'A side question about this chat is still open.',
+      thisChatIsWithThatAgent: 'This chat is already with that agent.',
+      answerBeforeYouChangeAgent: 'Answer the agent before you change to another one.',
+      stopBeforeYouChangeAgent: 'Stop the agent before you change to another one.',
+      thisChatStaysWithItsAgent: 'This chat was started with tools of its own, so it stays with its agent.',
+      anAgentOfThisChatStillWorks:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then change the agent.',
+      anAgentOfThisChatStillWorksBeforeEdit:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then edit the message.',
+      aShellOfThisChatStillRuns:
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then change the agent.',
     },
     // src/main/studio-mcp-sync.ts
     studioMcpSync: {
@@ -5943,6 +5954,7 @@ export const en = {
     // src/main/attached-files.ts
     attachedFiles: {
       thatIsNotAFile: 'That file isn’t attached here.',
+      thatPasteIsTooLarge: 'That paste is too large to attach.',
       wasNotAttachedHere: (name: unknown) => `${name} was not attached here.`,
       isNotAFileThis: (name: unknown) => `${name} is no longer on this computer.`,
       isLargerThan25MB: (name: unknown) => `${name} is larger than 25 MB, the most you can send to the other machine.`,
@@ -6949,14 +6961,16 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/composerContextPicker.tsx
       composerContextPicker: {
-        mentionAWorkspaceFile: 'Mention a project file',
+        mentionAFileChatOrModel: 'Mention a file, a chat or a model',
+        mentionAPullRequest: 'Mention a pull request',
         remove: (name: unknown) => `Remove ${name}`,
         openSkill: 'Open skill',
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
         searchingFiles: 'Searching files…',
-        noMatchingWorkspaceFiles: 'No matching files.',
-        typeAFileOrFolder: 'Type a file or folder name.',
+        noMatches: 'Nothing matches.',
+        noMatchingPullRequests: 'No matching pull requests.',
+        typeAName: 'Type the name of a file, a chat or a model.',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -7050,9 +7064,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ConversationImage.tsx
       conversationImage: {
-        couldNotOpenThatImage: 'Couldn’t open that image',
         open: (name: unknown) => `Open ${name}`,
-        theImageCouldNotBe: 'Couldn’t read the image',
         image: (alt: unknown) => `[Image: ${alt}]`,
         image2: '[Image]',
         loadingImage: 'Loading image…',
@@ -7142,6 +7154,22 @@ export const en = {
         zoomFitToWindow: (diagramZoomLabel: unknown) => `Zoom ${diagramZoomLabel}, fit to window`,
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
+      },
+      // src/renderer/src/components/panels/agentChat/ConversationMedia.tsx
+      conversationMedia: {
+        play: (name: string) => `Play ${name}`,
+        noLongerThere: (name: string) => `${name} is no longer available`,
+        cannotPlay: (name: string) => `${name} can’t be played here`,
+      },
+      // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
+      pictureViewer: {
+        previous: 'Previous picture',
+        next: 'Next picture',
+        place: (at: number, of: number) => `${at} of ${of}`,
+        openInAnotherApp: 'Open in another app',
+        openInATab: 'Open in a tab',
+        openInTheBrowser: 'Open in the browser',
+        couldNotOpenThatImage: 'Couldn’t open that image',
       },
       // src/renderer/src/components/panels/agentChat/visualViewer.tsx
       visualViewer: {
@@ -7737,7 +7765,6 @@ export const en = {
           thisImageIsNoLonger: 'This image isn’t available any more.',
           loadingImage: 'Loading image',
           open: (label: unknown) => `Open ${label}`,
-          couldNotOpenThatImage: 'Couldn’t open that image',
           outputTooLongShowingThe: 'This output is long, so only the start and end are shown.',
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
@@ -7784,6 +7811,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
@@ -8118,8 +8146,9 @@ export const en = {
       couldNotChangeTheModel: 'Couldn’t change the model.',
       aSideQuestionAsksAbout: 'A side question asks about the chat so far. Send the chat a message first.',
       thisWindowCannotAskThe: 'You can see how full this chat is, but not what is filling it.',
-      respondToThePlanAbove: 'Respond to the plan above to continue',
-      respondToTheRequestAbove: 'Respond to the request above to continue',
+      respondToThePlanAbove: 'Say what to change. Sending this declines the plan',
+      respondToTheRequestAbove: 'Say what to do instead. Sending this declines the request',
+      declineAndSend: 'Decline and send',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
       aScheduledMessageCarriesText: 'Scheduled messages can only have text. Remove the pictures and files first',
       thatTimeHasPassedPick: 'That time has passed. Pick a later one, or send it now.',
@@ -8128,6 +8157,8 @@ export const en = {
       couldNotDoThat: (serverName: unknown, reason: unknown) => `${serverName} couldn’t do that: ${reason}.`,
       didNotAnswer: (serverName: unknown) => `${serverName} didn’t answer.`,
       modelIsSetOnceThe: '· you can’t change the model once the chat starts',
+      getsTheConversation: '· gets this conversation with your next message',
+      couldNotChangeTheAgent: 'Couldn’t change the agent.',
       couldNotCutToThe: 'Couldn’t cut to the clipboard.',
       couldNotCopyToThe: 'Couldn’t copy to the clipboard.',
       permissions: (label: string) => `Permissions: ${label}`,
@@ -8154,7 +8185,6 @@ export const en = {
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
-      couldNotOpenThatImage: 'Couldn’t open that image',
       open: (label: unknown) => `Open ${label}`,
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,
@@ -9046,6 +9076,8 @@ export const en = {
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
           imageNotLoaded: 'Image not loaded — ',
+          open: 'Open',
+          cancel: 'Cancel',
         },
         rich: {
           // mobile/src/components/document/rich/ReplyBlocks.tsx
@@ -9237,6 +9269,10 @@ export const en = {
       // mobile/src/features/conversations/attachedFiles.ts
       attachedFiles: {
         file: 'File',
+      },
+      // mobile/src/features/conversations/ComposerReferences.tsx
+      composerReferences: {
+        suggestions: 'Suggestions',
       },
       // mobile/src/features/conversations/ChatComposer.tsx
       chatComposer: {
@@ -9573,6 +9609,14 @@ export const en = {
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',
       },
+      // mobile/src/features/conversations/ReplyMedia.tsx
+      replyMedia: {
+        play: (name: string) => `Play ${name}`,
+        close: 'Close player',
+        gone: 'This file is no longer on the desktop.',
+        tooLarge: 'This file is too large to play here.',
+        couldNotPlay: 'Couldn’t play this file.',
+      },
       // mobile/src/features/conversations/conversationImageLogic.ts
       conversationImageLogic: {
         generatedImage: 'Generated image',
@@ -9664,6 +9708,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
@@ -9708,6 +9753,7 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
         viewChangedFiles: 'View changed files',
@@ -9752,6 +9798,9 @@ export const en = {
         send: 'Send',
         message: 'Message',
         reply: 'Reply…',
+        declineAndSend: 'Decline and send',
+        sendingDeclinesThePlan: 'Sending this declines the plan',
+        sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,
         thisPairingMayFollowThe: 'This pairing lets you read this chat but not send to it.',
         theMainChat: 'the main chat',
@@ -10087,6 +10136,7 @@ export const en = {
         thisEvening: 'This evening',
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
+        custom: 'Custom…',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -10647,6 +10697,7 @@ export const en = {
         theDayBefore: 'The day before',
         theDayAfter: 'The day after',
         whenItSends: 'When it sends',
+        whenItWakes: 'When it comes back',
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
@@ -11178,6 +11229,24 @@ export const en = {
       removeStops: (running: number) =>
         `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
       notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+      registry: {
+        agents: 'Agents that you can install',
+        search: 'Search for an agent',
+        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        noneFound: 'No agent matches your search.',
+        byHand: (description: string) =>
+          `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
+        ownCommand: 'Add an agent by its command',
+        fromTheRegistry: 'From the public list of agents',
+        installIt: (name: string) => `Install ${name}?`,
+        runsCodeFrom: (publisher: string) =>
+          `This runs code from ${publisher} on this computer, with access to your files and the network.`,
+        install: 'Install',
+        installing: (name: string) => `Installing ${name}…`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        updateAvailable: (version: string) => `Update available · ${version}`,
+        update: 'Update now',
+      },
     },
     agentClisSection: {
       machine: 'Machine',
@@ -13212,6 +13281,8 @@ export const en = {
         feedMarketplace: 'The marketplace of agent plugins.',
         feedExtensionCatalogue:
           'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        feedAgentRegistry:
+          'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
@@ -14936,6 +15007,22 @@ export const en = {
           : `Couldn’t find a program called “${command}” on this computer.`,
       couldNotBeSaved: (reason: string) => `The agent works, but it couldn’t be saved: ${reason}`,
       agentIsGone: 'This agent was removed. Add it again.',
+      install: {
+        notListed: 'The registry has no such agent now. Open the list again.',
+        anotherVersion: (name: string, version: string) =>
+          `The registry has a newer ${name} now, ${version}. Try again to install that one.`,
+        byHand: (name: string) => `Install ${name} yourself, then add its command.`,
+        downloadStalled: 'The download stopped. Check your connection, then try again.',
+        downloadAnswered: (status: number) => `The download failed: the server answered with status ${status}.`,
+        downloadIsTooLarge: 'The download is larger than BuildDog accepts for an agent.',
+        hashIsDifferent:
+          'The download isn’t the file that the registry describes, because its SHA-256 is different. Nothing was installed.',
+        archiveIsUnsafe: 'The download has a path or a link that leads out of its own folder. Nothing was installed.',
+        stepFailed: (said: string) =>
+          said ? `The agent couldn’t be installed: ${said}` : 'The agent couldn’t be installed.',
+        packageHasNoProgram: (name: string) => `The npm package ${name} doesn’t say which program starts it.`,
+        programIsMissing: (program: string) => `The download has no program at ${program}. Nothing was installed.`,
+      },
       signInWithCommand: (description: string, command: string) =>
         `${description.replace(/[.\s]+$/u, '')}. To sign in, run ${command} in a terminal.`,
       signInInItsWords: (methods: readonly string[]) =>
@@ -15020,6 +15107,8 @@ export const en = {
     // src/main/filesystem-read.ts
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) => `it is ${size}, and the limit for images is ${limit}.`,
+      mediaTooLargeToPlay: (size: string, limit: string) =>
+        `This file is ${size}. A chat plays files of up to ${limit}.`,
       openingAFileOnScreen: 'Opening a file on screen is the desktop window’s, not the BuildDog server’s.',
       onlyFilesCanBeRead: 'Only files can be read.',
       fileIsTooLargeTo: (size: unknown, limit: unknown) =>
@@ -15060,6 +15149,7 @@ export const en = {
       steerMustBeABoolean: 'steer must be a boolean when present.',
       composedAtMustBeWhenThe: 'composedAt must be when the message was written, in epoch ms.',
       confirmedStaleMustBeABoolean: 'confirmedStale must be a boolean when present.',
+      declinesMustNameARequest: 'declines must name a request when present.',
       mentionReferencesAreInvalid: 'Those mentions can’t be used.',
       attachedFilesMustBeAbsolute: 'Attached files must be absolute paths, at most 50.',
       skillsMustContainSkillIdentities: 'skills must contain skill identities and optional source paths.',
@@ -16147,6 +16237,13 @@ export const en = {
         thisDesktopDoesNotSchedule: 'You can’t schedule messages on this desktop from another device.',
         thisChatsModelCannotBe: "You can't change this chat's model from here.",
         doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} doesn't have that model.`,
+        aSubagentStaysWithItsAgent: 'A sub-agent stays with the agent that it was started on.',
+        thisMachineCannotRunThatAgent: 'This computer can’t run a chat with that agent.',
+        thatAgentHasNoPermissionAsStrict: (agent: string) =>
+          `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
+        thatAgentRunsAt: (agent: string, permission: string) =>
+          `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
+        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
         thisDesktopKeepsNoFast: 'You can’t turn on Fast for chats on this desktop.',
         thisModelHasNoFast: 'This model has no Fast speed.',
@@ -17700,6 +17797,9 @@ export const en = {
       thisEvening: 'This evening',
       tomorrow: 'Tomorrow',
       nextWeek: 'Next week',
+      custom: 'Custom…',
+      customTime: 'Custom time',
+      pickADayAndTime: 'Pick a day and a time',
     },
     // src/renderer/src/utils/folderRoles.ts
     folderRoles: {
@@ -18292,6 +18392,8 @@ export const en = {
           weekly: 'Weekly',
           schedule: 'Schedule',
           whenItRuns: 'When it runs',
+          whenItWakes: 'When it comes back',
+          snooze: 'Snooze',
           next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx

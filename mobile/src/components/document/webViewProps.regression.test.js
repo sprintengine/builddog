@@ -24,6 +24,7 @@ const spec = fs.readFileSync(
 const WEBVIEW_FILES = [
   "src/components/document/rich/RichRendererHost.tsx",
   "src/components/document/rich/VisualBlock.tsx",
+  "src/features/conversations/ReplyMedia.tsx",
 ];
 
 /** The native props, each as the kind of value the parser takes. */

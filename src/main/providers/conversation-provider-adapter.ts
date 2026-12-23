@@ -77,6 +77,11 @@ export type ConversationProviderAdapter = {
   startSession(input: MockAdapterSessionInput): ConversationProviderEventStream
   sendTurn(input: MockAdapterTurnInput): ConversationProviderEventStream
   resolveApproval(input: MockAdapterApprovalInput): ConversationProviderEventStream
+  // Decline a permission request or a plan and tell the agent that asked why,
+  // in the same answer. False when nothing waits on that request any more, and
+  // then nothing was said. Absent for an agent that takes no reason: the
+  // person's words reach it as a message after the refusal.
+  declineWith?(input: { sessionId: string; requestId: string; reason: string }): boolean
   interrupt(input: MockAdapterSessionInput): ConversationProviderEventStream
   stopSession(
     input: MockAdapterSessionInput,
@@ -214,6 +219,9 @@ export type MockAdapterSessionInput = {
   // is not a command points the new session at this file of the
   // conversation's messages.
   handoffPath?: string
+  // What that message opens with instead of the adapter's own pointer to the
+  // file, for a chat that moved here from another agent (`switchAgent`).
+  handoffSeed?: string
   // The tool call that first spawned each agent the chat has seen, by task, as
   // its transcript and earlier sessions recorded them: an agent resumed after a
   // restart goes on in the lane it started in.

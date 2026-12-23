@@ -91,6 +91,13 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   its turn then fails, with that in its `notice`, so a client never sends
  *   the same words twice. Never beside `queue`. Needs `conversation-steer-sends`; a desktop without it
  *   drops the member, and a send made while a turn runs is refused `busy`.
+ * - A `steer` may name a permission request or a plan that it `declines`, by
+ *   its `requestId`. The desktop declines it and gives the message to the agent
+ *   that asked: with the refusal where the agent takes a reason, else into the
+ *   turn, else held ahead of the messages that already wait. A request that was
+ *   answered meanwhile stays as it was answered, and the message goes as any
+ *   steer. No capability: a desktop without it drops the member and holds the
+ *   message, and the request waits on.
  * - `cancelQueued` takes back a message the desktop holds (`queued` frames
  *   name each by `id`), refused once it is on its way into the chat. Needs
  *   `conversation-queued-sends` too.
@@ -130,6 +137,17 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   chat whose provider cannot (the listed chat's `capabilities.handoff`).
  *   Never resumes a chat at rest. Needs `conversation-handoff`; a desktop
  *   without it refuses the kind as `unsupported_command`.
+ * - `setModel` may name `cli`, another of the desktop's agent CLIs
+ *   (`cliRuntimes.list`), with one of that CLI's models: the chat moves to it.
+ *   The transcript stays one chat, a `context_handed_off` whose `from` names
+ *   the agent it left records the move, and nothing is sent to the new agent
+ *   until the next message, which carries the conversation so far. The chat's
+ *   permission preset never gets looser by it; the answer's `notice` says what
+ *   it became where the new agent has no such preset. Refused while a turn
+ *   runs, a request waits on the person, or the chat has an agent, a shell or
+ *   a monitor running, and for a sub-agent's chat. Never resumes a chat at
+ *   rest. Needs `conversation-agent-switch`; a desktop without it drops the
+ *   member, so a client sends it only where it is advertised.
  * - `rewind` takes the chat back to before the user message at `turnSeq`
  *   (its `user_message` event's `seq`), as its Edit from here does on the
  *   desktop: that message and every turn after it leave the agent's context,
@@ -262,7 +280,11 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   desktop without it refuses the kind as `unsupported_command`.
  */
 export type ConversationCommand =
-  | Exclude<ConversationWireCommand, { kind: 'setPermissionPreset' } | { kind: 'send' } | { kind: 'resolveApproval' }>
+  | Exclude<
+      ConversationWireCommand,
+      { kind: 'setPermissionPreset' } | { kind: 'setModel' } | { kind: 'send' } | { kind: 'resolveApproval' }
+    >
+  | { kind: 'setModel'; modelId: string; cli?: string }
   | ({ kind: 'send' } & ConversationLaneSend)
   | { kind: 'setPermissionPreset'; preset: ConversationWirePermissionPreset; permissionMode?: string }
   | { kind: 'resolveApproval'; requestId: string; decision: ConversationApprovalDecision }

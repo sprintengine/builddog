@@ -29,6 +29,14 @@
   from the next turn. It can cost more, so it is off until a person turns it on.
   A reader built before it ignores the members, and a desktop built before it
   runs every chat at the standard speed.
+- **A chat can move to another agent.** `setModel` takes `cli`, another agent of
+  the desktop's `cliRuntimes.list`, with one of that agent's models, where the
+  desktop advertises `conversation-agent-switch`. The transcript stays one chat,
+  and the `context_handed_off` that records the move carries `from`, the agent
+  that the chat left. A desktop built before it drops `cli` and reads the command
+  as a change of model, so a client sends it only where it is advertised. A reader
+  built before it draws the move as a handoff.
+
 - **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
   an agent that the person added, when a terminal on its machine can be opened
   to sign in to it. A reader built before it ignores the member.
@@ -39,6 +47,17 @@
   `takesCallbackUrl` where the address that the device's browser ended on can
   be sent back as `callbackUrl` to finish it. A reader built before it drops
   `sign-in` from the list, and a desktop built before it never lists it.
+- **A message can decline the request that the agent waits on.** A `send` with
+  `steer` takes `declines`, the `requestId` of a permission or a plan. The
+  desktop declines it and gives the agent the words: with the refusal where the
+  agent takes a reason, else in the turn, else as the next message.
+  `CONVERSATION_DECLINE_SENDS_CAPABILITY` (`conversation-decline-sends`) names a
+  desktop that takes it. A desktop without it drops the member, so the request
+  goes on waiting and the message is held: offer the send only with the
+  capability.
+- **`cancelled` on an `approval_resolved`.** It is `true` where the request's
+  turn, or a turn that went on from it, ended with nobody having answered.
+  `approved` is `false` beside it, which is what a reader built before it reads.
 - **One queued message can be sent now or moved.** `sendQueuedNow` with a
   `queuedId` sends a message that the desktop holds ahead of the others: into
   the running turn where the provider takes one, else in place of it.

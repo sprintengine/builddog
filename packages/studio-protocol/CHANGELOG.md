@@ -15,6 +15,29 @@
   cheapest first. Codex's `reasoningLevels` gain `persistent`. A create at a
   level that the CLI has and the model lacks runs at the nearest cheaper one.
 
+### Added (agents that name their own models)
+
+- `cliRuntimes.list` marks a row's `catalog` with `chatNamesModels: true` where
+  the agent names its own models in a chat. The catalog's `models` are then its
+  terminal's, and a chat that moves to the agent takes its default.
+
+### Added (video and sound in a chat)
+
+- `files.readImage` takes `purpose: "play"`, which reads a video or a sound of
+  at most 20 MiB, and no picture, for a client to play. A larger one is refused
+  `too_large`, and a Studio from before this refuses the purpose.
+
+### Added (agents of the public ACP registry)
+
+- `customAgents.registry` (`{}` → `{ agents, message? }`) and
+  `customAgents.install` (`{ commandId, agentId, version }` → the answer of
+  `customAgents.save`), the owner's, under the new capability `agent-registry`,
+  list the agents of the public registry and install one, or bring an installed
+  one to the version that the list has. `agents` is null where there is no list.
+- `CustomAgent.source` can be `{ kind: 'registry', agentId, version, env? }`,
+  and `CustomAgentListing.update` is the registry's version where it is another
+  one than is installed.
+
 ### Added (a secret that an agent or an extension asks for)
 
 - The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or
@@ -50,6 +73,13 @@ commandId }`) saves what a person typed in the SecretField of an extension's
   on. The BuildDog that runs the chat requests it itself, once it has checked
   that it is the return of the sign-in it started. The answer to a `sign-in`
   carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
+
+### Added (words that decline a request)
+
+- `session.send` and `conversation.send` take `declines` beside `steer`: the
+  `requestId` of the permission or plan that the message declines. The
+  capability `conversation-decline-sends`, in `welcome.conversation`, names a
+  BuildDog that takes it.
 
 ### Added (one message of a chat's queue)
 

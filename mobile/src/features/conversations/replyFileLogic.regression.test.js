@@ -4,7 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const build = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features/conversations");
-const { replyLinkedFile, replyPictureSource } = require(path.join(build, "replyFileLogic.js"));
+const { mediaPage, replyLinkedFile, replyMediaSource, replyPictureSource } = require(path.join(build, "replyFileLogic.js"));
 
 const folder = "/Users/dev/code/app";
 const pathOf = (href, at = folder) => replyLinkedFile(href, at)?.path ?? null;
@@ -54,4 +54,14 @@ test("a picture on the machine is read, one in the reply is drawn, and one on th
   assert.equal(replyPictureSource("https://trusted.example@img.example.com/a.png", folder).host, "img.example.com");
   for (const src of ["shot.png", "~/icon.svg", "notes.md", "//files.example.test/share/a.png"])
     assert.equal(replyPictureSource(src, null), null, src);
+});
+
+test("a video or a sound plays only from the chat's own machine", () => {
+  assert.deepEqual(replyMediaSource("out/My%20demo.mp4", folder), { kind: "video", path: "/Users/dev/code/app/out/My demo.mp4" });
+  assert.deepEqual(replyMediaSource("~/note.m4a", null), { kind: "audio", path: "~/note.m4a" });
+  for (const src of ["https://example.com/a.mp4", "data:video/mp4;base64,AAAA", "//other/share/a.mp4", "shot.png", "a.mp4.html"])
+    assert.equal(replyMediaSource(src, folder), null, src);
+  const page = mediaPage("video", "0123456789abcdef.mp4", "black");
+  assert.match(page, /<video src="0123456789abcdef\.mp4" controls/u);
+  assert.match(page, /default-src 'none'; media-src file:/u);
 });

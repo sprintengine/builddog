@@ -251,6 +251,8 @@ export type ClaudeAgentProviderAdapter = ConversationProviderAdapter & {
 
 type PermissionDecision = {
   approved: boolean
+  /** What the person wrote as they declined it. */
+  reason?: string
   answers?: Record<string, string>
 }
 
@@ -381,7 +383,8 @@ type SessionState = {
   // this session is the one the handoff began: every child it spawns may read
   // it unasked. `owed` until a message has pointed the session at it
   // (handoffSeedText); a message that is a command does not.
-  handoff: { path: string; owed: boolean } | null
+  // `seed` is what that message opens with, for a chat that another agent had.
+  handoff: { path: string; owed: boolean; seed?: string } | null
   // Folders outside the workspace the agent is handed files in, read without
   // asking (`readableDirectories`, the images sent with its turns).
   readableDirectories?: string[]
@@ -2195,7 +2198,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             ? copy.main.providers.claudeAgentProvider.theUserDismissedTheQuestion
             : plan !== null
               ? copy.main.providers.claudeAgentProvider.theUserRejectedThisPlan
-              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool),
+              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool) +
+            (decision.reason ? copy.main.providers.claudeAgentProvider.andTheyWrote(decision.reason) : ''),
       }
     }
     if (questions) {
@@ -2265,7 +2269,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         settledChainUuid: null,
         openToolUseIds: new Set(),
         resumeAt: (input.resumeSessionId?.trim() && input.resumeSessionAt?.trim()) || null,
-        handoff: input.handoffPath?.trim() ? { path: input.handoffPath.trim(), owed: true } : null,
+        handoff: input.handoffPath?.trim()
+          ? {
+              path: input.handoffPath.trim(),
+              owed: true,
+              ...(input.handoffSeed ? { seed: input.handoffSeed } : {}),
+            }
+          : null,
         ...(input.readableDirectories?.length ? { readableDirectories: input.readableDirectories } : {}),
         ...(input.knowledgeBase ? { knowledgeBase: input.knowledgeBase } : {}),
         query: null,
@@ -2459,7 +2469,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // A handoff's pointer goes ahead of the first message that is not a
       // command, once: a command is the CLI's to run, and read after the
       // pointer it would be prose. It waits for the next message instead.
-      const seed = state.handoff?.owed && !opensWithCommand ? handoffSeedText(state) : null
+      const seed = state.handoff?.owed && !opensWithCommand ? (state.handoff.seed ?? handoffSeedText(state)) : null
       // not-copy: This is the message that the agent reads as its input.
       const message =
         input.skills?.length && skillsLoaded && !opensWithCommand
@@ -2570,6 +2580,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // approval_resolved is emitted through the still-open turn stream so the
       // transcript stays ordered; nothing to return here.
       return []
+    },
+
+    declineWith({ sessionId, requestId, reason }) {
+      const state = sessions.get(sessionId)
+      const pending = state?.pendingPermissions.get(requestId)
+      if (!state || !pending) return false
+      state.pendingPermissions.delete(requestId)
+      pending.resolve({ approved: false, reason })
+      return true
     },
 
     // Live permission switch. The preset is recorded and pushed into a running

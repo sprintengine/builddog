@@ -19,6 +19,7 @@ import type {
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
@@ -27,10 +28,13 @@ import type { AgentFailure } from './conversation.js'
 import {
   CUSTOM_AGENT_LIMITS,
   isCustomAgentCli,
+  isRegistryAgentId,
+  isRegistryAgentVersion,
   type CustomAgentInput,
   type CustomAgentListing,
   type CustomAgentSaveResult,
   type CustomAgentVariable,
+  type RegistryAgentsResult,
 } from './custom-agents.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
@@ -769,6 +773,17 @@ export type StudioAgentSettingsMethodMap = {
    * only when it answers; one that does not is `ok: false`, and nothing changes.
    */
   'customAgents.save': { params: Commanded<{ agent: CustomAgentInput }>; result: CustomAgentSaveResult }
+  /** The public ACP registry's agents, read when the person opens the list. */
+  'customAgents.registry': { params: Record<string, never>; result: RegistryAgentsResult }
+  /**
+   * Install an agent of the registry at the version that its list has, or
+   * bring an installed one to it. It is started and saved as `customAgents.save`
+   * does, and one that does not answer changes nothing.
+   */
+  'customAgents.install': {
+    params: Commanded<{ agentId: string; version: string }>
+    result: CustomAgentSaveResult
+  }
   /** Remove an agent and its variables, and stop its running chats. The chats stay. */
   'customAgents.remove': { params: Commanded<{ id: string }>; result: { removed: boolean } }
   /** The model-written titles setting, which the Studio titles its chats by. */
@@ -1074,6 +1089,9 @@ function customAgent(value: unknown): CustomAgentInput | null {
 const customAgents = (scope: 'providers:read' | 'settings:write', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_CUSTOM_AGENTS_CAPABILITY, owner: CUSTOM_AGENTS_OWNER }) as const
 
+const agentRegistry = (scope: 'providers:read' | 'settings:write', mutation: boolean) =>
+  ({ scope, mutation, capability: STUDIO_AGENT_REGISTRY_CAPABILITY, owner: CUSTOM_AGENTS_OWNER }) as const
+
 const TEXT_GENERATION_OWNER =
   "Only an owner's connection runs an agent CLI on this machine outside a chat, to title a chat or draft a commit message from a checkout here."
 
@@ -1191,6 +1209,15 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
       const agent = customAgent(value.agent)
       return agent ? studioParams({ agent }) : refuse('"agent" is { id?, name, command, args, env }.')
     }),
+  },
+  'customAgents.registry': { ...agentRegistry('providers:read', false), params: studioNoParams },
+  'customAgents.install': {
+    ...agentRegistry('settings:write', true),
+    params: commanded(({ agentId, version }) =>
+      isRegistryAgentId(agentId) && isRegistryAgentVersion(version)
+        ? studioParams({ agentId, version })
+        : refuse('"agentId" and "version" name an agent of the registry.'),
+    ),
   },
   'customAgents.remove': {
     ...customAgents('settings:write', true),

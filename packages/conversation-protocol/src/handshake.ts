@@ -65,6 +65,13 @@ export const CONVERSATION_SEND_SKILLS_CAPABILITY = 'conversation-send-skills' as
  */
 export const CONVERSATION_STEER_SENDS_CAPABILITY = 'conversation-steer-sends' as const
 /**
+ * A message may decline the permission or the plan that the agent waits on:
+ * `send` takes `declines` beside `steer`. A desktop without it drops the
+ * member, so the request goes on waiting and the message is held behind it;
+ * a client then offers no such send.
+ */
+export const CONVERSATION_DECLINE_SENDS_CAPABILITY = 'conversation-decline-sends' as const
+/**
  * One agent a chat spawned may be stopped by itself, as its card's and its
  * lane's Stop does on the desktop: `stopSubagent` names the agent by the call
  * that spawned it (its lane's `toolUseId`), and the chat, its turn and its
@@ -106,6 +113,12 @@ export const CONVERSATION_CHANGES_CAPABILITY = 'conversation-changes' as const
  * (`capabilities.handoff`).
  */
 export const CONVERSATION_HANDOFF_CAPABILITY = 'conversation-handoff' as const
+/**
+ * A chat may move to another agent and keep its transcript: `setModel` names
+ * the agent's CLI (`cli`) beside the model, and the next message hands the new
+ * agent the conversation so far.
+ */
+export const CONVERSATION_AGENT_SWITCH_CAPABILITY = 'conversation-agent-switch' as const
 /**
  * A chat may be taken back to before one of its messages, as its Edit from
  * here does on the desktop: `rewind` names the message by its `seq`, and the
@@ -337,6 +350,8 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
+  CONVERSATION_AGENT_SWITCH_CAPABILITY,
+  CONVERSATION_DECLINE_SENDS_CAPABILITY,
 ] as const
 
 export type ConversationCapability = (typeof CONVERSATION_CAPABILITIES)[number]

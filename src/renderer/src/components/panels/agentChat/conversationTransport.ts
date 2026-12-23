@@ -160,6 +160,12 @@ export type ConversationTransport = {
   /** Switch a running session's model; absent where the transport cannot. */
   setModel?(input: ConversationSetModelInput): Promise<ConversationTransportResult>
   /**
+   * Move the chat to another agent of the machine that runs it, by the id of
+   * that agent's CLI. Its session is over then, and the next message starts
+   * the new agent's. Offered only where `capabilities.agentSwitch` is.
+   */
+  switchAgent?(input: { key: ConversationKey; cli: string; modelId: string }): Promise<ConversationTransportResult>
+  /**
    * Set the reasoning effort the chat runs at from its next turn, on the
    * machine that keeps it; none is its provider's own default. Absent for a
    * chat here, whose record is the one the view writes and the runtime reads.
@@ -479,7 +485,7 @@ const windowServices: ChatServices = {
     search: (rootPath, query, options) => windowChatServices().files.search(rootPath, query, options),
     cancelSearch: (channel) => windowChatServices().files.cancelSearch(channel),
     stat: (path) => windowChatServices().files.stat(path),
-    readImage: (path) => windowChatServices().files.readImage(path),
+    readImage: (path, purpose) => windowChatServices().files.readImage(path, purpose),
     repoRoot: (folderPath, hostId) => windowChatServices().files.repoRoot(folderPath, hostId),
   },
   planDocument: (input) => windowChatServices().planDocument(input),
@@ -576,6 +582,7 @@ function studioCalls(
     setPermissionPreset: (input) => parts().setPermissionPreset(input),
     setModel: (input) => parts().setModel(input),
     setFastMode: (input) => parts().setFastMode(input),
+    switchAgent: (input) => parts().switchAgent(input),
     attachment: (input) => parts().attachment(input),
     rewind: (input) => parts().rewind(input),
     handoff: (input) => parts().handoff(input),

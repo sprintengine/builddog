@@ -72,6 +72,7 @@ export type ConversationBackendMember =
   | 'revertToTurn'
   | 'rewindToTurn'
   | 'handoffConversation'
+  | 'switchAgent'
   | 'forkAtTurn'
 
 export type ConversationBackend = Pick<ConversationRuntime, ConversationBackendMember>

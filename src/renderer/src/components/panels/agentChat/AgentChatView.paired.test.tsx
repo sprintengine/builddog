@@ -237,6 +237,27 @@ function farMethods(
       modelId: asked.modelId,
       notice: 'The new model starts with your next message.',
     })),
+    // The agents that machine runs: the chat's own, another, and a CLI with no chats.
+    'cliRuntimes.list': typed('cliRuntimes.list', () => ({
+      clis: [
+        { id: 'claude-code', displayName: 'Claude Code', catalog: { conversational: true, models: [] } },
+        {
+          id: 'codex',
+          displayName: 'Codex',
+          catalog: { conversational: true, models: [{ id: 'gpt-6', label: 'GPT-6' }] },
+        },
+        {
+          id: 'cursor',
+          displayName: 'Cursor',
+          catalog: {
+            conversational: true,
+            chatNamesModels: true,
+            models: [{ id: 'terminal-id', label: 'Terminal model' }],
+          },
+        },
+        { id: 'plain', displayName: 'Plain', catalog: { conversational: false, models: [] } },
+      ],
+    })),
     // The composer's reads of the chat's folder over there, by the chat's key.
     'conversation.searchFiles': typed('conversation.searchFiles', () => ({
       entries: [{ path: 'docs/release-notes.md', kind: 'file' }],
@@ -291,6 +312,7 @@ async function mountRemote({
   permissionPreset,
   models,
   modelSwitch = false,
+  agentSwitch = false,
   permissionModes = false,
   cliPermissionModes = false,
   queuedSends = false,
@@ -298,6 +320,7 @@ async function mountRemote({
   permanentApprovals = false,
   quotes = false,
   steerSends = false,
+  declineSends = true,
   stopSubagents = false,
   messageSubagents = false,
   handoff = false,
@@ -340,6 +363,8 @@ async function mountRemote({
   permissionPreset?: MeshConversation['permissionPreset']
   models?: MeshConversation['models']
   modelSwitch?: boolean
+  /** The machine moves a chat to another of its agents (`conversation-agent-switch`). */
+  agentSwitch?: boolean
   permissionModes?: boolean
   /** The machine runs chats on their CLI's own modes (`conversation-cli-permission-modes`). */
   cliPermissionModes?: boolean
@@ -350,6 +375,8 @@ async function mountRemote({
   permanentApprovals?: boolean
   quotes?: boolean
   steerSends?: boolean
+  /** The machine takes words that decline a request (`conversation-decline-sends`). */
+  declineSends?: boolean
   /** The machine stops one agent of a chat by itself (`conversation-stop-subagent`). */
   stopSubagents?: boolean
   messageSubagents?: boolean
@@ -553,6 +580,7 @@ async function mountRemote({
       }),
       conversationCapabilities: served({
         'conversation-models': modelSwitch,
+        'conversation-agent-switch': agentSwitch,
         'conversation-permission-modes': permissionModes,
         'conversation-cli-permission-modes': cliPermissionModes,
         'conversation-queued-sends': queuedSends,
@@ -560,6 +588,7 @@ async function mountRemote({
         'conversation-permanent-approvals': permanentApprovals,
         'conversation-quote-tokens': quotes,
         'conversation-steer-sends': steerSends,
+        'conversation-decline-sends': declineSends,
         'conversation-stop-subagent': stopSubagents,
         'conversation-agent-message': messageSubagents,
         'conversation-handoff': handoff,
@@ -870,21 +899,22 @@ test('a machine that saves the rule offers "always allow" in its workspace, and 
 test('a send goes to the machine that holds the conversation, with no session started here', async () => {
   const chat = await mountRemote({ access: 'operate' })
   try {
-    // The turn is still waiting on its approval, so a send queues; answering
-    // lets it through, as it would on the desktop itself.
-    await chat.act(async () => chat.type('Try it with --runInBand'))
-    await chat.act(async () => chat.enter())
-    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
-    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
       key: ref,
       requestId: 'approval-1',
       decision: 'deny',
     })
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    // The turn still runs, so a send queues, and goes when it ends.
+    await chat.act(async () => chat.type('Try it with --runInBand'))
+    await chat.act(async () => chat.enter())
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
+    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     expect(chat.far['conversation.send']).not.toHaveBeenCalled()
     await chat.act(async () => {
-      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
@@ -917,6 +947,9 @@ test('a send goes to the machine that holds the conversation, with no session st
 test('a message queued for a machine that holds its own queue is handed to it at once, and shown from what it holds', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     // Handed over now, mid-turn, so it goes even if this machine sleeps.
@@ -1092,6 +1125,9 @@ test('several held messages are a row each, and one is moved, removed or, as a c
 test('two messages queued in a row are handed over one at a time, and one behind a refused one waits behind it here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     let refuse = () => undefined as void
     chat.far['conversation.send'].mockImplementationOnce(
       () =>
@@ -1135,6 +1171,63 @@ test('a machine that takes no steer offers Stop and send for the message it hold
     await chat.act(async () => chat.button('Stop and send')!.click())
     expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('words sent while a request waits decline it, and the send says so; a command is queued', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    queuedSends: true,
+    commands: [{ name: 'compact', description: 'Compact', source: 'cli' }],
+  })
+  try {
+    expect(chat.button('Decline and send'), 'nothing is typed').toBeUndefined()
+    await chat.act(async () => chat.type('/compact'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.type('Use the dry run first'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Use the dry run first', steer: true, declines: 'approval-1' }),
+    )
+    expect(chat.draft()).toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('with several requests waiting, words decline the one that the dock shows', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({
+        type: 'event',
+        event: event('approval_requested', { requestId: 'approval-2', turnId: 'a', action: 'Bash', kind: 'tool' }),
+      }),
+    )
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[aria-label="Next request"]')!.click())
+    await chat.act(async () => chat.type('Not that one'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Not that one', steer: true, declines: 'approval-2' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that knows no such send is offered the ordinary queue while a request waits', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true, declineSends: false })
+  try {
+    await chat.act(async () => chat.type('Use the dry run first'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: 'Use the dry run first',
+      queue: true,
+    })
   } finally {
     await chat.unmount()
   }
@@ -2216,6 +2309,9 @@ test('a Stop takes back a message whose picture is still going up, and Resume se
 test('a message with a picture queued for a machine that holds it whole goes over at once, and nothing waits here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -2263,6 +2359,9 @@ test('a message with a picture queued for a machine that holds it whole goes ove
 test('a message with a picture waits here for a machine that holds words only', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -2999,6 +3098,51 @@ test("a chat on a machine that offers model switching lists that machine's model
     expect(engineChip(chat.host)?.textContent).toContain('Sonnet')
     expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
     expect(chat.host.textContent).toContain('The new model starts with your next message.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+const railAgents = (document: Document) =>
+  ['Claude Code', 'Codex', 'Plain'].filter((name) => document.querySelector(`button[aria-label="${name}"]`))
+
+test("the picker offers that machine's other agents, says that one gets the conversation, and moves the chat to it", async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true, agentSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code', 'Codex'])
+    const says = () => chat.document.body.textContent?.includes('gets this conversation with your next message')
+    expect(says()).toBe(false)
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    expect(says()).toBe(true)
+    // One that names its own models is offered at its default, not at its terminal's ids.
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(chat.document.querySelectorAll('[data-model-row="true"]')).toHaveLength(1)
+    expect(chat.document.body.textContent).not.toContain('Terminal model')
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    const row = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')).find((item) =>
+      item.textContent?.includes('GPT-6'),
+    )!
+    const listReads = chat.far['conversation.list'].mock.calls.length
+    await chat.act(async () => row.click())
+    expect(chat.far['conversation.setModel']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      modelId: 'gpt-6',
+      cli: 'codex',
+    })
+    expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that does not move chats offers the chat its own agent alone', async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code'])
+    expect(chat.far['cliRuntimes.list']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
   }
@@ -3786,6 +3930,35 @@ test("a $ in a chat over there lists that machine's skills, and the send carries
       skills: ['systematic-debugging'],
       localTurnId: expect.any(String),
     })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a long paste waits as a text file, and a shorter one is typed', async () => {
+  const chat = await mountRemote({ access: 'operate', messageFiles: true })
+  try {
+    await settleTurn(chat)
+    const attachPastedText = vi.fn(async () => '/Users/dev/pasted/pasted-text.txt')
+    Object.assign(window.api, { attachPastedText })
+    const paste = (text: string) => {
+      const event = new window.Event('paste', { bubbles: true, cancelable: true })
+      Object.assign(event, { clipboardData: { items: [], files: [], types: ['text/plain'], getData: () => text } })
+      chat.composer().dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const log = 'a line of the log\n'.repeat(2000)
+    await chat.act(async () => void paste(log))
+    expect(attachPastedText).toHaveBeenCalledExactlyOnceWith(log)
+    expect(chat.composer().textContent).not.toContain('a line of the log')
+    await chat.act(async () => chat.type('Read it'))
+    await chat.act(async () => chat.enter())
+    expect(chat.readAttachedFile).toHaveBeenCalledExactlyOnceWith('/Users/dev/pasted/pasted-text.txt')
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: 'Read it', uploadIds: ['upload-1'] }),
+    )
+    await chat.act(async () => void paste('short words'))
+    expect(attachPastedText).toHaveBeenCalledOnce()
   } finally {
     await chat.unmount()
   }

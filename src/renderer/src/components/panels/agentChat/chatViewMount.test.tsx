@@ -766,10 +766,12 @@ test('the composer offers one engine chip — no plan toggle, no separate permis
       ).toBe(false)
     }
     expect(chat.host.textContent).not.toMatch(/\$\d/)
-    // The chip opens the terminal agent's picker, locked to this chat's CLI.
+    // The chip opens the terminal agent's picker on this chat's own agent,
+    // with the others beside it, which the chat can move to.
     await chat.act(async () => chips[0].click())
     const rail = chat.dom.window.document.querySelector('[role="radiogroup"][aria-label="Provider"]')
-    expect(rail?.querySelectorAll('[role="radio"]')).toHaveLength(1)
+    expect(rail?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label')).toBe('Claude Code')
+    expect(rail?.querySelectorAll('[role="radio"]').length).toBeGreaterThan(1)
     expect(chat.dom.window.document.querySelector('[role="listbox"][aria-label="Agent runtime"]')).not.toBeNull()
     // The chat's own permissions, on the picker's trailing row.
     expect(buttons().filter(permissionChip)).toHaveLength(1)
@@ -1299,6 +1301,58 @@ test("an ACP chat's picker lists exactly the models its agent reported, and a pi
     expect(setModel).toHaveBeenCalledWith({ sessionId: 'session', modelId: 'composer-2.5[fast=true]' })
     expect(chat.agent().conversation?.modelId).toBe('composer-2.5[fast=true]')
     expect(chip().getAttribute('aria-label')).toBe('Engine: Composer 2.5')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the other agents that name their own models are asked for them as the picker opens, not before', async () => {
+  const provider = (id: string, capabilities: object) => ({
+    id,
+    displayName: id,
+    providerType: 'agent-harness',
+    models: [],
+    capabilities,
+  })
+  const list = vi.fn(async () => ({
+    ok: true,
+    providers: [provider('claude-agent', { liveModelSwitch: true }), provider('cursor-agent', { models: [] })],
+  }))
+  const models = vi.fn(async (_input: Record<string, unknown>) => ({
+    ok: true,
+    models: [{ id: 'composer-2.5[fast=true]', displayName: 'Composer 2.5' }],
+  }))
+  const plugin = (id: string, displayName: string) => ({
+    id,
+    displayName,
+    source: 'bundled',
+    version: 1,
+    binary: id,
+    modelSelection: { allowCustomId: false },
+  })
+  const chat = await mountChat({
+    providerId: 'claude-agent',
+    modelId: 'default',
+    capabilities: { liveModelSwitch: true },
+    plugins: [plugin('claude-code', 'Claude Code'), plugin('cursor', 'Cursor')],
+    cliModelCatalog: {
+      cursor: { fetchedAt: 1, source: 'argv-probe', models: [{ id: 'terminal-id', label: 'Terminal model' }] },
+    },
+    api: { conversationProvidersList: list, conversationProviderModels: models },
+  })
+  try {
+    const doc = chat.dom.window.document
+    const asked = () => models.mock.calls.filter(([input]) => input.probe).map(([input]) => input.providerId)
+    expect(asked()).toEqual([])
+    const chip = Array.from(doc.querySelectorAll('button')).find((item) =>
+      item.getAttribute('aria-label')?.startsWith('Engine:'),
+    )!
+    await chat.act(async () => chip.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(asked()).toEqual(['cursor-agent'])
+    await chat.act(async () => doc.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(doc.body.textContent).toContain('Composer 2.5')
+    expect(doc.body.textContent).not.toContain('Terminal model')
   } finally {
     await chat.unmount()
   }

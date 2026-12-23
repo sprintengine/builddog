@@ -1,5 +1,5 @@
 import { classifyLinkToken } from "../../../../src/shared/links/classifyLinkToken";
-import { conversationImageSource } from "../../../../src/shared/links/imageSource";
+import { chatMediaSource, conversationImageSource, type ChatMedia } from "../../../../src/shared/links/imageSource";
 import { namesNetworkLocation } from "../../../../src/shared/network-paths";
 import { basename, isAbsoluteFilePath, joinFilePath, plainFilePath } from "../../../../src/shared/paths";
 import { isConversationImagePath } from "./conversationImageLogic";
@@ -37,6 +37,13 @@ export function replyLinkedFile(href: string, folder: string | null): FileViewFi
   return { path, name: basename(path), highlights: link.line ? [{ from: link.line, to: link.line }] : [] };
 }
 
+/** A video or a sound that a reply names, on the chat's machine. */
+export function replyMediaSource(src: string, folder: string | null): ChatMedia | null {
+  const media = chatMediaSource(src);
+  const path = media ? onMachine(media.path, folder) : null;
+  return media && path ? { kind: media.kind, path } : null;
+}
+
 /**
  * A picture that a reply names: `web` is on a host of the reply's choosing, so
  * it waits for a tap; `data` is written out in the reply; `path` is a file on
@@ -56,4 +63,17 @@ export function replyPictureSource(src: string, folder: string | null): ReplyPic
   if (source?.kind !== "path") return source;
   const path = isConversationImagePath(source.path) ? onMachine(source.path, folder) : null;
   return path ? { kind: "path", path } : null;
+}
+
+/**
+ * The page that plays a file kept on the phone, written beside it. `file` is
+ * the kept file's own name, which the phone made up (letters, digits and an
+ * extension), so nothing that an agent wrote is in the page. It runs no
+ * script and reaches nothing but files. `ground` is the screen's own colour.
+ */
+export function mediaPage(kind: ChatMedia["kind"], file: string, ground: string): string {
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src file:; style-src 'unsafe-inline'">
+<style>html,body{height:100%;margin:0;background:${ground}}body{display:flex;align-items:center;justify-content:center}video,audio{width:100%;max-height:100%}</style>
+<${kind} src="${file}" controls autoplay playsinline></${kind}>`;
 }

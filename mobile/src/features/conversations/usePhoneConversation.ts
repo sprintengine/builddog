@@ -302,6 +302,7 @@ export function usePhoneConversation(
   // Whether the desktop keeps messages scheduled into a chat.
   const holdsScheduled = offers.hostSchedule;
   const takesSteer = offers.steer;
+  const takesDeclines = offers.declineSends;
   // Whether an agent of this chat can be stopped by itself from here, or told
   // something; whether the chat's own CLI can is its listed capabilities.
   const stopsAgents = offers.stopAgents && offers.operate;
@@ -1342,11 +1343,12 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // Switch the chat to another model of its CLI.
+  // Switch the chat to another model of its CLI, or of the agent `cli` names,
+  // which the chat then moves to. The list read that follows says the rest.
   const setModel = useCallback(
-    (modelId: string) =>
+    (modelId: string, cli?: string) =>
       changeThread(
-        { kind: "setModel", modelId },
+        { kind: "setModel", modelId, ...(cli ? { cli } : {}) },
         {
           patch: { modelId },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedTheModel,
@@ -1398,7 +1400,7 @@ export function usePhoneConversation(
   // only where the desktop takes one, with no pictures and a turn running, and
   // is otherwise an ordinary send (`followUp.ts`).
   const queueSend = useCallback(
-    (message: string, uploadIds: string[] = [], options: { steer?: boolean } = {}): Promise<string> => {
+    (message: string, uploadIds: string[] = [], options: { steer?: boolean; declines?: string } = {}): Promise<string> => {
       const owner = lifecycle.current;
       const sendingStream = stream.current;
       const run = async () => {
@@ -1429,7 +1431,9 @@ export function usePhoneConversation(
         // and files go into the turn with it. Where the turn cannot take it
         // after all, the desktop holds it with them, and its `queued` frame
         // draws it there.
-        const steer = options.steer === true && takesSteer && turnBusyRef.current;
+        // One that declines a request goes to the desktop the same way, whether or not the agent takes a steer.
+        const declines = takesDeclines ? options.declines : undefined;
+        const steer = declines !== undefined || (options.steer === true && takesSteer && turnBusyRef.current);
         // Behind a running turn, a desktop that holds messages takes this
         // one now and sends it itself (`queuedSends.ts` says when not).
         const handOver = !steer && holdsOnDesktop({
@@ -1450,6 +1454,7 @@ export function usePhoneConversation(
               kind: "send",
               message: plainLineBreaks(message),
               steer: true,
+              ...(declines === undefined ? {} : { declines }),
               ...(uploadIds.length ? { uploadIds } : {}),
               composedAt: queuedAt,
             }
@@ -1500,7 +1505,7 @@ export function usePhoneConversation(
       };
       return serialize(run);
     },
-    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer],
+    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer, takesDeclines],
   );
   // Take back a message the desktop holds, send it ahead of the others, or
   // move it among them, by the id its list names it by, or let the ones that a
@@ -1864,6 +1869,7 @@ export function usePhoneConversation(
     sendNow,
     holdsQueued,
     takesSteer,
+    takesDeclines,
     stopsAgents,
     stopAgent,
     messagesAgents,

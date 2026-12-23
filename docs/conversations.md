@@ -587,6 +587,42 @@ Claude Code deletes the file of a session that has gone unused for a while,
 gone starts a new session, which is pointed at a file of the chat's messages as
 a handoff does it, and one line in the chat says so.
 
+A chat can move to another agent. Its model picker lists the other agents that
+its machine runs chats with, and says that the one on screen gets the
+conversation with the next message. A pick starts nothing and sends nothing: the
+old agent's session ends, one line in the chat says where it moved, and the
+person's next message starts the new agent (`ConversationRuntime.switchAgent`).
+That message carries the latest of the conversation, up to about 48,000
+characters with the older messages shortened, and names a file with all of its
+words. Pictures are not carried, only the words around them. Picking the old
+agent again before a message has gone takes the move back: that agent goes on in
+the session it had, with the permission setting and effort that the chat had. A
+chat with no messages yet has no session to go on in, and gets the setting and
+effort back. A setting that the person changed since the move stays as it is, and
+one that is looser than the managed policy or the calling device allows is not put
+back. After a message, or after an edit or a fork
+in the old agent's part, it starts a new session and is told what stands. Edit
+from here and Fork work on both sides of the line, and always leave the chat with
+the agent that it has now.
+
+An agent that names its own models is asked for them when the picker opens. A
+chat on another machine, and the phone, offer such an agent at its default alone.
+
+The chat keeps its permission setting where the new agent has it. Elsewhere it
+gets the nearest stricter one, and the chat says so. Accept edits, for one,
+becomes Manual with an agent that has no such mode
+(`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
+an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
+has that mode. The managed policy decides which agents are offered.
+
+An effort or the faster speed goes along only where the picked model has it, and
+is dropped otherwise. A move never turns the faster speed on by itself: taking a
+move back restores it only where that move dropped it and the person has not
+changed it since. A chat does
+not move while a turn, a question, an agent, a shell or a monitor is open in it,
+or while a sub-agent that it started has not ended, and a sub-agent's chat never
+does. The agents that it launched still report to it after the move.
+
 Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
 task. Claude Code runs those only while its process does, so BuildDog keeps an
 idle chat's process for one that is due within two hours, for up to a day after
@@ -633,6 +669,20 @@ agent it starts it once in an empty folder and waits up to 30 seconds for the
 protocol's handshake. A program that does not answer is not saved, and the last
 lines that it printed are shown.
 
+They can also install one from the protocol's public registry. The list is
+fetched when the person opens it, and leaves out the agents that BuildDog has
+already. An agent from it is started and saved in the same way.
+
+- **What is installed.** A binary, only with the SHA-256 that the registry gives
+  for this computer, or an npm package at its exact version, without running any
+  install script. An agent with neither opens its own page, and the person adds
+  its command. A hash says that the download is the one that was published. It
+  does not say that the program is safe, and nothing holds the program in a
+  sandbox.
+- **Updates.** Nothing updates by itself. When the list that was last read has
+  another version, the agent's row says so, and the person installs it. The old
+  version is deleted once no chat runs the agent. A version that does not answer
+  changes nothing.
 - **Who may.** Only an owner's connection lists, adds, edits or removes one
   (`customAgents.*`). An agent has no tool for it, and a paired device is
   refused.
@@ -849,6 +899,32 @@ this machine's own windows do; nothing in it is specific to a phone.
   another desktop carries has no spelling for that pane, so a file on it stays
   text. The phone opens the file to read, and shows the picture. A picture on
   the web is asked for only once the person taps it.
+  A picture opens larger in the app, and the desktop's arrow keys walk the
+  pictures of the same message or turn (`pictureViewer.tsx`).
+- **What the agent looked at.** The pictures that a run's steps read or
+  returned stand small under the run, at most four of them and then a count
+  (`toolRows/StepPictures.tsx`, and `picturesOfSteps` on the phone). Each is
+  read as its step's own picture is, so a paired machine hands it over by the
+  step and never by its path.
+- **Video and sound in a reply.** A reply names one as it names a picture
+  (`![the demo](demo.mp4)`), and only as a file on the chat's own machine. It
+  is the file's name until the person plays it, and only then is it read, with
+  `files.readImage` and `purpose: "play"`, up to 20 MB
+  (`MAX_MEDIA_READ_BYTES`), from the same folders as a picture. The desktop
+  plays it in place (`ConversationMedia.tsx`). The phone keeps the file and
+  plays it on a page of its own that runs no script (`ReplyMedia.tsx`).
+- **What a web search found.** Claude Code prints the pages as a line of JSON
+  in the step's output. `src/shared/conversation/webSearchLinks.ts` reads it,
+  and the opened step shows each page as a titled link, on the desktop and the
+  phone. Other agents hand over no pages that a client can read, and no agent
+  hands over the matches of a file search as data, so those stay text.
+- **Web links in a chat.** A link wears the mark of its site, or a globe. The
+  marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
+  host name earns one. BuildDog asks no site for its icon, since that would be
+  a request that an agent's words made. Words that are not the address show
+  it before the click: when the pointer rests on them, and on the phone when
+  the link is held. On the desktop a pull request of the chat's own says its
+  title and state instead, from what the chat already holds.
 - **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
   `<sup>` and `<mark>` are drawn when they have no attributes and each has its
   partner. All other HTML shows as the text it is, as does any HTML in a
@@ -1547,6 +1623,31 @@ each is reached only from the desktop that holds it.
   covers this computer's windows, a paired machine and the phone, and whoever
   asked for it holds the message for a turn of its own. A path such as
   `/tmp/log` is not a command.
+  **Words sent while a permission or a plan waits decline it** (2026-12-23).
+  The send reads "Decline and send" while there is something typed. The words go
+  to the agent that asked: Claude reads them in the refusal (`declineWith`),
+  Codex gets them in the turn right after it, and an agent that takes nothing
+  in a turn gets them as its next message, ahead of the queue. A slash command
+  declines nothing and is queued, and so is a message sent with Primary+Enter.
+  A question is answered on its own card. With several cards up, the words
+  decline the one that the dock shows. A machine that does not advertise
+  `conversation-decline-sends` is offered the ordinary queue, and the phone shows
+  no composer under its cards.
+  **`@` finds chats and models beside files, and `#` finds pull requests**
+  (2026-12-23). A pick is a Markdown link with a name in the message's own
+  words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The
+  runtime tells the agent, after a message that the person typed, to read a
+  linked chat with `conversation.read`, and to start a sub-agent on a named
+  model with `subagent.start`. A chat of this computer is offered every chat
+  that this computer reaches, and a chat on another machine only the chats of
+  that machine, since its agent asks its own Studio. The phone offers the chats
+  of the chat's own desktop. Pull requests are those that the project's listed
+  chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  **A paste of 32 KiB or more is attached as `pasted-text.txt`** (2026-12-23,
+  `src/shared/long-paste.ts`). The desktop writes it beside the files that
+  devices send (`attached-files:paste-text`), so it is kept and sent as any
+  attached file is. Pasting with Shift keeps the words, and so does a chat that
+  takes no files. The phone uploads it as a picked file.
   **A person's Stop holds the queue** (2026-12-22). What waits stays in the
   list, in order, until the person presses Resume, which stands in the place of
   the send button while the composer is empty (`resumeQueued`), or sends a
@@ -1613,6 +1714,10 @@ each is reached only from the desktop that holds it.
   the next message from either machine starts the new session there. A repeat
   of the same command after a dropped connection is the same handoff. A
   machine without the capability offers Compact alone.
+- **A chat over there can move to another agent there.** Where the machine
+  advertises `conversation-agent-switch`, the picker lists that machine's other
+  agents (`cliRuntimes.list`), and a pick is that machine's to check and carry
+  out. A machine without it offers the chat's own agent alone.
 - **Edit from here and Revert work over there too** (owner report
   2026-10-25). Where the machine advertises `conversation-rewind` and lists
   the chat's provider as able (`capabilities.rewind`), each message offers

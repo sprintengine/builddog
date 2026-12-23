@@ -1471,6 +1471,9 @@ export const fakeConversationsApi: ConversationApi = {
     const file = FAKE_SHOWN_FILES.find((candidate) => candidate.path === path);
     return file ? { ok: true, text: file.text } : { ok: false, problem: "gone", message: "" };
   },
+  async linkedMedia() {
+    return { ok: false, problem: "gone" };
+  },
   async linkedPicture() {
     return { ok: true, uri: fixturePicture };
   },

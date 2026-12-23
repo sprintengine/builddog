@@ -1055,6 +1055,10 @@ to say. A client lists a machine's chats from these rows alone, a chat no
 session holds included. `conversation-handoff` (2026-10-21) adds the owner-only
 `conversation.handoff`, a chat handed off to a fresh session instead of
 compacted, answered with the path of the file its messages were saved to.
+`conversation-agent-switch` (2026-12-23) lets `conversation.setModel` name `cli`,
+another of the BuildDog's agents, which the chat then moves to. A BuildDog without
+it drops the member and would read a change of model, so a client sends it only
+where it is advertised. A client from before it draws the move as a handoff.
 `files-write`, the owner-only `files.*` by root that the built-in Canvas used
 over a BuildDog's boards, was removed with it on 2026-12-17. `pull-requests` adds the owner-only `pullRequests.*`
 methods and stream, and `pull-request-tool-calls` the one method a client that
@@ -1193,7 +1197,9 @@ machine's or a chat container's), which takes them as its own; a desktop's
 own server answers it `unavailable`. Every server is the same build, so it
 needs no capability of its own (`docs/launch-settings-ownership.md`).
 `customAgents.list`, `.save` and `.remove`, an owner's under `custom-agents`
-(2026-12-22), are the agents that the person added on that machine. Every other
+(2026-12-22), are the agents that the person added on that machine.
+`customAgents.registry` and `.install`, an owner's under `agent-registry`
+(2026-12-23), install one from the public registry. Every other
 client sees such an agent in `cliRuntimes.list`, with the id `acp-<name>`.
 `workspaceSync.setShownChats`, under `workspace-sync`, is how that desktop
 also tells each of those servers which of its chats the desktop's windows have

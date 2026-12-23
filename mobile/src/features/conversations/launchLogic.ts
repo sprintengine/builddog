@@ -53,6 +53,8 @@ export interface CliRuntimeCatalog {
   /** The line under each row on the desktop: "Z.AI · via Claude Code", or the CLI's name. */
   providerLabel: string;
   allowCustomModelId: boolean;
+  /** The agent names its own models in a chat, so `models` are its terminal's alone. */
+  chatNamesModels?: true;
   /** The picker's rows in its order; every id sharing a `family` is one row. */
   models: CliCatalogModel[];
 }
@@ -172,6 +174,7 @@ export function readCliRuntimeCatalog(value: unknown): CliRuntimeCatalog | null 
     hostedVia: value.hostedVia === "claude-code" ? "claude-code" : null,
     providerLabel,
     allowCustomModelId: value.allowCustomModelId === true,
+    ...(value.chatNamesModels === true ? { chatNamesModels: true as const } : {}),
     models,
   };
 }

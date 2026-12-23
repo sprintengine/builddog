@@ -145,6 +145,8 @@ off, or pointed at a mirror on your own network that serves the same file.
 | `limits.feeds.marketplace.url`            | https link    | BuildDog's feed | A mirror of the marketplace.                                                                                                              |
 | `limits.feeds.extensionCatalogue.enabled` | true or false | true            | Whether BuildDog reads the extension catalogue. This also stops the list of withdrawn extensions and the updates of installed extensions. |
 | `limits.feeds.extensionCatalogue.url`     | https link    | BuildDog's feed | A mirror of the extension catalogue.                                                                                                      |
+| `limits.feeds.agentRegistry.enabled`      | true or false | true            | Whether people can install agents from the public registry of the Agent Client Protocol. Off leaves adding an agent by its command.       |
+| `limits.feeds.agentRegistry.url`          | https link    | the registry    | A mirror of the registry's `registry.json`. Its entries still say where each agent is downloaded from.                                    |
 
 While any policy is active, the environment variables that would otherwise
 point a feed somewhere else are ignored. Only the policy moves a feed, so a

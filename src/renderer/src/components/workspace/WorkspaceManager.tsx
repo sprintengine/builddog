@@ -365,7 +365,10 @@ import {
 // deferred chunk.
 import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSearch'
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
-import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
+import {
+  subscribeChatLinkOpenRequest,
+  subscribeEnvironmentChatOpenRequest,
+} from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useModuleNotificationIngest } from './useModuleNotificationIngest'
@@ -5018,21 +5021,22 @@ export default function WorkspaceManager() {
   // Listening only once the registry has loaded: main holds a link that
   // launched the app until then, and a store that has not loaded yet would
   // answer that every chat is missing.
+  // One pressed in a chat here comes the same way (`requestChatLinkOpen`).
   useEffect(() => {
-    if (!clientSupports('deep-links') || typeof window.api.onChatLinkOpen !== 'function') return
     let unsubscribe: (() => void) | null = null
     let disposed = false
-    void workspaceRegistryReady.then(() => {
-      if (disposed) return
-      unsubscribe = window.api.onChatLinkOpen((link) => {
-        // This computer's chats are looked for in what its own Studio lists,
-        // as every other environment's are: a link that launched the app waits
-        // for that list's first answer.
-        void windowChatsRead().then(() => {
-          if (!disposed) openLink(link)
-        })
+    // This computer's chats are looked for in what its own Studio lists,
+    // as every other environment's are: a link that launched the app waits
+    // for that list's first answer.
+    const openOnceRead = (link: ChatLink) =>
+      void windowChatsRead().then(() => {
+        if (!disposed) openLink(link)
       })
-    })
+    const unsubscribePressed = subscribeChatLinkOpenRequest(openOnceRead)
+    if (clientSupports('deep-links') && typeof window.api.onChatLinkOpen === 'function')
+      void workspaceRegistryReady.then(() => {
+        if (!disposed) unsubscribe = window.api.onChatLinkOpen(openOnceRead)
+      })
     const openLink = (link: ChatLink) => {
       // The machines as this window last read them (the sidebar keeps the
       // list), for which environment is this one and which machine a
@@ -5092,6 +5096,7 @@ export default function WorkspaceManager() {
     return () => {
       disposed = true
       unsubscribe?.()
+      unsubscribePressed()
     }
   }, [workspaceWindowId, moveWorkspaceToWindow, openWorkspaceInWindow, sidebarSelectWorkspace, openEnvironmentChatAt])
   const sidebarMoveToNewWindow = useStableCallback(

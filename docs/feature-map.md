@@ -45,11 +45,13 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 
 **Files, pictures and Markdown in a reply**: a file link and its menu in
 `src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
-`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`; a step's screenshots and a running
+`shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`, opened
+larger by `pictureViewer.tsx`; a video or a sound in `ConversationMedia.tsx`; a step's screenshots and a running
 command's output, which follows its newest line, in
-`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. What a link or a picture names is read by
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
+`mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
-`ReplyFiles.tsx`; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
+`ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
 `src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
 an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
 (`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
@@ -63,7 +65,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 `mobile/src/components/document/rich/replyFolds.regression.test.js`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
-`composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
+`composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
@@ -216,6 +219,13 @@ that is pointed at the chat's messages, with one line where that happened): foun
 `src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
 `packages/conversation-timeline/test/handoff.test.ts`.
 
+**Moving a chat to another agent** (the chat's model picker lists the other agents, and one line shows where the chat
+moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new agent is told in
+`src/main/conversation-handoff-recap.ts`; the checks and the permission in `src/server/core/conversation-host.ts` and
+`conversation-agent-switch.ts`; the pickers in `AgentChatView.tsx` and, on the phone, `ConversationScreen.tsx`. Tests:
+`src/main/conversation-runtime-switch.test.ts`, `src/server/core/conversation-host.agent-switch.test.ts`,
+`AgentChatView.paired.test.tsx`.
+
 **What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
 the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
 on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`
@@ -345,6 +355,10 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 (`workspaceSync.setShownChats`). Wire: `chat-lifecycle` (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests:
 `src/main/automation/conversation-lifecycle.test.ts`, `src/server/core/studio-settlement.test.ts`,
 `src/server/core/shown-chats-push.test.ts`.
+
+**When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
+pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
+`mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
 
 **Undo a Settle or a Snooze** (the toast's Undo, and ⌘Z outside a text field): the groups, the toast and the conflict
 rule are in `src/renderer/src/components/workspace/sidebar/chatUndo.ts`, which the sidebar's Settle and Snooze feed for
@@ -1968,13 +1982,15 @@ and started from its package manager's launcher in `src/main/providers/cli-child
 Protocol): what such an agent is, and the rule that tells one from its id alone (`acp-<name>`, with the chat provider
 `acp-<name>-agent`), in `packages/studio-protocol/src/custom-agents.ts`. The server keeps them in
 `src/server/custom-agents/custom-agent-store.ts`, with their variables sealed, and `custom-agent-service.ts` starts one
-before it saves it. A chat on one runs on the shared provider with the profile in
+before it saves it. `agent-registry.ts` reads and checks the public registry's list, and `agent-installer.ts` installs a
+version of an agent from it. A chat on one runs on the shared provider with the profile in
 `src/main/providers/custom-agent-profile.ts`. The list and its form are
-`src/renderer/src/components/settings/CustomAgentsSection.tsx`. An agent wears its first letter, on the desktop
+`src/renderer/src/components/settings/CustomAgentsSection.tsx`, and the registry's search is `AgentRegistryList.tsx`
+beside it. An agent wears its first letter, on the desktop
 (`CliIcon.tsx`) and the phone (`mobile/src/components/glyphs/CliLogo.tsx`). Wire: `customAgents.*`, an owner's alone
 (`packages/studio-protocol/src/agent-settings.ts`). A managed policy turns them off with `limits.agents.allowCustom`.
-Tests: `src/server/custom-agents/custom-agent-service.test.ts`,
-`packages/studio-protocol/test/custom-agents.test.ts`,
+Tests: `src/server/custom-agents/custom-agent-service.test.ts`, `agent-registry.test.ts` and `agent-installer.test.ts`
+beside it, `packages/studio-protocol/test/custom-agents.test.ts`,
 `src/renderer/src/components/settings/CustomAgentsSection.test.tsx`.
 
 **Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI

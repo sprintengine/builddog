@@ -73,8 +73,8 @@ export function ModelPickerSheet({
   providers: readonly PickerProvider[];
   selection: PickerSelection;
   onSelect: (next: PickerSelection) => void;
-  /** A quiet line about the one provider shown, after its name: why its list cannot be picked from. */
-  note?: string | null;
+  /** A quiet line about the provider on screen, after its name: why its list cannot be picked from, or what a pick does. */
+  note?: (cli: string) => string | null;
   /** The list is the record of what the chat runs, not a choice. */
   locked?: boolean;
   /** Above the rail: New's "Desktop default". */
@@ -109,6 +109,7 @@ export function ModelPickerSheet({
 
   const { rows, searching } = visiblePickerRows(providers, { filter, query });
   const railed = providers.find((provider) => provider.cli === filter) ?? providers[0] ?? null;
+  const railNote = railed ? note?.(railed.cli) : null;
   const levels = effort?.levels ?? [];
 
   return (
@@ -151,10 +152,10 @@ export function ModelPickerSheet({
           host has to say about it. Under a search each row names its own. */}
       {!searching && railed ? (
         <Text style={styles.providerLine}>
-          {note ? (
+          {railNote ? (
             <>
               {railed.label}
-              <Text style={styles.providerNote}> · {note}</Text>
+              <Text style={styles.providerNote}> · {railNote}</Text>
             </>
           ) : (
             railed.providerLabel

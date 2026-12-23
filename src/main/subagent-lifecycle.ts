@@ -261,7 +261,9 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
     if (turnEnded && turnWasInterrupted(event)) stopChildren(chat)
     // A quit closes every session. A sub-agent that waits on the person loses
     // no work by it, and goes on with the answer when the app is back.
-    else if (event.type === 'session_closed')
+    // A chat that goes on in a new session has no child still working, and
+    // one that ended keeps the background work that it left.
+    else if (event.type === 'session_closed' && event.payload?.chatGoesOn !== true)
       stopChildren(
         chat,
         childrenOf(chat).filter((each) => !deps.awaitsPerson?.(each)),

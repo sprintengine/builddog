@@ -81,7 +81,11 @@ import {
   TruncatedText,
 } from '../ui'
 import type { WorkspaceSkill } from '../../../../shared/electron-api'
-import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../../shared/conversation-harness'
+import {
+  CONVERSATION_DEFAULT_MODEL_ID,
+  cliForConversationProvider,
+  conversationProviderForCli,
+} from '../../../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
@@ -112,7 +116,12 @@ import {
   agentPermissionChipLabel,
   selectedPermissionOption,
 } from '../workspace/agentComposer/agentSpawnShared'
-import { useAgentCliCatalogOptions } from '../workspace/agentComposer/useAgentComposer'
+import {
+  localAgentModelScope,
+  useAgentReportedModels,
+  withAgentReportedModels,
+} from '../workspace/agentComposer/agentReportedModels'
+import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
   parseStoredAttachments,
@@ -172,6 +181,7 @@ import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useCom
 import { useChatAddress } from './agentChat/chatMemory'
 import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
+import { isLongPaste, PASTED_TEXT_NAME } from '../../../../shared/long-paste'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ChatDog } from '../dog/ChatDog'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
@@ -242,6 +252,8 @@ const SEND_AND_NEW_COMMAND = 'chat.sendAndNew'
 const EDIT_LAST_QUEUED_COMMAND = 'chat.queued.editLast'
 
 /** System Settings on Privacy & Security › Files and Folders; says so when it would not open. */
+const selectionOf = ({ selectionStart, selectionEnd }: ComposerFieldHandle) => ({ selectionStart, selectionEnd })
+
 function openMacosPrivacySettings(): void {
   void window.api
     .openExternal(MACOS_FILES_AND_FOLDERS_SETTINGS_URL)
@@ -300,7 +312,13 @@ import {
   attachmentRejection,
   readImageAttachment,
 } from './agentChat/imageAttachments'
-import { ConversationPendingDock, coversComposer, type ApprovalModeSwitch } from './agentChat/pendingDock'
+import {
+  ConversationPendingDock,
+  coversComposer,
+  orderedPendingRequests,
+  shownPendingRequest,
+  type ApprovalModeSwitch,
+} from './agentChat/pendingDock'
 import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
 import {
@@ -1784,6 +1802,7 @@ function ConversationChatBodyAt({
   // it is renamed the way an unnamed terminal agent is on load. A chat on
   // another machine is named there.
   const cliCatalogOptions = useAgentCliCatalogOptions()
+  const { chats: chatClis } = useLaunchableCliOptions()
   const derivedNameLabels = useMemo(() => {
     const labels = new Set<string>()
     for (const provider of providers)
@@ -2325,7 +2344,17 @@ function ConversationChatBodyAt({
   // than wait for it: the person's choice decides which only while this holds.
   const sendNowAvailable = operate && !queuedSendNow.disabled
   // Set further down, beside the "Send now" it shares with the queued row.
-  const steerTurnRef = useRef<(turn: QueuedTurn) => Promise<void>>(async () => undefined)
+  const steerTurnRef = useRef<(turn: QueuedTurn, declines?: string) => Promise<void>>(async () => undefined)
+  // The request that a message sent now declines, set further down beside the
+  // button that says so.
+  const declinesRef = useRef<string | null>(null)
+  // The one it declined when a send was pressed that waits for dictated words.
+  const heldDeclineRef = useRef<string | null>(null)
+  const waitsForDictation = useCallback((action: DictationSendAction): boolean => {
+    if (!dictationRef.current || dictationRef.current.requestSend(action)) return false
+    heldDeclineRef.current = declinesRef.current
+    return true
+  }, [])
 
   // Composer submit (Enter or the send affordance). Sends immediately when the
   // session is idle. While a turn runs the message queues by default, where it
@@ -2344,7 +2373,7 @@ function ConversationChatBodyAt({
   const copyPullRequestNumberRef = useRef<() => void>(() => undefined)
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
-      if (dictationRef.current && !dictationRef.current.requestSend(forceQueue ? 'queue' : 'send')) return false
+      if (waitsForDictation(forceQueue ? 'queue' : 'send')) return false
       const text = draft.trim()
       // Typed while a New chat is still setting up, before its first message
       // has gone, or while the machine the chat runs on is not answering:
@@ -2403,7 +2432,8 @@ function ConversationChatBodyAt({
         setAttachments([])
         setActionError(queuedDropNotice(dropped))
         // The draft alone: a message already queued keeps its place.
-        if (dispatch === 'steer') void steerTurnRef.current(turn)
+        if (declinesRef.current !== null && !forceQueue) void steerTurnRef.current(turn, declinesRef.current)
+        else if (dispatch === 'steer') void steerTurnRef.current(turn)
         else if (handsQueueToHost) void handToHost(turn)
         // Ahead of a queue that stood still, as when nothing runs.
         else {
@@ -2934,7 +2964,8 @@ function ConversationChatBodyAt({
   // A refused steer goes back to the head of the queue, so it still goes when
   // the turn ends rather than being lost.
   const putBackQueued = (turn: QueuedTurn) => setQueuedTurns((current) => [turn, ...current])
-  const steerTurn = async (turn: QueuedTurn) => {
+  // One that `declines` a request goes with the refusal, or right after it.
+  const steerTurn = async (turn: QueuedTurn, declines?: string) => {
     // The queue was emptied to hand this message over; with no session to
     // take it, it goes back rather than vanishing.
     if (!sessionId) {
@@ -2969,7 +3000,10 @@ function ConversationChatBodyAt({
     // Queueing that one again would send it twice; only a message that never
     // landed goes back to the head of the queue.
     const requeue = (message: string) => {
-      setActionError(message)
+      // An agent that takes no words in its turn gets them as the next message,
+      // ahead of what waits, and its row in the queue says so.
+      if (declines === undefined) setActionError(message)
+      else sentNowIdRef.current = turn.id
       if (landedSteerIdsRef.current.has(localTurnId)) return
       setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       putBackQueued(turn)
@@ -2989,7 +3023,13 @@ function ConversationChatBodyAt({
       // chat's session starts again and the message goes as a turn of its own.
       const result = await steerRecoveringSession({
         sessionId,
-        steer: (onSession) => transport.send({ ...outgoing, sessionId: onSession, steer: true }),
+        steer: (onSession) =>
+          transport.send({
+            ...outgoing,
+            sessionId: onSession,
+            steer: true,
+            ...(declines === undefined ? {} : { declines }),
+          }),
         send: (onSession, commandId) => transport.send({ ...outgoing, sessionId: onSession, commandId }),
         restart: async () => {
           if (!transport.capabilities.startSession) return null
@@ -3205,7 +3245,7 @@ function ConversationChatBodyAt({
   // turn, or, where the provider cannot take it, sent once the turn is
   // stopped. With nothing typed, the first queued message goes so.
   const commitComposerNow = () => {
-    if (dictationRef.current && !dictationRef.current.requestSend('now')) return
+    if (waitsForDictation('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
     if (sendAt !== null) {
       submitComposer()
@@ -3263,6 +3303,8 @@ function ConversationChatBodyAt({
   // send that waited for it goes the way that the person pressed it.
   const dictationSendRef = useRef<(action: DictationSendAction) => void>(() => undefined)
   dictationSendRef.current = (action) => {
+    // Another card is up than the one that was there at the press: the words decline neither.
+    if (heldDeclineRef.current !== declinesRef.current) declinesRef.current = null
     if (action === 'queue') submitQueued()
     else if (action === 'now') commitComposerNow()
     else if (action === 'sendAndNew') {
@@ -3554,8 +3596,22 @@ function ConversationChatBodyAt({
   )
   const chatEfforts = modelEfforts(capabilities?.reasoningEfforts, pickedChatTraits.effortLevels)
   const runsAtEffort = fitEffort(reasoningEffort, chatEfforts)
+  // The other agents that the chat's machine runs chats with, which the chat can
+  // move to. Their efforts are left out: one is picked once the chat is there.
+  const movesAgents =
+    transport.capabilities.agentSwitch && transport.switchAgent && !binding.subagent && !dogThread && chatCli
+  const otherAgentsHere = movesAgents && !hostEngine ? chatClis.filter((option) => option.value !== chatCli) : []
+  // Those that name their own models are asked as the picker opens, as New chat asks them.
+  const otherAgentModels = useAgentReportedModels(otherAgentsHere, modelMenuOpen, localAgentModelScope(workspaceRoot))
+  const otherEngines: readonly CliRuntimeOption[] =
+    movesAgents && hostEngine
+      ? (binding.otherEngines ?? []).filter((option) => option.value !== chatCli)
+      : withAgentReportedModels(otherAgentsHere, otherAgentModels)
   const chatPickerOptions = chatCliOption
-    ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
+    ? [
+        modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption,
+        ...otherEngines.map(({ reasoningSelection: _efforts, ...option }): CliRuntimeOption => option),
+      ]
     : []
   // An agent that names its own models, with no session here and nothing
   // said in the chat's folder yet: opening its picker asks the agent, on a
@@ -4086,6 +4142,36 @@ function ConversationChatBodyAt({
       )
       .finally(() => setModelChanging(false))
   }
+  // The chat moves to another agent, which has it from the next message on.
+  // The machine that runs the chat checks and records it (the permission too),
+  // and the session here is over with the agent that had it.
+  const switchAgent = (cli: string, modelId: string) => {
+    setModelMenuOpen(false)
+    const root = binding.sessionRoot ?? workspaceRoot
+    if (modelChanging || !transport.switchAgent || !root) return
+    setActionError(null)
+    setPermissionNotice(null)
+    setModelChanging(true)
+    void transport
+      .switchAgent({ key: { workspaceRoot: root, workspaceId, agentId }, cli, modelId })
+      .then((result) => {
+        if (!result.ok) {
+          setActionError(result.message)
+          return
+        }
+        // A chat on another machine is listed with the session it has there.
+        if (!hostSession) dropLostSession()
+        const providerId = conversationProviderForCli(cli)
+        if (providerId) updateBinding({ conversation: { providerId, modelId } })
+        setPermissionNotice(result.notice ?? null)
+      })
+      .catch((error: unknown) =>
+        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheAgent),
+      )
+      .finally(() => setModelChanging(false))
+  }
+  const pickModel = (cli: string, modelId: string) =>
+    cli === chatCli ? selectModel(conversation.providerId, modelId) : switchAgent(cli, modelId)
   runAppCommandRef.current = (text, attachmentCount) => {
     const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands, chatCli)
     const efforts = chatEfforts
@@ -4387,6 +4473,10 @@ function ConversationChatBodyAt({
   // A picked command's argument hint, shown under the field until the person
   // types past what the pick left there.
   const [commandHint, setCommandHint] = useState<{ command: string; hint: string; draft: string } | null>(null)
+  const referencingChat = useMemo(
+    () => ({ chatId, agentId: listedAgentId ?? agentId }),
+    [chatId, listedAgentId, agentId],
+  )
   const contextPicker = useComposerContextPicker({
     workspaceRoot,
     draft,
@@ -4398,6 +4488,8 @@ function ConversationChatBodyAt({
     // A file mention names a file in the chat's folder: on this machine's
     // disk, or, for a remote chat, in its folder over there, searched there.
     mentionsEnabled: transport.capabilities.mentions,
+    chat: referencingChat,
+    delegates: !isSubagent,
     commandMenu: commandMenuAvailable
       ? {
           commands: conversationCommands.commands,
@@ -4467,6 +4559,13 @@ function ConversationChatBodyAt({
       }))
       removeContextTrigger(range)
     },
+    onPickReference: ({ markdown }, range) => {
+      const typed = /^\s/u.test(draft.slice(range.end)) ? markdown : `${markdown} `
+      setDraft((current) => current.slice(0, range.start) + typed + current.slice(range.end))
+      pendingCaretRef.current = range.start + typed.length
+      setComposerCaret(range.start + typed.length)
+      detachRecall()
+    },
   })
   // ⌘S sets the draft aside, or on an empty box lists what was set aside
   // (agentChat/promptStashPicker.tsx). A stashed prompt comes back ahead of
@@ -4500,19 +4599,36 @@ function ConversationChatBodyAt({
   })
 
   const pendingApprovalEntries = shape.pendingApprovals
-  const pendingApprovalEntry = pendingApprovalEntries[0]
   // A question takes the composer's place, so no placeholder speaks for it;
   // the tray's requests leave the field showing beneath them. A ready field
   // says the line New chat says (`CHAT_COMPOSER_PLACEHOLDER`): an empty box
   // with no words in it read as a panel rather than as a field, and the `/`
   // menu had no other mention on the box. Something in the way speaks instead.
-  const composerPlaceholder = pendingApprovalEntry
-    ? pendingApprovalEntry.requestKind === 'plan'
-      ? appCopy.panels.agentChatView.respondToThePlanAbove
-      : appCopy.panels.agentChatView.respondToTheRequestAbove
-    : !ready && !startupHolding
-      ? readinessLabel(readiness)
-      : CHAT_COMPOSER_PLACEHOLDER
+  // Words sent while a permission or a plan waits decline it and go to the agent
+  // that asked. A command does not: it waits for its own turn.
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
+  const requestShown = shownPendingRequest(orderedPendingRequests(pendingApprovalEntries), selectedRequestId)
+  const declinesWithWords = transport.capabilities.declineSends
+  const declines =
+    declinesWithWords &&
+    requestShown &&
+    operate &&
+    ready &&
+    sendAt === null &&
+    !pendingApprovalEntries.some(coversComposer) &&
+    respondingRequestId === null &&
+    leadingSlashCommand(draft, commandCatalog?.commands) === null
+      ? requestShown.requestId
+      : null
+  declinesRef.current = declines
+  const composerPlaceholder =
+    requestShown && declinesWithWords
+      ? requestShown.requestKind === 'plan'
+        ? appCopy.panels.agentChatView.respondToThePlanAbove
+        : appCopy.panels.agentChatView.respondToTheRequestAbove
+      : !ready && !startupHolding
+        ? readinessLabel(readiness)
+        : CHAT_COMPOSER_PLACEHOLDER
 
   // Retry lives on the failed turn's error block in the transcript; only the
   // latest failed turn is retryable (retry re-sends the last user message).
@@ -4837,6 +4953,21 @@ function ConversationChatBodyAt({
         if (message) setActionError(message)
       })
     composerRef.current?.focus()
+  }
+
+  // A long paste attaches as a text file (shared/long-paste.ts), and pastes as
+  // words where the chat takes no file. Whether it was taken.
+  const attachLongPaste = (text: string, selection: { selectionStart: number; selectionEnd: number }): boolean => {
+    if (!isLongPaste(text)) return false
+    const asWords = () => replaceComposerSelection(selection, text)
+    if (filesEnabled && window.api.attachPastedText)
+      void window.api.attachPastedText(text).then((path) => attachFilePaths([path]), asWords)
+    else if (clientSupports('file-uploads'))
+      void pathsForPathlessFiles([new File([text], PASTED_TEXT_NAME, { type: 'text/plain' })]).then(({ paths }) =>
+        paths.length > 0 ? insertComposerPaths(paths) : asWords(),
+      )
+    else return false
+    return true
   }
 
   // A pick from the system's file dialog, sorted as a drop is where files
@@ -6048,6 +6179,8 @@ function ConversationChatBodyAt({
                     <ConversationPendingDock
                       placement="tray"
                       pendingApprovals={pendingApprovalEntries}
+                      selectedId={selectedRequestId}
+                      onSelect={setSelectedRequestId}
                       workspaceRoot={workspaceRoot ?? undefined}
                       onApprove={resolveApproval}
                       modeSwitches={approvalModeSwitches}
@@ -6387,8 +6520,12 @@ function ConversationChatBodyAt({
                         takeFiles(pasted)
                         return
                       }
-                      if (!imagesEnabled) return
                       const text = event.clipboardData?.getData('text/plain') ?? ''
+                      if (attachLongPaste(text, selectionOf(field))) {
+                        event.preventDefault()
+                        return
+                      }
+                      if (!imagesEnabled) return
                       const paths = pastedImagePaths(
                         text,
                         shellReach.openDocument && workspaceRoot ? [workspaceRoot] : [],
@@ -6407,6 +6544,21 @@ function ConversationChatBodyAt({
                     onKeyDown={(event) => {
                       if (event.nativeEvent.isComposing) return
                       if (contextPicker.handleKeyDown(event)) return
+                      // Paste with Shift keeps a long paste as words. Read here,
+                      // since a Mac hands the page no paste for this chord.
+                      if (
+                        event.code === 'KeyV' &&
+                        event.shiftKey &&
+                        !event.altKey &&
+                        (event.metaKey || event.ctrlKey)
+                      ) {
+                        const field = selectionOf(event.currentTarget)
+                        event.preventDefault()
+                        void readClipboardText().then((text) => {
+                          if (text) replaceComposerSelection(field, text)
+                        })
+                        return
+                      }
                       if (stashPicker.handleKeyDown(event)) return
                       if (
                         event.key === 'Backspace' &&
@@ -6461,7 +6613,7 @@ function ConversationChatBodyAt({
                       // only once the message has gone or been queued.
                       if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
                         event.preventDefault()
-                        if (dictationRef.current && !dictationRef.current.requestSend('sendAndNew')) return
+                        if (waitsForDictation('sendAndNew')) return
                         if (submitComposer()) runAppCommand('chat.new')
                         return
                       }
@@ -6588,19 +6740,23 @@ function ConversationChatBodyAt({
                       placement="top-start"
                       shortcutLabel={modelPickerShortcutLabel}
                       warn={composerPermissionWarn}
-                      onSelectCli={() => selectModel(conversation.providerId, CONVERSATION_DEFAULT_MODEL_ID)}
-                      onSelectModel={(_cli, next) =>
-                        selectModel(conversation.providerId, next ?? CONVERSATION_DEFAULT_MODEL_ID)
-                      }
+                      onSelectCli={(cli) => pickModel(cli, CONVERSATION_DEFAULT_MODEL_ID)}
+                      onSelectModel={(cli, next) => pickModel(cli, next ?? CONVERSATION_DEFAULT_MODEL_ID)}
                       onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
                       {...(pickedChatTraits.fastMode ? { fast: { on: fast, onChange: changeFast } } : {})}
-                      {...(modelLocked && modelSwitch
-                        ? { groupNote: { cli: chatCli, note: appCopy.panels.agentChatView.modelIsSetOnceThe } }
-                        : {})}
+                      groupNote={(cli) =>
+                        cli === chatCli
+                          ? modelLocked && modelSwitch
+                            ? appCopy.panels.agentChatView.modelIsSetOnceThe
+                            : null
+                          : otherEngines.some((option) => option.value === cli)
+                            ? appCopy.panels.agentChatView.getsTheConversation
+                            : null
+                      }
                       // Permissions on the picker's trailing row beside effort, as
                       // a launch picks them: one place for how the agent runs.
                       // Where this chat cannot change them, the row has none.
-                      permissions={composerPermissions ?? (() => null)}
+                      permissions={(cli) => (cli === chatCli ? (composerPermissions?.() ?? null) : null)}
                     />
                   ) : (
                     // A provider that is not a CLI (an API-key provider) has no
@@ -6650,7 +6806,18 @@ function ConversationChatBodyAt({
                       {/* While the agent works, the send says whether it queues
                         or steers. With nothing typed, Stop stands alone. */}
                       {composerBusy || startupHolding ? (
-                        projection.activeTurn && sendAction.disabled ? null : (
+                        projection.activeTurn && sendAction.disabled ? null : declines !== null ? (
+                          <SendButton
+                            size="sm"
+                            onClick={submitComposer}
+                            disabled={sendAction.disabled}
+                            // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
+                            aria-keyshortcuts="Enter"
+                            className="shrink-0 px-3"
+                          >
+                            {appCopy.panels.agentChatView.declineAndSend}
+                          </SendButton>
+                        ) : (
                           <FollowUpSendButton
                             presentation={followUpPresentation}
                             platform={window.api?.platform}
@@ -6699,7 +6866,10 @@ function ConversationChatBodyAt({
                         if (!written) setActionError(appCopy.panels.agentChatView.couldNotCopyToThe)
                       })
                     }}
-                    onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
+                    onPaste={() => {
+                      if (!attachLongPaste(composerMenu.clipboardText, composerMenu))
+                        replaceComposerSelection(composerMenu, composerMenu.clipboardText)
+                    }}
                     onSelectAll={() => {
                       const field = composerRef.current
                       if (!field) return
