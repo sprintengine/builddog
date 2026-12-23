@@ -1039,7 +1039,12 @@ that they share; design in `docs/design/long-lived-agents.md`; `residents` in co
 chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
 `studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
 `src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. Tests: `src/shared/residents.test.ts`,
-`packages/studio-protocol/test/residents.test.ts`.
+`packages/studio-protocol/test/residents.test.ts`. What the desktop's server does is in `src/server/residents/`:
+`residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
+`computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
+`src/server/residents/residents-service.test.ts`.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this

@@ -16308,6 +16308,22 @@ export const en = {
           `BuildDog's database at ${path} was changed by a newer BuildDog (${detail}). Update this BuildDog, or move the database aside to go back to the records as they were before it.`,
       },
     },
+    // src/server/residents: the desktop's end of the person's long-lived agents.
+    residents: {
+      off: 'Agents are turned off. Turn them on in Settings.',
+      policy: 'Your organisation does not allow long-lived agents.',
+      noSuchAgent: 'That agent no longer exists.',
+      noSuchRoutine: 'That routine no longer exists.',
+      computerDidNotAnswer: 'The agents’ computer started but didn’t answer. Try again.',
+      chatDidNotOpen: (name: string, reason: string) => `Couldn’t open ${name}’s chat: ${reason}`,
+      alreadyStarting: 'This routine is already starting.',
+      unknownTimezone: (zone: string) => `This computer doesn’t know the time zone “${zone}”.`,
+      tooFrequent: (minutes: number) => `A routine can run every ${minutes} minutes at most.`,
+      neverRuns: 'No date matches this schedule, so it would never run.',
+      onlyAnAgentsOwnChat: 'Only a long-lived agent can use the routine tools, from its own chat.',
+      routineNeeds: 'A routine needs a title, a prompt and a cron schedule.',
+      pausedNeeds: 'Say whether the routine is paused: true or false.',
+    },
     desktop: {
       // src/server/desktop/desktop-server.ts
       desktopServer: {
