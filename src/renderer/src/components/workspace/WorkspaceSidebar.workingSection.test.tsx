@@ -9,7 +9,7 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 test('WorkspaceSidebar.workingSection', async () => {
   // The Working section, an opt-in: a chat whose agent works folds out of its
   // project into one section at the top, and goes back when the agent
-  // finishes or needs the person. Starred chats and the one in front stay.
+  // finishes or needs the person. Starred chats stay, and opening a chat moves nothing.
 
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
     url: 'http://localhost',
@@ -149,9 +149,14 @@ test('WorkspaceSidebar.workingSection', async () => {
     assert.equal(section(), null)
     assert.deepEqual(outside().sort(), ['w1', 'w2', 'w3'])
 
-    // The chat in front stays where it is, working or not.
-    await render({ ...base, activityByWorkspaceId: { w1: 'working', w2: 'idle', w3: 'idle' } } as never)
-    assert.equal(section(), null, 'the chat being read does not slide away')
+    // Opening a working chat leaves its row in the section, and so does leaving it.
+    await render(base)
+    assert.deepEqual(namesIn(section()), ['w2'])
+    await render({ ...base, activeWorkspaceId: 'w2' } as never)
+    assert.deepEqual(namesIn(section()), ['w2'], 'a click does not move the row')
+    assert.deepEqual(outside().sort(), ['w1', 'w3'])
+    await render(base)
+    assert.deepEqual(namesIn(section()), ['w2'])
 
     // A starred chat stays in Starred.
     const starred = [
