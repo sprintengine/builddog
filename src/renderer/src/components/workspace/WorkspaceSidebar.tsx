@@ -2406,9 +2406,8 @@ function WorkspaceSidebar({
   // a header over an empty body is the quiet-folder case above.
   // The chats folded into the Working section while their agent works, when
   // the person has turned it on (sidebar/workingSection.ts), or into the By
-  // status list's Working shelf, which is that list's whole point: there the
-  // chat in front goes too (`front` below), since a list by status that left
-  // out the one chat being watched would say something false about it.
+  // status list's Working shelf, which is that list's whole point. The chat in
+  // front goes too, so opening a chat never moves its row.
   const workingSectionSetting = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
   const workingSectionOn = workingSectionSetting || chatListView === 'status'
   const workingIds = useMemo<ReadonlySet<WorkspaceId>>(() => {
@@ -2416,10 +2415,7 @@ function WorkspaceSidebar({
     const ids = new Set<WorkspaceId>()
     for (const workspace of localRailWorkspaces) {
       if (isShelved(workspace) || isAsleep(workspace)) continue
-      const chat = {
-        starred: starredWorkspaceIds.has(workspace.id),
-        front: chatListView !== 'status' && workspace.id === frontWorkspaceId,
-      }
+      const chat = { starred: starredWorkspaceIds.has(workspace.id) }
       const sources = {
         activity: rowActivityByWorkspaceId[workspace.id] ?? 'idle',
         conversations: conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS,
@@ -2430,30 +2426,22 @@ function WorkspaceSidebar({
     return ids
   }, [
     workingSectionOn,
-    chatListView,
     localRailWorkspaces,
     isShelved,
     isAsleep,
     starredWorkspaceIds,
-    frontWorkspaceId,
     rowActivityByWorkspaceId,
     conversationsByWorkspaceId,
     sessionsByWorkspaceId,
   ])
   // The same question of other environments' chats, asked of what their
   // environment says, as By status ranks them (`remoteRowActivity`).
-  // `streamRemote` has already left out the starred and the sleeping. A chat
-  // whose record here is the window's chat in front is the one in front, as a
-  // local chat is: its record is not a row, its address row is.
+  // `streamRemote` has already left out the starred and the sleeping.
   const workingRemote = useMemo<readonly RemoteConversation[]>(() => {
     if (!workingSectionOn) return NO_WORKING_REMOTE
     return streamRemote.filter((conversation) =>
       inWorkingSection(
-        {
-          starred: false,
-          front:
-            chatListView !== 'status' && conversation.layerId !== null && conversation.layerId === frontWorkspaceId,
-        },
+        { starred: false },
         {
           activity: remoteRowActivity(conversation),
           conversations: NO_CONVERSATIONS,
@@ -2461,7 +2449,7 @@ function WorkspaceSidebar({
         },
       ),
     )
-  }, [workingSectionOn, streamRemote, chatListView, frontWorkspaceId])
+  }, [workingSectionOn, streamRemote])
   const workingRemoteKeys = useMemo<ReadonlySet<string>>(
     () => new Set(workingRemote.map((conversation) => conversation.key)),
     [workingRemote],

@@ -14,19 +14,19 @@ import { combinedAgentActivity, workspaceIsWorking } from './conversationLines'
 // nowhere else: inside the section, and back in its project, rows keep the
 // order they always have, by the person's last message.
 //
-// Starred chats stay in Starred: the person put them there. The chat open in
-// front stays where it is, as it does for Settle and Snooze, so a row never
-// slides out from under the person reading it. A chat waiting on the person,
-// or whose turn failed, is not working: it goes back, where its tint says so.
+// Starred chats stay in Starred: the person put them there. A chat waiting on
+// the person, or whose turn failed, is not working: it goes back, where its
+// tint says so.
 //
-// The By status list asks the same question without the `front` exception: it
-// sorts by what a chat is doing, so the open chat is sorted with the rest and
-// the shelf opens for it.
+// The chat open in front is sorted with the rest, here and in the By status
+// list. Only what its agent does moves a row: were the open chat left out,
+// clicking a working chat would throw its row out of the section and leaving
+// it would throw it back (owner ruling 2026-12-23).
 //
 // A chat on a paired machine is asked the same question, whether or not it is
 // open here. Open here, it is a row like any other and its machine's activity
 // is the row's. Not open here, it is that activity and nothing else: it has no
-// sessions on this computer, and with no window here it is never in front.
+// sessions on this computer.
 
 export type WorkingSectionSources = {
   activity: Activity
@@ -35,8 +35,8 @@ export type WorkingSectionSources = {
 }
 
 /** Whether a chat sits in the Working section now. */
-export function inWorkingSection(chat: { starred: boolean; front: boolean }, sources: WorkingSectionSources): boolean {
-  if (chat.starred || chat.front) return false
+export function inWorkingSection(chat: { starred: boolean }, sources: WorkingSectionSources): boolean {
+  if (chat.starred) return false
   const shown = combinedAgentActivity(sources.activity, sources.conversations)
   if (shown === 'needs-input' || shown === 'failed') return false
   return workspaceIsWorking(sources.activity, sources.conversations, sources.terminals)
