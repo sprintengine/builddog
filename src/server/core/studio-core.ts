@@ -122,7 +122,7 @@ import {
   invalidateCliAvailabilityOnHost,
   knownCliAvailability,
 } from '../../main/cli-availability'
-import { createChatTitler } from '../../main/text-generation/chat-titler'
+import { createChatTitler, promptOf } from '../../main/text-generation/chat-titler'
 import { generateChatTitle } from '../../main/text-generation/text-generation-service'
 import { createTextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
 import {
@@ -2160,6 +2160,23 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     installed: (cli) => knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
     cliRuntimes: () => agentLaunchSettings.get().cliRuntimes,
     generate: (request) => generateChatTitle(request),
+    // The chat's first message is in the transcript of its oldest thread.
+    firstPrompt: async (workspaceId) => {
+      const workspaceRoot = workspaceRegistry.getRecord(workspaceId)?.folderPath
+      if (!workspaceRoot) return null
+      const listed = await conversations.listThreads({ workspaceId, workspaceRoot })
+      if (!listed.ok) return null
+      for (const thread of [...listed.threads].sort((a, b) => a.createdAt - b.createdAt)) {
+        const events = await conversations
+          .readPeekTranscript({ workspaceRoot, workspaceId, agentId: thread.agentId })
+          .catch(() => [])
+        for (const event of events) {
+          const prompt = promptOf(event)
+          if (prompt) return prompt
+        }
+      }
+      return null
+    },
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Chat title not generated', message })
     },
@@ -2470,6 +2487,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentTerminals,
     /** The model-written chat titles setting, as the windows push it. */
     textGenerationSettings,
+    /** Names the chats that run here, and names one again when asked. */
+    chatTitler,
     /**
      * A desktop's push of the person's settings to the servers that it owns
      * (person-settings-push.ts); null on any other server.

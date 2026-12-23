@@ -38,6 +38,7 @@ import { clientSupports } from '../../../clientCapabilities'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { chatMenuTooltips as tips, type ChatMenuPlace } from './chatMenuTooltips'
 import type { MeshConversationManage } from '../../../../../shared/tailnet-mesh'
+import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // The module bag is the chat's view's (`windowChatViews.ts`), read when the
@@ -88,13 +89,18 @@ export function autoCompactSwitchOf(workspace: Workspace, enabledByDefault: bool
 }
 
 /**
- * Whether a row's name can be written again by a model: a chat here, with a
- * conversation in it to title from. Another machine's chat is named there.
+ * Whether a chat here can be named again by a model: one with a conversation
+ * in it to title from.
  */
 export function canRegenerateTitleOf(workspace: Workspace): boolean {
   return Object.values(workspace.agents ?? {}).some(
     (agent) => agent.runtimeKind === 'conversation' && agent.conversation && !isSubagentRecord(agent),
   )
+}
+
+/** The same for another machine's chat: that machine names it, so it has to take the ask and be reachable. */
+export function canRegenerateRemoteTitle(chat: Pick<RemoteConversation, 'manage' | 'lastKnown' | 'agents'>): boolean {
+  return chat.manage.regenerateTitle === true && !chat.lastKnown && chat.agents.length > 0
 }
 
 /** What the rest-and-marks half of a chat's menu dispatches, on a row here or a paired machine's. */
@@ -391,8 +397,8 @@ export type EnvironmentChatMenuAction =
   | 'toggle-auto-compact'
   | 'stop-watching'
   | 'new-chat'
-  // ── This computer's chat, as the window holds it ──
   | 'regenerate-title'
+  // ── This computer's chat, as the window holds it ──
   | 'reveal'
   | 'toggle-schedule-pause'
   | 'delete-settled'
@@ -400,9 +406,9 @@ export type EnvironmentChatMenuAction =
 
 /**
  * What a chat of this computer's menu adds, from the window's record of it:
- * its folder on this disk (Reveal, New chat in its project), its title
- * regenerated from what was said, the schedule that started it, its
- * workspace type's own actions, and Delete once it is settled.
+ * its folder on this disk (Reveal, New chat in its project), the schedule
+ * that started it, its workspace type's own actions, and Delete once it is
+ * settled.
  */
 export type LocalChatMenuExtras = {
   /** The window's record of the chat, as its row draws it (`localChatRows`). */
@@ -439,6 +445,7 @@ export function EnvironmentChatContextMenu({
   canSettle,
   marks,
   manage,
+  canRegenerateTitle = false,
   autoCompact = null,
   watchedPullRequestNumber = null,
   canNewChat = false,
@@ -470,6 +477,8 @@ export function EnvironmentChatContextMenu({
   marks: boolean
   /** What of the chat's management the machine takes from here; none when absent. */
   manage?: MeshConversationManage
+  /** Another machine's chat can be named again there (`canRegenerateRemoteTitle`). */
+  canRegenerateTitle?: boolean
   /** The chat's Auto compact switch as its machine reads it; offered where the machine takes it from here. */
   autoCompact?: AutoCompactSwitch | null
   /** The pull request its machine watches for it, by number, where the machine takes Stop watching from here. */
@@ -576,15 +585,11 @@ export function EnvironmentChatContextMenu({
               </ChatMenuItem>
             ) : null}
             {local || manage?.rename ? (
-              <ChatMenuItem
-                tooltip={tips.rename(where)}
-                onClick={() => onSelect('rename')}
-                shortcut={local ? 'F2' : undefined}
-              >
+              <ChatMenuItem tooltip={tips.rename(where)} onClick={() => onSelect('rename')} shortcut="F2">
                 {appCopy.workspace.sidebar.contextMenus.rename}
               </ChatMenuItem>
             ) : null}
-            {workspace && canRegenerateTitleOf(workspace) ? (
+            {(workspace ? canRegenerateTitleOf(workspace) : canRegenerateTitle) ? (
               <ChatMenuItem tooltip={tips.regenerateTitle()} onClick={() => onSelect('regenerate-title')}>
                 {appCopy.workspace.sidebar.contextMenus.regenerateTitle}
               </ChatMenuItem>

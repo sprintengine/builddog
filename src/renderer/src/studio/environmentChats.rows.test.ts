@@ -100,7 +100,12 @@ test('a push re-reads what it names, a hidden window holds them, and a reconnect
     assert.equal(mounted.rows().conversations?.length, 1)
     assert.equal(mounted.rows().listFailure, null)
     assert.equal(mounted.rows().browse?.reachable, true)
-    assert.deepEqual(mounted.rows().chatRecord, { lifecycle: true, unwatchPullRequest: true, move: false })
+    assert.deepEqual(mounted.rows().chatRecord, {
+      lifecycle: true,
+      unwatchPullRequest: true,
+      move: false,
+      regenerateTitle: false,
+    })
 
     mounted.studio.push('conversations.changed', { what: 'conversations' })
     await settle()

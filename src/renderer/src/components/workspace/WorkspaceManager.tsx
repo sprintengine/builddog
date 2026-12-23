@@ -214,6 +214,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import {
   openSpecOfConversation,
+  type RemoteConversation,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
 } from './otherMachines/remoteSessionsModel'
@@ -248,7 +249,7 @@ import { bootComposerLive, dropBootComposerSnapshot, releaseBootComposer } from 
 import { showToast, useToastStore } from '../../store/toastStore'
 import { requestExtensionPage } from '../settings/extensionPageRequest'
 import { MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
-import { chatsWaitingOnYou, nextWaitingChatId } from './nextWaitingChat'
+import { chatsWaitingOnYou, nextWaitingChat } from './nextWaitingChat'
 import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './newChatStay'
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
@@ -386,13 +387,14 @@ import { preloadableLazy } from '../../utils/preloadableLazy'
 import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/terminalPaneVisibility'
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
-import { drawnSidebarChatIds, numberedChatIds } from './manager/numberedChats'
+import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
+import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
 import { shellTakesChordFrom } from '../../commands/keyTargetGate'
 import {
   closeActiveLayoutTab,
   cycleActiveLayoutTab,
   firstTabset,
-  getNextWorkspaceId,
+  getNextChat,
   placeSpawnedAgentTab,
   stopActiveTerminal,
   workspaceWindowBoundsForDrop,
@@ -2858,6 +2860,9 @@ export default function WorkspaceManager() {
   // reported up the same way and for the same reason: the badge counts what
   // the sidebar shows.
   const [snoozedWorkspaceIds, setSnoozedWorkspaceIds] = useState<ReadonlySet<string>>(() => new Set())
+  // And how many of the other machines' chats want the person: the sidebar
+  // holds those chats, which have no record here.
+  const [environmentChatsWanting, setEnvironmentChatsWanting] = useState(NO_CHATS_WANTING)
   // New chat covers the window's chat as a door does.
   const onScreenWorkspaceId = activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId
   const railBadges = useRailBadges({
@@ -2865,6 +2870,7 @@ export default function WorkspaceManager() {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
   })
@@ -4078,6 +4084,19 @@ export default function WorkspaceManager() {
     },
     [openEnvironmentChatAt, closeGlobalSurface],
   )
+  // Every other machine's chats as the sidebar draws them, for the commands
+  // that go from chat to chat. Kept in a ref: a list that moves on another
+  // machine is read when a command runs, and re-renders nothing here.
+  const environmentChatsRef = useRef<readonly RemoteConversation[]>([])
+  const noteEnvironmentChats = useStableCallback((chats: readonly RemoteConversation[]) => {
+    environmentChatsRef.current = chats
+  })
+  const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
+  // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
+  const openRailChat = useStableCallback((chat: RailChat) => {
+    if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
+    else setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
+  })
   // Settings ▸ Settled chats' Open on another environment's chat: Settings
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
@@ -4264,13 +4283,13 @@ export default function WorkspaceManager() {
         // The chat on screen, or none while New chat or a door covers it.
         const onScreen = newChatPanelOpen || activeGlobalSurface ? null : windowActiveWorkspaceId
         const waiting = chatsWaitingOnYou({
-          workspaceIds: railWorkspaces.map((workspace) => workspace.id),
+          chats: railChatsNow(),
           activityByWorkspaceId,
           terminalSessions,
           conversationSessions,
         })
-        const nextWorkspaceId = nextWaitingChatId(waiting, onScreen)
-        if (!nextWorkspaceId) {
+        const nextChat = nextWaitingChat(waiting, onScreen)
+        if (!nextChat) {
           showToast({
             tone: 'neutral',
             title:
@@ -4282,34 +4301,27 @@ export default function WorkspaceManager() {
         }
         // As a sidebar click on its row: New chat parks, a door gives way.
         setNewChatPanelState(null)
-        setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)
+        openRailChat(nextChat)
         return true
       }
       if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
         // The same drawn order the number keys count (`numberedChats.ts`).
-        const byId = new Map(railWorkspaces.map((workspace) => [workspace.id, workspace]))
-        const drawnOrder = numberedChatIds(
-          drawnSidebarChatIds(document),
-          railWorkspaces,
-          Date.now(),
-          windowActiveWorkspaceId,
-        ).flatMap((id) => byId.get(id) ?? [])
-        const nextWorkspaceId = getNextWorkspaceId(
-          drawnOrder,
+        const nextChat = getNextChat(
+          numberedChats(drawnSidebarChatKeys(document), railChatsNow(), windowActiveWorkspaceId),
           windowActiveWorkspaceId,
           commandId === 'workspace.switch.previous' ? -1 : 1,
         )
-        if (!nextWorkspaceId) return false
-        setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)
+        if (!nextChat) return false
+        openRailChat(nextChat)
         return true
       }
       if (commandId.startsWith('workspace.switch.')) {
         // The number keys count the rows the sidebar draws, in the order it
         // draws them (`numberedChats.ts`), not the store's order.
         const workspaceIndex = Number(commandId.slice('workspace.switch.'.length)) - 1
-        const workspaceId = numberedChatIds(drawnSidebarChatIds(document), railWorkspaces, Date.now())[workspaceIndex]
-        if (!workspaceId) return false
-        setActiveWorkspaceForWindow(workspaceWindowId, workspaceId)
+        const chat = numberedChats(drawnSidebarChatKeys(document), railChatsNow())[workspaceIndex]
+        if (!chat) return false
+        openRailChat(chat)
         return true
       }
       if (
@@ -4512,7 +4524,8 @@ export default function WorkspaceManager() {
       windowActiveWorkspaceId,
       activeGlobalSurface,
       openModalSurface,
-      railWorkspaces,
+      railChatsNow,
+      openRailChat,
       visibleWorkspaceIdSet,
       setActiveWorkspaceForWindow,
       stepNavigation,
@@ -5336,6 +5349,8 @@ export default function WorkspaceManager() {
               conversationSessions={conversationSessions}
               onUnseenDoneChange={setUnseenDoneIds}
               onSnoozedWorkspacesChange={setSnoozedWorkspaceIds}
+              onEnvironmentChatsChange={noteEnvironmentChats}
+              onEnvironmentChatsWantingChange={setEnvironmentChatsWanting}
               onOpenRemoteSession={sidebarOpenRemoteSession}
               onSelectWorkspace={sidebarSelectWorkspace}
               onMoveWorkspaceToNewWindow={sidebarMoveToNewWindow}

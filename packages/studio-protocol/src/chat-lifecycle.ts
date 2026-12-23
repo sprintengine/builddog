@@ -11,7 +11,11 @@ import {
   type StudioMethodTable,
   type StudioParsed,
 } from './contract.js'
-import { STUDIO_CHAT_LIFECYCLE_CAPABILITY, STUDIO_CHAT_MOVE_CAPABILITY } from './handshake.js'
+import {
+  STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+  STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+} from './handshake.js'
 
 // A chat's record on the Studio it lives on, beyond its rest and visit clock
 // (`conversation.settle`, `conversation.visit`): its row menu's marks, its
@@ -141,6 +145,12 @@ export type StudioChatMoved = { folderPath: string; project: string }
  */
 export const STUDIO_CHAT_MOVE_ANSWER_MS = 30_000
 
+/**
+ * How long a client waits on a new title: the agent CLI there writes it in a
+ * fresh process, which has 90 seconds to answer.
+ */
+export const STUDIO_CHAT_REGENERATE_TITLE_ANSWER_MS = 100_000
+
 /** The longest folder path a move takes. */
 export const STUDIO_CHAT_MOVE_FOLDER_MAX_CHARS = 4_096
 
@@ -188,6 +198,19 @@ export type StudioChatLifecycleMethodMap = {
     params: Commanded & { name: string }
     result: { name: string }
     errors: 'not_found'
+  }
+  /**
+   * Name the chat again: a model on the Studio's machine titles it from its
+   * first message, with the engine that Studio titles its chats with, and
+   * every device lists it by the new name from then on. Refused `conflict`
+   * where there is no message to title from, or chat naming is off there, and
+   * `unavailable` when the model did not answer; the chat then keeps its name
+   * (`chat-regenerate-title`).
+   */
+  'conversation.regenerateTitle': {
+    params: Commanded
+    result: { name: string }
+    errors: 'not_found' | 'conflict'
   }
   /**
    * Move the chat to `folder`, a folder on the Studio's machine, and so to the
@@ -302,6 +325,11 @@ export const STUDIO_CHAT_LIFECYCLE_METHODS: StudioMethodTable<StudioChatLifecycl
         ? studioParams({ name })
         : refuse(`"name" is the chat's name, 1 to ${STUDIO_CHAT_NAME_MAX_CHARS} characters.`)
     }),
+  },
+  'conversation.regenerateTitle': {
+    ...operating,
+    capability: STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+    params: commanded,
   },
   'conversation.move': {
     ...operating,

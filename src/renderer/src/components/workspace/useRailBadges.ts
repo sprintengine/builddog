@@ -4,6 +4,7 @@ import { useNotificationStore } from '../../store/notificationStore'
 import type { Workspace } from '../../../../shared/workspace'
 import { extensionsRailBadge, extensionsRowOfNotification, homeRailBadge } from '../../utils/railBadges'
 import type { RailBadges } from './AppRail'
+import type { ChatsWanting } from './sidebar/railChats'
 import { openExtensionsRow } from './extensionsPage'
 import { useSurfaceView } from './surfaceView'
 import { doorBadgeSourceRows, useDoorBadgeContributions } from './useDoorBadges'
@@ -18,7 +19,8 @@ import type { WorkspaceActivity } from './workspaceManagerHelpers'
 //   Home         — chats blocked on a prompt, crashed, or finished while you
 //                  were away (the sidebar's own unseen-done mark, reported up),
 //                  minus the chat on screen and the ones the sidebar is hiding
-//                  because they are asleep. Cleared per chat, by opening it —
+//                  because they are asleep. Every machine's chats count.
+//                  Cleared per chat, by opening it —
 //                  the sidebar already owns that, so nothing here writes.
 //   Automations  — unread log rows from the automations source. Cleared by
 //                  opening the Automations door.
@@ -46,6 +48,8 @@ export function useRailBadges(input: {
    * really covers is the only one it silences.
    */
   snoozedWorkspaceIds: ReadonlySet<string>
+  /** How many of the other machines' chats want the person (`chatsWantingYou`); none of them is in `workspaces`. */
+  environmentChatsWanting: ChatsWanting
   /** The chat actually on screen, or null while a door holds the card region. */
   onScreenWorkspaceId: string | null
   activeGlobalSurface: string | null
@@ -55,6 +59,7 @@ export function useRailBadges(input: {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
   } = input
@@ -90,9 +95,7 @@ export function useRailBadges(input: {
     markReadWhere((notification) => extensionsRowOfNotification(notification, sourceRows, moduleRows) === openRow)
   }, [openRow, openRowHasUnread, markReadWhere, sourceRows, moduleRows])
   return useMemo<RailBadges>(() => {
-    let needsInput = 0
-    let failed = 0
-    let finished = 0
+    let { needsInput, failed, finished } = environmentChatsWanting
     for (const workspace of workspaces) {
       if (workspace.id === onScreenWorkspaceId) continue
       if (snoozedWorkspaceIds.has(workspace.id)) continue
@@ -105,5 +108,13 @@ export function useRailBadges(input: {
       home: homeRailBadge({ needsInput, failed, finished }),
       extensions: extensionsRailBadge({ rows: rowBadges }),
     }
-  }, [workspaces, activityByWorkspaceId, unseenDoneIds, snoozedWorkspaceIds, onScreenWorkspaceId, rowBadges])
+  }, [
+    workspaces,
+    activityByWorkspaceId,
+    unseenDoneIds,
+    snoozedWorkspaceIds,
+    environmentChatsWanting,
+    onScreenWorkspaceId,
+    rowBadges,
+  ])
 }

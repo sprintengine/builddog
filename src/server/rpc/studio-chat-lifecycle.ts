@@ -97,6 +97,11 @@ export function createStudioChatLifecycleHandlers<A extends Asking>(
       ),
     'conversation.rename': (params, asking) =>
       change('conversation.rename', asking, params, (done, id, owner) => done.rename(id, params.name, owner)),
+    'conversation.regenerateTitle': (params, asking) => {
+      const regenerateTitle = lifecycle?.regenerateTitle
+      if (!regenerateTitle) return unserved('conversation.regenerateTitle')
+      return change('conversation.regenerateTitle', asking, params, (_done, id, owner) => regenerateTitle(id, owner))
+    },
     'conversation.move': (params, asking) => {
       const move = lifecycle?.move
       if (!move) return unserved('conversation.move')

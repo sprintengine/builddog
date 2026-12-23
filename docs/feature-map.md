@@ -266,12 +266,42 @@ undo goes back through the chat's own server by the row's own calls, and a newer
 `mobile/src/features/conversations/ChatsContext.tsx`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatUndo.test.ts`.
 
+**Going from chat to chat with the keyboard** (the number keys and their hints, next and previous chat, the next
+chat that needs you): the sidebar's
+chats on every machine as one list, and which of them are passed over, in
+`src/renderer/src/components/workspace/sidebar/railChats.ts`; the order they are drawn in, read from the sidebar's tree,
+in `src/renderer/src/components/workspace/manager/numberedChats.ts`; the hints on the rows in
+`src/renderer/src/components/workspace/sidebar/useChatJumpHints.ts`; which chats wait on the person, and in what order,
+in `src/renderer/src/components/workspace/nextWaitingChat.ts`. The commands run in
+`src/renderer/src/components/workspace/WorkspaceManager.tsx`, which the sidebar hands every other machine's chats to
+(`onEnvironmentChatsChange`), because no record here stands for one. The move on to the next chat after a Settle or a
+Snooze of the one in front reads the same list (`handOffFrom` in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`), and so does the Home badge on the app rail
+(`chatsWantingYou`, added up in `src/renderer/src/components/workspace/useRailBadges.ts`). Tests:
+`src/renderer/src/components/workspace/useRailBadges.test.tsx`,
+`src/renderer/src/components/workspace/manager/numberedChats.test.ts`,
+`src/renderer/src/components/workspace/nextWaitingChat.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
+
+**Several chats at once in the sidebar** (Shift-click and ⌘-click or Ctrl-click, then one menu): the selection in
+`src/renderer/src/components/workspace/sidebar/sidebarBulkSelection.ts`, the menu in
+`src/renderer/src/components/workspace/sidebar/BulkChatContextMenu.tsx`, and what each item does in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`runBulkAction`), which asks each chat's own machine. The
+menu says how many of the chats each item reaches. Tests:
+`src/renderer/src/components/workspace/WorkspaceSidebar.bulkSelect.test.tsx`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
+
 **Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
 the first message and then by a model when model-written titles are on, in the process that runs the chat
 (`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its
 transcript in `src/main/conversation-index.ts`. An ACP agent that names its session with a `session_info_update`
 sets that thread title as a generated one, which never replaces a name the person typed
-(`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
+(`src/main/providers/acp-conversation-provider.ts`). Regenerate title (the row menu, `chat.regenerateTitle`, and a
+selection's menu) is `conversation.regenerateTitle`, asked of the machine the chat lives on, this computer's included:
+`regenerate` in the same titler, reached through `src/server/chat-lifecycle/chat-lifecycle-domain.ts`. F2 renames the
+open chat in its row, on any machine (`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
+`src/main/text-generation/chat-titler.test.ts`, `src/main/automation/tailnet/tailnet-studio-chat-title.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
 **How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All

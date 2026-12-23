@@ -102,6 +102,7 @@ export function chatManageOf(record: {
   lifecycle: boolean
   unwatchPullRequest: boolean
   move?: boolean
+  regenerateTitle?: boolean
 }): MeshConversationManage {
   return {
     rename: record.lifecycle,
@@ -109,6 +110,7 @@ export function chatManageOf(record: {
     unwatchPullRequest: record.unwatchPullRequest,
     deleteSettled: record.lifecycle,
     search: record.lifecycle,
+    regenerateTitle: record.lifecycle && record.regenerateTitle === true,
     move: record.lifecycle && record.move === true,
   }
 }
