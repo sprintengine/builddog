@@ -18,6 +18,20 @@ export const RESIDENT_NOTES_FILE = 'notes.md'
 /** The most of its notes that its instructions carry. */
 export const RESIDENT_NOTES_MAX_CHARS = 32_000
 
+/**
+ * A routine's instruction as it stands in the agent's chat. Its first line says
+ * which routine it is from, for the agent and for whoever draws the chat.
+ */
+export function residentRoutineMessage(title: string, prompt: string): string {
+  return `[Routine: ${title.replace(/\s+/gu, ' ').trim()}]\n\n${prompt}`
+}
+
+/** The routine that a message is from and what it says, or null for a message that is not from one. */
+export function readResidentRoutineMessage(text: string): { title: string; prompt: string } | null {
+  const match = /^\[Routine: ([^\n]+)\]\n\n([\s\S]*)$/u.exec(text)
+  return match ? { title: match[1]!, prompt: match[2]! } : null
+}
+
 /** The paintings that a chat can stand on, in the order they are offered. */
 export const RESIDENT_PAINTINGS = ['dusk', 'field', 'lake', 'meadow', 'night'] as const
 export type ResidentPainting = (typeof RESIDENT_PAINTINGS)[number]
