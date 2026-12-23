@@ -2683,6 +2683,19 @@ test('NewAgentPanel', async () => {
         await settle()
         assert.notEqual(machineTrigger(plain)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder alone names no machine')
         plain.unmount()
+        // The app was started again: nothing is picked in this session, and the
+        // settings say that the folder was last opened on Ubuntu.
+        useWorkspaceStore.setState((state) => ({
+          appSettings: { ...state.appSettings, projectHosts: { 'c:/code/app': 'wsl:Ubuntu' as const } },
+        }))
+        const again = await render({ ...door, folderPath: 'C:\\code\\other' })
+        await settle()
+        assert.notEqual(machineTrigger(again)?.textContent?.trim(), 'WSL: Ubuntu', 'another folder stays on This PC')
+        again.unmount()
+        const kept = await render(door)
+        await settle()
+        assert.equal(machineTrigger(kept)?.textContent?.trim(), 'WSL: Ubuntu')
+        kept.unmount()
       } finally {
         hostsAnswer = { hosts: [], wsl: null }
         resetRememberedMachineForTests()

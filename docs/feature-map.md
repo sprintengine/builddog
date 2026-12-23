@@ -174,7 +174,10 @@ there as a clone is: `browseNewChatProject` in `src/renderer/src/components/work
 folder is picked, and `rememberProject` in `environmentNewChat.ts` once the chat has started (a fresh container's
 project too). The list also takes the projects of the chats that those distributions list (`newChatProjectOptionsOf` in
 `src/renderer/src/components/workspace/workspaceManagerHelpers.ts`), one per folder however it is spelled
-(`projectFolderKey` in `src/shared/host-paths.ts`). An SSH machine and a paired desktop list their own projects. New chat over a chat on any machine
+(`projectFolderKey` in `src/shared/host-paths.ts`). The distribution that a folder on a Windows drive was last opened on
+is kept with it (`projectHosts` in the app settings), and New chat stands on it when the folder is picked, also after a
+restart (`defaultNewChatHostId` in `newChatMachines.ts`); opening the folder on this PC clears it. An SSH machine and a
+paired desktop list their own projects. New chat over a chat on any machine
 opens on that machine and project (`newChatInheritedRemoteProject`, and `newChatInheritedWslProject` for a distribution,
 which a folder on a Windows drive does not name). Tests:
 `src/renderer/src/components/workspace/workspaceManagerHelpers.test.ts`.

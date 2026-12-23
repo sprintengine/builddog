@@ -41,7 +41,7 @@ import {
   wslHostId,
   type ExecutionHostId,
 } from '../../../../../shared/execution-host'
-import { distroOfUncPath, isWindowsPath, toWslPath } from '../../../../../shared/host-paths'
+import { distroOfUncPath, isWindowsPath, projectFolderKey, toWslPath } from '../../../../../shared/host-paths'
 import type { AgentCliAvailabilityMap } from '../../../../../shared/electron-api'
 import { useFileDropTarget } from '../../../hooks/useFileDropTarget'
 import { FolderIdentityIcon } from '../FolderIdentityIcon'
@@ -743,8 +743,17 @@ export default function NewAgentPanel({
       hereEnvironments.some((entry) => environmentRouteOf(entry) === id && environmentStatus(entry).kind !== 'offline'))
   const chosenForFolder =
     chosenHost && chosenHost.folder === scopeFolder && stillOffered(chosenHost.hostId) ? chosenHost.hostId : null
+  // Where the folder was last opened, kept over a restart.
+  const lastOpenedOn = useWorkspaceStore((s) =>
+    scopeFolder ? (s.appSettings.projectHosts?.[projectFolderKey(scopeFolder)] ?? null) : null,
+  )
   const hostId: ExecutionHostId = hostChoosable
-    ? defaultNewChatHostId(scopeFolder, stillOffered(pickedHostId) ? pickedHostId : null, chosenForFolder)
+    ? defaultNewChatHostId(
+        scopeFolder,
+        stillOffered(pickedHostId) ? pickedHostId : null,
+        chosenForFolder,
+        stillOffered(lastOpenedOn) ? lastOpenedOn : null,
+      )
     : LOCAL_HOST_ID
   const pickLocalHost = (next: ExecutionHostId): void => {
     rememberedEnvironment.route = next === LOCAL_HOST_ID ? null : next

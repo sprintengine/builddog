@@ -83,7 +83,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
   let land!: (landed: boolean) => void
   let clock = SENT_AT
   const reopened: Array<{ draftId: string | null; remoteProject: unknown }> = []
-  const remembered: string[] = []
+  const remembered: Array<[folder: string, hostId: string | null]> = []
   const laidOut: Array<{ chat: { route: string; chatId: string }; agentId: string; layout: unknown }> = []
   const run = startEnvironmentNewChat(sent, {
     draftKey: WINDOW,
@@ -117,7 +117,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
       return { landed: new Promise<boolean>((resolve) => (land = resolve)) }
     },
     toast: (toast) => void toasts.push(toast),
-    rememberProject: (folder) => void remembered.push(folder),
+    rememberProject: (folder, hostId) => void remembered.push([folder, hostId]),
     rememberLayout: (chat, agent, layout) => void laidOut.push({ chat, agentId: agent.agentId, layout }),
     now: () => clock,
     commandId: () => COMMAND,
@@ -356,7 +356,9 @@ test('a folder that a WSL or fresh-container chat started in is kept as a projec
   const windowsFolder = 'C:\\code\\app'
   const linuxFolder = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
   for (const folder of [windowsFolder, linuxFolder])
-    assert.deepEqual(await rememberedFrom({ route: 'wsl:Ubuntu', folder, remoteWorkspaceRoot: folder }), [folder])
+    assert.deepEqual(await rememberedFrom({ route: 'wsl:Ubuntu', folder, remoteWorkspaceRoot: folder }), [
+      [folder, 'wsl:Ubuntu'],
+    ])
   assert.deepEqual(
     await rememberedFrom({ route: 'wsl:Ubuntu', noProject: true, remoteWorkspaceRoot: null }),
     [],

@@ -3693,7 +3693,7 @@ export default function WorkspaceManager() {
     const dir = await window.api.openDir(defaultPath ? { defaultPath } : undefined)
     if (!dir) return
     // A folder opened here is a project from now on, as a clone is.
-    useWorkspaceStore.getState().rememberProjectFolder(workspaceProjectRootOf({ folderPath: dir }) ?? dir)
+    useWorkspaceStore.getState().rememberProjectFolder(workspaceProjectRootOf({ folderPath: dir }) ?? dir, hostId)
     setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: dir, folderLabel: newChatFolderLabel(dir) } : prev))
     rescopeOpenDraft(dir)
   }
@@ -3894,7 +3894,11 @@ export default function WorkspaceManager() {
         prepareWorktree: (workspaceId) => void prepareNewChatWorktree(workspaceId),
         titleFromPrompt: (workspaceId, prompt) =>
           void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
-        recordProjectUse,
+        recordProjectUse: (folder) => {
+          recordProjectUse(folder)
+          // Last opened on the machine that New chat stood on.
+          if (newChatHostRef.current) useWorkspaceStore.getState().rememberProjectFolder(folder, newChatHostRef.current)
+        },
         closePanel: closeNewChatPanel,
         refuseElsewhere: (folder) =>
           showToast({
@@ -4107,9 +4111,9 @@ export default function WorkspaceManager() {
         openChat: (spec, { replacesStarting }) =>
           openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting }),
         toast: showToast,
-        rememberProject: (folder) => {
+        rememberProject: (folder, hostId) => {
           const project = workspaceProjectRootOf({ folderPath: folder }) ?? folder
-          useWorkspaceStore.getState().rememberProjectFolder(project)
+          useWorkspaceStore.getState().rememberProjectFolder(project, hostId)
           recordProjectUse(project)
         },
         rememberLayout: rememberLaunchedLayout,

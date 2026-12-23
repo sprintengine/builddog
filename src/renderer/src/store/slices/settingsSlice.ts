@@ -3,7 +3,12 @@ import { projectFolderKey } from '../../../../shared/host-paths'
 import { isFolderOpenTargetId } from '../../../../shared/folder-open-targets'
 import { DEFAULT_AUTO_SETTLE_AFTER_DAYS, normalizeAutoSettleAfterDays } from '../../utils/workspaceSettle'
 import { normalizeSettledChatsSettings } from '../../../../shared/workspace-settlement'
-import type { ExecutionHostId, ExecutionHostSettings } from '../../../../shared/execution-host'
+import {
+  isWslHostId,
+  normalizeExecutionHostId,
+  type ExecutionHostId,
+  type ExecutionHostSettings,
+} from '../../../../shared/execution-host'
 import {
   normalizeAgentLaunchHosts,
   normalizeCliPermissionModes,
@@ -368,6 +373,22 @@ export function normalizeRecentWorkspaceFolders(folders: unknown, additionalFold
   })
 
   return normalized.slice(0, MAX_RECENT_WORKSPACE_FOLDERS)
+}
+
+/**
+ * The distribution that each recent folder was last opened on. Only a WSL one
+ * is kept, since no entry already means this PC, and a folder that left the
+ * recent ones takes its entry with it.
+ */
+function normalizeProjectHosts(value: unknown, recentFolders: string[]): Record<string, ExecutionHostId> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const recent = new Set(recentFolders.map(projectFolderKey))
+  const hosts: Record<string, ExecutionHostId> = {}
+  for (const [key, id] of Object.entries(value)) {
+    const host = normalizeExecutionHostId(id)
+    if (isWslHostId(host) && recent.has(key)) hosts[key] = host
+  }
+  return hosts
 }
 
 /**
@@ -764,6 +785,10 @@ export const defaultAppSettings = (): AppSettings => ({
 
 export function normalizeAppSettings(settings: Partial<AppSettings> | undefined, workspaces: Workspace[]): AppSettings {
   const defaults = defaultAppSettings()
+  const recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
+    settings?.recentWorkspaceFolders,
+    workspaces.map((ws) => ws.folderPath),
+  )
   return {
     ...defaults,
     cliRuntimes: normalizeCliRuntimes(settings?.cliRuntimes, defaults),
@@ -793,10 +818,8 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     // person comes back to.
     projectColors: normalizeProjectColors(settings?.projectColors),
     projectIcons: normalizeProjectIcons(settings?.projectIcons),
-    recentWorkspaceFolders: normalizeRecentWorkspaceFolders(
-      settings?.recentWorkspaceFolders,
-      workspaces.map((ws) => ws.folderPath),
-    ),
+    recentWorkspaceFolders,
+    projectHosts: normalizeProjectHosts(settings?.projectHosts, recentWorkspaceFolders),
     appearance: normalizeAppearanceSettings(settings?.appearance),
     modules: normalizeModuleOverrides(settings?.modules),
     moduleSettings: normalizeModuleSettings(settings?.moduleSettings),
@@ -1147,9 +1170,10 @@ export interface SettingsSliceActions {
    * Put a folder at the head of the recent folders, which New chat's project
    * picker lists. A chat started in a folder does this as it is made; a project
    * cloned or created from the picker does it straight away, so that it stays
-   * listed even when no chat is started in it.
+   * listed even when no chat is started in it. `hostId`, where it is known, is
+   * the machine of this computer's that it was opened on (`projectHosts`).
    */
-  rememberProjectFolder: (folderPath: string) => void
+  rememberProjectFolder: (folderPath: string, hostId?: ExecutionHostId | null) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void
   /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Agents). */
   setKeepChatsWithOpenPullRequest: (enabled: boolean) => void
@@ -1937,12 +1961,17 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.terminalKeepRecentAlive = normalizeTerminalKeepRecentAlive(count)
       }),
 
-    rememberProjectFolder: (folderPath) =>
+    rememberProjectFolder: (folderPath, hostId) =>
       set((state) => {
         state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
           [folderPath],
           state.appSettings.recentWorkspaceFolders,
         )
+        if (hostId)
+          state.appSettings.projectHosts = normalizeProjectHosts(
+            { ...state.appSettings.projectHosts, [projectFolderKey(folderPath)]: hostId },
+            state.appSettings.recentWorkspaceFolders,
+          )
       }),
 
     setFollowUpBehavior: (behavior) =>

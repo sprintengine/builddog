@@ -111,7 +111,8 @@ export function resetRememberedMachineForTests(): void {
  * The machine a New chat runs on. A machine chosen in this door for the
  * folder in it now wins, whichever side of the Windows ↔ WSL line the folder
  * is on (owner ruling 2026-10-03). With none, the distribution a folder inside
- * WSL lives in, else the machine picked last, else this machine (owner
+ * WSL lives in, else the distribution that a folder on a Windows drive was last
+ * opened on (`remembered`), else the machine picked last, else this machine (owner
  * decision 2026-09-24): a pick carried over from another folder stands until
  * the folder names a distribution of its own.
  */
@@ -119,8 +120,9 @@ export function defaultNewChatHostId(
   folder: string | null | undefined,
   picked: ExecutionHostId | null,
   chosen: ExecutionHostId | null = null,
+  remembered: ExecutionHostId | null = null,
 ): ExecutionHostId {
-  return chosen ?? hostIdForFolder(folder) ?? picked ?? LOCAL_HOST_ID
+  return chosen ?? hostIdForFolder(folder) ?? remembered ?? picked ?? LOCAL_HOST_ID
 }
 
 /**
