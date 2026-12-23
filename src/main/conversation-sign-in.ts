@@ -34,7 +34,9 @@ export function signInCommandLine(executablePath: string, args: string[], platfo
 function customSignIn(cli: string): { name: string; args: string[]; env: Record<string, string> } | null {
   const agent = customAgentStore().get(cli)
   const terminal = customAgentSignIn(cli)?.terminal
-  return agent && terminal ? { name: agent.name, args: [...agent.args, ...terminal.args], env: terminal.env } : null
+  if (!agent || !terminal) return null
+  const registryEnv = agent.source.kind === 'registry' ? agent.source.env : {}
+  return { name: agent.name, args: [...agent.args, ...terminal.args], env: { ...registryEnv, ...terminal.env } }
 }
 
 /** The variables that such a sign-in runs with, set for its own command alone where the shell can. */

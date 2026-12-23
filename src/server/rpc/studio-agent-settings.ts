@@ -95,6 +95,13 @@ export function createStudioAgentSettingsHandlers(
       settings?.customAgents ? ok({ agents: settings.customAgents.list() }) : unserved('customAgents.list'),
     'customAgents.save': async ({ agent }) =>
       settings?.customAgents ? ok(await settings.customAgents.save(agent)) : unserved('customAgents.save'),
+    'customAgents.registry': async () =>
+      settings?.customAgents ? ok(await settings.customAgents.registry()) : unserved('customAgents.registry'),
+    // Installing what is installed at that version already changes nothing, so a retried command needs no record.
+    'customAgents.install': async ({ agentId, version }) =>
+      settings?.customAgents
+        ? ok(await settings.customAgents.install(agentId, version))
+        : unserved('customAgents.install'),
     // Removing one that is gone removes nothing, so a retried command needs no record of its first answer.
     'customAgents.remove': async ({ id }) =>
       settings?.customAgents ? ok(await settings.customAgents.remove(id)) : unserved('customAgents.remove'),
