@@ -119,6 +119,8 @@ const MAX_ROUNDS = 5
 
 /** The home machine could not be asked, or gave no answer that reads. */
 class HomeAway extends Error {}
+/** The home machine answers, but its BuildDog does not know what a home machine is. */
+class HomeOutdated extends Error {}
 /** The choice changed, or this desktop stopped taking part, while a sync ran. */
 class SyncStopped extends Error {}
 
@@ -281,15 +283,31 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     return store.read().choice
   }
 
-  const supported = (client: StudioClient, machineName: string): StudioClient => {
-    if (!client.supports(STUDIO_HOME_MACHINE_CAPABILITY)) throw new Error(copy.server.homeMachine.tooOld(machineName))
-    return client
+  /** Ask another desktop. One whose BuildDog is too old is told apart from one that did not answer. */
+  const askPeer = async <T>(
+    peer: HomeMachinePeer,
+    work: (client: StudioClient) => Promise<T>,
+    timeoutMs?: number,
+  ): Promise<T> => {
+    // The mesh passes on only the words of an error, so what the machine supports comes back as an answer.
+    const answer = await options
+      .peers()
+      .ask(
+        peer.id,
+        async (client) => (client.supports(STUDIO_HOME_MACHINE_CAPABILITY) ? { value: await work(client) } : null),
+        timeoutMs,
+      )
+      .catch((error: unknown) => {
+        throw new HomeAway(messageOf(error))
+      })
+    if (!answer) throw new HomeOutdated(`${peer.machineName} does not support ${STUDIO_HOME_MACHINE_CAPABILITY}`)
+    return answer.value
   }
 
   const tradeWith = async (peer: HomeMachinePeer): Promise<void> => {
     await store.load()
-    const answer = await options.peers().ask(peer.id, (client) =>
-      supported(client, peer.machineName).request('homeMachine.trade', {
+    const answer = await askPeer(peer, (client) =>
+      client.request('homeMachine.trade', {
         commandId: `home-trade:${randomUUID()}`,
         choice: store.read().choice,
       }),
@@ -308,12 +326,9 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
 
   const poke = (): void => {
     for (const peer of ownersPeers())
-      void options
-        .peers()
-        .ask(peer.id, (client) =>
-          supported(client, peer.machineName).request('homeMachine.poke', { commandId: `home-poke:${randomUUID()}` }),
-        )
-        .catch(() => undefined)
+      void askPeer(peer, (client) =>
+        client.request('homeMachine.poke', { commandId: `home-poke:${randomUUID()}` }),
+      ).catch(() => undefined)
   }
 
   /** Remember what this machine has, and answer whether it is something new. */
@@ -374,22 +389,16 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
   /** One sync with the home machine. True when something changed under it, and it should run again. */
   const syncOnce = async (choice: HomeMachineChoice, peer: HomeMachinePeer): Promise<boolean> => {
     const ask = <T>(work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T> =>
-      options
-        .peers()
-        .ask(peer.id, (client) => work(supported(client, peer.machineName)), timeoutMs)
-        .catch((error: unknown) => {
-          throw new HomeAway(messageOf(error))
-        })
-    const unreadable = (): HomeAway => new HomeAway(copy.server.homeMachine.unreadable(peer.machineName))
+      askPeer(peer, work, timeoutMs)
+    // Between two copies of one build this is a bug, so it is only logged. The next sync tries again.
+    const unreadable = (): HomeAway => new HomeAway(`${peer.machineName} sent settings that could not be read`)
     /** Bases are this home machine's alone, so nothing of a sync is kept once another one is chosen. */
     const going = (): void => {
       const { choice: held, takesPart } = store.read()
       if (stopped || !takesPart || held?.environmentId !== choice.environmentId) throw new SyncStopped()
     }
 
-    await tradeWith(peer).catch((error: unknown) => {
-      throw new HomeAway(messageOf(error))
-    })
+    await tradeWith(peer)
     going()
     const list = readHomeMachineList(await ask((client) => client.request('homeMachine.list', {})))
     if (!list) throw unreadable()
@@ -545,10 +554,10 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       if (error instanceof SyncStopped) return !stopped
       const message = messageOf(error)
       options.log?.(message)
-      waiting =
-        error instanceof HomeAway
-          ? [waitingFor('away', unsent(await items.snapshot()), { message })]
-          : [waitingFor('cannot_write', [], { message })]
+      const reason = error instanceof HomeAway ? 'away' : error instanceof HomeOutdated ? 'needs_update' : null
+      waiting = reason
+        ? [waitingFor(reason, unsent(await items.snapshot()))]
+        : [waitingFor('cannot_write', [], { message })]
     }
     return false
   }

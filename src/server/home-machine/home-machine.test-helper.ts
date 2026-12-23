@@ -39,6 +39,8 @@ export type Desktop = {
   tailnetName: string | null
   /** The desktop is off, or cut off: nobody reaches it, and it reaches nobody. */
   away: boolean
+  /** The desktop's BuildDog is from before the home machine. */
+  old: boolean
   /** What this desktop was granted by each other one, by its name; the owner's own unless a test says. */
   scopes: Map<string, string[]>
   /** The methods that this desktop asked others, in order. */
@@ -110,7 +112,7 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
           throw new Error(`unexpected ${method}`)
       }
     }
-    return { supports: () => true, request } as unknown as StudioClient
+    return { supports: () => !to.old, request } as unknown as StudioClient
   }
 
   for (const name of names) {
@@ -137,6 +139,7 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
       setup: 'builddog',
       tailnetName: name,
       away: false,
+      old: false,
       scopes: new Map(),
       asked: [],
       onAsk: null,
@@ -206,7 +209,8 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
         ask: async (connectionId, work) => {
           const other = all.get(connectionId.slice('to-'.length))!
           if (desktop.away || other.away) throw new Error(`${other.name} is away`)
-          return work(serve(desktop, other))
+          // As the mesh does, which passes on only the words of an error.
+          return work(serve(desktop, other)).catch((error: Error) => Promise.reject(new Error(error.message)))
         },
         onReached: (listener) => {
           reached.add(listener)

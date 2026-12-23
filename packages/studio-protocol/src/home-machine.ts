@@ -93,8 +93,10 @@ export type HomeMachineNamedItem = { id: string; name: string }
 
 /** Why something waits. */
 export type HomeMachineWaitingReason =
-  /** The home machine did not answer. */
+  /** The home machine did not answer. It never comes with a message. */
   | 'away'
+  /** The home machine answers, but its BuildDog is too old to be one. */
+  | 'needs_update'
   /** This desktop has no pairing of the owner's own to the home machine, so it cannot ask it. */
   | 'not_paired'
   /** A setup is past the size limits, here or on the home machine. */
@@ -104,13 +106,13 @@ export type HomeMachineWaitingReason =
 
 export type HomeMachineWaiting = {
   reason: HomeMachineWaitingReason
-  /** How many items wait. It can be 0 for `away` and `not_paired`, when nothing changed here. */
+  /** How many items wait. It can be 0 for `away`, `needs_update` and `not_paired`, when nothing changed here. */
   count: number
   /** The first of them, at most `HOME_MACHINE_MAX_NAMED`. */
   items: HomeMachineNamedItem[]
   /** For `too_large` and `cannot_write`: the trouble is on the home machine rather than on this desktop. */
   onHome?: true
-  /** What went wrong, in words, where there is more to say. */
+  /** For `cannot_write`: what went wrong, in words. */
   message?: string
 }
 

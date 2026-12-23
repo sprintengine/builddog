@@ -106,6 +106,8 @@ test('edits made while the home machine is away wait, say so, and go when it is 
   const state = await b.service.state()
   assert.equal(state.upToDate, false)
   assert.equal(state.waiting[0]?.reason, 'away')
+  // The screens say what to do. The words of the connection's error are for the log.
+  assert.equal('message' in state.waiting[0]!, false)
   assert.deepEqual(state.waiting[0]?.items, [{ id: 'setup/claude-code/CLAUDE.md', name: CLAUDE }])
   assert.equal(c.read(CLAUDE), 'start\n')
 
@@ -115,6 +117,23 @@ test('edits made while the home machine is away wait, say so, and go when it is 
   await until(() => a.read(CLAUDE) === 'from b\n')
   await until(() => c.read(CLAUDE) === 'from b\n')
   b.service.stop()
+})
+
+test('a home machine that answers with an older BuildDog needs an update, and is not away', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  await makeHome(a, b)
+  a.old = true
+  b.write(CLAUDE, 'from b\n')
+  await b.look()
+  const state = await b.service.state()
+  assert.equal(state.upToDate, false)
+  assert.deepEqual(state.waiting, [
+    { reason: 'needs_update', count: 1, items: [{ id: 'setup/claude-code/CLAUDE.md', name: CLAUDE }] },
+  ])
+  a.old = false
+  await synced(b)
+  assert.equal(a.read(CLAUDE), 'from b\n')
 })
 
 // ── The home machine changes ────────────────────────────────────────────────
