@@ -43,7 +43,8 @@ function usePaneKinds(workspaceId: string) {
   return useMemo(
     () =>
       composePaneKinds(
-        getRendererHost().getModalSurfaceLaunchers(),
+        // A module's own surface is this window's, and shows nothing of a chat on another machine.
+        machinePanels ? [] : getRendererHost().getModalSurfaceLaunchers(),
         (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
         machinePanels ?? extensionPanelRows(),
       ),
