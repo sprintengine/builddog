@@ -123,7 +123,7 @@ test('Delete container first lists what exists only in it, and deletes only when
   await act(async () => button('Delete container')!.click())
   await flush()
   const items = [...document.querySelectorAll('[data-unpushed-work="true"] li')].map((each) => each.textContent)
-  expect(document.body.textContent).toContain('All containers on this machine share them.')
+  expect(document.body.textContent).toContain('Other containers on this machine share them.')
   expect(items).toEqual([
     'agent/fix in ~/work/app: 2 commits not on any remote',
     '~/work/.builddog-worktrees/app/one: 3 files changed and not committed',
@@ -247,12 +247,23 @@ test("an SSH machine's containers are each deleted the same way before it is for
   ])
 })
 
+test('Delete says that only the sign-ins stay, for a container that shares nothing else', async () => {
+  unpushed = { ok: true, branches: [], dirty: [], detached: [], stashes: [], chats: 0, loginFiles: true }
+  await renderDetail()
+  await act(async () => button('Delete container')!.click())
+  await flush()
+  expect(document.body.textContent).toContain(
+    "The agents' history, sessions and settings in this container are deleted.",
+  )
+  expect(document.body.textContent).not.toContain('Other containers on this machine share them.')
+})
+
 test('each of its agents and GitHub has a sign-in', async () => {
   await renderDetail()
   await flush()
   await act(async () => button('Claude Code')!.click())
   await flush()
-  expect(host.textContent).toContain('Signed in to Claude Code. Every container on build-box has it.')
+  expect(host.textContent).toContain('Signed in to Claude Code.')
   await act(async () => button('GitHub')!.click())
   await flush()
   expect(calls).toEqual([

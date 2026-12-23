@@ -10,6 +10,7 @@ import {
   gitHubSignedInLines,
   installAgentLines,
   mirrorFetchLines,
+  prepareChatLoginsLines,
   prepareLoginsLines,
   runContainerArgs,
   runContainerScript,
@@ -87,6 +88,8 @@ test('a script that runs inside a container stays one argument, as it does in th
   const { driver, args } = standInDocker([{ when: 'exec', code: 0 }])
   expect(await driver.prepareLogins(NAME, null, T)).toEqual({ ok: true })
   expect(args()).toEqual([['exec', '-u', 'node', '-e', 'HOME=/home/node', NAME, 'sh', '-c', prepareLoginsLines()]])
+  expect(await driver.prepareLogins(NAME, null, { ...T, chat: { cli: 'codex' } })).toEqual({ ok: true })
+  expect(args()[1]!.at(-1)).toBe(prepareChatLoginsLines('codex'))
 })
 
 test("a published image is kept under the build's tag only when its recipe is this build's", async () => {

@@ -32,7 +32,9 @@ import {
   dockerStatusScript,
   EXEC_READY_MARKER,
   execSessionScript,
+  mirrorFetchArgs,
   mirrorFetchLines,
+  prepareChatLoginsLines,
   prepareLoginsScript,
   pullImageScript,
   parseDockerStatus,
@@ -41,6 +43,7 @@ import {
   removalOutcome,
   removeContainerScript,
   repoCacheScript,
+  runContainerArgs,
   runContainerScript,
   unpushedScript,
 } from './container-scripts'
@@ -506,6 +509,77 @@ test('the logins volume is readied once a container is made: every folder, first
   assert.equal(readFileSync(join(logins, 'claude', '.claude.json'), 'utf8'), '{"signedIn":true}\n')
 })
 
+test("a chat's container shares only the login files: a volume of its own, and no CLI's folder pointed into it", () => {
+  const { volumes, run } = runContainerArgs({
+    name: NAME,
+    image: IMAGE,
+    machineId: '0123456789abcdef',
+    loginFiles: true,
+  })
+  assert.ok(volumes.some((each) => each.at(-1) === 'builddog-logins-shared'))
+  assert.ok(run.includes('builddog-logins-shared:/studio-logins'))
+  assert.equal(
+    run.some((each) => each.startsWith('builddog-logins:')),
+    false,
+  )
+  const env = run.filter((_, index) => run[index - 1] === '-e')
+  assert.deepEqual(env, [
+    'BUILDDOG_CONTAINER=1',
+    'CLAUDE_CONFIG_DIR=/home/node/.claude',
+    'CLAUDE_SECURESTORAGE_CONFIG_DIR=/studio-logins/claude',
+    'GROK_AUTH_PATH=/studio-logins/grok/auth.json',
+  ])
+})
+
+test("a chat container's home is readied with its own first files and a link for each login, and readied again without a change", () => {
+  const root = mkdtempSync(join(scratch, 'chat-logins-'))
+  const logins = join(root, 'logins')
+  const bin = join(root, 'bin')
+  mkdirSync(bin, { recursive: true })
+  // A stand-in for Kimi's login that writes its models, as the real one does when a login is there.
+  writeFileSync(
+    join(bin, 'kimi'),
+    '#!/bin/sh\necho "$*" >> "$HOME/kimi-ran"\necho models > "$HOME/.kimi-code/config.toml"\n',
+  )
+  writeFileSync(join(bin, 'timeout'), '#!/bin/sh\nshift\nexec "$@"\n')
+  for (const each of ['kimi', 'timeout']) chmodSync(join(bin, each), 0o755)
+  const ready = (home: string, cli?: string) => {
+    mkdirSync(home, { recursive: true })
+    execFileSync('/bin/sh', ['-c', prepareChatLoginsLines(cli).replaceAll('/studio-logins', logins)], {
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home },
+    })
+  }
+  const one = join(root, 'one')
+  const two = join(root, 'two')
+  ready(one, 'kimi-code')
+  assert.equal(existsSync(join(one, 'kimi-ran')), false, 'no login is there yet, so Kimi is not asked')
+  assert.match(readFileSync(join(one, '.claude', '.claude.json'), 'utf8'), /hasCompletedOnboarding/u)
+  assert.match(readFileSync(join(one, '.config', 'git', 'config'), 'utf8'), /gh auth git-credential/u)
+  // What one container signs in with is there in the other, and what it keeps beside it is not.
+  for (const file of [
+    '.codex/auth.json',
+    '.config/gh/hosts.yml',
+    '.config/cursor/auth.json',
+    '.kimi-code/credentials/k',
+  ])
+    writeFileSync(join(one, file), file)
+  writeFileSync(join(one, '.codex', 'config.toml'), 'private')
+  writeFileSync(join(one, '.claude', '.claude.json'), '{"mine":true}')
+  ready(two, 'kimi-code')
+  for (const file of [
+    '.codex/auth.json',
+    '.config/gh/hosts.yml',
+    '.config/cursor/auth.json',
+    '.kimi-code/credentials/k',
+  ])
+    assert.equal(readFileSync(join(two, file), 'utf8'), file)
+  assert.equal(existsSync(join(two, '.codex', 'config.toml')), false)
+  assert.equal(readFileSync(join(two, 'kimi-ran'), 'utf8'), 'login\n')
+  assert.ok(existsSync(join(two, '.kimi-code', 'config.toml')))
+  ready(one)
+  assert.equal(readFileSync(join(one, '.claude', '.claude.json'), 'utf8'), '{"mine":true}')
+})
+
 const CACHE = { image: IMAGE, mirror: 'app-0123456789abcdef.git' }
 
 test("a clone through the host's cache: a helper fetches into the mirror, and the container copies from it, read-only", () => {
@@ -525,6 +599,10 @@ test("a clone through the host's cache: a helper fetches into the mirror, and th
     '-v builddog-repos:/studio-repos',
   ])
   assert.ok(helper.includes(` ${IMAGE} sh -c `))
+  // A container that shares only the login files: the helper reads GitHub's from their volume.
+  const shared = mirrorFetchArgs({ ...CACHE, loginFiles: true }).helper
+  assert.ok(shared.includes('builddog-logins-shared:/studio-logins:ro'))
+  assert.ok(shared.includes('GH_CONFIG_DIR=/studio-logins/gh'))
   // The address is one quoted word wherever it goes.
   assert.equal(script.split(`'https://example.com/it'\\''s $(here).git'`).length - 1, 2)
   // Nothing a container could have written to the shared sign-ins steers the helper's git.
@@ -713,7 +791,9 @@ test("the cache's size is read read-only, it is cleared writable, and a host wit
 test('whether GitHub is signed in is read from the logins volume, mounted read-only in a helper', () => {
   const script = gitHubSignedInScript({ loginsVolume: 'builddog-logins-test' })
   assert.match(script, /-v builddog-logins-test:\/studio-logins:ro /u)
-  assert.match(script, /\/studio-logins\/config\/gh\/hosts\.yml/u)
+  assert.match(script, /\/studio-logins\/gh\/hosts\.yml/u)
   assert.match(script, /--rm /u)
+  // The containers that are made now share the logins alone, in a volume beside the older one.
+  assert.match(gitHubSignedInScript(), /-v builddog-logins-shared:\/studio-logins:ro /u)
   assert.throws(() => gitHubSignedInScript({ loginsVolume: 'other' }))
 })

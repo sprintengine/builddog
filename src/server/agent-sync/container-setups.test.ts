@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { LOGINS_ENV } from '../../main/environments/container/container-logins'
+import { CHAT_HOME_SEEDS, CHAT_LOGINS_ENV, LOGINS_ENV } from '../../main/environments/container/container-logins'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
 import { createContainerSetupReceiver, readDesktopAgentSetups, wireAgentSetup } from './container-setups'
 
@@ -76,6 +85,35 @@ test('the desktop’s setup lands in the folders in the volume, beside the login
   assert.deepEqual(state.mcpServers, { docs: { command: 'docs-mcp' } })
   // Nothing went into a BuildDog folder in the container's home, which its agents do not read.
   assert.equal(existsSync(join(container.home, '.builddog')), false)
+})
+
+test("the desktop's setup lands in the folders of a chat container's own home, and Claude's first-run answers stay", async () => {
+  const { desktop, container, logins, claude } = place()
+  const home = container.home
+  const chat: AgentConfigContext = {
+    ...container,
+    env: { ...CHAT_LOGINS_ENV, CLAUDE_CONFIG_DIR: join(home, '.claude') },
+  }
+  write(join(claude, 'CLAUDE.md'), '# Desktop instructions\n')
+  write(join(claude, '.claude.json'), JSON.stringify({ mcpServers: { docs: { command: 'docs-mcp' } } }))
+  write(join(desktop.home, '.builddog', 'agents', 'codex', 'AGENTS.md'), 'Codex instructions\n')
+  write(join(home, '.claude', '.claude.json'), CHAT_HOME_SEEDS['.claude/.claude.json']!)
+  // Codex's login is a link into the shared volume.
+  write(join(logins, 'codex', 'auth.json'), '{"key":"kept"}')
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  symlinkSync(join(logins, 'codex', 'auth.json'), join(home, '.codex', 'auth.json'))
+
+  const answer = await send(desktop, chat)
+  assert.deepEqual(answer?.applied.sort(), ['setup:claude-code', 'setup:codex'])
+  assert.equal(readFileSync(join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Desktop instructions\n')
+  assert.equal(readFileSync(join(home, '.codex', 'AGENTS.md'), 'utf8'), 'Codex instructions\n')
+  const state = JSON.parse(readFileSync(join(home, '.claude', '.claude.json'), 'utf8')) as Record<string, unknown>
+  assert.equal(state.hasCompletedOnboarding, true)
+  assert.deepEqual(state.mcpServers, { docs: { command: 'docs-mcp' } })
+  assert.equal(readlinkSync(join(home, '.codex', 'auth.json')), join(logins, 'codex', 'auth.json'))
+  // Nothing of the setup is in the volume that other containers read.
+  assert.deepEqual(readdirSync(logins), ['codex'])
+  assert.deepEqual(readdirSync(join(logins, 'codex')), ['auth.json'])
 })
 
 test('a hook that runs a script from the desktop’s setup runs it from the folder in the container', async () => {

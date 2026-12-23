@@ -677,3 +677,24 @@ test('an image for a container made before is built in the Docker that has its v
   assert.match(refused.ok ? '' : refused.message, /Docker now uses desktop-linux/u)
   machines.shutdown()
 })
+
+test("a chat container made before the logins were shared alone keeps its layout, and a new one's record says that it has the other", async () => {
+  const older = localContainer('0123456789abcdef')
+  const newer = localContainer('fedcba9876543210')
+  newer.container!.loginFiles = true
+  const { machines } = setup('exit 1', [older, newer])
+  assert.equal(machines.get(older.id)!.container!.loginFiles, undefined)
+  assert.equal(machines.get(newer.id)!.container!.loginFiles, true, 'read back from the saved records')
+  const containers = new ContainerMachines({ machines, image: async () => STAND_IN_IMAGE, hostLabel: () => 'this Mac' })
+  const asked: Array<boolean | undefined> = []
+  const docker = machines.docker.bind(machines)
+  machines.docker = (...args) => {
+    const driver = docker(...args)
+    const clone = driver.clone.bind(driver)
+    driver.clone = (input, options) => (asked.push(input.cache?.loginFiles), clone(input, options))
+    return driver
+  }
+  for (const each of [older, newer]) await containers.clone(each.id, 'https://example.com/acme/app.git')
+  assert.deepEqual(asked, [undefined, true], 'the clone helper reads the logins where that container keeps them')
+  machines.shutdown()
+})

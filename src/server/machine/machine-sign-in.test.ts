@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import { agentSignInClis } from '../../../packages/client-runtime/src/public'
+import { codexSignInFolder, LOGINS_ENV } from '../../main/environments/container/container-logins'
 import {
   signInFailureReason,
   createSignIns,
   giteaSignInFlow,
+  keepOnlyLogin,
   readSignInOutput,
   resolveOnPath,
   SIGN_IN_FLOWS,
@@ -246,6 +248,17 @@ test("a runtime signs in to the folder of the chat's own setup", async () => {
   } finally {
     vi.unstubAllEnvs()
   }
+})
+
+test('Codex signs in to the folder that containers share, once everything there but the login is gone', async () => {
+  const shared = join(dir, 'shared-codex')
+  mkdirSync(join(shared, 'tmp'), { recursive: true })
+  for (const file of ['auth.json', 'auth.lock', 'config.toml', '.env', 'tmp/x']) writeFileSync(join(shared, file), file)
+  await keepOnlyLogin(shared)
+  assert.deepEqual(readdirSync(shared).sort(), ['auth.json', 'auth.lock'])
+  await keepOnlyLogin(join(dir, 'not-there'))
+  assert.equal(codexSignInFolder({ BUILDDOG_CONTAINER: '1' }), '/studio-logins/codex')
+  assert.equal(codexSignInFolder(LOGINS_ENV), null)
 })
 
 test('every agent that a client offers a sign-in for with no terminal has one here', () => {

@@ -194,7 +194,7 @@ test('a place where Docker runs offers Sign in to GitHub, and says so once it is
   await act(async () => buttons('Sign in to GitHub')[0]!.click())
   await flush()
   expect(calls).toContainEqual(['github', { kind: 'local' }])
-  expect(host.textContent).toContain('Its containers are signed in to GitHub.')
+  expect(host.textContent).toContain('New containers there are signed in to GitHub.')
   expect(buttons('Sign in to GitHub')).toEqual([])
 })
 
