@@ -138,7 +138,11 @@ async function requireNoUnpushedLfs(root: string, tip: string, tree: string, rem
  * Write a folder's work into `outFile` as a bundle. The folder is only read:
  * its staging, its files and its branch are as they were.
  */
-export async function packWork(input: { folder: string; id: string; outFile: string }): Promise<PackedWork> {
+export async function packWork(input: {
+  folder: string
+  id: string
+  outFile: string
+}): Promise<PackedWork & { root: string }> {
   if (!(await canPackWork(input.folder))) throw new ChatTransferError(words().needsGit)
   const taken = await new ConversationCheckpoints().workTree(input.folder)
   if (!taken.ok) throw new ChatTransferError(taken.message)
@@ -161,7 +165,7 @@ export async function packWork(input: { folder: string; id: string; outFile: str
     await tried(root, ['update-ref', '-d', ref])
   }
   if ((await stat(input.outFile)).size > MAX_TRANSFER_BUNDLE_BYTES) throw new ChatTransferError(words().tooMuchWork)
-  return { branch, tip, snapshot, tree }
+  return { branch, tip, snapshot, tree, root }
 }
 
 type Undo = Array<() => Promise<unknown>>
@@ -277,7 +281,12 @@ export async function unpackWork(input: {
     const here = { ...work, stagedTree }
     for (const left of input.left) {
       if (await takeUpAgain(left, here, undo))
-        return { path: left.path, branch: work.branch, reused: true, undo: () => undoAll(undo) }
+        return {
+          path: left.path,
+          branch: work.branch,
+          reused: true,
+          undo: () => undoAll(undo),
+        }
       await undoAll(undo)
     }
     const branch = await withWorktreeRegistryLock(root, async () => {

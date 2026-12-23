@@ -250,6 +250,7 @@ const BROADCAST_EVENT_TYPES: ReadonlySet<ConversationEventType> = new Set<Conver
   'context_compacted',
   'context_compacting',
   'context_handed_off',
+  'chat_transferred',
   'command_output',
   'turn_completed',
   'turn_failed',

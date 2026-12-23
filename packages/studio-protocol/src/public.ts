@@ -59,6 +59,7 @@ export * from './worktrees.js'
 // The desktop's own windows' workspace registry.
 export * from './workspace-sync.js'
 export * from './chat-lifecycle.js'
+export * from './chat-transfer.js'
 export * from './file-views.js'
 // Dog, the app's orchestrator: his chat, and his settings.
 export * from './dog.js'

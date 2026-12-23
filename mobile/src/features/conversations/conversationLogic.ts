@@ -440,6 +440,7 @@ export function compactionLabel(row: Extract<ConversationRow, { kind: "compactio
 /** "Handed off to a new session · 221k tokens left behind", as the desktop's divider says it. */
 export function handoffLabel(row: Extract<ConversationRow, { kind: "handoff" }>): string {
   if (row.sessionLost) return copy.phone.conversations.conversationLogic.savedSessionNotFound;
+  if (row.fromMachine) return copy.phone.conversations.conversationLogic.cameFrom(row.fromMachine);
   if (row.movedTo !== undefined) return copy.phone.conversations.conversationLogic.movedTo(row.movedTo);
   const left = row.preTokens !== undefined ? copy.phone.conversations.conversationLogic.tokensLeftBehind(formatTokenCount(row.preTokens)) : undefined;
   return [copy.phone.conversations.conversationLogic.handedOffToANew, left].filter(Boolean).join(" · ");

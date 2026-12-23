@@ -41,6 +41,13 @@
   The marks and the templates stay in the launch settings.
 - An older Studio finds none of these capabilities, so it skips this one.
 
+### Added (a chat goes on on another machine)
+
+- `chatTransfer.begin`, `.read`, `.finish` and `.cancel` let a chat go to
+  another machine, and `chatTransfer.check`, `.receive` and `.arrive` take one
+  there, under the new capability `chat-transfer`. All are the owner's. The
+  client reads what the first machine packed and hands it to the second one.
+
 ### Added (a capture larger than one frame)
 
 - `files.saveDroppedImage` takes `uploadId` in place of `dataBase64`, with a

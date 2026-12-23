@@ -56,6 +56,10 @@ export const CONVERSATION_EVENT_TYPES = [
   // the next message the person sends points the new session at it. Between
   // turns, never inside one (payload: `ConversationHandoffPayload`).
   'context_handed_off',
+  // The chat went to another of the person's machines, is on its way there, or
+  // stayed after all (payload: `ConversationTransferPayload`). The latest one
+  // says where the chat stands.
+  'chat_transferred',
   // What a command the CLI ran without the model printed (`/context`,
   // `/usage`; payload: `output`, `command` without its slash). `adapterNote:
   // true` marks a line the adapter wrote about the command instead, such as a
@@ -129,7 +133,8 @@ export type ConversationEvent = {
  * asked for its own chat to be compacted once its turn ended
  * (`agent-compact`, `/compact` too), or the person
  * wrote to an agent the chat spawned, and the chat is asked to pass it on
- * (`agent-message`, the `user_message` naming it in `subagentMessage`).
+ * (`agent-message`, the `user_message` naming it in `subagentMessage`), or the
+ * chat has just come from another machine and carries on (`chat-transfer`).
  */
 export type ConversationStudioMessageReason =
   | 'agent-notice'
@@ -139,6 +144,7 @@ export type ConversationStudioMessageReason =
   | 'subagent-task'
   | 'agent-message'
   | 'agent-compact'
+  | 'chat-transfer'
 
 /**
  * Whether a Studio message is its own `/compact`: before a cache expired, or
@@ -230,6 +236,7 @@ const STUDIO_MESSAGE_REASONS: readonly string[] = [
   'subagent-task',
   'agent-message',
   'agent-compact',
+  'chat-transfer',
 ] satisfies ConversationStudioMessageReason[]
 
 /**
@@ -296,6 +303,42 @@ export type ConversationHandoffPayload = {
   turnId?: string
   from?: { providerId: string; modelId: string }
   agentName?: string
+  /** The machine that the chat came here from, as the person calls it. The agent is then the same as before. */
+  fromMachine?: string
+}
+
+/**
+ * Payload carried on `chat_transferred`. While a chat is `moving` or has
+ * `moved` it takes no messages here; `stayed` gives it back. `to` is the other
+ * machine, and names the chat there once it has moved.
+ */
+export type ConversationTransferPayload = {
+  state: 'moving' | 'moved' | 'stayed'
+  transferId: string
+  to: { environmentId: string; name: string; workspaceId?: string; agentId?: string }
+}
+
+/** A chat that left this machine: on its way, or gone on elsewhere. */
+export type ConversationTransfer = ConversationTransferPayload & { state: 'moving' | 'moved' }
+
+/** Where a chat that left this machine is, as its latest `chat_transferred` says; null for one that is here. */
+export function readConversationTransfer(
+  payload: Record<string, unknown> | undefined,
+): ConversationTransfer | null {
+  const to = payload?.to as Record<string, unknown> | null | undefined
+  if (payload?.state !== 'moving' && payload?.state !== 'moved') return null
+  if (typeof payload.transferId !== 'string' || typeof to !== 'object' || to === null) return null
+  if (typeof to.environmentId !== 'string' || typeof to.name !== 'string') return null
+  return {
+    state: payload.state,
+    transferId: payload.transferId,
+    to: {
+      environmentId: to.environmentId,
+      name: to.name,
+      ...(typeof to.workspaceId === 'string' ? { workspaceId: to.workspaceId } : {}),
+      ...(typeof to.agentId === 'string' ? { agentId: to.agentId } : {}),
+    },
+  }
 }
 
 /** Whether an event moves its chat to another agent, whose session knows nothing of the one before it. */

@@ -223,6 +223,7 @@ function reconcileProjection(previous: ConversationProjection, next: Conversatio
       : next.backgroundTasks,
     workflows: sameValue(previous.workflows, next.workflows, -1) ? previous.workflows : next.workflows,
     goal: sameValue(previous.goal, next.goal) ? previous.goal : next.goal,
+    transfer: sameValue(previous.transfer, next.transfer) ? previous.transfer : next.transfer,
     promptCache: sameValue(previous.promptCache, next.promptCache) ? previous.promptCache : next.promptCache,
   }
 }

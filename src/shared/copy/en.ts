@@ -8018,6 +8018,7 @@ export const en = {
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
         movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
@@ -9896,6 +9897,7 @@ export const en = {
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
         movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
+        cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
@@ -14911,6 +14913,16 @@ export const en = {
       branchDiverged: (branch: string) =>
         `The branch ${branch} has other commits on that machine. Bring the two together, then try again.`,
       folderTaken: (path: string) => `Something is already at ${path}.`,
+      tooLarge: 'This chat is too large to move.',
+      noSuchChat: 'That chat is no longer here.',
+      noProject: 'That project is no longer on that machine.',
+      staysHere: 'This chat belongs to this machine and cannot move.',
+      wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
+      onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
+      messageWaits: 'A message is still waiting to go to the agent.',
+      startAgain: 'The move was cut short. Try again.',
+      cliMissing: (cli: string) => `${cli} is not installed on that machine.`,
+      notServed: 'This BuildDog cannot move chats between machines.',
     },
     // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.
     policyCommands: {

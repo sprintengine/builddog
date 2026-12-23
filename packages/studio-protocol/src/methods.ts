@@ -146,6 +146,7 @@ import {
   type StudioWorktreesTopicMap,
 } from './worktrees.js'
 import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from './chat-lifecycle.js'
+import { STUDIO_CHAT_TRANSFER_METHODS, type StudioChatTransferMethodMap } from './chat-transfer.js'
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
 import { STUDIO_DOG_METHODS, type StudioDogMethodMap } from './dog.js'
 import {
@@ -395,6 +396,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioWorktreesMethodMap &
   StudioWorkspaceSyncMethodMap &
   StudioChatLifecycleMethodMap &
+  StudioChatTransferMethodMap &
   StudioExtensionsMethodMap &
   StudioSurfacesMethodMap &
   StudioAgentSurfacesMethodMap &
@@ -1023,6 +1025,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_WORKTREES_METHODS,
   ...STUDIO_WORKSPACE_SYNC_METHODS,
   ...STUDIO_CHAT_LIFECYCLE_METHODS,
+  ...STUDIO_CHAT_TRANSFER_METHODS,
   ...STUDIO_EXTENSIONS_METHODS,
   ...STUDIO_SURFACES_METHODS,
   ...STUDIO_AGENT_SURFACES_METHODS,

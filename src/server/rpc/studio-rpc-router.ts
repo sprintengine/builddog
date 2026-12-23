@@ -96,6 +96,8 @@ import type { StudioPhoneReads } from '../phone/phone-reads'
 import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
+import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
+import { createStudioChatTransferHandlers } from './studio-chat-transfer'
 import { createStudioFileViewsHandlers } from './studio-file-views'
 import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioDogHandlers } from './studio-dog'
@@ -328,6 +330,8 @@ export type StudioRpcRouterOptions = {
   phoneReads?: StudioPhoneReads
   /** The chats' records beyond their rest; without them, `chat-lifecycle`'s methods are answered `unavailable`. */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** Chats that go on on another machine; without it, `chatTransfer.*` is answered `unavailable`. */
+  chatTransfers?: ChatTransferDomain
   /** The surfaces that chats' agents drew; without them, `agentSurfaces.act` is answered `unavailable`. */
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for; without them, `agentSecrets.*` is answered `unavailable`. */
@@ -2808,6 +2812,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(options.chatLifecycle ? { lifecycle: options.chatLifecycle } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
+
+    // ── A chat that goes on on another machine ─────────────────────────────
+
+    ...createStudioChatTransferHandlers(options.chatTransfers ? { transfers: options.chatTransfers } : {}),
 
     // ── Files a chat's agent showed ────────────────────────────────────────
     // Through the chat that showed them; each save once per command id.

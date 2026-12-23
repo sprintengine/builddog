@@ -722,6 +722,18 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         ['dog.chat'],
       ],
       [
+        "a chat that goes on on another machine: it carries a project's code and starts an agent with it, so only the owner's own devices do",
+        [
+          'chatTransfer.begin',
+          'chatTransfer.read',
+          'chatTransfer.finish',
+          'chatTransfer.cancel',
+          'chatTransfer.check',
+          'chatTransfer.receive',
+          'chatTransfer.arrive',
+        ],
+      ],
+      [
         "the long-lived agents and their computer, which are signed in to the person's own accounts: an owner's",
         [
           'residents.changed',

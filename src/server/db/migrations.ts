@@ -296,6 +296,25 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         CREATE INDEX agent_surfaces_updated ON agent_surfaces (updated_at);
       `),
   },
+  {
+    id: 13,
+    name: 'chat-transfers',
+    // The chats that left this machine for another one, and those that came
+    // (chat-transfer/chat-transfer-domain.ts). A transfer has one id on both machines.
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE chat_transfers (
+          id TEXT NOT NULL,
+          direction TEXT NOT NULL,
+          workspace_id TEXT NOT NULL,
+          agent_id TEXT NOT NULL,
+          state TEXT NOT NULL,
+          body TEXT NOT NULL,
+          PRIMARY KEY (id, direction)
+        );
+        CREATE INDEX chat_transfers_chat ON chat_transfers (workspace_id, agent_id);
+      `),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */
