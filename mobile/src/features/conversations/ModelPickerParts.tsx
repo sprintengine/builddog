@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CheckIcon, ChevronIcon, CliLogo, iconSize } from "../../components/glyphs";
 import { useInPopout } from "../../components/Popout";
 import { SearchField } from "../../components/SearchField";
+import { Toggle } from "../../components/Toggle";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
@@ -46,6 +47,9 @@ export type PickerEffort = {
   defaultLevel: string | null;
   onChange: (next: string | null) => void;
 };
+
+/** The model's faster speed; the host passes it only for a model that has one. */
+export type PickerFast = { on: boolean; onChange: (on: boolean) => void };
 
 /** What is listed: the provider switched to, or every provider's models that match the words typed. */
 export function usePickerView(providers: readonly PickerProvider[], selection: PickerSelection) {
@@ -213,6 +217,21 @@ export function PickerRows({
 /** Whether each row wears its CLI's mark. In a pop-out the page is one CLI's, and its top has the mark. */
 function useMarkedRows(): boolean {
   return !useInPopout();
+}
+
+/** The model's faster speed, and what it costs. */
+export function FastRow({ on, onChange }: PickerFast) {
+  const styles = useThemedStyles(createStyles);
+  const inPopout = useInPopout();
+  return (
+    <View style={[styles.kv, inPopout ? styles.kvInPopout : null]}>
+      <View style={styles.rowText}>
+        <Text style={styles.kvKey}>{copy.ui.cliModelPicker.fast}</Text>
+        <Text style={styles.fastCosts}>{copy.ui.cliModelPicker.fastCosts}</Text>
+      </View>
+      <Toggle label={copy.ui.cliModelPicker.fast} onValueChange={onChange} value={on} />
+    </View>
+  );
 }
 
 /** The Access row: the preset, a tap away. */
@@ -623,6 +642,10 @@ const createStyles = (theme: Theme) => {
       fontSize: 16,
       color: colors.textPrimary,
       flex: 1,
+    },
+    fastCosts: {
+      ...typography.meta,
+      color: colors.textMuted,
     },
     kvValue: {
       ...typography.body,

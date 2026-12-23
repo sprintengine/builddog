@@ -106,6 +106,8 @@ export const PHONE_DRAWN_COMPONENTS = [
   "Dialog",
   "Drawer",
   "DateTimeInput",
+  "SecretField",
+  "Timeline",
 ] as const;
 
 export type PhoneDrawnComponent = (typeof PHONE_DRAWN_COMPONENTS)[number];
@@ -165,7 +167,7 @@ export function boxLength(value: unknown): number | `${number}%` | undefined {
   return undefined;
 }
 
-/** A Table's, CodeView's or Tree's own scroll height, in points; undefined for none. */
+/** A Table's, CodeView's, Tree's or Timeline's own scroll height, in points; undefined for none. */
 export const MAX_HEIGHT_POINTS: Record<string, number | undefined> = { sm: 256, md: 384, lg: 512, none: undefined };
 
 // A Slider is drawn on stepped stops, at most this many, as the window's is.

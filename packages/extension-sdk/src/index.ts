@@ -269,6 +269,12 @@ export type McpConnectionMetadata = {
   agentId?: string
   agentName?: string
   cliId?: string
+  /**
+   * How long the agent's CLI holds a tool call open before it gives up, in
+   * milliseconds, when BuildDog set that limit. A tool that waits answers
+   * inside it. Absent where the limit is not known, and on an older host.
+   */
+  toolTimeoutMs?: number
   deviceId?: string
   deviceName?: string
   peerNode?: string
@@ -1583,10 +1589,24 @@ export {
   getUsageLimitsService,
   getUsageService,
   usageLimitFor,
+  type ActivityCall,
+  type ActivityCallFile,
+  type ActivityCallKind,
+  type ActivityChatRef,
   type ActivityChatSummary,
+  type ActivityFollowStepsOptions,
+  type ActivityLane,
   type ActivityListChatsInput,
+  type ActivityMessage,
   type ActivityPrompt,
   type ActivityPromptsInput,
+  type ActivityStep,
+  type ActivityStepDetail,
+  type ActivityStepItems,
+  type ActivityStepsFrame,
+  type ActivityStepsOptions,
+  type ActivityStepsPage,
+  type ActivityTurn,
   type ModuleActivityErrorCode,
   type ModuleActivityResult,
   type ModuleActivityService,

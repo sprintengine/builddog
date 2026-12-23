@@ -3,10 +3,8 @@ import { environmentWorkspaceExtensions } from '../../../studio/environmentDisco
 
 import type { AgentCli, McpServerConfig, WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { AgentMcpServer, AgentMcpServerStatus } from '../../../../../shared/skills'
-import type {
-  ConversationMcpServerAction,
-  ConversationMcpServerActionResult,
-} from '../../../../../shared/conversation-runtime'
+import { McpSignInFinish, type ChatMcpActionResult } from '../../panels/agentChat/mcpSignIn'
+import type { ConversationMcpServerAction } from '../../../../../shared/conversation-runtime'
 import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
@@ -249,7 +247,7 @@ export type SkillsAndMcpsPickerProps = {
    */
   mcpActions?: {
     available: readonly ConversationMcpServerAction[]
-    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ConversationMcpServerActionResult>
+    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ChatMcpActionResult>
   }
   /**
    * Held by the host instead of the trigger (owner ruling 2026-10-04): the New
@@ -318,6 +316,8 @@ export function SkillsAndMcpsPicker({
     serversRead,
   )
   const [serverNotes, setServerNotes] = useState<Record<string, string>>({})
+  // The sign-ins that wait for the address the browser ended on, by row.
+  const [finishing, setFinishing] = useState<Record<string, NonNullable<ChatMcpActionResult['finish']>>>({})
   const runServerAction = async (row: McpRow, action: ConversationMcpServerAction) => {
     if (!mcpActions || busyKey) return
     setBusyKey(row.key)
@@ -330,10 +330,13 @@ export function SkillsAndMcpsPicker({
       }
       if (result.authUrl) {
         void window.api.openExternal(result.authUrl)
-        setServerNotes((current) => ({
-          ...current,
-          [row.key]: copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
-        }))
+        const { finish } = result
+        if (finish) setFinishing((current) => ({ ...current, [row.key]: finish }))
+        else
+          setServerNotes((current) => ({
+            ...current,
+            [row.key]: result.note ?? copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
+          }))
       }
       setServersRead((count) => count + 1)
     } catch (error) {
@@ -693,6 +696,11 @@ export function SkillsAndMcpsPicker({
                 {groupRows.map((row) => (
                   <PickerRowView
                     key={row.key}
+                    finish={row.kind === 'mcp' && row.status !== 'connected' ? finishing[row.key] : undefined}
+                    onFinished={() => {
+                      setFinishing(({ [row.key]: _gone, ...rest }) => rest)
+                      setServersRead((count) => count + 1)
+                    }}
                     id={rowDomId(row)}
                     row={row}
                     checked={isChecked(row)}
@@ -765,6 +773,8 @@ function PickerRowView({
   action,
   onAction,
   note,
+  finish,
+  onFinished,
   highlighted,
   busy,
   error,
@@ -778,6 +788,9 @@ function PickerRowView({
   action: ConversationMcpServerAction | null
   onAction: (action: ConversationMcpServerAction) => void
   note: string | null
+  /** Finishes a sign-in that this computer's browser cannot. */
+  finish: ChatMcpActionResult['finish']
+  onFinished: () => void
   highlighted: boolean
   busy: boolean
   error: string | null
@@ -847,6 +860,7 @@ function PickerRowView({
         ) : null}
         {failure ? <span className="block truncate text-meta text-[color:var(--tone-error)]">{failure}</span> : null}
         {note ? <span className="block text-meta text-[color:var(--text-muted)]">{note}</span> : null}
+        {finish ? <McpSignInFinish finish={finish} onFinished={onFinished} /> : null}
         {error ? (
           <span className="block text-meta text-[color:var(--tone-error)]" role="alert">
             {row.kind === 'skill'

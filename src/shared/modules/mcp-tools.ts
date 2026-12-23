@@ -49,6 +49,12 @@ export type McpConnectionMetadata = {
   agentId?: string
   agentName?: string
   cliId?: string
+  /**
+   * How long the agent's CLI holds a tool call open before it gives up, when
+   * BuildDog set that limit in the entry that it handed the CLI. A tool that
+   * waits answers inside it.
+   */
+  toolTimeoutMs?: number
   /** Paired tailnet device id; set by the transport, never by the client. */
   deviceId?: string
   /** Human name that device was paired under. */

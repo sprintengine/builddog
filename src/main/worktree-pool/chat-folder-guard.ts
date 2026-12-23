@@ -1,13 +1,18 @@
 import type { GitWorktreeRestoreInput, GitWorktreeRestoreResult } from '../../shared/ipc/git'
+import { isWslHostId, workspaceHostIdOf } from '../../shared/execution-host'
 import { comparablePath } from '../../shared/host-paths'
 import { repoRootFromWorktreePath } from '../../shared/worktree-paths'
 import type { WorktreePoolService } from './worktree-pool-service'
+import { pathExists } from '../git-utils'
 import { copy } from '../../shared/copy'
 
 /** A chat as the guard reads it off the workspace registry. */
 export type GuardedChat = {
+  hostId?: string | null
   folderPath?: string | null
   worktree?: { branch?: string; repoRoot?: string } | null
+  /** Its agents: a sub-agent with a worktree of its own names the worktree and its branch. */
+  agents?: Readonly<Record<string, { execution?: { cwd: string | null; branch?: string } } | undefined>>
 }
 
 export type ChatFolderGuardDeps = {
@@ -16,6 +21,7 @@ export type ChatFolderGuardDeps = {
   chat: (workspaceId: string) => GuardedChat | null | undefined
   /** git.ts `restoreGitWorktree`: the pool's `reclaim` first, a plain worktree at the path failing that. */
   restore: (input: GitWorktreeRestoreInput) => Promise<GitWorktreeRestoreResult>
+  exists?: (path: string) => Promise<boolean>
 }
 
 export type ChatFolderGuard = (input: {
@@ -41,17 +47,27 @@ export type ChatFolderGuard = (input: {
 export function createChatFolderGuard(deps: ChatFolderGuardDeps): ChatFolderGuard {
   return async ({ workspaceId, workspaceRoot }) => {
     const pool = deps.pool()
-    if (!pool) return { ok: true }
     const chat = deps.chat(workspaceId)
-    const branch = chat?.worktree?.branch
-    const folder = chat?.folderPath
+    const own = Object.values(chat?.agents ?? {}).find(
+      (agent) =>
+        agent?.execution?.cwd &&
+        agent.execution.branch &&
+        comparablePath(agent.execution.cwd) === comparablePath(workspaceRoot),
+    )?.execution
+    if (!pool && !own) return { ok: true }
+    const branch = own?.branch ?? chat?.worktree?.branch
+    const folder = own?.cwd ?? chat?.folderPath
     // A chat opened on a plain folder, or running somewhere other than its
     // own folder (a run's worktree), is not the pool's to bring back.
     if (!chat || !folder || !branch) return { ok: true }
     if (comparablePath(folder) !== comparablePath(workspaceRoot)) return { ok: true }
-    await pool.load()
-    if (!pool.awaitsChat(folder, branch)) return { ok: true }
-    const repoRoot = chat.worktree?.repoRoot?.trim() || repoRootFromWorktreePath(folder)
+    await pool?.load()
+    // A sub-agent's worktree that the cleanup removed has no window to bring it back.
+    // A WSL machine's paths are not this one's to look for.
+    const missing =
+      own !== undefined && !isWslHostId(workspaceHostIdOf(chat)) && !(await (deps.exists ?? pathExists)(folder))
+    if (!missing && !pool?.awaitsChat(folder, branch)) return { ok: true }
+    const repoRoot = (own ? null : chat.worktree?.repoRoot?.trim()) || repoRootFromWorktreePath(folder)
     if (!repoRoot) {
       return { ok: false, message: copy.main.worktreePool.chatFolderGuard.noProjectIsRecordedFor(folder) }
     }

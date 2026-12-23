@@ -99,6 +99,12 @@ export type PanelControls = {
   setDateTime(input: PanelTarget, at: number | null): Promise<void>
   /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
   pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
+  /**
+   * Save a value in a SecretField. The panel hears `onSaved`, as in BuildDog,
+   * and the value goes nowhere: a test's own fake secrets service holds what
+   * the handler then uses.
+   */
+  saveSecret(target: PanelTarget): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
   type(target: PanelTarget, text: string, options?: { replace?: boolean; submit?: boolean }): Promise<void>
   submit(target: PanelTarget): Promise<void>
@@ -113,7 +119,8 @@ export type PanelControls = {
   loadMore(table: PanelTarget): Promise<void>
   expand(tree: PanelTarget, key: string): Promise<void>
   collapse(tree: PanelTarget, key: string): Promise<void>
-  selectItem(tree: PanelTarget, key: string): Promise<void>
+  /** An item of a Tree or a Timeline. */
+  selectItem(target: PanelTarget, key: string): Promise<void>
   activateItem(tree: PanelTarget, key: string): Promise<void>
   /** What BuildDog shows in a value control now, by the edit protocol. */
   valueOf(target: PanelTarget): unknown
@@ -145,6 +152,7 @@ const ROLES: Record<string, string> = {
   Link: 'link',
   Input: 'textbox',
   Textarea: 'textbox',
+  SecretField: 'textbox',
   Switch: 'switch',
   Checkbox: 'checkbox',
   Select: 'combobox',
@@ -178,6 +186,7 @@ const ROLES: Record<string, string> = {
   Stat: 'group',
   Sparkline: 'img',
   Steps: 'list',
+  Timeline: 'tree',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -671,6 +680,12 @@ export function createPanelWindow(host: PanelWindowHost): PanelWindow {
         state.sent += 1
         dispatch(callback, [next], state.sent)
       }),
+    saveSecret: (target) =>
+      host.act(() => {
+        const at = resolve(target)
+        need(at, ['SecretField'], 'saveSecret')
+        dispatch(callbackOf(at.node, 'onSaved'), [])
+      }),
     type: (target, text, typing = {}) =>
       host.act(() => {
         const at = resolve(target)
@@ -768,8 +783,10 @@ export function createPanelWindow(host: PanelWindowHost): PanelWindow {
     selectItem: (target, key) =>
       host.act(() => {
         const at = resolve(target)
-        need(at, ['Tree'], 'selectItem')
-        treeItem(at, key)
+        need(at, ['Tree', 'Timeline'], 'selectItem')
+        if (at.node.type === 'Tree') treeItem(at, key)
+        else if (!((at.node.props.items ?? []) as Array<{ key: string }>).some((item) => item.key === key))
+          throw new Error(`This Timeline has no item "${key}".`)
         change(at, key, [{ key }])
       }),
     activateItem: (target, key) =>

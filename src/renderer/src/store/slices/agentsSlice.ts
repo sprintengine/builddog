@@ -55,6 +55,7 @@ export function normalizeAgentExecution(input: Partial<AgentExecution> | null | 
     mode,
     worktreeId,
     cwd,
+    ...(typeof input?.branch === 'string' && input.branch.trim() ? { branch: input.branch } : {}),
   }
 }
 

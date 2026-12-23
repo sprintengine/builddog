@@ -13,14 +13,22 @@ import { StreamingMarkdown } from './StreamingMarkdown'
 import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
 import { ConversationImage } from './ConversationImage'
+import { ConversationMedia } from './ConversationMedia'
+import { WebLink } from './WebLink'
 import { renderMarkdown } from '../../../utils/markdown'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { useConversationTransport } from './conversationTransport'
-import { useShellReach } from './shellReach'
-import { clientSupports, hostPlatform } from '../../../clientCapabilities'
+import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
+import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
+import { parseModelLink } from '../../../../../shared/chat-reference'
+import { parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
+import { requestChatLinkOpen } from '../../workspace/otherMachines/environmentChatOpenRequest'
+import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
+import { plainPathOf } from '../../../../../shared/machine-paths'
+import { plainFilePath } from '../../../../../shared/paths'
+import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import { copy } from '../../../../../shared/copy'
 
 export type ConversationLinkContext = {
@@ -51,37 +59,68 @@ export function useConversationLinkContext() {
   return useContext(LinkContext)
 }
 
-// What each resolved path turned out to be on this disk, asked once per path:
-// a transcript repeats the same few paths, and a row re-mounting under the
-// virtual list must not re-ask. Bounded, least recently used out, since a
-// window stays open for days of transcripts.
+/**
+ * The folders a relative path in the transcript is read from, as the chat's
+ * own machine spells them: an SSH machine's `ssh://<id>/…` is joined and
+ * normalized as the plain path it is there.
+ */
+function chatPathRoots(context: Pick<ConversationLinkContext, 'cwd' | 'workspaceRoot'> | null) {
+  return {
+    executionRoot: context && plainPathOf(context.cwd),
+    workspaceRoot: context && plainPathOf(context.workspaceRoot),
+  }
+}
+
+/**
+ * The file that a path in the transcript names, as the chat's machine is asked
+ * for it, or null where it names none. A machine other than the window's own
+ * takes only its own plain spelling.
+ */
+export function chatFilePath(
+  path: string,
+  context: Pick<ConversationLinkContext, 'cwd' | 'workspaceRoot'> | null,
+  reach: Pick<ShellReach, 'openDocument'>,
+): string | null {
+  const resolved = resolveTerminalFileReferencePath(path, chatPathRoots(context))
+  return resolved && !reach.openDocument ? plainFilePath(resolved) : resolved
+}
+
+// What each resolved path turned out to be on its chat's machine, asked once
+// per machine and path: a transcript repeats the same few paths, and a row
+// re-mounting under the virtual list must not re-ask. Bounded, least recently
+// used out, since a window stays open for days of transcripts.
 const MAX_PATH_KINDS = 2_000
 const pathKinds = new Map<string, 'file' | 'other'>()
-function knownPathKind(path: string): 'file' | 'other' | undefined {
-  const kind = pathKinds.get(path)
+const pathKindKey = (machine: string, path: string): string => `${machine}\n${path}`
+function knownPathKind(machine: string, path: string): 'file' | 'other' | undefined {
+  const key = pathKindKey(machine, path)
+  const kind = pathKinds.get(key)
   if (kind !== undefined) {
-    pathKinds.delete(path)
-    pathKinds.set(path, kind)
+    pathKinds.delete(key)
+    pathKinds.set(key, kind)
   }
   return kind
 }
-function rememberPathKind(path: string, kind: 'file' | 'other'): void {
-  pathKinds.delete(path)
-  pathKinds.set(path, kind)
+function rememberPathKind(machine: string, path: string, kind: 'file' | 'other'): void {
+  const key = pathKindKey(machine, path)
+  pathKinds.delete(key)
+  pathKinds.set(key, kind)
   if (pathKinds.size > MAX_PATH_KINDS) pathKinds.delete(pathKinds.keys().next().value!)
 }
 
 // A path in prose or inline code is a link only when it is a FILE that exists
-// here. Before the disk has answered, a path whose last segment has an
+// on the chat's machine. Before that disk has answered, a path whose last segment has an
 // extension reads as one (nearly always right, and it keeps the text from
 // changing under the reader); one without — `/Users/dev/project` — reads as text,
 // because it is far more often a folder. The answer then settles it either way.
 // A fallback candidate passes `guessFromName: false`: it is a link only once
 // the disk has said it is a file, never on the strength of its extension.
 function useExistingFile(resolved: string | null | undefined, path: string | null, guessFromName = true): boolean {
-  const files = useConversationTransport().services.files
+  const transport = useConversationTransport()
+  const files = transport.services.files
+  const machine = chatMachineKey(transport.environment)
   const guess = (): boolean => {
-    const known = resolved ? knownPathKind(resolved) : undefined
+    const known = resolved ? knownPathKind(machine, resolved) : undefined
     if (known) return known === 'file'
     if (!guessFromName) return false
     return /\.[A-Za-z0-9]+$/u.test((resolved ?? path ?? '').split(/[\\/]/).at(-1) ?? '')
@@ -89,7 +128,7 @@ function useExistingFile(resolved: string | null | undefined, path: string | nul
   const [isFile, setIsFile] = useState(guess)
   useEffect(() => {
     if (!resolved) return
-    const known = knownPathKind(resolved)
+    const known = knownPathKind(machine, resolved)
     if (known) {
       setIsFile(known === 'file')
       return
@@ -98,16 +137,25 @@ function useExistingFile(resolved: string | null | undefined, path: string | nul
     let cancelled = false
     void files
       .stat(resolved)
-      .then((stat) => (stat.isFile ? 'file' : 'other'))
-      .catch(() => 'other' as const)
-      .then((kind) => {
-        rememberPathKind(resolved, kind)
-        if (!cancelled) setIsFile(kind === 'file')
+      .then(
+        (stat) => {
+          rememberPathKind(machine, resolved, stat.isFile ? 'file' : 'other')
+          return stat.isFile
+        },
+        (error: unknown) => {
+          // Only the machine's own answer is kept: an ask lost with the
+          // connection says nothing about the file, and is made again.
+          if (error instanceof StudioError) rememberPathKind(machine, resolved, 'other')
+          return false
+        },
+      )
+      .then((found) => {
+        if (!cancelled) setIsFile(found)
       })
     return () => {
       cancelled = true
     }
-  }, [resolved, files])
+  }, [resolved, files, machine])
   return isFile
 }
 
@@ -127,7 +175,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
    * itself, at the text's own size and line height — never a boxed chip
    * mid-sentence, never shortened. `chip` is a file standing as an object in
    * its own right: one the person attached to a message, or a tool row's
-   * subject. Either is a link only when it names a file that exists here.
+   * subject. Either is a link only when it names a file on the chat's machine.
    */
   variant?: 'inline' | 'chip'
   /**
@@ -140,62 +188,56 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
 }) {
   const context = useContext(LinkContext)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  // A path from a conversation on another machine names a file over there;
-  // resolving it here could open a same-named local file.
+  // A path names a file on the chat's own machine: that machine is asked about
+  // it, and it opens by the spelling this window's file pane asks the machine
+  // by, never as a same-named file of this disk.
   const transport = useConversationTransport()
-  const localFiles = useShellReach().openDocument
+  const reach = useShellReach()
+  const { route } = transport.environment
+  const machine = chatMachineKey(transport.environment)
+  const opensAs = (path: string | null): string | null => path && chatFileToOpen(path, reach, route)
   const target = classifyLinkToken(token, {
     source,
     cwd: context?.cwd,
     platform: hostPlatform() || 'darwin',
   })
-  const roots = { executionRoot: context?.cwd, workspaceRoot: context?.workspaceRoot }
-  const literal = target?.type === 'file' ? resolveTerminalFileReferencePath(target.path, roots) : null
-  const literalIsFile = useExistingFile(
-    target?.type === 'file' && localFiles ? literal : null,
-    target?.type === 'file' ? target.path : null,
-  )
+  const roots = chatPathRoots(context)
+  const literal = target?.type === 'file' ? chatFilePath(target.path, context, reach) : null
+  const literalIsFile = useExistingFile(opensAs(literal) ? literal : null, target?.type === 'file' ? target.path : null)
   // A path from the repository's root, in a workspace opened at a subfolder of
   // it, is tried without the folders it repeats once the literal path is not
-  // a file here.
-  const base = context?.cwd || context?.workspaceRoot
+  // a file there.
+  const base = roots.executionRoot || roots.workspaceRoot
   const repeated =
     target?.type === 'file' && !literalIsFile && base ? withoutRepeatedWorkspacePrefix(target.path, base) : null
-  const fallback = repeated ? resolveTerminalFileReferencePath(repeated, roots) : null
-  const fallbackIsFile = useExistingFile(localFiles ? fallback : null, null, false) && fallback !== null
+  const fallback = repeated ? chatFilePath(repeated, context, reach) : null
+  const fallbackIsFile = useExistingFile(opensAs(fallback) ? fallback : null, null, false) && fallback !== null
   const existingFile = literalIsFile || fallbackIsFile
   const resolved = !literalIsFile && fallbackIsFile ? fallback : literal
-  if (!target || (target.type === 'file' && !localFiles)) return <>{givenLabel ?? token}</>
+  const opened = opensAs(resolved)
+  if (!target) return <>{givenLabel ?? token}</>
   if (target.type === 'url') {
     const href = /^[a-z]+:/i.test(target.href) ? target.href : `https://${target.href}`
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className={`underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
-      >
-        {givenLabel ?? token}
-      </a>
-    )
+    return <WebLink href={href}>{givenLabel ?? token}</WebLink>
   }
-  // A folder, or a path that is not on this disk, is text — in a sentence, and
-  // as a tool row's subject alike. Only a file gets a link, and only a file
-  // gets a file's glyph.
-  if (!existingFile) return <>{givenLabel ?? token}</>
+  // A folder, or a path that is not on the chat's machine, is text — in a
+  // sentence, and as a tool row's subject alike. Only a file gets a link, and
+  // only a file gets a file's glyph.
+  if (!existingFile || !opened) return <>{givenLabel ?? token}</>
   const label = target.path.split(/[\\/]/).slice(-2).join('/') + (target.line ? `:${target.line}` : '')
   const report = (message: string) => showToast({ tone: 'error', title: message })
   async function open(external: boolean) {
-    if (!context || !resolved || target?.type !== 'file') return
+    if (!context || !resolved || !opened || target?.type !== 'file') return
     try {
       const stat = await transport.services.files.stat(resolved)
       if (!stat.isFile) {
-        rememberPathKind(resolved, 'other')
+        rememberPathKind(machine, resolved, 'other')
         report(copy.panels.agentChat.conversationLinks.fileNotFound(target.path))
         return
       }
       const name = resolved.split(/[\\/]/).at(-1) ?? resolved
-      if (external) {
+      // An editor of this computer's opens only this computer's files.
+      if (external && reach.sameDisk) {
         const available = availableFolderOpenTargets(await window.api.listFolderOpenTargets()).filter(
           (id) => id !== 'finder',
         )
@@ -212,11 +254,11 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
       } else
         openFileSurface({
           workspaceId: context.workspaceId,
-          path: resolved,
+          path: opened,
           name,
           lineNumber: target.line,
           column: target.col,
-          rootPath: context.cwd,
+          rootPath: opensAs(context.cwd) || undefined,
         })
     } catch {
       report(copy.panels.agentChat.conversationLinks.fileNotFound(target.path))
@@ -257,19 +299,18 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
           </ChipButton>
         </Tooltip>
       )}
-      {menu && context && resolved ? (
+      {menu && context ? (
         <TerminalLinkMenu
           workspaceId={context.workspaceId}
-          target={{ kind: 'file', resolvedPath: resolved, isDirectory: false, workspaceRoot: context.workspaceRoot }}
+          target={{ kind: 'file', resolvedPath: opened, isDirectory: false, workspaceRoot: context.workspaceRoot }}
           x={menu.x}
           y={menu.y}
           line={target.line}
           column={target.col}
           onClose={() => setMenu(null)}
           onError={report}
-          // The link is a file on this disk (`localFiles` above), so the
-          // system's file manager can show it, as an attached file's card does.
-          revealInSystemLabel={clientSupports('reveal-in-folder') ? revealLabel(hostPlatform()) : undefined}
+          // The system's file manager shows only a file of this computer's.
+          revealInSystemLabel={reach.revealInFolder ? revealLabel(hostPlatform()) : undefined}
         />
       ) : null}
     </>
@@ -388,33 +429,49 @@ export function conversationText(text: string, source: 'text' | 'inlineCode' = '
   )
 }
 
-const renderLink = (href: string, label: React.ReactNode) => (
-  <ConversationFileLink token={href} source="href" label={label} />
-)
+const renderLink = (href: string, label: React.ReactNode) => {
+  const chat = parseChatLink(href)
+  if (chat)
+    return (
+      <LinkButton ink="accent" underline="hover" size="inherit" onClick={() => requestChatLinkOpen(chat)}>
+        {label}
+      </LinkButton>
+    )
+  // A model named for a sub-agent is its name: there is nowhere for a press to lead.
+  if (parseModelLink(href)) return <strong>{label}</strong>
+  return <ConversationFileLink token={href} source="href" label={label} />
+}
 // A person's message draws each quote it carries as its chip (chatQuotes.tsx);
 // any other link is a link, as in a reply.
 const renderUserLink = (href: string, label: React.ReactNode) =>
   parseQuoteHref(href) ? <SentQuoteChip href={href} /> : renderLink(href, label)
 
-// An image in a reply. A file on this disk opens where a file link would — the
+// An image in a reply. A file on the chat's machine opens where a file link would — the
 // app's own file surface, which shows pictures — so the image and a link to the
 // same path beside it do the same thing.
 function ConversationMarkdownImage({ src, alt, inLink }: { src: string; alt: string; inLink: boolean }) {
   const context = useContext(LinkContext)
-  const onOpenFile = context
-    ? (path: string) =>
-        openFileSurface({
-          workspaceId: context.workspaceId,
-          path,
-          name: path.split(/[\\/]/).at(-1) ?? path,
-          rootPath: context.cwd,
-        })
-    : undefined
+  const reach = useShellReach()
+  const { route } = useConversationTransport().environment
+  const onOpenFile = (path: string): boolean => {
+    const opened = context && chatFileToOpen(path, reach, route)
+    if (!opened) return false
+    openFileSurface({
+      workspaceId: context.workspaceId,
+      path: opened,
+      name: path.split(/[\\/]/).at(-1) ?? path,
+      rootPath: chatFileToOpen(context.cwd, reach, route) || undefined,
+    })
+    return true
+  }
   return <ConversationImage src={src} alt={alt} inLink={inLink} onOpenFile={onOpenFile} />
 }
-const renderImage = (src: string, alt: string, inLink: boolean) => (
-  <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
-)
+const renderImage = (src: string, alt: string, inLink: boolean) => {
+  // Inside a link's label the link is the control, so a video stays its words there.
+  const media = inLink ? null : chatMediaSource(src)
+  if (media) return <ConversationMedia key={media.path} media={media} alt={alt} />
+  return <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
+}
 export function ConversationMarkdown({
   text,
   streaming = false,

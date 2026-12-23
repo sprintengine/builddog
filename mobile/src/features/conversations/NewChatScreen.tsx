@@ -78,7 +78,9 @@ import { rememberSentPhoto } from "./sentPhotos";
 import {
   DESKTOP_DEFAULT_LABEL,
   effortLabel,
+  hasFastMode,
   keptEffort,
+  modelLevels,
   newChatProviders,
   pickedWindowLabel,
   pickerLabel,
@@ -270,6 +272,8 @@ export function NewChatScreen({
   // The CLI and model; no CLI is the desktop's own last-used one. New opens
   // on the pick last made here for the desktop.
   const [selection, setSelection] = useState<PickerSelection>(opening.pick?.selection ?? { cli: null, model: null });
+  // The model's faster speed can cost more, so it starts off in every new chat.
+  const [fast, setFast] = useState(false);
   // The effort picked on the CLI; null is Auto, the CLI's own default.
   const [effort, setEffort] = useState<string | null>(opening.pick?.effort ?? null);
   // The desktop whose remembered pick New has opened on, and whether the
@@ -448,12 +452,18 @@ export function NewChatScreen({
   const pickModel = (next: PickerSelection, nextEffort: string | null) => {
     pickedHere.current = true;
     setSelection(next);
+    // As the effort, the faster speed is not carried to another CLI, whose page showed it off.
+    if (next.cli !== selection.cli || !hasFastMode(providers.find((entry) => entry.cli === next.cli) ?? null, next.model)) {
+      setFast(false);
+    }
     setEffort(nextEffort);
     rememberModelPick(target.deviceId, next, nextEffort);
   };
   const provider = providers.find((entry) => entry.cli === selection.cli) ?? null;
-  // A level is the CLI's: one picked on another CLI is not sent.
-  const pickedEffort = keptEffort(provider?.levels ?? [], effort);
+  const pickedFast = fast && hasFastMode(provider, selection.model);
+  // The levels that the picked model runs, and the picked one as it can run it.
+  const levels = modelLevels(provider, selection.model);
+  const pickedEffort = keptEffort(levels, effort);
   const worktreeOffered = newChatWorktreeOffered({
     advertised: !!session,
     folderPath: place.folderPath,
@@ -489,14 +499,32 @@ export function NewChatScreen({
   // What the picker leads with, and the order of its CLIs: what this phone started, then what the listed chats run on.
   const started = knownRecentSetups();
   const listedSetups = useMemo(() => setupsOfChats(chats), [chats]);
-  const recents = recentSetups({ started, listed: listedSetups, providers, accessOffered: presetsOf }).map((recent) => ({
+  // A schedule does not carry the faster speed, so no row has it then.
+  const recents = recentSetups({
+    started,
+    listed: listedSetups,
+    providers,
+    accessOffered: presetsOf,
+    fastOffered: !scheduled,
+  }).map((recent) => ({
     ...recent,
-    selected: sameSetup(recent.setup, { ...selection, effort: pickedEffort, access: preset }),
+    selected: sameSetup(recent.setup, {
+      ...selection,
+      effort: pickedEffort,
+      fast: pickedFast && !scheduled,
+      access: preset,
+    }),
   }));
   // The trigger names the model (the CLI's mark beside it names the CLI),
   // then the effort where one is picked.
   const modelText = pickerLabel(providers, selection, DESKTOP_DEFAULT_LABEL);
-  const modelLabel = pickedEffort && provider ? `${modelText} · ${effortLabel(provider.levels, pickedEffort)}` : modelText;
+  const modelLabel = [
+    modelText,
+    pickedEffort && provider ? effortLabel(levels, pickedEffort) : null,
+    pickedFast && !scheduled ? appCopy.ui.cliModelPicker.fast : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const windowLabel = pickedWindowLabel(providers, selection);
   const severalDesktops = useNewChatDesktops().length > 1;
   const desktop = desktops.find((entry) => entry.deviceId === target.deviceId) ?? {
@@ -596,7 +624,7 @@ export function NewChatScreen({
   // The model picker leads with what chats were started with. One that was refused is not among them.
   const rememberSetup = () => {
     if (!selection.cli) return;
-    void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, access: preset });
+    void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, fast: pickedFast, access: preset });
   };
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
@@ -618,6 +646,7 @@ export function NewChatScreen({
       cli: selection.cli ?? undefined,
       cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
       effort: pickedEffort ?? undefined,
+      fast: pickedFast || undefined,
       worktree: options.worktree,
       permissionPreset: preset ?? undefined,
     };
@@ -712,6 +741,7 @@ export function NewChatScreen({
         cli: selection.cli ?? undefined,
         cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
         effort: pickedEffort ?? undefined,
+        fast: pickedFast || undefined,
         permissionPreset: preset ?? undefined,
       },
       { onContainerSetup: setSetupSteps },
@@ -813,6 +843,7 @@ export function NewChatScreen({
     setRuntimes([]);
     setSelection({ cli: null, model: null });
     setEffort(null);
+    setFast(false);
     if (state.status === "error") setState({ status: "editing" });
   };
 
@@ -1175,7 +1206,7 @@ export function NewChatScreen({
               accessibilityLabel: [
                 appCopy.phone.conversations.newChatScreen.agentAndModel2(provider && selection.model !== null ? `${provider.label} ${modelText}` : modelText),
                 windowLabel ? `${windowLabel} context` : null,
-                pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(provider.levels, pickedEffort)) : null,
+                pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(levels, pickedEffort)) : null,
               ]
                 .filter(Boolean)
                 .join(", "),
@@ -1234,14 +1265,20 @@ export function NewChatScreen({
           }}
           anchor={() => modelButton.current}
           effort={pickedEffort}
+          fast={scheduled ? null : pickedFast}
           onClose={() => setSheet(null)}
           onEffort={(cli, next) => pickModel(cli === selection.cli ? selection : { cli, model: null }, next)}
           onRecent={({ setup }) => {
             pickModel({ cli: setup.cli, model: setup.model }, setup.effort);
+            setFast(setup.fast);
             setPreset(setup.access);
             setSheet(null);
           }}
-          onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
+          onFast={(cli, on) => {
+            if (cli !== selection.cli) pickModel({ cli, model: null }, null);
+            setFast(on);
+          }}
+          onSelect={(next) => pickModel(next, next.cli === selection.cli ? effort : null)}
           providers={providersByUse(providers, [...started, ...listedSetups])}
           recents={recents}
           selection={selection}

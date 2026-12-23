@@ -260,11 +260,14 @@ export type ConversationTurnRetryingPayload = {
   turnId?: string
   /** The attempt about to run, counting from 1 for the first retry. */
   attempt: number
-  maxAttempts: number
+  /** Absent where the provider does not say how often it tries. */
+  maxAttempts?: number
   /** How long the provider waits before that attempt. */
   retryInMs: number
   error?: string
   status?: number
+  /** Why, in the provider's own words, where it names no category. */
+  reason?: string
 }
 
 /**
@@ -275,12 +278,30 @@ export type ConversationTurnRetryingPayload = {
  * file; the desktop records the delivery as a `session_updated` carrying
  * `historySeeded: true`. `providerSessionId` is null: the next message starts
  * the provider afresh, which is also the chat's resume cursor.
+ *
+ * `sessionLost` marks a handoff that nobody asked for: the provider session
+ * was gone from the machine when a message came for it. It then happens inside
+ * that message's turn, which `turnId` names, and stands before the message.
+ *
+ * `from` marks a chat that moved to another agent: the one it left. The event
+ * itself carries the provider and model that the chat runs on from here, and
+ * `agentName` is what that agent is called.
  */
 export type ConversationHandoffPayload = {
   path: string
   preTokens?: number
   seedOwed: true
   providerSessionId: null
+  sessionLost?: true
+  turnId?: string
+  from?: { providerId: string; modelId: string }
+  agentName?: string
+}
+
+/** Whether an event moves its chat to another agent, whose session knows nothing of the one before it. */
+export function movesToAnotherAgent(event: { type: string; payload?: Record<string, unknown> }): boolean {
+  const from = event.type === 'context_handed_off' ? event.payload?.from : undefined
+  return typeof from === 'object' && from !== null
 }
 
 /**
@@ -452,6 +473,11 @@ export type ConversationToolOutputPayload = {
    */
   backgroundResult?: boolean
   /**
+   * On a background result: the name of an agent whose provider does not tell the
+   * chat's own agent that it finished, so that the desktop does (an `agent-notice`).
+   */
+  agentNotTold?: string
+  /**
    * On a background result: the provider's id for the agent. An agent resumed
    * after the process that knew its lane ended reports under the call that
    * resumed it, and this is how a reader finds the lane it started in.
@@ -540,9 +566,10 @@ export type ConversationSubagentStatusPayload = {
  * (a dev server, a watcher): the agent is done with it and may leave it for
  * hours. A `monitor` reports to the agent as it goes and wakes it when it has
  * something to say. A `task` is any other kind the provider names, a workflow
- * or a backgrounded MCP call, which wakes the agent when it ends.
+ * or a backgrounded MCP call, which wakes the agent when it ends. `scheduled`
+ * is a run that the agent set for later, which its process waits for.
  */
-export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task'
+export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task' | 'scheduled'
 
 /**
  * Where one agent of a workflow stands. `queued` is waiting for a slot (the
@@ -633,6 +660,10 @@ export type ConversationBackgroundTask = {
   description?: string
   /** A monitor with no deadline: it watches until it is stopped or the process ends. */
   persistent?: boolean
+  /** The step that this is, where that step's row stays open until the work ends. */
+  toolUseId?: string
+  /** When a `scheduled` one runs next, where the provider says. */
+  nextRunAt?: number
 }
 
 /**
@@ -692,6 +723,12 @@ export type ConversationApprovalRequestedPayload = {
   questions?: ConversationQuestion[]
   /** Present on a `plan`: the plan the agent proposes. */
   plan?: string
+  /**
+   * False on a `question` that the agent does not wait for: it works on, and
+   * the question stays open after the turn that asked it has completed. Its
+   * answer reaches the agent as a message. Absent, the turn waits.
+   */
+  blocking?: false
 }
 
 /** Payload carried on `approval_resolved`: how a request was answered. */
@@ -701,6 +738,8 @@ export type ConversationApprovalResolvedPayload = {
   approved: boolean
   /** A question's answers, question text to the chosen answer. */
   answers?: Record<string, string>
+  /** Nobody answered: the turn ended with the request still open. `approved` is false. */
+  cancelled?: true
 }
 
 /**

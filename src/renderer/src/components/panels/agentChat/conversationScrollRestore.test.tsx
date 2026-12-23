@@ -42,6 +42,8 @@ async function mountRestore(options: {
   pages?: number
   anchorPage?: number
   loadDelayMs?: number
+  hydrated?: boolean
+  searching?: boolean
 }) {
   const { act, createElement, useState } = await import('react')
   const { createRoot } = await import('react-dom/client')
@@ -55,6 +57,7 @@ async function mountRestore(options: {
   const fallbackToEnd = vi.fn()
   const loadEarlier = vi.fn()
   let isRestoring = () => false
+  const state = { hydrated: options.hydrated ?? true, searching: options.searching ?? false }
   function Harness() {
     const [page, setPage] = useState(0)
     const rows = Array.from({ length: page + 1 }, (_, index) => ({
@@ -62,8 +65,7 @@ async function mountRestore(options: {
     })).reverse()
     ;({ isRestoring } = useConversationScrollRestore({
       memory: options.memory,
-      hydrated: true,
-      searching: false,
+      ...state,
       hasMore: page < (options.pages ?? 5),
       loadingEarlier: false,
       rows,
@@ -95,6 +97,10 @@ async function mountRestore(options: {
     loadEarlier,
     isRestoring: () => isRestoring(),
     settle,
+    set: (change: Partial<typeof state>) => {
+      Object.assign(state, change)
+      return act(async () => root.render(createElement(Harness)))
+    },
     unmount: () => act(async () => root.unmount()),
   }
 }
@@ -107,6 +113,21 @@ test('a remembered row older than the first page is paged in and then restored',
   expect(view.restore).toHaveBeenCalledExactlyOnceWith(0, 24)
   expect(view.fallbackToEnd).not.toHaveBeenCalled()
   expect(view.isRestoring()).toBe(false)
+  await view.unmount()
+})
+
+test('a jump that ends before a kept chat has caught up keeps its place', async () => {
+  const view = await mountRestore({
+    memory: { rowId: 'user:u1', offset: 24, atEnd: false },
+    anchorPage: 0,
+    hydrated: false,
+    searching: true,
+  })
+  await view.set({ searching: false })
+  await view.set({ hydrated: true })
+  await view.settle()
+  expect(view.restore).not.toHaveBeenCalled()
+  expect(view.fallbackToEnd).not.toHaveBeenCalled()
   await view.unmount()
 })
 

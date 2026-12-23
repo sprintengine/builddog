@@ -419,6 +419,9 @@
   --agent-trail-ink: var(--sem-color-agent-trail-ink);
   --agent-trail-soft: var(--sem-color-agent-trail-soft);
   --agent-trail-soft-strong: var(--sem-color-agent-trail-soft-strong);
+  /* A side line of work in a timeline (timeline component.md): its line, and
+     the title at its head. */
+  --timeline-branch: var(--sem-color-timeline-branch);
   --tone-neutral-soft: var(--sem-color-status-neutral-soft);
   --tone-accent-soft: rgba(63, 148, 104, 0.16);
   --tone-good-soft: var(--sem-color-status-good-soft);

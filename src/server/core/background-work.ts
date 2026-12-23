@@ -44,7 +44,9 @@ export function backgroundWorkOf(core: BackgroundWorkCore): BackgroundWork {
       .find((candidate) => candidate.url === watched.url)
     return { url: watched.url, title: entry ? entry.title || `#${entry.number}` : watched.url }
   })
-  const messages = core.scheduledMessages.state().messages.filter((message) => !message.failure).length
+  const messages = core.scheduledMessages
+    .state()
+    .messages.filter((message) => !message.failure && !message.onHold).length
   const resumes = core.usageLimitResumes.state().notices.filter((notice) => notice.resumeAt !== null).length
   const terminals = (core.agentTerminals?.list() ?? []).filter(
     (session) => session.kind === 'terminal' && session.processAlive,

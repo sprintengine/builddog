@@ -16,7 +16,9 @@ import {
 const up = { surface: 'tasks', edit: 1, revision: 0, message: { version: 'v1.0', action: { name: 'task.add' } } }
 
 test('the surface panels are read with extensions:read, behind their own capability, and an action is a mutation', () => {
-  for (const [method, spec] of Object.entries(STUDIO_SURFACES_METHODS)) {
+  // A SecretField's value has a scope and a capability of its own (agent-secrets.test.ts).
+  const { 'surfaces.saveSecret': _saveSecret, ...panel } = STUDIO_SURFACES_METHODS
+  for (const [method, spec] of Object.entries(panel)) {
     assert.equal(spec.capability, STUDIO_SURFACE_PANELS_CAPABILITY, method)
     assert.equal(spec.scope, 'extensions:read', method)
     // An action may change the extension's data; a reopen starts one viewer's own view again.
@@ -50,6 +52,10 @@ test('a subscription names its extension, panel and workspace, and drops what it
     ok: true,
     params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: null, args: { task: 't1' } },
   })
+  // The agent whose chat the panel was opened beside is passed on, and one that is no id is refused.
+  const beside = { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: 'w', agentId: 'agent-1' }
+  assert.deepEqual(parseStudioTopicParams('surfaces.panel', beside), { ok: true, params: beside })
+  assert.equal(parseStudioTopicParams('surfaces.panel', { ...beside, agentId: 7 }).ok, false)
   assert.equal(parseStudioTopicParams('surfaces.panel', {}).ok, false)
   assert.equal(parseStudioTopicParams('surfaces.panel', { extensionId: 'a', panelId: 'b' }).ok, false)
   const wide = parseStudioTopicParams('surfaces.panel', {

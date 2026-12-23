@@ -91,9 +91,27 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   its turn then fails, with that in its `notice`, so a client never sends
  *   the same words twice. Never beside `queue`. Needs `conversation-steer-sends`; a desktop without it
  *   drops the member, and a send made while a turn runs is refused `busy`.
+ * - A `steer` may name a permission request or a plan that it `declines`, by
+ *   its `requestId`. The desktop declines it and gives the message to the agent
+ *   that asked: with the refusal where the agent takes a reason, else into the
+ *   turn, else held ahead of the messages that already wait. A request that was
+ *   answered meanwhile stays as it was answered, and the message goes as any
+ *   steer. No capability: a desktop without it drops the member and holds the
+ *   message, and the request waits on.
  * - `cancelQueued` takes back a message the desktop holds (`queued` frames
  *   name each by `id`), refused once it is on its way into the chat. Needs
  *   `conversation-queued-sends` too.
+ * - `sendQueuedNow` sends a held message ahead of the others that wait in the
+ *   chat, named by its `id`. Where the chat's provider takes a message mid-turn
+ *   it goes into the turn that is running, whole; elsewhere the running turn is
+ *   stopped, and the message goes as the next one. A message that opens with a
+ *   slash command (`command` in its frame) always takes the second way. Refused
+ *   while the agent waits on an answer, and once the message is on its way.
+ *   `moveQueued` puts a held message before `beforeId`, another held one, or
+ *   last without it. Both need `conversation-queued-sends`.
+ * - `resumeQueued` lets the messages that a person's `interrupt` held back
+ *   (`onHold` in their frame) go on, in order. The person's next message does
+ *   the same, so a client without the command loses nothing.
  * - `stopSubagent` stops one agent the chat spawned, named by the call that
  *   spawned it (the `toolUseId` its `subagent_status` events carry), and
  *   leaves the chat, its turn and its other agents running; between turns
@@ -119,6 +137,17 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   chat whose provider cannot (the listed chat's `capabilities.handoff`).
  *   Never resumes a chat at rest. Needs `conversation-handoff`; a desktop
  *   without it refuses the kind as `unsupported_command`.
+ * - `setModel` may name `cli`, another of the desktop's agent CLIs
+ *   (`cliRuntimes.list`), with one of that CLI's models: the chat moves to it.
+ *   The transcript stays one chat, a `context_handed_off` whose `from` names
+ *   the agent it left records the move, and nothing is sent to the new agent
+ *   until the next message, which carries the conversation so far. The chat's
+ *   permission preset never gets looser by it; the answer's `notice` says what
+ *   it became where the new agent has no such preset. Refused while a turn
+ *   runs, a request waits on the person, or the chat has an agent, a shell or
+ *   a monitor running, and for a sub-agent's chat. Never resumes a chat at
+ *   rest. Needs `conversation-agent-switch`; a desktop without it drops the
+ *   member, so a client sends it only where it is advertised.
  * - `rewind` takes the chat back to before the user message at `turnSeq`
  *   (its `user_message` event's `seq`), as its Edit from here does on the
  *   desktop: that message and every turn after it leave the agent's context,
@@ -159,13 +188,23 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   while a session is live, since the turn running keeps its own. Needs
  *   `conversation-reasoning-effort`; a desktop without it refuses the kind as
  *   `unsupported_command`.
+ * - `setFastMode` turns the faster speed of the chat's model `on` or off, as
+ *   its Fast switch does on the desktop: kept on the chat, and applied from its
+ *   next turn, whichever device sends it. It can cost more. Refused for a model
+ *   that has none (`fastMode` on the listed model). Needs
+ *   `conversation-fast-mode`; a desktop without it refuses the kind as
+ *   `unsupported_command`.
  * - `mcpServerAction` reconnects one of a live chat's MCP servers, or
  *   switches one on or off, as its composer's server rows do on the desktop:
  *   `serverId` names it as the chat's CLI does, and `action` is one of the
  *   listed chat's `capabilities.mcpServerActions`. Never resumes a chat at
- *   rest: its servers run with its agent. A sign-in is not among them: the
- *   CLI waits for the sign-in's callback on the desktop itself, so one begun
- *   from another device could not be finished there. Needs
+ *   rest: its servers run with its agent. `sign-in` answers the page to sign
+ *   in at (`authUrl`). The CLI waits for the sign-in's callback on the
+ *   desktop's own loopback, so the device's browser ends on an address that
+ *   does not load there: sent again with that address as `callbackUrl`, the
+ *   desktop checks that it is the return of the sign-in it started, and
+ *   requests it itself. A desktop from before sign-ins lists no `sign-in`,
+ *   and a client from before them drops it from the list. Needs
  *   `conversation-mcp-server-actions`; a desktop without it refuses the kind
  *   as `unsupported_command`.
  * - `restartSession` restarts the chat's agent, as its own Restart agent
@@ -241,12 +280,19 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   desktop without it refuses the kind as `unsupported_command`.
  */
 export type ConversationCommand =
-  | Exclude<ConversationWireCommand, { kind: 'setPermissionPreset' } | { kind: 'send' } | { kind: 'resolveApproval' }>
+  | Exclude<
+      ConversationWireCommand,
+      { kind: 'setPermissionPreset' } | { kind: 'setModel' } | { kind: 'send' } | { kind: 'resolveApproval' }
+    >
+  | { kind: 'setModel'; modelId: string; cli?: string }
   | ({ kind: 'send' } & ConversationLaneSend)
   | { kind: 'setPermissionPreset'; preset: ConversationWirePermissionPreset; permissionMode?: string }
   | { kind: 'resolveApproval'; requestId: string; decision: ConversationApprovalDecision }
   | { kind: 'resolvePlan'; requestId: string; decision: ConversationPlanDecision }
   | { kind: 'cancelQueued'; queuedId: string }
+  | { kind: 'sendQueuedNow'; queuedId: string }
+  | { kind: 'moveQueued'; queuedId: string; beforeId?: string }
+  | { kind: 'resumeQueued' }
   | { kind: 'stopSubagent'; toolUseId: string }
   | { kind: 'messageSubagent'; toolUseId: string; message: string }
   | { kind: 'handoff' }
@@ -254,7 +300,8 @@ export type ConversationCommand =
   | { kind: 'revert'; turnSeq: number; undo?: true; confirmed?: true; files?: string[] }
   | ConversationForkCommand
   | { kind: 'setReasoningEffort'; effort?: string }
-  | { kind: 'mcpServerAction'; serverId: string; action: ConversationWireMcpServerAction }
+  | { kind: 'setFastMode'; on: boolean }
+  | { kind: 'mcpServerAction'; serverId: string; action: ConversationWireMcpServerAction; callbackUrl?: string }
   | { kind: 'restartSession' }
   | {
       kind: 'scheduleSend'
@@ -307,13 +354,17 @@ export type ConversationRevertAnswer =
   { files: ConversationRevertFile[]; reverted: boolean; kept?: string[] } | { changed: true }
 
 /** What a device may do to one of a live chat's MCP servers (`conversation-mcp-server-actions`). */
-export type ConversationWireMcpServerAction = 'reconnect' | 'enable' | 'disable'
+export type ConversationWireMcpServerAction = 'reconnect' | 'enable' | 'disable' | 'sign-in'
+
+/** The longest address a sign-in may be finished with (`mcpServerAction`'s `callbackUrl`). */
+export const CONVERSATION_MAX_CALLBACK_URL_CHARS = 8_192
 
 /** Every MCP server action a device may ask for. */
 export const CONVERSATION_MCP_SERVER_ACTIONS: readonly ConversationWireMcpServerAction[] = [
   'reconnect',
   'enable',
   'disable',
+  'sign-in',
 ]
 
 /** The modes a `send` may name beside the default one (`conversation-send-mode`). */
@@ -358,6 +409,9 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
   'setPermissionPreset',
   'setModel',
   'cancelQueued',
+  'sendQueuedNow',
+  'moveQueued',
+  'resumeQueued',
   'stopSubagent',
   'messageSubagent',
   'handoff',
@@ -365,6 +419,7 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
   'revert',
   'fork',
   'setReasoningEffort',
+  'setFastMode',
   'mcpServerAction',
   'restartSession',
   'scheduleSend',
@@ -385,8 +440,18 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
 /** One message the desktop holds for a chat until its turn ends. */
 export type ConversationQueuedMessage = {
   id: string
-  /** The message as it will be sent: several queued in one turn read as one, a line apiece. */
+  /** The message as it will be sent, in a turn of its own. */
   text: string
+  /**
+   * It opens with a slash command of the chat's CLI, so it is never sent into
+   * a running turn: sending it now (`sendQueuedNow`) stops the turn first.
+   */
+  command?: true
+  /**
+   * A person stopped the turn it waited on, so it stays until they resume the
+   * queue (`resumeQueued`), send it now, or send a message, which it follows.
+   */
+  onHold?: true
   /** When it was first held (epoch ms). */
   createdAt: number
   /**
@@ -410,7 +475,7 @@ export type ConversationQueuedMessage = {
 /** What a desktop holds for one chat, at most this many. */
 export const CONVERSATION_MAX_QUEUED_MESSAGES = 20
 
-/** What the desktop holds for `key`, whole each time: an empty list once nothing is held. */
+/** What the desktop holds for `key`, whole each time, in the order it goes: an empty list once nothing is held. */
 export type ConversationQueuedFrame = {
   type: 'queued'
   key: ConversationWireKey

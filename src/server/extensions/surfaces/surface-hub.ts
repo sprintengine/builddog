@@ -5,6 +5,7 @@ import {
   parseStudioSurfaceDown,
   type StudioSurfacePanelRef,
   type StudioSurfacePush,
+  type StudioSurfaceSecret,
   type StudioSurfaceUp,
 } from '../../../../packages/studio-protocol/src/surfaces'
 import type { ExtensionInvoker } from '../../../main/module-host/extension-invocation'
@@ -68,6 +69,8 @@ export type SurfaceSubscriber = {
 export type SurfaceOpenOutcome =
   { ok: true; close(): void } | { ok: false; code: 'busy' | 'not_found'; message: string }
 
+export type SurfaceSecretOutcome = { ok: true } | { ok: false; message: string }
+
 /** The panel that a viewer views, for the audit of its actions. */
 export type SurfacePanelOfViewer = { extensionId: string; panelId: string; workspaceId: string | null }
 
@@ -82,6 +85,16 @@ export type SurfacePanelHub = {
   act(connectionId: string, viewerId: string, up: StudioSurfaceUp): void
   /** The client opened the panel again with new `args`. */
   reopen(connectionId: string, viewerId: string, args: unknown, invokers: SurfaceInvokers): void
+  /**
+   * Save what the person typed in a SecretField of this viewer's panel into
+   * its extension's own secrets, or say why it was not, in a sentence for them.
+   */
+  saveSecret(
+    connectionId: string,
+    viewerId: string,
+    secret: StudioSurfaceSecret,
+    invoker: ExtensionInvoker,
+  ): Promise<SurfaceSecretOutcome>
   /** The panel that this connection's viewer views now or lately; null for one that it never had. */
   panelOf(connectionId: string, viewerId: string): SurfacePanelOfViewer | null
   /** What the workers tell the hub. */
@@ -152,6 +165,12 @@ export function createSurfacePanelHub(options: {
    * that says the extension has no such panel.
    */
   drawsOwnPage?: (extensionId: string, panelId: string) => boolean
+  /** Keeps a SecretField's value in an extension's own secrets, once the host's gate lets it. */
+  keepSecret?: (
+    extensionId: string,
+    secret: StudioSurfaceSecret,
+    invoker: ExtensionInvoker,
+  ) => Promise<SurfaceSecretOutcome>
   log?: (message: string) => void
   now?: () => number
   setTimer?: (run: () => void, ms: number) => () => void
@@ -203,6 +222,7 @@ export function createSurfacePanelHub(options: {
     const viewer = {
       id,
       workspaceId: sub.workspaceId,
+      ...(sub.subscriber.params.agentId === undefined ? {} : { agentId: sub.subscriber.params.agentId }),
       ...(sub.args === undefined ? {} : { args: sub.args }),
       invoker: invokers.surface,
     }
@@ -456,6 +476,17 @@ export function createSurfacePanelHub(options: {
         { kind: 'surface-reopen', panel: sub.panelId, viewer, ...(args === undefined ? {} : { args }) },
         invokers.extension,
       ).catch(() => undefined)
+    },
+    async saveSecret(connectionId, viewerId, secret, invoker) {
+      const sub = subscriptionOf(connectionId, viewerId)
+      if (!sub || sub.closed || !options.keepSecret) return { ok: false, message: surfaces.secretNotKept }
+      try {
+        return await options.keepSecret(sub.extensionId, secret, invoker)
+      } catch {
+        // The cause is not logged: it may quote what was typed.
+        options.log?.(`[surfaces] ${sub.extensionId}/${sub.panelId}: a secret could not be kept`)
+        return { ok: false, message: surfaces.secretNotKept }
+      }
     },
     panelOf(connectionId, viewerId) {
       const sub = subscriptionOf(connectionId, viewerId)

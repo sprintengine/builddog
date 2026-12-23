@@ -898,8 +898,11 @@ export type HostedSourcesFeedReadResult =
 
 // ── The agent CLIs' plugin catalogue ────────────────────────────────────────
 
-/** Where a CLI or a provider comes from: the app itself, or an installed extension (providers only). */
-export type PluginSource = 'bundled' | 'extension'
+/**
+ * Where a CLI or a provider comes from: the app itself, an installed extension
+ * (providers only), or the person, who added the agent (custom-agents.ts).
+ */
+export type PluginSource = 'bundled' | 'extension' | 'custom'
 export type PluginSkillSupport = 'native' | 'prompt-shim' | 'unsupported'
 export type PluginSkillInstallScope = 'workspace' | 'user'
 export type PluginSkillFormat = 'agent-skills-v1' | 'claude-code' | 'codex' | 'opencode' | 'generic'
@@ -914,7 +917,14 @@ export type PluginSkillInvocation = {
   mentionPrefix?: string
 }
 
-export type PluginModelOption = { id: string; label?: string }
+export type PluginModelOption = {
+  id: string
+  label?: string
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true
+  /** The effort levels that the model lists, cheapest first. Absent, the CLI did not say. */
+  effortLevels?: string[]
+}
 export type PluginReasoningOption = { id: string; label?: string }
 
 /**
@@ -985,6 +995,13 @@ export type PluginRegistryListEntry = {
   auth?: { label: string }
   permissionPresets?: CliPermissionPreset[]
   permissionModes?: CliPermissionModeSpec[]
+  /**
+   * How a terminal of this CLI takes a secret value of an MCP server: by a
+   * reference in what it reads, by variables that its launch names (a launch
+   * with connectors cannot), or not at all. Absent when it reads no servers,
+   * and from a Studio from before this.
+   */
+  terminalMcpSecrets?: 'reference' | 'named-variables' | 'none'
 }
 
 export type PluginRegistryListResult = { ok: true; plugins: PluginRegistryListEntry[] } | { ok: false; message: string }
@@ -995,6 +1012,8 @@ export type CliAvailability = {
   installed: boolean
   resolvedPath: string | null
   version: string | null
+  /** Set for an agent that the person added on another machine: what it is called there. */
+  name?: string
 }
 
 export type AgentCliAvailabilityMap = Record<AgentCli, CliAvailability>

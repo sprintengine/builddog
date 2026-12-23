@@ -46,7 +46,7 @@ test('the capability, the command kind and its actions are listed', () => {
   assert.equal(CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY, 'conversation-mcp-server-actions')
   assert.ok((CONVERSATION_CAPABILITIES as readonly string[]).includes(CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY))
   assert.ok(CONVERSATION_COMMAND_KINDS.includes('mcpServerAction'))
-  assert.deepEqual(CONVERSATION_MCP_SERVER_ACTIONS, ['reconnect', 'enable', 'disable'])
+  assert.deepEqual(CONVERSATION_MCP_SERVER_ACTIONS, ['reconnect', 'enable', 'disable', 'sign-in'])
 })
 
 test('an action names its server and what to do to it, and nothing else rides with it', () => {
@@ -57,9 +57,21 @@ test('an action names its server and what to do to it, and nothing else rides wi
   })
 })
 
-test('a sign-in, an action the contract does not name, or no server is a bad frame', () => {
+test('a sign-in goes alone, or with the address that finishes it', () => {
+  const signIn = { kind: 'mcpServerAction', serverId: 'github', action: 'sign-in' }
+  const callbackUrl = 'http://localhost:4100/callback?code=abc&state=st-1'
+  for (const command of [signIn, { ...signIn, callbackUrl }]) {
+    const read = parseConversationClientMessage(act(command))
+    assert.ok(read?.type === 'command')
+    assert.deepEqual(read.command, command)
+  }
+})
+
+test('an action the contract does not name, no server, or an address that finishes nothing is a bad frame', () => {
   for (const command of [
-    { serverId: 'github', action: 'sign-in' },
+    { serverId: 'github', action: 'reconnect', callbackUrl: 'http://localhost:4100/callback' },
+    { serverId: 'github', action: 'sign-in', callbackUrl: '' },
+    { serverId: 'github', action: 'sign-in', callbackUrl: 'a'.repeat(8_193) },
     { serverId: 'github', action: 'restart' },
     { serverId: '', action: 'reconnect' },
     { action: 'enable' },
@@ -70,9 +82,9 @@ test('a sign-in, an action the contract does not name, or no server is a bad fra
 })
 
 test('a listed chat keeps the actions it can read, and says nothing where a desktop did not', () => {
-  const read = listed({ mcpServerActions: ['reconnect', 'sign-in', 'disable', 3] })
+  const read = listed({ mcpServerActions: ['reconnect', 'sign-in', 'restart', 3] })
   assert.ok(read?.type === 'sessions')
-  assert.deepEqual(read.sessions[0]!.capabilities?.mcpServerActions, ['reconnect', 'disable'])
+  assert.deepEqual(read.sessions[0]!.capabilities?.mcpServerActions, ['reconnect', 'sign-in'])
   const older = listed({})
   assert.ok(older?.type === 'sessions')
   assert.equal('mcpServerActions' in (older.sessions[0]!.capabilities ?? {}), false)

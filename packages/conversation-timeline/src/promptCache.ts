@@ -21,6 +21,7 @@
 // so a session whose process has since gone quiet — suspended, or parked
 // across a restart — still goes cold on time.
 
+import { movesToAnotherAgent } from './protocol.js'
 import type { PromptCacheReading, PromptCacheTtl } from './protocol.js'
 
 export type { PromptCacheReading, PromptCacheTtl }
@@ -133,6 +134,8 @@ export function applyPromptCacheEvent(
   if (event.type === 'context_compacted' && previous) {
     return { ttl: previous.ttl, expiresAt: null, recacheTokens: null }
   }
+  // Another agent keeps a cache of its own, or none.
+  if (movesToAnotherAgent(event)) return null
   // A handoff lets the session go: the next message starts a new one, which
   // caches nothing of the old, and its size is the new session's first
   // request's to say.

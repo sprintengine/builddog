@@ -239,8 +239,8 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   - `secrets:own` (origins, https, redaction).
   - `github:api`: `respond('GET', '/route', …)`, `respondGraphql` (a mutation is
     refused before it is sent), `respondDownload`, `setSignedIn`.
-  - `usage` (`record`) and `activity` (`addChat`, `addPrompt`), behind their
-    permissions.
+  - `usage` (`record`) and `activity` (`addChat`, `addPrompt`, `setSteps`,
+    `changeSteps`, `setStepDetail`), behind their permissions.
   - `workspaces`: `setHydrated(false)` for the after-launch null, `close(id)`
     for `list({ includeClosed: true })`, `setGitInfo(id, …)`.
 
@@ -292,7 +292,7 @@ if (studio.supports('conversations')) startChatFeatures(studio)
 can be missing because the module that provides it is turned off. Names:
 `conversations`, `companion-agents`, `scheduled-agents`, `secrets`,
 `github`, `storage`, `mcp-tools`, `notifications`, `usage`,
-`activity`, `pull-requests`, and the finer ones
+`activity`, `activity-steps`, `pull-requests`, and the finer ones
 described where their API is below. An unknown name answers `false`, so an
 extension may probe for capabilities newer than its SDK.
 
@@ -330,7 +330,7 @@ runs on this machine with full access, and the approval says so.
 | `limits:read` | `getUsageLimitsService`, a chat summary's `usageLimit` |
 | `usage:read` | `getUsageService`, a surface's `usage.query` |
 | `pull-requests:read` | `getPullRequestService` |
-| `conversation:read` | `getActivityService`: every chat on this machine, read only (flagged broad in the approval) |
+| `conversation:read` | `getActivityService`: every chat on this machine, with what the agents did and their tools' output, read only (flagged broad in the approval) |
 
 Your own methods (`registerMethods`), events and files need no permission.
 The list is closed: `EXTENSION_PERMISSIONS` exports it, and a name not in it
@@ -467,9 +467,11 @@ const opened = await studio.host.call('chat.draft', {
 `chat.draft` opens a chat in the window that drew the surface, with the prompt
 in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
-`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
-brings a chat or a file to the front, and a file's editor to a 1-based line
-and column. It needs the person's press in the frame: their recent
+`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column?, item? }`)
+brings a chat or a file to the front, a file's editor to a 1-based line
+and column, and a chat to an `item` in it, such as a step.
+`chat.quote` (`{ workspaceId, id, text }`) puts a text of at most 8,000
+characters in that chat's message box as a quote, which the person sends. Each needs the person's press in the frame: their recent
 activation while the frame has the keyboard, and one call a second at most.
 `links.open` (`{ url }`) opens an `https:` or `http:` address in the person's
 browser, after the same press, and answers `{ opened }`. BuildDog asks the
@@ -685,7 +687,7 @@ frame. Its
   `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
-  `chat.draft`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
+  `chat.draft`; `chat.quote`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
 - **`host.has(method)`**: whether this BuildDog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
@@ -852,16 +854,26 @@ workspace, read-only:
   few hundred characters of the agent's reply. `limit` defaults to 200 (at
   most 1000); `truncated` says older ones were left out.
 
-It never returns tool calls, tool output, reasoning or attachments, and every
-event is redacted the way the conversation service redacts what it hands
-extensions. Messages the app sent on the person's behalf are not theirs and are
+- `steps(ref, { before?, turnLimit? })` → a page of what the agent did in one
+  chat: its turns, the person's messages, the steps (the agent's words, then
+  the tool calls that followed them) and the lanes of its sub-agents.
+- `followSteps(ref, options, onFrame)` → the same, live: a snapshot, then what
+  changes. It returns the function that stops it.
+- `stepDetail(ref, callId)` → one tool call's input and output.
+
+Check `studio.supports('activity-steps')` before the last three. The guide's
+`api-main` topic describes them, with their limits.
+
+Every event is redacted the way the conversation service redacts what it hands
+extensions: a field with a secret-shaped name is, and a secret inside a text,
+such as a file that a command printed, is not. Messages the app sent on the person's behalf are not theirs and are
 left out. Chats in closed workspaces, and agent sessions outside BuildDog, are
 not covered.
 
 Declare `conversation:read`. Its consent prompt says "Read every chat on
-this machine, including what you and the agents wrote" and is flagged as a
-broad scope, so ask for it only when reading the person's chats is the point
-of the extension. Check `studio.supports('activity')`.
+this machine, including what you and the agents wrote, what the agents did and
+the output of their tools" and is flagged as a broad scope, so ask for it only
+when reading the person's chats is the point of the extension. Check `studio.supports('activity')`.
 
 ## Scheduled agents
 

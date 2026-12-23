@@ -155,13 +155,14 @@ const laneCards = (tree, laneId) =>
     .children.filter((child) => child.type === "BoardCard")
     .map((card) => card.props.id);
 
-function open(studio, { workspaceId = "ws-chat", openChat = () => undefined } = {}) {
+function open(studio, { workspaceId = "ws-chat", agentId, openChat = () => undefined } = {}) {
   let commands = 0;
   return openSurfacePanel({
     client: studio.client,
     extensionId: "local.tasks",
     panelId: "tasks",
     workspaceId,
+    agentId,
     commandId: () => `cmd-${(commands += 1)}`,
     openUrl: () => undefined,
     openChat,
@@ -173,10 +174,10 @@ test("a card moved on the phone goes up numbered under a command id, and is draw
   const heard = [];
   const panel = tasksPanel(heard);
   const studio = studioOver(panel, ["extension:read", "extension:operate"]);
-  const session = open(studio);
+  const session = open(studio, { agentId: "agent-1" });
   try {
     await settle(panel);
-    assert.deepEqual(studio.subscriptions[0], { extensionId: "local.tasks", panelId: "tasks", workspaceId: "ws-chat" });
+    assert.deepEqual(studio.subscriptions[0], { extensionId: "local.tasks", panelId: "tasks", workspaceId: "ws-chat", agentId: "agent-1" });
     const drawn = session.state().view;
     assert.ok(drawn.ok);
     assert.deepEqual(laneCards(drawn.tree, "todo"), ["a"]);
@@ -277,5 +278,39 @@ test("a press opens a chat in the workspace that it names, or the panel's, and s
     } finally {
       session.close();
     }
+  }
+});
+
+test("a press opens a chat at an item or with a quote for its box, and a quote that is too long opens nothing", async () => {
+  const panel = definePanel({
+    id: "tasks",
+    layout: Stack({
+      children: [
+        Button({ text: "Step", onPress: call("openChat", { id: "agent-2", item: "toolu_1" }) }),
+        Button({ text: "Quote", onPress: call("quoteInChat", { id: "agent-2", text: "Three files changed." }) }),
+        Button({ text: "Long", onPress: call("quoteInChat", { id: "agent-2", text: "x".repeat(8001) }) }),
+      ],
+    }),
+  });
+  const opened = [];
+  const session = open(studioOver(panel, ["extension:read"]), { openChat: (chat) => opened.push(chat) });
+  const press = async (text) => {
+    const button = session.state().view.tree.children.find((child) => child.children?.[0] === text || child.props.text === text);
+    session.dispatch(button.props.onPress.$callback, [], { gesture: true });
+    await settle(panel);
+  };
+  try {
+    await settle(panel);
+    await press("Step");
+    await press("Quote");
+    assert.equal(session.state().refused, null);
+    await press("Long");
+    assert.deepEqual(opened, [
+      { workspaceId: "ws-chat", agentId: "agent-2", item: "toolu_1" },
+      { workspaceId: "ws-chat", agentId: "agent-2", quote: "Three files changed." },
+    ]);
+    assert.equal(session.state().refused, copy.phone.panels.quoteTooLong);
+  } finally {
+    session.close();
   }
 });

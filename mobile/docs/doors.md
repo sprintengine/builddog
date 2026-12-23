@@ -60,7 +60,9 @@ answers `ready` with `hello`, passes each host call to the desktop, and
 carries out a client method only after the desktop admitted it. On the phone,
 `toast` shows the phone's toast, `doors.open` opens another door of the same
 extension, and `events.subscribe` follows the desktop's event. `tabs.focus`
-answers that nothing was focused, since the phone has no tabs, and
+answers that nothing was focused, since the phone has no tabs, `chat.quote`
+answers that nothing was quoted, since the phone cannot see a press inside a
+frame, and
 `chat.draft` is refused, since the phone has no composer for it to fill. A
 frame that leaves its document, or loads a second one, is closed. A call that
 the desktop refuses as `frame_outdated` draws the door again.

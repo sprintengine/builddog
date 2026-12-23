@@ -63,7 +63,7 @@ import { parsePointer, pointerProblem } from './model.js'
 /** A value given as itself, read from the data with `bind`, or computed on the client with `call`. */
 export type Dynamic<T> = T | SurfaceDataBinding | SurfaceFunctionCall
 
-/** What a press does: a named action for the worker, or a client function (`set`, `toggle`, `clear`, `openUrl`, `openChat`, `openFile`). */
+/** What a press does: a named action for the worker, or a client function (`set`, `toggle`, `clear`, `openUrl`, `openChat`, `openFile`, `quoteInChat`). */
 export type SurfaceActionInput = SurfaceAction | SurfaceFunctionCall
 
 /** A check on a Button, IconButton, MenuItem, Input, Textarea or DateTimeInput: a failing one disables or marks it. */
@@ -423,7 +423,7 @@ function checkAction(place: Place, value: unknown, prop: string): SurfaceAction 
     )
   return fail(
     place,
-    `${prop} takes an action: action('name'), set, toggle, clear, or a call of openUrl, openChat or openFile.`,
+    `${prop} takes an action: action('name'), set, toggle, clear, or a call of openUrl, openChat, openFile or quoteInChat.`,
   )
 }
 

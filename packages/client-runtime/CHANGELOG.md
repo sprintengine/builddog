@@ -12,6 +12,8 @@
 
 ### Added
 
+- `ChatCapabilities.agentSwitch`: the chat's server moves a chat to another of
+  its agents (`conversation-agent-switch`) and the grant reaches it.
 - `ChatCapabilities.hostLocalServerShare`: the chat's server serves
   `localServers.share` (`local-server-share`) and the grant reaches it, so a
   window on another machine can have a server that the chat linked on that

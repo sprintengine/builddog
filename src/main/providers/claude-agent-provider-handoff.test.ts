@@ -128,6 +128,20 @@ test('a handoff drops the child, and the next message starts a new session openi
   }
 })
 
+test('a chat that another agent had opens with what was said instead of the pointer, once', async () => {
+  const h = harness()
+  try {
+    await h.adapter.startSession({ ...h.turn('turn_1'), handoffPath: FILE, handoffSeed: 'What was said.' })
+    const first = await h.run('turn_1', 'go on', 'native-2')
+    assert.equal(h.lastPrompt(), 'What was said.\n\ngo on')
+    assert.equal(seeded(first), 1)
+    await h.run('turn_2', 'and then?', 'native-2')
+    assert.equal(h.lastPrompt(), 'and then?')
+  } finally {
+    await h.adapter.disposeAll()
+  }
+})
+
 test('a command after a handoff goes as it is, and the pointer waits for the next message', async () => {
   const h = harness()
   try {
@@ -267,5 +281,46 @@ test('a knowledge base is one line in the system prompt, and its folder an extra
     assert.equal(options.additionalDirectories, undefined, 'an MCP server has no folder to read')
   } finally {
     await server.adapter.disposeAll()
+  }
+})
+
+// The harness's machine has no file for any Claude session, as one whose
+// files Claude Code cleaned up has none.
+test('a session whose file is gone is not resumed: a new one is pointed at the messages, once', async () => {
+  const h = harness()
+  let asked = 0
+  try {
+    await h.adapter.startSession({
+      ...h.turn('turn_1'),
+      resumeSessionId: 'gone',
+      resumeSessionAt: 'entry-1',
+      onSessionLost: async () => {
+        asked += 1
+        return { handoffPath: FILE }
+      },
+    })
+    const first = await h.run('turn_1', 'where were we?', 'native-2')
+    assert.equal(h.children[0].options.resume, undefined)
+    assert.equal(h.children[0].options.resumeSessionAt, undefined)
+    assert.deepEqual(h.children[0].options.allowedTools, [`Read(/${FILE})`])
+    assert.equal(h.lastPrompt(), `${SEED}\n\nwhere were we?`)
+    assert.equal(seeded(first), 1)
+    await h.run('turn_2', 'and then?', 'native-2')
+    assert.equal(h.lastPrompt(), 'and then?')
+    assert.equal(asked, 1)
+  } finally {
+    await h.adapter.disposeAll()
+  }
+})
+
+test('a lost session whose messages could not be saved is resumed as before', async () => {
+  const h = harness()
+  try {
+    await h.adapter.startSession({ ...h.turn('turn_1'), resumeSessionId: 'gone', onSessionLost: async () => null })
+    await h.run('turn_1', 'where were we?', 'gone')
+    assert.equal(h.children[0].options.resume, 'gone')
+    assert.equal(h.lastPrompt(), 'where were we?')
+  } finally {
+    await h.adapter.disposeAll()
   }
 })

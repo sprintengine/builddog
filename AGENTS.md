@@ -68,6 +68,25 @@ built on.
 - A pull request that touches a conversation says how it was checked in a
   paired chat. If it was only simulated, it says that.
 
+## New features are extensions
+
+A new feature is built as an extension (owner ruling 2026-12-22). The app is a
+platform that other people build on, and a feature of our own that goes through
+the extension SDK shows what the SDK is missing.
+
+- When the SDK cannot do what the feature needs, add it to the SDK, in full. A
+  component goes into the design system and the component catalogue, and a
+  function goes into the SDK. Do not work around the gap in the extension, and
+  do not build the feature into the app because the SDK is short of something.
+- What is added works in the window, in a browser tab and on the phone, for
+  every machine, as the section above says. Its guide in
+  `packages/extension-sdk/guide/` and its entry in the SDK's changelog come in
+  the same change.
+- Our own extensions live in the `builddog-extensions` repository, one folder
+  each.
+- A fix or a change to something that the app already does stays where that
+  thing is.
+
 ## No competitor product names
 
 Not in comments, not in test names, not in assertion messages, not in a

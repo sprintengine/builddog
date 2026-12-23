@@ -60,6 +60,14 @@ export function orderedPendingRequests(entries: readonly ApprovalEntry[]): Appro
     .sort((a, b) => order[a.requestKind ?? 'tool'] - order[b.requestKind ?? 'tool'])
 }
 
+/** The request that the dock shows: the one that the person paged to, while it still waits, else the first. */
+export function shownPendingRequest<Entry extends ApprovalEntry>(
+  ordered: readonly Entry[],
+  selectedId: string | null,
+): Entry | undefined {
+  return ordered.find((entry) => entry.requestId === selectedId) ?? ordered[0]
+}
+
 /**
  * Whether a request is answered in the composer's place rather than above it.
  * A question is: while it waits nothing can be sent, so the card takes the box
@@ -70,6 +78,10 @@ export function orderedPendingRequests(entries: readonly ApprovalEntry[]): Appro
 export function coversComposer(entry: ApprovalEntry): boolean {
   return entry.requestKind === 'question' && Boolean(entry.questions?.length)
 }
+
+// The shell that an agent wraps a command in, `/bin/zsh -lc '…'`: how the
+// command is run, not a file that it uses.
+const SHELL_WRAPPER = /^(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/(?:ba|z|da|k|fi)?sh(?=\s+-[a-z]*c\s)/u
 
 export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: string): boolean {
   if (!workspaceRoot) return false
@@ -89,7 +101,10 @@ export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: s
       return Boolean(candidate && !isPathWithinApprovalRoot(candidate, workspaceRoot))
     })
   }
-  return check(entry.input)
+  const { input } = entry
+  if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.command !== 'string')
+    return check(input)
+  return check({ ...input, command: input.command.replace(SHELL_WRAPPER, '') })
 }
 
 // The CLI convention marks a suggested answer with a "(Recommended)" suffix in
@@ -269,6 +284,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   busy,
   placement,
   footnote,
+  selectedId: heldSelectedId,
+  onSelect,
 }: {
   pendingApproval?: ApprovalEntry
   pendingApprovals?: ApprovalEntry[]
@@ -285,17 +302,21 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   placement?: 'tray' | 'composer'
   /** Passed to a question card's footer. */
   footnote?: React.ReactNode
+  /** The request that the person paged to, held by a view that acts on it too; without it the dock holds its own. */
+  selectedId?: string | null
+  onSelect?: (requestId: string | null) => void
 }) {
   const entries = orderedPendingRequests(pendingApprovals ?? (pendingApproval ? [pendingApproval] : [])).filter(
     (entry) => !placement || coversComposer(entry) === (placement === 'composer'),
   )
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const selectedIndex = Math.max(
-    0,
-    entries.findIndex((entry) => entry.requestId === selectedId),
-  )
+  const [ownSelectedId, setOwnSelectedId] = useState<string | null>(null)
+  const selectedId = heldSelectedId === undefined ? ownSelectedId : heldSelectedId
+  const shown = shownPendingRequest(entries, selectedId)
+  const selectedIndex = shown ? entries.indexOf(shown) : 0
   const navigate = (delta: number) =>
-    setSelectedId(entries[(selectedIndex + delta + entries.length) % entries.length]?.requestId ?? null)
+    (onSelect ?? setOwnSelectedId)(
+      entries[(selectedIndex + delta + entries.length) % entries.length]?.requestId ?? null,
+    )
   if (!entries.length) return null
   return (
     <div

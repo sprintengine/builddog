@@ -1,5 +1,6 @@
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
@@ -53,6 +54,7 @@ import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
+import { createAgentSecretTools } from '../agent-secrets/agent-secret-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -109,18 +111,16 @@ const CONVERSATION_LIST_EVENTS = new Set<ConversationEventType>([
 
 /**
  * Whether a conversation event changes what a paired device's list says: one
- * of CONVERSATION_LIST_EVENTS, or a session telling its agent's new model
- * list, which a device's model picker reads from the list.
+ * of CONVERSATION_LIST_EVENTS, a chat that starts or stops waiting on the
+ * person for a secret, or a session telling its agent's new model list, which
+ * a device's model picker reads from the list.
  */
 export function conversationEventMovesList(event: Pick<ConversationEvent, 'type' | 'payload'>): boolean {
   if (CONVERSATION_LIST_EVENTS.has(event.type)) return true
+  if (event.type !== 'session_updated') return false
+  if (typeof event.payload?.awaitingPerson === 'boolean') return true
   const capabilities = event.payload?.capabilities
-  return (
-    event.type === 'session_updated' &&
-    typeof capabilities === 'object' &&
-    capabilities !== null &&
-    'models' in capabilities
-  )
+  return typeof capabilities === 'object' && capabilities !== null && 'models' in capabilities
 }
 
 // The module host's contribution type, read off the tool set rather than
@@ -387,6 +387,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // A resumed sub-agent's next task goes as its first did: Studio's
       // message, through the send that resumes a resting chat.
       sendTask: subagentTaskSender(core),
+      signInOffered: core.subagentSignInOffered,
       providerResumes: (providerId) => core.conversations.getProviderCapabilities(providerId)?.resume === true,
       chats: {
         ...chats,
@@ -428,6 +429,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ),
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
+    // A password or a key that the agent asks the person for on a private card, and web requests made with one.
+    ...createAgentSecretTools({
+      secrets: core.agentSecrets,
+      isChat: ({ workspaceId, agentId }) =>
+        core.workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.runtimeKind === 'conversation',
+    }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
     // from this core's pool, beside the chats that work in it. And
     // `worktree.cleanup`, which the person asks an agent for to clean this
@@ -993,7 +1000,7 @@ function subagentTaskSender(core: StudioCore) {
     chat: { workspaceId: string; agentId: string },
     message: string,
     starter: AgentStarter,
-  ): Promise<{ ok: true } | { ok: false; message: string }> => {
+  ): Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }> => {
     const host = core.createConversationHost({
       origin: SUBAGENT_TASK_ORIGIN,
       hookAs: { inputKind: 'subagent', from: 'agent', starter },
@@ -1003,7 +1010,11 @@ function subagentTaskSender(core: StudioCore) {
     const sent = await host.command(key, SUBAGENT_TASK_CLIENT_ID, randomUUID(), { kind: 'send', message })
     return sent.ok
       ? { ok: true }
-      : { ok: false, message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot }
+      : {
+          ok: false,
+          message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot,
+          ...(sent.failure ? { failure: sent.failure } : {}),
+        }
   }
 }
 

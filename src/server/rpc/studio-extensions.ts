@@ -5,7 +5,7 @@ import type {
   StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
 
@@ -38,8 +38,10 @@ type Kept = <A extends { ok: boolean; error?: StudioErrorBody }>(
 ) => Promise<A | Refused<'unavailable'>>
 
 export type StudioExtensionsHandlerOptions = {
-  /** The domain; without it, every method is answered `unavailable`. */
+  /** The domain; without it, every method but `cliPlugins.*` is answered `unavailable`. */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue, where there is no domain that has it. */
+  cliCatalogue?: StudioCliCatalogue
   /** The first answer to a command id is every retry's. */
   once: Kept
   /** A client's command id, namespaced by the client. */
@@ -69,6 +71,7 @@ function ok<T>(result: T): { ok: true; result: T } {
 
 export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerOptions): StudioExtensionsHandlers {
   const { extensions } = options
+  const clis = extensions ?? options.cliCatalogue
 
   /** A command carried out once under the client's id; its params without the id go to the domain. */
   function command<M extends Method, R>(
@@ -100,11 +103,11 @@ export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerO
     'marketplace.uninstall': ({ commandId, ...input }, asking) =>
       command('marketplace.uninstall', commandId, asking, (domain) => domain.marketplace.uninstall(input)),
 
-    'cliPlugins.list': () => (extensions ? ok(extensions.cliPlugins()) : unserved('cliPlugins.list')),
+    'cliPlugins.list': () => (clis ? ok(clis.cliPlugins()) : unserved('cliPlugins.list')),
     'cliPlugins.availability': async (input) =>
-      extensions ? ok(await extensions.cliAvailability(input)) : unserved('cliPlugins.availability'),
+      clis ? ok(await clis.cliAvailability(input)) : unserved('cliPlugins.availability'),
     'cliPlugins.launchPreview': (input) =>
-      extensions ? ok(extensions.launchPreview(input)) : unserved('cliPlugins.launchPreview'),
+      clis ? ok(clis.launchPreview(input)) : unserved('cliPlugins.launchPreview'),
 
     'studioPlugin.status': async ({ workspaceFolder }, asking) => {
       if (!extensions) return unserved('studioPlugin.status')

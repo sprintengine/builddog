@@ -6,7 +6,7 @@
 import { afterEach, expect, test } from 'vitest'
 
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
-import { chatRuntimeOptions } from './componentsAgentPicker'
+import { chatRuntimeOptions, modelReasoning } from '../../ui/cliRuntimeCatalog'
 import { cb, click, draw, n, settle, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
@@ -119,6 +119,10 @@ test('it offers only the effort levels that each runtime’s chat runs, as creat
     {
       value: 'codex',
       label: 'Codex',
+      modelSelection: {
+        options: [{ id: 'deep', effortLevels: ['low', 'high', 'max', 'ultra'] }],
+        allowCustomId: false,
+      },
       reasoningSelection: { levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(level), default: 'medium' },
     },
     {
@@ -130,12 +134,13 @@ test('it offers only the effort levels that each runtime’s chat runs, as creat
     { value: 'cursor', label: 'Cursor', reasoningSelection: { levels: ['fast'].map(level), default: 'fast' } },
     { value: 'opencode', label: 'OpenCode' },
   ] as unknown as CliRuntimeOption[])
-  // Codex runs max and ultra only in its terminal.
-  expect(offered[0]!.reasoningSelection).toEqual({
+  // The CLI's own default model says nothing, so max and ultra wait for a model that lists them.
+  expect(modelReasoning(offered[0], undefined)).toEqual({
     levels: ['low', 'medium', 'high', 'xhigh'].map(level),
     default: 'medium',
   })
-  expect(offered[1]!.reasoningSelection).toEqual({ levels: ['low', 'high', 'max'].map(level), default: 'max' })
+  expect(modelReasoning(offered[0], 'deep')).toEqual({ levels: ['low', 'high', 'max', 'ultra'].map(level) })
+  expect(modelReasoning(offered[1], undefined)).toEqual({ levels: ['low', 'high', 'max'].map(level), default: 'max' })
   expect('reasoningSelection' in offered[2]!).toBe(false)
   expect(offered[3]).toEqual({ value: 'opencode', label: 'OpenCode' })
 
@@ -143,5 +148,5 @@ test('it offers only the effort levels that each runtime’s chat runs, as creat
   const ultra = chatRuntimeOptions([
     { value: 'codex', label: 'Codex', reasoningSelection: { levels: ['high', 'ultra'].map(level), default: 'ultra' } },
   ] as unknown as CliRuntimeOption[])
-  expect(ultra[0]!.reasoningSelection).toEqual({ levels: [level('high')] })
+  expect(modelReasoning(ultra[0], undefined)).toEqual({ levels: [level('high')] })
 })

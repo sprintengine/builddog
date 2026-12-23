@@ -18,6 +18,7 @@ import {
   type StudioMethodParams,
   type StudioMethodResult,
   type StudioTopicPayload,
+  STUDIO_AGENT_SECRETS_CAPABILITY,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { mapWithLimit } from '../../../../../shared/concurrency'
 import { randomId as commandId } from '../../../../../shared/random-id'
@@ -165,8 +166,9 @@ export async function askToSend<M extends 'session.send' | 'conversation.send'>(
     let answered: boolean
     try {
       const answer = await (await client()).request(method, params)
-      const refused = answer as { ok?: unknown; code?: unknown; retryAfterMs?: unknown }
-      if (refused.ok !== false || !passes(refused.code)) return answer
+      const refused = answer as { ok?: unknown; code?: unknown; retryAfterMs?: unknown; untilTurnEnds?: unknown }
+      // A command steered into a turn is refused for as long as the turn runs: the caller queues it.
+      if (refused.ok !== false || !passes(refused.code) || refused.untilTurnEnds) return answer
       busy = refused.code === 'busy'
       retryAfterMs = refused.retryAfterMs
       answered = true
@@ -513,7 +515,8 @@ export function createStudioChatServices(
         if (!('isFile' in stat)) throw new Error(copy.panels.agentChat.studioChat.buildDogAnsweredThatStatIn)
         return stat
       },
-      readImage: async (path) => (await ask(client, 'files.readImage', { path })).dataUrl,
+      readImage: async (path, purpose) =>
+        (await ask(client, 'files.readImage', { path, ...(purpose ? { purpose } : {}) })).dataUrl,
       repoRoot: async (folderPath, hostId) =>
         (await ask(client, 'files.repoRoot', { folderPath, ...(hostId === undefined ? {} : { hostId }) })).repoRoot,
     },
@@ -561,6 +564,8 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
     Pick<
       ConversationTransport,
       | 'setModel'
+      | 'setFastMode'
+      | 'switchAgent'
       | 'attachment'
       | 'rewind'
       | 'handoff'
@@ -575,6 +580,9 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'readContextBreakdown'
       | 'queue'
       | 'cancelQueued'
+      | 'sendQueuedNow'
+      | 'moveQueued'
+      | 'resumeQueued'
       | 'scheduleSend'
       | 'sendScheduledNow'
       | 'cancelScheduled'
@@ -585,6 +593,9 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'writeFileView'
       | 'followAgentSurface'
       | 'actOnAgentSurface'
+      | 'followSecretAsks'
+      | 'saveSecret'
+      | 'dismissSecret'
     >
   >
 
@@ -793,6 +804,20 @@ export function createStudioConversationParts(
           commandId: input.commandId ?? commandId(),
         }),
       ),
+    setFastMode: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
+      ),
+    switchAgent: (input) =>
+      outcome(async () => {
+        const { notice } = await ask(client, 'conversation.setModel', {
+          key: refOf(input.key),
+          commandId: commandId(),
+          cli: input.cli,
+          modelId: input.modelId,
+        })
+        return { ok: true as const, ...(notice ? { notice } : {}) }
+      }),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>
       outcome(() =>
@@ -836,6 +861,7 @@ export function createStudioConversationParts(
             )
           })
           const uploadIds = [...pictures, ...files]
+          if (input.leaves?.() === false) throw new Error(copy.panels.agentChatView.stoppedBeforeItWent)
           return await askUntilAnswered(client, 'conversation.send', {
             key: refOf(input.key),
             message: input.message,
@@ -857,6 +883,25 @@ export function createStudioConversationParts(
         ask(client, 'conversation.cancelQueued', {
           key: refOf(input.key),
           queuedId: input.queuedId,
+          commandId: commandId(),
+        }),
+      ),
+    sendQueuedNow: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.sendQueuedNow', {
+          key: refOf(input.key),
+          queuedId: input.queuedId,
+          commandId: commandId(),
+        }),
+      ),
+    resumeQueued: (input) =>
+      commanded(() => ask(client, 'conversation.resumeQueued', { key: refOf(input.key), commandId: commandId() })),
+    moveQueued: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.moveQueued', {
+          key: refOf(input.key),
+          queuedId: input.queuedId,
+          ...(input.beforeId === undefined ? {} : { beforeId: input.beforeId }),
           commandId: commandId(),
         }),
       ),
@@ -944,6 +989,7 @@ export function createStudioConversationParts(
           sessionId: input.sessionId,
           serverId: input.serverId,
           action: input.action,
+          ...(input.callbackUrl === undefined ? {} : { callbackUrl: input.callbackUrl }),
           commandId: commandId(),
         }),
       ),
@@ -1034,6 +1080,34 @@ export function createStudioConversationParts(
       }
     },
     actOnAgentSurface: (input) => ask(client, 'agentSurfaces.act', input),
+    // What the chat's agent asks for in secret, seen and answered where the chat lives (`agentSecrets.*`).
+    followSecretAsks: (input, follower) => {
+      let stopped = false
+      let stop: (() => void) | null = null
+      void client().then(
+        (studio) => {
+          if (stopped) return
+          if (!studio.supports(STUDIO_AGENT_SECRETS_CAPABILITY)) return follower.onEnd()
+          follower.onAccess(studioGrantAllows(studio.grant, 'agentSecrets.save'))
+          stop = studio.subscribe(
+            'agentSecrets.asks',
+            { key: refOf(input.key) },
+            { onPayload: ({ asks }) => follower.onAsks(asks), onEnd: () => follower.onEnd() },
+          )
+        },
+        () => {
+          if (!stopped) follower.onEnd()
+        },
+      )
+      return () => {
+        stopped = true
+        stop?.()
+      }
+    },
+    saveSecret: ({ key, name, values }) =>
+      commanded(() => ask(client, 'agentSecrets.save', { key: refOf(key), name, values, commandId: commandId() })),
+    dismissSecret: ({ key, name }) =>
+      commanded(() => ask(client, 'agentSecrets.dismiss', { key: refOf(key), name, commandId: commandId() })),
     revert: (input) =>
       outcome(() =>
         ask(client, 'conversation.revert', {

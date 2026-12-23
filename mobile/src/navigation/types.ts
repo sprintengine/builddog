@@ -97,7 +97,8 @@ export type HomeStackParamList = {
   /** The agents a chat sent off to work. Reads the open chat's live state; it holds no socket of its own. */
   ConversationAgents: { deviceId: string; workspaceId: string; agentId: string };
   /** One agent's own thread, by the id of the call that spawned it. */
-  ConversationAgent: { deviceId: string; workspaceId: string; agentId: string; laneId: string };
+  /** `item` is a step of the agent to go to. */
+  ConversationAgent: { deviceId: string; workspaceId: string; agentId: string; laneId: string; item?: string };
   ConversationWorkflow: { deviceId: string; workspaceId: string; agentId: string; taskId: string };
   /** A plan the chat's agent proposed, as a page, by its request id. */
   ConversationPlan: { deviceId: string; workspaceId: string; agentId: string; requestId: string };
@@ -121,6 +122,8 @@ export type HomeStackParamList = {
     workspaceId: string;
     agentId: string;
     files: import("../features/conversations/shownSteps").FileViewFile[];
+    /** The file that a reply linked to, read by its path rather than as one that the chat showed. */
+    linked?: boolean;
   };
   /** A chat's pull request, read through the desktop that lists it. */
   PullRequest: { deviceId: string; url: string };
@@ -155,7 +158,7 @@ export type HomeStackParamList = {
    * One surface panel of an extension on a paired desktop, opened from a
    * chat's page: its data is kept for the chat's workspace there.
    */
-  SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
+  SurfacePanel: { deviceId: string; workspaceId: string; agentId: string; extensionId: string; panelId: string; title: string };
   /**
    * One door of an extension, full screen, opened from Settings or by another
    * door. A surface door of the owner's own machines names only its extension

@@ -35,6 +35,7 @@ export function forkedAgentPatch(parent: AgentState, name: string): Partial<Agen
     ...(parent.conversationMode ? { conversationMode: parent.conversationMode } : {}),
     ...(parent.conversationModeHeld ? { conversationModeHeld: true as const } : {}),
     ...(parent.conversationReasoningEffort ? { conversationReasoningEffort: parent.conversationReasoningEffort } : {}),
+    ...(parent.conversationFast ? { conversationFast: true as const } : {}),
     ...(parent.conversationSkills?.length ? { conversationSkills: [...parent.conversationSkills] } : {}),
   }
 }

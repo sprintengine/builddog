@@ -129,13 +129,15 @@ function setup() {
       return input.agentId === 'a1' ? { ok: true, events: transcript } : { ok: true, events: [] }
     },
   }
-  return {
-    registry: createModuleActivityRegistry({
-      getWorkspaces: () => workspaces,
-      runtime,
-    }),
-    reads,
+  const unread = () => {
+    throw new Error('listing chats and prompts reads no steps')
   }
+  const { registry } = createModuleActivityRegistry({
+    getWorkspaces: () => workspaces,
+    runtime,
+    sessions: { subscribe: unread, loadEarlier: unread, getToolDetail: unread },
+  })
+  return { registry, reads }
 }
 
 test('listChats summarises every chat with a transcript, newest first, filtered by window and workspace', async () => {

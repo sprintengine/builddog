@@ -91,7 +91,8 @@ seconds, each at most 64 KiB.
 | `worker.read`, `worker.operate` | what `methods()` sends | — | `extension:read`, `extension:operate` |
 | `toast` | `{ tone, message, detail? }`, in the window that opened it | — | `extension:read` |
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |
-| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column? }`: a file's tab at a 1-based line and column. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
+| `chat.quote` | `{ workspaceId, id, text }` → `{ quoted }`: the text as a quote in the message box of the chat whose `agentId` is `id`, never sent. At most 8,000 characters. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
+| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column?, item? }` → `{ focused, found? }`: a file's tab at a 1-based line and column, or a chat at an `item` in it (the `conversations` topic). Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
 | `doors.open` | `{ id }`: one of the extension's own doors | — | `extension:read` |
 | `links.open` | `{ url }` → `{ opened }`: an `https:` or `http:` address, in the person's browser. Only after the person's press in the surface (`not_permitted` otherwise); any other address is `invalid_params`. BuildDog asks the person first, and `opened` is false when they said no | — | `extension:read` |
 | `nav.set` | `{ items, selected?, create? }`: a door's list in the sidebar (`studio.nav.set`) | — | `extension:read` |

@@ -94,14 +94,15 @@ type Session = {
 function retryAnnouncement(session: Session, payload: Record<string, unknown> | undefined): string | null {
   const attempt = typeof payload?.attempt === 'number' ? payload.attempt : undefined
   const maxAttempts = typeof payload?.maxAttempts === 'number' ? payload.maxAttempts : undefined
-  if (attempt === undefined || maxAttempts === undefined) return null
+  if (attempt === undefined) return null
   const error = typeof payload?.error === 'string' ? payload.error : undefined
   const status = typeof payload?.status === 'number' ? payload.status : undefined
-  const reason = `${error ?? ''}|${status ?? ''}`
+  const words = typeof payload?.reason === 'string' ? payload.reason : undefined
+  const reason = `${error ?? ''}|${status ?? ''}|${words ?? ''}`
   const said = session.retrySaid
   if (said && said.turnId === payload?.turnId && said.reason === reason && attempt > 1) return null
   session.retrySaid = { turnId: payload?.turnId, reason }
-  return retryLabel({ attempt, maxAttempts, error, status })
+  return retryLabel({ attempt, maxAttempts, error, status, reason: words })
 }
 const emptyState = (): SessionState => ({
   events: [],
@@ -806,5 +807,8 @@ export function useConversationSession(
     return shared ? restoreClippedEvents(conversationTransport, shared) : Promise.resolve()
   }, [conversationTransport])
 
-  return { ...state, loadEarlier, restoreClipped }
+  // For a reader that is not seen and still needs what it was held back from.
+  const catchUp = useCallback((): void => catchUpRef.current(), [])
+
+  return { ...state, loadEarlier, restoreClipped, catchUp }
 }

@@ -1033,6 +1033,8 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     requestId?: string | number | null,
     /** The asking connection's lifetime: a call still running when it ends is cancelled. */
     signal?: AbortSignal,
+    /** Sends the asking connection a notification, where it has a stream to hear one on. */
+    notify?: (message: Record<string, unknown>) => void,
   ): Promise<Record<string, unknown> | null> {
     if (!isRecord(parsed) || parsed.jsonrpc !== '2.0' || typeof parsed.method !== 'string') {
       return jsonRpcErrorResponse(
@@ -1066,6 +1068,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         metadata,
         ...(requestId === undefined ? {} : { requestId }),
         ...(signal ? { signal } : {}),
+        ...(notify ? { notify } : {}),
       })
       if (isNotification) return null
       if (outcome.kind === 'no_response') return { jsonrpc: '2.0', id, result: {} }
@@ -1510,7 +1513,15 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return
     }
     try {
-      const answer = await handleMessage(parsed, session.context, device, null, undefined, session.ended.signal)
+      const answer = await handleMessage(
+        parsed,
+        session.context,
+        device,
+        null,
+        undefined,
+        session.ended.signal,
+        (message) => sendStream(session, message),
+      )
       if (answer) sendStreamText(session, encodeDeviceAnswer(answer))
     } catch (error) {
       // A request that failed past its handler (a result JSON cannot encode)

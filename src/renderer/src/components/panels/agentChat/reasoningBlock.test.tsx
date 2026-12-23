@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ReasoningBlock, reasoningPreview } from './reasoningBlock'
-import { partitionWorkTimeline, WorkTimeline } from './timelineRows'
+import { partitionWorkTimeline } from '../../../../../../packages/conversation-timeline/src/workParts'
+import { WorkTimeline } from './timelineRows'
 import type { TranscriptToolEntry } from './conversationProjection'
 
 const tool = (id: string, name = 'Read'): TranscriptToolEntry => ({

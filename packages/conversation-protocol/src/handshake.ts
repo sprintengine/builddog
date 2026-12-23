@@ -65,6 +65,13 @@ export const CONVERSATION_SEND_SKILLS_CAPABILITY = 'conversation-send-skills' as
  */
 export const CONVERSATION_STEER_SENDS_CAPABILITY = 'conversation-steer-sends' as const
 /**
+ * A message may decline the permission or the plan that the agent waits on:
+ * `send` takes `declines` beside `steer`. A desktop without it drops the
+ * member, so the request goes on waiting and the message is held behind it;
+ * a client then offers no such send.
+ */
+export const CONVERSATION_DECLINE_SENDS_CAPABILITY = 'conversation-decline-sends' as const
+/**
  * One agent a chat spawned may be stopped by itself, as its card's and its
  * lane's Stop does on the desktop: `stopSubagent` names the agent by the call
  * that spawned it (its lane's `toolUseId`), and the chat, its turn and its
@@ -107,6 +114,12 @@ export const CONVERSATION_CHANGES_CAPABILITY = 'conversation-changes' as const
  */
 export const CONVERSATION_HANDOFF_CAPABILITY = 'conversation-handoff' as const
 /**
+ * A chat may move to another agent and keep its transcript: `setModel` names
+ * the agent's CLI (`cli`) beside the model, and the next message hands the new
+ * agent the conversation so far.
+ */
+export const CONVERSATION_AGENT_SWITCH_CAPABILITY = 'conversation-agent-switch' as const
+/**
  * A chat may be taken back to before one of its messages, as its Edit from
  * here does on the desktop: `rewind` names the message by its `seq`, and the
  * desktop drops it and every turn after it from the agent's context. A listed
@@ -136,10 +149,20 @@ export const CONVERSATION_SEND_MODE_CAPABILITY = 'conversation-send-mode' as con
  */
 export const CONVERSATION_REASONING_EFFORT_CAPABILITY = 'conversation-reasoning-effort' as const
 /**
+ * A chat may be switched to its model's faster speed, which can cost more: a
+ * listed chat's models say which of them has one (`fastMode` on
+ * `ConversationWireModelOption`), the chat says whether it is on (`fast`), and
+ * `setFastMode` changes it from the next turn. A new chat may start with it on
+ * (`fast` on a create). A desktop without it runs every chat at the standard
+ * speed.
+ */
+export const CONVERSATION_FAST_MODE_CAPABILITY = 'conversation-fast-mode' as const
+/**
  * A live chat's MCP servers may be reconnected and switched on or off, as its
  * composer's server rows do on the desktop: `mcpServerAction`, where a listed
  * chat names the actions its provider takes (`capabilities.mcpServerActions`).
- * A sign-in stays on the desktop, whose CLI waits for its callback there.
+ * `sign-in` is among them where the desktop can finish one from the address that
+ * the device's browser ended on (`callbackUrl`).
  */
 export const CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY = 'conversation-mcp-server-actions' as const
 /**
@@ -315,6 +338,7 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_COMMANDS_CAPABILITY,
   CONVERSATION_SEND_MODE_CAPABILITY,
   CONVERSATION_REASONING_EFFORT_CAPABILITY,
+  CONVERSATION_FAST_MODE_CAPABILITY,
   CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY,
   CONVERSATION_RESTART_SESSION_CAPABILITY,
   CONVERSATION_SCHEDULED_SENDS_CAPABILITY,
@@ -326,6 +350,8 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
+  CONVERSATION_AGENT_SWITCH_CAPABILITY,
+  CONVERSATION_DECLINE_SENDS_CAPABILITY,
 ] as const
 
 export type ConversationCapability = (typeof CONVERSATION_CAPABILITIES)[number]

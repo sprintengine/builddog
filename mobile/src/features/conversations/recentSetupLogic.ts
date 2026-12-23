@@ -1,5 +1,5 @@
-// The setups that New's model picker leads with: a CLI, its model, the effort
-// and the access, together, as this phone last started chats with them. Pure,
+// The setups that New's model picker leads with: a CLI, its model, the effort,
+// the speed and the access, together, as this phone last started chats with them. Pure,
 // so that the regression suite reads the rules that the picker draws by.
 
 import { chatCliMark, type ChatListRow } from "./conversationListLogic";
@@ -8,7 +8,9 @@ import { PERMISSION_PRESET_OPTIONS, type PermissionPreset } from "./launchLogic"
 import {
   effortLabel,
   familyForModel,
+  hasFastMode,
   keptEffort,
+  modelLevels,
   pickedWindowLabel,
   pickerLabel,
   type PickerProvider,
@@ -23,6 +25,8 @@ export type ChatSetup = {
   cli: string;
   model: string | null;
   effort: string | null;
+  /** The model's faster speed, which can cost more. */
+  fast: boolean;
   access: PermissionPreset | null;
 };
 
@@ -36,7 +40,7 @@ const KEPT = 12;
 
 const words = copy.phone.conversations.recentSetups;
 
-const setupKey = (setup: ChatSetup) => JSON.stringify([setup.cli, setup.model, setup.effort, setup.access]);
+const setupKey = (setup: ChatSetup) => JSON.stringify([setup.cli, setup.model, setup.effort, setup.fast, setup.access]);
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
@@ -49,10 +53,10 @@ export function normalizeRecentSetups(raw: unknown): ChatSetup[] {
   const setups: ChatSetup[] = [];
   for (const entry of raw as unknown[]) {
     if (!entry || typeof entry !== "object") continue;
-    const { cli, model, effort, access } = entry as Record<string, unknown>;
+    const { cli, model, effort, fast, access } = entry as Record<string, unknown>;
     const preset = PERMISSION_PRESET_OPTIONS.find((option) => option.id === access)?.id ?? null;
     if (!text(cli) || (preset === null && access !== null)) continue;
-    setups.push({ cli: cli as string, model: text(model), effort: text(effort), access: preset });
+    setups.push({ cli: cli as string, model: text(model), effort: text(effort), fast: fast === true, access: preset });
   }
   return setups.slice(0, KEPT);
 }
@@ -65,8 +69,8 @@ export function recordRecentSetup(setups: readonly ChatSetup[], started: ChatSet
 
 /**
  * What the listed chats say of the setups in use, the chat that moved last
- * first. A chat names its CLI and its model alone, so the effort and the
- * access are left at their defaults rather than guessed.
+ * first. Only the CLI and the model are read from a chat: the effort, the speed
+ * and the access are left at their defaults.
  */
 export function setupsOfChats(
   chats: readonly { thread: Pick<ChatListRow["thread"], "providerId" | "modelId" | "models" | "updatedAt"> }[],
@@ -76,7 +80,7 @@ export function setupsOfChats(
     const mark = chatCliMark(thread);
     if (mark.kind === "chat") continue;
     const model = thread.modelId && thread.modelId !== DEFAULT_MODEL_ID ? thread.modelId : null;
-    const setup: ChatSetup = { cli: mark.cli, model, effort: null, access: null };
+    const setup: ChatSetup = { cli: mark.cli, model, effort: null, fast: false, access: null };
     if (!setups.has(setupKey(setup))) setups.set(setupKey(setup), setup);
   }
   return [...setups.values()];
@@ -86,16 +90,18 @@ export function setupsOfChats(
  * The rows that lead the picker: the setups that this phone started, and then
  * those of the listed chats where a row is still free and the model has none.
  * A setup is left out when the desktop does not offer its CLI, its model or
- * its access. An effort that the CLI does not declare is not sent, so it is
- * not said either. The access is always said.
+ * its access. The effort is said, and applied, as the model can run it now. Fast
+ * is said where it is on, and is dropped where the model has none or New cannot
+ * send it (`fastOffered`). The access is always said.
  */
 export function recentSetups(input: {
   started: readonly ChatSetup[];
   listed: readonly ChatSetup[];
   providers: readonly PickerProvider[];
   accessOffered: (cli: string) => readonly { id: PermissionPreset; label: string }[];
+  fastOffered: boolean;
 }): RecentSetup[] {
-  const { started, listed, providers, accessOffered } = input;
+  const { started, listed, providers, accessOffered, fastOffered } = input;
   const unstarted = listed.filter((setup) => !started.some((own) => own.cli === setup.cli && own.model === setup.model));
   const rows: RecentSetup[] = [];
   for (const kept of [...started, ...unstarted]) {
@@ -107,7 +113,12 @@ export function recentSetups(input: {
     if (kept.model !== null && !family) continue;
     const access = accessOffered(kept.cli).find((option) => option.id === kept.access);
     if (kept.access !== null && !access) continue;
-    const setup = { ...kept, effort: keptEffort(provider.levels, kept.effort) };
+    const levels = modelLevels(provider, kept.model);
+    const setup = {
+      ...kept,
+      effort: keptEffort(levels, kept.effort),
+      fast: kept.fast && fastOffered && hasFastMode(provider, kept.model),
+    };
     const key = setupKey(setup);
     if (rows.some((row) => row.key === key)) continue;
     // The window is said only where it is not the model's usual one.
@@ -118,7 +129,12 @@ export function recentSetups(input: {
       key,
       setup,
       name: pickerLabel(providers, setup, setup.cli),
-      detail: [window, provider.levels.length ? effortLabel(provider.levels, setup.effort) : null, accessWords]
+      detail: [
+        window,
+        levels.length ? effortLabel(levels, setup.effort) : null,
+        setup.fast ? copy.ui.cliModelPicker.fast : null,
+        accessWords,
+      ]
         .filter(Boolean)
         .join(" · "),
     });
@@ -128,7 +144,7 @@ export function recentSetups(input: {
 
 /** Whether this is what New is set to. */
 export function sameSetup(a: ChatSetup, b: Omit<ChatSetup, "cli"> & { cli: string | null }): boolean {
-  return a.cli === b.cli && a.model === b.model && a.effort === b.effort && a.access === b.access;
+  return a.cli === b.cli && a.model === b.model && a.effort === b.effort && a.fast === b.fast && a.access === b.access;
 }
 
 /** The CLIs with those used last first. One that was never used keeps its place after them. */

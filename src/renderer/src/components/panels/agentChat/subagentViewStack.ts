@@ -73,6 +73,16 @@ export function pushSubagentView(workspaceId: string, rootAgentId: string, view:
   write(workspaceId, rootAgentId, at >= 0 ? views.slice(0, at + 1) : [...views, view])
 }
 
+/**
+ * Draw a subagent straight over its chat, whatever was drawn over the chat
+ * before. One that is on top already stays as it is.
+ */
+export function showSubagentView(workspaceId: string, rootAgentId: string, view: SubagentView): void {
+  const top = readSubagentViews(workspaceId, rootAgentId).at(-1)
+  if (top && sameView(top, view)) return
+  write(workspaceId, rootAgentId, [view])
+}
+
 /** One level back: the view under the top, which is the chat itself at the bottom. */
 export function popSubagentView(workspaceId: string, rootAgentId: string): void {
   write(workspaceId, rootAgentId, readSubagentViews(workspaceId, rootAgentId).slice(0, -1))

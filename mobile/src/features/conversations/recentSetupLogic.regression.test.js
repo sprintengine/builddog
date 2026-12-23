@@ -37,9 +37,15 @@ const providers = newChatProviders([
   runtime("codex", "Codex", [{ id: "gpt", label: "GPT" }]),
 ]);
 const everyAccess = (cli) => offeredPermissionPresets({ fourPresets: true, cli });
-const setup = (cli, model = null, effort = null, access = null) => ({ cli, model, effort, access });
-const rows = (started, listed = [], accessOffered = everyAccess) =>
-  recentSetups({ started, listed, providers, accessOffered }).map((row) => [row.name, row.detail]);
+const setup = (cli, model = null, effort = null, access = null, fast = false) => ({
+  cli,
+  model,
+  effort,
+  fast,
+  access,
+});
+const rows = (started, listed = [], accessOffered = everyAccess, fastOffered = true) =>
+  recentSetups({ started, listed, providers, accessOffered, fastOffered }).map((row) => [row.name, row.detail]);
 
 test("a started setup goes to the front, once only, and the list stays short", () => {
   const first = setup("codex", "gpt");
@@ -94,7 +100,7 @@ test("the listed chats fill the free rows, with the effort and access left at th
   });
   const listed = setupsOfChats([
     chat("codex-agent", "gpt", 10),
-    chat("claude-agent", "opus", 30),
+    chat("claude-agent", "opus", 30, { fast: true, reasoningEffort: "high" }),
     chat("claude-agent", "opus", 20),
     chat("whatever", "x", 50),
     chat("claude-agent", "default", 5),
@@ -116,7 +122,7 @@ test("the listed chats fill the free rows, with the effort and access left at th
 test("only the setup in use, in every part, is the current one", () => {
   const current = setup("claude-code", "opus", "high", "manual");
   assert.equal(sameSetup(current, { ...current }), true);
-  for (const other of [{ cli: null }, { model: "opus[1m]" }, { effort: null }, { access: "bypass" }])
+  for (const other of [{ cli: null }, { model: "opus[1m]" }, { effort: null }, { fast: true }, { access: "bypass" }])
     assert.equal(sameSetup(current, { ...current, ...other }), false);
 });
 
@@ -124,4 +130,59 @@ test("the CLIs used last come first, and the others keep their order", () => {
   const order = (setups) => providersByUse(providers, setups).map((provider) => provider.cli);
   assert.deepEqual(order([setup("codex"), setup("claude-code"), setup("codex", "gpt")]), ["codex", "claude-code", "aider"]);
   assert.deepEqual(order([]), ["aider", "claude-code", "codex"]);
+});
+
+test("Fast is part of a setup, and a setup stored without it has it off", () => {
+  const plain = setup("claude-code", "opus", "high", "manual");
+  const quick = { ...plain, fast: true };
+  assert.deepEqual(recordRecentSetup([plain], quick), [quick, plain]);
+  const { fast: _fast, ...older } = plain;
+  assert.deepEqual(normalizeRecentSetups([older, quick, { ...plain, fast: "yes" }]), [plain, quick, plain]);
+});
+
+test("Fast is said where it is on, and is dropped where it cannot be used", () => {
+  const model = (id, label, extra) => ({ id, label, family: id, familyDefault: true, contextLabel: "Standard", ...extra });
+  const withFast = newChatProviders([
+    {
+      ...runtime("codex", "Codex", []),
+      catalog: {
+        conversational: true,
+        providerLabel: "Codex",
+        models: [model("quick", "Quick", { fastMode: true }), model("plain", "Plain", {})],
+      },
+    },
+  ]);
+  const quick = setup("codex", "quick", null, "manual", true);
+  const read = (started, fastOffered) =>
+    recentSetups({ started, listed: [], providers: withFast, accessOffered: everyAccess, fastOffered }).map((row) => [
+      row.name,
+      row.detail,
+      row.setup.fast,
+    ]);
+  const started = [quick, { ...quick, fast: false }, { ...quick, model: "plain" }];
+  assert.deepEqual(read(started, true), [
+    ["Quick", "Fast · Manual", true],
+    ["Quick", "Manual", false],
+    ["Plain", "Manual", false],
+  ]);
+  // A schedule does not carry it, so the two setups that differ only in Fast are one row.
+  assert.deepEqual(read(started, false), [
+    ["Quick", "Manual", false],
+    ["Plain", "Manual", false],
+  ]);
+});
+
+test("the effort is said as the model can run it now", () => {
+  const levels = ["low", "medium", "high"].map((id) => ({ id, label: id }));
+  const [provider] = newChatProviders([runtime("claude-code", "Claude Code", [{ id: "opus", label: "Opus" }], levels)]);
+  const limited = { ...provider, models: [{ id: "opus", effortLevels: ["low", "medium"] }] };
+  const [row] = recentSetups({
+    started: [setup("claude-code", "opus", "high")],
+    listed: [],
+    providers: [limited],
+    accessOffered: everyAccess,
+    fastOffered: true,
+  });
+  assert.equal(row.setup.effort, "medium");
+  assert.equal(row.detail, "medium · Desktop default");
 });

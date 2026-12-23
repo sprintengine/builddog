@@ -71,8 +71,10 @@ these clocks and lists, each of which a reader takes as the summary states it:
 - `fileActivity`, the files the chat's tool calls are reading and editing, and
   the ones they finished with in the last minute, which the Files tree marks.
 - `backgroundTasks`, the shells, monitors and workflows the chat's process still
-  runs after its turn ended. A `session_updated` event carries it as the whole
-  list each time it changes.
+  runs after its turn ended, and the runs that its agent scheduled for later
+  (`scheduled`, with `nextRunAt`), which the process waits for. A
+  `session_updated` event carries it as the whole list each time it changes, and
+  a reader leaves out a kind that it does not know.
 - `goal`, the goal a Codex chat keeps working toward by itself, carried when it
   changes and as null once there is none. The turns that Codex starts toward the
   goal reach a client as `turn_started` with no `user_message` before them. That
@@ -215,6 +217,18 @@ The surfaces that a chat's agent draws in its chat (`surface.show` and
 `agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
 `agent-surfaces`, 2026-12-08; following is `conversation:read`, and a press is
 `conversation:operate`, as a send in the chat is).
+
+A password, a key or another secret that a chat's agent asks the person for
+(`secret.ask`) is a record of the chat on its BuildDog, followed with
+`agentSecrets.asks` and answered with `agentSecrets.save` or
+`agentSecrets.dismiss` (capability `agent-secrets`, 2026-12-22; following is
+`conversation:read`, and answering is `conversation:operate`). A value goes up
+and never comes down. A client that does not know the capability shows the
+call as a step of the work, and one that follows a chat on an older BuildDog
+does too, so nobody types into a box that cannot be sent. What a person types
+in the SecretField of an extension's panel goes up with `surfaces.saveSecret`
+(capability `surface-secrets`, 2026-12-22, `extensions:operate`). A client of a
+BuildDog without it draws no box, and says that BuildDog there needs an update.
 
 The programs a BuildDog's agents started on its machine and left running (a dev
 server, a headless browser, a script's helper) are read with `processes.list`
@@ -722,8 +736,12 @@ Anything else answers `{ focused: false }`. Before any of that, the window
 refuses a call that no press of the person's set off (`not_permitted`): a
 frame needs the person's activation while it holds the keyboard, and is admitted once and
 then not again for a second (`LINK_OPEN_COOLDOWN_MS`), as a sealed visual's
-link is. None of this has a wire capability: a window and its
-BuildDog are one build. The host capabilities `pull-requests`,
+link is. `chat.quote`, and the `item` that `tabs.focus` takes for a chat, find
+the chat in the same way and need the same press. None of this has a wire
+capability: a window and its BuildDog are one build. In a surface, `item` and
+`quoteInChat` belong to catalogue 10. A client that knows only an older
+catalogue refuses the whole surface with a sentence, so it never meets an
+argument that it does not know. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
 ### Skills and MCP servers from extensions
@@ -1041,6 +1059,10 @@ to say. A client lists a machine's chats from these rows alone, a chat no
 session holds included. `conversation-handoff` (2026-10-21) adds the owner-only
 `conversation.handoff`, a chat handed off to a fresh session instead of
 compacted, answered with the path of the file its messages were saved to.
+`conversation-agent-switch` (2026-12-23) lets `conversation.setModel` name `cli`,
+another of the BuildDog's agents, which the chat then moves to. A BuildDog without
+it drops the member and would read a change of model, so a client sends it only
+where it is advertised. A client from before it draws the move as a handoff.
 `files-write`, the owner-only `files.*` by root that the built-in Canvas used
 over a BuildDog's boards, was removed with it on 2026-12-17. `pull-requests` adds the owner-only `pullRequests.*`
 methods and stream, and `pull-request-tool-calls` the one method a client that
@@ -1094,6 +1116,22 @@ its transcript and the pictures its messages attached) and answered in pages of
 about 4 MB, the events and then the pictures, `nextOffset` null on the last. The
 first page reads the chat and holds it for that client and export id for five
 minutes from its last page; a later page of one no longer held is `not_found`.
+`conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and
+`conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`)
+(2026-12-22, `conversation:operate`) act on one message that a chat's queue holds,
+under `conversation-queued-sends`; no capability was added, since every peer runs
+the same build. A message in the `conversation.queued` frame has `command: true`
+when it opens with a slash command. The file that keeps the queue
+(`scheduled-messages`) did not change shape: the order of its entries is the order
+that they go in, and entries that an older version joined go as they were joined.
+`conversation.resumeQueued` (`key`, `commandId`) (2026-12-22, `conversation:operate`)
+lets go of what a person's Stop held back: those messages have `onHold: true` in the
+`conversation.queued` frame and in the file. A client from before it shows them as
+waiting and has no Resume; its next message, sent or queued, releases them and goes
+first. An older client's Stop and send on a message that the server holds is a plain
+`interrupt`, so there the message is held as well, until the person sends one. A server from before it
+never says `onHold`, so nothing offers Resume. A version that goes back to before it
+ignores the field and sends the messages when the chat is free.
 What a follower of one chat reads and does beside its stream, by the chat's key,
 as the tailnet lane served it (2026-11-12, `followed.ts`): the per-chat push
 topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and
@@ -1151,7 +1189,9 @@ session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
 `agent-runtimes` is `cliRuntimes.detect`, `.installMethods`, `.install`,
 `.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
 machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
-`.setEnabled` with `cliVersions.changed`. Every BuildDog advertises it: the
+`.setEnabled` with `cliVersions.changed`. It is also the catalogue that a
+window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`),
+which a server from before 2026-12-23 answers only where it has `extensions`. Every BuildDog advertises it: the
 desktop in process or in a process of its own, and a server on a WSL or SSH
 machine, about the CLIs on that machine. `agent-settings` is
 `cliModels.discover` with `cliModels.changed`, `launchSettings.get`, `.update`
@@ -1162,6 +1202,11 @@ person's settings to each server that it owns (a WSL distribution's, an SSH
 machine's or a chat container's), which takes them as its own; a desktop's
 own server answers it `unavailable`. Every server is the same build, so it
 needs no capability of its own (`docs/launch-settings-ownership.md`).
+`customAgents.list`, `.save` and `.remove`, an owner's under `custom-agents`
+(2026-12-22), are the agents that the person added on that machine.
+`customAgents.registry` and `.install`, an owner's under `agent-registry`
+(2026-12-23), install one from the public registry. Every other
+client sees such an agent in `cliRuntimes.list`, with the id `acp-<name>`.
 `workspaceSync.setShownChats`, under `workspace-sync`, is how that desktop
 also tells each of those servers which of its chats the desktop's windows have
 in front, for the rest sweep there. A server from before it refuses the method,
@@ -1461,9 +1506,8 @@ the extension's approval, the approval its document was built under
 draws the frame inside `/ext-frame-host/<hash>`. Offered with `extension-host`.
 A client draws no extension surface without it. `extension-host` (2026-11-18) is the capability under which a BuildDog serves its extensions, with everything that they need. `extensions` (2026-11-13) is what a desktop's BuildDog is extended with
 beyond its modules: the marketplace's registry and each installed entry against
-it (`marketplace.read`, `.updateStates`), the agent CLIs' plugin catalogue
-(`cliPlugins.list`, `.availability`, `.launchPreview`) and the hosted sources
-feed (`sourcesFeed.get`), all under `providers:read`; BuildDog's own plugin in a
+it (`marketplace.read`, `.updateStates`) and the hosted sources feed
+(`sourcesFeed.get`), all under `providers:read`; BuildDog's own plugin in a
 workspace (`studioPlugin.status`) under `files:read`, in a folder the BuildDog
 knows for a client that is not an owner. Reviewing an entry, installing,
 updating and removing it (`marketplace.verify`, `.install`, `.update`,

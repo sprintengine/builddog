@@ -125,3 +125,19 @@ test('a command list is asked for with a chat CLI and an absolute folder, as ove
     fetchedAt: 0,
   })
 })
+
+test('a Stop is told before the turn is stopped, so that what waits in the chat is held in time', async () => {
+  const order: string[] = []
+  const { value } = deps({
+    interrupt: async () => {
+      order.push('interrupt')
+      return { ok: true as const, session }
+    },
+  })
+  const chat = createStudioChatBackend({ ...value, onStop: (sessionId) => order.push(`stop ${sessionId}`) })
+  assert.equal(
+    (await chat.interrupt({ sessionId: 's1', commandId: 'owner:4b1d3c8e-0000-4000-8000-000000000001' })).ok,
+    true,
+  )
+  assert.deepEqual(order, ['stop s1', 'interrupt'])
+})

@@ -1,6 +1,12 @@
 import type { ExtensionHooks } from '../extensions/hooks/extension-hooks'
+import { getPluginById } from '../../main/plugin-registry-instance'
+import type { McpServerValueStore } from '../mcp-servers/mcp-server-values'
+import { terminalServerValues } from '../mcp-servers/terminal-server-values'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import type { AgentStarter } from '../../shared/agent-state'
+import { subagentAwaitsSignIn } from '../../shared/conversation/subagentStatus'
+import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { conversationSignInName } from '../../main/conversation-sign-in-name'
 import { guardTerminalSpawn, hookTerminalPrompt, spawnInvokerOf } from '../extensions/hooks/launch-hooks'
 import { controlPlaneHooks } from '../extensions/hooks/control-plane-hooks'
 import { ownerInvoker, type ExtensionInvoker } from '../../main/module-host/extension-invocation'
@@ -92,8 +98,14 @@ export type StudioAgentTerminalsDeps = {
   workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord' | 'getState' | 'subscribe' | 'knowsEveryRecord'>
   workspaceSyncService: WorkspaceSyncService
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
+  /** The saved values of the person's MCP servers. */
+  mcpServerValues: McpServerValueStore
   conversations: ConversationBackend
-  subagents: Pick<SubagentLifecycle, 'result' | 'onStopped'>
+  subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
+  /** Whether a chat waits for the person to answer a secret its agent asked for. */
+  awaitsPerson(chat: { workspaceId: string; agentId: string }): boolean
+  /** Whether the person is offered a sub-agent's sign-in that carries its task on (subagent-sign-in.ts). */
+  signInOffered: (chat: { workspaceId: string; agentId: string }) => boolean
   onChatIdle: (listener: (summary: { sessionId: string; workspaceId: string; agentId: string }) => void) => void
   setChatIdleThresholdMs: (value: unknown) => void
   host?: StudioTerminalHost
@@ -184,6 +196,23 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     logDiagnostic: logTerminal,
     // What installed extensions add to an agent's host context in its project.
     agentContextFor: (cwd) => agentContextSections(dataDir, cwd),
+    mcpServerValues: async (settings, { cli, ...launch }) => {
+      const manifest = getPluginById(cli)?.manifest
+      const { incomplete, ...ready } = await terminalServerValues(settings, deps.mcpServerValues, {
+        client: cli,
+        manifest,
+        ...launch,
+      })
+      for (const name of incomplete)
+        logTerminal({
+          level: 'warning',
+          // not-copy: this only goes to the diagnostics log, which no window shows.
+          title: 'MCP server without its saved values',
+          // not-copy: this only goes to the diagnostics log, which no window shows.
+          message: `${cli} can take a value for "${name}" here only in a plain file or on its command line, so it starts without it.`,
+        })
+      return ready
+    },
     ...(prepare
       ? {
           prepareLaunchIntegration: prepare.prepareLaunchIntegration,
@@ -268,16 +297,30 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
         : undefined
     },
     readSubagentResult: (child) => deps.subagents.result(child),
+    awaitsPerson: (child) => deps.awaitsPerson(child),
     readChild: (child) => {
       const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
       if (!agent?.subagentOf) return undefined
       const listed = conversations.listSessions({ workspaceId: child.workspaceId, agentId: child.agentId })
       const summary = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
-      if (!summary) return undefined
-      const phase = conversationSummaryPhase(summary)
+      const starting = deps.subagents.awaitsTask(child)
+      // One that never started has no session, and its record says how it ended.
+      if (!summary && !agent.subagentEnd && !starting) return undefined
+      const phase = summary ? conversationSummaryPhase(summary) : null
+      const cli = child.cli ?? cliForConversationProvider(agent.conversation?.providerId) ?? ''
       return {
         waiting: phase === 'waiting_for_approval' || phase === 'waiting_for_input',
-        ...(agent.subagentEnd ? { end: agent.subagentEnd } : {}),
+        ...(starting ? { starting } : {}),
+        ...(agent.subagentEnd
+          ? {
+              end: {
+                ...agent.subagentEnd,
+                ...(subagentAwaitsSignIn(agent, summary)
+                  ? { signIn: { name: conversationSignInName(cli), offered: deps.signInOffered(child) } }
+                  : {}),
+              },
+            }
+          : {}),
       }
     },
     usageLimit: (provider) => usageRateLimit(provider),

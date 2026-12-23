@@ -1,15 +1,15 @@
-// The effort levels that each chat provider runs, which its capabilities
-// report as `reasoningEfforts`. A CLI's manifest can declare more levels than
-// its chat runs: the rest run only in its terminal. A surface panel's
-// AgentPicker offers only these, the extension SDK's testing kit mirrors
-// them, and a drift test ties the two together.
+// The effort levels that each chat provider runs on any model, which its
+// capabilities report as `reasoningEfforts`. A model that lists its own levels
+// runs those instead (`modelEfforts` in chat-model-traits.ts), and that is how a
+// chat reaches the ones that only some models have. The extension SDK's testing
+// kit mirrors these, and a drift test ties the two together.
 
 import { conversationProviderForCli } from './conversation-harness'
 
 /** The levels that a Claude Code chat runs. */
 export const CLAUDE_AGENT_REASONING_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
-/** The levels that a Codex chat runs. Codex's terminal also runs `max` and `ultra`. */
+/** The levels that a Codex chat runs. A model can list `max`, `ultra` and `persistent` besides. */
 export const CODEX_CHAT_REASONING_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh']
 
 const BY_PROVIDER: Readonly<Record<string, readonly string[]>> = {

@@ -293,8 +293,10 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
   openChat: {
     description:
       "Brings a chat to the front, by its agent id, in the viewer's window: a chat of `workspaceId` when it is given, " +
-      "or else of the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
-    args: { id: dynamicString, workspaceId: dynamicString },
+      "or else of the surface's workspace. A door is in no workspace, so a door names it. `item` takes the person to a " +
+      'place in the chat: the id of a step, a call, a message, a turn or a lane, as the activity service names it. An ' +
+      'item that the chat does not hold leaves the chat where it is, and the surface says so. Only a press can run it.',
+    args: { id: dynamicString, workspaceId: dynamicString, item: dynamicString },
     required: ['id'],
     returnType: 'void',
     requiresUserActivation: true,
@@ -306,6 +308,16 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
       "the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
     args: { path: dynamicString, line: dynamicNumber, column: dynamicNumber, workspaceId: dynamicString },
     required: ['path'],
+    returnType: 'void',
+    requiresUserActivation: true,
+  },
+  quoteInChat: {
+    description:
+      'Brings a chat to the front and puts `text` in its message box as a quote, where the caret is, for the person to ' +
+      'add to and send. What they had typed stays, and nothing is sent. The text is at most 8,000 characters, and the ' +
+      'surface says so when it is longer. The chat is named as `openChat` names it. Only a press can run it.',
+    args: { id: dynamicString, workspaceId: dynamicString, text: dynamicString },
+    required: ['id', 'text'],
     returnType: 'void',
     requiresUserActivation: true,
   },

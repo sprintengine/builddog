@@ -70,6 +70,9 @@ import type {
   ConversationRewindResult,
   ConversationHandoffInput,
   ConversationHandoffResult,
+  ConversationSwitchAgentInput,
+  ConversationSwitchAgentResult,
+  ConversationSwitchUndo,
   ConversationForkInput,
   ConversationForkResult,
   ConversationImportTranscriptInput,
@@ -138,6 +141,7 @@ import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared
 import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
+import { referencesForAgent } from '../shared/chat-reference'
 import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
@@ -159,6 +163,12 @@ import {
 import { isRecord } from '../shared/records'
 import { getConversationProviderById } from './plugin-registry-instance'
 import { ProviderSecretStore } from './secret-store'
+import {
+  mcpSignInRequestFor,
+  mcpSignInReturnOf,
+  requestMcpSignInReturn,
+  type McpSignInReturn,
+} from './mcp-sign-in-return'
 import { clampSuspendIdleAfterMs, DEFAULT_SUSPEND_IDLE_AFTER_MS } from './terminal-reap-policy'
 import type { TerminalRootInfo } from './workspace-memory'
 import type { PowerActivity } from './power-activity'
@@ -172,22 +182,31 @@ import {
   type MockAdapterTurnInput,
   type ConversationProviderCursor,
   type ConversationProviderEventStream,
+  type ConversationProviderSteerResult,
 } from './providers/conversation-provider-adapter'
+import { recapIntro, recapMessages, recapText } from './conversation-handoff-recap'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
+import { createAcpModelMemory } from './providers/acp-model-memory'
+import { customAgentEnvironment, customAgentProfile } from './providers/custom-agent-profile'
+import { customAgentCli, customAgentNameFromId } from '../shared/custom-agents'
+import { customAgentOfProvider } from '../server/custom-agents/custom-agent-store'
 import { leadingCommandFor } from './conversation-commands/leading-command'
 import { extensionHookRefusal, type ExtensionHooks } from '../server/extensions/hooks/extension-hooks'
 import { EXTENSION_HOOK_TOOL_BUDGET_MS } from '../../packages/extension-sdk/src/hooks'
 import type { AgentStarter } from '../shared/agent-state'
 import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
+import { fitEffort, modelEfforts, type ChatModelTraits } from '../shared/chat-model-traits'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
 import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { workspaceStorePath } from './workspace-store'
+import { ConversationSecretStream } from './conversation-secret-stream'
+import type { SecretMask } from '../server/agent-secrets/secret-mask'
 import {
   ConversationEventLog,
   isMergeableDelta,
@@ -259,6 +278,10 @@ export type ConversationTerminalHandoffTarget = {
 }
 
 type RuntimeSession = ConversationSessionSummary & {
+  // The MCP sign-ins this session started, by server: where each returns to,
+  // which a pasted address is checked against (mcp-sign-in-return.ts), and
+  // when its server is signed in.
+  mcpSignIns?: Map<string, McpSignInReturn & { signedIn?: Promise<void> }>
   // The idle listeners were told this session came to rest, and it has not
   // been busy since (noteSettled).
   idleAnnounced?: boolean
@@ -332,7 +355,13 @@ type RuntimeSession = ConversationSessionSummary & {
   // history from then on, so a skill that stays attached is run once, not on
   // every message.
   invokedSkills?: Set<string>
-  approvalRequests: Map<string, PermissionModeRequest>
+  // Every request that waits on an answer, with the turn that its card is in:
+  // a steer can have moved the chat on to a later one.
+  approvalRequests: Map<string, PermissionModeRequest & { turnId?: string }>
+  // Never among the pending requests, which a turn waits on.
+  openQuestions: Map<string, OpenQuestion>
+  // The mode and the effort that the last turn ran in.
+  lastTurnRan?: Pick<OpenQuestion, 'mode' | 'reasoningEffort'>
   automaticApprovals: Map<string, string>
   // Requests an answer has been sent for, by the person, a remembered rule or
   // the chat's mode, whose resolution the provider has not reported yet. A
@@ -394,6 +423,15 @@ export type ConversationRuntimeOptions = {
    * session is started again by whichever side reaches it first.
    */
   heldChatMode?: (chat: { workspaceId: string; agentId: string }) => 'plan' | 'ask' | undefined
+  /** Whether a sub-agent that the chat started has not ended: it stops with the chat's session. */
+  hasOpenSubagents?: (chat: { workspaceId: string; agentId: string }) => boolean
+  /**
+   * Since when a chat has waited on the person for something that its log does
+   * not hold, such as a secret its agent asked for, or undefined when it does
+   * not. It counts as an open question does. `personAwaitedChanged` says when
+   * the answer to this changes.
+   */
+  personAwaitedSince?: (chat: { workspaceId: string; agentId: string }) => number | undefined
   /**
    * The Ask mode that a chat's launch holds it to, when the person picking a
    * permission preset may end it, or null. Picking a preset is the only way
@@ -402,6 +440,19 @@ export type ConversationRuntimeOptions = {
    * record, so that later turns run in the mode that their sender names.
    */
   releasableAskHold?: (chat: { workspaceId: string; agentId: string }) => { release: () => void } | null
+  /**
+   * Whether a chat's record asks for its model's faster speed
+   * (`AgentState.conversationFast`), and how to clear that. Read at each send,
+   * so that every sender's turn runs at the speed that the chat shows.
+   */
+  fastMode?: (chat: { workspaceId: string; agentId: string }) => { on: boolean; clear: () => void }
+  /**
+   * The effort that a chat's record keeps, for a turn that BuildDog starts itself
+   * (a launched agent's notice, a resume), whose sender has none to name.
+   */
+  reasoningEffortOf?: (chat: { workspaceId: string; agentId: string }) => string | undefined
+  /** What a provider's model can do, as its CLI last said; null when it has not said. */
+  modelTraits?: (providerId: string, modelId: string) => Promise<ChatModelTraits | null>
   /**
    * The loosest preset a chat may be switched to, for a sub-agent: its parent's,
    * or for a read-only one the preset it was started on. The cap otherwise
@@ -426,6 +477,8 @@ export type ConversationRuntimeOptions = {
    * (upload-references.ts).
    */
   uploadRoots?: string[]
+  /** The values that people gave this server's agents, which no chat's record may hold. */
+  secretMask?: SecretMask
   planStore?: ConversationPlanStore
   resolveSkills?: ConversationSkillsResolver
   adapters?: ConversationProviderAdapter[]
@@ -452,10 +505,9 @@ export type ConversationRuntimeOptions = {
   // servers and their skills' plugin folders. Read at each start; the default
   // reads the extensions' projection in this machine's data folder.
   extensionContributions?: () => ChatExtensionContributions
-  // The MCP servers that the person added for every project, for chats of one
-  // CLI. They ride with the extensions' servers, so a chat that is already
-  // running picks up one added since at its next turn.
-  userMcpServers?: (client: 'claude-code' | 'codex') => ConversationMcpServer[]
+  // The MCP servers that the person added for every project, for every CLI chat.
+  // A chat that is already running picks up one added since at its next turn.
+  userMcpServers?: () => ConversationMcpServer[]
   // Asked before a session starts and before every turn: brings the chat's
   // folder back when the worktree pool gave it back while the chat sat idle
   // (worktree-pool/chat-folder-guard.ts), so the agent never runs in a folder
@@ -533,6 +585,13 @@ type EmitOptions = {
   prepared?: boolean
   // Lines committed in the same write as the event: a command's receipt.
   records?: ConversationLogRecord[]
+  /** Hears an event that went out ahead of the one emitted: text held back until it was known to hold no secret. */
+  ahead?: (stamped: ConversationEvent | null) => void
+  /**
+   * A permission request as the provider sent it. What answers it reads this,
+   * since a masked path no longer says where it is. It is never recorded.
+   */
+  asked?: ConversationEvent['payload']
 }
 
 /**
@@ -540,6 +599,17 @@ type EmitOptions = {
  * gave none) and what the caller said it was. A turn command commits its
  * receipt with the message that opens its turn.
  */
+// A question the agent asked without waiting for the answer. It stays open
+// past its turn, so it is kept from the log, and carries what the message that
+// answers it runs under when no turn is left to steer.
+type OpenQuestion = {
+  seq: number
+  turnId?: string
+  questions: string[]
+  mode?: ConversationSendTurnInput['mode']
+  reasoningEffort?: string
+  answering?: boolean
+}
 type CommandInFlight = {
   id: string
   // The caller named the id (a message's `commandId` says it, for the caller
@@ -600,6 +670,9 @@ const ADAPTERS_WITHOUT_FALLBACK_HISTORY: ReadonlySet<string> = new Set([CLAUDE_A
 // longer than this shows its newest part; the card draws a few hundred
 // characters of it either way.
 const PEEK_TURN_BYTES = 256 * 1024
+
+/** How long a finished MCP sign-in is waited on for its server to connect. */
+const MCP_SIGNED_IN_WAIT_MS = 15_000
 
 // Same cadence as the terminal runtime's stale-terminal sweep: often enough
 // that an idle child process does not outlive the threshold by much, rare
@@ -669,6 +742,9 @@ type HeldToLimit = {
 
 export class ConversationRuntime {
   private readonly adapters = new Map<string, ConversationProviderAdapter>()
+  // The adapter of an agent that the person added, made when a chat first asks for it.
+  private readonly createCustomAdapter: (cli: string) => ConversationProviderAdapter
+  private readonly agentModelListeners = new Set<() => void>()
   private readonly secretStore: Pick<ProviderSecretStore, 'getStatus'>
   private readonly getProviderById: typeof getConversationProviderById
   private readonly stat: typeof stat
@@ -687,7 +763,12 @@ export class ConversationRuntime {
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
+  private readonly hasOpenSubagents: ConversationRuntimeOptions['hasOpenSubagents']
+  private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
+  private readonly fastMode: ConversationRuntimeOptions['fastMode']
+  private readonly reasoningEffortOf: ConversationRuntimeOptions['reasoningEffortOf']
+  private readonly modelTraits: ConversationRuntimeOptions['modelTraits']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
   private readonly chatInvoker: ConversationRuntimeOptions['chatInvoker']
@@ -732,6 +813,8 @@ export class ConversationRuntime {
   private readonly sideQuestions = new Map<string, AbortController>()
   private readonly sequenceInitializations = new Map<string, Promise<boolean>>()
   private readonly listeners = new Set<ConversationRuntimeListener>()
+  private readonly secretMask: SecretMask | undefined
+  private readonly secretStream: ConversationSecretStream | null
   // The text deltas of one log batch that have been published but not yet
   // handed to listeners, merged into one delta (`notify`).
   private liveDeltaRun: ConversationEvent | null = null
@@ -777,26 +860,34 @@ export class ConversationRuntime {
 
   constructor(options: ConversationRuntimeOptions) {
     this.secretStore = options.secretStore ?? new ProviderSecretStore()
+    this.secretMask = options.secretMask
+    this.secretStream = options.secretMask ? new ConversationSecretStream(options.secretMask) : null
     this.getProviderById = options.getProviderById ?? getConversationProviderById
     // Every CLI chat is handed the app's gateway at launch, whichever agent runs it.
     const studioGateway = options.resolveStudioMcpServer
       ? { resolveStudioMcpServer: options.resolveStudioMcpServer }
       : {}
     // And what the installed extensions hand agents (Claude Code and Codex
-    // chats), with the servers that the person added for every project.
+    // chats), with the servers that the person added for every project, which
+    // an ACP agent is handed too.
     const contributions = options.extensionContributions ?? defaultChatExtensionContributions
-    const extensionContributionsFor = (client: 'claude-code' | 'codex') => ({
-      extensionContributions: () => withUserMcpServers(contributions(), options.userMcpServers?.(client) ?? []),
-    })
+    const addedMcpServers = () => options.userMcpServers?.() ?? []
+    const extensionContributions = () => withUserMcpServers(contributions(), addedMcpServers())
     const defaultAdapters = [
       createMockConversationProvider(),
-      createClaudeAgentProvider({ ...studioGateway, ...extensionContributionsFor('claude-code') }),
-      createCodexConversationProvider({ ...studioGateway, ...extensionContributionsFor('codex') }),
-      ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, studioGateway)),
+      createClaudeAgentProvider({ ...studioGateway, extensionContributions }),
+      createCodexConversationProvider({ ...studioGateway, extensionContributions }),
+      ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, { ...studioGateway, addedMcpServers })),
     ]
     for (const adapter of options.adapters ?? defaultAdapters) {
       this.adapters.set(adapter.id, adapter)
     }
+    this.createCustomAdapter = (cli) =>
+      createAcpConversationProvider(customAgentProfile(cli), {
+        ...studioGateway,
+        addedMcpServers,
+        buildEnv: () => customAgentEnvironment(cli),
+      })
     this.stat = options.stat ?? stat
     this.history = createChatLogs({ database: options.database })
     this.eventLog = new ConversationEventLog({
@@ -826,7 +917,12 @@ export class ConversationRuntime {
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.heldChatMode = options.heldChatMode
+    this.hasOpenSubagents = options.hasOpenSubagents
+    this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
+    this.fastMode = options.fastMode
+    this.reasoningEffortOf = options.reasoningEffortOf
+    this.modelTraits = options.modelTraits
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
     this.chatInvoker = options.chatInvoker
@@ -965,8 +1061,10 @@ export class ConversationRuntime {
   /** Hear that an agent's model list was learned by asking it (`listAgentModels` with `probe`). */
   onAgentModelsChanged(listener: () => void): () => void {
     const stops = Array.from(this.adapters.values(), (adapter) => adapter.onAgentModelsChanged?.(listener))
+    this.agentModelListeners.add(listener)
     return () => {
       for (const stop of stops) stop?.()
+      this.agentModelListeners.delete(listener)
     }
   }
   getNativeProviderModels(providerId: string) {
@@ -1274,6 +1372,7 @@ export class ConversationRuntime {
       approvalRequests: new Map(),
       automaticApprovals: new Map(),
       answeredApprovals: new Set(),
+      openQuestions: new Map(),
       unpublishedApprovals: new Set(),
       cliRuntimes: input.cliRuntimes,
       permissionPreset: input.permissionPreset,
@@ -1304,9 +1403,13 @@ export class ConversationRuntime {
         .catch(() => undefined)
       if (first) this.updateExcerpts(session, first)
       for (const event of previousTranscript) this.updateExcerpts(session, event)
-      if (!stateful) session.history = completedHistory(previousTranscript)
-      else if (!ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id))
-        fallbackHistory = completedHistory(previousTranscript)
+      if (!stateful || !ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id)) {
+        // The turns that a rewind took out can fill the whole of this page.
+        const rewound = previousTranscript.some((event) => typeof event.payload?.rewoundFromSeq === 'number')
+        const history = rewound ? await this.readHistory(session) : completedHistory(previousTranscript)
+        if (stateful) fallbackHistory = history
+        else session.history = history
+      }
     }
     // The project's knowledge base: one line in the agent's standing
     // instructions, its folder readable, its MCP server started with the
@@ -1338,6 +1441,10 @@ export class ConversationRuntime {
       providerId: session.providerId,
       ...(resume?.sessionId ? { resumeSessionId: resume.sessionId } : {}),
     }).catch(() => undefined)
+    // A chat that moved here from another agent, whose first message has not
+    // gone yet: this agent is told what was said, with the file that holds it all.
+    const movedFile = resume?.movedFrom ? resume.handoffPath : undefined
+    const recap = movedFile ? recapMessages(await this.readHistory(session, { recap: true })) : undefined
     const start = () =>
       this.emitAll(
         session,
@@ -1351,6 +1458,14 @@ export class ConversationRuntime {
           ...(resume?.handoffPath ? { handoffPath: resume.handoffPath } : {}),
           ...readableAttachments(this.attachmentStore.directoryFor(session)),
           ...(session.history ? { fallbackHistory: session.history } : fallbackHistory ? { fallbackHistory } : {}),
+          ...(movedFile && recap
+            ? validation.adapter.handoff
+              ? { handoffSeed: recapText(movedFile, recap) }
+              : {
+                  seedFromHistory: true,
+                  fallbackHistory: [{ role: 'system' as const, content: recapIntro(movedFile) }, ...recap],
+                }
+            : {}),
           ...(session.subagentLanes.size > 0 ? { knownSubagentLanes: Array.from(session.subagentLanes) } : {}),
           // Continuation channel: the adapter opens a mirror turn here when its
           // child resumes after a `result` (background subagents completing).
@@ -1358,6 +1473,8 @@ export class ConversationRuntime {
           // A child that ends by itself (a crash, or exiting while the chat sat
           // idle) leaves the session holding no process.
           onChildExited: () => this.childExited(session),
+          // The provider session is gone from the machine: the messages go to a new one.
+          onSessionLost: () => this.handOffLostSession(session),
           onBeforeTool: (name) => this.captureBeforeTool(session, name),
           ...(this.extensionHooks ? { toolHooks: this.toolHooksFor(session) } : {}),
         }),
@@ -1368,7 +1485,9 @@ export class ConversationRuntime {
       // `isPermissionSettingRefusal`) is started again with no
       // permission setting rather than leaving the person with no chat, and
       // the chat says so. Only when that start works: a runtime that fails
-      // either way reports its first failure, and keeps the mode it was given.
+      // either way keeps the mode it was given. It reports the refusal when
+      // both starts were refused so, and else what stopped the second one: a
+      // sign-in that is missing, say, which choosing another mode cannot help.
       let fellBack: string | null = null
       try {
         await start()
@@ -1382,7 +1501,9 @@ export class ConversationRuntime {
           !isPermissionSettingRefusal(error) ||
           // Starting with no permission setting leaves the CLI to its own
           // configuration, which a managed policy's cap does not reach.
-          policyPermissionCap(machinePolicy()) !== null
+          policyPermissionCap(machinePolicy()) !== null ||
+          // Nor may a chat that just moved to this agent run looser than it did.
+          movedFile !== undefined
         )
           throw error
         validation.adapter.disposeChildProcess?.(sessionId, { reason: 'setting-changed' })
@@ -1390,10 +1511,10 @@ export class ConversationRuntime {
         delete session.permissionMode
         try {
           await start()
-        } catch {
+        } catch (second) {
           session.permissionPreset = preset
           if (mode) session.permissionMode = mode
-          throw error
+          throw isPermissionSettingRefusal(second) ? error : second
         }
         fellBack = permissionFallbackNotice(
           session.displayName ?? session.providerId,
@@ -1410,6 +1531,18 @@ export class ConversationRuntime {
       await this.sayKnowledgeNotice(session, knowledge.notice)
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
+      for (const task of session.backgroundTasks ?? [])
+        if (task.toolUseId)
+          await this.emit(
+            session,
+            this.eventForSession(session, 'tool_output', {
+              toolUseId: task.toolUseId,
+              output: '',
+              outputMode: 'append',
+              status: 'stopped',
+            }),
+            {},
+          )
       if (session.backgroundTasks)
         await this.emit(session, this.eventForSession(session, 'session_updated', { backgroundTasks: [] }), {})
       for (const agent of Array.from(session.runningSubagents.values()))
@@ -1423,7 +1556,9 @@ export class ConversationRuntime {
           {},
         )
       session.status = 'ready'
-      session.phase = 'idle'
+      const awaitedSince = this.personAwaitedSince?.(session)
+      session.phase = session.openQuestions.size > 0 || awaitedSince !== undefined ? 'waiting_for_input' : 'idle'
+      if (awaitedSince !== undefined) session.waitingSince ??= awaitedSince
       session.updatedAt = this.now()
       return { ok: true, session: this.toSummary(session) }
     } catch (error) {
@@ -1567,7 +1702,13 @@ export class ConversationRuntime {
     if (held && 'busy' in held) return folderBusy(held)
     const folder = { hold: held }
     try {
-      return await this.sendTurnInFolder(session, input, command, { message, attachments, files }, folder)
+      return await this.sendTurnInFolder(
+        session,
+        input,
+        command,
+        { message, typed: sent.typed, attachments, files },
+        folder,
+      )
     } finally {
       folder.hold?.release()
     }
@@ -1634,10 +1775,13 @@ export class ConversationRuntime {
     command: CommandInFlight | undefined,
     {
       message,
+      typed,
       attachments,
       files,
     }: {
       message: string
+      /** The person typed it, so what its links ask is asked by them. */
+      typed: boolean
       attachments: NonNullable<ConversationSendTurnInput['attachments']>
       files: ConversationAttachedFile[]
     },
@@ -1658,8 +1802,6 @@ export class ConversationRuntime {
 
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
-    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter) : null
-    if (steerRefused) return steerBusy(steerRefused)
     if (!isSessionBusy(session) && session.stateful) await this.followKnowledgeBase(session, adapter)
 
     // A chat held to a mode runs every turn in it, so no sender (a queued
@@ -1684,6 +1826,22 @@ export class ConversationRuntime {
         cli: cliForConversationProvider(session.providerId),
         cwd: session.workspaceRoot,
       }) !== null
+    // A command is never sent into a running turn: the CLI would run it in
+    // place of the work that the turn is on. It is refused as busy, so whoever
+    // sent it holds it for a turn of its own.
+    if (input.steer && opensWithCommand && isSessionBusy(session))
+      return { ...steerBusy(copy.main.conversationRuntime.aCommandGoesInA), untilTurnEnds: true }
+    // The request that this message declines, while it still waits. An agent
+    // that takes a reason hears the words with the refusal, where the message
+    // lands (`steerRunningTurn`). Any other is refused here, and the message
+    // then goes as every steer does.
+    let declining = input.steer && input.declines && declinable(session, input.declines) ? input.declines : null
+    if (declining && (!adapter.declineWith || attachments.length > 0 || steerRefusal(session, adapter, declining))) {
+      await this.respondNow({ sessionId: session.sessionId, requestId: declining, approved: false, decision: 'deny' })
+      declining = null
+    }
+    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter, declining) : null
+    if (steerRefused) return steerBusy(steerRefused)
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
@@ -1718,7 +1876,7 @@ export class ConversationRuntime {
     if (gone()) return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
     // A steer is sent only over a turn that is still open; a send made as a
     // steer over a turn that has since ended is an ordinary send.
-    if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
+    if (isSessionBusy(session) && (!input.steer || opensWithCommand)) return busyRefusal(session)
     // An ordinary send now, though it came in over a busy session: it starts
     // its turn as any send to a resting session does, under the folder's hold
     // and after the folder check (`sendTurn`).
@@ -1757,7 +1915,9 @@ export class ConversationRuntime {
     // A passage quoted from an earlier reply rides in the message as a token
     // (shared/chat-quotes.ts); the agent reads it expanded — `[quote N]` where
     // it stood and the passages set out after the words — while the transcript
-    // keeps the token, so the message is drawn with its chips again.
+    // keeps the token, so the message is drawn with its chips again. A chat or
+    // a model that the person picked with `@` is a link, and what it asks is
+    // said after the words (shared/chat-reference.ts).
     const agentMessage = expandQuotesForAgent(message)
     const knowledgeLine = opensWithCommand ? undefined : session.knowledgeOwed
     const providerMessage = [
@@ -1766,6 +1926,7 @@ export class ConversationRuntime {
       knowledgeLine,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
+      typed ? referencesForAgent(message) : undefined,
       mentions.context,
       filesContext,
     ]
@@ -1785,6 +1946,7 @@ export class ConversationRuntime {
         ...(input.subagentMessage ? { subagentMessage: input.subagentMessage } : {}),
         ...composedAtOf(input),
         ...(input.limit ? { limit: input.limit } : {}),
+        declining,
       })
 
     const turnId = `turn_${this.randomId()}`
@@ -1898,11 +2060,22 @@ export class ConversationRuntime {
                 content: [agentMessage, mentions.context, filesContext, imagesContext].filter(Boolean).join('\n\n'),
               },
             ]
+        const traits = await this.modelTraits?.(session.providerId, session.modelId).catch(() => null)
+        const fast = this.turnSpeed(session, traits)
+        // The chat's effort, as the model that this turn runs on can take it.
+        const reasoningEffort = fitEffort(
+          input.reasoningEffort ?? (input.origin ? this.reasoningEffortOf?.(session) : undefined),
+          modelEfforts(session.capabilities?.reasoningEfforts, traits?.effortLevels),
+        )
         // Held to the caller's limit where the turn is handed to the agent
         // (`turnWithoutFlagOnFailure`), which says here what it refused it with.
         const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
         // From here a steer can join this turn: the provider is being handed it.
         if (session.activeTurnId === turnId) session.providerTurn = providerTurn
+        session.lastTurnRan = {
+          ...(mode ? { mode } : {}),
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+        }
         // Attachments are carried live into the turn call; only vision-capable
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
@@ -1920,7 +2093,8 @@ export class ConversationRuntime {
               requestId,
               message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
               skills: skills.ids,
-              reasoningEffort: input.reasoningEffort,
+              reasoningEffort,
+              ...(fast === undefined ? {} : { fast }),
               mode,
               ...(attachments.length > 0 ? { attachments } : {}),
               messages,
@@ -2140,6 +2314,8 @@ export class ConversationRuntime {
       subagentMessage?: ConversationSendTurnInput['subagentMessage']
       composedAt?: number
       limit?: ConversationPermissionPreset
+      /** The request that the message declines, answered with it as its reason. */
+      declining: string | null
     },
   ): Promise<ConversationSessionActionResult> {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -2153,7 +2329,7 @@ export class ConversationRuntime {
       .then(async (): Promise<ProviderTurn | ConversationSessionActionResult> => {
         if (session.status === 'stopped' || this.sessions.get(session.sessionId) !== session)
           return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
-        const refused = steerRefusal(session, adapter)
+        const refused = steerRefusal(session, adapter, input.declining)
         if (refused) return steerBusy(refused)
         // Checked again where the steer is handed to the agent, with nothing
         // awaited in between. Refused, nothing of it was written, so the same
@@ -2164,12 +2340,15 @@ export class ConversationRuntime {
           return beyond
         }
         const running = session.providerTurn!
-        const delivered = await adapter.steer!({
-          ...session,
-          turnId: running.streamTurnId,
-          message: input.providerMessage,
-          ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
-        })
+        const delivered =
+          input.declining !== null
+            ? declinedWith(session, adapter, input.declining, input.providerMessage)
+            : await adapter.steer!({
+                ...session,
+                turnId: running.streamTurnId,
+                message: input.providerMessage,
+                ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
+              })
         if (!delivered.ok) return steerBusy(delivered.message)
         // Delivered: from here the message is the agent's, whatever becomes of
         // its record. A write below that fails must not answer "not sent":
@@ -2395,6 +2574,8 @@ export class ConversationRuntime {
   private async respondNow(input: ConversationRespondToRequestInput): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
+    const open = session.openQuestions.get(input.requestId)
+    if (open) return this.answerOpenQuestion(session, open, input)
     const requestIsPending =
       session.pendingRequestId === input.requestId || session.pendingApprovalRequestIds.has(input.requestId)
     if (!session.activeTurnId || !requestIsPending) {
@@ -2425,7 +2606,11 @@ export class ConversationRuntime {
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
       const request = session.approvalRequests.get(input.requestId)
-      if (!request || (request.requestKind && request.requestKind !== 'tool')) {
+      if (
+        !request ||
+        (request.requestKind && request.requestKind !== 'tool') ||
+        this.keepsSecret(request, session.workspaceRoot)
+      ) {
         session.answeredApprovals.delete(input.requestId)
         return { ok: false, message: copy.main.conversationRuntime.thisRequestCanOnlyBe }
       }
@@ -2505,6 +2690,91 @@ export class ConversationRuntime {
     session.updatedAt = this.now()
     this.noteSettled(session)
     return { ok: true, session: this.toSummary(session) }
+  }
+
+  /**
+   * Answer a question that the agent is not waiting for: the answer goes to it
+   * as a message, into the turn that is running or, with none, as the next
+   * one. The card closes once the message is in the chat's log, so an answer
+   * the chat could not send leaves the question open to answer again.
+   */
+  private async answerOpenQuestion(
+    session: RuntimeSession,
+    open: OpenQuestion,
+    input: ConversationRespondToRequestInput,
+  ): Promise<ConversationSessionActionResult> {
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
+    if (open.answering) return { ok: false, message: copy.main.conversationRuntime.thisRequestHasAlreadyBeen }
+    if (input.requestKind && input.requestKind !== 'question')
+      return {
+        ok: false,
+        message: copy.main.conversationRuntime.thisRequestIsNot(
+          REQUEST_KIND_NAMES.question,
+          REQUEST_KIND_NAMES[input.requestKind],
+        ),
+      }
+    const answers = input.approved && input.decision !== 'deny' ? input.answers : undefined
+    const answered = open.questions.filter((question) => answers?.[question]?.trim())
+    const message =
+      open.questions.length === 1
+        ? (answers?.[open.questions[0]!]?.trim() ?? '')
+        : answered.map((question) => `${question}\n${answers![question]!.trim()}`).join('\n\n')
+    open.answering = true
+    try {
+      if (message) {
+        const refused = await this.sendAccepted(session, {
+          sessionId: session.sessionId,
+          message,
+          steer: true,
+          ...(open.mode ? { mode: open.mode } : {}),
+          ...(open.reasoningEffort ? { reasoningEffort: open.reasoningEffort } : {}),
+          ...(input.limit ? { limit: input.limit } : {}),
+        })
+        if (refused) return refused
+      }
+      await this.emit(
+        session,
+        this.eventForSession(session, 'approval_resolved', {
+          requestId: input.requestId,
+          approved: Boolean(message),
+          ...(message ? { answers } : {}),
+        }),
+        {},
+      )
+      return { ok: true, session: this.toSummary(session) }
+    } finally {
+      open.answering = false
+    }
+  }
+
+  /**
+   * Send a message and settle once it is in the chat's log, where `sendTurn`
+   * settles with the turn that it opens or joins. Answers with the refusal of
+   * a message that was not taken.
+   */
+  private async sendAccepted(
+    session: RuntimeSession,
+    input: ConversationSendTurnInput,
+  ): Promise<Extract<ConversationSessionActionResult, { ok: false }> | null> {
+    const commandId = `cmd_${randomUUID()}`
+    let unsubscribe = () => {}
+    const accepted = new Promise<null>((resolve) => {
+      unsubscribe = this.onEvent((event) => {
+        if (
+          event.type === 'user_message' &&
+          event.sessionId === session.sessionId &&
+          event.payload?.commandId === commandId
+        )
+          resolve(null)
+      })
+    })
+    try {
+      const outcome = await Promise.race([accepted, this.sendTurn({ ...input, commandId })])
+      return outcome && !outcome.ok ? outcome : null
+    } finally {
+      unsubscribe()
+    }
   }
 
   // Change tool-permission behavior on a session that is already running. The
@@ -2619,7 +2889,45 @@ export class ConversationRuntime {
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.mcpServerAction || !session.capabilities?.mcpServerActions?.includes(input.action))
       return { ok: false, message: copy.main.conversationRuntime.thisChatCannotDoThat }
-    return adapter.mcpServerAction({ ...session, serverId: input.serverId, action: input.action })
+    if (input.callbackUrl !== undefined) return this.finishMcpSignIn(session, input.serverId, input.callbackUrl)
+    const done = await adapter.mcpServerAction({ ...session, serverId: input.serverId, action: input.action })
+    if (!done.ok || input.action !== 'sign-in') return done
+    const { signedIn, ...answer } = done
+    const returns = answer.authUrl ? mcpSignInReturnOf(answer.authUrl) : null
+    session.mcpSignIns ??= new Map()
+    if (!returns) {
+      session.mcpSignIns.delete(input.serverId)
+      return answer
+    }
+    session.mcpSignIns.set(input.serverId, { ...returns, ...(signedIn ? { signedIn } : {}) })
+    return { ...answer, takesCallbackUrl: true }
+  }
+
+  /** Finish a sign-in that this machine started, from the address that a browser on another device ended on. */
+  private async finishMcpSignIn(
+    session: RuntimeSession,
+    serverId: string,
+    pasted: string,
+  ): Promise<ConversationMcpServerActionResult> {
+    const words = copy.main.mcpSignInReturn
+    const started = session.mcpSignIns?.get(serverId)
+    if (!started) return { ok: false, message: words.notWaiting }
+    const url = mcpSignInRequestFor(started, pasted)
+    if (!url) return { ok: false, message: words.notThisSignIn }
+    const requested = await requestMcpSignInReturn(url)
+    // One started again meanwhile is another sign-in, and stays.
+    if ((requested.ok || !requested.waiting) && session.mcpSignIns?.get(serverId) === started)
+      session.mcpSignIns.delete(serverId)
+    if (!requested.ok) return { ok: false, message: requested.message }
+    // The CLI still has to trade the code and connect. Waited for a while, so
+    // that the client's next read of the servers shows how it went.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      started.signedIn,
+      new Promise<void>((resolve) => (timer = setTimeout(resolve, MCP_SIGNED_IN_WAIT_MS))),
+    ])
+    clearTimeout(timer)
+    return { ok: true }
   }
 
   setModel(input: ConversationSetModelInput): Promise<ConversationSessionActionResult> {
@@ -2658,6 +2966,20 @@ export class ConversationRuntime {
     } catch {
       // The agent changed its model either way; only the record is behind.
     }
+  }
+
+  /**
+   * The speed a turn runs at: true for the model's faster one, false for its
+   * standard one, and undefined for a model that has no faster one. The chat's
+   * pick is cleared there, so that it is not on again, and costing more, when
+   * the chat comes back to a model that has one.
+   */
+  private turnSpeed(session: RuntimeSession, traits: ChatModelTraits | null | undefined): boolean | undefined {
+    const picked = this.fastMode?.({ workspaceId: session.workspaceId, agentId: session.agentId })
+    if (!picked) return undefined
+    if (traits?.fastMode) return picked.on
+    if (picked.on) picked.clear()
+    return undefined
   }
 
   private async applyModel(
@@ -2916,6 +3238,7 @@ export class ConversationRuntime {
 
   private async stopSessionNow(
     input: Pick<ConversationStopSessionInput, 'sessionId'>,
+    options?: { chatGoesOn?: boolean },
   ): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
@@ -2941,7 +3264,10 @@ export class ConversationRuntime {
       )
     }
     const stopping = this.shutDown ? { reason: 'shutdown' as const } : undefined
-    await this.emitAll(session, adapter.stopSession(session, stopping), { allowCanceledTurnId: turnId })
+    const closing = adapter.stopSession(session, stopping)
+    await this.emitAll(session, options?.chatGoesOn ? closedForNewSession(closing) : closing, {
+      allowCanceledTurnId: turnId,
+    })
     // A child still being spawned when the stop came is cancelled, not left behind.
     adapter.disposeChildProcess?.(session.sessionId)
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -3290,6 +3616,24 @@ export class ConversationRuntime {
     this.notify(event)
   }
 
+  /**
+   * What `personAwaitedSince` says of a chat has changed: its live session's
+   * phase follows, and every listener hears it. Not written to the transcript,
+   * for the reasons `markResting` gives.
+   */
+  personAwaitedChanged(chat: { workspaceId: string; agentId: string }): void {
+    for (const session of this.sessions.values()) {
+      if (session.workspaceId !== chat.workspaceId || session.agentId !== chat.agentId) continue
+      if (session.status === 'stopped') continue
+      const awaitingPerson = this.personAwaitedSince?.(session) !== undefined
+      const event = this.eventForSession(session, 'session_updated', { awaitingPerson })
+      event.id = `conv_evt_${this.eventEpoch}_${++this.eventSequence}`
+      event.createdAt = this.now()
+      this.updateExcerpts(session, event)
+      this.notify(event)
+    }
+  }
+
   // Live child processes across all adapters, shaped like terminal roots so
   // workspace-memory attribution and the process tree can consume them as-is.
   listLiveConversationRoots(): TerminalRootInfo[] {
@@ -3395,6 +3739,10 @@ export class ConversationRuntime {
     const providerId = input.providerId.trim()
     const registryProvider = this.getProviderById(providerId)
     const adapter = this.getAdapterForProviderId(providerId)
+    // Read off its id: an agent that was removed, or a chat brought from another computer.
+    const customCli = customAgentCli(providerId)
+    if (customCli && !customAgentOfProvider(providerId))
+      return { ok: false, message: copy.main.conversationRuntime.addedAgentIsNotHere(customAgentNameFromId(customCli)) }
     if (!adapter && !registryProvider)
       return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsNotInstalled }
 
@@ -3480,7 +3828,48 @@ export class ConversationRuntime {
   }
 
   private getAdapterForProviderId(providerId: string): ConversationProviderAdapter | undefined {
-    return this.adapters.get(providerId)
+    const known = this.adapters.get(providerId)
+    const agent = known ? null : customAgentOfProvider(providerId)
+    if (!agent) return known
+    const adapter = this.createCustomAdapter(agent.id)
+    adapter.onAgentModelsChanged?.(() => {
+      for (const listener of this.agentModelListeners) listener()
+    })
+    this.adapters.set(providerId, adapter)
+    return adapter
+  }
+
+  /** The person changed an agent that they added: its next process starts from what is saved now. */
+  customAgentChanged(providerId: string): void {
+    this.adapters.get(providerId)?.launchChanged?.()
+    // Kept in a file as well, which outlives the adapter and the app's run.
+    void createAcpModelMemory().write(providerId, null)
+  }
+
+  /**
+   * The person removed an agent that they added: its running chats stop, and
+   * stay to be read. Their sessions are forgotten, as an app restart forgets
+   * them, so the next message starts one, which says that the agent is gone or
+   * runs it once it has been added again.
+   */
+  async customAgentRemoved(providerId: string): Promise<void> {
+    const running = this.sessionsOf(providerId)
+    await Promise.allSettled(running.map((session) => this.stopSessionNow({ sessionId: session.sessionId })))
+    for (const session of running) this.sessions.delete(session.sessionId)
+    await this.adapters.get(providerId)?.disposeAll?.()
+    this.adapters.delete(providerId)
+    await createAcpModelMemory().write(providerId, null)
+  }
+
+  /** How many chats have a session with a provider now. */
+  runningChatsOf(providerId: string): number {
+    return this.sessionsOf(providerId).length
+  }
+
+  private sessionsOf(providerId: string): RuntimeSession[] {
+    return [...this.sessions.values()].filter(
+      (session) => session.providerId === providerId && session.status !== 'stopped',
+    )
   }
 
   private cancelActiveTurn(session: RuntimeSession): void {
@@ -3505,7 +3894,7 @@ export class ConversationRuntime {
     events: ConversationProviderEventStream,
     options: { turnId?: string; allowCanceledTurnId?: string | null; collectText?: boolean } = {},
   ): Promise<EmittedSummary> {
-    const { collectText, ...emitOptions } = options
+    const { collectText, ...emitting } = options
     const emitted: EmittedSummary = {
       approvalsRequested: 0,
       approvalsResolved: 0,
@@ -3521,6 +3910,7 @@ export class ConversationRuntime {
       else if (collectText && stamped?.type === 'content_delta' && typeof stamped.payload?.text === 'string')
         emitted.text += stamped.payload.text
     }
+    const emitOptions: EmitOptions = { ...emitting, ahead: count }
     const resolved = await events
     if (isAsyncIterable(resolved)) {
       for await (const event of resolved) count(await this.emit(session, event, emitOptions))
@@ -3538,7 +3928,18 @@ export class ConversationRuntime {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     const result = (this.emissionTails.get(path) ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => this.emitNow(session, event, options))
+      .then(async () => {
+        const events = this.secretStream?.take(path, event) ?? [event]
+        let last: ConversationEvent | null = null
+        for (const [index, each] of events.entries()) {
+          const isLast = index === events.length - 1
+          const asked = isLast && event.type === 'approval_requested' ? { asked: event.payload } : {}
+          const stamped = await this.emitNow(session, each, { ...options, ...asked })
+          if (isLast) last = stamped
+          else options.ahead?.(stamped)
+        }
+        return last
+      })
       .finally(() => this.noteSettled(session))
     this.emissionTails.set(path, result)
     return result
@@ -3570,6 +3971,25 @@ export class ConversationRuntime {
     // A preview still waiting when its turn ends is the newest output of a
     // tool that never sent a final one: it goes out ahead of the turn's end.
     if (ends) await this.flushToolPreviews(session)
+    // Nor can a request outlive the turn: nobody can answer one that is still
+    // open once its agent has stopped. A failed turn takes the cards of its own
+    // with it in every reader, so those go unsaid.
+    if (ends) {
+      const failedTurnId = event.type === 'turn_failed' ? (eventTurnId ?? session.activeTurnId) : null
+      for (const [requestId, request] of [...session.approvalRequests])
+        if (failedTurnId === null || request.turnId !== failedTurnId)
+          await this.emitNow(
+            session,
+            this.eventForSession(session, 'approval_resolved', {
+              requestId,
+              approved: false,
+              cancelled: true,
+              ...(eventTurnId ? { turnId: eventTurnId } : {}),
+            }),
+            { turnId: options.turnId, allowCanceledTurnId: options.allowCanceledTurnId },
+          )
+      session.approvalRequests.clear()
+    }
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     // Preparing stores the output in the tool's detail file, so it happens for
     // every event, including a preview that is then held back.
@@ -3607,15 +4027,19 @@ export class ConversationRuntime {
     }
     this.trackStatefulSessionEvent(session, stamped)
     let automaticRequestId: string | undefined
-    if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
-      const request: PermissionModeRequest = {
-        action: String(stamped.payload.action ?? ''),
-        input: stamped.payload.input,
-        toolKind: stamped.payload.toolKind as PermissionModeRequest['toolKind'],
-        requestKind: String(stamped.payload.kind ?? 'tool'),
-        defaultToNo: stamped.payload.defaultToNo === true,
-        suppressAlwaysAllowRule: stamped.payload.suppressAlwaysAllowRule === true,
-        mustAsk: stamped.payload.mustAsk === true,
+    if (isOpenQuestion(stamped)) stamped.payload = { ...stamped.payload, ...session.lastTurnRan }
+    else if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
+      const asked = options.asked ?? stamped.payload
+      // Unmasked, so nothing made from it is recorded or published unmasked.
+      const request: PermissionModeRequest & { turnId?: string } = {
+        turnId: eventTurnId,
+        action: String(asked.action ?? ''),
+        input: asked.input,
+        toolKind: asked.toolKind as PermissionModeRequest['toolKind'],
+        requestKind: String(asked.kind ?? 'tool'),
+        defaultToNo: asked.defaultToNo === true,
+        suppressAlwaysAllowRule: asked.suppressAlwaysAllowRule === true,
+        mustAsk: asked.mustAsk === true,
       }
       const requestId = stamped.payload.requestId
       session.approvalRequests.set(requestId, request)
@@ -3623,11 +4047,11 @@ export class ConversationRuntime {
       // this app's own menu uses: a client on another machine has no
       // workspace root to work either out from.
       if (request.requestKind === 'tool') {
-        const candidate = approvalRuleCandidate(request, session.workspaceRoot)
+        const candidate = this.rememberable(request, session.workspaceRoot)
         stamped.payload = {
           ...stamped.payload,
           rememberable: candidate !== null,
-          ...(candidate ? { rememberLabel: approvalRememberLabels(candidate).conversation } : {}),
+          ...(candidate ? { rememberLabel: this.masked(approvalRememberLabels(candidate).conversation) } : {}),
         }
       }
       // Decide whether a human is needed before publication, so remembered
@@ -3642,7 +4066,7 @@ export class ConversationRuntime {
         .finally(() => session.unpublishedApprovals.delete(requestId))
       const mode = session.permissionPreset
       const label =
-        rule?.label ??
+        (rule && this.masked(rule.label)) ??
         (permissionModeAllows(mode, request, session.workspaceRoot) ? permissionModeApprovalLabel(mode!) : null)
       if (
         label &&
@@ -3715,6 +4139,25 @@ export class ConversationRuntime {
         decision: 'once',
       }).catch(() => undefined)
     return stamped
+  }
+
+  private masked<T>(value: T): T {
+    return this.secretMask?.deep(value) ?? value
+  }
+
+  /** Whether a rule for `request` would write a saved secret to disk, as a command's first word or a tool's name. */
+  private keepsSecret(request: PermissionModeRequest, workspaceRoot: string): boolean {
+    const rule = approvalRuleCandidate(request, workspaceRoot)
+    if (!rule) return false
+    // The tool's name can be a whole command, and the label is made from these
+    // two. A rule for files matches the chat's own folder, which is no secret.
+    const written = [rule.toolName, rule.matcher.type === 'path' ? null : rule.matcher]
+    return this.masked(written) !== written
+  }
+
+  /** The rule that "allow for this conversation" would keep, or null when there is none. */
+  private rememberable(request: PermissionModeRequest, workspaceRoot: string) {
+    return this.keepsSecret(request, workspaceRoot) ? null : approvalRuleCandidate(request, workspaceRoot)
   }
 
   private updateExcerpts(session: RuntimeSession, event: ConversationEvent): void {
@@ -3790,15 +4233,38 @@ export class ConversationRuntime {
       // Another card is still up: the turn is still waiting on a person.
       const remaining = session.approvalRequests.get(Array.from(session.pendingApprovalRequestIds).at(-1)!)
       session.phase = remaining?.requestKind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
-    } else if (event.type === 'turn_started' || event.type === 'user_message' || event.type === 'approval_resolved')
+    } else if (
+      event.type === 'approval_resolved' &&
+      !session.activeTurnId &&
+      session.openQuestions.has(String(event.payload?.requestId))
+    )
+      // Answered or dismissed once its turn was over.
+      session.phase = 'completed'
+    else if (event.type === 'turn_started' || event.type === 'user_message' || event.type === 'approval_resolved')
       session.phase = 'running'
     else if (event.type === 'approval_requested')
       session.phase = event.payload?.kind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
+    else if (
+      event.type === 'session_updated' &&
+      event.payload?.awaitingPerson === false &&
+      session.phase === 'waiting_for_input' &&
+      session.pendingApprovalRequestIds.size === 0
+    )
+      session.phase = session.activeTurnId ? 'running' : 'completed'
+    this.trackOpenQuestions(session, event)
+    // A question nobody has answered yet still waits on the person, whatever
+    // the agent goes on to do meanwhile.
+    const awaitedSince = this.personAwaitedSince?.(session)
+    if (
+      (session.openQuestions.size > 0 || awaitedSince !== undefined) &&
+      (session.phase === 'running' || session.phase === 'completed' || session.phase === 'idle')
+    )
+      session.phase = 'waiting_for_input'
     // When it started waiting on the person, for "the next chat that needs
     // you" to visit the longest-waiting first.
     if (!isWaitingPhase(session.phase)) session.waitingSince = undefined
     else if (!wasWaiting || session.waitingSince === undefined)
-      session.waitingSince = event.createdAt > 0 ? event.createdAt : this.now()
+      session.waitingSince = awaitedSince ?? (event.createdAt > 0 ? event.createdAt : this.now())
     if (event.type === 'subagent_status') {
       const status = readSubagentStatus(event.payload)
       if (status?.status === 'running')
@@ -3844,6 +4310,34 @@ export class ConversationRuntime {
       session.lastAssistantTail = ((session.lastAssistantTail ?? '') + event.payload.text).slice(
         -LAST_ASSISTANT_TAIL_CHARS,
       )
+    }
+  }
+
+  // The questions that no turn waits on, read off the events so that a session
+  // started again still knows them. A turn that failed or was stopped takes its
+  // own with it, as the chat's cards do, and a rewind takes those it hides.
+  private trackOpenQuestions(session: Pick<RuntimeSession, 'openQuestions'>, event: ConversationEvent): void {
+    const payload = event.payload
+    const requestId = typeof payload?.requestId === 'string' ? payload.requestId : null
+    if (requestId && isOpenQuestion(event))
+      session.openQuestions.set(requestId, {
+        seq: event.seq ?? 0,
+        ...(typeof payload?.turnId === 'string' ? { turnId: payload.turnId } : {}),
+        questions: Array.isArray(payload?.questions)
+          ? payload.questions.flatMap((asked: { question?: unknown }) =>
+              typeof asked?.question === 'string' ? [asked.question] : [],
+            )
+          : [],
+        ...(payload?.mode === 'ask' || payload?.mode === 'plan' ? { mode: payload.mode } : {}),
+        ...(typeof payload?.reasoningEffort === 'string' ? { reasoningEffort: payload.reasoningEffort } : {}),
+      })
+    else if (requestId && event.type === 'approval_resolved') session.openQuestions.delete(requestId)
+    else if (event.type === 'turn_failed') {
+      for (const [id, open] of session.openQuestions)
+        if (open.turnId === payload?.turnId) session.openQuestions.delete(id)
+    } else if (typeof payload?.rewoundFromSeq === 'number') {
+      for (const [id, open] of session.openQuestions)
+        if (open.seq >= payload.rewoundFromSeq) session.openQuestions.delete(id)
     }
   }
 
@@ -4085,7 +4579,8 @@ export class ConversationRuntime {
   // pending-request cursor has to follow the events rather than the
   // end-of-stream summary that stateless turns use.
   private trackStatefulSessionEvent(session: RuntimeSession, event: ConversationEvent): void {
-    if (!session.stateful) return
+    if (!session.stateful || isOpenQuestion(event) || session.openQuestions.has(String(event.payload?.requestId)))
+      return
     if (event.type === 'approval_requested') {
       const requestId = typeof event.payload?.requestId === 'string' ? event.payload.requestId : null
       if (requestId) {
@@ -4152,7 +4647,9 @@ export class ConversationRuntime {
         follows &&
         before &&
         !before.continuation &&
-        session.activeTurnId === follows &&
+        // By the turn it was sent as: a steer has moved the chat on to a later
+        // one, which the provider knows by the first one's id.
+        session.activeTurnId === before.turnId &&
         before.streamTurnId === follows
       ) {
         await before.ended
@@ -4379,6 +4876,8 @@ export class ConversationRuntime {
      * from before steps carried one). Absent from a backend older than this.
      */
     ended?: boolean
+    /** Where the pictures it returned were kept, as its newest `tool_output` names them. */
+    images?: string[]
   } | null> {
     if (
       !input.workspaceRoot?.trim() ||
@@ -4400,12 +4899,14 @@ export class ConversationRuntime {
       const ended = await this.history.findTool(path, input.workspaceRoot, 'tool_output', input.toolUseId)
       const output = ended ? (JSON.parse(ended) as ConversationEvent) : undefined
       const status = output?.payload?.status
+      const images: unknown = output?.payload?.images
       return {
         name: typeof name === 'string' ? name : '',
         kind: event.payload.kind,
         input: event.payload.input as ConversationJsonValue | undefined,
         ...(status === 'ok' || status === 'error' || status === 'declined' || status === 'stopped' ? { status } : {}),
         ended: output !== null && output !== undefined,
+        ...(Array.isArray(images) ? { images: images.map(String) } : {}),
       }
     } catch {
       return null
@@ -4611,6 +5112,13 @@ export class ConversationRuntime {
           ? 'error'
           : 'ok'
     payload.output = payload.preview
+    // The end of a step whose stream closed with the turn it outlived, with
+    // nothing new to say: the row keeps the preview it has.
+    if (append && !partial && stream!.chars === 0) {
+      delete payload.output
+      delete payload.preview
+      delete payload.truncated
+    }
     payload.totalBytes = totalBytes
     payload.status = status
 
@@ -4814,8 +5322,16 @@ export class ConversationRuntime {
     }
   }
 
-  private async readHistory(session: RuntimeSession): Promise<ConversationMessage[]> {
-    return completedHistory((await this.readRecentTranscript(session)) ?? [])
+  private async readHistory(session: RuntimeSession, options?: { recap?: boolean }): Promise<ConversationMessage[]> {
+    const standing = await this.readStanding(session).catch(() => null)
+    return completedHistory(standing?.events ?? [], options)
+  }
+
+  /** The end of a chat without what a rewind took out of it, or what stands before `beforeSeq`, bounded like a page. */
+  private async readStanding(key: ConversationTranscriptInput, beforeSeq?: number) {
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    await this.eventLog.flush(path)
+    return this.transcripts.standing(key.workspaceRoot, path, { bytes: this.transcriptLimits.pageBytes, beforeSeq })
   }
 
   /**
@@ -5069,7 +5585,12 @@ export class ConversationRuntime {
   }
   async listApprovalRules() {
     try {
-      return { ok: true as const, rules: await this.approvalRules.list() }
+      // The id and the folder are what a client names a rule by.
+      const rules = (await this.approvalRules.list()).map((rule) => {
+        const { id, workspaceRoot } = rule
+        return { ...this.masked(rule), id, workspaceRoot }
+      })
+      return { ok: true as const, rules }
     } catch (error) {
       return {
         ok: false as const,
@@ -5194,10 +5715,25 @@ export class ConversationRuntime {
     try {
       await this.initializeSequence(key)
       await this.eventLog.flush(path)
-      const target = await this.findRewindTarget(key, turnSeq)
+      // The agent that the chat is with now, which another may have been before.
+      const current = live[0] ?? (await this.transcripts.tail(key.workspaceRoot, path, { events: 1 })).at(-1)
+      const providerId = current?.providerId ?? ''
+      const modelId = current?.modelId ?? ''
+      const target = await this.findRewindTarget(key, turnSeq, providerId)
       if (!target.ok) return target
-      const providerId = live[0]?.providerId ?? target.event.providerId
       const adapter = this.getAdapterForProviderId(providerId)
+      if (target.moved) {
+        if (adapter?.capabilities?.rewind !== true)
+          return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
+        return await this.rewindPastMove(key, live, adapter, modelId, target)
+      }
+      const standing = adapter?.rewindsFromHistory ? await this.readStanding(key, target.fromSeq) : undefined
+      const history = standing && completedHistory(standing.events)
+      // More came before than could be read, and none of it is a whole turn:
+      // the agent would go on knowing nothing of what stays on the screen.
+      if (standing?.cut && !history?.length)
+        return { ok: false, message: copy.main.conversationRuntime.theMessagesBeforeThisOne }
+      if (target.uncharted && !history) return { ok: false, message: copy.main.conversationRuntime.thereIsNoRecordOf }
       if (!adapter?.rewind || adapter.capabilities?.rewind !== true)
         return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
       // A live session drops its child now; without one, the next session
@@ -5207,38 +5743,29 @@ export class ConversationRuntime {
           ...session,
           cursor: target.cursor,
           ...(target.handoffPath ? { handoffPath: target.handoffPath } : {}),
+          ...(history ? { keptHistory: history } : {}),
         })
         if (!rewound.ok) return rewound
       }
-      const pending = (this.emissionTails.get(path) ?? Promise.resolve())
-        .catch(() => undefined)
-        .then(async () => {
-          const event: ConversationEvent = {
-            id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
-            seq: (this.sequences.get(path) ?? 0) + 1,
-            createdAt: this.now(),
-            workspaceId: key.workspaceId,
-            agentId: key.agentId,
-            sessionId: live[0]?.sessionId ?? target.event.sessionId,
-            providerId,
-            modelId: live[0]?.modelId ?? target.event.modelId,
-            type: 'session_updated',
-            // Also the resume cursor (readResumeCursor): no provider session
-            // before the first turn, else the kept turn's end as a fork point.
-            payload: {
-              rewoundFromSeq: target.fromSeq,
-              providerSessionId: target.cursor?.sessionId ?? null,
-              ...(target.cursor?.at ? { providerResumeAt: target.cursor.at } : {}),
-              // Back to the start of a handed-off session: its next message
-              // points it at the file again.
-              ...(target.handoffPath ? { handoffSeedOwed: target.handoffPath } : {}),
-            },
-          }
-          this.sequences.set(path, event.seq!)
-          await this.commitOrThrow(key.workspaceRoot, path, event)
-        })
-      this.emissionTails.set(path, pending)
-      await pending
+      await this.commitMark(key, {
+        sessionId: live[0]?.sessionId ?? target.event.sessionId,
+        providerId,
+        modelId,
+        type: 'session_updated',
+        // Also the resume cursor (readResumeCursor): no provider session
+        // before the first turn, else the kept turn's end as a fork point.
+        payload: {
+          rewoundFromSeq: target.fromSeq,
+          providerSessionId: target.cursor?.sessionId ?? null,
+          ...(target.cursor?.at ? { providerResumeAt: target.cursor.at } : {}),
+          // Back to the start of a handed-off session: its next message
+          // points it at the file again.
+          ...(target.handoffPath ? { handoffSeedOwed: target.handoffPath } : {}),
+          // Whether the new session is owed the conversation, as a fork's
+          // is: said either way, so that an older mark is not asked.
+          ...(history ? { seedFromHistory: history.length > 0 } : {}),
+        },
+      })
       return { ok: true }
     } catch (error) {
       return {
@@ -5248,6 +5775,45 @@ export class ConversationRuntime {
     } finally {
       this.rewindingTranscripts.delete(path)
     }
+  }
+
+  /**
+   * "Edit from here" back to where another agent had the chat, or to where it
+   * moved. The agent it is with now has no session that ends there, so it
+   * starts another, told what stays as it was told when the chat moved.
+   */
+  private async rewindPastMove(
+    key: ConversationTranscriptInput,
+    live: readonly RuntimeSession[],
+    adapter: ConversationProviderAdapter,
+    modelId: string,
+    target: { event: ConversationEvent; fromSeq: number },
+  ): Promise<ConversationRewindResult> {
+    const kept = (await this.readStanding(key, target.fromSeq)).events
+    const last = kept.at(-1)
+    const from = last && { providerId: last.providerId, modelId: last.modelId }
+    const engine = from && this.getAdapterForProviderId(from.providerId)?.displayName
+    const file = await this.writeHandoffFile(key, kept, engine, from?.modelId ?? '', this.now(), { moved: true })
+    if (this.hasOpenSubagents?.(key))
+      return { ok: false, message: copy.main.conversationRuntime.anAgentOfThisChatStillWorksBeforeEdit }
+    for (const session of live) {
+      const stopped = await this.stopSessionNow({ sessionId: session.sessionId }, { chatGoesOn: true })
+      if (!stopped.ok) return stopped
+      this.sessions.delete(session.sessionId)
+    }
+    const mark = { sessionId: target.event.sessionId, providerId: adapter.id, modelId }
+    await this.commitMark(key, {
+      ...mark,
+      type: 'session_updated',
+      payload: { rewoundFromSeq: target.fromSeq, providerSessionId: null, seedFromHistory: false },
+    })
+    if (file)
+      await this.commitMark(key, {
+        ...mark,
+        type: 'context_handed_off',
+        payload: movePayload(file, from, adapter.displayName),
+      })
+    return { ok: true }
   }
 
   /**
@@ -5303,28 +5869,8 @@ export class ConversationRuntime {
       if (cursor?.handoffPath && !cursor.sessionId)
         return { ok: false, message: copy.main.conversationRuntime.thisChatIsHandedOff }
       const at = this.now()
-      // Loaded when a chat is handed off, not with the runtime: it reads
-      // replies with the export's Markdown parser, which a server checks for
-      // only once it is serving.
-      const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
-      const written = writeHandoffMarkdown(
-        stored,
-        {
-          title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
-          project: basename(key.workspaceRoot) || null,
-          engine: adapter.displayName ?? null,
-          model: modelId || null,
-          workspaceRoot: key.workspaceRoot,
-          exportedAt: at,
-          ...handoffClock(),
-        },
-        // The tail is the newest part of a transcript longer than its budget
-        // when it does not open on the transcript's first event.
-        { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
-      )
-      if (written.messages === 0) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
-      const file = this.handoffFilePath(key, at)
-      await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+      const file = await this.writeHandoffFile(key, stored, adapter.displayName, modelId, at)
+      if (!file) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
       // Only now, with the file on disk, does the session go.
       for (const session of live) {
         const handed = await adapter.handoff({ ...session, handoffPath: file })
@@ -5341,26 +5887,13 @@ export class ConversationRuntime {
       if (session) {
         await this.emit(session, this.eventForSession(session, 'context_handed_off', payload))
       } else {
-        const pending = (this.emissionTails.get(path) ?? Promise.resolve())
-          .catch(() => undefined)
-          .then(async () => {
-            const event: ConversationEvent = {
-              id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
-              seq: (this.sequences.get(path) ?? 0) + 1,
-              createdAt: at,
-              workspaceId: key.workspaceId,
-              agentId: key.agentId,
-              sessionId: stored.at(-1)?.sessionId ?? 'handed-off',
-              providerId,
-              modelId,
-              type: 'context_handed_off',
-              payload,
-            }
-            this.sequences.set(path, event.seq!)
-            await this.commitOrThrow(key.workspaceRoot, path, event)
-          })
-        this.emissionTails.set(path, pending)
-        await pending
+        await this.commitMark(key, {
+          sessionId: stored.at(-1)?.sessionId ?? 'handed-off',
+          providerId,
+          modelId,
+          type: 'context_handed_off',
+          payload,
+        })
       }
       return { ok: true, path: file }
     } catch (error) {
@@ -5370,6 +5903,227 @@ export class ConversationRuntime {
       }
     } finally {
       this.rewindingTranscripts.delete(path)
+    }
+  }
+
+  /**
+   * Move a chat to another agent. The transcript goes on as one chat, and the
+   * new agent starts a session of its own, so this is a handoff whose
+   * `context_handed_off` carries the new provider and model, with the one it
+   * left as `from`: the new provider's cursor to no session, whose first
+   * message carries what was said (readResumeCursor, startSessionNow). Nothing
+   * is sent, or started, before the person's next message.
+   *
+   * A chat that moves again before any message went has not been anywhere:
+   * the first move is taken back, and with it the line that showed it. Moved
+   * back to the agent it had, it goes on in that agent's own session. Only a
+   * line written here says so (`undo`): one that an edit or a fork wrote stands
+   * where the old agent's session does not end.
+   *
+   * `permit` is asked once it is known whether the move is such an undo, and
+   * answers what the next move's undo puts back, or why the chat stays.
+   */
+  async switchAgent(
+    input: ConversationSwitchAgentInput,
+    permit?: (undo: ConversationSwitchUndo | undefined, back: boolean) => ConversationSwitchUndo | string,
+  ): Promise<ConversationSwitchAgentResult> {
+    const { key, providerId, modelId } = input
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    const adapter = this.getAdapterForProviderId(providerId)
+    if (adapter?.sessions !== 'stateful')
+      return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
+    const mode = this.heldChatMode?.({ workspaceId: key.workspaceId, agentId: key.agentId }) ?? input.mode
+    if (!runsTurnMode(adapter.capabilities, mode))
+      return { ok: false, message: copy.main.conversationRuntime.thisProviderDoesNotSupport(mode) }
+    const scope = await this.checkpoints.fileScope(key.workspaceRoot)
+    if (
+      this.revertingScopes.has(scope) ||
+      this.deletingTranscripts.has(path) ||
+      this.startingTranscripts.has(path) ||
+      this.rewindingTranscripts.has(path)
+    )
+      return { ok: false, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
+    this.rewindingTranscripts.add(path)
+    try {
+      await this.initializeSequence(key)
+      await this.eventLog.flush(path)
+      const stored = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
+      const live = this.liveSessionFor(path)
+      // Read here, with nothing awaited before the session is let go.
+      const refusal = () =>
+        (live ? switchRefusal(live) : this.asksOpenQuestion(stored) ? switchWaits() : null) ??
+        (this.hasOpenSubagents?.(key) ? copy.main.conversationRuntime.anAgentOfThisChatStillWorks : null)
+      const refused = refusal()
+      if (refused) return { ok: false, message: refused }
+      const visible = withoutRewound(stored)
+      const current = live ?? stored.at(-1)
+      // The newest move, when no message has gone since.
+      const unsent = visible.findLast((event) => event.type === 'user_message' || switchedFrom(event) !== undefined)
+      const left = unsent && switchedFrom(unsent)
+      const from = left ?? (current ? { providerId: current.providerId, modelId: current.modelId } : input.from)
+      if (current?.providerId === providerId)
+        return { ok: false, message: copy.main.conversationRuntime.thisChatIsWithThatAgent }
+      const undo = unsent && switchUndo(unsent)
+      const returns = undo !== undefined && left?.providerId === providerId
+      // With nothing said yet there is no session to go on in, only the chat's settings to put back.
+      const unspoken = returns && unsent?.type === 'session_updated'
+      const resume =
+        returns && !unspoken
+          ? await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
+          : undefined
+      const back = unspoken || resume?.sessionId !== undefined
+      const permitted = permit?.(undo, back) ?? {}
+      if (typeof permitted === 'string') return { ok: false, message: permitted }
+      const file = back
+        ? null
+        : await this.writeHandoffFile(
+            key,
+            stored,
+            from && this.getAdapterForProviderId(from.providerId)?.displayName,
+            from?.modelId ?? '',
+            this.now(),
+            { moved: true },
+          )
+      if (live) {
+        const refusedSince = refusal()
+        if (refusedSince) return { ok: false, message: refusedSince }
+        const stopped = await this.stopSessionNow({ sessionId: live.sessionId }, { chatGoesOn: true })
+        if (!stopped.ok) return stopped
+      }
+      // A stopped session is listed with the preset it ran at, which is not the new agent's.
+      for (const session of [...this.sessions.values()])
+        if (this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId) === path)
+          this.sessions.delete(session.sessionId)
+      const mark = { sessionId: current?.sessionId ?? 'handed-off', providerId, modelId }
+      if (left || !file)
+        await this.commitMark(key, {
+          ...mark,
+          type: 'session_updated',
+          payload: {
+            ...(left ? { rewoundFromSeq: unsent?.seq } : {}),
+            providerSessionId: resume?.sessionId ?? null,
+            ...(resume?.at ? { providerResumeAt: resume.at } : {}),
+            // No line shows a move of a chat with no messages, so this mark holds what takes it back.
+            ...(!file && !back && from && (!left || undo) ? { from, undo: permitted } : {}),
+          },
+        })
+      if (file)
+        await this.commitMark(key, {
+          ...mark,
+          type: 'context_handed_off',
+          payload: {
+            ...movePayload(file, from, adapter.displayName),
+            ...(!left || undo ? { undo: permitted } : {}),
+          },
+        })
+      await this.threadIndex.refresh(key).catch(() => undefined)
+      return { ok: true }
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotBe2,
+      }
+    } finally {
+      this.rewindingTranscripts.delete(path)
+    }
+  }
+
+  /** Whether a chat at rest still asks the person something that no turn waits on. */
+  private asksOpenQuestion(events: readonly ConversationEvent[]): boolean {
+    const asked: Pick<RuntimeSession, 'openQuestions'> = { openQuestions: new Map() }
+    for (const event of events) this.trackOpenQuestions(asked, event)
+    return asked.openQuestions.size > 0
+  }
+
+  /** Write an event of the runtime's own into a chat, after whatever is on its way there. */
+  private async commitMark(
+    key: ConversationTranscriptInput,
+    mark: Pick<ConversationEvent, 'sessionId' | 'providerId' | 'modelId' | 'type' | 'payload'>,
+  ): Promise<void> {
+    const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
+    const pending = (this.emissionTails.get(path) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(async () => {
+        const event: ConversationEvent = {
+          id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
+          seq: (this.sequences.get(path) ?? 0) + 1,
+          createdAt: this.now(),
+          workspaceId: key.workspaceId,
+          agentId: key.agentId,
+          ...mark,
+        }
+        this.sequences.set(path, event.seq!)
+        await this.commitOrThrow(key.workspaceRoot, path, event)
+      })
+    this.emissionTails.set(path, pending)
+    await pending
+  }
+
+  // The file of a chat's messages that a new provider session is pointed at.
+  // Null when the chat has none.
+  private async writeHandoffFile(
+    key: ConversationTranscriptInput,
+    stored: readonly ConversationEvent[],
+    engine: string | undefined,
+    modelId: string,
+    at: number,
+    options?: { moved?: boolean },
+  ): Promise<string | null> {
+    // Loaded when a chat is handed off, not with the runtime: it reads
+    // replies with the export's Markdown parser, which a server checks for
+    // only once it is serving.
+    const { writeHandoffMarkdown } = await import('./chat-export/chat-export-handoff')
+    const written = writeHandoffMarkdown(
+      stored,
+      {
+        title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
+        project: basename(key.workspaceRoot) || null,
+        engine: engine ?? null,
+        model: modelId || null,
+        workspaceRoot: key.workspaceRoot,
+        exportedAt: at,
+        ...handoffClock(),
+      },
+      // The tail is the newest part of a transcript longer than its budget
+      // when it does not open on the transcript's first event.
+      { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES, ...options },
+    )
+    if (written.messages === 0) return null
+    const file = this.handoffFilePath(key, at)
+    await writeConversationStorage(key.workspaceRoot, file, written.markdown)
+    return file
+  }
+
+  // A provider about to resume a session found it gone from the machine. The
+  // chat's messages are saved as a handoff saves them, without the message
+  // whose turn asked (the new session is sent that one), and the same event
+  // replaces the resume cursor, so the next start resumes the new session.
+  private async handOffLostSession(session: RuntimeSession): Promise<{ handoffPath: string } | null> {
+    const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
+    const turnId = session.activeTurnId
+    try {
+      await this.eventLog.flush(path)
+      const stored = await this.transcripts.tail(session.workspaceRoot, path)
+      const earlier = turnId ? stored.filter((event) => event.payload?.turnId !== turnId) : stored
+      const adapter = this.getAdapterForProviderId(session.providerId)
+      const file = await this.writeHandoffFile(session, earlier, adapter?.displayName, session.modelId, this.now())
+      if (!file) return null
+      await this.emit(
+        session,
+        this.eventForSession(session, 'context_handed_off', {
+          path: file,
+          seedOwed: true,
+          providerSessionId: null,
+          sessionLost: true,
+          ...(turnId ? { turnId } : {}),
+        }),
+      )
+      return { handoffPath: file }
+    } catch (error) {
+      console.warn(
+        `[conversation-runtime] a lost session's messages could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      return null
     }
   }
 
@@ -5410,6 +6164,7 @@ export class ConversationRuntime {
   private async findRewindTarget(
     key: ConversationTranscriptInput,
     turnSeq: number,
+    providerId: string,
   ): Promise<
     | {
         ok: true
@@ -5417,6 +6172,11 @@ export class ConversationRuntime {
         cursor: ConversationProviderCursor | null
         fromSeq: number
         handoffPath?: string
+        // The message comes after others, and the provider left no point between them.
+        uncharted?: true
+        // The point is in another agent's part of the chat, or where the chat
+        // moved from it: the move is taken back with what follows it.
+        moved?: true
       }
     | { ok: false; message: string }
   > {
@@ -5435,6 +6195,7 @@ export class ConversationRuntime {
       cursor: ConversationProviderCursor | null
       cursorKnown: boolean
       uncharted: boolean
+      moved?: true
       fromSeq: number
       handoff?: string
       handoffKnown: boolean
@@ -5445,7 +6206,6 @@ export class ConversationRuntime {
       fromSeq: turnSeq,
       handoffKnown: false,
     }
-    let providerId: string | undefined
     await this.transcripts.findLast(
       key.workspaceRoot,
       this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId),
@@ -5460,16 +6220,21 @@ export class ConversationRuntime {
         if (!walk.target) {
           if (seq === turnSeq) {
             walk.target = event
-            providerId = event.providerId
-            return event.type !== 'user_message'
+            if (event.providerId !== providerId) walk.moved = true
+            return event.type !== 'user_message' || walk.moved === true
           }
           // Past it without meeting it: hidden by a rewind, or never there.
           return seq < turnSeq
         }
         const turnId = typeof event.payload?.turnId === 'string' ? event.payload.turnId : undefined
         if (event.type === 'turn_completed' && turnId) completed.add(turnId)
-        const owed = providerId !== undefined ? handoffMarkPath(event, providerId) : undefined
+        const owed = handoffMarkPath(event, providerId)
         if (!walk.cursorKnown) {
+          if (movedFrom(event)) {
+            walk.moved = true
+            walk.fromSeq = seq
+            return true
+          }
           if (owed) {
             // The session the handoff began: nothing in it yet.
             walk.cursorKnown = true
@@ -5503,15 +6268,18 @@ export class ConversationRuntime {
         return walk.cursorKnown && walk.handoffKnown
       },
     )
-    const { target, cursor, uncharted, fromSeq, handoff } = walk
+    const { target, cursor, uncharted, fromSeq, handoff, moved } = walk
     if (target?.type !== 'user_message')
       return { ok: false, message: copy.main.conversationRuntime.thatMessageIsNoLonger }
-    if (!cursor && uncharted)
-      return {
-        ok: false,
-        message: copy.main.conversationRuntime.thereIsNoRecordOf,
-      }
-    return { ok: true, event: target, cursor, fromSeq, ...(handoff ? { handoffPath: handoff } : {}) }
+    return {
+      ok: true,
+      event: target,
+      cursor,
+      fromSeq,
+      ...(handoff ? { handoffPath: handoff } : {}),
+      ...(!cursor && uncharted ? { uncharted: true as const } : {}),
+      ...(moved ? { moved } : {}),
+    }
   }
 
   /**
@@ -5578,7 +6346,20 @@ export class ConversationRuntime {
         return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotBeForked }
 
       let cursor: ConversationProviderCursor | null = null
-      if (adapter.sessions === 'stateful') {
+      const forkKey = { ...key, agentId: newAgentId }
+      // Forked in another agent's part of the chat, there is no session to
+      // branch: the fork is moved to the agent that the chat is with now.
+      const file = plan.movedFrom
+        ? await this.writeHandoffFile(
+            forkKey,
+            plan.kept,
+            this.getAdapterForProviderId(plan.movedFrom.providerId)?.displayName,
+            plan.movedFrom.modelId,
+            this.now(),
+            { moved: true },
+          )
+        : null
+      if (adapter.sessions === 'stateful' && !plan.movedFrom) {
         const resume = await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
         const parent = live ?? { ...key, sessionId: '', providerId, modelId }
         const forked = adapter.fork
@@ -5595,10 +6376,9 @@ export class ConversationRuntime {
       }
       // Without a session to branch, the fork's first message hands the new
       // one what came before; a fork with nothing before it needs nothing.
-      const seed = adapter.sessions === 'stateful' && !cursor && completedHistory(plan.kept).length > 0
+      const seed = adapter.sessions === 'stateful' && !cursor && !file && completedHistory(plan.kept).length > 0
 
       const createdAt = this.now()
-      const forkKey = { ...key, agentId: newAgentId }
       const events: ConversationEvent[] = []
       for (const [index, event] of plan.kept.entries()) {
         const payload = forkedPayload(event)
@@ -5615,15 +6395,18 @@ export class ConversationRuntime {
             : payload,
         })
       }
-      events.push({
-        id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
-        seq: events.length + 1,
+      const mark = {
         createdAt,
         workspaceId: key.workspaceId,
         agentId: newAgentId,
         sessionId: live?.sessionId ?? stored.at(-1)?.sessionId ?? 'forked',
         providerId,
         modelId,
+      }
+      events.push({
+        ...mark,
+        id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
+        seq: events.length + 1,
         type: 'session_updated',
         payload: {
           forkedFrom: { agentId: key.agentId, turnSeq: plan.fromSeq },
@@ -5633,6 +6416,14 @@ export class ConversationRuntime {
           ...(input.title?.trim() ? { conversationTitle: input.title.trim().slice(0, 200), titleSource: 'user' } : {}),
         },
       })
+      if (file)
+        events.push({
+          ...mark,
+          id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
+          seq: events.length + 1,
+          type: 'context_handed_off',
+          payload: movePayload(file, plan.movedFrom, adapter.displayName),
+        })
       const appended = events.map((event) => this.eventLog.append(forkPath, event, key.workspaceRoot))
       await this.eventLog.flush(forkPath)
       if ((await Promise.all(appended)).includes('failed')) {
@@ -5707,7 +6498,9 @@ export class ConversationRuntime {
           ...(input.title?.trim() ? { conversationTitle: input.title.trim().slice(0, 200), titleSource: 'user' } : {}),
         },
       })
-      const appended = events.map((event) => this.eventLog.append(path, redactEvent(event), key.workspaceRoot))
+      const appended = events.map((event) =>
+        this.eventLog.append(path, redactEvent(this.secretMask?.deep(event) ?? event), key.workspaceRoot),
+      )
       await this.eventLog.flush(path)
       if ((await Promise.all(appended)).includes('failed')) {
         await this.eventLog.close(path)
@@ -5766,7 +6559,8 @@ export class ConversationRuntime {
   // start) owes it still. A handoff is a cursor to no session as well, owing
   // its file's pointer (`handoffPath`) the same way: until a message carries
   // it, which a completed message that was a command does not, and never once
-  // a rewind took the conversation back before it.
+  // a rewind took the conversation back before it. A rewind to where no session
+  // ends (`rewindsFromHistory`) owes the conversation as a fork does.
   /**
    * The provider session that a chat's next start would resume, read from its
    * transcript, or null for a chat with none. For the one-time import, which
@@ -5788,7 +6582,16 @@ export class ConversationRuntime {
     agentId: string,
     providerId: string,
   ): Promise<
-    { sessionId?: string; at?: string; forked?: true; seedFromHistory?: true; handoffPath?: string } | undefined
+    | {
+        sessionId?: string
+        at?: string
+        forked?: true
+        seedFromHistory?: true
+        handoffPath?: string
+        // The handoff is a move from another agent, which this one was.
+        movedFrom?: ConversationAgent
+      }
+    | undefined
   > {
     const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
     // Only a cursor this provider wrote: a transcript restarted on another
@@ -5811,11 +6614,13 @@ export class ConversationRuntime {
       settled: boolean
       completed: Set<string>
       forked: boolean
-      seed: boolean
+      // Whether the conversation is owed: unset until the newest event that says.
+      seed?: boolean
       handoff?: string
+      movedFrom?: ConversationAgent
       handoffKnown: boolean
       hidden: Array<{ from: number; before: number }>
-    } = { settled: false, completed: new Set(), forked: false, seed: false, handoffKnown: false, hidden: [] }
+    } = { settled: false, completed: new Set(), forked: false, handoffKnown: false, hidden: [] }
     try {
       await this.eventLog.flush(this.transcriptPath(workspaceRoot, workspaceId, agentId))
       await this.transcripts.findLast(
@@ -5825,7 +6630,17 @@ export class ConversationRuntime {
           const turnId = typeof event.payload?.turnId === 'string' ? event.payload.turnId : undefined
           if (event.type === 'turn_completed' && turnId) walk.completed.add(turnId)
           const completedMessage = event.type === 'user_message' && turnId !== undefined && walk.completed.has(turnId)
-          if (completedMessage || event.payload?.historySeeded === true) walk.settled = true
+          const seeded = event.payload?.historySeeded === true
+          if (completedMessage || seeded) walk.settled = true
+          // The newest of these says what is owed, whatever older marks said: a
+          // message that carried the conversation (a command carries none), a
+          // rewind to where no provider session ends, or the fork below.
+          if (seeded || (completedMessage && !opensWithSlash(event))) walk.seed ??= false
+          else if (
+            typeof event.payload?.rewoundFromSeq === 'number' &&
+            typeof event.payload.seedFromHistory === 'boolean'
+          )
+            walk.seed ??= event.payload.seedFromHistory
           if (!walk.found && isCursor(event)) walk.found = event
           // A rewind takes the turns from its message on out of the
           // conversation, and a handoff among them with them.
@@ -5834,16 +6649,19 @@ export class ConversationRuntime {
           if (typeof rewoundFrom === 'number') walk.hidden.push({ from: rewoundFrom, before: seq })
           if (!walk.handoffKnown && !walk.hidden.some((range) => seq >= range.from && seq < range.before)) {
             const owed = handoffMarkPath(event, providerId)
-            if (owed) walk.handoff = owed
+            if (owed) {
+              walk.handoff = owed
+              walk.movedFrom = movedFrom(event)
+            }
             if (owed || event.payload?.historySeeded === true || (completedMessage && !opensWithSlash(event)))
               walk.handoffKnown = true
           }
           if (isForkMark(event)) {
             walk.forked = !walk.settled
-            walk.seed = !walk.settled && event.payload?.seedFromHistory === true
+            walk.seed ??= event.payload?.seedFromHistory === true
             return true
           }
-          return walk.found !== undefined && walk.settled && walk.handoffKnown
+          return walk.found !== undefined && walk.settled && walk.seed !== undefined && walk.handoffKnown
         },
       )
       const sessionId = text(walk.found?.payload?.providerSessionId)
@@ -5854,6 +6672,7 @@ export class ConversationRuntime {
         ...(walk.forked ? { forked: true as const } : {}),
         ...(walk.seed ? { seedFromHistory: true as const } : {}),
         ...(walk.handoff ? { handoffPath: walk.handoff } : {}),
+        ...(walk.movedFrom ? { movedFrom: walk.movedFrom } : {}),
       }
       return Object.keys(cursor).length > 0 ? cursor : undefined
     } catch {
@@ -5907,6 +6726,11 @@ export class ConversationRuntime {
   }
 }
 
+/** A question that the agent asked and did not wait for. */
+function isOpenQuestion(event: ConversationEvent): boolean {
+  return event.type === 'approval_requested' && event.payload?.blocking === false
+}
+
 function isWaitingPhase(phase: ConversationSessionSummary['phase']): boolean {
   return phase === 'waiting_for_approval' || phase === 'waiting_for_input'
 }
@@ -5930,7 +6754,23 @@ function thePersonsWords(value: unknown): boolean {
   return !origin || (origin.reason !== undefined && ORIGINS_WITH_THE_PERSONS_WORDS.has(origin.reason))
 }
 
-function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
+/** The events of the conversation as it stands: without the turns that a rewind took out of it. */
+function withoutRewound(events: ConversationEvent[]): ConversationEvent[] {
+  const hidden = events.flatMap(({ type, seq, payload }) =>
+    type === 'session_updated' && typeof payload?.rewoundFromSeq === 'number'
+      ? [{ from: payload.rewoundFromSeq, before: seq ?? 0 }]
+      : [],
+  )
+  if (!hidden.length) return events
+  return events.filter(({ seq = 0 }) => !hidden.some((range) => seq >= range.from && seq < range.before))
+}
+
+/**
+ * The finished exchanges of `events`, which no longer hold any turn that a
+ * rewind took out. A `recap` has those that failed or were stopped too, and
+ * the replies that no message asked for, as when background work finished.
+ */
+function completedHistory(events: ConversationEvent[], options?: { recap?: boolean }): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined
   let assistant = ''
@@ -5948,6 +6788,7 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
         typeof text === 'string'
           ? [
               thePersonsWords(event.payload?.origin) ? expandQuotesForAgent(text) : text,
+              thePersonsWords(event.payload?.origin) ? referencesForAgent(text) : null,
               attachedFilesContext(parseConversationAttachedFiles(event.payload?.files) ?? []),
             ]
               .filter(Boolean)
@@ -5956,8 +6797,11 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
       assistant = ''
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
       assistant += event.payload.text
-    else if (event.type === 'turn_completed' && user !== undefined) {
-      history.push({ role: 'user', content: user })
+    else if (
+      (event.type === 'turn_completed' || (options?.recap && event.type === 'turn_failed')) &&
+      (user !== undefined || options?.recap)
+    ) {
+      if (user !== undefined) history.push({ role: 'user', content: user })
       if (assistant) history.push({ role: 'assistant', content: assistant })
       user = undefined
       assistant = ''
@@ -6026,8 +6870,8 @@ function composedAtOf(input: ConversationSendTurnInput): { composedAt?: number }
 // again rather than answered from a receipt of the refusal. Once the turn is
 // over that retry goes as the next turn, so a client sending again cannot
 // meet the same refusal for ever.
-function steerBusy(message: string): ConversationSessionActionResult {
-  return { ok: false, code: 'busy', retryAfterMs: TURN_BUSY_RETRY_MS, message }
+function steerBusy(message: string) {
+  return { ok: false as const, code: 'busy', retryAfterMs: TURN_BUSY_RETRY_MS, message }
 }
 
 // A send that found the chat's folder held (a worktree being put back, a
@@ -6056,12 +6900,19 @@ function subagentRelayMessage(taskId: string, words: string): string {
   return `${STUDIO_NOTICE_PREFIX} The person wrote to one of your subagents. Pass it on now with the SendMessage tool, to: '${taskId}', summary: 'a message from the person', and the message below word for word. Do nothing else, and answer only with one short line saying it went or why it could not.\n\nMessage:\n${words}`
 }
 
-function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdapter): string | null {
+function steerRefusal(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  // The request that the message answers, which so does not keep it out.
+  declining: string | null = null,
+): string | null {
   if (session.capabilities?.steer !== true || !adapter.steer) return copy.main.conversationRuntime.thisAgentCannotTakeA
   // No turn running: the one the message was aimed at ended on its way here
   // (a handover that waited behind the turn's last events, or Stop).
   if (!session.activeTurnId) return copy.main.conversationRuntime.theAgentHasJustFinished
-  if (session.pendingApprovalRequestIds.size > 0)
+  // One answered a moment ago waits only for the agent's stream to say so.
+  const waiting = Array.from(session.pendingApprovalRequestIds).some((id) => !session.answeredApprovals.has(id))
+  if (declining === null ? waiting : !declinable(session, declining))
     return copy.main.conversationRuntime.conversationTurnIsAwaitingApproval
   const running = session.providerTurn
   if (!running || running.turnId !== session.activeTurnId)
@@ -6070,6 +6921,28 @@ function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdap
       : copy.main.conversationRuntime.theAgentIsCarryingOn
   if (running.finished) return copy.main.conversationRuntime.theAgentHasJustFinished
   return null
+}
+
+/** Whether `requestId` is a permission or a plan that still waits on the person. A question is answered, never declined with words. */
+function declinable(session: RuntimeSession, requestId: string): boolean {
+  return (
+    session.pendingApprovalRequestIds.has(requestId) &&
+    !session.answeredApprovals.has(requestId) &&
+    session.approvalRequests.get(requestId)?.requestKind !== 'question'
+  )
+}
+
+/** Decline a request with the message as its reason: how a message that declines one reaches the agent. */
+function declinedWith(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  requestId: string,
+  reason: string,
+): ConversationProviderSteerResult {
+  if (!adapter.declineWith!({ sessionId: session.sessionId, requestId, reason }))
+    return { ok: false, message: copy.main.conversationRuntime.conversationApprovalRequestIsInvalid }
+  session.answeredApprovals.add(requestId)
+  return { ok: true }
 }
 
 function safeSegment(value: string): string {
@@ -6121,6 +6994,9 @@ function readProviderCursor(value: unknown): ConversationProviderCursor | null {
   return { sessionId, at: typeof at === 'string' && at ? at : null }
 }
 
+/** An agent as a chat's events name it. */
+type ConversationAgent = { providerId: string; modelId: string }
+
 /** Where a chat's handoff files are kept, beside its workspace's transcripts. */
 const HANDOFFS_FOLDER = 'handoffs'
 
@@ -6138,6 +7014,56 @@ function handoffRefusal(session: RuntimeSession): string | null {
   if (session.backgroundTasks?.length) return copy.main.conversationRuntime.aShellOrMonitorThis
   if (session.sideQuestionsOpen) return copy.main.conversationRuntime.aSideQuestionAboutThis
   return null
+}
+
+/** What a chat still asking its person something says to a move to another agent. */
+const switchWaits = (): string => copy.main.conversationRuntime.answerBeforeYouChangeAgent
+
+/**
+ * Why a live session's chat cannot move to another agent now, or null when it
+ * can: what holds a handoff back, a question left open, and a session started
+ * with tools or servers of its own, which the new agent would not be given.
+ */
+function switchRefusal(session: RuntimeSession): string | null {
+  if (session.pendingApprovalRequestIds.size > 0 || session.openQuestions.size > 0) return switchWaits()
+  if (session.activeTurnId !== null || session.pendingRequestId !== null)
+    return copy.main.conversationRuntime.stopBeforeYouChangeAgent
+  if (session.allowedTools || session.mcpServers?.length) return copy.main.conversationRuntime.thisChatStaysWithItsAgent
+  if (session.runningSubagents.size > 0) return copy.main.conversationRuntime.anAgentOfThisChatStillWorks
+  if (session.backgroundTasks?.length) return copy.main.conversationRuntime.aShellOfThisChatStillRuns
+  return handoffRefusal(session)
+}
+
+/** A `context_handed_off` that moves the chat to the agent it is stamped with. */
+function movePayload(
+  path: string,
+  from: ConversationAgent | undefined,
+  agentName: string | undefined,
+): Record<string, unknown> {
+  return {
+    path,
+    seedOwed: true,
+    providerSessionId: null,
+    ...(from ? { from } : {}),
+    ...(agentName ? { agentName } : {}),
+  }
+}
+
+/** What a move to another agent that nothing has been sent to yet puts back, when the event is one that can be undone. */
+function switchUndo(event: ConversationEvent): ConversationSwitchUndo | undefined {
+  const undo = event.payload?.undo
+  return switchedFrom(event) && typeof undo === 'object' && undo !== null ? undo : undefined
+}
+
+/** `movedFrom`, or the agent that a chat with no messages left, which no line shows. */
+function switchedFrom(event: ConversationEvent): ConversationAgent | undefined {
+  return movedFrom(event) ?? (event.type === 'session_updated' ? agentLeft(event) : undefined)
+}
+
+/** A stop's events, with the close marked as one that the chat goes on after, in a new session. */
+async function* closedForNewSession(events: ConversationProviderEventStream): AsyncGenerator<ConversationEvent> {
+  for await (const event of await events)
+    yield event.type === 'session_closed' ? { ...event, payload: { ...event.payload, chatGoesOn: true } } : event
 }
 
 /** The chat's title as its transcript last named it, when it did. */
@@ -6203,6 +7129,18 @@ function handoffMarkPath(event: ConversationEvent, providerId: string): string |
   return typeof path === 'string' && path.trim() ? path : undefined
 }
 
+/** The agent that a chat left, when the event is its move to another one (`switchAgent`). */
+function movedFrom(event: ConversationEvent): ConversationAgent | undefined {
+  return event.type === 'context_handed_off' ? agentLeft(event) : undefined
+}
+
+function agentLeft(event: ConversationEvent): ConversationAgent | undefined {
+  const from = event.payload?.from as Partial<ConversationAgent> | undefined
+  return typeof from?.providerId === 'string' && typeof from.modelId === 'string'
+    ? { providerId: from.providerId, modelId: from.modelId }
+    : undefined
+}
+
 /**
  * Whether a stored message opened with a slash command, which the CLI runs
  * rather than reads, so it carries no handoff's pointer (the provider keeps
@@ -6229,6 +7167,8 @@ type ForkPlan = {
   cursor: ConversationProviderCursor | null
   exact: boolean
   latest: boolean
+  // Whose part of the chat it was forked in, when another agent has it now.
+  movedFrom?: ConversationAgent
 }
 
 /**
@@ -6249,14 +7189,7 @@ function planFork(
   input: ConversationForkInput,
   providerId: string,
 ): ForkPlan | { ok: false; message: string } {
-  const hidden: Array<{ from: number; before: number }> = []
-  for (const event of stored) {
-    const from = event.type === 'session_updated' ? event.payload?.rewoundFromSeq : undefined
-    if (typeof from === 'number') hidden.push({ from, before: event.seq ?? 0 })
-  }
-  const visible = stored.filter((event) => {
-    const seq = event.seq ?? 0
-    if (hidden.some((range) => seq >= range.from && seq < range.before)) return false
+  const visible = withoutRewound(stored).filter((event) => {
     const payload = event.payload ?? {}
     return !(
       event.type === 'session_updated' &&
@@ -6292,9 +7225,14 @@ function planFork(
   const unreached = new Set<string>()
   let cursor: ConversationProviderCursor | null = null
   let uncharted = false
+  let moved: ConversationAgent | undefined
   for (let index = cut - 1; index >= 0; index--) {
     const event = visible[index]
     const turnId = turnOf(event)
+    moved = movedFrom(event)
+    if (!moved && event.providerId !== providerId && (isTurnEnd(event) || event.type === 'user_message'))
+      moved = { providerId: event.providerId, modelId: event.modelId }
+    if (moved) break
     if (isTurnEnd(event)) {
       // Only a cursor the fork's own provider wrote: a transcript that moved
       // between runtimes holds the other one's too, which means nothing here.
@@ -6339,7 +7277,15 @@ function planFork(
   const handoff = kept.findLastIndex((event) => event.type === 'context_handed_off')
   if (handoff >= 0 && !kept.slice(handoff + 1).some((event) => event.type === 'user_message'))
     kept = kept.filter((_, index) => index !== handoff)
-  return { ok: true, kept, fromSeq, cursor, exact: cursor !== null || !uncharted, latest }
+  return {
+    ok: true,
+    kept,
+    fromSeq,
+    cursor,
+    exact: cursor !== null || !uncharted,
+    latest,
+    ...(moved ? { movedFrom: moved } : {}),
+  }
 }
 
 // A parent's event as its fork keeps it. A turn's checkpoint belongs to the

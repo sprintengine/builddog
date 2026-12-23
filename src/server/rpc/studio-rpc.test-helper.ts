@@ -47,7 +47,7 @@ import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { StudioTerminals } from '../terminals/studio-terminals'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { SignIns } from '../machine/machine-sign-in'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
@@ -410,6 +410,7 @@ export async function startTestServer(
     worktrees?: StudioWorktrees
     workspaceSync?: StudioWorkspaceSync
     extensions?: StudioExtensions
+    cliCatalogue?: StudioCliCatalogue
     access?: StudioAccessDomain
     webDevices?: () => StudioWebDevicesDomain | null
     webTab?: () => StudioWebTabDomain | null
@@ -479,6 +480,7 @@ export async function startTestServer(
     ...(input.worktrees ? { worktrees: input.worktrees } : {}),
     ...(input.workspaceSync ? { workspaceSync: input.workspaceSync } : {}),
     ...(input.extensions ? { extensions: input.extensions } : {}),
+    ...(input.cliCatalogue ? { cliCatalogue: input.cliCatalogue } : {}),
     ...(input.access ? { access: input.access } : {}),
     ...(input.webDevices ? { webDevices: input.webDevices } : {}),
     ...(input.webTab ? { webTab: input.webTab } : {}),

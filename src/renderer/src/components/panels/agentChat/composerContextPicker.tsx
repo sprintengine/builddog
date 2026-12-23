@@ -16,9 +16,14 @@ import {
   LinkButton,
   MenuOption,
   Popover,
+  PullRequestGlyph,
   ScrollArea,
   StarGlyph,
 } from '../../ui'
+import { ChatGlyph } from '../../AppIcons'
+import CliIcon from '../../CliIcon'
+import { matchReferences, type ReferenceRow } from '../../../../../shared/chat-reference'
+import { useComposerReferences, type ComposerChat } from './composerReferences'
 import { AttachmentChip } from '../../ui/AttachmentChip'
 import { recentFileVisit, workspaceFileVisits } from '../../../utils/recentFileVisits'
 import {
@@ -32,6 +37,8 @@ import { useRemoteExtensions, type RemoteExtensionsPlace } from '../../workspace
 import { type ComposerKeyEvent } from './ComposerField'
 import { isImeKey } from '../../../utils/imeKey'
 import { copy } from '../../../../../shared/copy'
+
+const words = copy.panels.agentChat.composerContextPicker
 
 type TriggerRange = ComposerTrigger['range']
 
@@ -187,16 +194,56 @@ export const RemoteInlineSkillPicker = forwardRef<
   )
 })
 
+type MentionRow = { file: ConversationMentionRef } | { reference: ReferenceRow }
+
+// With chats or models in the list too, the files give them room.
+const FILES_BESIDE_REFERENCES = 8
+const REFERENCES_PER_KIND = 5
+const REFERENCES_ALONE = 50
+
+function ReferenceMark({ mark }: { mark: ReferenceRow['mark'] }) {
+  if (mark.kind === 'model') return <CliIcon cli={mark.cli} className="size-icon-sm shrink-0" />
+  if (mark.kind === 'pull-request') return <PullRequestGlyph state={mark.state} className="icon-sm shrink-0" />
+  return <ChatGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
+}
+
 const InlineMentionPicker = forwardRef<
   InlineSkillPickerHandle,
   {
     workspaceRoot: string | null
     query: string
+    /** Files are searched beside the references; off, the list is the references alone. */
+    files: boolean
+    /** Each kind of reference, in the order it is listed. */
+    references: readonly ReferenceRow[][]
+    label: string
+    /** What the list says when it holds nothing. */
+    empty: string
     onPick: (mention: ConversationMentionRef) => void
+    onPickReference: (reference: ReferenceRow) => void
     onDismiss: () => void
   }
->(function InlineMentionPicker({ workspaceRoot, query, onPick, onDismiss }, ref) {
-  const { rows, loading, error } = useFileMentionSearch(workspaceRoot, query)
+>(function InlineMentionPicker(
+  { workspaceRoot, query, files, references, label, empty, onPick: onPickFile, onPickReference, onDismiss },
+  ref,
+) {
+  const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null)
+  // Nothing is listed until the files are in: rows that arrive above the
+  // highlighted one would change what Enter picks.
+  const rows = useMemo((): MentionRow[] => {
+    if (loading) return []
+    const matched = references.flatMap((kind) =>
+      matchReferences(kind, query, files ? REFERENCES_PER_KIND : REFERENCES_ALONE),
+    )
+    return [
+      ...found.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
+      ...matched.map((reference) => ({ reference })),
+    ]
+  }, [loading, found, references, query, files])
+  const onPick = useCallback(
+    (row: MentionRow) => ('file' in row ? onPickFile(row.file) : onPickReference(row.reference)),
+    [onPickFile, onPickReference],
+  )
   const [activeIndex, setActiveIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
@@ -229,7 +276,7 @@ const InlineMentionPicker = forwardRef<
         onOpenChange={(open) => {
           if (!open) onDismiss()
         }}
-        ariaLabel={copy.panels.agentChat.composerContextPicker.mentionAWorkspaceFile}
+        ariaLabel={label}
         popupRole="listbox"
         placement="top-start"
         material="glass"
@@ -238,30 +285,33 @@ const InlineMentionPicker = forwardRef<
         surfaceClassName="w-[var(--popover-trigger-width)]"
       >
         <ScrollArea ref={listRef} id={listId} className="max-h-64 py-1">
-          {loading || error || rows.length === 0 ? (
+          {loading || rows.length === 0 ? (
             <p role="status" className="px-3 py-2 text-meta text-[color:var(--text-muted)]">
-              {error ??
-                (loading
-                  ? copy.panels.agentChat.composerContextPicker.searchingFiles
-                  : query
-                    ? copy.panels.agentChat.composerContextPicker.noMatchingWorkspaceFiles
-                    : copy.panels.agentChat.composerContextPicker.typeAFileOrFolder)}
+              {error ?? (loading ? copy.panels.agentChat.composerContextPicker.searchingFiles : empty)}
             </p>
           ) : null}
-          {rows.map((row, index) => (
-            <MenuOption
-              key={`${row.kind}:${row.path}`}
-              role="option"
-              selected={index === active}
-              tabIndex={-1}
-              onPointerDown={(event) => event.preventDefault()}
-              onMouseMove={() => setActiveIndex(index)}
-              onClick={() => onPick(row)}
-              trailing={row.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined}
-            >
-              {row.path}
-            </MenuOption>
-          ))}
+          {rows.map((row, index) => {
+            const reference = 'reference' in row ? row.reference : null
+            const file = 'file' in row ? row.file : null
+            const trailing =
+              reference?.detail ??
+              (file?.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined)
+            return (
+              <MenuOption
+                key={file ? `${file.kind}:${file.path}` : reference!.key}
+                role="option"
+                selected={index === active}
+                tabIndex={-1}
+                onPointerDown={(event) => event.preventDefault()}
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={() => onPick(row)}
+                icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
+                trailing={trailing}
+              >
+                {file ? file.path : reference!.label}
+              </MenuOption>
+            )
+          })}
         </ScrollArea>
       </Popover>
     </div>
@@ -284,8 +334,11 @@ export function useComposerContextPicker({
   mentionsEnabled = true,
   remoteSkills = null,
   commandMenu = null,
+  chat = null,
+  delegates = false,
   onPickSkill,
   onPickMention,
+  onPickReference,
   onPickCommand,
 }: {
   workspaceRoot: string | null
@@ -297,8 +350,13 @@ export function useComposerContextPicker({
   remoteSkills?: RemoteExtensionsPlace | null
   /** Null where the chat has no command list: `/` then stays literal text. */
   commandMenu?: ComposerCommandMenuInput | null
+  /** The chat written in, whose Studio says which chats, pull requests and models it may name; null names none. */
+  chat?: ComposerChat | null
+  /** The chat's agent may start sub-agents, so `@` offers the models to start one on. */
+  delegates?: boolean
   onPickSkill: (skill: WorkspaceSkill, range: TriggerRange) => void
   onPickMention: (mention: ConversationMentionRef, range: TriggerRange) => void
+  onPickReference?: (reference: ReferenceRow, range: TriggerRange) => void
   onPickCommand?: (command: ConversationCommand, range: TriggerRange) => void
 }) {
   const detected = useMemo(() => detectComposerTrigger(draft, caret), [draft, caret])
@@ -311,8 +369,26 @@ export function useComposerContextPicker({
     if (dismissedKey !== null && tokenKey !== dismissedKey) setDismissedKey(null)
   }, [dismissedKey, tokenKey])
   const enabled =
-    detected?.kind === 'mention' ? mentionsEnabled : detected?.kind === 'skill' ? skillsEnabled : commandMenu !== null
+    detected?.kind === 'mention'
+      ? mentionsEnabled || chat !== null
+      : detected?.kind === 'pull-request'
+        ? chat !== null
+        : detected?.kind === 'skill'
+          ? skillsEnabled
+          : commandMenu !== null
   const trigger = detected && tokenKey !== dismissedKey && enabled ? detected : null
+  const references = useComposerReferences(trigger?.kind ?? null, chat, delegates)
+  // A model is offered once something is typed: the list of every model would bury the chats.
+  const mentionQuery = trigger?.kind === 'mention' ? trigger.query : null
+  const referenceKinds = useMemo(
+    () =>
+      trigger?.kind === 'pull-request'
+        ? [references.pullRequests]
+        : mentionQuery
+          ? [references.chats, references.models]
+          : [references.chats],
+    [trigger?.kind, mentionQuery, references.pullRequests, references.chats, references.models],
+  )
   const pickerRef = useRef<InlineSkillPickerHandle>(null)
   const dismiss = useCallback(() => setDismissedKey(tokenKey), [tokenKey])
 
@@ -378,12 +454,23 @@ export function useComposerContextPicker({
     [activeCommand, commandRows, dismiss, pickCommand, trigger],
   )
   const picker =
-    trigger?.kind === 'mention' ? (
+    trigger?.kind === 'mention' || trigger?.kind === 'pull-request' ? (
       <InlineMentionPicker
         ref={pickerRef}
         workspaceRoot={workspaceRoot}
         query={trigger.query}
+        files={trigger.kind === 'mention' && mentionsEnabled}
+        references={referenceKinds}
+        label={trigger.kind === 'mention' ? words.mentionAFileChatOrModel : words.mentionAPullRequest}
+        empty={
+          trigger.kind === 'pull-request'
+            ? words.noMatchingPullRequests
+            : trigger.query
+              ? words.noMatches
+              : words.typeAName
+        }
         onPick={(mention) => onPickMention(mention, trigger.range)}
+        onPickReference={(reference) => onPickReference?.(reference, trigger.range)}
         onDismiss={dismiss}
       />
     ) : trigger?.kind === 'skill' && remoteSkills ? (

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Alert,
   AppState,
@@ -89,10 +89,13 @@ import {
 import { openingStillInBox, type ChatOpening } from "./photoLaunch";
 import { pickChatImages } from "./pickChatImage";
 import { uploadEach } from "./photoPicks";
-import { pickChatFile } from "./pickChatFile";
-import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
+import { pastedTextFile, pickChatFile } from "./pickChatFile";
+import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads, type PickedFile } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
+import { useChatSecretAsks } from "./SecretAskCard";
+import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
+import type { FileViewFile } from "./shownSteps";
 import { useChatEditorShown } from "./editorShown";
 import type { ResidentLook, StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
@@ -102,7 +105,7 @@ import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
 import { STUDIO_NAME } from "./studioNotice";
-import { questionAnswers, questionStep } from "./questionStepLogic";
+import { declinedWithWords, questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
 import {
   cliModelLabel,
   compactionLabel,
@@ -134,6 +137,7 @@ import {
   FailedTurnCard,
   type PhoneChatSignIn,
   SubagentStartRow,
+  ChatSignIn,
   ThinkingRow,
   ToolGroup,
   AgentNoticeRow,
@@ -153,9 +157,14 @@ import { defaultSendAt } from "../scheduled/sendTime";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { usePublishConversation } from "./liveConversation";
+import { PlaceLight, PlaceLightProvider, usePlaceLight } from "./placeLight";
+import { rowLight } from "./chatPlaceLogic";
+import { useChatRequest } from "./useChatRequest";
 import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
 import {
   joinQuoteDraft,
+  withExtensionQuote,
+  withQuoteToken,
   makeQuote,
   markdownPlain,
   messageForDesktop,
@@ -165,6 +174,7 @@ import {
   splitQuoteDraft,
 } from "./quoteLogic";
 import {
+  quoteIsFromReply,
   nextQuoteNumber,
   quoteAnchorKey,
   quoteToken,
@@ -182,6 +192,8 @@ import {
   subagentStartFacts,
   subagentThread,
   workingLabel,
+  subagentSignedOut,
+  subagentSignInPlaces,
   type SubagentChatParent,
 } from "./subagentLogic";
 import {
@@ -198,19 +210,31 @@ import { useChatVisits } from "./useChatVisits";
 import { messageCopyText, replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
-import { pendingLine, queuedBubbles, queuedCarryLine, queuedLine, type QueuedBubble } from "./queuedSends";
+import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
+import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
-import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
+import {
+  chatProvider,
+  hasFastMode,
+  MODEL_SET_ONCE_NOTE,
+  otherChatProviders,
+  readOnlyProvider,
+} from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
+import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { draftAfterEdit, draftWithReferenceNames } from "../../../../src/shared/chat-reference";
+import { ComposerReferenceList, useComposerReferences } from "./ComposerReferences";
+import { longPasteIn } from "../../../../src/shared/long-paste";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
-import { phoneMcpPill } from "./chatMcpLogic";
+import { phoneMcpPill, readMcpSignInAnswer, type McpSignIn } from "./chatMcpLogic";
 import {
   chatActionCommands,
   commandIntoDraft,
@@ -310,6 +334,7 @@ export function ConversationScreen({
   onOpenPlan,
   onOpenChanges,
   onOpenEditorShown,
+  onOpenFile,
   onOpenPullRequest,
   onOpenPanel: openPanel,
   opening,
@@ -348,8 +373,8 @@ export function ConversationScreen({
   apiOverride?: ConversationApi;
   /** The Agents screen for this chat; absent where there is none to push. */
   onOpenAgents?: () => void;
-  /** One agent's own thread, by the id of the call that spawned it. */
-  onOpenAgent?: (laneId: string) => void;
+  /** One agent's own thread, by the id of the call that spawned it, at one of its steps when `item` names one. */
+  onOpenAgent?: (laneId: string, item?: string) => void;
   /** Opens a workflow's board over the chat, by the workflow's task. */
   onOpenWorkflow?: (taskId: string) => void;
   /** A proposed plan as a page, by its request id. */
@@ -360,6 +385,8 @@ export function ConversationScreen({
   onOpenChanges?: (turnSeq: number) => void;
   /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
+  /** Opens a file that a reply links to, to read. */
+  onOpenFile?: (file: FileViewFile) => void;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -422,6 +449,10 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread);
+  // The files and pictures that its replies name, relative ones in the chat's folder.
+  const [replyFolder, setReplyFolder] = useState<string | null>(null);
+  const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
   // What the chat's editor shows, opened here when this phone sent the latest message.
   useChatEditorShown(
     chat.api,
@@ -433,7 +464,7 @@ export function ConversationScreen({
   // rather than opening a second socket (see liveConversation.ts).
   usePublishConversation(
     { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-    { ...chat, deviceId, images, ...(parent ? { parent } : {}) },
+    { ...chat, deviceId, images, files, ...(parent ? { parent } : {}) },
   );
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
@@ -489,6 +520,7 @@ export function ConversationScreen({
   const [uploading, setUploading] = useState(false);
   // The draft's quotes as chips and its words as the box holds them.
   const draftQuotes = useMemo(() => splitQuoteDraft(text), [text]);
+  const setWords = (words: string) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words));
   // A reply being quoted from (its turn and its Markdown), and a quote shown
   // in its sheet: the draft's to edit, or a sent one's to read.
   const [quoting, setQuoting] = useState<{ turn: string; reply: string } | null>(null);
@@ -615,6 +647,48 @@ export function ConversationScreen({
       if (landTimer.current) clearTimeout(landTimer.current);
     };
   }, []);
+  // What a press in an extension's panel asked of this chat: a place to go to,
+  // which is lit for a moment, or a quote for the box.
+  const scrollOffset = useRef(0);
+  const { lit, light } = usePlaceLight({
+    offset: () => scrollOffset.current,
+    scrollTo: (offset) => list.current?.scrollToOffset({ offset, animated: false }),
+    held: () => dragging.current,
+  });
+  const messageBox = useRef<TextInput>(null);
+  // What the chat already says, whose quotes keep their numbers while they are in sight.
+  const said = () => [
+    ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
+    ...chat.optimistic.map((item) => item.text),
+    ...chat.desktopHeld.map((message) => message.text),
+    ...chat.desktopScheduled.map((message) => message.text),
+  ];
+  useChatRequest({
+    target: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+    chat,
+    landed: landed || (chat.state === "live" && !chat.rows.length),
+    takesQuotes: chat.offers.operate && chat.state !== "blocked",
+    onPlace: (place) => {
+      if (place.at === "agent") {
+        onOpenAgent?.(place.laneId, place.item);
+        return;
+      }
+      follow(false);
+      scrollRetries.current = 0;
+      light(place.lit);
+      list.current?.scrollToIndex({ index: place.index, viewPosition: 0.1, animated: false });
+    },
+    onQuote: (words) => {
+      const next = withExtensionQuote(draft.current || (peekComposerDraft(draftId) ?? ""), words, said());
+      if (next === null) {
+        chat.setNotice(appCopy.phone.panels.quoteTooLong);
+        return;
+      }
+      setText(next);
+      // Once the chat's screen has slid in: a keyboard that comes up during the slide is dropped again.
+      setTimeout(() => messageBox.current?.focus(), 400);
+    },
+  });
   const mounted = useRef(true);
   // A revoked phone is recorded against its desktop; when that desktop is the
   // active one the session gate takes over and offers pairing again.
@@ -642,6 +716,15 @@ export function ConversationScreen({
   // The chat's folder on the desktop, which names its project there: the
   // knowledge base the "+" sets is that project's.
   const [chatFolder, setChatFolder] = useState<string | null>(null);
+  const [caret, setCaret] = useState(0);
+  const references = useComposerReferences({
+    words: draftQuotes.words,
+    caret,
+    open: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+    own: thread.pullRequests,
+    workspacesApi: workspacesApi ?? null,
+    delegates: !parent,
+  });
   // Read as the chat opens: the Knowledge pill says where it is.
   const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
   useEffect(() => {
@@ -657,6 +740,7 @@ export function ConversationScreen({
         setDogChat(workspace?.dog === true);
         setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
         setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
+        setReplyFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -674,7 +758,7 @@ export function ConversationScreen({
   // The desktop picker's own rows for the chat's CLI, where the desktop lists
   // them: they name the chat's models' families, windows and New marks. The
   // chat's own list still decides what it can switch to.
-  const [catalogRuntime, setCatalogRuntime] = useState<CliRuntime | null>(null);
+  const [cliRuntimes, setCliRuntimes] = useState<readonly CliRuntime[]>([]);
   const catalogCli = session ? (activeThread.models?.cli ?? null) : null;
   useEffect(() => {
     if (!catalogCli || !workspacesApi) return;
@@ -682,7 +766,7 @@ export function ConversationScreen({
     void workspacesApi
       .listCliRuntimes()
       .then((result) => {
-        if (current && result.ok) setCatalogRuntime((result.data ?? []).find((runtime) => runtime.id === catalogCli) ?? null);
+        if (current && result.ok) setCliRuntimes(result.data ?? []);
       })
       .catch(() => {
         /* The chat's own list is enough to pick from. */
@@ -734,7 +818,7 @@ export function ConversationScreen({
     setSheet(null);
     if (accessReturn) sheetHandoff.after(() => setSheet(accessReturn));
   };
-  const [changing, setChanging] = useState<"model" | "permission" | null>(null);
+  const [changing, setChanging] = useState<"model" | "permission" | "fast" | "effort" | null>(null);
   // What the last switch said: the desktop's caveat (a switch mid-turn applies
   // from the next turn) or why it refused. A row in the composer's tray,
   // cleared by the next pick, by a dismiss, and, for a caveat, once the turn
@@ -751,12 +835,33 @@ export function ConversationScreen({
   }, [chat.busy]);
   // "Not now" on the cache row holds for the reading it was said about.
   const [cacheDismissed, setCacheDismissed] = useState<string | null>(null);
-  const chooseModel = async (modelId: string) => {
+  // A model of another agent moves the chat to it (`cli`).
+  const chooseModel = async (modelId: string, cli?: string) => {
     setSheet(null);
-    if (changing || modelId === (activeThread.modelId || "default")) return;
+    if (changing || (!cli && modelId === (activeThread.modelId || "default"))) return;
     setChanging("model");
     setControlNote(null);
-    const result = await chat.setModel(modelId);
+    const result = await chat.setModel(modelId, cli);
+    if (!mounted.current) return;
+    setChanging(null);
+    if (!result.ok) setControlNote({ text: result.message, alert: true });
+    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+  };
+  const chooseFast = async (on: boolean) => {
+    if (changing) return;
+    setChanging("fast");
+    setControlNote(null);
+    const result = await chat.setFastMode(on);
+    if (!mounted.current) return;
+    setChanging(null);
+    if (!result.ok) setControlNote({ text: result.message, alert: true });
+    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+  };
+  const chooseEffort = async (effort: string | null) => {
+    if (changing) return;
+    setChanging("effort");
+    setControlNote(null);
+    const result = await chat.setReasoningEffort(effort);
     if (!mounted.current) return;
     setChanging(null);
     if (!result.ok) setControlNote({ text: result.message, alert: true });
@@ -788,7 +893,9 @@ export function ConversationScreen({
   // goes off with it, keeping what it heard, rather than listening on behind
   // a card with no control to stop it.
   const composerShown =
-    canOperate && !pending && chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
+    canOperate &&
+    (!pending || (chat.takesDeclines && declinedWithWords(pending))) &&
+    chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
   useEffect(() => {
     if (!composerShown) stopDictation();
@@ -804,8 +911,11 @@ export function ConversationScreen({
       return false;
     }
   };
-  const queue = async (message: string, uploadIds: string[], steer = false) => {
-    await chat.queueSend(message, uploadIds, { steer });
+  // The request that words sent now decline. A command declines none: it waits for a turn of its own.
+  const declines =
+    composerShown && pending && sendAt === null && leadingSlashCommand(text.trim()) === null ? pending.id : undefined;
+  const queue = async (message: string, uploadIds: string[], steer = false, declining?: string) => {
+    await chat.queueSend(message, uploadIds, { steer, ...(declining ? { declines: declining } : {}) });
     follow(true);
   };
   // `alternate`: the send's long press, the other of Queue and Steer.
@@ -835,6 +945,20 @@ export function ConversationScreen({
         setText(message);
       }
       if (!message.trim() && !uploads.length) return;
+      // `/btw` is asked beside the chat, never sent into it.
+      const aside = sideQuestionOf(message, {
+        answers: activeThread.capabilities?.sideQuestion,
+        uploads: uploads.length,
+      });
+      if (aside) {
+        if ("refusal" in aside) {
+          chat.setNotice(aside.refusal);
+          return;
+        }
+        setText("");
+        askAside(aside.question, message);
+        return;
+      }
       if (sendAt !== null) {
         // Scheduled: the desktop keeps the words and sends them at the time,
         // whether or not this phone is awake then. Words alone, as the
@@ -871,6 +995,7 @@ export function ConversationScreen({
         messageForDesktop(message, chat.quoteTokens),
         uploads.map((upload) => upload.id),
         action === "steer",
+        declines,
       );
       if (mounted.current) {
         setText("");
@@ -943,12 +1068,25 @@ export function ConversationScreen({
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
   };
-  const actOnScheduled = (action: Promise<{ ok: true } | { ok: false; message: string }>) => {
+  const actOnDesktop = (action: Promise<{ ok: true } | { ok: false; message: string }>) => {
     void action.then((result) => {
       if (mounted.current && !result.ok) chat.setNotice(result.message);
     });
   };
-  // A held message the chat refused waits on the person; Remove gives it up.
+  // The answer shows in the transcript, where the desktop keeps it. A question
+  // that got none is back in the composer, ahead of what was typed since.
+  const askAside = (question: string, message: string) => {
+    const asking = { text: appCopy.phone.conversations.sideQuestion.askingTheAgent, alert: false };
+    setControlNote(asking);
+    void chat.askSideQuestion(question).then((result) => {
+      if (!mounted.current) return;
+      setControlNote((note) => (note === asking ? null : note));
+      if (result.ok) return;
+      setText((previous) => (previous.trim() ? `${message}\n${previous}` : message));
+      chat.setNotice(result.message);
+    });
+  };
+  // Remove gives up a message the desktop holds.
   const removeHeld = (queuedId: string) => {
     void chat.cancelHeld(queuedId).then((result) => {
       if (mounted.current && !result.ok) chat.setNotice(result.message);
@@ -976,8 +1114,8 @@ export function ConversationScreen({
     const failed = await uploadEach(picked.images, uploadImage, add);
     return [picked.problem, failed].filter(Boolean).join(" ") || null;
   };
-  const uploadFile = async (): Promise<{ id: string; name: string; file: true } | null> => {
-    const picked = await pickChatFile();
+  const uploadFile = async (pasted?: PickedFile): Promise<{ id: string; name: string; file: true } | null> => {
+    const picked = pasted ?? (await pickChatFile());
     if (!picked) return null;
     if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadFile({
@@ -1031,6 +1169,30 @@ export function ConversationScreen({
       if (mounted.current) setUploading(false);
     }
   };
+  // A long paste goes with the message as a text file, as on the desktop. The
+  // words come back to the box when it cannot be sent as one.
+  const typeWords = (words: string) => {
+    const shown = draftWithReferenceNames(draftQuotes.words);
+    const long = longPasteIn(shown, words);
+    const next = draftAfterEdit(draftQuotes.words, long ? long.rest : words);
+    if (!long || !canAct || !filesOffered || uploading || sending || uploads.length >= CONVERSATION_MAX_IMAGES) {
+      setWords(draftAfterEdit(draftQuotes.words, words));
+      return;
+    }
+    setWords(next);
+    setUploading(true);
+    void pastedTextFile(long.pasted)
+      .then(uploadFile)
+      .then((file) => {
+        if (file && mounted.current) setUploads((previous) => [...previous, file]);
+      })
+      .catch(() => {
+        if (mounted.current) setText((current) => (current ? `${current}\n${long.pasted}` : long.pasted));
+      })
+      .finally(() => {
+        if (mounted.current) setUploading(false);
+      });
+  };
   // New's first message goes once, the first moment the chat can take it,
   // and only while the box still holds it as New left it: once the person
   // edits it, it is theirs to send. The route forgets it as soon as it is in
@@ -1061,8 +1223,10 @@ export function ConversationScreen({
       onNotice: chat.setNotice,
       images,
       sentImages,
+      files,
       chat: stepChat,
       fileViews,
+      secretAsks,
       desktopName: session?.desktopName ?? null,
       workflows: chat.pills.workflows,
       ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
@@ -1073,8 +1237,10 @@ export function ConversationScreen({
       chat.setNotice,
       images,
       sentImages,
+      files,
       stepChat,
       fileViews,
+      secretAsks,
       session?.desktopName,
       chat.pills.workflows,
       onOpenWorkflow,
@@ -1214,12 +1380,25 @@ export function ConversationScreen({
   // Model row of its page, not from a pill in the composer: the page already
   // says what the chat runs, and the box keeps to what the next message needs.
   const accessOffered = !!preset && presetChoices.length > 0;
-  // The desktop's picker, held to the chat's own CLI as its chat holds it.
+  // The desktop's other agents, where it moves a chat from one to another.
+  const otherAgents = useMemo(
+    () =>
+      chat.offers.agentSwitch && catalogCli && !parent
+        ? otherChatProviders(cliRuntimes, catalogCli)
+        : [],
+    [chat.offers.agentSwitch, catalogCli, parent, cliRuntimes],
+  );
+  // The desktop's picker, opened on the chat's own CLI as its chat opens it.
   // Where the desktop lists no models for the chat, the sheet (opened for its
   // Access row) shows the chat's model alone, read-only.
   const pickerProvider =
-    model && activeThread.models
-      ? chatProvider(activeThread.models, catalogRuntime, activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null)
+    model && activeThread.models && (model.editable || !otherAgents.length)
+      ? chatProvider(
+          activeThread.models,
+          cliRuntimes.find((runtime) => runtime.id === catalogCli) ?? null,
+          activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null,
+          activeThread.capabilities?.reasoningEfforts,
+        )
       : readOnlyProvider({
           cli: chatCli ?? activeThread.providerId,
           label: activeThread.models?.cliLabel || chatCli || appCopy.phone.conversations.conversationScreen.chat,
@@ -1230,7 +1409,7 @@ export function ConversationScreen({
   // where either can change.
   const modelSheetOffered = !!(model || preset);
   const openModelSheet =
-    modelSheetOffered && (model?.editable || accessOffered) && canAct && !changing
+    modelSheetOffered && (model?.editable || otherAgents.length > 0 || accessOffered) && canAct && !changing
       ? () => sheetHandoff.after(() => setSheet("model"))
       : undefined;
 
@@ -1415,6 +1594,19 @@ export function ConversationScreen({
     chatCli ?? null,
     chat.pills.activeTurn,
   );
+  const { chatAction } = chat;
+  const signInToMcpServer = useCallback<McpSignIn>(
+    async (serverId, callbackUrl) => {
+      const done = await chatAction({
+        kind: "mcpServerAction",
+        serverId,
+        action: "sign-in",
+        ...(callbackUrl === undefined ? {} : { callbackUrl }),
+      });
+      return done.ok ? readMcpSignInAnswer(done.answer) : done;
+    },
+    [chatAction],
+  );
   const mcpPillFacts = phoneMcpPill(mcpServers.read, mcpServersReportedBy(chatCli));
   const mcpPill = mcpPillFacts
     ? {
@@ -1527,6 +1719,7 @@ export function ConversationScreen({
     () => queuedBubbles({ desktop: chat.desktopHeld, handing: chat.handing, phone: chat.queued }),
     [chat.desktopHeld, chat.handing, chat.queued],
   );
+  const canResume = resumeOffered(chat.desktopHeld, chat.turnBusy);
   const queuedShown = bubbles.length > 0 && canOperate && !pending;
   // The pills show wherever the chat can be read; the composer, with the MCP
   // and Skills buttons beside its "+", only while `composerShown`.
@@ -1601,7 +1794,12 @@ export function ConversationScreen({
         ? (subagent: ConversationSubagent) =>
             onOpenSubagent({
               thread: subagentThread(subagent, activeThread),
-              parent: { agentId: thread.agentId, name: chatTitleRef.current, main: !parent },
+              parent: {
+                agentId: thread.agentId,
+                name: chatTitleRef.current,
+                main: !parent,
+                ...(subagentSignedOut(subagent) ? { signedOut: true } : {}),
+              },
             })
         : undefined,
     [onOpenSubagent, activeThread, thread.agentId, parent],
@@ -1617,6 +1815,7 @@ export function ConversationScreen({
   const signInCalls = chat.api?.signIn;
   const signInProvider = activeThread.providerId;
   const signInRowId = !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
+  const inSubagent = parent !== undefined;
   const turnBusyNow = useRef(chat.turnBusy);
   turnBusyNow.current = chat.turnBusy;
   const [resendWhenLive, setResendWhenLive] = useState<string | null>(null);
@@ -1635,13 +1834,38 @@ export function ConversationScreen({
       wait: (id) => signInCalls.wait(id),
       cancel: (id) => signInCalls.cancel(id),
       onSignedIn: () => {
-        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId);
+        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId, inSubagent);
         if (!next) return;
         if ("send" in next) setResendWhenLive(next.send);
         else setText((typed) => (typed.trim() ? typed : next.putBack));
       },
     };
-  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, thread.workspaceId, thread.agentId]);
+  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
+  // A subagent whose CLI is not signed in has that CLI's sign-in under the row
+  // that says it failed, or under its start until that row is there.
+  // The desktop carries on with its task once the sign-in has finished, so
+  // nothing is sent from here.
+  const signInSubagent = useCallback(
+    (subagent: { providerId: string; workspaceId: string; agentId: string }): PhoneChatSignIn | undefined => {
+      const name = agentSignInName(chatThreadCli(subagent));
+      if (!chat.offers.providerSignInFlow || !canOperate || !name || !signInCalls) return undefined;
+      const { providerId, workspaceId, agentId } = subagent;
+      return {
+        name,
+        start: () => signInCalls.start({ providerId, workspaceId, agentId }),
+        paste: (id, code) => signInCalls.paste(id, code),
+        wait: (id) => signInCalls.wait(id),
+        cancel: (id) => signInCalls.cancel(id),
+        onSignedIn: () => undefined,
+      };
+    },
+    [chat.offers.providerSignInFlow, canOperate, signInCalls],
+  );
+  const signInPlaces = useMemo(() => subagentSignInPlaces(chat.rows, chat.subagents), [chat.rows, chat.subagents]);
+  const neverStarted =
+    parent?.signedOut && signInProvider
+      ? signInSubagent({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId })
+      : undefined;
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.
@@ -1651,7 +1875,7 @@ export function ConversationScreen({
   const onPaper = resident !== undefined;
   const renderRow = useCallback(
     ({ item }: { item: ConversationRow }) => {
-      const drawn = (
+      const row = (
         <ConversationItem
           row={item}
           streaming={rowStreaming(item, liveTurn, chat.turnBusy)}
@@ -1677,13 +1901,21 @@ export function ConversationScreen({
           }
           onOpenSubagent={openSubagent}
           onOpenAgents={onOpenAgents}
+          signInSubagent={drawsSubagentSignIn(item, signInPlaces) ? signInSubagent : undefined}
+          signInPlaces={drawsSubagentSignIn(item, signInPlaces) ? signInPlaces : undefined}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
       );
       // On an agent's painting nothing stands bare: what is not a bubble or a card already is put on one.
       const routine =
         onPaper && item.kind === "message" && item.role === "user" ? readResidentRoutineMessage(item.text) : null;
-      const placed = routine ? <RoutineMessage {...routine} /> : onPaper && onBubble(item) ? <View style={styles.paper}>{drawn}</View> : drawn;
+      const shown = routine ? <RoutineMessage {...routine} /> : onPaper && onBubble(item) ? <View style={styles.paper}>{row}</View> : row;
+      const placed = (
+        <>
+          <PlaceLight ids={[rowLight(item.id)]} over />
+          {shown}
+        </>
+      );
       // The divider rides the row it stands above, so it scrolls with it and
       // landing on the row lands on the divider.
       return item.id === unreadRowId ? (
@@ -1695,7 +1927,7 @@ export function ConversationScreen({
         placed
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, onPaper, styles.paper],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, signInSubagent, signInPlaces, onPaper, styles.paper],
   );
   // The turn's working line at the transcript's foot; in Dog's chat it stands
   // to his right.
@@ -1780,6 +2012,7 @@ export function ConversationScreen({
           </View>
           {resident ? <View style={styles.floatActions}>{resident.actions}</View> : null}
         </View>
+        <PlaceLightProvider value={lit}>
         <FlatList
           ref={list}
           data={chat.rows}
@@ -1831,6 +2064,7 @@ export function ConversationScreen({
             dragging.current = false;
           }}
           onScroll={(event) => {
+            scrollOffset.current = event.nativeEvent.contentOffset.y;
             if (!dragging.current) return;
             const { layoutMeasurement, contentOffset, contentSize } =
               event.nativeEvent;
@@ -1883,7 +2117,9 @@ export function ConversationScreen({
           // A chat with no rows yet draws the shape of its transcript; one
           // that is live and still empty says how to begin.
           ListEmptyComponent={
-            chat.state === "live" ? (
+            neverStarted ? (
+              <ChatSignIn signIn={neverStarted} />
+            ) : chat.state === "live" ? (
               <Text style={[styles.meta, resident ? styles.paper : null]}>
                 {appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}
               </Text>
@@ -1977,6 +2213,7 @@ export function ConversationScreen({
             </>
           }
         />
+        </PlaceLightProvider>
         {/* While rows that arrived after the chat opened land, the skeleton
             stays where it was, over the hidden list, so nothing blinks
             between it and the transcript. */}
@@ -2028,23 +2265,54 @@ export function ConversationScreen({
           onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
         >
           {queuedShown ? (
-            <View pointerEvents="box-none" style={styles.floating}>
+            <QueuedList scrolls={bubbles.length > 3}>
               {bubbles.map((bubble) => (
                 <QueuedEntry
                   key={bubble.key}
                   bubble={bubble}
                   live={chat.state === "live"}
                   canAct={canAct}
-                  stoppable={chat.turnBusy && !!activeThread.capabilities?.interrupt}
-                  onStop={() => command({ kind: "interrupt" })}
+                  sendNow={
+                    bubble.where === "handing"
+                      ? null
+                      : !chat.turnBusy
+                      ? bubble.where === "desktop" && bubble.onHold
+                        ? "steer"
+                        : null
+                      : bubble.where === "desktop" &&
+                          !bubble.command &&
+                          chat.takesSteer &&
+                          activeThread.capabilities?.steer
+                        ? "steer"
+                        : activeThread.capabilities?.interrupt
+                          ? "stop"
+                          : null
+                  }
+                  onSendNow={() =>
+                    bubble.where === "desktop"
+                      ? actOnDesktop(chat.sendHeldNow(bubble.queuedId))
+                      : void command({ kind: "interrupt" })
+                  }
                   onEdit={() => {
                     if (bubble.where === "phone") editQueued(bubble);
                     else if (bubble.where === "desktop") editHeld(bubble.queuedId, bubble.text);
                   }}
-                  onRemove={bubble.where === "desktop" ? () => removeHeld(bubble.queuedId) : undefined}
+                  onRemove={() => {
+                    if (bubble.where === "phone")
+                      void Promise.resolve(chat.cancelQueued(bubble.commandId)).catch((error: Error) =>
+                        chat.setNotice(error.message),
+                      );
+                    else if (bubble.where === "desktop") removeHeld(bubble.queuedId);
+                  }}
+                  moves={(["up", "down"] as const).flatMap((way) => {
+                    const to = bubble.where === "desktop" ? heldMove(chat.desktopHeld, bubble.queuedId, way) : null;
+                    return to && bubble.where === "desktop"
+                      ? [{ way, move: () => actOnDesktop(chat.moveHeld(bubble.queuedId, to)) }]
+                      : [];
+                  })}
                 />
               ))}
-            </View>
+            </QueuedList>
           ) : null}
           {pillsShownHere ? (
             <ChatPills
@@ -2078,7 +2346,7 @@ export function ConversationScreen({
                               <ComposerTrayAction
                                 disabled={!canAct}
                                 label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                                onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                                onPress={() => actOnDesktop(chat.sendScheduledNow(message.id))}
                               />
                               <ComposerTrayAction
                                 disabled={!canAct}
@@ -2088,7 +2356,7 @@ export function ConversationScreen({
                               <ComposerTrayAction
                                 disabled={!canAct}
                                 label={appCopy.phone.conversations.conversationScreen.delete}
-                                onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                                onPress={() => actOnDesktop(chat.cancelScheduled(message.id))}
                               />
                             </>
                           )
@@ -2142,17 +2410,18 @@ export function ConversationScreen({
             </Text>
             <PrimaryButton label={appCopy.phone.conversations.conversationScreen.tryAgain} onPress={chat.retry} />
           </>
-        ) : pending ? (
+        ) : pending || canOperate ? (
           <>
             {chat.pending.map((item) => (
               <View
                 key={item.id}
-                style={item.id === pending.id ? undefined : styles.hidden}
+                style={item.id === pending?.id ? undefined : styles.hidden}
               >
                 <PendingCard
                   pending={item}
                   command={command}
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  dismissable={questionDismissable(item, canOperate)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
@@ -2174,153 +2443,175 @@ export function ConversationScreen({
                 />
               </View>
             ))}
-          </>
-        ) : canOperate ? (
-          <>
             {/* One box, so the tray runs under the composer rather than
                 standing a gap above it. */}
-            <View>
-              <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
-                {chat.notice ? (
-                  <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
-                    {chat.notice}
-                  </ComposerTrayRow>
-                ) : null}
-                {controlNote ? (
-                  <ComposerTrayRow
-                    key="control"
-                    tone={controlNote.alert ? "error" : "neutral"}
-                    onDismiss={() => setControlNote(null)}
-                  >
-                    {controlNote.text}
-                  </ComposerTrayRow>
-                ) : null}
-                {dictation.error ? (
-                  <ComposerTrayRow
-                    key="dictation"
-                    tone={dictation.errorTone === "quiet" ? "neutral" : "error"}
-                    onDismiss={dictation.dismissError}
-                  >
-                    {dictation.error}
-                  </ComposerTrayRow>
-                ) : null}
-                {cacheRow ? (
-                  <ComposerTrayRow
-                    key="cache"
-                    // A chat the desktop compacts by itself is told so, with
-                    // nothing to press; otherwise the cache is a warning.
-                    tone={cacheRow.auto ? "neutral" : "warn"}
-                    actions={
-                      cacheRow.auto ? undefined : (
-                        <ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />
-                      )
-                    }
-                    onDismiss={() => setCacheDismissed(cacheRow.key)}
-                  >
-                    {cacheRow.line}
-                  </ComposerTrayRow>
-                ) : null}
-              </ComposerTray>
-              <ChatComposer
-                action={
-                  composerActionKind({
-                    hasText,
-                    stoppable: stoppable && sendAt === null,
-                    dictating: dictation.state !== "idle",
-                    sending,
-                    justSent,
-                  }) === "stop"
-                    ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
-                    : {
-                        kind: "send",
-                        label: finishingDictation
-                          ? appCopy.phone.conversations.conversationScreen.finishingDictation
-                          : sending
-                          ? appCopy.phone.conversations.conversationScreen.saving
-                          : sendAt !== null
-                            ? appCopy.phone.conversations.conversationScreen.schedule
-                            : followUp !== "send"
-                            ? followUpLabel.label
-                            : chat.state === "offline"
-                              ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
-                              : appCopy.phone.conversations.conversationScreen.send,
-                        // A scheduled message is its words alone.
-                        disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length > 0),
-                        onPress: () => void send(),
-                        ...(sendAt !== null
-                          ? { schedule: true }
-                          : {
-                              ...(followUp !== "send" ? { followUp } : {}),
-                              ...(followUpLabel.hint ? { hint: followUpLabel.hint } : {}),
-                              ...(steerable ? { onLongPress: () => void send(true) } : {}),
-                            }),
+            {composerShown ? (
+              <View>
+                <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
+                  {chat.notice ? (
+                    <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
+                      {chat.notice}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {controlNote ? (
+                    <ComposerTrayRow
+                      key="control"
+                      tone={controlNote.alert ? "error" : "neutral"}
+                      onDismiss={() => setControlNote(null)}
+                    >
+                      {controlNote.text}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {dictation.error ? (
+                    <ComposerTrayRow
+                      key="dictation"
+                      tone={dictation.errorTone === "quiet" ? "neutral" : "error"}
+                      onDismiss={dictation.dismissError}
+                    >
+                      {dictation.error}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {cacheRow ? (
+                    <ComposerTrayRow
+                      key="cache"
+                      // A chat the desktop compacts by itself is told so, with
+                      // nothing to press; otherwise the cache is a warning.
+                      tone={cacheRow.auto ? "neutral" : "warn"}
+                      actions={
+                        cacheRow.auto ? undefined : (
+                          <ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />
+                        )
                       }
-                }
-                // Stop stays in reach while words wait in the box: the send
-                // took its place, and emptying the box to find it lost them.
-                stop={
-                  stoppable && hasText
-                    ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
-                    : null
-                }
-                attachments={uploads.map((upload) => ({
-                  key: upload.id,
-                  name: upload.name,
-                  ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
-                  onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
-                }))}
-                attachmentsLocked={sending}
-                dictation={{
-                  state: dictation.state,
-                  onToggle: dictation.toggle,
-                  disabled: sending,
-                  meter: dictation.meter,
-                  retry: dictation.retry,
-                }}
-                input={{
-                  // The phone's recogniser types into the box as it hears,
-                  // and the box holds still while it does. Recording for a
-                  // desktop types nothing until the text comes back, so the
-                  // box stays the person's.
-                  accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
-                  editable: !sending && dictation.typing,
-                  // The box holds the words; the quotes ride in front of them
-                  // as chips.
-                  onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
-                  placeholder: dictation.placeholder ?? appCopy.phone.conversations.conversationScreen.reply,
-                  value: dictatedDraft(draftQuotes.words, dictation.interim),
-                }}
-                quotes={
-                  <ComposerQuoteChips
-                    quotes={draftQuotes.quotes}
-                    onOpen={(quote) => setShownQuote({ quote, draft: true })}
-                  />
-                }
-                options={{
-                  rows: optionRows,
-                  disabled: !canAct || uploading,
-                  busy: uploading,
-                  onAttach: (source) => void attach(source),
-                  onSchedule: openSendTime,
-                  schedule: scheduleMenu,
-                  thisChat,
-                  knowledge: canAct ? knowledge : null,
-                }}
-                tags={
-                  sendAt !== null ? (
-                    <SendTimeTag at={sendAt} onPress={() => setSheet("sendAt")} onRemove={() => setSendAt(null)} />
-                  ) : null
-                }
-                tools={
-                  mcpPill || skillsPill ? (
-                    <>
-                      {mcpPill ? <McpComposerButton {...mcpPill} /> : null}
-                      {skillsPill ? <SkillsComposerButton {...skillsPill} /> : null}
-                    </>
-                  ) : null
-                }
-              />
-            </View>
+                      onDismiss={() => setCacheDismissed(cacheRow.key)}
+                    >
+                      {cacheRow.line}
+                    </ComposerTrayRow>
+                  ) : null}
+                </ComposerTray>
+                <ChatComposer
+                  strip={
+                    references && !sending ? (
+                      <ComposerReferenceList rows={references.rows} onPick={(row) => setWords(references.pick(row))} />
+                    ) : null
+                  }
+                  action={
+                    composerActionKind({
+                      hasText,
+                      stoppable: stoppable && sendAt === null,
+                      dictating: dictation.state !== "idle",
+                      sending,
+                      justSent,
+                    }) === "stop"
+                      ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      : {
+                          kind: "send",
+                          label: finishingDictation
+                            ? appCopy.phone.conversations.conversationScreen.finishingDictation
+                            : sending
+                            ? appCopy.phone.conversations.conversationScreen.saving
+                            : sendAt !== null
+                              ? appCopy.phone.conversations.conversationScreen.schedule
+                              : followUp !== "send"
+                              ? followUpLabel.label
+                              : chat.state === "offline"
+                                ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
+                                : appCopy.phone.conversations.conversationScreen.send,
+                          // A scheduled message is its words alone.
+                          disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length > 0),
+                          onPress: () => void send(),
+                          ...(sendAt !== null
+                            ? { schedule: true }
+                            : {
+                                ...(followUp !== "send" ? { followUp } : {}),
+                                ...(followUpLabel.hint ? { hint: followUpLabel.hint } : {}),
+                                ...(steerable ? { onLongPress: () => void send(true) } : {}),
+                              }),
+                        }
+                  }
+                  // Stop stays in reach while words wait in the box: the send
+                  // took its place, and emptying the box to find it lost them.
+                  // What a Stop held back goes on, where the send would stand idle.
+                  spelled={
+                    declines && hasText
+                      ? { label: appCopy.phone.conversations.conversationScreen.declineAndSend, disabled: !canAct || uploading || sending, onPress: () => void send() }
+                      :
+                    canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                      ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
+                      : null
+                  }
+                  stop={
+                    stoppable && hasText
+                      ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      : null
+                  }
+                  attachments={uploads.map((upload) => ({
+                    key: upload.id,
+                    name: upload.name,
+                    ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
+                    onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
+                  }))}
+                  attachmentsLocked={sending}
+                  dictation={{
+                    state: dictation.state,
+                    onToggle: dictation.toggle,
+                    disabled: sending,
+                    meter: dictation.meter,
+                    retry: dictation.retry,
+                  }}
+                  input={{
+                    // The phone's recogniser types into the box as it hears,
+                    // and the box holds still while it does. Recording for a
+                    // desktop types nothing until the text comes back, so the
+                    // box stays the person's.
+                    accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
+                    editable: !sending && dictation.typing,
+                    // The box holds the words; the quotes ride in front of them
+                    // as chips, and a chat, pull request or model named in
+                    // the words shows as its name.
+                    onChangeText: typeWords,
+                    onCaret: setCaret,
+                    placeholder:
+                      dictation.placeholder ??
+                      (!declines
+                        ? appCopy.phone.conversations.conversationScreen.reply
+                        : pending?.entry.requestKind === "plan"
+                          ? appCopy.phone.conversations.conversationScreen.sendingDeclinesThePlan
+                          : appCopy.phone.conversations.conversationScreen.sendingDeclinesTheRequest),
+                    value: dictatedDraft(draftWithReferenceNames(draftQuotes.words), dictation.interim),
+                    box: messageBox,
+                  }}
+                  quotes={
+                    <ComposerQuoteChips
+                      quotes={draftQuotes.quotes}
+                      onOpen={(quote) => setShownQuote({ quote, draft: true })}
+                    />
+                  }
+                  options={{
+                    rows: optionRows,
+                    disabled: !canAct || uploading,
+                    busy: uploading,
+                    onAttach: (source) => void attach(source),
+                    onSchedule: openSendTime,
+                    schedule: scheduleMenu,
+                    thisChat,
+                    knowledge: canAct ? knowledge : null,
+                  }}
+                  tags={
+                    sendAt !== null ? (
+                      <SendTimeTag at={sendAt} onPress={() => setSheet("sendAt")} onRemove={() => setSendAt(null)} />
+                    ) : null
+                  }
+                  tools={
+                    mcpPill || skillsPill ? (
+                      <>
+                        {mcpPill ? <McpComposerButton {...mcpPill} /> : null}
+                        {skillsPill ? <SkillsComposerButton {...skillsPill} /> : null}
+                      </>
+                    ) : null
+                  }
+                />
+              </View>
+            ) : null}
           </>
         ) : parent ? (
           // No box where a message would not go: the way to the parent instead.
@@ -2352,14 +2643,35 @@ export function ConversationScreen({
                 }
               : null
           }
+          effort={
+            canAct && pickerProvider.levels.length
+              ? {
+                  levels: pickerProvider.levels,
+                  value: activeThread.reasoningEffort ?? null,
+                  defaultLevel: null,
+                  onChange: (effort) => void chooseEffort(effort),
+                }
+              : null
+          }
+          fast={
+            canAct && hasFastMode(pickerProvider, activeThread.modelId || null)
+              ? { on: activeThread.fast === true, onChange: (on) => void chooseFast(on) }
+              : null
+          }
           // A chat whose CLI cannot switch mid-conversation shows its list
           // as the record of what it runs, with the desktop's note.
-          locked={!model?.editable}
-          note={model && !model.editable ? MODEL_SET_ONCE_NOTE : null}
+          locked={!model?.editable && !otherAgents.length}
+          note={(cli) =>
+            cli !== pickerProvider.cli
+              ? appCopy.phone.conversations.conversationScreen.getsTheConversation
+              : model && !model.editable
+                ? MODEL_SET_ONCE_NOTE
+                : null
+          }
           onClose={() => setSheet(null)}
           onDismiss={sheetHandoff.onDismiss}
-          onSelect={(next) => void chooseModel(next.model ?? DEFAULT_MODEL_ID)}
-          providers={[pickerProvider]}
+          onSelect={(next) => void chooseModel(next.model ?? DEFAULT_MODEL_ID, !next.cli || next.cli === pickerProvider.cli ? undefined : next.cli)}
+          providers={[pickerProvider, ...otherAgents]}
           selection={{
             cli: pickerProvider.cli,
             model: model && activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null,
@@ -2397,13 +2709,7 @@ export function ConversationScreen({
             drawn: true,
             ...selection,
             // Never a number this chat already used while its quotes are in sight.
-            n: nextQuoteNumber([
-              text,
-              ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
-              ...chat.optimistic.map((item) => item.text),
-              ...chat.desktopHeld.map((message) => message.text),
-              ...chat.desktopScheduled.map((message) => message.text),
-            ]),
+            n: nextQuoteNumber([text, ...said()]),
           });
           if ("refused" in made) {
             chat.setNotice(quoteRefusalText(made.refused));
@@ -2411,10 +2717,7 @@ export function ConversationScreen({
           }
           const token = quoteToken(made.quote);
           setQuoting(null);
-          setText((current) => {
-            const parts = splitQuoteDraft(current);
-            return joinQuoteDraft([...parts.quotes.map((quote) => quote.token), token], parts.words);
-          });
+          setText((current) => withQuoteToken(current, token));
           // Its comment next, as the desktop opens its editor under the words.
           const shown = splitQuoteDraft(token).quotes[0];
           if (shown) sheetHandoff.after(() => setShownQuote({ quote: shown, draft: true }));
@@ -2438,8 +2741,8 @@ export function ConversationScreen({
               },
             }
           : {})}
-        // A quote of a web page in a desktop's browser pane has no reply to go to here.
-        {...(shownQuote?.quote.page
+        // A quote of a web page in a desktop's browser pane, or one from an extension, has no reply to go to here.
+        {...(shownQuote && !quoteIsFromReply(shownQuote.quote)
           ? {}
           : {
               onGoToSource: () => {
@@ -2537,6 +2840,9 @@ export function ConversationScreen({
         reported={mcpServersReportedBy(chatCli)}
         skills={skillsRead.state === "ready" ? skillsRead.skills : []}
         onClose={() => setMcpOpen(false)}
+        actions={chat.effectiveThread.capabilities?.mcpServerActions}
+        onSignedIn={mcpServers.reread}
+        {...(canOperate ? { signIn: signInToMcpServer } : {})}
         {...(skillsReadable
           ? {
               onPickSkill: (skill: { name: string; description?: string; insertText?: string }) => {
@@ -2635,6 +2941,13 @@ export function StartingChatScreen({
   );
 }
 
+/** Whether a subagent's sign-in is drawn in this row. */
+function drawsSubagentSignIn(row: ConversationRow, places: ReadonlyMap<string, ConversationSubagent>): boolean {
+  if (places.size === 0) return false;
+  if (row.kind === "tools") return row.tools.some((tool) => places.has(tool.id));
+  return row.kind === "studio" && Boolean(row.notices?.some((_, index) => places.has(noticePlace(row.id, index))));
+}
+
 /**
  * One transcript row. Memoised: the list draws every mounted row whenever the
  * screen renders (a keystroke, the clock, a delta to the last reply), and a
@@ -2658,7 +2971,13 @@ const ConversationItem = memo(function ConversationItem({
   onQuoteReply,
   marks,
   signIn,
+  signInSubagent,
+  signInPlaces,
 }: {
+  /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
+  signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
+  /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
+  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | undefined;
   /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
   signIn?: PhoneChatSignIn;
   /** The passages quotes mark in this reply; only an agent's reply is handed them. */
@@ -2735,11 +3054,19 @@ const ConversationItem = memo(function ConversationItem({
           reply
           streaming={streaming}
           onLinkBlocked={onLinkBlocked}
+          files={source.files}
+          message={row.id}
           marks={marks}
         />
       </View>
     );
   }
+  const signInsAt = (places: readonly string[]) =>
+    places.flatMap((place) => {
+      const subagent = signInPlaces?.get(place);
+      const offered = subagent && signInSubagent?.(subagent);
+      return offered ? [<ChatSignIn key={subagent.providerId} signIn={offered} />] : [];
+    });
   // A message Studio sent the chat itself: its quiet line under Studio's name,
   // as the desktop draws it, never the person's bubble and nothing to act on.
   // News about agents the chat launched: a step per agent, its reply behind
@@ -2748,7 +3075,10 @@ const ConversationItem = memo(function ConversationItem({
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
-          <AgentNoticeRow key={`${notice.agentId ?? notice.name}:${index}`} notice={notice} at={row.at} onNotice={onNotice} />
+          <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
+            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
+            {signInsAt([noticePlace(row.id, index)])}
+          </Fragment>
         ))}
       </View>
     );
@@ -2776,16 +3106,19 @@ const ConversationItem = memo(function ConversationItem({
           const { subagentId } = subagentStartFacts(tool, chatCli);
           const started = subagentId ? subagents?.find((candidate) => candidate.agentId === subagentId) : undefined;
           return (
+            <View key={tool.id}>
+            <PlaceLight ids={[tool.id]} />
             <SubagentStartRow
-              key={tool.id}
               tool={tool}
               chatCli={chatCli}
               subagent={started}
               now={Date.now()}
               onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}
             />
+            </View>
           );
         })}
+        {signInsAt(starts.map((tool) => tool.id))}
         {rest.length ? <ToolGroup tools={rest} source={source} /> : null}
       </View>
     );
@@ -2822,7 +3155,7 @@ const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "sideQuestion")
     return (
-      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} />
+      <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
     );
   if (row.kind === "command")
     return row.note ? (
@@ -2900,44 +3233,76 @@ function UnreadDivider() {
   );
 }
 
+/** The queued messages over the transcript's foot. More than a few scroll, so that they never cover the chat. */
+function QueuedList({ scrolls, children }: { scrolls: boolean; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  return scrolls ? (
+    <ScrollView contentContainerStyle={styles.floating} style={styles.floatingScroll}>
+      {children}
+    </ScrollView>
+  ) : (
+    <View pointerEvents="box-none" style={styles.floating}>
+      {children}
+    </View>
+  );
+}
+
 /**
- * One message waiting behind the running turn, in the dashed bubble over the
- * transcript's foot, with where it waits under it and what can be done about
- * it. A message the desktop holds is one entry however many were queued in
- * the turn, a line apiece, as the desktop joins them; one the chat refused
- * when its turn came says why in the error ink and offers Remove beside Edit.
- * A message on its way to the desktop offers nothing until the desktop has
- * it: it can be taken back only by the id the desktop's list gives it.
- * Not memoised: the screen hands it fresh handlers each draw, and there are
- * one or two of them, against a transcript the list already holds still.
+ * One message waiting for a turn of its own, in the dashed bubble over the
+ * transcript's foot. A tap on it takes it back into the composer, and a long
+ * press moves it among the others that the desktop holds. One the chat refused
+ * when its turn came says why in the error ink. A message on its way to the
+ * desktop offers nothing until the desktop has it: it can be acted on only by
+ * the id the desktop's list gives it. Not memoised: the screen hands it fresh
+ * handlers each draw, and there are few of them, against a transcript the list
+ * already holds still.
  */
 function QueuedEntry({
   bubble,
   live,
   canAct,
-  stoppable,
-  onStop,
+  sendNow,
+  onSendNow,
   onEdit,
   onRemove,
+  moves,
 }: {
   bubble: QueuedBubble;
   live: boolean;
   canAct: boolean;
-  /** A turn is running that the chat's agent can be stopped from. */
-  stoppable: boolean;
-  onStop: () => void;
+  /** How the message can go now: into the running turn, or in place of it. */
+  sendNow: "steer" | "stop" | null;
+  onSendNow: () => void;
   onEdit: () => void;
-  onRemove?: () => void;
+  onRemove: () => void;
+  /** The places it can move to, one up or one down. */
+  moves: { way: "up" | "down"; move: () => void }[];
 }) {
   const styles = useThemedStyles(createStyles);
+  const words = appCopy.phone.conversations.conversationScreen;
+  const [moving, setMoving] = useState(false);
   const failed = bubble.where === "desktop" && bubble.failure !== undefined;
   const uploads = bubble.where === "desktop" ? [] : (bubble.uploads ?? []);
   const carries = bubble.where === "desktop" ? queuedCarryLine(bubble.carries) : null;
   // One that waits from an agent's routine goes by the routine's title.
   const text = readResidentRoutineMessage(bubble.text)?.title || bubble.text || (uploads.length ? attachmentsOnlyText(uploads) : (carries ?? ""));
+  const line = queuedLine(bubble, live);
+  const actionable = bubble.where === "phone" || (bubble.where === "desktop" && canAct);
+  const moveLabel = (way: "up" | "down") => (way === "up" ? words.moveUp : words.moveDown);
   return (
     <View pointerEvents="box-none" style={styles.queuedItem}>
-      <View style={styles.queuedBubble}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={bubble.where === "desktop" ? words.takesItBackFromThe2 : words.takesItBackIntoThe}
+        accessibilityActions={actionable ? moves.map(({ way }) => ({ name: way, label: moveLabel(way) })) : []}
+        disabled={!actionable}
+        onAccessibilityAction={(event) =>
+          moves.find(({ way }) => way === event.nativeEvent.actionName)?.move()
+        }
+        onLongPress={moves.length ? () => setMoving(true) : undefined}
+        onPress={onEdit}
+        style={({ pressed }) => [styles.queuedBubble, pressed ? styles.jumpPressed : null]}
+      >
         <Text numberOfLines={6} style={styles.queuedText}>
           {messageInline(text)}
         </Text>
@@ -2946,53 +3311,53 @@ function QueuedEntry({
             {carries}
           </Text>
         ) : null}
-      </View>
-      <View style={styles.queuedLine}>
-        <Text
-          accessibilityRole={failed ? "alert" : undefined}
-          numberOfLines={2}
-          style={[styles.meta, styles.queuedMeta, failed ? styles.queuedFailed : null]}
-        >
-          {queuedLine(bubble, live)}
-        </Text>
-        {stoppable && !failed && bubble.where !== "handing" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={appCopy.phone.conversations.conversationScreen.stopsTheReplyTheQueued}
-            disabled={!canAct}
-            hitSlop={space.md}
-            onPress={onStop}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.stopAndSend}</Text>
-          </Pressable>
-        ) : null}
-        {failed && onRemove ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={appCopy.phone.conversations.conversationScreen.takesItBackFromThe}
-            disabled={!canAct}
-            hitSlop={space.md}
-            onPress={onRemove}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.remove}</Text>
-          </Pressable>
-        ) : null}
-        {bubble.where !== "handing" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={
-              bubble.where === "desktop"
-                ? appCopy.phone.conversations.conversationScreen.takesItBackFromThe2
-                : appCopy.phone.conversations.conversationScreen.takesItBackIntoThe
-            }
-            disabled={bubble.where === "desktop" && !canAct}
-            hitSlop={space.md}
-            onPress={onEdit}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.edit}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      </Pressable>
+      {line || actionable ? (
+        <View style={styles.queuedLine}>
+          {line ? (
+            <Text
+              accessibilityRole={failed ? "alert" : undefined}
+              numberOfLines={2}
+              style={[styles.meta, styles.queuedMeta, failed ? styles.queuedFailed : null]}
+            >
+              {line}
+            </Text>
+          ) : null}
+          {sendNow && !failed ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={sendNow === "stop" ? words.stopsTheReplyTheQueued : undefined}
+              disabled={!canAct}
+              hitSlop={space.md}
+              onPress={onSendNow}
+            >
+              <Text style={styles.queuedAction}>{sendNow === "stop" ? words.stopAndSend : words.sendNow}</Text>
+            </Pressable>
+          ) : null}
+          {actionable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={words.takesItBackFromThe}
+              hitSlop={space.md}
+              onPress={onRemove}
+            >
+              <Text style={styles.queuedAction}>{words.remove}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <BottomSheet onClose={() => setMoving(false)} title={text} visible={moving}>
+        {moves.map(({ way, move }) => (
+          <SheetOption
+            key={way}
+            label={moveLabel(way)}
+            onPress={() => {
+              setMoving(false);
+              move();
+            }}
+          />
+        ))}
+      </BottomSheet>
     </View>
   );
 }
@@ -3124,6 +3489,7 @@ function PendingCard({
   pending,
   command,
   enabled,
+  dismissable,
   agentName,
   error,
   plans,
@@ -3134,6 +3500,8 @@ function PendingCard({
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
+  /** A question that can be put away without an answer. */
+  dismissable: boolean;
   agentName: string;
   /** Why the desktop refused the last answer to this request. */
   error?: string;
@@ -3258,7 +3626,7 @@ function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <Text style={styles.text}>{label}</Text>
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);
@@ -3329,6 +3697,14 @@ function PendingCard({
                 variant="secondary"
                 disabled={!enabled}
                 onPress={() => goToPart(step.index - 1)}
+              />
+            ) : null}
+            {dismissable ? (
+              <PrimaryButton
+                label={appCopy.phone.conversations.conversationScreen.dismiss}
+                variant="ghost"
+                disabled={!enabled}
+                onPress={() => resolve("deny")}
               />
             ) : null}
             <View style={styles.grow}>
@@ -3550,6 +3926,7 @@ const createStyles = (theme: Theme) => {
       paddingBottom: space.sm,
       gap: space.sm,
     },
+    floatingScroll: { maxHeight: 280, flexGrow: 0 },
     jumpRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
     jump: {
       flexDirection: "row",

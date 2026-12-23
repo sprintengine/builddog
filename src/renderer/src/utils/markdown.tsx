@@ -5,7 +5,10 @@ import { Checkbox } from '../components/ui/Checkbox'
 import { filenameFromFenceMeta } from '../components/ui/codeBlockModel'
 import { CopyGlyphButton } from '../components/ui/CopyGlyphButton'
 import { LinkButton } from '../components/ui/LinkButton'
-import { MarkdownAlertGlyph, type MarkdownAlertKind } from '../components/ui/MarkdownAlertGlyph'
+import { MarkdownAlertGlyph } from '../components/ui/MarkdownAlertGlyph'
+import type { MarkdownAlertKind } from '../../../shared/conversation/markdownAlerts'
+import { RowButton } from '../components/ui/RowButton'
+import { ChevronRightGlyph } from '../components/panels/agentChat/toolRows/ToolKindGlyph'
 import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { copyToClipboardWithToast } from './copyToClipboardWithToast'
 import type { GitLineChange } from './gitDiff'
@@ -583,6 +586,43 @@ function MarkdownTable({
   )
 }
 
+/**
+ * A fold that a reply wrote (`<details>`): its title, and what it holds once it
+ * is open. The title is a disclosure like a step's, so the transcript keeps its
+ * place as the fold opens.
+ */
+function MarkdownFold({
+  title,
+  titleText,
+  className,
+  children,
+}: {
+  title: React.ReactNode
+  titleText: string
+  className: string
+  children: React.ReactNode
+}): React.ReactNode {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <div className={className}>
+      <div data-copy-markdown={titleText}>
+        <RowButton className="-ml-2" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronRightGlyph
+            className={joinClasses('icon-xs shrink-0 motion-safe:transition-transform', open && 'rotate-90')}
+          />
+          <span className="min-w-0 break-words">{title}</span>
+        </RowButton>
+      </div>
+      {open ? <div className="mt-1 pl-5 [&>:last-child]:mb-0">{children}</div> : null}
+    </div>
+  )
+}
+
+function elementText(node: Element['children'][number] | undefined): string {
+  if (node?.type === 'text') return node.value
+  return node?.type === 'element' ? node.children.map(elementText).join('') : ''
+}
+
 const StreamingContext = React.createContext(false)
 
 // A link's label is already one control. Turning a path in it into a file chip
@@ -899,6 +939,25 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
       <td style={style} className={joinClasses(className, scale.td)}>
         {children}
       </td>
+    ),
+    // The tags that a reply may use (`markdownReplyTags.ts`). The page never
+    // makes them of anything else.
+    details: ({ node, children }: MarkdownComponentProps<'details'>) => {
+      const [title, ...body] = React.Children.toArray(children)
+      return (
+        <MarkdownFold title={title} titleText={elementText(node?.children[0])} className={scale.alert}>
+          {body}
+        </MarkdownFold>
+      )
+    },
+    summary: ({ children }: MarkdownComponentProps<'summary'>) => <>{children}</>,
+    kbd: ({ children }: MarkdownComponentProps<'kbd'>) => (
+      <kbd className="rounded-xs border border-[color:var(--border-default)] bg-[color:var(--composer-surface)] px-1 font-mono text-[0.85em] text-[color:var(--text-muted)]">
+        {children}
+      </kbd>
+    ),
+    mark: ({ children }: MarkdownComponentProps<'mark'>) => (
+      <mark className="rounded-xs bg-[color:var(--tone-warn-soft)] px-0.5 text-inherit">{children}</mark>
     ),
     hr: ({ node, className }: MarkdownComponentProps<'hr'>) => (
       <hr className={joinClasses(className, scale.hr, changedBlockClass(node, lineChanges))} />

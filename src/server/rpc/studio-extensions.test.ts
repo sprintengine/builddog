@@ -5,6 +5,7 @@ import { afterEach, test } from 'vitest'
 import {
   STUDIO_EXTENSIONS_METHODS,
   STUDIO_METHOD_ACCESS,
+  type PluginRegistryListEntry,
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioExtensions } from '../extensions/extensions-domain'
@@ -132,6 +133,24 @@ test('a Studio advertises extensions only where it holds them, and refuses them 
   const held = await serve()
   const window = await client(held.started.path, OWNER_TOKEN)
   assert.ok(window.welcome.t === 'welcome' && window.welcome.capabilities.includes('extensions'))
+})
+
+test('a server without extensions still lists the agent CLIs, with the ones that the person added', async () => {
+  const added = { id: 'acp-tiny' } as PluginRegistryListEntry
+  const started = await startTestServer({
+    cliCatalogue: {
+      cliPlugins: () => ({ ok: true, plugins: [added] }),
+      cliAvailability: async () => ({ ok: true, availability: {} }),
+      launchPreview: () => ({ ok: false, message: 'stub' }),
+    },
+  })
+  cleanups.push(() => started.dispose())
+  const owner = await client(started.path, OWNER_TOKEN)
+  const listed = await owner.request('cliPlugins.list', {})
+  assert.deepEqual(listed.t === 'res' && listed.ok && listed.result, { ok: true, plugins: [{ id: 'acp-tiny' }] })
+  // Settings, Agents asks this as it opens, and showed the refusal as a banner.
+  assert.equal(codeOf(await owner.request('cliPlugins.availability', {})), null)
+  assert.equal(codeOf(await owner.request('marketplace.read', {})), 'unavailable')
 })
 
 test('an owner reaches every method; an install under one command id is carried out once', async () => {

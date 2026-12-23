@@ -235,7 +235,7 @@ export function ComposerTray({
           className={
             minimised
               ? 'hidden'
-              : `contents ${minimise ? '[&>[data-tray-tone]:first-child]:pr-8 [&>[data-tray-warning-area]:first-child>[data-tray-tone]]:pr-8' : ''}`
+              : `contents ${minimise ? '[&>[data-tray-tone]:first-child]:pr-8 [&>[data-queued-id]:first-child>[data-tray-tone]]:pr-8 [&>[data-tray-warning-area]:first-child>[data-tray-tone]]:pr-8' : ''}`
           }
         >
           <ComposerTrayNoticeSlot store={store} />

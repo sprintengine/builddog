@@ -5,13 +5,14 @@ import { Popout, PopoutBack, PopoutDivider } from "../../components/Popout";
 import { SheetOption } from "../../components/SheetOption";
 import {
   DESKTOP_DEFAULT_LABEL,
+  hasFastMode,
+  modelLevels,
   modelSearchOffered,
   visiblePickerRows,
-  type EffortLevel,
   type PickerProvider,
   type PickerSelection,
 } from "./modelPickerLogic";
-import { AccessRow, EffortRamp, PickerRows, PickerSearch, ProviderLine } from "./ModelPickerParts";
+import { AccessRow, EffortRamp, FastRow, PickerRows, PickerSearch, ProviderLine } from "./ModelPickerParts";
 import type { RecentSetup } from "./recentSetupLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -28,11 +29,11 @@ type Access = {
 /**
  * New's model picker, over the button that names the model, in two steps. The
  * first has the setups used last, each applied whole by one tap, and then the
- * CLIs. A CLI leads to its own models, with Reasoning and Access at the foot.
- * Looking at a CLI changes nothing: New moves to it once something on its page
- * is chosen. A choice there leaves the pop-out open, so that the model, its
- * window, the effort and the access can be set in one go. Access is a page of
- * its own.
+ * CLIs. A CLI leads to its own models, with Reasoning, Fast and Access at the
+ * foot. Looking at a CLI changes nothing: New moves to it once something on its
+ * page is chosen. A choice there leaves the pop-out open, so that the model, its
+ * window, the effort, the speed and the access can be set in one go. Access is
+ * a page of its own.
  *
  * With one CLI and nothing recent there is nothing to choose first, so it
  * opens on that CLI's page, and Desktop default leads the models there.
@@ -45,6 +46,8 @@ export function ModelPickerPopout({
   onSelect,
   effort,
   onEffort,
+  fast,
+  onFast,
   access,
   recents,
   onRecent,
@@ -59,6 +62,10 @@ export function ModelPickerPopout({
   effort: string | null;
   /** Sets the effort on a CLI, which New moves to when it is on another. */
   onEffort: (cli: string, next: string | null) => void;
+  /** Whether the faster speed is on; null where it cannot be chosen, as for a schedule. */
+  fast: boolean | null;
+  /** Sets the speed on a CLI, which New moves to when it is on another. */
+  onFast: (cli: string, on: boolean) => void;
   access: Access;
   recents: readonly (RecentSetup & { selected: boolean })[];
   onRecent: (recent: RecentSetup) => void;
@@ -131,7 +138,10 @@ export function ModelPickerPopout({
   const back = only ? undefined : () => setShown(null);
   const searchable = modelSearchOffered(provider);
   const { rows, searching } = visiblePickerRows([provider], { filter: provider.cli, query });
-  const levels: readonly EffortLevel[] = about?.levels ?? [];
+  // The foot is about the model in use, or on the page of another CLI about that one's default model.
+  const inUse = selection.cli === provider.cli;
+  const model = inUse ? selection.model : null;
+  const levels = modelLevels(about, model);
   return (
     <Popout
       {...place}
@@ -143,8 +153,11 @@ export function ModelPickerPopout({
               defaultLevel={provider.defaultLevel}
               levels={levels}
               onChange={(next) => onEffort(provider.cli, next)}
-              value={selection.cli === provider.cli ? effort : null}
+              value={inUse ? effort : null}
             />
+          ) : null}
+          {fast !== null && hasFastMode(about, model) ? (
+            <FastRow on={inUse && fast} onChange={(on) => onFast(provider.cli, on)} />
           ) : null}
           {accessRow}
         </>

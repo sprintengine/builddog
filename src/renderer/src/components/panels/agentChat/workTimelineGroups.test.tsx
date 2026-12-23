@@ -1,14 +1,9 @@
 import { expect, test } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  AssistantTurnBlock,
-  describeToolGroup,
-  partitionWorkTimeline,
-  SubagentLane,
-  type TimelineChrome,
-  WorkTimeline,
-} from './timelineRows'
+import { partitionWorkTimeline } from '../../../../../../packages/conversation-timeline/src/workParts'
+import { AssistantTurnBlock, describeToolGroup, SubagentLane, type TimelineChrome, WorkTimeline } from './timelineRows'
+import { picturesOfSteps } from './toolRows/StepPictures'
 import { formatStepDuration } from './stepDuration'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 
@@ -270,4 +265,21 @@ test('a settled turn’s footer counts its steps and says when some went wrong',
   )
   expect(html).toContain('5s')
   expect(html.replace(/<[^>]+>/g, '')).toContain('2 steps · 1 failed')
+})
+
+test('the pictures that a run read or returned are named once each, in order, without what failed', () => {
+  const read = { ...tool('/Users/dev/app/a.png'), toolKind: 'file_read' as const }
+  const shot = { ...tool('shot', 'mcp__browser__screenshot'), images: ['/tmp/1.png', '/tmp/2.png'] }
+  const failed = { ...tool('/Users/dev/app/gone.png'), toolKind: 'file_read' as const, outputStatus: 'error' as const }
+  const markup = { ...tool('/Users/dev/app/a.svg'), toolKind: 'file_read' as const }
+  expect(picturesOfSteps([read, tool('/Users/dev/app/a.ts'), shot, failed, markup])).toEqual([
+    { toolUseId: read.id, path: read.id },
+    { toolUseId: 'shot', path: '/tmp/1.png', image: 0 },
+    { toolUseId: 'shot', path: '/tmp/2.png', image: 1 },
+  ])
+  const html = (tools: TranscriptToolEntry[]) => renderToStaticMarkup(<WorkTimeline tools={tools} live={false} />)
+  expect(html([read, shot])).toContain('data-step-pictures')
+  expect(html([markup, tool('b')])).not.toContain('data-step-pictures')
+  // Four at most, and how many more there are.
+  expect(html([shot, { ...shot, id: 's2' }, { ...shot, id: 's3' }])).toContain('+2')
 })

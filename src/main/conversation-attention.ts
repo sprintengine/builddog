@@ -19,8 +19,11 @@ import { isTurnlessSubagentStep } from '../shared/conversation/subagents'
  * session is only awaiting input while an approval is outstanding. Every way
  * a turn ends (completed, failed, interrupted by Stop or Settle) clears them.
  */
+/** Stands in a session's `pending` for what the chat asked the person outside its log, a secret say. */
+const ASKED_OUTSIDE = 'asked-outside'
+
 export function createConversationAttentionListener(attention: Pick<AgentAttention, 'onAgentPhase'>) {
-  const sessions = new Map<string, { phase: AgentPhaseEvent['phase']; pending: Set<string> }>()
+  const sessions = new Map<string, { phase: AgentPhaseEvent['phase']; pending: Set<string>; turnOver?: boolean }>()
   // The turn Studio opened in each session with its own `/compact`, just
   // before the cache expired: the chat sat idle and still does, so the turn
   // neither badges nor notifies. Remembered only until it ends.
@@ -38,9 +41,16 @@ export function createConversationAttentionListener(attention: Pick<AgentAttenti
       if (event.type === 'turn_completed' || event.type === 'turn_failed') quietTurns.delete(event.sessionId)
       return
     }
-    const state = sessions.get(event.sessionId) ?? { phase: 'idle', pending: new Set<string>() }
+    const state = sessions.get(event.sessionId) ?? {
+      phase: 'idle' as const,
+      pending: new Set<string>(),
+      turnOver: undefined,
+    }
     let phase: AgentPhaseEvent['phase']
     let turnEnd = false
+    // Answered with no turn running: the badge clears as when work goes on,
+    // and then the chat is idle, so that keeping awake lets go.
+    let letGo = false
     switch (event.type) {
       case 'session_started':
         phase = 'starting'
@@ -49,6 +59,7 @@ export function createConversationAttentionListener(attention: Pick<AgentAttenti
       case 'turn_started':
         // A message steered in while a card was being raised: the card is
         // still what the agent waits on.
+        state.turnOver = false
         if (state.pending.size) return
         phase = 'thinking'
         break
@@ -72,10 +83,27 @@ export function createConversationAttentionListener(attention: Pick<AgentAttenti
         if (state.pending.size) return
         phase = 'thinking'
         break
+      case 'session_updated':
+        if (event.payload?.awaitingPerson === true) {
+          state.pending.add(ASKED_OUTSIDE)
+          phase = 'awaiting_input'
+          break
+        }
+        if (event.payload?.awaitingPerson !== false || !state.pending.delete(ASKED_OUTSIDE)) return
+        if (state.pending.size) return
+        phase = 'thinking'
+        letGo = state.turnOver === true
+        break
       case 'turn_completed':
       case 'turn_failed':
         // A turn a steered message ended: the agent carries straight on.
         if (event.payload?.steered === true) return
+        // It ended its turn to wait for the person, which has been said.
+        if (event.type === 'turn_completed' && state.pending.has(ASKED_OUTSIDE)) {
+          state.pending = new Set([ASKED_OUTSIDE])
+          state.turnOver = true
+          return
+        }
         state.pending.clear()
         phase = 'idle'
         // A turn stopped by Stop or Settle ended because the person, or an
@@ -91,7 +119,7 @@ export function createConversationAttentionListener(attention: Pick<AgentAttenti
       default:
         return
     }
-    attention.onAgentPhase({
+    const said: AgentPhaseEvent = {
       workspaceId: event.workspaceId,
       agentId: event.agentId,
       executionId: event.sessionId,
@@ -102,8 +130,10 @@ export function createConversationAttentionListener(attention: Pick<AgentAttenti
       turnFailure: event.type === 'turn_failed',
       ts: event.createdAt,
       pendingWakeupAt: null,
-    })
-    state.phase = phase
+    }
+    attention.onAgentPhase(said)
+    if (letGo) attention.onAgentPhase({ ...said, phase: 'idle', previousPhase: phase })
+    state.phase = letGo ? 'idle' : phase
     if (event.type === 'session_closed' || !state.pending.size) sessions.delete(event.sessionId)
     else sessions.set(event.sessionId, state)
   }
