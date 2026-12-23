@@ -104,6 +104,8 @@ export type OpenSurfaceOptions = {
   panelId?: string
   /** The workspace whose pane draws it; null for none. Default: the fake's first workspace, or null. */
   workspaceId?: string | null
+  /** The agent whose chat is in front as the viewer opens the panel. Default: none. */
+  agentId?: string
   /** What `openPanel` handed it: it arrives in the panel's view model. */
   args?: JsonValue
   /** Who the viewer is. Default: the person on their own machine, who may do anything. */
@@ -392,6 +394,7 @@ export async function openSurface(
     await server.subscribe({
       id,
       workspaceId,
+      ...(options.agentId === undefined ? {} : { agentId: options.agentId }),
       ...(options.args === undefined ? {} : { args: options.args }),
       invoker,
       send(down) {

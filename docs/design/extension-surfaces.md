@@ -675,8 +675,12 @@ capability `surface-panels`, which a server advertises when it hosts
 extensions:
 
 - The push topic `surfaces.panel`, with the params
-  `{ extensionId, panelId, workspaceId: string | null, args? }`, is the
-  subscription. Each payload is either
+  `{ extensionId, panelId, workspaceId: string | null, agentId?, args? }`, is
+  the subscription. `agentId` is the agent whose chat was in front when the
+  person opened the panel: the window and the browser tab read it from the
+  chat's layout, and the phone from the chat's page that opened the panel. It
+  only tells the panel what the person was looking at, and grants nothing.
+  Each payload is either
   `{ type: 'down', viewer, down: SurfaceDown }` or
   `{ type: 'unavailable', message }`, the one sentence that says why the panel
   cannot be drawn now.
@@ -977,6 +981,7 @@ views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
 type SurfaceViewer = {
   id: string
   workspaceId: string | null
+  agentId?: string // the agent whose chat was in front when the panel was opened
   args?: JsonValue
   invoker: SurfaceInvoker
   send(down: SurfaceDown): void

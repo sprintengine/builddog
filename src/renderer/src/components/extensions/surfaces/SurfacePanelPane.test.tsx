@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { offerPanelOpenArgs } from '../../../modules/extension-panel-args'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { SurfacePanelPane } from './SurfacePanelPane'
 
 const subscriptions = vi.hoisted(() => [] as unknown[])
@@ -75,4 +76,20 @@ test('a session that the pane makes again subscribes with the args that the tab 
   draw({})
   await settle()
   expect(subscriptions.at(-1)).toMatchObject({ args: { card: 'b' } })
+})
+
+test('the panel is told the agent whose chat was in front, and going to another chat does not open it afresh', async () => {
+  const front = (agentId: string) =>
+    act(() => useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { ws: agentId, other: 'agent-9' } }))
+  front('agent-1')
+  const element = document.createElement('div')
+  const root = createRoot(element)
+  cleanup = () => act(() => root.unmount())
+  act(() => root.render(<SurfacePanelPane extensionKey="local.tasks" panelId="tasks" workspaceId="ws" />))
+  await settle()
+  front('agent-2')
+  await settle()
+  expect(subscriptions).toEqual([
+    { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: 'ws', agentId: 'agent-1' },
+  ])
 })

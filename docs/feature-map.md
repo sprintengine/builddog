@@ -1279,7 +1279,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
-`SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
+`SurfacePanelPane.tsx`, which also says which agent's chat was in front), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
 to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,

@@ -66,6 +66,14 @@ so an extension that is built with this SDK and draws a surface asks for
   worker that polled `viewers()` to learn this can stop.
 - `SurfacePanelViewer` is the type of a viewer that `viewers()` lists.
 
+### A panel knows which chat it was opened beside
+
+- `view(opening)` is handed `agentId`, the agent whose chat was in front when
+  the viewer opened the panel, in the window, a browser tab and the phone. The
+  viewers that `viewers()` and `leave` give have it as well. It is absent when
+  no chat was in front, and from an older BuildDog.
+- In the testing kit, `openSurface` takes an `agentId`.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

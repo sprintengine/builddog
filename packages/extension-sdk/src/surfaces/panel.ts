@@ -103,6 +103,8 @@ export type SurfaceViewer = {
   id: string
   /** The workspace whose pane draws the panel; null for none. */
   workspaceId: string | null
+  /** The agent of that workspace whose chat was in front when the viewer opened the panel; absent when none was. */
+  agentId?: string
   /** What `openPanel` handed the panel, when it opened it. */
   args?: JsonValue
   invoker: SurfaceInvoker
@@ -157,6 +159,13 @@ export type SurfacePanelServer = {
 /** What a panel is opened with, for its view model. */
 export type SurfaceOpening = {
   workspaceId: string | null
+  /**
+   * The agent of that workspace whose chat was in front when the viewer opened
+   * the panel, since a workspace may hold several. It stays the same while the
+   * panel is open, whichever chat the person looks at next. Absent when no
+   * chat was in front, and from an app that is too old to say.
+   */
+  agentId?: string
   /** What `openPanel` handed it, if it was opened that way. */
   args?: JsonValue
   invoker: SurfaceInvoker
@@ -167,6 +176,8 @@ export type SurfacePanelViewer = {
   /** The host's id for it, which `panel.view(id)` takes. */
   id: string
   workspaceId: string | null
+  /** The agent whose chat was in front when the viewer opened the panel, as `view` was told it. */
+  agentId?: string
   invoker: SurfaceInvoker
 }
 
@@ -755,9 +766,12 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     )
   }
 
+  const agentOf = ({ agentId }: SurfaceViewer): { agentId?: string } => (agentId === undefined ? {} : { agentId })
+
   const listed = ({ info, room }: Viewer): SurfacePanelViewer => ({
     id: info.id,
     workspaceId: room.workspaceId,
+    ...agentOf(info),
     invoker: info.invoker,
   })
 
@@ -1002,6 +1016,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         room,
         view: viewOf({
           workspaceId: info.workspaceId,
+          ...agentOf(info),
           ...(info.args === undefined ? {} : { args: info.args }),
           invoker: info.invoker,
         }),
@@ -1032,6 +1047,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (!viewer) return
       viewer.view = viewOf({
         workspaceId: viewer.room.workspaceId,
+        ...agentOf(viewer.info),
         ...(args === undefined ? {} : { args }),
         invoker: viewer.info.invoker,
       })

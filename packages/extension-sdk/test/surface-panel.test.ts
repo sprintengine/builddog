@@ -999,3 +999,26 @@ test('leave is called once for each viewer that went, after it left the list, an
     errors.mockRestore()
   }
 })
+
+test('a panel is told the agent whose chat it was opened beside, each time that it makes the view and when the viewer leaves', async () => {
+  const told: Array<string | undefined> = []
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    actions: quiet,
+    view: (opening) => {
+      told.push(opening.agentId)
+      return {}
+    },
+    leave: ({ agentId }) => void told.push(agentId),
+  })
+  await panel.server.subscribe({ ...viewer('v1').info, agentId: 'agent-1' })
+  await panel.server.reopen('v1', 't-2')
+  assert.equal(panel.viewers()[0]!.agentId, 'agent-1')
+  panel.server.unsubscribe('v1')
+  await panel.settled()
+  assert.deepEqual(told, ['agent-1', 'agent-1', 'agent-1'])
+  // An app that does not say leaves the key out.
+  await panel.server.subscribe(viewer('v2').info)
+  assert.equal('agentId' in panel.viewers()[0]!, false)
+})
