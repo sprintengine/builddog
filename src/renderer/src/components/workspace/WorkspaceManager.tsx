@@ -245,7 +245,7 @@ import { bootComposerLive, dropBootComposerSnapshot, releaseBootComposer } from 
 import { showToast, useToastStore } from '../../store/toastStore'
 import { requestExtensionPage } from '../settings/extensionPageRequest'
 import { MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
-import { chatsWaitingOnYou, nextWaitingChatId } from './nextWaitingChat'
+import { chatsWaitingOnYou, nextWaitingChat } from './nextWaitingChat'
 import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './newChatStay'
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
@@ -4259,13 +4259,13 @@ export default function WorkspaceManager() {
         // The chat on screen, or none while New chat or a door covers it.
         const onScreen = newChatPanelOpen || activeGlobalSurface ? null : windowActiveWorkspaceId
         const waiting = chatsWaitingOnYou({
-          workspaceIds: railWorkspaces.map((workspace) => workspace.id),
+          chats: railChatsNow(),
           activityByWorkspaceId,
           terminalSessions,
           conversationSessions,
         })
-        const nextWorkspaceId = nextWaitingChatId(waiting, onScreen)
-        if (!nextWorkspaceId) {
+        const nextChat = nextWaitingChat(waiting, onScreen)
+        if (!nextChat) {
           showToast({
             tone: 'neutral',
             title:
@@ -4277,7 +4277,7 @@ export default function WorkspaceManager() {
         }
         // As a sidebar click on its row: New chat parks, a door gives way.
         setNewChatPanelState(null)
-        setActiveWorkspaceForWindow(workspaceWindowId, nextWorkspaceId)
+        openRailChat(nextChat)
         return true
       }
       if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
@@ -4500,7 +4500,6 @@ export default function WorkspaceManager() {
       windowActiveWorkspaceId,
       activeGlobalSurface,
       openModalSurface,
-      railWorkspaces,
       railChatsNow,
       openRailChat,
       visibleWorkspaceIdSet,

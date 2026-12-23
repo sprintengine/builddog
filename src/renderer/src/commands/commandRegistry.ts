@@ -260,7 +260,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action: 'nextWaitingChatId(...) -> sidebarSelectWorkspace(nextWorkspaceId) | toast',
+      action: 'nextWaitingChat(...) -> openRailChat(nextChat) | toast',
     },
   }),
   // Settle the chat on screen, or bring it back if it is settled: the row's

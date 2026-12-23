@@ -266,16 +266,19 @@ undo goes back through the chat's own server by the row's own calls, and a newer
 `mobile/src/features/conversations/ChatsContext.tsx`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatUndo.test.ts`.
 
-**Going from chat to chat with the keyboard** (the number keys and their hints, next and previous chat): the sidebar's
+**Going from chat to chat with the keyboard** (the number keys and their hints, next and previous chat, the next
+chat that needs you): the sidebar's
 chats on every machine as one list, and which of them are passed over, in
 `src/renderer/src/components/workspace/sidebar/railChats.ts`; the order they are drawn in, read from the sidebar's tree,
 in `src/renderer/src/components/workspace/manager/numberedChats.ts`; the hints on the rows in
-`src/renderer/src/components/workspace/sidebar/useChatJumpHints.ts`. The commands run in
+`src/renderer/src/components/workspace/sidebar/useChatJumpHints.ts`; which chats wait on the person, and in what order,
+in `src/renderer/src/components/workspace/nextWaitingChat.ts`. The commands run in
 `src/renderer/src/components/workspace/WorkspaceManager.tsx`, which the sidebar hands every other machine's chats to
 (`onEnvironmentChatsChange`), because no record here stands for one. The move on to the next chat after a Settle or a
 Snooze of the one in front reads the same list (`handOffFrom` in
 `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
 `src/renderer/src/components/workspace/manager/numberedChats.test.ts`,
+`src/renderer/src/components/workspace/nextWaitingChat.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
 
 **Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
