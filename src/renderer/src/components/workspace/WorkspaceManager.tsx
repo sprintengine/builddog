@@ -4,6 +4,7 @@ import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { startingEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { startEnvironmentNewAgent } from './manager/environmentNewAgent'
+import { tabLaunchRefused, tabLaunchStarted } from './agentComposer/newAgentTabLaunch'
 import { startEnvironmentNewChat, type StartingInFront } from './manager/environmentNewChat'
 import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
 import { takeDockedFile } from '../../utils/openFileSurface'
@@ -4765,13 +4766,17 @@ export default function WorkspaceManager() {
             runComposerSpawnRef.current(confirm, { tabId, prompt, images, files, agentName })
           }
           inChat={newAgentInChat}
+          tabId={tabId}
           onLaunchRemote={
             newAgentInChat && windowActiveWorkspaceId
               ? (launch) =>
                   startEnvironmentNewAgent(launch, {
                     create: createEnvironmentChat,
-                    placeTab: (agentId, name) =>
-                      placeSpawnedAgentTab(windowActiveWorkspaceId, agentId, name, { tabId }),
+                    placeTab: (agentId, name) => {
+                      tabLaunchStarted(tabId)
+                      placeSpawnedAgentTab(windowActiveWorkspaceId, agentId, name, { tabId })
+                    },
+                    refused: () => tabLaunchRefused(tabId),
                     giveBack: (address, agentId, send) =>
                       composerDraftStore().getState().putSend(address, agentId, send),
                     toast: showToast,

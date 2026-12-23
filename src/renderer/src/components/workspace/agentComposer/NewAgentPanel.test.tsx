@@ -3021,6 +3021,188 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check(
+      'a New agent tab whose machine refuses while its chat is behind opens again on the message, and a closed one leaves it in Drafts',
+      async () => {
+        const entry = (id: string, displayName: string) => ({
+          id,
+          displayName,
+          source: 'bundled',
+          version: 1,
+          binary: id,
+          resumeSession: true,
+          sessionIdFromCaller: true,
+          reasoningSelection: { levels: [{ id: 'low' }, { id: 'high' }] },
+        })
+        seedStore({
+          plugins: [entry('claude-code', 'Claude Code'), entry('codex', 'Codex')],
+          models: { codex: [{ id: 'gpt-5' }] },
+        })
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        const WorkspaceLayout = (await import('../WorkspaceLayout')).default
+        const { farViewOf } = await import('../../../utils/windowViews.test-helper')
+        const { getModel, removeNewAgentTab } = await import('../../../utils/modelRegistry')
+        const { startEnvironmentNewAgent } = await import('../manager/environmentNewAgent')
+        const { remoteProjectOfChat } = await import('./remoteProjects')
+        const { listNewChatDrafts, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        const held = await import('./newAgentTabLaunch')
+        resetNewChatDraftsForTests()
+        const far = {
+          ...farViewOf('tailnet:m1', 'chat-1'),
+          layoutModel: {
+            global: {},
+            borders: [],
+            layout: {
+              type: 'row',
+              children: [
+                {
+                  type: 'tabset',
+                  id: 'strip',
+                  selected: 0,
+                  children: [{ type: 'tab', id: 'new-1', name: 'Cara Doyle', component: 'new-agent', config: {} }],
+                },
+              ],
+            },
+          } as never,
+        }
+        useWorkspaceStore.setState({ workspaces: [], chatViews: [far], activeChat: far.key } as never)
+        const layer = far.key
+        const inChat = {
+          target: { route: 'tailnet:m1', name: 'Air' },
+          project: remoteProjectOfChat('chat-1', workspace('chat-1', 'Fix it', '/srv/alpha') as never),
+        }
+        // What the tab carries besides its words, as if picked there.
+        held.holdTabLaunch(layer, 'new-1', {
+          folderPath: null,
+          prompt: '',
+          images: [{ id: 'img-1', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 4, path: '/tmp/shot.png' }],
+          files: ['/Users/dev/notes.md'],
+          selection: { kind: 'conversation' },
+          engine: { cli: 'codex', model: 'gpt-5', reasoning: 'high' },
+          skills: [{ id: 'changelog', name: 'changelog', source: 'custom', harnesses: [], installState: 'installed' }],
+          mcpServers: [],
+        })
+
+        const sent: Array<Record<string, unknown>> = []
+        const toasts: Array<{ description?: unknown }> = []
+        let fail: (error: Error) => void = () => {}
+        const renderNewAgentPanel = (tabId: string) =>
+          React.createElement(NewAgentPanel, {
+            workspaceId: layer,
+            tabId,
+            conversationWorkspaceSupported: true,
+            initialSelection: { kind: 'conversation' },
+            permissionPreset: 'none',
+            onLaunch: () => {},
+            onClose: () => {},
+            inChat,
+            onLaunchRemote: (launch: never) => {
+              sent.push(launch)
+              return startEnvironmentNewAgent(launch, {
+                create: () => new Promise((_resolve, reject) => (fail = reject)),
+                placeTab: () => assert.fail('no agent was made'),
+                refused: () => held.tabLaunchRefused(tabId),
+                giveBack: () => assert.fail('no agent was made'),
+                toast: (toast) => void toasts.push(toast),
+              })
+            },
+          } as never)
+        const container = dom.window.document.createElement('div')
+        dom.window.document.body.appendChild(container)
+        const root = createRoot(container)
+        const show = async (front: boolean) => {
+          await act(async () =>
+            root.render(
+              React.createElement(WorkspaceLayout, {
+                workspaceId: layer,
+                renderNewAgentPanel: front ? renderNewAgentPanel : undefined,
+              }),
+            ),
+          )
+          for (let i = 0; i < 4; i += 1) await settle()
+        }
+        // The layout draws a tab's body only once it has a size, which jsdom gives nothing.
+        const measured = vi
+          .spyOn(dom.window.HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue({ x: 0, y: 0, top: 0, left: 0, width: 800, height: 600, right: 800, bottom: 600 } as DOMRect)
+        const boxes = () => container.querySelectorAll('[contenteditable="true"], textarea')
+        const enter = () =>
+          act(async () => {
+            composerField(container).dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+        const refuse = async () => {
+          await act(async () => fail(new Error('Codex is not installed.')))
+          await settle()
+        }
+        try {
+          await show(true)
+          assert.equal(held.tabLaunchRefused('new-1'), 'tab')
+          await settle()
+          await act(async () => typeIntoComposer(composerField(container), 'Review the parser'))
+          await enter()
+          assert.equal(sent.length, 1)
+          assert.equal(sent[0]?.prompt, 'Review the parser')
+
+          await show(false)
+          assert.equal(boxes().length, 0, 'the panel is gone while its chat is behind')
+
+          // Back before that machine answers: the words are there, and Enter sends no second agent.
+          await show(true)
+          assert.equal(composerText(composerField(container)), 'Review the parser')
+          await enter()
+          assert.equal(sent.length, 1, 'it is still waiting on the first')
+
+          await show(false)
+          await refuse()
+          assert.equal(toasts.at(-1)?.description, 'Codex is not installed.')
+          await show(true)
+          assert.equal(composerText(composerField(container)), 'Review the parser', 'once, not twice')
+          await enter()
+          assert.equal(sent.length, 2, 'and it can be sent again')
+          assert.deepEqual(sent[1], sent[0], 'with the same agent, model, effort, picture, file and skill')
+          assert.deepEqual(
+            [sent[0]?.cli, sent[0]?.cliModel, sent[0]?.effort, sent[0]?.files, sent[0]?.skills],
+            ['codex', 'gpt-5', 'high', ['/Users/dev/notes.md'], ['changelog']],
+          )
+          assert.equal((sent[0]?.images as unknown[]).length, 1)
+
+          // Refused with the panel up: its own words stay, once.
+          await refuse()
+          assert.equal(composerText(composerField(container)), 'Review the parser')
+
+          await enter()
+          await act(async () => void removeNewAgentTab(layer, 'new-1'))
+          await refuse()
+          assert.equal(toasts.at(-1)?.description, 'Codex is not installed. Your message is in Drafts.')
+          assert.deepEqual(
+            listNewChatDrafts().map(({ draft }) => [draft.prompt, draft.images.length, draft.files]),
+            [['Review the parser', 1, ['/Users/dev/notes.md']]],
+          )
+          assert.equal(held.heldTabDraft('new-1'), null)
+
+          // A tab that closes after its refusal takes what was held with it.
+          const { addNewAgentTab } = await import('../../../utils/modelRegistry')
+          let next = ''
+          await act(async () => void (next = addNewAgentTab(layer, 'Cara Doyle')!))
+          held.holdTabLaunch(layer, next, listNewChatDrafts()[0]!.draft)
+          await act(async () => void held.tabLaunchRefused(next))
+          assert.ok(held.heldTabDraft(next) && getModel(layer))
+          await act(async () => void removeNewAgentTab(layer, next))
+          await settle()
+          assert.equal(held.heldTabDraft(next), null)
+        } finally {
+          measured.mockRestore()
+          act(() => root.unmount())
+          container.remove()
+          resetNewChatDraftsForTests()
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
     await check('unreachable, unauthorized and workspace-gap machines say their real reason', async () => {
       seedStore()
       resetRememberedMachineForTests()

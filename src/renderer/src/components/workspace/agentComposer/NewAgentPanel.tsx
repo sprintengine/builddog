@@ -116,8 +116,16 @@ import {
   newChatDraftHasContent,
   readNewChatDraft,
   writeNewChatDraft,
+  type NewChatDraft,
   type NewChatDraftImage,
 } from './newChatDraft'
+import {
+  heldTabDraft,
+  holdTabLaunch,
+  subscribeTabLaunches,
+  tabLaunchStarting,
+  updateTabDraft,
+} from './newAgentTabLaunch'
 import {
   bootComposerRect,
   bootComposerSeed,
@@ -411,6 +419,12 @@ export type NewAgentPanelProps = {
    */
   inChat?: { target: EnvironmentTarget; project: RemoteProject } | null
   /**
+   * The New agent tab that this panel is in. What it sends to another machine
+   * is held under it, and it opens on that again when it was refused
+   * (`newAgentTabLaunch.ts`).
+   */
+  tabId?: string
+  /**
    * Opened by New chat without a worktree (`chat.newWithoutWorktree`): the
    * worktree chip starts off, whatever the project remembers, and stays as the
    * person then sets it.
@@ -658,6 +672,7 @@ export default function NewAgentPanel({
   onLaunchRemote,
   remoteProject = null,
   inChat = null,
+  tabId,
   startsWithoutWorktree = false,
   onCloneProject,
   draftKey,
@@ -672,7 +687,7 @@ export default function NewAgentPanel({
   // The parked draft, read once at mount: what the door held when the person
   // last stepped off it. An explicit connector attachment leads the draft's
   // own picks (a connector "New chat" over a parked draft adds, never doubles).
-  const [draft] = React.useState(() => (draftKey ? readNewChatDraft(draftKey) : null))
+  const [draft] = React.useState(() => (draftKey ? readNewChatDraft(draftKey) : tabId ? heldTabDraft(tabId) : null))
   // A scheduled agent being edited opens on everything it was made with, and
   // stays a scheduled agent: there is no switching it to a chat.
   const editing = editingScheduledAgent
@@ -1135,7 +1150,10 @@ export default function NewAgentPanel({
   // One launch at a time: the remote create waits on a real CLI starting on
   // another machine, and a second Enter during that window must read as
   // "starting", never as a second agent.
-  const [remoteLaunching, setRemoteLaunching] = React.useState(false)
+  const [launchingHere, setRemoteLaunching] = React.useState(false)
+  // A tab that was left and opened again is still waiting on what it sent.
+  const tabStarting = React.useSyncExternalStore(subscribeTabLaunches, () => Boolean(tabId && tabLaunchStarting(tabId)))
+  const remoteLaunching = launchingHere || tabStarting
   // A fresh container being set up for the chat, step by step, and why it failed if it did:
   // shown in the space above the box from the Enter that starts it.
   const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
@@ -1949,6 +1967,29 @@ export default function NewAgentPanel({
     return rest
   }
 
+  // What this tab holds, for a refusal to hand back once the panel has gone.
+  // The engine is named in full, as the remembered one may move meanwhile.
+  const tabDraft = (): NewChatDraft => {
+    const confirm = buildLaunchConfirm(selection)
+    return {
+      folderPath: null,
+      prompt,
+      images,
+      files,
+      selection,
+      engine:
+        composer.openingEngine ??
+        (confirm.kind !== 'terminal' && confirm.cli
+          ? { cli: confirm.cli, model: confirm.model ?? null, reasoning: confirm.reasoning ?? null }
+          : null),
+      skills: composer.skills,
+      mcpServers: composer.mcpServers,
+    }
+  }
+  React.useEffect(() => {
+    if (tabId && heldTabDraft(tabId)) updateTabDraft(tabId, tabDraft())
+  })
+
   // ── What a launch would run, for Start's hover ───────────────────────────
   const [commandLine, setCommandLine] = React.useState<LaunchCommandLineState>({ status: 'idle' })
   const previewInput = React.useMemo(
@@ -2690,6 +2731,7 @@ export default function NewAgentPanel({
       // runs them, and refuses them in words if it is too old to.
       setRemoteLaunching(true)
       const launchedOn = remoteTarget.target
+      if (tabId) holdTabLaunch(workspaceId, tabId, tabDraft())
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
         ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),

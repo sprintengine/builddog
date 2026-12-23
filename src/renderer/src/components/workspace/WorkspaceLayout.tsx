@@ -64,6 +64,7 @@ import {
 import { TAB_DRAG_MIME, serializeTabDragPayload } from '../../utils/tabDragPayload'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { rememberClosedLayoutTab } from '../../utils/recentlyClosedTabs'
+import { dropClosedTabLaunches } from './agentComposer/newAgentTabLaunch'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
@@ -2537,6 +2538,7 @@ function WorkspaceLayoutBody({
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
             onPaneLayoutChange(model, action)
+            dropClosedTabLaunches(workspaceId)
           }}
         />
       </div>

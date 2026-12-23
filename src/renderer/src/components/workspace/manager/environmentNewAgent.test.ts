@@ -43,6 +43,7 @@ async function start(route: string, answer: EnvironmentChatCreated) {
       return answer
     },
     placeTab: (agentId) => void placed.push(agentId),
+    refused: () => 'tab',
     giveBack: (address, agentId, send) => void given.push({ address, agentId, send }),
     toast: (toast) => void toasts.push(toast),
   })
