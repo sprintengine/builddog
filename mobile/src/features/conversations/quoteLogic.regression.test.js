@@ -9,6 +9,7 @@ const {
   messageParts,
   quoteSource,
   splitQuoteDraft,
+  withExtensionQuote,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/quoteLogic.js");
 const quotes = require("../../../.mobile-test-build/src/shared/chat-quotes.js");
 const { messageCopyText } = require("../../../.mobile-test-build/mobile/src/features/conversations/copyText.js");
@@ -100,4 +101,16 @@ test("a passage picked from the drawn words is those words, and found again", ()
   assert.equal(made.quote.quote, "Then the loader runs twice");
   assert.equal(made.quote.exact, "Then the loader runs twice");
   assert.ok(quotes.locateQuote("First, the cache is cold. Then the loader runs twice. Then the cache is warm.", made.quote));
+});
+
+test("an extension's quote joins the draft as a chip, keeps what was typed, and takes a number of its own", () => {
+  const first = withExtensionQuote("Look at this", "Three files changed.", []);
+  const one = splitQuoteDraft(first);
+  assert.equal(one.words, "Look at this");
+  assert.deepEqual(one.quotes.map((quote) => [quote.n, quote.quote]), [[1, "Three files changed."]]);
+  assert.equal(quotes.quoteIsFromReply(one.quotes[0]), false);
+  // The number that a sent message used is not used again.
+  const next = splitQuoteDraft(withExtensionQuote("", "More.", [first]));
+  assert.equal(next.quotes[0].n, 2);
+  assert.equal(withExtensionQuote("Kept", "x".repeat(8001), []), null);
 });

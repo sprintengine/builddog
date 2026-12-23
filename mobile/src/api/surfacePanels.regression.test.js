@@ -279,3 +279,37 @@ test("a press opens a chat in the workspace that it names, or the panel's, and s
     }
   }
 });
+
+test("a press opens a chat at an item or with a quote for its box, and a quote that is too long opens nothing", async () => {
+  const panel = definePanel({
+    id: "tasks",
+    layout: Stack({
+      children: [
+        Button({ text: "Step", onPress: call("openChat", { id: "agent-2", item: "toolu_1" }) }),
+        Button({ text: "Quote", onPress: call("quoteInChat", { id: "agent-2", text: "Three files changed." }) }),
+        Button({ text: "Long", onPress: call("quoteInChat", { id: "agent-2", text: "x".repeat(8001) }) }),
+      ],
+    }),
+  });
+  const opened = [];
+  const session = open(studioOver(panel, ["extension:read"]), { openChat: (chat) => opened.push(chat) });
+  const press = async (text) => {
+    const button = session.state().view.tree.children.find((child) => child.children?.[0] === text || child.props.text === text);
+    session.dispatch(button.props.onPress.$callback, [], { gesture: true });
+    await settle(panel);
+  };
+  try {
+    await settle(panel);
+    await press("Step");
+    await press("Quote");
+    assert.equal(session.state().refused, null);
+    await press("Long");
+    assert.deepEqual(opened, [
+      { workspaceId: "ws-chat", agentId: "agent-2", item: "toolu_1" },
+      { workspaceId: "ws-chat", agentId: "agent-2", quote: "Three files changed." },
+    ]);
+    assert.equal(session.state().refused, copy.phone.panels.quoteTooLong);
+  } finally {
+    session.close();
+  }
+});

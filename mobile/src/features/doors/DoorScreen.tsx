@@ -3,6 +3,7 @@ import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { WebView } from "react-native-webview";
 
+import type { PressedChat } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
@@ -98,7 +99,7 @@ export type DoorScreenProps = DoorToOpen & {
    * went to a desktop's own server. Absent where the phone cannot open the
    * door's chats, and the door then says that the chat could not be opened.
    */
-  onOpenChat?: (target: { deviceId: string; workspaceId: string; agentId: string }) => void;
+  onOpenChat?: (target: PressedChat & { deviceId: string }) => void;
 };
 
 export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {

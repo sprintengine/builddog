@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -59,6 +59,8 @@ type ComposerInput = {
   placeholder: string;
   editable: boolean;
   accessibilityLabel: string;
+  /** The box itself, for a screen that puts the keyboard on it. */
+  box?: RefObject<TextInput | null>;
 };
 
 /**
@@ -186,6 +188,7 @@ export function ChatComposer({
           scrollEnabled
           style={[styles.input, styles.inputGrow, expandable ? styles.inputBesideExpand : null]}
           value={input.value}
+          ref={input.box}
         />
         {expandable ? (
           <Pressable

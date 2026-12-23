@@ -30,6 +30,8 @@ import { ConversationScreen, StartingChatScreen } from "../features/conversation
 import { ConversationLinkScreen } from "../features/conversations/ConversationLinkScreen";
 import { ChatLinkScreen } from "../features/conversations/ChatLinkScreen";
 import { routesInPlaceOfTop } from "../features/conversations/conversationListLogic";
+import { askOfChat } from "../features/conversations/chatRequests";
+import type { PressedChat } from "../api/surfacePanels";
 import { stepsBackTo } from "../features/conversations/subagentLogic";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
@@ -89,7 +91,17 @@ function backToChat(
   navigation: { getState: () => { routes: readonly { name: string; params?: object }[] }; pop: (count: number) => void; goBack: () => void },
   chat: ChatParams,
 ) {
-  const steps = stepsBackTo(navigation.getState().routes, (route) => {
+  const steps = stepsBackToChat(navigation, chat);
+  if (steps) navigation.pop(steps);
+  else navigation.goBack();
+}
+
+/** How many screens lie over a chat's own screen, or null when it is not in the stack below. */
+function stepsBackToChat(
+  navigation: { getState: () => { routes: readonly { name: string; params?: object }[] } },
+  chat: ChatParams,
+): number | null {
+  return stepsBackTo(navigation.getState().routes, (route) => {
     if (route.name === "Conversation") {
       const params = route.params as { deviceId?: string; thread?: { workspaceId: string; agentId: string } } | undefined;
       return sameChat(
@@ -99,8 +111,23 @@ function backToChat(
     }
     return route.name === "ConversationLink" && sameChat(route.params as ChatParams | undefined, chat);
   });
+}
+
+/**
+ * The chat that a press in a panel or a door named. It opens over the panel,
+ * so Back returns to it. A quote goes to the chat's own screen when that is
+ * beneath, since that screen holds what the person was typing.
+ */
+function openPressedChat(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  { deviceId, workspaceId, agentId, item, quote }: PressedChat & { deviceId: string },
+) {
+  const chat = { deviceId, workspaceId, agentId };
+  if (quote !== undefined) askOfChat(chat, { kind: "quote", text: quote });
+  else if (item !== undefined) askOfChat(chat, { kind: "item", item });
+  const steps = quote === undefined ? null : stepsBackToChat(navigation, chat);
   if (steps) navigation.pop(steps);
-  else navigation.goBack();
+  else navigation.push("ConversationLink", chat);
 }
 
 /**
@@ -238,7 +265,7 @@ export function AppNavigator() {
               // Pushed over the chat, which stays mounted beneath them and keeps
               // the one socket they read from.
               onOpenAgents={() => navigation.push("ConversationAgents", chat)}
-              onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...chat, laneId })}
+              onOpenAgent={(laneId, item) => navigation.push("ConversationAgent", { ...chat, laneId, item })}
               onOpenWorkflow={(taskId) => navigation.push("ConversationWorkflow", { ...chat, taskId })}
               onOpenSubagent={({ thread, parent }) =>
                 // not-copy: this is a route name that the navigator matches, and no person reads it.
@@ -288,9 +315,10 @@ export function AppNavigator() {
           <ConversationAgentScreen
             conversation={route.params}
             laneId={route.params.laneId}
+            item={route.params.item}
             onBack={() => navigation.goBack()}
             onChat={() => backToChat(navigation, route.params)}
-            onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
+            onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId, item: undefined })}
             onOpenParentAgent={(laneId) => {
               const steps = stepsBackTo(
                 navigation.getState().routes as readonly { name: string; params?: object }[],
@@ -300,7 +328,7 @@ export function AppNavigator() {
                   (candidate.params as { laneId?: string } | undefined)?.laneId === laneId,
               );
               if (steps) navigation.pop(steps);
-              else navigation.push("ConversationAgent", { ...route.params, laneId });
+              else navigation.push("ConversationAgent", { ...route.params, laneId, item: undefined });
             }}
           />
         )}
@@ -385,7 +413,7 @@ export function AppNavigator() {
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onPairAgain={() => navigation.navigate("Pairing")}
             onOpenAgents={() => navigation.push("ConversationAgents", route.params)}
-            onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
+            onOpenAgent={(laneId, item) => navigation.push("ConversationAgent", { ...route.params, laneId, item })}
             onOpenSubagent={({ thread, parent }) =>
               // not-copy: this is a route name that the navigator matches, and no person reads it.
               navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
@@ -626,9 +654,7 @@ export function AppNavigator() {
           <SurfacePanelScreen
             {...route.params}
             onBack={() => navigation.goBack()}
-            onOpenChat={({ workspaceId, agentId }) =>
-              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
-            }
+            onOpenChat={(target) => openPressedChat(navigation, { ...target, deviceId: route.params.deviceId })}
           />
         )}
       </HomeStack.Screen>
@@ -641,9 +667,7 @@ export function AppNavigator() {
             onOpenDoor={(door) => navigation.push("Door", door)}
             // The door hands this only a press that went to a desktop's own server: a chat on one of the desktop's
             // machines is not among the desktop's chats, so a machine's door opens none.
-            onOpenChat={({ deviceId, workspaceId, agentId }) =>
-              navigation.push("ConversationLink", { deviceId, workspaceId, agentId })
-            }
+            onOpenChat={(target) => openPressedChat(navigation, target)}
           />
         )}
       </HomeStack.Screen>
