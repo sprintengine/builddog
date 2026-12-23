@@ -6919,14 +6919,16 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/composerContextPicker.tsx
       composerContextPicker: {
-        mentionAWorkspaceFile: 'Mention a project file',
+        mentionAFileChatOrModel: 'Mention a file, a chat or a model',
+        mentionAPullRequest: 'Mention a pull request',
         remove: (name: unknown) => `Remove ${name}`,
         openSkill: 'Open skill',
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
         searchingFiles: 'Searching files…',
-        noMatchingWorkspaceFiles: 'No matching files.',
-        typeAFileOrFolder: 'Type a file or folder name.',
+        noMatches: 'Nothing matches.',
+        noMatchingPullRequests: 'No matching pull requests.',
+        typeAName: 'Type the name of a file, a chat or a model.',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -9188,6 +9190,10 @@ export const en = {
       // mobile/src/features/conversations/attachedFiles.ts
       attachedFiles: {
         file: 'File',
+      },
+      // mobile/src/features/conversations/ComposerReferences.tsx
+      composerReferences: {
+        suggestions: 'Suggestions',
       },
       // mobile/src/features/conversations/ChatComposer.tsx
       chatComposer: {

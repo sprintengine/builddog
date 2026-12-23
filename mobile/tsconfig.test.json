@@ -32,6 +32,7 @@
     "src/features/conversations/chatSignInLogic.ts",
     "src/features/conversations/subagentLogic.ts",
     "src/features/conversations/quoteLogic.ts",
+    "src/features/conversations/referenceLogic.ts",
     "src/features/conversations/chatPanelLogic.ts",
     "src/features/conversations/chatPillsLogic.ts",
     "src/features/conversations/knowledgeStepLogic.ts",

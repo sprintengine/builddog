@@ -138,6 +138,7 @@ import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared
 import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
+import { referencesForAgent } from '../shared/chat-reference'
 import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
@@ -1557,7 +1558,13 @@ export class ConversationRuntime {
     if (held && 'busy' in held) return folderBusy(held)
     const folder = { hold: held }
     try {
-      return await this.sendTurnInFolder(session, input, command, { message, attachments, files }, folder)
+      return await this.sendTurnInFolder(
+        session,
+        input,
+        command,
+        { message, typed: sent.typed, attachments, files },
+        folder,
+      )
     } finally {
       folder.hold?.release()
     }
@@ -1624,10 +1631,13 @@ export class ConversationRuntime {
     command: CommandInFlight | undefined,
     {
       message,
+      typed,
       attachments,
       files,
     }: {
       message: string
+      /** The person typed it, so what its links ask is asked by them. */
+      typed: boolean
       attachments: NonNullable<ConversationSendTurnInput['attachments']>
       files: ConversationAttachedFile[]
     },
@@ -1759,13 +1769,16 @@ export class ConversationRuntime {
     // A passage quoted from an earlier reply rides in the message as a token
     // (shared/chat-quotes.ts); the agent reads it expanded — `[quote N]` where
     // it stood and the passages set out after the words — while the transcript
-    // keeps the token, so the message is drawn with its chips again.
+    // keeps the token, so the message is drawn with its chips again. A chat or
+    // a model that the person picked with `@` is a link, and what it asks is
+    // said after the words (shared/chat-reference.ts).
     const agentMessage = expandQuotesForAgent(message)
     const providerMessage = [
       session.stateful && !opensWithCommand ? skills.invocation : undefined,
       session.stateful && !opensWithCommand ? skills.context : undefined,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
+      typed ? referencesForAgent(message) : undefined,
       mentions.context,
       filesContext,
     ]
@@ -6230,6 +6243,7 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
         typeof text === 'string'
           ? [
               thePersonsWords(event.payload?.origin) ? expandQuotesForAgent(text) : text,
+              thePersonsWords(event.payload?.origin) ? referencesForAgent(text) : null,
               attachedFilesContext(parseConversationAttachedFiles(event.payload?.files) ?? []),
             ]
               .filter(Boolean)

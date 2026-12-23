@@ -212,6 +212,8 @@ import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { draftAfterEdit, draftWithReferenceNames } from "../../../../src/shared/chat-reference";
+import { ComposerReferenceList, useComposerReferences } from "./ComposerReferences";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
 import { phoneMcpPill, readMcpSignInAnswer, type McpSignIn } from "./chatMcpLogic";
@@ -484,6 +486,7 @@ export function ConversationScreen({
   const [uploading, setUploading] = useState(false);
   // The draft's quotes as chips and its words as the box holds them.
   const draftQuotes = useMemo(() => splitQuoteDraft(text), [text]);
+  const setWords = (words: string) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words));
   // A reply being quoted from (its turn and its Markdown), and a quote shown
   // in its sheet: the draft's to edit, or a sent one's to read.
   const [quoting, setQuoting] = useState<{ turn: string; reply: string } | null>(null);
@@ -637,6 +640,15 @@ export function ConversationScreen({
   // The chat's folder on the desktop, which names its project there: the
   // knowledge base the "+" sets is that project's.
   const [chatFolder, setChatFolder] = useState<string | null>(null);
+  const [caret, setCaret] = useState(0);
+  const references = useComposerReferences({
+    words: draftQuotes.words,
+    caret,
+    open: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+    own: thread.pullRequests,
+    workspacesApi: workspacesApi ?? null,
+    delegates: !parent,
+  });
   // Read as the chat opens: the Knowledge pill says where it is.
   const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
   useEffect(() => {
@@ -2308,6 +2320,11 @@ export function ConversationScreen({
                   ) : null}
                 </ComposerTray>
                 <ChatComposer
+                  strip={
+                    references && !sending ? (
+                      <ComposerReferenceList rows={references.rows} onPick={(row) => setWords(references.pick(row))} />
+                    ) : null
+                  }
                   action={
                     composerActionKind({
                       hasText,
@@ -2380,8 +2397,10 @@ export function ConversationScreen({
                     accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
                     editable: !sending && dictation.typing,
                     // The box holds the words; the quotes ride in front of them
-                    // as chips.
-                    onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
+                    // as chips, and a chat, pull request or model named in
+                    // the words shows as its name.
+                    onChangeText: (words) => setWords(draftAfterEdit(draftQuotes.words, words)),
+                    onCaret: setCaret,
                     placeholder:
                       dictation.placeholder ??
                       (!declines
@@ -2389,7 +2408,7 @@ export function ConversationScreen({
                         : pending?.entry.requestKind === "plan"
                           ? appCopy.phone.conversations.conversationScreen.sendingDeclinesThePlan
                           : appCopy.phone.conversations.conversationScreen.sendingDeclinesTheRequest),
-                    value: dictatedDraft(draftQuotes.words, dictation.interim),
+                    value: dictatedDraft(draftWithReferenceNames(draftQuotes.words), dictation.interim),
                   }}
                   quotes={
                     <ComposerQuoteChips

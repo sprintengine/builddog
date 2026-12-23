@@ -4367,6 +4367,10 @@ function ConversationChatBodyAt({
   // A picked command's argument hint, shown under the field until the person
   // types past what the pick left there.
   const [commandHint, setCommandHint] = useState<{ command: string; hint: string; draft: string } | null>(null)
+  const referencingChat = useMemo(
+    () => ({ chatId, agentId: listedAgentId ?? agentId }),
+    [chatId, listedAgentId, agentId],
+  )
   const contextPicker = useComposerContextPicker({
     workspaceRoot,
     draft,
@@ -4378,6 +4382,8 @@ function ConversationChatBodyAt({
     // A file mention names a file in the chat's folder: on this machine's
     // disk, or, for a remote chat, in its folder over there, searched there.
     mentionsEnabled: transport.capabilities.mentions,
+    chat: referencingChat,
+    delegates: !isSubagent,
     commandMenu: commandMenuAvailable
       ? {
           commands: conversationCommands.commands,
@@ -4446,6 +4452,13 @@ function ConversationChatBodyAt({
         ].slice(-50),
       }))
       removeContextTrigger(range)
+    },
+    onPickReference: ({ markdown }, range) => {
+      const typed = /^\s/u.test(draft.slice(range.end)) ? markdown : `${markdown} `
+      setDraft((current) => current.slice(0, range.start) + typed + current.slice(range.end))
+      pendingCaretRef.current = range.start + typed.length
+      setComposerCaret(range.start + typed.length)
+      detachRecall()
     },
   })
   // ⌘S sets the draft aside, or on an empty box lists what was set aside

@@ -57,6 +57,8 @@ type ComposerAction = {
 type ComposerInput = {
   value: string;
   onChangeText: (value: string) => void;
+  /** Where the caret stands, for a box that offers rows for what is typed there. */
+  onCaret?: (caret: number) => void;
   placeholder: string;
   editable: boolean;
   accessibilityLabel: string;
@@ -187,6 +189,7 @@ export function ChatComposer({
           editable={input.editable}
           multiline
           onChangeText={input.onChangeText}
+          onSelectionChange={input.onCaret ? (event) => input.onCaret?.(event.nativeEvent.selection.end) : undefined}
           onContentSizeChange={(event) => setOverflowing(event.nativeEvent.contentSize.height > INPUT_MAX_HEIGHT)}
           placeholder={input.placeholder}
           placeholderTextColor={colors.textSubtle}

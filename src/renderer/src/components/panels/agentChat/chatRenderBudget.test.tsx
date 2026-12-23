@@ -604,7 +604,7 @@ test('moving the caret in a long chat redraws nothing until it enters or leaves 
     await chat.settle()
     const mentionMenu = () =>
       chat.dom.window.document.querySelector(
-        `[aria-label="${copy.panels.agentChat.composerContextPicker.mentionAWorkspaceFile}"]`,
+        `[aria-label="${copy.panels.agentChat.composerContextPicker.mentionAFileChatOrModel}"]`,
       )
     expect(mentionMenu()).toBeNull()
     chat.counter?.reset()

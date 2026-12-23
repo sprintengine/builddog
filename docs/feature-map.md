@@ -63,7 +63,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 `mobile/src/components/document/rich/replyFolds.regression.test.js`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
-`composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
+`composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,

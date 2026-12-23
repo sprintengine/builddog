@@ -1,9 +1,14 @@
 export type ComposerTrigger = {
-  /** `slash` opens the command menu, `skill` Studio's skill picker, `mention` the file picker. */
-  kind: 'slash' | 'skill' | 'mention'
+  /**
+   * `slash` opens the command menu, `skill` Studio's skill picker, `mention`
+   * the files, chats and models, `pull-request` the project's pull requests.
+   */
+  kind: 'slash' | 'skill' | 'mention' | 'pull-request'
   query: string
   range: { start: number; end: number }
 }
+
+const KINDS = { '/': 'slash', '@': 'mention', $: 'skill', '#': 'pull-request' } as const
 
 /** A marker character and what was typed after it, for the token the caret sits in. */
 export type ComposerToken = {
@@ -66,7 +71,7 @@ export function tokenOpensMessage(text: string, start: number): boolean {
 /**
  * Token boundaries prevent mail addresses and mid-word punctuation opening a picker.
  *
- * All three markers open where a token can start — the start of the draft, the
+ * All four markers open where a token can start — the start of the draft, the
  * start of any line, after whitespace — with the caret still inside the token:
  * arguments follow a space, and a space closes the menu so they are typed as
  * plain text. A `/` later in the message opens the command menu too (owner
@@ -74,10 +79,10 @@ export function tokenOpensMessage(text: string, start: number): boolean {
  * it, so what a pick puts there is the menu's to decide (`tokenOpensMessage`).
  */
 export function detectComposerTrigger(text: string, caret: number): ComposerTrigger | null {
-  const token = composerTokenAt(text, caret, '/@$')
+  const token = composerTokenAt(text, caret, '/@$#')
   if (!token) return null
   return {
-    kind: token.marker === '/' ? 'slash' : token.marker === '$' ? 'skill' : 'mention',
+    kind: KINDS[token.marker as keyof typeof KINDS],
     query: token.query,
     range: token.range,
   }

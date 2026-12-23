@@ -1514,6 +1514,16 @@ each is reached only from the desktop that holds it.
   in a turn gets them as its next message, ahead of the queue. A slash command
   declines nothing and is queued, and so is a message sent with Primary+Enter.
   A question is answered on its own card.
+  **`@` finds chats and models beside files, and `#` finds pull requests**
+  (2026-12-23). A pick is a Markdown link with a name in the message's own
+  words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The
+  runtime tells the agent, after a message that the person typed, to read a
+  linked chat with `conversation.read`, and to start a sub-agent on a named
+  model with `subagent.start`. A chat of this computer is offered every chat
+  that this computer reaches, and a chat on another machine only the chats of
+  that machine, since its agent asks its own Studio. The phone offers the chats
+  of the chat's own desktop. Pull requests are those that the project's listed
+  chats opened, the chat's own first. A sub-agent's chat is offered no models.
   **A person's Stop holds the queue** (2026-12-22). What waits stays in the
   list, in order, until the person presses Resume, which stands in the place of
   the send button while the composer is empty (`resumeQueued`), or sends a

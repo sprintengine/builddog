@@ -3,8 +3,15 @@ import { expect, test, vi } from 'vitest'
 import type { FileSearchEntry, FileSearchResult } from '../../../../../shared/ipc/filesystem'
 import { fileMentionCandidates } from './composerContextPicker'
 import type { ComposerKeyEvent } from './ComposerField'
+import { pullRequestReferenceRows, type ReferenceRow } from '../../../../../shared/chat-reference'
 import { rememberFileVisit } from '../../../utils/recentFileVisits'
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
+const rows = vi.hoisted(() => ({
+  chats: [] as ReferenceRow[],
+  models: [] as ReferenceRow[],
+  pullRequests: [] as ReferenceRow[],
+}))
+vi.mock('./composerReferences', () => ({ useComposerReferences: () => rows }))
 vi.mock('../../../studio/agentSkills', () => import('../../../studio/agentSkills.double'))
 
 const file = (path: string): FileSearchEntry => ({
@@ -232,6 +239,7 @@ async function mountCommandPicker() {
   const { createRoot } = await import('react-dom/client')
   const { useComposerContextPicker } = await import('./composerContextPicker')
   const onPickCommand = vi.fn()
+  const onPickReference = vi.fn()
   const onOpen = vi.fn()
   let picker!: ReturnType<typeof useComposerContextPicker>
   const status = { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: 2 }
@@ -244,6 +252,8 @@ async function mountCommandPicker() {
       commandMenu: commands ? { commands: COMMANDS, status, onOpen } : null,
       onPickSkill: () => undefined,
       onPickMention: () => undefined,
+      chat: { chatId: 'ws-1', agentId: 'agent-1' },
+      onPickReference,
       onPickCommand,
     })
     return picker.picker
@@ -277,6 +287,7 @@ async function mountCommandPicker() {
     options,
     highlighted,
     onPickCommand,
+    onPickReference,
     onOpen,
     async unmount() {
       await act(async () => root.unmount())
@@ -487,5 +498,30 @@ test('later in the message the menu lists what works there, and a pick replaces 
     expect(menu.picker().trigger).toBeNull()
   } finally {
     await menu.unmount()
+  }
+})
+
+test('# lists pull requests by number and a pick hands over its link', async () => {
+  rows.pullRequests = pullRequestReferenceRows(
+    [{ url: 'https://github.com/acme/app/pull/12', number: 12, title: 'Fix login', state: 'open' }],
+    [{ url: 'https://github.com/acme/app/pull/30', number: 30, title: 'Docs', state: 'merged' }],
+  )
+  const menu = await mountCommandPicker()
+  try {
+    await menu.render('see #')
+    expect(menu.options().map((option) => option.textContent)).toEqual(['#12 Fix login', '#30 Docs'])
+    await menu.render('see #3')
+    expect(menu.options().map((option) => option.textContent)).toEqual(['#30 Docs'])
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickReference).toHaveBeenCalledWith(
+      expect.objectContaining({ markdown: '[#30 Docs](https://github.com/acme/app/pull/30)' }),
+      { start: 4, end: 6 },
+    )
+    // Nothing matches, so Enter still sends it.
+    await menu.render('use #nothing')
+    expect(await menu.key('Enter')).toBe(false)
+  } finally {
+    await menu.unmount()
+    rows.pullRequests = []
   }
 })
