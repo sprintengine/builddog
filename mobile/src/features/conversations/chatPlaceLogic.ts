@@ -45,7 +45,9 @@ export function locateChatPlace(
   const said = rows.findIndex(
     (row) => row.id === item && ((row.kind === "message" && row.role === "user") || row.kind === "studio"),
   );
-  const index = said >= 0 ? said : rows.findIndex((row) => row.kind !== "studio" && turnOf(row) === item);
+  let index = said >= 0 ? said : rows.findIndex((row) => row.kind !== "studio" && turnOf(row) === item);
+  // A turn that ended before it said or did anything has only the row that says so, which names no turn.
+  if (index < 0) index = rows.findIndex((row) => row.id === `failed:${item}`);
   return index < 0 ? null : { at: "row", index, lit: rowLight(rows[index].id) };
 }
 
