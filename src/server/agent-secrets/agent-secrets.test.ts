@@ -11,7 +11,7 @@ import { createSnapshotStorage } from '../db/snapshot-storage'
 import type { SecretCipher } from '../platform/secret-cipher'
 import { bindGatewayConversation } from '../tools/client-tool-gateway'
 import { createAgentSecretTools } from './agent-secret-tools'
-import { createAgentSecrets, SECRET_KEPT_MS } from './agent-secrets'
+import { createAgentSecrets, SECRET_KEPT_MS, type AgentSecrets } from './agent-secrets'
 import { createSecretMask } from './secret-mask'
 
 // What an agent asks the person for in secret: the agent is told what came of
@@ -42,14 +42,17 @@ function fixture(options: { dataDir?: string; cipher?: SecretCipher } = {}) {
   const delivered: string[] = []
   const withdrawn: string[] = []
   const logged: string[] = []
+  /** Whether the chat waited on the person, each time that this changed. */
+  const waits: boolean[] = []
   const requests: Array<{ url: string; init: RequestInit }> = []
   const mask = createSecretMask()
   const state = { chat: 'open' as 'open' | 'rest' | 'gone', at: 1_000 }
-  const secrets = createAgentSecrets({
+  const secrets: AgentSecrets = createAgentSecrets({
     storage,
     runDir: join(dataDir, 'run'),
     cipher: options.cipher ?? keychain,
     mask,
+    waitingChanged: (chat) => waits.push(secrets.waitingSince(chat) !== undefined),
     deliver: (_chat, text) => {
       delivered.push(text)
       return { ok: true, id: `held-${delivered.length}` }
@@ -85,6 +88,7 @@ function fixture(options: { dataDir?: string; cipher?: SecretCipher } = {}) {
     delivered,
     withdrawn,
     logged,
+    waits,
     requests,
     mask,
     state,
@@ -295,4 +299,25 @@ test('an agent in a terminal is told that there is no card, and to have the pers
   const asked = await f.call('secret.ask', file, contextOf(TERMINAL))
   assert.equal(asked.code, 'not_a_chat')
   assert.match(String(asked.message), /Ask the person to run the command that needs it themselves/)
+})
+
+test('a chat waits on the person until every ask is answered, while it is put away it does not, and after a restart it does', async () => {
+  const f = fixture()
+  await f.call('secret.ask', site)
+  await f.call('secret.ask', file)
+  await f.secrets.answer(CHAT, 'shop', { value: VALUE }, null)
+  assert.deepEqual(f.waits, [true])
+  f.state.chat = 'rest'
+  f.secrets.sweep()
+  await f.secrets.settled()
+  f.state.chat = 'open'
+  f.secrets.sweep()
+  await f.secrets.settled()
+  assert.deepEqual(f.waits, [true, false, true])
+  f.secrets.dispose()
+  const next = fixture({ dataDir: f.dataDir })
+  assert.deepEqual(await next.secrets.waitingChats(), [CHAT])
+  assert.equal(next.secrets.waitingSince(CHAT), 1_000)
+  await next.secrets.dismiss(CHAT, 'sudo', null)
+  assert.deepEqual(next.waits, [true, false])
 })

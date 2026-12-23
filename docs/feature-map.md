@@ -379,7 +379,11 @@ the masking of a saved value in what a chat records in `src/server/agent-secrets
 `mobile/src/features/conversations/SecretAskCard.tsx`. Wire: `agentSecrets.*` (capability `agent-secrets`,
 `packages/studio-protocol/src/agent-secrets.ts`). An extension's own box is the catalogue's SecretField
 (`src/renderer/src/components/extensions/components/componentsSecret.tsx`), saved with `surfaces.saveSecret`.
+While an ask waits, the chat's phase is `waiting_for_input`, as with an open question: `waitingSince` in
+`agent-secrets.ts`, read by `src/main/conversation-runtime.ts` (`personAwaitedSince`) and wired in
+`src/server/core/studio-core.ts`, which also gives such a chat its session again after a restart.
 Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-secret-stream.test.ts`,
+`src/main/conversation-runtime-person-awaited.test.ts`, `src/server/core/studio-secret-waits.test.ts`,
 `src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsSecret.test.tsx`, and end to end in
 `src/seams/studioRpcSeam.test.ts`.

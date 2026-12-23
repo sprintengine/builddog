@@ -208,6 +208,8 @@ export type ConversationGatewayHost = {
    */
   machine?(): { kind: string; color: string; name?: string } | null
   resolveKey(workspaceId: string, agentId: string): ConversationKey | null
+  /** Give a chat at rest its session again, with nothing sent, so that every list says where it stands. */
+  resume?(key: ConversationKey): Promise<{ ok: true } | { ok: false; message: string }>
   subscribe(
     key: ConversationKey,
     cursor: Omit<ConversationSubscribeInput, 'key'>,
@@ -1820,6 +1822,10 @@ export function createConversationGatewayHost(
     resolveKey: (workspaceId, agentId) => {
       const workspaceRoot = resolveWorkspaceRoot(workspaceId)
       return workspaceRoot ? { workspaceRoot, workspaceId, agentId } : null
+    },
+    resume: async (key) => {
+      const resumed = await ensureSession(key)
+      return resumed.ok ? { ok: true } : resumed
     },
     subscribe: (key, cursor, listener) =>
       api.subscribe(

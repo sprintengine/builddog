@@ -111,18 +111,16 @@ const CONVERSATION_LIST_EVENTS = new Set<ConversationEventType>([
 
 /**
  * Whether a conversation event changes what a paired device's list says: one
- * of CONVERSATION_LIST_EVENTS, or a session telling its agent's new model
- * list, which a device's model picker reads from the list.
+ * of CONVERSATION_LIST_EVENTS, a chat that starts or stops waiting on the
+ * person for a secret, or a session telling its agent's new model list, which
+ * a device's model picker reads from the list.
  */
 export function conversationEventMovesList(event: Pick<ConversationEvent, 'type' | 'payload'>): boolean {
   if (CONVERSATION_LIST_EVENTS.has(event.type)) return true
+  if (event.type !== 'session_updated') return false
+  if (typeof event.payload?.awaitingPerson === 'boolean') return true
   const capabilities = event.payload?.capabilities
-  return (
-    event.type === 'session_updated' &&
-    typeof capabilities === 'object' &&
-    capabilities !== null &&
-    'models' in capabilities
-  )
+  return typeof capabilities === 'object' && capabilities !== null && 'models' in capabilities
 }
 
 // The module host's contribution type, read off the tool set rather than

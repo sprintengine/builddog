@@ -111,6 +111,8 @@ export type AgentSecretsDeps = {
   withdraw?(id: string, text: string): void
   /** `rest` is a settled chat; null when it cannot be told now. */
   chatState(chat: AgentSecretChat): 'open' | 'rest' | 'gone' | null
+  /** What `waitingSince` says of a chat has started or stopped being a time. */
+  waitingChanged?(chat: AgentSecretChat): void
   fetch?: BrokerFetch
   now?: () => number
   log?: (message: string) => void
@@ -119,6 +121,7 @@ export type AgentSecretsDeps = {
 export type AgentSecrets = ReturnType<typeof createAgentSecrets>
 
 const sameChat = (a: AgentSecretChat, b: AgentSecretChat) => a.workspaceId === b.workspaceId && a.agentId === b.agentId
+const chatKey = (chat: AgentSecretChat) => JSON.stringify([chat.workspaceId, chat.agentId])
 const memoryKey = (record: AskRecord) => JSON.stringify([record.chat.workspaceId, record.chat.agentId, record.name])
 
 /** An ask as a client reads it: nothing of where or how its value is kept. */
@@ -179,6 +182,29 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
     }
   }
 
+  /** Since when a chat has waited on the person for an ask; undefined for one that does not, or is put away. */
+  function waitingSince(chat: AgentSecretChat): number | undefined {
+    const waiting = asks.filter((each) => each.state === 'waiting' && sameChat(each.chat, chat))
+    if (waiting.length === 0) return undefined
+    const state = deps.chatState(chat)
+    return state === 'rest' || state === 'gone' ? undefined : Math.min(...waiting.map((each) => each.askedAt))
+  }
+
+  /** The chats that were last said to wait on the person. */
+  const waitingChats = new Map<string, AgentSecretChat>()
+  function noteWaiting(chat: AgentSecretChat): void {
+    const waits = waitingSince(chat) !== undefined
+    if (waits === waitingChats.has(chatKey(chat))) return
+    if (waits) waitingChats.set(chatKey(chat), chat)
+    else waitingChats.delete(chatKey(chat))
+    deps.waitingChanged?.(chat)
+  }
+  function noteAllWaiting(): void {
+    const chats = new Map(waitingChats)
+    for (const each of asks) if (each.state === 'waiting') chats.set(chatKey(each.chat), each.chat)
+    for (const chat of chats.values()) noteWaiting(chat)
+  }
+
   const save = () => deps.storage.write(JSON.stringify({ version: RECORD_VERSION, asks }))
 
   /** Let a value go, wherever it is kept. */
@@ -208,6 +234,8 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         touched.add(record)
       }
     }
+    // A chat put away stops waiting on the person, and waits again once it is taken back.
+    noteAllWaiting()
     if (touched.size === 0) return
     await save()
     for (const record of touched) tell(record.chat)
@@ -360,6 +388,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         }
         asks.push({ ...draft, chat, state: 'waiting', askedAt: now() })
         await save()
+        noteWaiting(chat)
         tell(chat)
         return { ok: true }
       }),
@@ -429,6 +458,8 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
           Object.assign(record, before)
           return { ok: false, message: said.couldNotKeep }
         }
+        // First, so that the answer finds a chat that no longer waits, and goes at once.
+        noteWaiting(chat)
         deliver(
           record,
           record.use.kind === 'site' ? said.toldSavedSite(record.title) : said.toldSavedFile(record.title),
@@ -450,6 +481,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         if (record.state === 'waiting') {
           record.state = 'declined'
           record.by = by
+          noteWaiting(chat)
           deliver(record, said.toldDeclined(record.title))
         } else if (record.state === 'saved') await forget(record)
         await save()
@@ -466,6 +498,10 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
       }).catch(() => undefined)
       return () => void followers.delete(own)
     },
+
+    waitingSince,
+    /** The chats that wait on the person now, once what is kept has been read. */
+    waitingChats: () => turn.then(() => [...waitingChats.values()]),
 
     /** Chats were settled or deleted: their values go with them. */
     sweep,

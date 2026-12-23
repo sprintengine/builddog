@@ -390,6 +390,13 @@ export type ConversationRuntimeOptions = {
    */
   heldChatMode?: (chat: { workspaceId: string; agentId: string }) => 'plan' | 'ask' | undefined
   /**
+   * Since when a chat has waited on the person for something that its log does
+   * not hold, such as a secret its agent asked for, or undefined when it does
+   * not. It counts as an open question does. `personAwaitedChanged` says when
+   * the answer to this changes.
+   */
+  personAwaitedSince?: (chat: { workspaceId: string; agentId: string }) => number | undefined
+  /**
    * The Ask mode that a chat's launch holds it to, when the person picking a
    * permission preset may end it, or null. Picking a preset is the only way
    * out of Ask that the chat offers, so it ends Ask, but never for a sub-agent
@@ -692,6 +699,7 @@ export class ConversationRuntime {
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
+  private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
@@ -835,6 +843,7 @@ export class ConversationRuntime {
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.heldChatMode = options.heldChatMode
+    this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
@@ -1409,7 +1418,9 @@ export class ConversationRuntime {
           {},
         )
       session.status = 'ready'
-      session.phase = session.openQuestions.size > 0 ? 'waiting_for_input' : 'idle'
+      const awaitedSince = this.personAwaitedSince?.(session)
+      session.phase = session.openQuestions.size > 0 || awaitedSince !== undefined ? 'waiting_for_input' : 'idle'
+      if (awaitedSince !== undefined) session.waitingSince ??= awaitedSince
       session.updatedAt = this.now()
       return { ok: true, session: this.toSummary(session) }
     } catch (error) {
@@ -3358,6 +3369,24 @@ export class ConversationRuntime {
     this.notify(event)
   }
 
+  /**
+   * What `personAwaitedSince` says of a chat has changed: its live session's
+   * phase follows, and every listener hears it. Not written to the transcript,
+   * for the reasons `markResting` gives.
+   */
+  personAwaitedChanged(chat: { workspaceId: string; agentId: string }): void {
+    for (const session of this.sessions.values()) {
+      if (session.workspaceId !== chat.workspaceId || session.agentId !== chat.agentId) continue
+      if (session.status === 'stopped') continue
+      const awaitingPerson = this.personAwaitedSince?.(session) !== undefined
+      const event = this.eventForSession(session, 'session_updated', { awaitingPerson })
+      event.id = `conv_evt_${this.eventEpoch}_${++this.eventSequence}`
+      event.createdAt = this.now()
+      this.updateExcerpts(session, event)
+      this.notify(event)
+    }
+  }
+
   // Live child processes across all adapters, shaped like terminal roots so
   // workspace-memory attribution and the process tree can consume them as-is.
   listLiveConversationRoots(): TerminalRootInfo[] {
@@ -3879,16 +3908,27 @@ export class ConversationRuntime {
       session.phase = 'running'
     else if (event.type === 'approval_requested')
       session.phase = event.payload?.kind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
+    else if (
+      event.type === 'session_updated' &&
+      event.payload?.awaitingPerson === false &&
+      session.phase === 'waiting_for_input' &&
+      session.pendingApprovalRequestIds.size === 0
+    )
+      session.phase = session.activeTurnId ? 'running' : 'completed'
     this.trackOpenQuestions(session, event)
     // A question nobody has answered yet still waits on the person, whatever
     // the agent goes on to do meanwhile.
-    if (session.openQuestions.size > 0 && (session.phase === 'running' || session.phase === 'completed'))
+    const awaitedSince = this.personAwaitedSince?.(session)
+    if (
+      (session.openQuestions.size > 0 || awaitedSince !== undefined) &&
+      (session.phase === 'running' || session.phase === 'completed' || session.phase === 'idle')
+    )
       session.phase = 'waiting_for_input'
     // When it started waiting on the person, for "the next chat that needs
     // you" to visit the longest-waiting first.
     if (!isWaitingPhase(session.phase)) session.waitingSince = undefined
     else if (!wasWaiting || session.waitingSince === undefined)
-      session.waitingSince = event.createdAt > 0 ? event.createdAt : this.now()
+      session.waitingSince = awaitedSince ?? (event.createdAt > 0 ? event.createdAt : this.now())
     if (event.type === 'subagent_status') {
       const status = readSubagentStatus(event.payload)
       if (status?.status === 'running')

@@ -180,7 +180,7 @@ import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } f
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
-import { createAgentSecrets } from '../agent-secrets/agent-secrets'
+import { createAgentSecrets, type AgentSecrets } from '../agent-secrets/agent-secrets'
 import { createSecretMask } from '../agent-secrets/secret-mask'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
@@ -738,6 +738,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   }
   // The values that people gave this server's agents, which no chat's record may hold.
   const secretMask = createSecretMask()
+  // Since when a chat has waited for the person to answer a secret its agent
+  // asked for. The asks (`agentSecrets`, below) say, once they are made.
+  let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -755,6 +758,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME), join(dataDir, WEB_UPLOADS_DIRNAME)],
     planStore: new ConversationPlanStore(dataDir),
     outbox: new ConversationOutbox(database),
+    personAwaitedSince: (chat) => secretAwaitedSince(chat),
     heldChatMode: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
@@ -802,8 +806,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // without its lock. (A server this one took over has exited by now.)
   // First, a chat move a crash cut short is finished (chat-moves.ts), so the
   // history read after it is under the project its record names.
+  let openTurnsClosed: Promise<void> = Promise.resolve()
   if (dataDirLock)
-    void settleInterruptedChatMoves({
+    openTurnsClosed = settleInterruptedChatMoves({
       database,
       folderOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath?.trim() || null,
       moveFolder: moveConversationStorage,
@@ -882,6 +887,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
       return listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
     },
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     interrupt: (sessionId) => conversations.interrupt({ sessionId }),
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     readEvents: async (chat, turns) => {
@@ -917,7 +923,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         })
     }
   })
-  subagents.reconcile()
 
   // Whether a client of this server offers a sub-agent's sign-in with no
   // terminal, which is the one that is heard finishing: the CLI has such a
@@ -961,6 +966,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     subagents,
     signInOffered: subagentSignInOffered,
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -2054,9 +2060,25 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       if (!record.agents[agentId]) return 'gone'
       return record.settledAt ? 'rest' : 'open'
     },
+    waitingChanged: (chat) => conversationRuntime.personAwaitedChanged(chat),
     log: (message) => {
       void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent secrets', message })
     },
+  })
+  secretAwaitedSince = agentSecrets.waitingSince
+  // Once the kept asks are read: a sub-agent that waits on one was not cut off
+  // by the last quit, and a chat that waits on one needs its session for every
+  // list to say so. No agent's process starts until the chat's next turn.
+  const coreStartedAt = Date.now()
+  void agentSecrets.waitingChats().then(async (chats) => {
+    subagents.reconcile(coreStartedAt)
+    await openTurnsClosed
+    const host = createConversationHost()
+    for (const chat of chats) {
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      // not-copy: this only goes to the log, which no window shows.
+      if (key) await host.resume?.(key).catch(() => console.warn('[secrets] A chat that waits could not be resumed.'))
+    }
   })
   const stopSweepingSecrets = workspaceRegistry.subscribe(() => agentSecrets.sweep())
 
