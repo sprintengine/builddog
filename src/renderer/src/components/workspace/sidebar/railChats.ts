@@ -2,7 +2,12 @@ import type { Workspace } from '../../../../../shared/workspace'
 import { startingEnvironmentChat } from '../../../studio/pendingChatChanges'
 import { isSettledWorkspace } from '../../../utils/workspaceSettle'
 import { isSnoozedWorkspace } from '../../../utils/workspaceSnooze'
-import { remoteConversationAsleep, type RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import {
+  remoteConversationAsleep,
+  remoteRowActivity,
+  remoteRowFinishUnseen,
+  type RemoteConversation,
+} from '../otherMachines/remoteSessionsModel'
 
 // The chats of the sidebar as one list, whichever machine each runs on, for
 // whatever goes from one chat to another: the number keys, next and previous
@@ -67,4 +72,28 @@ export function railChats(
         !opensNow(conversation),
     })),
   ]
+}
+
+/** How many chats want the person, by why. */
+export type ChatsWanting = { needsInput: number; failed: number; finished: number }
+
+export const NO_CHATS_WANTING: ChatsWanting = { needsInput: 0, failed: 0, finished: 0 }
+
+/**
+ * How many of the other machines' chats want the person, for the rail's Home
+ * badge, by what each one's row says: blocked on an answer, stopped by a
+ * failed turn, or finished with nobody looking. The chat on screen is not
+ * counted, and neither is one that is passed over: a number that opening the
+ * chat cannot clear is a number that never goes away.
+ */
+export function chatsWantingYou(chats: readonly RailChat[], onScreenLayerId: string | null, now: number): ChatsWanting {
+  const wanting = { ...NO_CHATS_WANTING }
+  for (const { conversation, layerId, passedOver } of chats) {
+    if (!conversation || passedOver || (layerId !== null && layerId === onScreenLayerId)) continue
+    const activity = remoteRowActivity(conversation)
+    if (activity === 'needs-input') wanting.needsInput += 1
+    else if (activity === 'failed') wanting.failed += 1
+    else if (remoteRowFinishUnseen(conversation, now)) wanting.finished += 1
+  }
+  return wanting
 }

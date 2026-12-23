@@ -276,7 +276,9 @@ in `src/renderer/src/components/workspace/nextWaitingChat.ts`. The commands run 
 `src/renderer/src/components/workspace/WorkspaceManager.tsx`, which the sidebar hands every other machine's chats to
 (`onEnvironmentChatsChange`), because no record here stands for one. The move on to the next chat after a Settle or a
 Snooze of the one in front reads the same list (`handOffFrom` in
-`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`), and so does the Home badge on the app rail
+(`chatsWantingYou`, added up in `src/renderer/src/components/workspace/useRailBadges.ts`). Tests:
+`src/renderer/src/components/workspace/useRailBadges.test.tsx`,
 `src/renderer/src/components/workspace/manager/numberedChats.test.ts`,
 `src/renderer/src/components/workspace/nextWaitingChat.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.

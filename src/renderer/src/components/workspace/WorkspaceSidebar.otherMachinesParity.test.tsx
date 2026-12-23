@@ -363,3 +363,32 @@ test('the move on passes over a machine that has gone away, and opens New chat w
   expect(opened).toEqual([])
   expect(newChats).toBe(1)
 })
+
+test("the Home badge counts the other machines' chats that want you, less the one on screen", async () => {
+  const wanting: unknown[] = []
+  const now = Date.now()
+  listed[WSL] = [
+    far('u1', 'Ubuntu first', 2, { phase: 'waiting_for_approval' }),
+    far('u2', 'Ubuntu second', 4, { phase: 'failed' }),
+    far('u3', 'Ubuntu asleep', 5, { phase: 'waiting_for_input', snoozedUntil: now + HOUR }),
+  ]
+  listed[SSH] = [far('s1', 'Build box chat', 6, { lastTurnEndedAt: now - HOUR, lastVisitedAt: now - 2 * HOUR })]
+  await readAgain(WSL)
+  await readAgain(SSH)
+  const over = { onEnvironmentChatsWantingChange: (counts: unknown) => wanting.push(counts) }
+  await draw(LOCAL(), 'w1', over)
+  expect(wanting.at(-1)).toEqual({ needsInput: 1, failed: 1, finished: 1 })
+
+  await draw(LOCAL(), layerOf(WSL, 'u1'), over)
+  expect(wanting.at(-1)).toEqual({ needsInput: 0, failed: 1, finished: 1 })
+
+  // The same with no chat on this computer, and once a machine cannot be reached.
+  await draw([], null, over)
+  expect(wanting.at(-1)).toEqual({ needsInput: 1, failed: 1, finished: 1 })
+  const answers = studio.served.get(WSL)!.answers
+  answers['workspaces.list'] = answers['conversation.list'] = () => {
+    throw new StudioError('revoked', 'This device was revoked.')
+  }
+  await readAgain(WSL)
+  expect(wanting.at(-1)).toEqual({ needsInput: 0, failed: 0, finished: 1 })
+})

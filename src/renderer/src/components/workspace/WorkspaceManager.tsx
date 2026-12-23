@@ -384,7 +384,7 @@ import { hasTerminalInstance } from '../../utils/diagnostics/terminalInstanceReg
 import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/terminalPaneVisibility'
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
-import { railChats, type RailChat } from './sidebar/railChats'
+import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
 import { shellTakesChordFrom } from '../../commands/keyTargetGate'
 import {
   closeActiveLayoutTab,
@@ -2840,6 +2840,9 @@ export default function WorkspaceManager() {
   // reported up the same way and for the same reason: the badge counts what
   // the sidebar shows.
   const [snoozedWorkspaceIds, setSnoozedWorkspaceIds] = useState<ReadonlySet<string>>(() => new Set())
+  // And how many of the other machines' chats want the person: the sidebar
+  // holds those chats, which have no record here.
+  const [environmentChatsWanting, setEnvironmentChatsWanting] = useState(NO_CHATS_WANTING)
   // New chat covers the window's chat as a door does.
   const onScreenWorkspaceId = activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId
   const railBadges = useRailBadges({
@@ -2847,6 +2850,7 @@ export default function WorkspaceManager() {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
   })
@@ -5277,6 +5281,7 @@ export default function WorkspaceManager() {
               onUnseenDoneChange={setUnseenDoneIds}
               onSnoozedWorkspacesChange={setSnoozedWorkspaceIds}
               onEnvironmentChatsChange={noteEnvironmentChats}
+              onEnvironmentChatsWantingChange={setEnvironmentChatsWanting}
               onOpenRemoteSession={sidebarOpenRemoteSession}
               onSelectWorkspace={sidebarSelectWorkspace}
               onMoveWorkspaceToNewWindow={sidebarMoveToNewWindow}

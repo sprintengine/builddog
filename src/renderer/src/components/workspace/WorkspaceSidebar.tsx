@@ -228,7 +228,7 @@ import {
 } from './sidebar/rowTerminals'
 import { useVisitStamp, type VisitTarget } from './sidebar/useVisitStamp'
 import { useChatJumpHints } from './sidebar/useChatJumpHints'
-import { drawnChatKeyOf, railChats } from './sidebar/railChats'
+import { chatsWantingYou, drawnChatKeyOf, railChats, type ChatsWanting } from './sidebar/railChats'
 import { numberedChats } from './manager/numberedChats'
 import { platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { noteChatLeft, noteChatOpened } from '../panels/agentChat/unreadDivider'
@@ -351,6 +351,8 @@ type WorkspaceSidebarProps = {
    * here stands for one, so the window's own list of chats leaves them out.
    */
   onEnvironmentChatsChange?: (chats: readonly RemoteConversation[]) => void
+  /** How many of them want the person, as it changes, for the rail's Home badge. */
+  onEnvironmentChatsWantingChange?: (wanting: ChatsWanting) => void
   onSelectWorkspace: (id: WorkspaceId) => void
   // Open a session that lives on a paired machine (the Remote band): focus
   // the workspace here that already is it, or attach a new one. Absent in a
@@ -497,6 +499,7 @@ function WorkspaceSidebar({
   onUnseenDoneChange,
   onSnoozedWorkspacesChange,
   onEnvironmentChatsChange,
+  onEnvironmentChatsWantingChange,
   onSelectWorkspace,
   onOpenRemoteSession,
   onMoveWorkspaceToNewWindow,
@@ -1679,6 +1682,15 @@ function WorkspaceSidebar({
   useEffect(() => {
     onEnvironmentChatsChange?.(drawnRemote)
   }, [drawnRemote, onEnvironmentChatsChange])
+  // Reported by its numbers, so a list that moved without changing them re-renders nothing above.
+  const wanting = useMemo(
+    () => chatsWantingYou(railChats([], drawnRemote, now), onScreenWorkspaceId, now),
+    [drawnRemote, onScreenWorkspaceId, now],
+  )
+  const { needsInput, failed, finished } = wanting
+  useEffect(() => {
+    onEnvironmentChatsWantingChange?.({ needsInput, failed, finished })
+  }, [needsInput, failed, finished, onEnvironmentChatsWantingChange])
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
   const rowRecencyByWorkspaceId = terminalRecencyByWorkspaceId
