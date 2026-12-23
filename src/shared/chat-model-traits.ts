@@ -28,15 +28,30 @@ export function pickedModelTraits(
   return row ?? (id === CONVERSATION_DEFAULT_MODEL_ID ? defaultModel : undefined) ?? {}
 }
 
-/** The traits of a chat's model, from what the CLIs on this machine last listed; null when it was not listed. */
+/**
+ * What a change of model writes to the chat beside the model: the faster speed
+ * goes off where the new model has none, so that it cannot come back unseen
+ * with a later model or agent.
+ */
+export function speedForModel(fast: boolean, traits: ChatModelTraits): { conversationFast?: undefined } {
+  return fast && !traits.fastMode ? { conversationFast: undefined } : {}
+}
+
+/**
+ * The traits of a chat's model, from what the CLIs on this machine last listed;
+ * null when it was not listed, or when the person hid it in Settings
+ * (`hidden`): no picker shows the switches of a hidden model, so it runs
+ * without what they set.
+ */
 export function discoveredModelTraits(
   catalogs: Partial<Record<string, DiscoveredCliModelCatalog>>,
   providerId: string,
   modelId: string,
+  hidden?: readonly string[],
 ): ChatModelTraits | null {
   const cli = cliForConversationProvider(providerId)
   const row = cli ? catalogs[cli]?.models.find((model) => model.id === modelId) : undefined
-  if (!row) return null
+  if (!row || hidden?.some((id) => id.trim() === modelId)) return null
   return {
     ...(row.supportsFastMode === true ? { fastMode: true as const } : {}),
     ...(row.effortLevels?.length ? { effortLevels: row.effortLevels } : {}),

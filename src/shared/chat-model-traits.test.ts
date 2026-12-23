@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 
+import { mergeCliModelCatalog } from './cli-model-catalog'
 import { discoveredModelTraits, fitEffort, modelEfforts, pickedModelTraits } from './chat-model-traits'
 
 const catalogs = {
@@ -41,4 +42,13 @@ test('an effort that a model lacks falls back to the nearest cheaper one that it
   expect(fitEffort('ultra', [])).toBeUndefined()
   expect(fitEffort('unheard-of', levels)).toBeUndefined()
   expect(fitEffort(undefined, levels)).toBeUndefined()
+})
+
+test('a model that the person hid runs without what no picker shows for it', () => {
+  const opus = { id: 'claude-opus-5-5', supportsFastMode: true, effortLevels: ['low', 'max'] }
+  const discovered = { ...catalogs['claude-code'], models: [opus] }
+  const picker = mergeCliModelCatalog({ allowCustomId: true } as never, [], discovered, 0, [opus.id])
+  expect(pickedModelTraits(picker?.options, opus.id)).toEqual({})
+  expect(discoveredModelTraits({ 'claude-code': discovered }, 'claude-agent', opus.id, [opus.id])).toBeNull()
+  expect(discoveredModelTraits({ 'claude-code': discovered }, 'claude-agent', opus.id, [])).not.toBeNull()
 })

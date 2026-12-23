@@ -58,6 +58,7 @@ async function fixture(
     id,
     sessions: 'stateful',
     listModels: () => [model],
+    setModel: async () => ({ ok: true }),
     sendTurn: (input) => [
       { ...input, id: '', createdAt: 0, type: 'turn_started', payload: { turnId: input.turnId } },
       { ...input, id: '', createdAt: 0, type: 'session_updated', payload: { providerSessionId: `${id}-session` } },
@@ -96,7 +97,9 @@ async function fixture(
       const cli = providerId === 'codex-agent' ? 'codex' : 'claude-code'
       const id = `${cli}-model`
       const traits = options.fast?.includes(id) ? { fastMode: true as const } : {}
-      return options.fast ? { cli, cliLabel: cli, options: [{ id, effortLevels: ['low', 'high'], ...traits }] } : null
+      return options.fast
+        ? { cli, cliLabel: cli, options: [{ id, effortLevels: ['low', 'high'], ...traits }, { id: 'plain' }] }
+        : null
     },
     {},
     {
@@ -347,4 +350,20 @@ test('a chat at the standard speed stays at it when it moves there and back', as
   await f.move()
   await f.move('claude-code-model', 'claude-code')
   expect(fastAfter(f)).not.toContain(true)
+})
+
+test('a change to a model with no faster speed turns it off for good, so no later move or model brings it back', async () => {
+  const f = await fixture({ fast: ['claude-code-model', 'codex-model'], claudeCan: { liveModelSwitch: true } })
+  expect(await f.host.command(f.key, 'phone', 'plain', { kind: 'setModel', modelId: 'plain' })).toEqual({ ok: true })
+  expect('conversationFast' in f.choices[0]!).toBe(true)
+  await f.host.command(f.key, 'phone', 'first', { kind: 'setModel', modelId: 'claude-code-model' })
+  await f.move()
+  expect(f.choices).toHaveLength(3)
+  expect(fastAfter(f)).not.toContain(true)
+
+  // The record says on, and the model that the chat has shows no switch: hidden in Settings since.
+  const hidden = await fixture({ fast: ['codex-model'] })
+  await hidden.move()
+  expect('conversationFast' in hidden.choices[0]!).toBe(true)
+  expect(fastAfter(hidden)).toEqual([undefined])
 })

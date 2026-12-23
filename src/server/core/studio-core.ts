@@ -753,6 +753,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Since when a chat has waited for the person to answer a secret its agent
   // asked for. The asks (`agentSecrets`, below) say, once they are made.
   let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
+  // What a chat's model can do, from the list that its pickers draw from.
+  const chatModelTraits = async (providerId: string, modelId: string) => {
+    const cli = cliForConversationProvider(providerId)
+    const hidden = cli ? agentLaunchSettings.get().cliRuntimes[cli]?.removedModels : undefined
+    return discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId, hidden)
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -786,8 +792,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }),
     reasoningEffortOf: ({ workspaceId, agentId }) =>
       workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationReasoningEffort,
-    modelTraits: async (providerId, modelId) =>
-      discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId),
+    modelTraits: (providerId, modelId) => chatModelTraits(providerId, modelId),
     releasableAskHold: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       if (!agent?.conversationModeHeld || agent.conversationMode !== 'ask' || agent.subagentReadOnly) return null
@@ -1168,7 +1173,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     providerEfforts: async (providerId, modelId) =>
       modelEfforts(
         conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
-        discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId)?.effortLevels,
+        (await chatModelTraits(providerId, modelId))?.effortLevels,
       ),
     // A new chat's worktree, cut by the machine the chat runs on, as a
     // scheduled run's is: from this core's worktree pool (a fresh one when the

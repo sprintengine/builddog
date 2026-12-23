@@ -100,7 +100,7 @@ import {
   parseConversationWireModelOptions,
   type ConversationWireModelOption,
 } from '../../../../../packages/conversation-protocol/src/public'
-import { fitEffort, modelEfforts, pickedModelTraits } from '../../../../shared/chat-model-traits'
+import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../../../shared/chat-model-traits'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import { chatRuntimeOptions } from '../ui/cliRuntimeCatalog'
@@ -4108,7 +4108,14 @@ function ConversationChatBodyAt({
       return
     // The agent keeps its name: it is named from the pool, not after its model.
     const record = () => {
-      updateBinding({ conversation: { providerId, modelId }, conversationMode: 'default' })
+      updateBinding({
+        conversation: { providerId, modelId },
+        conversationMode: 'default',
+        ...speedForModel(
+          agent?.conversationFast === true,
+          pickedModelTraits(chatCliOption?.modelSelection?.options, modelId, chatCliOption?.defaultModel),
+        ),
+      })
     }
     // No live session: the record is what the next session starts on.
     if (!sessionId || !transport.setModel) {

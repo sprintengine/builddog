@@ -1,5 +1,5 @@
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
-import { fitEffort, modelEfforts, pickedModelTraits } from '../../shared/chat-model-traits'
+import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../shared/chat-model-traits'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -1611,7 +1611,13 @@ export function createConversationGatewayHost(
       return switched.code === 'ceiling_exceeded'
         ? { ok: false, code: switched.code, message: switched.message }
         : { ok: false, message: switched.message }
-    registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
+    registry.writeAgentChoice?.(key, {
+      conversation: { providerId: session.providerId, modelId },
+      ...speedForModel(
+        registry.fastOf?.(key) === true,
+        pickedModelTraits(models.options, modelId, models.defaultModel),
+      ),
+    })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
   // A switch to another of this machine's agents, which takes the chat over
@@ -1657,7 +1663,11 @@ export function createConversationGatewayHost(
       (mode) => mode.id === running.permissionMode && mode.readOnly,
     )
     const effort = registry.reasoningEffortOf?.(key) ?? undefined
-    const fast = registry.fastOf?.(key) === true
+    const kept = registry.fastOf?.(key) === true
+    // On only where the chat shows it: the model that it has now may have none, or be hidden since.
+    const now = kept ? await runsOn(key) : null
+    const fast =
+      now?.providerId && now.modelId ? hasFast(await modelsFor(now.providerId, now.session), now.modelId) : false
     const decided: { move?: SwitchDecision } = {}
     const moved = await runtime.switchAgent(
       {
@@ -1696,7 +1706,7 @@ export function createConversationGatewayHost(
       cliPermissionPreset: permission.preset,
       cliPermissionMode: permission.mode?.id,
       ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
-      ...(nextFast !== fast ? { conversationFast: nextFast || undefined } : {}),
+      ...(nextFast !== kept ? { conversationFast: nextFast || undefined } : {}),
     })
     registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
     return restored || permission.preset === running.permissionPreset
