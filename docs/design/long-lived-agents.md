@@ -142,7 +142,9 @@ and `readResidentRoutineMessage` reads it (`src/shared/residents.ts`). Times are
 at least 5 minutes apart. Times that pass while a routine is paused, or while
 the agents are turned off, are not made up. "Run now" is answered at once, and
 how it went is the routine's last run, because the container may take minutes
-to start.
+to start. The last run says whether the instruction reached the agent's chat,
+not how the agent's turn went: the message is always sent as a queued one, which
+the server in the container holds and sends at once to a chat at rest.
 
 The desktop tells its shell when an agent works, needs the person or rests, as
 it does for a chat on an SSH machine. So one that needs the person raises the

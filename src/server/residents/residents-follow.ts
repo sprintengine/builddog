@@ -31,6 +31,8 @@ export function followResidents(
     chats(threads: ConversationThread[]): void
     /** One of them asked for help, or no longer needs it. */
     help(): void
+    /** A chat's agent took a step of its work: it thinks, or uses a tool. */
+    working(chat: { workspaceId: string | null; agentId: string }): void
     log(message: string): void
   },
 ): ResidentsFollower {
@@ -82,7 +84,9 @@ export function followResidents(
           {
             onPayload: (payload) => {
               const event = machineChatPhase(payload, environmentId)
-              if (event && machineChatMovesList(event)) readSoon()
+              if (!event) return
+              if (event.phase === 'thinking' || event.phase === 'tool_use') heard.working(event)
+              if (machineChatMovesList(event)) readSoon()
             },
           },
         ),
