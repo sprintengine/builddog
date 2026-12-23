@@ -191,7 +191,7 @@ function harness(
     // Claude Code declares four levels here, and its chat provider runs three
     // of them. Cursor declares none.
     reasoningLevels: (cli) => (cli === 'claude-code' ? ['low', 'medium', 'high', 'max'] : []),
-    providerEfforts: () => PROVIDER_EFFORTS,
+    providerEfforts: async () => PROVIDER_EFFORTS,
     startSession: (input) => runtime.startSession(input),
     send: async () => ({ ok: true }) as never,
     newAgentSuffix: () => `s${++suffix}`,
@@ -371,10 +371,10 @@ test('every send runs at the effort that the chat keeps, including the person’
   await service.send(ref, { message: 'third' })
   assert.equal(calls.sends.at(-1)?.reasoningEffort, 'low')
 
-  // A level that the provider does not run is left out, as a window's send leaves it out.
+  // A level that the model may lack is sent all the same: the runtime fits it.
   workspaces[0]!.agents[ref.agentId] = { ...agent, conversationReasoningEffort: 'max' }
   await service.send(ref, { message: 'fourth' })
-  assert.equal('reasoningEffort' in calls.sends.at(-1)!, false)
+  assert.equal(calls.sends.at(-1)?.reasoningEffort, 'max')
 
   // A chat created with no effort sends none.
   const plain = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })

@@ -82,6 +82,7 @@ function embedTransport(client: StudioClient): ConversationTransport {
     interrupt: refused,
     respond: refused,
     setPermissionPreset: refused,
+    setFastMode: refused,
     services: createStudioChatServices(source),
   }
 }

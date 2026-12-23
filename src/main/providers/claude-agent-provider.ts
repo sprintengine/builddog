@@ -360,6 +360,11 @@ type SessionState = {
   projectCommands: StagedProjectCommands | null
   mode?: 'default' | 'plan' | 'ask'
   reasoningEffort?: string
+  // Whether the live child was put on its model's faster speed, or undefined
+  // while it was told nothing. Belongs to the child, so a new one starts over.
+  fast?: boolean
+  // Why the faster speed last did not run, as the chat was told, so that it is said once.
+  fastRefusal?: string
   onBeforeTool?: (name: string) => Promise<void>
   toolHooks?: ConversationToolHooks
   providerSessionId: string | null
@@ -1098,6 +1103,52 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return applied && state.query === query
   }
 
+  // Put the live child on its model's faster speed, or back on the standard
+  // one. A model that has none (undefined) is told only to leave it. False
+  // when Claude Code did not take it (one older than `apply_flag_settings`),
+  // and the turn then runs at the speed that the child was on.
+  async function applyFastLive(state: SessionState, fast: boolean | undefined): Promise<boolean> {
+    if (state.fast === (fast ?? false) || (fast === undefined && state.fast === undefined)) return true
+    const query = state.query
+    if (!query || typeof query.applyFlagSettings !== 'function') return false
+    const applied = await answeredWithin(query.applyFlagSettings({ fastMode: fast === true }), childAnswerTimeoutMs, {
+      rejectAsUnanswered: true,
+    })
+    if (!applied || state.query !== query) return false
+    state.fast = fast === true
+    if (fast !== true) delete state.fastRefusal
+    return true
+  }
+
+  // Claude Code takes the faster speed and then runs at the standard one where
+  // the account cannot pay for it, or while it is resting after a limit. The
+  // chat says so, once for each reason, since its switch reads as on.
+  function fastRefusalEvents(
+    state: SessionState,
+    message: { type?: unknown; fast_mode_state?: unknown; fast_mode_disabled_reason?: unknown },
+  ): ConversationEvent[] {
+    if (message.type !== 'result' || !state.fast || !message.fast_mode_state) return []
+    if (message.fast_mode_state === 'on') {
+      delete state.fastRefusal
+      return []
+    }
+    const reason =
+      message.fast_mode_state === 'cooldown' ? 'cooldown' : String(message.fast_mode_disabled_reason ?? 'unknown')
+    if (state.fastRefusal === reason) return []
+    state.fastRefusal = reason
+    const words = copy.main.providers.claudeAgentProvider.fastDidNotRun
+    return [
+      eventFor(state, 'session_updated', {
+        notice:
+          reason === 'cooldown'
+            ? words.cooldown
+            : reason === 'extra_usage_disabled'
+              ? words.extraUsageOff
+              : words.unavailable,
+      }),
+    ]
+  }
+
   // A child that does not run under the session's recorded preset is replaced
   // before the next message (ensureQuery), unless background work runs in it.
   // Then it is moved over the control channel instead: to the preset's own
@@ -1161,7 +1212,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         const events = mapSdkMessage(state, message, { exchangeContinues: message.type === 'result' && !ends })
         // A step's pictures are on disk before the step says where they are.
         if (state.toolImageWrites?.length) await Promise.all(state.toolImageWrites.splice(0))
-        deliver(state, events)
+        deliver(state, [...fastRefusalEvents(state, message), ...events])
         if (message.type === 'user' && state.openToolUseIds.size === 0) state.steerWaiting = false
         moveWaitedOnCommandsToBackground(state)
         followWorkflows(state)
@@ -1676,6 +1727,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
     const q = sdkQuery({ prompt: inputQueue, options: queryOptions })
     state.query = q
+    delete state.fast
     const taskOutputRoot = (options.claudeTaskOutputRoot ?? claudeTaskOutputRoot)(env)
     state.commandOutputTails?.stopAll()
     state.commandOutputTails = taskOutputRoot
@@ -2353,6 +2405,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         await followExtensionServers(state)
         await reconcilePresetWhileBusy(state)
         await ensureQuery(state)
+        if (!(await applyFastLive(state, input.fast)) && input.fast && state.fastRefusal !== 'not-taken') {
+          state.fastRefusal = 'not-taken'
+          state.startNotes.push(copy.main.providers.claudeAgentProvider.fastDidNotRun.unavailable)
+        }
         await leaveStrayPlanMode(state)
       } catch (error) {
         yield eventFor(state, 'turn_failed', {

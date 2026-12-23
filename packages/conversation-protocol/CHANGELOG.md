@@ -12,6 +12,23 @@
 
 ### Added
 
+- **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
+  background and whose provider does not tell the chat's own agent. The desktop
+  sends the chat an `agent-notice` with the result. A reader built before it
+  ignores the member.
+- **The effort levels of a model.** A listed model carries `effortLevels`, the
+  levels that it lists, cheapest first, and a thread's
+  `capabilities.reasoningEfforts` are now the ones that its own model runs, so
+  they can hold `max`, `ultra` and `persistent`. A level that the chat's model
+  lacks runs at the nearest cheaper one that it has, and `reasoningEffort` names
+  that one. A reader built before it ignores the member.
+- **The faster speed of a model.** `conversation-fast-mode` lets a device turn it
+  on for a chat. A listed model that has one carries `fastMode`, and
+  `defaultModel` on a thread's `models` says the same of the CLI's own default. A
+  thread that runs at it carries `fast`, and `setFastMode` with `on` changes it
+  from the next turn. It can cost more, so it is off until a person turns it on.
+  A reader built before it ignores the members, and a desktop built before it
+  runs every chat at the standard speed.
 - **A chat can move to another agent.** `setModel` takes `cli`, another agent of
   the desktop's `cliRuntimes.list`, with one of that agent's models, where the
   desktop advertises `conversation-agent-switch`. The transcript stays one chat,

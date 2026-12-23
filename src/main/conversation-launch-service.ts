@@ -130,7 +130,9 @@ export type ConversationLaunchRequest = {
    * chat cuts one with Worktree on: from the worktree pool where this process
    * keeps one, on the default branch, under the project's worktree container,
    * with the new workspace marked as a worktree of the project it was cut from.
-   * Read only beside `newChat`. A project that is not a git repository refuses
+   * Read only beside `newChat`, or beside `subagentOf`: then the worktree is
+   * the sub-agent's alone, on its record with its branch, and its parent's chat
+   * stays in its own folder. A project that is not a git repository refuses
    * the launch (`worktree_unavailable`) rather than starting the chat in the
    * checkout it was asked to keep clean.
    */
@@ -166,6 +168,12 @@ export type ConversationLaunchRequest = {
    * refuses the launch (`unsupported_effort`).
    */
   reasoningEffort?: string
+  /**
+   * At its model's faster speed, which can cost more: a person's pick in New
+   * chat. The first turn on a model that has none runs at the standard speed
+   * and clears it.
+   */
+  fast?: true
   /**
    * Refuse a `reasoningEffort` that the chat would not run, instead of
    * starting the chat without it: one for a CLI that declares no levels, and
@@ -404,12 +412,11 @@ export type ConversationLaunchServiceDeps = {
    */
   reasoningLevels?: (cli: string) => readonly string[]
   /**
-   * The effort levels that a chat provider runs (its
-   * `capabilities.reasoningEfforts`). With `refuseIgnoredEffort`, a requested
+   * The effort levels that a chat runs on its model (`modelEfforts`). With `refuseIgnoredEffort`, a requested
    * effort must be one of these as well as one of the CLI's levels. Absent,
    * the CLI's levels alone are checked.
    */
-  providerEfforts?: (providerId: string) => readonly string[] | null | undefined
+  providerEfforts?: (providerId: string, modelId: string) => Promise<readonly string[] | null | undefined>
   /** The repository root a folder is in, asked of the machine's own git; null when it is not in one. */
   getRepoRoot?: (folderPath: string, hostId: ExecutionHostId | null) => Promise<string | null>
   /**
@@ -682,7 +689,9 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // A caller that refuses a dropped effort is held to the levels that the
     // chat will really run: the CLI's levels that its provider runs too.
     const providerLevels =
-      request.refuseIgnoredEffort && deps.providerEfforts ? deps.providerEfforts(providerId) : undefined
+      request.refuseIgnoredEffort && deps.providerEfforts
+        ? await deps.providerEfforts(providerId, request.cliModel?.trim() || CONVERSATION_DEFAULT_MODEL_ID)
+        : undefined
     const effortLevels =
       providerLevels === undefined
         ? declaredLevels
@@ -702,7 +711,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }
     }
     const reasoningEffort = requestedEffort && effortLevels.length > 0 ? requestedEffort : undefined
-    if (request.newWorktree === true && request.newChat !== true) {
+    if (request.newWorktree === true && request.newChat !== true && !request.subagentOf) {
       return {
         ok: false,
         code: 'invalid_arguments',
@@ -822,14 +831,18 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     if (planned) {
       const cut = await cutNewChatWorktree(planned, worktreeBranch ?? planned.branchName, worktreeBase)
       if (!cut.ok) return { ok: false, code: 'worktree_unavailable', message: cut.message }
-      chatFolder = cut.folderPath
-      chatWorktree = cut.worktree
+      if (newChat) {
+        chatFolder = cut.folderPath
+        chatWorktree = cut.worktree
+      }
       installing = cut.dependencyInstall ?? null
       launchedWorktree = { path: cut.folderPath, branch: cut.worktree.branch ?? null }
     }
     // The run worktree when there is one: the session starts there, so the
     // agent's edits, its transcript and the skills below all stay inside it.
-    const worktreePath = request.worktreePath?.trim() || undefined
+    // A sub-agent's own worktree is its alone, and the chat stays in its folder.
+    const ownWorktree = newChat ? null : launchedWorktree
+    const worktreePath = ownWorktree?.path ?? (request.worktreePath?.trim() || undefined)
     const workingRoot = worktreePath ?? chatFolder
 
     // Skills first, before anything is written: an id nothing answers to is
@@ -886,9 +899,19 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // Where a window's New chat keeps its effort pick, and where every
       // window's chat view and a paired device's send read it for each turn.
       ...(reasoningEffort ? { conversationReasoningEffort: reasoningEffort } : {}),
+      ...(request.fast ? { conversationFast: true as const } : {}),
       // Where a window's chat view finds the session: a worktree chat is keyed
       // by the worktree, not the workspace folder (`conversationWorkingRoot`).
-      ...(worktreePath ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: worktreePath } } : {}),
+      ...(worktreePath
+        ? {
+            execution: {
+              mode: 'worktree' as const,
+              worktreeId: null,
+              cwd: worktreePath,
+              ...(ownWorktree?.branch ? { branch: ownWorktree.branch } : {}),
+            },
+          }
+        : {}),
       ...(skills.length > 0 ? { conversationSkills: skills } : {}),
       ...(subagentOf ? { subagentOf } : {}),
       ...(subagentOf && request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),
@@ -1080,13 +1103,6 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             () => true,
           )
         : Promise.resolve(true)
-      // At the chat's effort only where its provider runs that level, as a
-      // window's chat view sends each turn: a level the CLI's terminal takes
-      // and its chat does not (Codex's `max`) runs at the provider's default.
-      const turnEffort =
-        reasoningEffort && started.session.capabilities?.reasoningEfforts?.includes(reasoningEffort)
-          ? reasoningEffort
-          : undefined
       // Let go of once the chat has answered it for good: taken, or refused
       // in an answer its log keeps. A refusal it did not keep (the chat busy,
       // its agent not starting, a failure on the way) leaves it kept, and the
@@ -1109,7 +1125,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             sessionId,
             commandId: firstCommandId,
             message: prompt,
-            ...(turnEffort ? { reasoningEffort: turnEffort } : {}),
+            // The runtime fits it to what the chat's model runs.
+            ...(reasoningEffort ? { reasoningEffort } : {}),
             ...(turnMode ? { mode: turnMode } : {}),
             ...(subagentOf ? { origin: SUBAGENT_TASK_ORIGIN } : {}),
             ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),

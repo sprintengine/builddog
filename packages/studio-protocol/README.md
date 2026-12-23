@@ -242,6 +242,7 @@ method `createStudioRpcClient` builds from the same table.
 | `conversation.resumeQueued`        | operate  | `key`, `commandId`                                       | `{}`                                             |
 | `conversation.stopSubagent`        | operate  | `key`, `commandId`, `toolUseId`                          | `{}`                                             |
 | `conversation.messageSubagent`     | operate  | `key`, `commandId`, `toolUseId`, `message`               | `{}`                                             | Passes the person's words to one agent, through the chat's model. |
+| `conversation.setFastMode`         | operate  | `key`, `commandId`, `on`                                 | `{ notice? }`                                    |
 | `conversation.setReasoningEffort`  | operate  | `key`, `commandId`, `effort?`                            | `{ notice? }`                                    |
 | `conversation.mcpServerAction`     | operate  | `key`, `commandId`, `serverId`, `action`, `callbackUrl?` | `{ authUrl?, takesCallbackUrl? }`                |
 | `conversation.restartSession`      | operate  | `key`, `commandId`                                       | `{ notice? }`                                    |

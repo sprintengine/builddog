@@ -71,6 +71,12 @@ The slash list offers every command that the agent reports, with none held back 
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
 `agentEffortCommand` in `composerAppCommands.ts`), and a cleared context draws a line in the chat.
+The Fast switch in the model picker shows only for a model whose CLI says that it has a faster speed
+(`src/shared/chat-model-traits.ts`). It is off until a person turns it on, since it can cost more. The chat's
+record holds it (`conversationFast`), each turn reads it (`turnSpeed` in `src/main/conversation-runtime.ts`), and
+a turn on a model without it clears it. A chat on Codex's own default model shows no switch.
+The effort levels are the picked model's own as well (`modelEfforts`, `fitEffort` in the same file, `modelReasoning` in
+`src/renderer/src/components/ui/cliRuntimeCatalog.ts`), and the phone's open chat changes them too.
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
@@ -434,7 +440,9 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. With `worktree: true` it works in a worktree of
+its own, cut by `src/main/conversation-launch-service.ts` and brought back by
+`src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
 and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in in the chat that started
@@ -460,7 +468,9 @@ Tests: `src/main/automation/cli-tool-offer.test.ts`.
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
-`src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
+`src/main/module-host/module-usage-limits.ts`. A reading older than five minutes is read again when a window's list of
+limits opens or a paired device opens a chat (`src/main/usage-limits/refresh.ts`): the CLI is asked, and no message is
+sent. A resume covers the chat, a sub-agent that the app runs, and the
 sub-agents of an agent CLI that the limit stopped, which its parent's resume names. The same ledger sends on the
 chats and sub-agents that a restart, an update or a crash cut short: written down as the server stops
 (`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after
@@ -1435,6 +1445,12 @@ opened and the readings that move in `src/server/pull-requests/pull-request-reco
 Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
 `packages/extension-sdk/test/testing.test.ts`.
+
+**A chat goes on when its own agents are done**: `src/server/core/background-agent-wakes.ts`. Claude Code does this by
+itself. For Codex, whose adapter marks the result (`agentNotTold`), the chat is sent one message with what its agents
+said, drawn as any agent notice is. It happens once for each message from a person, never after Stop, and never while
+the chat waits for the person or holds queued messages. A command that finishes wakes nobody. Tests:
+`src/server/core/background-agent-wakes.test.ts`.
 
 **Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from

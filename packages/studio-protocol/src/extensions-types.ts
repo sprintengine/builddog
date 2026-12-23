@@ -917,7 +917,14 @@ export type PluginSkillInvocation = {
   mentionPrefix?: string
 }
 
-export type PluginModelOption = { id: string; label?: string }
+export type PluginModelOption = {
+  id: string
+  label?: string
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true
+  /** The effort levels that the model lists, cheapest first. Absent, the CLI did not say. */
+  effortLevels?: string[]
+}
 export type PluginReasoningOption = { id: string; label?: string }
 
 /**

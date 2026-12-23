@@ -40,6 +40,7 @@ export type ChatAgentFields = Pick<
   | 'cliPermissionMode'
   | 'conversationMode'
   | 'conversationReasoningEffort'
+  | 'conversationFast'
   | 'conversationSkills'
   | 'chatStartupPrompt'
   | 'chatStartupImages'

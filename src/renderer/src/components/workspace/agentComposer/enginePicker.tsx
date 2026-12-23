@@ -54,6 +54,8 @@ export type EnginePickerChipProps = {
    * chip names no level, rather than offer one that would go nowhere.
    */
   effortOffered?: boolean
+  /** The model's faster speed, where this host keeps it; the picker offers it only for a model that has one. */
+  fast?: { on: boolean; onChange: (on: boolean) => void }
 }
 
 export function EnginePickerChip({
@@ -72,6 +74,7 @@ export function EnginePickerChip({
   shortcutLabel,
   warn,
   effortOffered = true,
+  fast,
 }: EnginePickerChipProps): JSX.Element {
   const names = engineNames(options, cli, model)
   const label = names.modelLabel ?? names.cliLabel
@@ -113,6 +116,7 @@ export function EnginePickerChip({
             <CliIcon cli={cli} className="icon-xs" />
             <TruncatedText as="span" text={label} className="max-w-[150px]" />
             {reasoning && effortOffered ? <span className="text-[color:var(--text-subtle)]">· {reasoning}</span> : null}
+            {fast?.on ? <span className="text-[color:var(--text-subtle)]">· {copy.ui.cliModelPicker.fast}</span> : null}
             <ChipCaretGlyph />
           </ChipButton>
         )
@@ -144,6 +148,7 @@ export function EnginePickerChip({
         onSelectModel={onSelectModel}
         permissions={permissions}
         {...(groupNote ? { groupNote } : {})}
+        {...(fast ? { fast } : {})}
       />
     </Popover>
   )

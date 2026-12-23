@@ -453,6 +453,12 @@ type StudioConversationMethodMap = {
    */
   'conversation.setReasoningEffort': Command<'setReasoningEffort'>
   /**
+   * Turns the faster speed of the chat's model on or off from its next turn
+   * (the conversation lane's `setFastMode`), kept on the chat. It can cost
+   * more. Refused for a model that has none.
+   */
+  'conversation.setFastMode': Command<'setFastMode'>
+  /**
    * Reconnects one of a live chat's MCP servers, or switches it on or off (the
    * conversation lane's `mcpServerAction`), where its listed
    * `capabilities.mcpServerActions` names the action. A `sign-in` answers the
@@ -561,6 +567,7 @@ export const STUDIO_COMMAND_METHODS = {
   'conversation.stopSubagent': 'stopSubagent',
   'conversation.messageSubagent': 'messageSubagent',
   'conversation.setReasoningEffort': 'setReasoningEffort',
+  'conversation.setFastMode': 'setFastMode',
   'conversation.mcpServerAction': 'mcpServerAction',
   'conversation.restartSession': 'restartSession',
   'conversation.scheduleSend': 'scheduleSend',
@@ -700,7 +707,9 @@ const noParams = (): StudioParsed<Record<string, never>> => studioParams({})
  * workspace, in a worktree cut for it (`worktree`, named from `worktreeName`)
  * or one the project already has (`inWorktree`, a path `workspaces.checkout`
  * lists), under no project at all (`noProject`, in place of `workspaceId`),
- * at a reasoning effort (`effort`, one of the CLI's `reasoningLevels`), and
+ * at a reasoning effort (`effort`, one of the CLI's `reasoningLevels`), at its
+ * model's faster speed (`fast`, `conversation-fast-mode`; a model that has none
+ * runs at its standard speed), and
  * in a mode (`mode`, `new-chat-mode`): every turn of it, the first included,
  * runs in `plan` or `ask`, whoever sends it, and a chat whose agent cannot run
  * that mode is refused `unsupported_mode`, never started writable.
@@ -712,6 +721,7 @@ export type StudioNewChatOptions = {
   worktreeName?: string
   inWorktree?: string
   effort?: string
+  fast?: boolean
   mode?: ConversationSendMode
   /** A fresh container of its own, made in this place, that the project is cloned into (`chat-containers`). */
   container?: { place: StudioContainerPlace }
@@ -767,6 +777,7 @@ export function parseStudioConversationCreate(
     worktreeName,
     inWorktree,
     effort,
+    fast,
     mode,
     container,
     openLayout,
@@ -785,6 +796,7 @@ export function parseStudioConversationCreate(
   for (const [name, flag] of [
     ['newChat', newChat],
     ['worktree', worktree],
+    ['fast', fast],
   ] as const)
     if (flag !== undefined && typeof flag !== 'boolean') return { ok: false, message: `"${name}" is a boolean.` }
   for (const [name, text, max] of [
@@ -833,6 +845,7 @@ export function parseStudioConversationCreate(
     ...(typeof worktreeName === 'string' ? { worktreeName: worktreeName.trim() } : {}),
     ...(typeof inWorktree === 'string' ? { inWorktree: inWorktree.trim() } : {}),
     ...(typeof effort === 'string' ? { effort: effort.trim() } : {}),
+    ...(fast === true ? { fast: true } : {}),
     // `default` is the same as naming none, and is read as none.
     ...(mode === 'plan' || mode === 'ask' ? { mode } : {}),
     ...(place ? { container: { place } } : {}),
@@ -887,6 +900,7 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
   'conversation.stopSubagent': command('conversation.stopSubagent', 'stopSubagent'),
   'conversation.messageSubagent': command('conversation.messageSubagent', 'messageSubagent'),
   'conversation.setReasoningEffort': command('conversation.setReasoningEffort', 'setReasoningEffort'),
+  'conversation.setFastMode': command('conversation.setFastMode', 'setFastMode'),
   'conversation.mcpServerAction': command('conversation.mcpServerAction', 'mcpServerAction'),
   'conversation.restartSession': command('conversation.restartSession', 'restartSession'),
   'conversation.scheduleSend': command('conversation.scheduleSend', 'scheduleSend', operateDurably),

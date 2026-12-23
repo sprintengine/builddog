@@ -613,7 +613,12 @@ gets the nearest stricter one, and the chat says so. Accept edits, for one,
 becomes Manual with an agent that has no such mode
 (`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
 an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
-has that mode. The managed policy decides which agents are offered. A chat does
+has that mode. The managed policy decides which agents are offered.
+
+An effort or the faster speed goes along only where the picked model has it, and
+is dropped otherwise. A move never turns the faster speed on by itself: taking a
+move back restores it only where that move dropped it and the person has not
+changed it since. A chat does
 not move while a turn, a question, an agent, a shell or a monitor is open in it,
 or while a sub-agent that it started has not ended, and a sub-agent's chat never
 does. The agents that it launched still report to it after the move.
@@ -803,9 +808,12 @@ this machine's own windows do; nothing in it is specific to a phone.
   `effort`, one of the CLI's `reasoningLevels`, refused as `unsupported_effort`
   otherwise. It is kept on the chat's agent record as New chat here keeps its
   effort pick, and every turn, from this machine's chat view or a paired
-  device, runs at it where the chat's provider runs that level: Claude Code's
-  chat runs all five of its levels and Codex's runs low to xhigh, so Codex's
-  `max` and `ultra` run at its default. A CLI that declares no levels (Cursor,
+  device, runs at it as the chat's model can take it (`fitEffort` in
+  `src/shared/chat-model-traits.ts`): at that level where the model lists it,
+  else at the nearest cheaper one. Codex's `max`, `ultra` and `persistent` are
+  on some models only, so a picker offers them where the model lists them, and
+  on a model that lists nothing (Codex's own default, an id typed by hand) a
+  chat runs low to xhigh. A CLI that declares no levels (Cursor,
   OpenCode, Grok, Kimi Code, Antigravity) ignores it. A desktop that advertises `cli-runtime-catalog`
   answers each CLI on `cli.runtime.list` with a `catalog`: whether it can run as
   a chat (`conversational`), its provider line (`providerLabel`, naming the CLI
@@ -1783,6 +1791,9 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   `/effort` are offered as a local chat's are, reading the level the machine
   lists the chat at; a change is written to the chat's record over there,
   which every turn after runs at, whichever device sends it.
+- **Its faster speed is set from here** (2026-12-23). Where the machine
+  advertises `conversation-fast-mode`, the model picker's Fast switch is offered
+  as a local chat's is, for a model that the machine lists as having one.
 - **Its MCP servers are reconnected and switched from here** (2026-10-25).
   Where the machine advertises `conversation-mcp-server-actions` and lists the
   chat's provider as taking the action, the "+" menu's server rows over a
@@ -1820,6 +1831,9 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   resume (the `conversation.usageLimits` topic, `conversation.usageLimitResume`). A
   pairing that may only follow sees the notice without its buttons; a machine
   without the capability draws neither, as before.
+  Opening the chat makes that machine read its limits again when its last
+  reading is older than five minutes, with no turn run. Opening the list later
+  shows what that machine said last.
 - **Its sub-agents are the other machine's** (2026-11-07). Where the machine
   advertises `conversation-subagents`, the agent's card lists a
   chat's sub-agents as that machine's own card does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).
@@ -1893,6 +1907,17 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   rewind or checkpoint revert, and its preset cannot be raised past its parent's,
   which the runtime refuses by any path (`subagentPresetCeiling`). A row reads its
   live status, so a person's follow-up does not say Done.
+- It works in its parent's folder. Started with `worktree: true`, it works in a
+  git worktree of its own, cut from the worktree pool on a new branch from the
+  default branch, and the answers of `subagent.start` and `subagent.status` name
+  the worktree's path and branch for the parent to merge. A worktree that cannot
+  be made refuses the start (`worktree_unavailable`). The path and the branch are
+  on its record (`AgentExecution.cwd` and `branch`). The pool takes the worktree
+  back only when it is clean and its commits are on a remote or on the default
+  branch, and it has sat unused for the idle period (`pool-idle.ts`). The next
+  message to the sub-agent brings it back at the same path (`chat-folder-guard.ts`).
+  Once the parent's chat is settled or deleted, the pool keeps a worktree with
+  uncommitted changes for the person, and every branch stays.
 - Its parent can give one that has ended another task (`subagent.resume`), so a
   second review round goes to the reviewer that did the first and keeps what it
   read. It is the chat's ordinary send to a resting chat, as BuildDog's message:

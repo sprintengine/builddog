@@ -111,6 +111,7 @@ import {
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
 import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
+import { discoveredModelTraits, modelEfforts } from '../../shared/chat-model-traits'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -175,6 +176,11 @@ import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog
 import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
+import { createUsageLimitsRefresher, usageLimitReads } from '../../main/usage-limits/refresh'
+import { createBackgroundAgentWakes } from './background-agent-wakes'
+import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
+import { usageLimitProviderOfConversation } from '../../shared/usage-limits'
+import { usageLimitsStore, usageRateLimit } from '../../main/usage-limits/store'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
@@ -765,6 +771,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Since when a chat has waited for the person to answer a secret its agent
   // asked for. The asks (`agentSecrets`, below) say, once they are made.
   let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
+  // What a chat's model can do, from the list that its pickers draw from.
+  const chatModelTraits = async (providerId: string, modelId: string) => {
+    const cli = cliForConversationProvider(providerId)
+    const hidden = cli ? agentLaunchSettings.get().cliRuntimes[cli]?.removedModels : undefined
+    return discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId, hidden)
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -794,6 +806,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
     },
+    fastMode: ({ workspaceId, agentId }) => ({
+      on: workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationFast === true,
+      clear: () =>
+        void workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { conversationFast: undefined }, 'system'),
+    }),
+    reasoningEffortOf: ({ workspaceId, agentId }) =>
+      workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationReasoningEffort,
+    modelTraits: (providerId, modelId) => chatModelTraits(providerId, modelId),
     releasableAskHold: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       if (!agent?.conversationModeHeld || agent.conversationMode !== 'ask' || agent.subagentReadOnly) return null
@@ -1176,8 +1196,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       listPluginRegistryEntries()
         .find((entry) => entry.id === cli)
         ?.reasoningSelection?.levels.map((level) => level.id) ?? [],
-    // The levels that a chat provider runs, which an extension's chat is held to.
-    providerEfforts: (providerId) => conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+    // The levels that a chat runs on its model, which an extension's chat is held to.
+    providerEfforts: async (providerId, modelId) =>
+      modelEfforts(
+        conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+        (await chatModelTraits(providerId, modelId))?.effortLevels,
+      ),
     // A new chat's worktree, cut by the machine the chat runs on, as a
     // scheduled run's is: from this core's worktree pool (a fresh one when the
     // pool declines), on the default branch, locked to its branch until the
@@ -1282,6 +1306,32 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       return ids
     },
   })
+
+  // A chat whose CLI does not go on by itself when the agents it left working
+  // are done is told what they did (background-agent-wakes.ts).
+  const backgroundAgentWakes = createBackgroundAgentWakes({
+    session: (sessionId) => {
+      const listed = conversations.listSessions()
+      return listed.ok ? listed.sessions.find((session) => session.sessionId === sessionId) : undefined
+    },
+    mayWake: (chat, session) => {
+      const record = workspaceRegistry.getRecord(chat.workspaceId)
+      const agent = record?.agents[chat.agentId]
+      if (!record || !agent || agent.subagentOf || isSettledWorkspace(record)) return false
+      if (session.phase === 'waiting_for_input' || secretAwaitedSince(chat) !== undefined) return false
+      const provider = usageLimitProviderOfConversation(session.providerId)
+      if (provider && usageRateLimit(provider).limited) return false
+      return !scheduledMessages
+        .state()
+        .messages.some(
+          (message) => message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
+        )
+    },
+    send: (input) => conversations.sendTurn(input),
+    log: (message) => console.warn(`[background-agents] ${message}`),
+  })
+  conversations.onEvent(backgroundAgentWakes.onConversationEvent)
+  conversationRuntime.onSessionIdle(backgroundAgentWakes.onSessionIdle)
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard
   // from a chat's create calls, from a client's forwarded terminal tool calls,
@@ -1648,6 +1698,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
+  // The usage limits, read again when somebody looks at them and the last
+  // reading is old: a window's list, or a paired device that opens a chat.
+  const refreshUsageLimits = createUsageLimitsRefresher({
+    store: usageLimitsStore(),
+    read: usageLimitReads(() => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides),
+  })
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -1724,6 +1780,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             }),
         reasoningEffortOf: (key) =>
           workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationReasoningEffort,
+        fastOf: (key) => workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationFast === true,
         // A phone's switch moves the chat's record as the chat view's own does,
         // through the same bus, so it outlives the session it was applied to.
         writeAgentChoice: (key, patch) => {
@@ -1787,7 +1844,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         // What this machine's agents reported of their plans' limits, and the
         // resume it sends a chat a limit stopped, for a paired machine's strip
         // and tray.
-        usageLimits: studioConversationUsageLimits(() => usageLimitResumes),
+        usageLimits: studioConversationUsageLimits(() => usageLimitResumes, undefined, refreshUsageLimits),
         // What moves a paired machine's panel for a chat here.
         subagentChanges: subagentChangesOf({
           onEvent: (listener) => conversations.onEvent(listener),
@@ -2596,6 +2653,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     localServers,
     processes,
     usageLimitResumes,
+    refreshUsageLimits,
     /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
     autoCompact,
     scheduledMessages,

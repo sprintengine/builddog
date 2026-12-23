@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added (the faster speed of a model)
+
+- `conversation.setFastMode` (`{ key, commandId, on }`) turns the faster speed of
+  a chat's model on or off from its next turn, and a create takes `fast`. Both go
+  with `conversation-fast-mode`. `PluginModelOption.fastMode` marks a model that
+  has one. A server built before it is not sent either.
+
+### Added (the effort levels of a model)
+
+- `PluginModelOption.effortLevels` holds the effort levels that a model lists,
+  cheapest first. Codex's `reasoningLevels` gain `persistent`. A create at a
+  level that the CLI has and the model lacks runs at the nearest cheaper one.
+
 ### Added (adding and changing an MCP server, with secret values)
 
 - `mcpServers.save` (`{ commandId, server }` → `{ ok: true, id }` or

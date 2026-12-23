@@ -83,3 +83,29 @@ test('a worktree that cannot come back refuses the turn with the reason', async 
   const failed = await thrown({ workspaceId: 'ws-1', workspaceRoot: SLOT })
   assert.match(failed.ok ? '' : failed.message, /git exploded/)
 })
+
+test("a sub-agent's own worktree is brought back on its branch when the pool or the cleanup took it", async () => {
+  const own = '/Users/dev/.builddog-worktrees/app/app-02'
+  const chat: GuardedChat = {
+    folderPath: '/Users/dev/app',
+    agents: { child: { execution: { cwd: own, branch: 'agent/fix-login' } } },
+  }
+  const run = async (awaits: boolean, there: boolean, hostId?: string) => {
+    const restored: string[] = []
+    const guard = createChatFolderGuard({
+      pool: () => ({ load: async () => {}, awaitsChat: () => awaits }),
+      chat: () => ({ ...chat, ...(hostId ? { hostId } : {}) }),
+      exists: async () => there,
+      restore: async (input) => {
+        restored.push(`${input.repoRoot} ${input.path} ${input.branchName}`)
+        return { ok: true, data: {} as never, message: null }
+      },
+    })
+    assert.deepEqual(await guard({ workspaceId: 'ws-1', workspaceRoot: own }), { ok: true })
+    return restored
+  }
+  assert.deepEqual(await run(false, true), [])
+  assert.deepEqual(await run(true, true), [`/Users/dev/app ${own} agent/fix-login`])
+  assert.deepEqual(await run(false, false), [`/Users/dev/app ${own} agent/fix-login`])
+  assert.deepEqual(await run(false, false, 'wsl:Ubuntu'), [], 'a WSL path is not looked for on this machine')
+})

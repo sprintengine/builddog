@@ -1,4 +1,5 @@
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
+import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../shared/chat-model-traits'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -761,6 +762,8 @@ export type ConversationRegistryLink = {
    * each time the person moved between the phone and the desk.
    */
   reasoningEffortOf?: (key: { workspaceId: string; agentId: string }) => string | null | undefined
+  /** Whether the chat's agent record asks for its model's faster speed, which the runtime runs every turn at. */
+  fastOf?: (key: { workspaceId: string; agentId: string }) => boolean
   /**
    * Writes a choice a paired device made for a chat to its agent record, as the
    * chat view writes the person's own: the record is what the chat starts on
@@ -982,6 +985,8 @@ export type AgentChoicePatch = {
   conversation?: { providerId: string; modelId: string }
   /** Cleared with `undefined`: the chat then runs at its provider's own default. */
   conversationReasoningEffort?: string | undefined
+  /** Cleared with `undefined`: the chat then runs at its model's standard speed. */
+  conversationFast?: true | undefined
 }
 
 /**
@@ -1606,7 +1611,13 @@ export function createConversationGatewayHost(
       return switched.code === 'ceiling_exceeded'
         ? { ok: false, code: switched.code, message: switched.message }
         : { ok: false, message: switched.message }
-    registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
+    registry.writeAgentChoice?.(key, {
+      conversation: { providerId: session.providerId, modelId },
+      ...speedForModel(
+        registry.fastOf?.(key) === true,
+        pickedModelTraits(models.options, modelId, models.defaultModel),
+      ),
+    })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
   // A switch to another of this machine's agents, which takes the chat over
@@ -1633,11 +1644,12 @@ export function createConversationGatewayHost(
     const capabilities = runtime.getProviderCapabilities(providerId)
     // An agent that names its own models takes no other: the row's are its terminal's.
     const picker = capabilities?.models ? undefined : (row.catalog?.models as Array<{ id?: unknown }> | undefined)
-    if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)) {
-      const models = await modelsFor(providerId, undefined, undefined, key.workspaceRoot)
-      if (!models?.options.some((option) => option.id === modelId))
-        return { ok: false, code: 'unsupported_model', message: words.doesNotOfferThatModel(label) }
-    }
+    const unlisted = modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)
+    // An agent that names its own models is started to be asked, so only for a model that it must name.
+    const models =
+      unlisted || !capabilities?.models ? await modelsFor(providerId, undefined, undefined, key.workspaceRoot) : null
+    if (unlisted && !models?.options.some((option) => option.id === modelId))
+      return { ok: false, code: 'unsupported_model', message: words.doesNotOfferThatModel(label) }
     const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId ?? record?.conversation?.providerId
     const sessions = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
     const running = {
@@ -1651,6 +1663,11 @@ export function createConversationGatewayHost(
       (mode) => mode.id === running.permissionMode && mode.readOnly,
     )
     const effort = registry.reasoningEffortOf?.(key) ?? undefined
+    const kept = registry.fastOf?.(key) === true
+    // On only where the chat shows it: the model that it has now may have none, or be hidden since.
+    const now = kept ? await runsOn(key) : null
+    const fast =
+      now?.providerId && now.modelId ? hasFast(await modelsFor(now.providerId, now.session), now.modelId) : false
     const decided: { move?: SwitchDecision } = {}
     const moved = await runtime.switchAgent(
       {
@@ -1666,13 +1683,15 @@ export function createConversationGatewayHost(
             preset: running.permissionPreset,
             ...(running.permissionMode ? { mode: running.permissionMode } : {}),
             ...(effort ? { effort } : {}),
+            ...(fast ? { fast } : {}),
           },
           readOnly,
           undo,
           back,
           row,
           offered: capabilities?.permissionPresets,
-          efforts: capabilities?.reasoningEfforts,
+          efforts: effortsOn(capabilities, models, modelId),
+          hasFast: hasFast(models, modelId),
           limit,
         })
         if (!move) return words.thatAgentHasNoPermissionAsStrict(label)
@@ -1681,12 +1700,13 @@ export function createConversationGatewayHost(
       },
     )
     if (!moved.ok) return moved
-    const { permission, restored, effort: nextEffort } = decided.move!
+    const { permission, restored, effort: nextEffort, fast: nextFast } = decided.move!
     registry.writeAgentChoice?.(key, {
       conversation: { providerId, modelId },
       cliPermissionPreset: permission.preset,
       cliPermissionMode: permission.mode?.id,
       ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
+      ...(nextFast !== kept ? { conversationFast: nextFast || undefined } : {}),
     })
     registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
     return restored || permission.preset === running.permissionPreset
@@ -1696,14 +1716,41 @@ export function createConversationGatewayHost(
           notice: words.thatAgentRunsAt(label, permission.mode?.label ?? words.presetNames[permission.preset]),
         }
   }
-  // The effort a chat runs at, as its record keeps it and a send applies it:
-  // only a level its provider runs, as the chat view reads it.
+  // What a chat runs on. One at rest starts on what its record names, which may
+  // be newer than what it last ran.
+  const runsOn = async (key: ConversationKey) => {
+    const session = sessionFor(key)
+    const picked = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.conversation
+    const thread = session || picked ? null : await threadFor(key)
+    return {
+      session,
+      providerId: session?.providerId ?? picked?.providerId ?? thread?.providerId,
+      modelId: session?.modelId ?? picked?.modelId ?? thread?.model,
+    }
+  }
+  const effortsOn = (
+    capabilities: ConversationSessionSummary['capabilities'] | undefined,
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): readonly string[] =>
+    modelEfforts(
+      capabilities?.reasoningEfforts,
+      pickedModelTraits(models?.options, modelId, models?.defaultModel).effortLevels,
+    )
+  // The levels a chat's own model runs, and the one it runs at: its record's,
+  // as the model can take it. The runtime fits each turn's the same way.
   const effortOf = (
     key: { workspaceId: string; agentId: string },
     capabilities: ConversationSessionSummary['capabilities'] | undefined,
-  ): Pick<ConversationThread, 'reasoningEffort'> => {
-    const effort = registry.reasoningEffortOf?.(key) ?? undefined
-    return effort && capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'reasoningEffort' | 'capabilities'> => {
+    const levels = effortsOn(capabilities, models, modelId)
+    const effort = fitEffort(registry.reasoningEffortOf?.(key), levels)
+    return {
+      ...capabilitiesOf(capabilities && { ...capabilities, reasoningEfforts: [...levels] }),
+      ...(effort ? { reasoningEffort: effort } : {}),
+    }
   }
   // The chat's effort, as its own effort control sets it: written to its
   // record, which every turn sent to it reads, whichever device sends it. A
@@ -1716,16 +1763,46 @@ export function createConversationGatewayHost(
   ): Promise<ConversationGatewayCommandResult> => {
     if (!registry.writeAgentChoice || !registry.reasoningEffortOf)
       return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoReasoning }
-    const session = sessionFor(key)
-    const providerId = session?.providerId ?? (await threadFor(key))?.providerId
-    if (!providerId) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
-    const levels = (session?.capabilities ?? runtime.getProviderCapabilities(providerId))?.reasoningEfforts ?? []
+    const { session, providerId, modelId } = await runsOn(key)
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    const levels = effortsOn(
+      session?.capabilities ?? runtime.getProviderCapabilities(providerId),
+      await modelsFor(providerId, session),
+      modelId,
+    )
     if (levels.length === 0) return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentHasNo }
     if (effort !== undefined && !levels.includes(effort))
       return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentDoesNot(effort) }
     registry.writeAgentChoice(key, { conversationReasoningEffort: effort })
     // As the chat view says it: the turn running, if any, keeps its own.
     return { ok: true, ...(session ? { notice: copy.server.core.conversationHost.reasoningEffortAppliesFromThe } : {}) }
+  }
+  // The chat's faster speed, as its Fast switch sets it. It can cost more, so it
+  // is listed and taken only where the chat's own model says that it has one.
+  const hasFast = (models: ConversationWireModels | null, modelId: string): boolean =>
+    pickedModelTraits(models?.options, modelId, models?.defaultModel).fastMode === true
+  const fastOf = (
+    key: { workspaceId: string; agentId: string },
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'fast'> =>
+    registry.fastOf?.(key) && hasFast(models, modelId) ? { fast: true as const } : {}
+  const setFastMode = async (key: ConversationKey, on: boolean): Promise<ConversationGatewayCommandResult> => {
+    if (!registry.writeAgentChoice || !registry.fastOf)
+      return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoFast }
+    const { session, providerId, modelId } = await runsOn(key)
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    if (on && !hasFast(await modelsFor(providerId, session), modelId))
+      return { ok: false, message: copy.server.core.conversationHost.thisModelHasNoFast }
+    registry.writeAgentChoice(key, { conversationFast: on ? true : undefined })
+    return {
+      ok: true,
+      ...(session?.status === 'active' || session?.status === 'awaiting_approval'
+        ? { notice: copy.server.core.conversationHost.fastAppliesFromThe(on) }
+        : {}),
+    }
   }
   // The machine once per workspace, and the pull requests in one read of the
   // record for the whole list. A failed read leaves the rows without them, as
@@ -1884,8 +1961,13 @@ export function createConversationGatewayHost(
             // first turn. A chat at rest used to be listed with none, so a
             // client read it as taking no pictures, and a screenshot dropped
             // into it went over as the path of a file on the other machine.
-            ...capabilitiesOf(summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
-            ...effortOf(key, summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
+            ...effortOf(
+              key,
+              summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId),
+              models,
+              thread.model,
+            ),
+            ...fastOf(key, models, thread.model),
             ...turnStartOf(summary),
             ...workingSinceOf(summary),
             ...backgroundWorkOf(summary),
@@ -1914,8 +1996,13 @@ export function createConversationGatewayHost(
           ...permissionFor(summary, sessions),
           ...(models ? { models } : {}),
           sessionId: summary.sessionId,
-          ...capabilitiesOf(summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
-          ...effortOf(summary, summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
+          ...effortOf(
+            summary,
+            summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId),
+            models,
+            summary.modelId,
+          ),
+          ...fastOf(summary, models, summary.modelId),
           ...turnStartOf(summary),
           ...workingSinceOf(summary),
           ...backgroundWorkOf(summary),
@@ -2271,6 +2358,7 @@ export function createConversationGatewayHost(
       }
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
+      if (command.kind === 'setFastMode') return setFastMode(key, command.on)
       if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)
       const held = registry.heldMessages
       const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
@@ -2438,10 +2526,8 @@ export function createConversationGatewayHost(
         if (!session) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
         switch (command.kind) {
           case 'send': {
-            // Only a level the chat's provider runs, as the chat view checks it.
             const effort = registry.reasoningEffortOf?.(key) ?? undefined
-            const turnEffort =
-              effort && session.capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+            const turnEffort = effort ? { reasoningEffort: effort } : {}
             const ids = command.uploadIds ?? []
             const heldCount = (carried?.images.length ?? 0) + (carried?.files.length ?? 0)
             if (ids.length + heldCount > MAX_ATTACHMENTS_PER_TURN)

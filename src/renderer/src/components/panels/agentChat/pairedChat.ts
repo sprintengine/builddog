@@ -312,6 +312,7 @@ export function createPairedChatTransport(input: {
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),
+    setFastMode: (change) => command('conversation.setFastMode', { on: change.on }),
     // A sign-in answers the page to sign in at, and is finished by the address it ended on.
     mcpServerAction: (asked) =>
       outcome(async () => {

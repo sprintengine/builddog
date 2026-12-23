@@ -111,6 +111,11 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
           }
         : null
     }
+    if (command.kind === 'setFastMode') {
+      return id(value.commandId) && typeof command.on === 'boolean'
+        ? { type: 'command', commandId: value.commandId, command: { kind: 'setFastMode', on: command.on } }
+        : null
+    }
     if (command.kind === 'mcpServerAction') {
       return id(value.commandId) &&
         id(command.serverId) &&
@@ -431,6 +436,7 @@ export function explainRejectedConversationMessage(value: unknown): Conversation
       rejection.commandKind === 'revert' ||
       rejection.commandKind === 'fork' ||
       rejection.commandKind === 'setReasoningEffort' ||
+      rejection.commandKind === 'setFastMode' ||
       rejection.commandKind === 'mcpServerAction' ||
       rejection.commandKind === 'restartSession' ||
       rejection.commandKind === 'scheduleSend' ||

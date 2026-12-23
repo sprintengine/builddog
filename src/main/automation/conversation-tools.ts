@@ -420,8 +420,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             description:
               "The reasoning effort the chat runs at: one of the CLI's `reasoningLevels` (cli.runtime.list); " +
               'another is refused with "unsupported_effort". The chat keeps it as New chat here keeps its ' +
-              "effort pick, and every turn runs at it where the CLI's chat runtime takes that level: Claude Code " +
-              "and Codex do (Codex's chat runs low to xhigh; a higher level runs at its default). A CLI that " +
+              'effort pick, and every turn runs at it. A level that the chosen model lacks runs at the nearest ' +
+              'lower one that it has. A CLI that ' +
               "declares no levels (Cursor, OpenCode, Grok) ignores it. Omitted, the CLI's own default.",
           },
           permissionPreset: {

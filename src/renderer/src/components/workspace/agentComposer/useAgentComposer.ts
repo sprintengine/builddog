@@ -1,4 +1,6 @@
 import React from 'react'
+import { pickedModelTraits } from '../../../../../shared/chat-model-traits'
+import { chatRuntimeOptions } from '../../ui/cliRuntimeCatalog'
 import type { AgentCliAvailabilityMap } from '../../../../../shared/electron-api'
 import type { ConversationSecretStatusResult } from '../../../../../shared/electron-api'
 import { windowChatServices } from '../../panels/agentChat/windowChat'
@@ -54,6 +56,9 @@ export type AgentComposerConfirm = (
   // defaults for this; the same-turn miss that dropped `--model` would drop
   // the effort flag the same way.
   reasoning?: string | null
+  // A chat's faster speed, for a model that has one. It can cost more, so it is
+  // never remembered from one New chat to the next.
+  fast?: true
   // Optional worktree (terminal agents and chats): the spawn creates a git
   // worktree off the workspace repo and the agent works in it. An empty name
   // means "make one up at spawn".
@@ -346,7 +351,10 @@ export function useAgentComposer({
   // A chat on an agent that names its own models (an ACP agent) is offered
   // those, as its picker in the chat is, never its CLI's terminal catalog.
   const agentModels = useAgentReportedModels(chatClis, selection.kind === 'conversation', modelScope)
-  const chatCliOptions = React.useMemo(() => withAgentReportedModels(chatClis, agentModels), [chatClis, agentModels])
+  const chatCliOptions = React.useMemo(
+    () => chatRuntimeOptions(withAgentReportedModels(chatClis, agentModels)),
+    [chatClis, agentModels],
+  )
   const optionsFor = React.useCallback(
     (target: AgentComposerSelection): AgentCliCatalogOption[] =>
       target.kind === 'conversation' ? chatCliOptions : agentCliOptions,
@@ -446,6 +454,19 @@ export function useAgentComposer({
   // defaults, and a write and a read in the same turn can miss, so Codex
   // launched its own default (Astra) instead of the chip the person chose.
   // `null` is the CLI's own default (no `--model` / no effort flag).
+  const [fastPicked, setFastPicked] = React.useState(false)
+  const modelHasFast = React.useCallback(
+    (cli: AgentCli, model: string | null | undefined): boolean =>
+      pickedModelTraits(chatCliOptions.find((option) => option.value === cli)?.modelSelection?.options, model)
+        .fastMode === true,
+    [chatCliOptions],
+  )
+  const fastForSelection = React.useCallback(
+    (target: AgentComposerSelection, cli: AgentCli): boolean =>
+      fastPicked && target.kind === 'conversation' && modelHasFast(cli, modelForSelection(target, cli)),
+    [fastPicked, modelHasFast, modelForSelection],
+  )
+
   const buildConfirm = React.useCallback(
     (target: AgentComposerSelection, engine?: { cli: AgentCli; model: string | null }): AgentComposerConfirm => {
       const picked = skills.length > 0 ? { skills } : {}
@@ -462,10 +483,13 @@ export function useAgentComposer({
       // A chat carries the same engine and worktree a terminal launch would,
       // and reads MCP servers from the workspace config it runs in, as the CLI
       // does.
-      if (target.kind === 'conversation') return { kind: 'conversation', cli, model, reasoning, ...picked, ...worktree }
+      if (target.kind === 'conversation') {
+        const fast = !engine && fastForSelection(target, cli) ? { fast: true as const } : {}
+        return { kind: 'conversation', cli, model, reasoning, ...fast, ...picked, ...worktree }
+      }
       return { kind: 'general', cli, model, reasoning, ...picked, ...worktree, ...servers }
     },
-    [cliForSelection, modelForSelection, reasoningForSelection, skills, worktreeName, mcpServers],
+    [cliForSelection, modelForSelection, reasoningForSelection, fastForSelection, skills, worktreeName, mcpServers],
   )
 
   // Engine persistence. `appSettings.lastSelectedCli` is what every surface
@@ -476,6 +500,7 @@ export function useAgentComposer({
     (_target: AgentComposerSelection, cli: AgentCli) => {
       setLastSelectedCli(cli)
       setOpeningEngine(null)
+      setFastPicked(false)
     },
     [setLastSelectedCli],
   )
@@ -489,8 +514,9 @@ export function useAgentComposer({
       // Picking a model picks its CLI, so it moves the app-wide default on the
       // same terms the CLI picker does.
       setLastSelectedCli(cli)
+      if (!modelHasFast(cli, model)) setFastPicked(false)
     },
-    [setLastSelectedAgentModel, setLastSelectedCli],
+    [setLastSelectedAgentModel, setLastSelectedCli, modelHasFast],
   )
   // `null` clears the level back to the CLI's own default effort. The setter
   // keeps the model already chosen for that CLI, so clearing effort never
@@ -522,6 +548,8 @@ export function useAgentComposer({
     modelForSelection,
     engineNamesFor,
     reasoningForSelection,
+    fastForSelection,
+    setFast: setFastPicked,
     buildConfirm,
     setEngineCli,
     setEngineModel,

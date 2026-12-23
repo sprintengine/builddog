@@ -38,6 +38,12 @@ export type AgentExecution = {
   mode: AgentExecutionMode
   worktreeId: string | null
   cwd: string | null
+  /**
+   * The branch of a worktree that was cut for this agent alone (a sub-agent
+   * started with `worktree`), so that it can be brought back on that branch
+   * after the worktree pool took it back.
+   */
+  branch?: string
 }
 
 // Standard workspace agents run through one of two runtimes. `terminal` is the
@@ -93,6 +99,10 @@ export type AgentState = {
   // mode applies only to the sends that read it for themselves.
   conversationModeHeld?: true
   conversationReasoningEffort?: string
+  // The chat runs at its model's faster speed, which can cost more. Absent is
+  // the standard speed. A turn on a model that has none runs at the standard
+  // speed and clears it.
+  conversationFast?: true
   /**
    * This chat is a sub-agent of another chat agent in the same workspace,
    * started for one task (subagent-tools.ts). Written once, when it is created.

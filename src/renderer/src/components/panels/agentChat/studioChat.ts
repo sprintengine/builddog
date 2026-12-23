@@ -564,6 +564,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
     Pick<
       ConversationTransport,
       | 'setModel'
+      | 'setFastMode'
       | 'switchAgent'
       | 'attachment'
       | 'rewind'
@@ -802,6 +803,10 @@ export function createStudioConversationParts(
           modelId: input.modelId,
           commandId: input.commandId ?? commandId(),
         }),
+      ),
+    setFastMode: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
       ),
     switchAgent: (input) =>
       outcome(async () => {

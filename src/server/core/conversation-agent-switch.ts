@@ -80,6 +80,8 @@ export type SwitchDecision = {
   /** The permission is the one that the chat had before the move that this one takes back. */
   restored: boolean
   effort: string | undefined
+  /** Whether the chat runs at the faster speed after the move. */
+  fast: boolean
   /** What taking this move back would put back. */
   undo: ConversationSwitchUndo
 }
@@ -90,6 +92,10 @@ export type SwitchDecision = {
  * permission and the effort that the chat had, `none` included. The permission
  * only while the person has not changed it since, the agent still offers it
  * under this machine's policy, and it is within the caller's own `limit`.
+ *
+ * The faster speed can cost more, so a move never turns it on for a person: it
+ * stays on only where the new model has one (`hasFast`), and it comes back only
+ * where a move had dropped it and the person has not changed it since.
  */
 export function decideSwitch(input: {
   now: NonNullable<ConversationSwitchUndo['had']>
@@ -98,7 +104,8 @@ export function decideSwitch(input: {
   back: boolean
   row: StudioCliRuntime
   offered: readonly CliPermissionPreset[] | undefined
-  efforts: readonly string[] | null | undefined
+  efforts: readonly string[]
+  hasFast: boolean
   limit: CliPermissionPreset | undefined
 }): SwitchDecision | null {
   const { now, undo, back, row, offered, efforts, limit } = input
@@ -115,11 +122,26 @@ export function decideSwitch(input: {
     ? { preset: before.preset, ...(mode ? { mode: { id: mode.id, label: mode.label } } : {}) }
     : switchPermission({ ...now, readOnly: input.readOnly }, row, offered)
   if (!permission) return null
-  const had = { ...(before ?? now), effort: undo?.had ? undo.had.effort : now.effort }
+  const { fast: _fast, ...ran } = before ?? now
+  const hadFast = undo?.had && gave?.fast === now.fast ? undo.had.fast : now.fast
+  const had = {
+    ...ran,
+    effort: undo?.had ? undo.had.effort : now.effort,
+    ...(hadFast ? { fast: hadFast } : {}),
+  }
+  const fast = input.hasFast && (back ? hadFast : now.fast) === true
   return {
     permission,
     restored,
-    effort: back ? had.effort : now.effort && efforts?.includes(now.effort) ? now.effort : undefined,
-    undo: { had, gave: { preset: permission.preset, ...(permission.mode ? { mode: permission.mode.id } : {}) } },
+    effort: back ? had.effort : now.effort && efforts.includes(now.effort) ? now.effort : undefined,
+    fast,
+    undo: {
+      had,
+      gave: {
+        preset: permission.preset,
+        ...(permission.mode ? { mode: permission.mode.id } : {}),
+        ...(fast ? { fast } : {}),
+      },
+    },
   }
 }

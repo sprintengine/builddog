@@ -198,6 +198,7 @@ import { EXTENSION_HOOK_TOOL_BUDGET_MS } from '../../packages/extension-sdk/src/
 import type { AgentStarter } from '../shared/agent-state'
 import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
+import { fitEffort, modelEfforts, type ChatModelTraits } from '../shared/chat-model-traits'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
 import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
@@ -428,6 +429,19 @@ export type ConversationRuntimeOptions = {
    * record, so that later turns run in the mode that their sender names.
    */
   releasableAskHold?: (chat: { workspaceId: string; agentId: string }) => { release: () => void } | null
+  /**
+   * Whether a chat's record asks for its model's faster speed
+   * (`AgentState.conversationFast`), and how to clear that. Read at each send,
+   * so that every sender's turn runs at the speed that the chat shows.
+   */
+  fastMode?: (chat: { workspaceId: string; agentId: string }) => { on: boolean; clear: () => void }
+  /**
+   * The effort that a chat's record keeps, for a turn that BuildDog starts itself
+   * (a launched agent's notice, a resume), whose sender has none to name.
+   */
+  reasoningEffortOf?: (chat: { workspaceId: string; agentId: string }) => string | undefined
+  /** What a provider's model can do, as its CLI last said; null when it has not said. */
+  modelTraits?: (providerId: string, modelId: string) => Promise<ChatModelTraits | null>
   /**
    * The loosest preset a chat may be switched to, for a sub-agent: its parent's,
    * or for a read-only one the preset it was started on. The cap otherwise
@@ -731,6 +745,9 @@ export class ConversationRuntime {
   private readonly hasOpenSubagents: ConversationRuntimeOptions['hasOpenSubagents']
   private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
+  private readonly fastMode: ConversationRuntimeOptions['fastMode']
+  private readonly reasoningEffortOf: ConversationRuntimeOptions['reasoningEffortOf']
+  private readonly modelTraits: ConversationRuntimeOptions['modelTraits']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
   private readonly chatInvoker: ConversationRuntimeOptions['chatInvoker']
@@ -882,6 +899,9 @@ export class ConversationRuntime {
     this.hasOpenSubagents = options.hasOpenSubagents
     this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
+    this.fastMode = options.fastMode
+    this.reasoningEffortOf = options.reasoningEffortOf
+    this.modelTraits = options.modelTraits
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
     this.chatInvoker = options.chatInvoker
@@ -1973,6 +1993,13 @@ export class ConversationRuntime {
                 content: [agentMessage, mentions.context, filesContext, imagesContext].filter(Boolean).join('\n\n'),
               },
             ]
+        const traits = await this.modelTraits?.(session.providerId, session.modelId).catch(() => null)
+        const fast = this.turnSpeed(session, traits)
+        // The chat's effort, as the model that this turn runs on can take it.
+        const reasoningEffort = fitEffort(
+          input.reasoningEffort ?? (input.origin ? this.reasoningEffortOf?.(session) : undefined),
+          modelEfforts(session.capabilities?.reasoningEfforts, traits?.effortLevels),
+        )
         // Held to the caller's limit where the turn is handed to the agent
         // (`turnWithoutFlagOnFailure`), which says here what it refused it with.
         const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
@@ -1980,7 +2007,7 @@ export class ConversationRuntime {
         if (session.activeTurnId === turnId) session.providerTurn = providerTurn
         session.lastTurnRan = {
           ...(mode ? { mode } : {}),
-          ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
+          ...(reasoningEffort ? { reasoningEffort } : {}),
         }
         // Attachments are carried live into the turn call; only vision-capable
         // adapters read them. The model's history stays text-only: a later turn
@@ -1997,7 +2024,8 @@ export class ConversationRuntime {
               requestId,
               message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
               skills: skills.ids,
-              reasoningEffort: input.reasoningEffort,
+              reasoningEffort,
+              ...(fast === undefined ? {} : { fast }),
               mode,
               ...(attachments.length > 0 ? { attachments } : {}),
               messages,
@@ -2861,6 +2889,20 @@ export class ConversationRuntime {
     } catch {
       // The agent changed its model either way; only the record is behind.
     }
+  }
+
+  /**
+   * The speed a turn runs at: true for the model's faster one, false for its
+   * standard one, and undefined for a model that has no faster one. The chat's
+   * pick is cleared there, so that it is not on again, and costing more, when
+   * the chat comes back to a model that has one.
+   */
+  private turnSpeed(session: RuntimeSession, traits: ChatModelTraits | null | undefined): boolean | undefined {
+    const picked = this.fastMode?.({ workspaceId: session.workspaceId, agentId: session.agentId })
+    if (!picked) return undefined
+    if (traits?.fastMode) return picked.on
+    if (picked.on) picked.clear()
+    return undefined
   }
 
   private async applyModel(

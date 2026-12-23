@@ -318,6 +318,16 @@ type Session = {
   // The person's own config says how Codex summarises its thinking, so no
   // turn asks for anything else.
   ownReasoningSummary?: boolean
+  // The person's own config names a speed, which only the chat's switch overrides.
+  ownServiceTier?: boolean
+  // The thread is on its model's faster speed. Codex keeps a turn's speed on
+  // the thread, a resumed one included, so leaving it has to be said.
+  threadFast?: boolean
+  // The effort that Codex's own config or the model gives a thread, and the
+  // one that it is on. A turn's effort stays with the thread too, so going back
+  // to its own has to be said. A resumed thread's own is known from the config.
+  ownEffort?: string
+  threadEffort?: string
   // The thread runs under the bypass policy, which leaves Codex asking about
   // the few commands that its own rules hold back (CODEX_NEVER_ASK).
   neverAsks: boolean
@@ -1651,7 +1661,8 @@ export function createCodexConversationProvider(
     }
     if (state.turn && !state.turn.cancelled) emit(state, 'tool_output', result)
     // The turn that spawned it is over: the result closes the lane on its own.
-    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true })
+    // Codex tells its parent nothing, now or at the next turn, so BuildDog does.
+    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true, agentNotTold: child.description })
   }
   // The app-server ends, and with it everything that ran in it. The steps of a
   // turn still open are closed by that turn's own end.
@@ -1951,6 +1962,7 @@ export function createCodexConversationProvider(
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
         const config = await codexConfig(transport, state.input.workspaceRoot)
         state.ownReasoningSummary = Boolean(config?.model_reasoning_summary)
+        state.ownServiceTier = Boolean(config?.service_tier)
         const threadParams = {
           cwd: state.input.workspaceRoot,
           ...(Object.keys(mcp.config).length > 0 ? { config: mcp.config } : {}),
@@ -2028,9 +2040,13 @@ export function createCodexConversationProvider(
             resumeLost = true
           }
         } else result = await requestWithPolicy(state, 'thread/start', threadParams)
+        const carried = Boolean(state.forkFrom || state.threadId) && !resumeLost && !forkLost
+        state.threadEffort = text(result.reasoningEffort) || undefined
+        state.ownEffort = text(config?.model_reasoning_effort) || (carried ? undefined : state.threadEffort)
         const id = text(record(result.thread).id)
         if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
+        state.threadFast = result.serviceTier === 'priority' || result.serviceTier === CODEX_FAST_TIER
         state.forkFrom = null
         void publishSkills(state)
         void refreshMcpServers(state)
@@ -2265,10 +2281,12 @@ export function createCodexConversationProvider(
             state.resetPolicy = true
           const seeding = state.replayHistory
           const skills = await mentionedSkills(state, input.message)
+          const effort = input.reasoningEffort || (state.threadEffort !== state.ownEffort ? state.ownEffort : undefined)
           const result = await requestWithPolicy(state, 'turn/start', {
             threadId: state.threadId,
             ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
-            ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
+            ...(effort ? { effort } : {}),
+            ...codexTurnTier(state, input.fast),
             // Codex sends its thinking only when it is asked to summarise it,
             // and its own default is not to. A turn's choice stays with the
             // thread, and `auto` is what its terminal shows.
@@ -2283,6 +2301,8 @@ export function createCodexConversationProvider(
               : {}),
           })
           if (state.turn) state.turn.nativeId = text(record(result.turn).id) || state.turn.nativeId
+          if (effort) state.threadEffort = effort
+          if (input.fast !== undefined || !state.ownServiceTier) state.threadFast = input.fast === true
           // Codex has the conversation now; until here a failed start owes it
           // to the next message, after a restart too (`historySeeded`).
           if (seeding) {
@@ -2636,13 +2656,29 @@ export function codexChildEnv(env: NodeJS.ProcessEnv, input: Pick<MockAdapterSes
  * and costs no model call.
  */
 export async function probeCodexConversationCommands(
-  input: { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides },
-  options: {
-    resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
-    buildEnv?: () => Promise<NodeJS.ProcessEnv>
-    createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
-  } = {},
+  input: CodexQuestion,
+  options: CodexQuestionOptions = {},
 ): Promise<ConversationCommand[]> {
+  return askCodex(input, options, async (transport) => {
+    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
+    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
+    return commands
+  })
+}
+
+type CodexQuestion = { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides }
+type CodexQuestionOptions = {
+  resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
+  buildEnv?: () => Promise<NodeJS.ProcessEnv>
+  createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
+}
+
+/** One question to an app-server started for it and then closed. It opens no thread, so no turn can run. */
+export async function askCodex<T>(
+  input: CodexQuestion,
+  options: CodexQuestionOptions,
+  ask: (transport: CodexRpcTransport) => Promise<T>,
+): Promise<T> {
   const command = await (options.resolveExecutable ?? resolveExecutable)(input)
   const env =
     (await options.buildEnv?.()) ??
@@ -2664,9 +2700,7 @@ export async function probeCodexConversationCommands(
   try {
     await transport.request('initialize', CODEX_INITIALIZE)
     transport.notify('initialized', {})
-    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
-    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
-    return commands
+    return await ask(transport)
   } finally {
     transport.close()
   }
@@ -2682,6 +2716,24 @@ async function codexConfig(
   } catch {
     return null
   }
+}
+
+/** Codex's name for its faster speed. A newer one answers it as `priority`, and takes both. */
+const CODEX_FAST_TIER = 'fast'
+
+/**
+ * The speed a turn asks for. The standard one is named (`null`) wherever the
+ * chat's model has a faster one, so that the chat runs at what its switch
+ * shows. A model that has none is asked for nothing, unless the thread is still
+ * on the faster speed that an earlier model had.
+ */
+export function codexTurnTier(
+  state: { threadFast?: boolean; ownServiceTier?: boolean },
+  fast: boolean | undefined,
+): { serviceTier?: string | null } {
+  if (fast === true) return { serviceTier: CODEX_FAST_TIER }
+  if (fast === false || (state.threadFast && !state.ownServiceTier)) return { serviceTier: null }
+  return {}
 }
 
 /**

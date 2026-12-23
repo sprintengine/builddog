@@ -42,6 +42,8 @@ async function fixture(
     /** The models that Codex names for its chats, where it names its own. */
     named?: string[]
     agent?: Record<string, unknown>
+    /** The models with a faster speed, for a chat that runs at it. */
+    fast?: string[]
   } = {},
 ) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-agent-switch-'))
@@ -56,6 +58,7 @@ async function fixture(
     id,
     sessions: 'stateful',
     listModels: () => [model],
+    setModel: async () => ({ ok: true }),
     sendTurn: (input) => [
       { ...input, id: '', createdAt: 0, type: 'turn_started', payload: { turnId: input.turnId } },
       { ...input, id: '', createdAt: 0, type: 'session_updated', payload: { providerSessionId: `${id}-session` } },
@@ -90,7 +93,14 @@ async function fixture(
     // As the chat's record holds it.
     () => choices.at(-1)?.cliPermissionPreset ?? options.preset ?? 'bypass',
     () => null,
-    async () => null,
+    async (providerId) => {
+      const cli = providerId === 'codex-agent' ? 'codex' : 'claude-code'
+      const id = `${cli}-model`
+      const traits = options.fast?.includes(id) ? { fastMode: true as const } : {}
+      return options.fast
+        ? { cli, cliLabel: cli, options: [{ id, effortLevels: ['low', 'high'], ...traits }, { id: 'plain' }] }
+        : null
+    },
     {},
     {
       workspaceOf: () =>
@@ -107,6 +117,9 @@ async function fixture(
       },
       writeAgentChoice: (_key, patch) => choices.push(patch),
       reasoningEffortOf: () => 'max',
+      fastOf: () =>
+        choices.findLast((choice) => 'conversationFast' in choice)?.conversationFast ??
+        (options.fast !== undefined && !choices.some((choice) => 'conversationFast' in choice)),
       usageLimits: { list: () => ({}) as never, onChanged: () => () => undefined, update: resumes },
     },
   )
@@ -306,4 +319,51 @@ test('a mode of the chat’s own goes along where the new agent has it, and is e
   expect(pick('grok', 'manual', 'dontAsk')).toEqual({ preset: 'manual', mode: { id: 'dontAsk', label: 'Don’t ask' } })
   expect(pick('codex', 'manual', 'dontAsk')).toEqual({ preset: 'manual' })
   expect(pick('codex', 'auto', 'acceptEdits')).toEqual({ preset: 'manual' })
+})
+
+const fastAfter = (f: Awaited<ReturnType<typeof fixture>>) => f.choices.map((choice) => choice.conversationFast)
+
+test('a move drops the faster speed where the new model has none, and taking it back puts it back', async () => {
+  const f = await fixture({ fast: ['claude-code-model'], codexCan: { reasoningEfforts: ['low', 'high', 'max'] } })
+  await f.move()
+  expect(f.choices.at(-1)).toMatchObject({ conversationFast: undefined })
+  expect('conversationFast' in f.choices.at(-1)!).toBe(true)
+  // The agent runs Max, and the model that was picked does not.
+  expect(f.choices.at(-1)).toMatchObject({ conversationReasoningEffort: undefined })
+  await f.move('claude-code-model', 'claude-code')
+  expect(f.choices.at(-1)).toMatchObject({ conversationFast: true })
+})
+
+test('a move keeps the faster speed on a model that has one, and never turns on what the person turned off', async () => {
+  const f = await fixture({ fast: ['claude-code-model', 'codex-model'] })
+  await f.move()
+  expect(fastAfter(f)).toEqual([undefined])
+  expect('conversationFast' in f.choices[0]!).toBe(false)
+  f.choices.push({ ...f.choices.at(-1), conversationFast: undefined })
+  await f.move('claude-code-model', 'claude-code')
+  expect(fastAfter(f)).not.toContain(true)
+})
+
+test('a chat at the standard speed stays at it when it moves there and back', async () => {
+  const f = await fixture({ fast: ['claude-code-model', 'codex-model'] })
+  f.choices.push({ cliPermissionPreset: 'auto', conversationFast: undefined })
+  await f.move()
+  await f.move('claude-code-model', 'claude-code')
+  expect(fastAfter(f)).not.toContain(true)
+})
+
+test('a change to a model with no faster speed turns it off for good, so no later move or model brings it back', async () => {
+  const f = await fixture({ fast: ['claude-code-model', 'codex-model'], claudeCan: { liveModelSwitch: true } })
+  expect(await f.host.command(f.key, 'phone', 'plain', { kind: 'setModel', modelId: 'plain' })).toEqual({ ok: true })
+  expect('conversationFast' in f.choices[0]!).toBe(true)
+  await f.host.command(f.key, 'phone', 'first', { kind: 'setModel', modelId: 'claude-code-model' })
+  await f.move()
+  expect(f.choices).toHaveLength(3)
+  expect(fastAfter(f)).not.toContain(true)
+
+  // The record says on, and the model that the chat has shows no switch: hidden in Settings since.
+  const hidden = await fixture({ fast: ['codex-model'] })
+  await hidden.move()
+  expect('conversationFast' in hidden.choices[0]!).toBe(true)
+  expect(fastAfter(hidden)).toEqual([undefined])
 })

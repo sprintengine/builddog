@@ -9,7 +9,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, raisedControl, space, touchSlop, typography } from "../../../theme/tokens";
 import { ModelPickerSheet } from "../../conversations/ModelPickerSheet";
 import type { CliRuntime } from "../../conversations/launchLogic";
-import { newChatProviders } from "../../conversations/modelPickerLogic";
+import { keptEffort, modelLevels, newChatProviders } from "../../conversations/modelPickerLogic";
 import { formatScheduleTime, parseScheduleTime } from "../../scheduled/scheduleEditor";
 import { minutesOfDay, withMinutesOfDay } from "../../scheduled/sendTime";
 import {
@@ -32,18 +32,11 @@ type Props = { node: ComponentNode; path: string };
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
 
-/**
- * The runtimes as a chat runs them: each one's effort levels narrowed to the
- * ones that its chat runs, so a choice that the panel hands to `create` is
- * never refused for its effort.
- */
+/** The runtimes as a chat runs them: one whose chat takes no effort offers none. */
 function chatRuntimes(runtimes: readonly CliRuntime[]): CliRuntime[] {
-  return runtimes.map(({ reasoningLevels, defaultReasoningLevel, ...runtime }) => {
-    const runs = chatReasoningEfforts(runtime.id);
-    const levels = (reasoningLevels ?? []).filter((level) => runs.includes(level.id));
-    const keepsDefault = defaultReasoningLevel !== undefined && runs.includes(defaultReasoningLevel);
-    return { ...runtime, reasoningLevels: levels, ...(keepsDefault ? { defaultReasoningLevel } : {}) };
-  });
+  return runtimes.map(({ reasoningLevels, ...runtime }) =>
+    reasoningLevels && chatReasoningEfforts(runtime.id).length ? { ...runtime, reasoningLevels } : runtime,
+  );
 }
 
 /**
@@ -87,6 +80,7 @@ export function AgentPickerView({ node }: Props) {
     );
   }
   const provider = choice ? (providers.find((entry) => entry.cli === choice.cli) ?? null) : null;
+  const levels = modelLevels(provider, choice?.model ?? null);
   const row = choice ? (provider?.rows.find((entry) => entry.model === (choice.model ?? null)) ?? null) : null;
   const words = choice ? (row?.name ?? provider?.label ?? choice.cli) : copy.extensions.components.componentsAgentPicker.choose;
   const change = (next: AgentChoice) => {
@@ -121,13 +115,16 @@ export function AgentPickerView({ node }: Props) {
         selection={{ cli: choice?.cli ?? null, model: choice?.model ?? null }}
         onSelect={(next) => {
           if (next.cli === null) return;
-          change(pickedAgentChoice(choice, next.cli, next.model));
+          // The effort goes with the choice as the new model can run it, or `create` would refuse it.
+          const { effort, ...picked } = pickedAgentChoice(choice, next.cli, next.model);
+          const kept = keptEffort(modelLevels(providers.find((entry) => entry.cli === next.cli) ?? null, next.model), effort ?? null);
+          change({ ...picked, ...(kept ? { effort: kept } : {}) });
         }}
         effort={
-          choice && provider?.levels.length
+          choice && provider && levels.length
             ? {
-                levels: provider.levels,
-                value: choice.effort ?? null,
+                levels,
+                value: keptEffort(levels, choice.effort ?? null),
                 defaultLevel: provider.defaultLevel,
                 onChange: (effort) =>
                   change({ cli: choice.cli, ...(choice.model ? { model: choice.model } : {}), ...(effort ? { effort } : {}) }),

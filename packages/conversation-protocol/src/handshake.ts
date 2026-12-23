@@ -149,6 +149,15 @@ export const CONVERSATION_SEND_MODE_CAPABILITY = 'conversation-send-mode' as con
  */
 export const CONVERSATION_REASONING_EFFORT_CAPABILITY = 'conversation-reasoning-effort' as const
 /**
+ * A chat may be switched to its model's faster speed, which can cost more: a
+ * listed chat's models say which of them has one (`fastMode` on
+ * `ConversationWireModelOption`), the chat says whether it is on (`fast`), and
+ * `setFastMode` changes it from the next turn. A new chat may start with it on
+ * (`fast` on a create). A desktop without it runs every chat at the standard
+ * speed.
+ */
+export const CONVERSATION_FAST_MODE_CAPABILITY = 'conversation-fast-mode' as const
+/**
  * A live chat's MCP servers may be reconnected and switched on or off, as its
  * composer's server rows do on the desktop: `mcpServerAction`, where a listed
  * chat names the actions its provider takes (`capabilities.mcpServerActions`).
@@ -329,6 +338,7 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_COMMANDS_CAPABILITY,
   CONVERSATION_SEND_MODE_CAPABILITY,
   CONVERSATION_REASONING_EFFORT_CAPABILITY,
+  CONVERSATION_FAST_MODE_CAPABILITY,
   CONVERSATION_MCP_SERVER_ACTIONS_CAPABILITY,
   CONVERSATION_RESTART_SESSION_CAPABILITY,
   CONVERSATION_SCHEDULED_SENDS_CAPABILITY,

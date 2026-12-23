@@ -8,6 +8,7 @@ import {
   codexMcpTools,
   CODEX_GOAL_TURN_WAIT_MS,
   CODEX_INTERRUPT_GRACE_MS,
+  codexTurnTier,
   createCodexConversationProvider,
   codexPermissionPolicy,
   isManagedPermissionRefusal,
@@ -3210,4 +3211,43 @@ test('Codex does not go back while a turn runs, or to a turn whose end it did no
   expect(f.transports.closed).toBe(0)
   await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
   await done
+})
+
+test('the faster speed is asked for, and leaving it is said, since Codex keeps a speed on the thread', () => {
+  expect(codexTurnTier({}, true)).toEqual({ serviceTier: 'fast' })
+  expect(codexTurnTier({}, false)).toEqual({ serviceTier: null })
+  // A model that has none: nothing is asked, unless an earlier model left the thread on it.
+  expect(codexTurnTier({}, undefined)).toEqual({})
+  expect(codexTurnTier({ threadFast: true }, undefined)).toEqual({ serviceTier: null })
+  // The person's own config keeps its speed where the chat has no switch to show.
+  expect(codexTurnTier({ threadFast: true, ownServiceTier: true }, undefined)).toEqual({})
+})
+
+test('a resumed thread that is still on the faster speed is taken off it by a turn that has none', async () => {
+  const f = fixture({ resume: () => ({ thread: { id: 'native-thread' }, serviceTier: 'priority' }) })
+  await f.adapter.startSession({ ...f.input, resumeSessionId: 'native-thread' })
+  const done = f.send()
+  await f.started
+  expect(f.calls.find((call) => call.method === 'turn/start')?.params).toMatchObject({ serviceTier: null })
+  await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
+  await done
+})
+
+test('a turn at no picked effort puts the thread back on its own, since Codex keeps the last one', async () => {
+  // Resumed on the effort that its last turn left it at, under a config that names another.
+  const f = fixture({
+    configRead: () => ({ config: { model_reasoning_effort: 'low' } }),
+    resume: () => ({ thread: { id: 'native-thread' }, reasoningEffort: 'ultra' }),
+  })
+  await f.adapter.startSession({ ...f.input, resumeSessionId: 'native-thread' })
+  const turns = () => f.calls.filter((call) => call.method === 'turn/start')
+  const run = async (effort?: string) => {
+    const before = turns().length
+    const done = f.send(effort)
+    await vi.waitFor(() => expect(turns().length).toBeGreaterThan(before))
+    await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
+    await done
+    return (turns().at(-1)?.params as { effort?: string }).effort
+  }
+  expect([await run(), await run(), await run('ultra'), await run()]).toEqual(['low', undefined, 'ultra', 'low'])
 })

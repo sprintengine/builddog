@@ -463,8 +463,8 @@ export type ConversationSwitchAgentInput = {
 }
 /** How a chat ran before a move, which picking the old agent again puts back, and what the move `gave` it. */
 export type ConversationSwitchUndo = {
-  had?: { preset: ConversationPermissionPreset; mode?: string; effort?: string }
-  gave?: { preset: ConversationPermissionPreset; mode?: string }
+  had?: { preset: ConversationPermissionPreset; mode?: string; effort?: string; fast?: true }
+  gave?: { preset: ConversationPermissionPreset; mode?: string; fast?: true }
 }
 export type ConversationSwitchAgentResult = { ok: true } | { ok: false; message: string }
 /**

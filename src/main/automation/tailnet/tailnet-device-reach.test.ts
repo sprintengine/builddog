@@ -108,6 +108,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.stopSubagent': CHAT_OPERATE,
   'conversation.messageSubagent': CHAT_OPERATE,
   'conversation.setReasoningEffort': CHAT_OPERATE,
+  'conversation.setFastMode': CHAT_OPERATE,
   'conversation.mcpServerAction': CHAT_OPERATE,
   'conversation.restartSession': CHAT_OPERATE,
   'conversation.scheduleSend': CHAT_OPERATE,

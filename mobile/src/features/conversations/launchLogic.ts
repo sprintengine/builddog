@@ -3,6 +3,7 @@
 // `node --test` can pin every rule here.
 
 import {
+  parseConversationWireModelTraits,
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
 } from "../../../../packages/conversation-protocol/src/public";
 import { isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
@@ -69,6 +70,10 @@ export interface CliCatalogModel {
   contextLabel: string;
   /** The picker marks the row New: one of its ids was first listed recently. */
   isNew?: boolean;
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true;
+  /** The effort levels that the model lists, cheapest first. */
+  effortLevels?: string[];
 }
 
 /**
@@ -161,6 +166,7 @@ export function readCliRuntimeCatalog(value: unknown): CliRuntimeCatalog | null 
       familyDefault: model.familyDefault === true,
       contextLabel: contextLabel || copy.phone.conversations.launchLogic.standard,
       ...(model.isNew === true ? { isNew: true } : {}),
+      ...parseConversationWireModelTraits(model),
     });
   }
   return {

@@ -1213,7 +1213,7 @@ function cleanLine(text: string, max: number): string {
  * key goes, and so do the quote's own marks. Cut from the start, as the end
  * holds its verdict.
  */
-function cleanResult(text: string, max: number): string {
+export function cleanResult(text: string, max: number): string {
   const kept = text
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/gu, ' ')
     .replace(/<<|>>/gu, ' ')
