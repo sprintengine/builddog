@@ -129,6 +129,33 @@ test('a layout, a name and a preference that a sync deletes are kept on the desk
   assert.deepEqual(b.backups(), {})
 })
 
+test('everyday deletes push out only older deletes, and never the backup of an edit that was replaced', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  a.write('claude/commands/gone.md', 'gone\n')
+  await makeHome(a, b)
+  // One sync that both replaces and deletes counts as a replacement.
+  a.write(CLAUDE, 'from home\n')
+  a.remove('claude/commands/gone.md')
+  b.write(CLAUDE, 'precious\n')
+  await synced(b)
+  for (let i = 0; i < 12; i += 1) {
+    a.write(`claude/commands/${i}.md`, 'c\n')
+    await synced(b)
+    a.remove(`claude/commands/${i}.md`)
+    await synced(b)
+  }
+  const kept = b.backups()
+  assert.equal(kept[CLAUDE], 'precious\n')
+  assert.equal(kept['claude/commands/gone.md'], 'gone\n')
+  assert.equal(readFileSync(join(b.replaced[0]!.backupFolder, CLAUDE), 'utf8'), 'precious\n')
+  assert.equal(kept['claude/commands/1.md'], undefined)
+  assert.equal(kept['claude/commands/2.md'], 'c\n')
+  const folders = readdirSync(join(b.dataDir, HOME_MACHINE_REPLACED_FOLDER))
+  assert.equal(folders.filter((name) => name.endsWith('-deleted')).length, 10)
+  assert.equal(folders.length, 11)
+})
+
 test('a delete that cannot be kept first is not made', async () => {
   const { a, b } = desktops('a', 'b')
   a.write(CLAUDE, 'start\n')

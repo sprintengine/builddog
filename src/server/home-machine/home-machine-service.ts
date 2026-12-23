@@ -417,7 +417,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     if (taken.size === 0) return answers
     const failed = await items.apply(taken, sent.home, before)
     await backup
-      ?.finish([...losing.keys()].some((id) => !failed.has(id)))
+      ?.finish([...losing.keys()].some((id) => !failed.has(id)) ? 'deleted' : 'nothing')
       .catch((error: unknown) => options.log?.(messageOf(error)))
     const after = await items.snapshot()
     for (const id of taken.keys()) {
@@ -590,7 +590,8 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
         await save()
       }
     } finally {
-      await backup?.finish(backedUp).catch((error: unknown) => options.log?.(messageOf(error)))
+      const lost = wroteOver.length > 0 ? 'replaced' : backedUp ? 'deleted' : 'nothing'
+      await backup?.finish(lost).catch((error: unknown) => options.log?.(messageOf(error)))
       if (backup && wroteOver.length > 0) tellReplaced(choice.name, wroteOver, backup.folder)
     }
 

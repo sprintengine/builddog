@@ -115,11 +115,12 @@ emptied and not deleted file by file. A new install does that, and so does
 removing the unused folder while the agents use the global setup. The bases of
 that setup are dropped, so the empty side joins again and gets its files back
 from the other one, whichever of the two is the home machine. The cost is that
-deleting the last file of a setup does not travel: the file comes back.
+deleting all of a setup's files at once does not travel: all of them come back.
 
 The backup folder is `home-machine-replaced` in the data folder. It holds a
-folder for each sync that wrote over or deleted something, and the last ten are
-kept.
+folder for each sync that wrote over or deleted something. One that holds only
+deletes has a name that ends in `-deleted`. The last ten of each kind are kept, so
+everyday deletes never push out the backup of an edit that was replaced.
 
 ## Names that differ only in case
 
@@ -129,6 +130,8 @@ setup file while it lists another one whose name differs only in case. The item
 waits as `cannot_write`, on the side that could not write it, with a message
 that names both files, so that the person can rename one. A file that is only
 renamed in case still travels, because its old name is deleted by the same sync.
+A skill folder that is renamed only in case can wait on a Mac where the old
+folder can't be removed, and the message says what to do.
 
 ## When it runs
 
