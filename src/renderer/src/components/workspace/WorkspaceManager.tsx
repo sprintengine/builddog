@@ -370,6 +370,7 @@ import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette
 import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { cycleFocusedControlTabScope } from '../../utils/controlTab'
+import { useHomeMachineToasts } from './useHomeMachineToasts'
 import { useModuleNotificationIngest } from './useModuleNotificationIngest'
 import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager/appUpdateToast'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
@@ -839,6 +840,8 @@ export default function WorkspaceManager() {
         currentWindowActiveWorkspaceId
       : (railWorkspaces[0]?.id ?? viewOnlyLayerIds[0] ?? null)
   const activeWorkspace = visibleWorkspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null
+  // What the home machine's copy replaced, and the one suggestion to choose a home machine: the primary window alone.
+  useHomeMachineToasts(isPrimaryWorkspaceWindow)
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
