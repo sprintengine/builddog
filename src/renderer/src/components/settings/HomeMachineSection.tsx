@@ -123,15 +123,13 @@ export function HomeMachineCard({
   const choose = async (environmentId: EnvironmentId): Promise<void> => {
     if (environmentId === home?.environmentId) return
     const name = nameOf(environmentId, '')
-    if (
-      home &&
-      !(await askFirst({
-        title: words.makeHome(name),
-        body: words.makeHomeWhat(name),
-        confirmLabel: words.makeHomeYes,
-      }))
-    )
-      return
+    // The first choice asks too: that is when the most settings on the other desktops are replaced.
+    const sure = await askFirst({
+      title: words.makeHome(name),
+      body: words.makeHomeWhat(name),
+      confirmLabel: words.makeHomeYes,
+    })
+    if (!sure) return
     setChoosing(true)
     try {
       await chooseHomeMachine(environmentId)
@@ -180,7 +178,7 @@ export function HomeMachineCard({
           </SettingsRow>
         )
       })}
-      {home?.here ? null : (
+      {!home || home.here ? null : (
         <KeepOwnToggle
           target={OWN_DESKTOP}
           label={desktop === words.thisComputer ? words.keepOwn : words.keepOwnOf(desktop)}
@@ -213,10 +211,10 @@ function KeepOwnToggle({
   )
 }
 
-/** Whether a paired desktop keeps its own settings. The home machine always shares its own, so it has no switch. */
+/** Whether a paired desktop keeps its own settings. The home machine always shares its own, so it has no switch, and with none chosen the switch would change nothing. */
 export function KeepOwnSettings({ target }: { target: EnvironmentTarget }): React.JSX.Element | null {
   const state = useHomeMachine(target)?.state
-  if (!state || state.home?.here) return null
+  if (!state?.home || state.home.here) return null
   return (
     // The row's detail has its own inset, so the switch's row gives up the inset it has in a card.
     <div className="-mx-3">

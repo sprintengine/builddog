@@ -115,10 +115,14 @@ async function pick(name: string): Promise<void> {
 }
 const writes = () => studio.calls.filter((call) => /choose|setTakesPart/u.test(call.method))
 
-test('with none chosen, it says what choosing one does, and the first choice asks nothing', async () => {
+test('with none chosen, it says what choosing one does, has no switch, and asks before the first choice', async () => {
   expect(await show(<Card />)).toContain('Your other computers copy its settings. Nothing syncs until you choose one.')
+  expect(host.querySelector('[role="switch"]')).toBeNull()
   await pick('mac-mini')
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Make mac-mini your home machine?')
+  expect(writes()).toEqual([])
+  await act(async () => button('Make it the home machine')!.click())
+  await settle()
   expect(writes()).toMatchObject([{ connectionId: 'local', params: { environmentId: MINI } }])
   expect(picker()?.textContent).toContain('mac-mini')
 })
@@ -241,6 +245,8 @@ test('a refused choice is said in a toast, in the words of the desktop', async (
   }
   await show(<Card />)
   await pick('mac-mini')
+  await act(async () => button('Make it the home machine')!.click())
+  await settle()
   expect(useToastStore.getState().toasts).toMatchObject([
     { tone: 'error', title: 'Your home machine didn’t change. Pair it first.' },
   ])
@@ -297,5 +303,7 @@ test('a paired desktop keeps its own settings by its own switch, which the home 
   await act(async () => host.querySelector<HTMLElement>('[role="switch"]')!.click())
   expect(writes()).toMatchObject([{ connectionId: 'tnc_box', params: { takesPart: false } }])
   await act(async () => studio.push('homeMachine.changed', { ...box, home: homeAt(BOX, 'build-box', true) }))
+  expect(host.textContent).toBe('')
+  await act(async () => studio.push('homeMachine.changed', { ...box, home: null }))
   expect(host.textContent).toBe('')
 })
