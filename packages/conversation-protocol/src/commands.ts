@@ -91,6 +91,13 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   its turn then fails, with that in its `notice`, so a client never sends
  *   the same words twice. Never beside `queue`. Needs `conversation-steer-sends`; a desktop without it
  *   drops the member, and a send made while a turn runs is refused `busy`.
+ * - A `steer` may name a permission request or a plan that it `declines`, by
+ *   its `requestId`. The desktop declines it and gives the message to the agent
+ *   that asked: with the refusal where the agent takes a reason, else into the
+ *   turn, else held ahead of the messages that already wait. A request that was
+ *   answered meanwhile stays as it was answered, and the message goes as any
+ *   steer. No capability: a desktop without it drops the member and holds the
+ *   message, and the request waits on.
  * - `cancelQueued` takes back a message the desktop holds (`queued` frames
  *   name each by `id`), refused once it is on its way into the chat. Needs
  *   `conversation-queued-sends` too.

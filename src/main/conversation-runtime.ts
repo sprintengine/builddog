@@ -138,6 +138,7 @@ import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared
 import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
+import { referencesForAgent } from '../shared/chat-reference'
 import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
@@ -177,6 +178,7 @@ import {
   type MockAdapterTurnInput,
   type ConversationProviderCursor,
   type ConversationProviderEventStream,
+  type ConversationProviderSteerResult,
 } from './providers/conversation-provider-adapter'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
@@ -337,7 +339,9 @@ type RuntimeSession = ConversationSessionSummary & {
   // history from then on, so a skill that stays attached is run once, not on
   // every message.
   invokedSkills?: Set<string>
-  approvalRequests: Map<string, PermissionModeRequest>
+  // Every request that waits on an answer, with the turn that its card is in:
+  // a steer can have moved the chat on to a later one.
+  approvalRequests: Map<string, PermissionModeRequest & { turnId?: string }>
   // Never among the pending requests, which a turn waits on.
   openQuestions: Map<string, OpenQuestion>
   // The mode and the effort that the last turn ran in.
@@ -1593,7 +1597,13 @@ export class ConversationRuntime {
     if (held && 'busy' in held) return folderBusy(held)
     const folder = { hold: held }
     try {
-      return await this.sendTurnInFolder(session, input, command, { message, attachments, files }, folder)
+      return await this.sendTurnInFolder(
+        session,
+        input,
+        command,
+        { message, typed: sent.typed, attachments, files },
+        folder,
+      )
     } finally {
       folder.hold?.release()
     }
@@ -1660,10 +1670,13 @@ export class ConversationRuntime {
     command: CommandInFlight | undefined,
     {
       message,
+      typed,
       attachments,
       files,
     }: {
       message: string
+      /** The person typed it, so what its links ask is asked by them. */
+      typed: boolean
       attachments: NonNullable<ConversationSendTurnInput['attachments']>
       files: ConversationAttachedFile[]
     },
@@ -1684,9 +1697,6 @@ export class ConversationRuntime {
 
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
-    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter) : null
-    if (steerRefused) return steerBusy(steerRefused)
-
     // A chat held to a mode runs every turn in it, so no sender (a queued
     // message, a paired device, a window that sends `default`) can take the
     // turn out of it.
@@ -1714,6 +1724,17 @@ export class ConversationRuntime {
     // sent it holds it for a turn of its own.
     if (input.steer && opensWithCommand && isSessionBusy(session))
       return { ...steerBusy(copy.main.conversationRuntime.aCommandGoesInA), untilTurnEnds: true }
+    // The request that this message declines, while it still waits. An agent
+    // that takes a reason hears the words with the refusal, where the message
+    // lands (`steerRunningTurn`). Any other is refused here, and the message
+    // then goes as every steer does.
+    let declining = input.steer && input.declines && declinable(session, input.declines) ? input.declines : null
+    if (declining && (!adapter.declineWith || attachments.length > 0 || steerRefusal(session, adapter, declining))) {
+      await this.respondNow({ sessionId: session.sessionId, requestId: declining, approved: false, decision: 'deny' })
+      declining = null
+    }
+    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter, declining) : null
+    if (steerRefused) return steerBusy(steerRefused)
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
@@ -1787,13 +1808,16 @@ export class ConversationRuntime {
     // A passage quoted from an earlier reply rides in the message as a token
     // (shared/chat-quotes.ts); the agent reads it expanded — `[quote N]` where
     // it stood and the passages set out after the words — while the transcript
-    // keeps the token, so the message is drawn with its chips again.
+    // keeps the token, so the message is drawn with its chips again. A chat or
+    // a model that the person picked with `@` is a link, and what it asks is
+    // said after the words (shared/chat-reference.ts).
     const agentMessage = expandQuotesForAgent(message)
     const providerMessage = [
       session.stateful && !opensWithCommand ? skills.invocation : undefined,
       session.stateful && !opensWithCommand ? skills.context : undefined,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
+      typed ? referencesForAgent(message) : undefined,
       mentions.context,
       filesContext,
     ]
@@ -1813,6 +1837,7 @@ export class ConversationRuntime {
         ...(input.subagentMessage ? { subagentMessage: input.subagentMessage } : {}),
         ...composedAtOf(input),
         ...(input.limit ? { limit: input.limit } : {}),
+        declining,
       })
 
     const turnId = `turn_${this.randomId()}`
@@ -2166,6 +2191,8 @@ export class ConversationRuntime {
       subagentMessage?: ConversationSendTurnInput['subagentMessage']
       composedAt?: number
       limit?: ConversationPermissionPreset
+      /** The request that the message declines, answered with it as its reason. */
+      declining: string | null
     },
   ): Promise<ConversationSessionActionResult> {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -2179,7 +2206,7 @@ export class ConversationRuntime {
       .then(async (): Promise<ProviderTurn | ConversationSessionActionResult> => {
         if (session.status === 'stopped' || this.sessions.get(session.sessionId) !== session)
           return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
-        const refused = steerRefusal(session, adapter)
+        const refused = steerRefusal(session, adapter, input.declining)
         if (refused) return steerBusy(refused)
         // Checked again where the steer is handed to the agent, with nothing
         // awaited in between. Refused, nothing of it was written, so the same
@@ -2190,12 +2217,15 @@ export class ConversationRuntime {
           return beyond
         }
         const running = session.providerTurn!
-        const delivered = await adapter.steer!({
-          ...session,
-          turnId: running.streamTurnId,
-          message: input.providerMessage,
-          ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
-        })
+        const delivered =
+          input.declining !== null
+            ? declinedWith(session, adapter, input.declining, input.providerMessage)
+            : await adapter.steer!({
+                ...session,
+                turnId: running.streamTurnId,
+                message: input.providerMessage,
+                ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
+              })
         if (!delivered.ok) return steerBusy(delivered.message)
         // Delivered: from here the message is the agent's, whatever becomes of
         // its record. A write below that fails must not answer "not sent":
@@ -3794,6 +3824,25 @@ export class ConversationRuntime {
     // A preview still waiting when its turn ends is the newest output of a
     // tool that never sent a final one: it goes out ahead of the turn's end.
     if (ends) await this.flushToolPreviews(session)
+    // Nor can a request outlive the turn: nobody can answer one that is still
+    // open once its agent has stopped. A failed turn takes the cards of its own
+    // with it in every reader, so those go unsaid.
+    if (ends) {
+      const failedTurnId = event.type === 'turn_failed' ? (eventTurnId ?? session.activeTurnId) : null
+      for (const [requestId, request] of [...session.approvalRequests])
+        if (failedTurnId === null || request.turnId !== failedTurnId)
+          await this.emitNow(
+            session,
+            this.eventForSession(session, 'approval_resolved', {
+              requestId,
+              approved: false,
+              cancelled: true,
+              ...(eventTurnId ? { turnId: eventTurnId } : {}),
+            }),
+            { turnId: options.turnId, allowCanceledTurnId: options.allowCanceledTurnId },
+          )
+      session.approvalRequests.clear()
+    }
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     // Preparing stores the output in the tool's detail file, so it happens for
     // every event, including a preview that is then held back.
@@ -3832,7 +3881,8 @@ export class ConversationRuntime {
     let automaticRequestId: string | undefined
     if (isOpenQuestion(stamped)) stamped.payload = { ...stamped.payload, ...session.lastTurnRan }
     else if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
-      const request: PermissionModeRequest = {
+      const request: PermissionModeRequest & { turnId?: string } = {
+        turnId: eventTurnId,
         action: String(stamped.payload.action ?? ''),
         input: stamped.payload.input,
         toolKind: stamped.payload.toolKind as PermissionModeRequest['toolKind'],
@@ -6338,6 +6388,7 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
         typeof text === 'string'
           ? [
               thePersonsWords(event.payload?.origin) ? expandQuotesForAgent(text) : text,
+              thePersonsWords(event.payload?.origin) ? referencesForAgent(text) : null,
               attachedFilesContext(parseConversationAttachedFiles(event.payload?.files) ?? []),
             ]
               .filter(Boolean)
@@ -6446,12 +6497,19 @@ function subagentRelayMessage(taskId: string, words: string): string {
   return `${STUDIO_NOTICE_PREFIX} The person wrote to one of your subagents. Pass it on now with the SendMessage tool, to: '${taskId}', summary: 'a message from the person', and the message below word for word. Do nothing else, and answer only with one short line saying it went or why it could not.\n\nMessage:\n${words}`
 }
 
-function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdapter): string | null {
+function steerRefusal(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  // The request that the message answers, which so does not keep it out.
+  declining: string | null = null,
+): string | null {
   if (session.capabilities?.steer !== true || !adapter.steer) return copy.main.conversationRuntime.thisAgentCannotTakeA
   // No turn running: the one the message was aimed at ended on its way here
   // (a handover that waited behind the turn's last events, or Stop).
   if (!session.activeTurnId) return copy.main.conversationRuntime.theAgentHasJustFinished
-  if (session.pendingApprovalRequestIds.size > 0)
+  // One answered a moment ago waits only for the agent's stream to say so.
+  const waiting = Array.from(session.pendingApprovalRequestIds).some((id) => !session.answeredApprovals.has(id))
+  if (declining === null ? waiting : !declinable(session, declining))
     return copy.main.conversationRuntime.conversationTurnIsAwaitingApproval
   const running = session.providerTurn
   if (!running || running.turnId !== session.activeTurnId)
@@ -6460,6 +6518,28 @@ function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdap
       : copy.main.conversationRuntime.theAgentIsCarryingOn
   if (running.finished) return copy.main.conversationRuntime.theAgentHasJustFinished
   return null
+}
+
+/** Whether `requestId` is a permission or a plan that still waits on the person. A question is answered, never declined with words. */
+function declinable(session: RuntimeSession, requestId: string): boolean {
+  return (
+    session.pendingApprovalRequestIds.has(requestId) &&
+    !session.answeredApprovals.has(requestId) &&
+    session.approvalRequests.get(requestId)?.requestKind !== 'question'
+  )
+}
+
+/** Decline a request with the message as its reason: how a message that declines one reaches the agent. */
+function declinedWith(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  requestId: string,
+  reason: string,
+): ConversationProviderSteerResult {
+  if (!adapter.declineWith!({ sessionId: session.sessionId, requestId, reason }))
+    return { ok: false, message: copy.main.conversationRuntime.conversationApprovalRequestIsInvalid }
+  session.answeredApprovals.add(requestId)
+  return { ok: true }
 }
 
 function safeSegment(value: string): string {

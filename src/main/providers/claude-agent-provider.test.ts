@@ -985,6 +985,22 @@ test('claude-agent-provider', async () => {
     )
     assert.equal(deniedEvents.find((event) => event.type === 'approval_resolved')?.payload?.approved, false)
     assert.equal(decisions[1]?.behavior, 'deny')
+
+    // Declined with words: Claude reads them in the refusal.
+    await collect(
+      adapter.sendTurn(
+        turnInput({ turnId: 'turn_3', requestId: 'approval_3', message: 'third' }),
+      ) as AsyncIterable<ConversationEvent>,
+      (event) => {
+        if (event.type !== 'approval_requested') return
+        const decline = () =>
+          adapter.declineWith!({ sessionId: SESSION_INPUT.sessionId, requestId: 'approval_3', reason: 'Dry run first' })
+        assert.equal(decline(), true)
+        assert.equal(decline(), false, 'it is answered once')
+      },
+    )
+    assert.equal(decisions[2]?.behavior, 'deny')
+    assert.match(String(decisions[2]?.message), /denied.*They wrote:\n\nDry run first$/su)
   }
 
   // Under bypass the CLI still asks for some subagent calls (an Explore

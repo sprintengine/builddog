@@ -1584,6 +1584,31 @@ each is reached only from the desktop that holds it.
   covers this computer's windows, a paired machine and the phone, and whoever
   asked for it holds the message for a turn of its own. A path such as
   `/tmp/log` is not a command.
+  **Words sent while a permission or a plan waits decline it** (2026-12-23).
+  The send reads "Decline and send" while there is something typed. The words go
+  to the agent that asked: Claude reads them in the refusal (`declineWith`),
+  Codex gets them in the turn right after it, and an agent that takes nothing
+  in a turn gets them as its next message, ahead of the queue. A slash command
+  declines nothing and is queued, and so is a message sent with Primary+Enter.
+  A question is answered on its own card. With several cards up, the words
+  decline the one that the dock shows. A machine that does not advertise
+  `conversation-decline-sends` is offered the ordinary queue, and the phone shows
+  no composer under its cards.
+  **`@` finds chats and models beside files, and `#` finds pull requests**
+  (2026-12-23). A pick is a Markdown link with a name in the message's own
+  words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The
+  runtime tells the agent, after a message that the person typed, to read a
+  linked chat with `conversation.read`, and to start a sub-agent on a named
+  model with `subagent.start`. A chat of this computer is offered every chat
+  that this computer reaches, and a chat on another machine only the chats of
+  that machine, since its agent asks its own Studio. The phone offers the chats
+  of the chat's own desktop. Pull requests are those that the project's listed
+  chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  **A paste of 32 KiB or more is attached as `pasted-text.txt`** (2026-12-23,
+  `src/shared/long-paste.ts`). The desktop writes it beside the files that
+  devices send (`attached-files:paste-text`), so it is kept and sent as any
+  attached file is. Pasting with Shift keeps the words, and so does a chat that
+  takes no files. The phone uploads it as a picked file.
   **A person's Stop holds the queue** (2026-12-22). What waits stays in the
   list, in order, until the person presses Resume, which stands in the place of
   the send button while the composer is empty (`resumeQueued`), or sends a

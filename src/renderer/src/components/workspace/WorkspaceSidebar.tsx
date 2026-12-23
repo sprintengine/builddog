@@ -160,7 +160,7 @@ import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
 import {
   canSnoozeWorkspace,
   isSnoozedWorkspace,
-  resolveSnoozePresets,
+  snoozeWakeAt,
   snoozeWakeLabel,
   workspaceWokeAt,
 } from '../../utils/workspaceSnooze'
@@ -1787,24 +1787,19 @@ function WorkspaceSidebar({
         const seen = remoteChatSeen(current) ?? undefined
         changeRemoteChat(target, { kind: 'snooze', until: null, seen }, { snoozedUntil: null })
       } else if (action.startsWith('snooze:')) {
-        const presetId = action.slice('snooze:'.length)
-        const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
+        const wakeAt = snoozeWakeAt(action, Date.now())
         const seen = remoteChatSeen(current) ?? undefined
         // A chat snoozed already goes back to its earlier wake, while that is still ahead.
         const before = current.snoozedUntil
-        if (preset)
-          changeRemoteChat(
-            target,
-            { kind: 'snooze', until: preset.wakeAt, seen },
-            { snoozedUntil: preset.wakeAt },
-            () =>
-              recordUndoable('snooze', {
-                chat: pendingChatKey(target.route, target.workspaceId),
-                restore: () => {
-                  const until = typeof before === 'number' && before > Date.now() ? before : null
-                  changeRemoteChat(target, { kind: 'snooze', until }, { snoozedUntil: until })
-                },
-              }),
+        if (wakeAt !== null)
+          changeRemoteChat(target, { kind: 'snooze', until: wakeAt, seen }, { snoozedUntil: wakeAt }, () =>
+            recordUndoable('snooze', {
+              chat: pendingChatKey(target.route, target.workspaceId),
+              restore: () => {
+                const until = typeof before === 'number' && before > Date.now() ? before : null
+                changeRemoteChat(target, { kind: 'snooze', until }, { snoozedUntil: until })
+              },
+            }),
           )
       }
     },
@@ -3007,10 +3002,9 @@ function WorkspaceSidebar({
     if (action === 'settle') {
       for (const workspace of chats) if (!isSettledWorkspace(workspace)) settleWorkspaceById(workspace.id)
     } else {
-      const presetId = action.slice('snooze:'.length)
-      const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
-      if (!preset) return
-      for (const workspace of chats) if (canSnoozeWorkspace(workspace)) snoozeWorkspaceById(workspace.id, preset.wakeAt)
+      const wakeAt = snoozeWakeAt(action, Date.now())
+      if (wakeAt === null) return
+      for (const workspace of chats) if (canSnoozeWorkspace(workspace)) snoozeWorkspaceById(workspace.id, wakeAt)
     }
     bulk.clear()
   }
@@ -4651,13 +4645,8 @@ function WorkspaceSidebar({
               return
             }
             if (action.startsWith('snooze:')) {
-              const presetId = action.slice('snooze:'.length)
-              // Re-resolved against the clock at CLICK time, not at open time:
-              // a menu left open across the hour would otherwise snooze to a
-              // wake time already in the past, and the row would sleep for no
-              // time at all.
-              const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
-              if (preset) snoozeWorkspaceById(workspace.id, preset.wakeAt)
+              const wakeAt = snoozeWakeAt(action, Date.now())
+              if (wakeAt !== null) snoozeWorkspaceById(workspace.id, wakeAt)
               setContextMenu(null)
               return
             }

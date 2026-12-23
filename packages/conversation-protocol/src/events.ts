@@ -721,6 +721,8 @@ export type ConversationApprovalResolvedPayload = {
   approved: boolean
   /** A question's answers, question text to the chosen answer. */
   answers?: Record<string, string>
+  /** Nobody answered: the turn ended with the request still open. `approved` is false. */
+  cancelled?: true
 }
 
 /**

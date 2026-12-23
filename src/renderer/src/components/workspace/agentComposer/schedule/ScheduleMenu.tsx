@@ -25,6 +25,7 @@ import {
   laterTimeHint,
   minutesOfDay,
   sendTimeFromNow,
+  sendTimeWords,
   withDay,
   withMinutesOfDay,
 } from './sendTime'
@@ -282,7 +283,16 @@ export function customStart(current: ScheduleMenuModel['current'], now: number):
  * readout of when it runs and a Schedule button. A message into a chat goes
  * once, so it has no repeat. Monthly and cron stay in the tag's own editor.
  */
-function CustomSchedule({ model, close }: { model: ScheduleMenuModel; close: () => void }) {
+function CustomSchedule({
+  model,
+  close,
+  snooze = false,
+}: {
+  model: ScheduleMenuModel
+  close: () => void
+  /** The page picks when a chat wakes, not when something runs. */
+  snooze?: boolean
+}) {
   const now = useRelativeNow(30_000)
   const [start] = React.useState(() => customStart(model.current, Date.now()))
   const [at, setAt] = React.useState(start.at)
@@ -349,11 +359,13 @@ function CustomSchedule({ model, close }: { model: ScheduleMenuModel; close: () 
         className="rounded-md bg-[color:var(--bg-well)] px-2.5 py-1.5"
         role="status"
         aria-live="polite"
-        aria-label={words.whenItRuns}
+        aria-label={snooze ? words.whenItWakes : words.whenItRuns}
       >
         {read.ok ? (
           <>
-            <p className="text-body font-medium text-[color:var(--text-strong)]">{read.words}</p>
+            <p className="text-body font-medium text-[color:var(--text-strong)]">
+              {snooze ? sendTimeWords(at, now) : read.words}
+            </p>
             <p className="text-meta tabular-nums text-[color:var(--text-subtle)]">
               {pick.kind === 'once' ? sendTimeFromNow(at, now) : words.next(read.next[0])}
             </p>
@@ -373,9 +385,28 @@ function CustomSchedule({ model, close }: { model: ScheduleMenuModel; close: () 
             close()
           }}
         >
-          {words.schedule}
+          {snooze ? words.snooze : words.schedule}
         </PrimaryButton>
       </div>
     </div>
+  )
+}
+
+/** A chat's own wake time, on the Snooze page of its menu: the Custom page's day and time. */
+export function SnoozeTimePage({ onPick }: { onPick: (wakeAt: number) => void }) {
+  return (
+    <CustomSchedule
+      snooze
+      model={{
+        target: 'message',
+        disabled: null,
+        current: null,
+        timezone: '',
+        onPick: (pick) => {
+          if (pick.kind === 'once') onPick(pick.at)
+        },
+      }}
+      close={() => undefined}
+    />
   )
 }

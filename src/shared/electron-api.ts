@@ -367,6 +367,8 @@ export type ElectronApi = {
    * '' for a file with no path on disk.
    */
   attachFile: (file: unknown) => string
+  /** A long paste written to a file of its own and attached; answers its path. A browser uploads one instead. */
+  attachPastedText?: (text: string) => Promise<string>
   /** What an attached path is now, the system's thumbnail of it, and whether a click may open it. */
   previewAttachedFile: (path: string) => Promise<AttachedFilePreview>
   /** An attached file's bytes, for a chat on another machine to take with a message (registered paths only). */

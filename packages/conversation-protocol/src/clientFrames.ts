@@ -300,10 +300,18 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
       return { ...frame, command: { ...frame.command, localTurnId } }
     }
     if (command.kind === 'send' && command.steer !== undefined) {
+      const { declines } = command
       if (command.steer !== true || command.queue !== undefined) return null
-      const frame = parseConversationClientMessage({ ...value, command: { ...command, steer: undefined } })
+      if (declines !== undefined && !id(declines)) return null
+      const frame = parseConversationClientMessage({
+        ...value,
+        command: { ...command, steer: undefined, declines: undefined },
+      })
       if (!frame || frame.type !== 'command' || frame.command.kind !== 'send') return null
-      return { ...frame, command: { ...frame.command, steer: true } }
+      return {
+        ...frame,
+        command: { ...frame.command, steer: true, ...(declines === undefined ? {} : { declines }) },
+      }
     }
     // Mentions ride a message as skills do, one held for later included
     // (`conversation-queued-attachments`), and are read off the send before
