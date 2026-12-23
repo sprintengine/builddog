@@ -264,7 +264,7 @@ describe('data that is wrong', () => {
   })
 })
 
-test('two thousand items are laid out in a few milliseconds, also as one deep nest', () => {
+test('two thousand items are laid out quickly, also as one deep nest', () => {
   const work = Array.from({ length: 2000 }, (_, at): TimelineItemData => {
     const turn = Math.floor(at / 20)
     const times = { startedAt: at * 10, endedAt: at * 10 + 9 }
@@ -273,10 +273,14 @@ test('two thousand items are laid out in a few milliseconds, also as one deep ne
   })
   const nest = Array.from({ length: 2000 }, (_, at) => branch(`n${at}`, at === 0 ? {} : { branch: `n${at - 1}` }))
   for (const items of [work, nest]) {
-    const from = performance.now()
-    listOf(items)
-    graphOf(items)
-    // It takes about 10 ms on a laptop. The bound only has to catch a cost that grows with the square of the items.
-    assert.ok(performance.now() - from < 500)
+    const took = [1, 2, 3].map(() => {
+      const from = performance.now()
+      listOf(items)
+      graphOf(items)
+      return performance.now() - from
+    })
+    // The work takes about 3 ms on a laptop, and the nest, which is as deep as data can be, about 45 ms. The best
+    // of three is held to a wide bound, so that a busy machine does not fail it.
+    assert.ok(Math.min(...took) < 500, `${took.map(Math.round).join(', ')} ms`)
   }
 })
