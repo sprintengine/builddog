@@ -94,6 +94,7 @@ import type {
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
+import { createShellComputerPort } from '../residents/shell-computer-port'
 import { createContainerChatRows } from './container-chat-rows'
 import {
   carriedMachineOfRoutes,
@@ -317,6 +318,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           error instanceof Error ? error.message : String(error),
         ),
       }))
+  // The container that the person's long-lived agents share, which the shell makes, starts and stops.
+  const residentsComputer = createShellComputerPort({
+    rpc,
+    environments: shellEnvironments,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
+    },
+  })
   // A chat's own container is the shell's to make. A window's and the
   // phone's create and the agents' tools all go through this.
   const chatContainerRequests = createChatContainerRequests({
@@ -639,7 +648,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       containerOf,
       machineOf: carriedMachineOf,
       running: runningServer,
-      start: startChatContainer,
+      start: (machine) =>
+        handMadeContainers.some((entry) => entry.machine === machine && entry.residents)
+          ? residentsComputer.startForDevice()
+          : startChatContainer(machine),
       owner: (route) => shellEnvironments.owner(route),
       openWindowStream: (route) => shellEnvironments.openWindowStream(route),
       used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),

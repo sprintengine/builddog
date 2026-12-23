@@ -14450,6 +14450,11 @@ export const en = {
       pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
       answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,
     },
+    // src/server/residents/shell-computer-port.ts
+    shellComputerPort: {
+      notAsked: (reason: string) => `Couldn't reach the agents' computer: ${reason}`,
+      notReached: "The agents' computer started, but BuildDog couldn't connect to it. Try again.",
+    },
     // src/server/residents/computer: the long-lived agents' chats and browser, on the server in their container.
     residentsComputer: {
       noSuchAgent: 'This agent is not on this computer.',
