@@ -127,6 +127,12 @@ export function Timeline({
   useEffect(() => {
     wasGraph.current = asGraph
   }, [asGraph])
+  // The graph's rows hold items of several branches, so its elements stand in another order than the keyboard's.
+  // This gives a screen reader the keyboard's order, each branch together under its header.
+  const readingOrder = useMemo(
+    () => (asGraph ? entries.map((entry) => `${id}-${entry.index}`).join(' ') : undefined),
+    [asGraph, entries, id],
+  )
   const list = useMemo(() => (asGraph ? null : timelineList(entries)), [asGraph, entries])
 
   const at = entries.findIndex((entry) => entry.item.key === (cursorKey ?? selected))
@@ -198,6 +204,7 @@ export function Timeline({
       ref={container}
       role="tree"
       aria-label={label}
+      aria-owns={readingOrder || undefined}
       tabIndex={entries.length > 0 ? 0 : undefined}
       aria-activedescendant={cursor ? `${id}-${cursor.index}` : undefined}
       onClick={onClick}

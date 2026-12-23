@@ -142,6 +142,35 @@ test('the graph is drawn when it is asked for, or when something branches and th
   expect(timelineColumnWidth(4, 300)).toBe(200)
 })
 
+test('the graph is read in the order of the arrow keys, each branch together, and the list needs no help', () => {
+  const side: TimelineItemData[] = [
+    { key: 'a', title: 'A' },
+    { key: 'x', kind: 'branch', title: 'X' },
+    { key: 'y', kind: 'branch', title: 'Y' },
+    { key: 'x1', branch: 'x', title: 'X1' },
+    { key: 'y1', branch: 'y', title: 'Y1' },
+    { key: 'b', title: 'B' },
+  ]
+  const read = () =>
+    tree()
+      .getAttribute('aria-owns')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent)
+  render({ items: side, layout: 'graph' })
+  expect(rows().map((each) => each.textContent)).toEqual(['A', 'X', 'Y', 'X1', 'Y1', 'B'])
+  expect(read()).toEqual(['A', 'X', 'X1', 'Y', 'Y1', 'B'])
+  const walked = [active()]
+  for (let step = 1; step < side.length; step++) {
+    press('ArrowDown')
+    walked.push(active())
+  }
+  expect(walked).toEqual(read())
+  click(host.querySelector('[data-timeline-fold]')!)
+  expect(read()).toEqual(['A', 'X', 'Y', 'Y1', 'B'])
+  render({ items: side, layout: 'list' })
+  expect(tree().hasAttribute('aria-owns')).toBe(false)
+})
+
 test('data that is wrong is drawn all the same', () => {
   render({
     items: [
