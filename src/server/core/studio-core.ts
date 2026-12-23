@@ -99,6 +99,7 @@ import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store
 import { createAgentInstaller } from '../custom-agents/agent-installer'
 import { createAgentRegistry } from '../custom-agents/agent-registry'
 import type { PublicFileReader } from '../extensions/catalogue/catalogue-fetch'
+import { maskCustomAgentValues } from '../custom-agents/custom-agent-store'
 import { createCustomAgentService } from '../custom-agents/custom-agent-service'
 import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
 import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
@@ -390,6 +391,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     logDiagnostic: logDiagnostic('agents'),
   })
   const secretMask = createSecretMask()
+  maskCustomAgentValues(secretMask)
   // The values that the person saved as secrets for their MCP servers. Every
   // chat's servers are filled from here, and the settings never hold one.
   const mcpServerValues = createMcpServerValueStore({

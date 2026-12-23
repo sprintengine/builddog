@@ -1,3 +1,6 @@
+import { stat } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
+
 import { redactSecret } from '../../main/module-host/broker-http'
 import { secretSpellings } from '../../main/module-host/secret-request'
 
@@ -23,6 +26,27 @@ export type SecretMask = {
    */
   undecided(text: string): number
   readonly empty: boolean
+}
+
+/**
+ * Whether a value that was saved as a secret is worth taking out of a chat.
+ * Many are ordinary settings, which would leave holes all over it. A path
+ * counts as one only when it is on this disk, since a random key can start
+ * with a slash, and an address only when it is a host alone, since a webhook's
+ * secret is in its path.
+ */
+async function worthMasking(value: string): Promise<boolean> {
+  if (/^https?:\/\/[^\s/\\?#@]+\/?$/iu.test(value) && URL.canParse(value)) return false
+  if (!isAbsolute(value)) return true
+  return stat(value).then(
+    () => false,
+    () => true,
+  )
+}
+
+/** Masks the values that a person saved for a server or an agent, but for the ordinary settings among them. */
+export async function maskSavedValues(mask: Pick<SecretMask, 'add'>, values: readonly string[]): Promise<void> {
+  for (const value of values) if (await worthMasking(value)) mask.add(value)
 }
 
 export function createSecretMask(): SecretMask {
