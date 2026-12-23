@@ -67,6 +67,7 @@ import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-setti
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
+import { readResidentRoutineMessage } from '../../shared/residents'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
@@ -2437,7 +2438,9 @@ export function createConversationGatewayHost(
         if (heldMessages.heldBefore?.(source)) return { ok: true }
         const read = await carriedBy(key, deviceId, send)
         if (!read.ok) return read
-        const holding = await heldMessages.hold(chat, send.message, source, read.carried, !registry.sendOrigin)
+        // A long-lived agent's routine comes over the desktop's connection as a person's words do.
+        const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
+        const holding = await heldMessages.hold(chat, send.message, source, read.carried, byPerson)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)

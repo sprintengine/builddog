@@ -1227,9 +1227,9 @@ export type RendererKernel = {
   moduleSurfaceTargetOpener(moduleId: string, target: { surfaceId: string; viewId?: string }): (() => void) | null
 }
 
-// Door ids that belong to the app's own pages: the Extensions home, Settings
-// and Usage. No module may register a door by one of them.
-const APP_PAGE_SURFACE_IDS: ReadonlySet<string> = new Set(['extensions-home', 'settings', 'usage'])
+// Door ids that belong to the app's own pages: the Extensions home, Settings,
+// Usage and Agents. No module may register a door by one of them.
+const APP_PAGE_SURFACE_IDS: ReadonlySet<string> = new Set(['extensions-home', 'settings', 'usage', 'residents'])
 
 const MAX_TOAST_MESSAGE_LENGTH = 200
 const MAX_TOAST_DETAIL_LENGTH = 500

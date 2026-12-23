@@ -403,6 +403,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'multiauth-refresh-token.bin',
   'plugin-installs.json',
   'quit-confirmation.json',
+  // The long-lived agents and their routines (residents/residents-store.ts).
+  'residents.json',
   'scheduled-agents.json',
   'scheduled-messages.json',
   'settled-chats.json',

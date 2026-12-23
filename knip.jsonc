@@ -24,6 +24,8 @@
     "scripts/**/*.{js,mjs,cjs}",
     "design-system/scripts/*.mjs",
     "resources/marketplace/*.ts",
+    // Bundled by the test of the long-lived agents' browser and run inside its container.
+    "src/server/residents/computer/__fixtures__/computer-driver.ts",
     "resources/hooks/*.mjs",
     "packages/extension-sdk/src/cli.ts",
     // The SDK's published entries (its package.json "exports"): an author's
@@ -121,6 +123,9 @@
     // Hyprland's control tool: the entry asks it for the compositor's version
     // before the app is ready (hyprland-color-manager.ts). Not an npm binary.
     "hyprctl",
+    // The browser tool in the long-lived agents' image, which the driver of their
+    // container test runs in there. Not an npm binary of this package.
+    "agent-browser",
   ],
   "ignoreDependencies": [
     // Imported from CSS (`@import "tailwindcss"`), which knip does not read.

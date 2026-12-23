@@ -201,6 +201,10 @@ test("a chat's container is listed from the rows this desktop keeps, and one tha
       entry('Container on build-box', [{ kind: 'ssh', machine: 'box-1' }], CONTAINER, 'offline', {
         chatContainer: { stopped: true },
       }),
+      // The long-lived agents' container is no machine, so it is not listed at all.
+      entry("The agents' computer", [{ kind: 'ssh', machine: 'agents' }], ENV('f'), 'up', {
+        chatContainer: { stopped: false, residents: true },
+      }),
       entry(
         'Container on mac-mini',
         [{ kind: 'relay', via: 'conn-1', environment: ENV('e') as never }],
@@ -224,6 +228,7 @@ test("a chat's container is listed from the rows this desktop keeps, and one tha
     ],
   })
   expect(asked).toEqual([])
+  expect(answer.machines).toHaveLength(2)
   expect(answer.machines[0]).toMatchObject({
     kind: 'chat container',
     reachable: true,

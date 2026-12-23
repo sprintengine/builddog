@@ -149,6 +149,18 @@ import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
 import { STUDIO_DOG_METHODS, type StudioDogMethodMap } from './dog.js'
 import {
+  STUDIO_RESIDENTS_METHODS,
+  STUDIO_RESIDENTS_TOPICS,
+  type StudioResidentsMethodMap,
+  type StudioResidentsTopicMap,
+} from './residents.js'
+import {
+  STUDIO_RESIDENT_COMPUTER_METHODS,
+  STUDIO_RESIDENT_COMPUTER_TOPICS,
+  type StudioResidentComputerMethodMap,
+  type StudioResidentComputerTopicMap,
+} from './resident-computer.js'
+import {
   STUDIO_SPEECH_METHODS,
   STUDIO_SPEECH_TOPICS,
   type StudioSpeechMethodMap,
@@ -388,6 +400,8 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioHostsMethodMap &
   StudioFileViewsMethodMap &
   StudioDogMethodMap &
+  StudioResidentsMethodMap &
+  StudioResidentComputerMethodMap &
   StudioAgentSyncMethodMap &
   StudioPlacesMethodMap &
   StudioSpeechMethodMap
@@ -1014,6 +1028,8 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_FILE_VIEWS_METHODS,
   ...STUDIO_AGENT_SYNC_METHODS,
   ...STUDIO_DOG_METHODS,
+  ...STUDIO_RESIDENTS_METHODS,
+  ...STUDIO_RESIDENT_COMPUTER_METHODS,
   ...STUDIO_PLACES_METHODS,
   ...STUDIO_SPEECH_METHODS,
 }
@@ -1085,6 +1101,8 @@ export type StudioTopicMap = {
   StudioEnvironmentAccessTopicMap &
   StudioAgentSyncTopicMap &
   StudioPlacesTopicMap &
+  StudioResidentsTopicMap &
+  StudioResidentComputerTopicMap &
   StudioSpeechTopicMap
 
 export type StudioTopic = keyof StudioTopicMap
@@ -1139,6 +1157,8 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_ENVIRONMENT_ACCESS_TOPICS,
   ...STUDIO_AGENT_SYNC_TOPICS,
   ...STUDIO_PLACES_TOPICS,
+  ...STUDIO_RESIDENTS_TOPICS,
+  ...STUDIO_RESIDENT_COMPUTER_TOPICS,
   ...STUDIO_SPEECH_TOPICS,
 }
 

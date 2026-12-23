@@ -481,6 +481,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       session: ({ workspaceId, agentId }) => localSessionOf(core)(workspaceId, agentId),
       chatTool: (name) => coreTools.find((tool) => tool.name === name),
     }),
+    // `computer.ask_for_help`: only the server in the long-lived agents' container has it.
+    ...(core.residentsComputer?.tools ?? []),
   ]
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
@@ -594,13 +596,14 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   const hideTool = options.hideTool
   // The dev loop's tools that run extension code are held to who calls them
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
+  const served = (context?: McpConnectionContext) => {
+    const tools = hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()
+    // A long-lived agent's own tools are offered in its own chat alone.
+    return core.residentsComputer?.offered(tools, context) ?? tools
+  }
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(
-      [
-        ...clientGateway.builtIns(context),
-        ...(hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()),
-        ...clientGateway.apps(context),
-      ],
+      [...clientGateway.builtIns(context), ...served(context), ...clientGateway.apps(context)],
       callerInvoker,
     )
 

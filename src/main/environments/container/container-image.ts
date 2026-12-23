@@ -118,7 +118,7 @@ export function containerImage(server?: ImageServer | null): ContainerImage {
     'CMD ["sleep", "infinity"]',
     '',
   )
-  const image: ContainerImage = { tag: tagFor(dockerfile), dockerfile, agents: cacheAgents(), refused: [] }
+  const image: ContainerImage = { tag: imageTag(dockerfile), dockerfile, agents: cacheAgents(), refused: [] }
   return server ? withServerLayer(image, server) : image
 }
 
@@ -128,7 +128,7 @@ export function recipeDigest(image: Pick<ContainerImage, 'dockerfile'>): string 
 }
 
 /** The image's tag: a digest of its Dockerfile, which names the server's version and payload when it has one. */
-function tagFor(dockerfile: string): string {
+export function imageTag(dockerfile: string): string {
   return `${IMAGE_REPOSITORY}:${recipeDigest({ dockerfile }).slice(0, 12)}`
 }
 
@@ -165,7 +165,7 @@ export function withServerLayer(image: ContainerImage, server: ImageServer): Con
     '',
   )
   const dockerfile = `${image.dockerfile.replace(/\n*$/u, '\n')}\n${layer}`
-  return { ...image, dockerfile, tag: tagFor(dockerfile), server: { version, digest } }
+  return { ...image, dockerfile, tag: imageTag(dockerfile), server: { version, digest } }
 }
 
 /** The Dockerfile's name in the build's context. */

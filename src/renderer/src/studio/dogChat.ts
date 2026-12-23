@@ -45,17 +45,25 @@ export function tellStudioDogIs(on: boolean): void {
   agentSettingsApi.launchSettingsUpdate({ dog: { enabled: on } }).catch(() => undefined)
 }
 
-/**
- * Open Dog's chat in this window, making it the first time. Resolves to the
- * layer that it opened in, or null when it did not open here.
- */
-export async function openDogChat(): Promise<string | null> {
+/** Dog's chat on the window's own BuildDog, made the first time, and brought back when the person put it away. */
+export async function askDogChat(): Promise<{ workspaceId: string; agentId: string }> {
   const client = await windowStudioClient()
   const chat = await client.request('dog.chat', { commandId: commandId() })
   const store = useWorkspaceStore.getState()
   // A chat the person put away comes back, as Un-settle brings it back.
   const record = store.workspaces.find((workspace) => workspace.id === chat.workspaceId)
   if (record?.settledAt) await store.setWorkspaceSettled(chat.workspaceId, false)
+  return { workspaceId: chat.workspaceId, agentId: chat.agentId }
+}
+
+/**
+ * Open Dog's chat in this window, making it the first time. Resolves to the
+ * layer that it opened in, or null when it did not open here.
+ */
+export async function openDogChat(): Promise<string | null> {
+  const chat = await askDogChat()
+  const store = useWorkspaceStore.getState()
+  const record = store.workspaces.find((workspace) => workspace.id === chat.workspaceId)
   const agentName = record?.agents?.[chat.agentId]?.name
   return store.openChatInWindow(
     getCurrentWorkspaceWindowIdForSlice(),

@@ -1,5 +1,5 @@
 // The clipboard, in one place. The app reaches it only through
-// `writeClipboard`, so anything that wants to stand it in has one function to
+// `writeClipboard` and `readClipboard`, so anything that wants to stand it in has two functions to
 // replace, and the rest of the app never names the package.
 //
 // `expo-clipboard` is a native module. A build from before it was added has
@@ -10,7 +10,7 @@
 
 declare const require: ((moduleName: string) => unknown) | undefined;
 
-type ClipboardModule = { setStringAsync: (text: string) => Promise<boolean> };
+type ClipboardModule = { setStringAsync: (text: string) => Promise<boolean>; getStringAsync: () => Promise<string> };
 
 let native: ClipboardModule | null | undefined;
 
@@ -36,5 +36,18 @@ export async function writeClipboard(text: string): Promise<CopyOutcome> {
     return (await clipboard.setStringAsync(text)) === false ? "failed" : "copied";
   } catch {
     return "failed";
+  }
+}
+
+/**
+ * The text on the clipboard, or "" when there is none, or the system or this
+ * build does not let it be read. Never throws. It may be a password, so a
+ * caller neither logs it nor shows it.
+ */
+export async function readClipboard(): Promise<string> {
+  try {
+    return (await clipboardModule()?.getStringAsync()) ?? "";
+  } catch {
+    return "";
   }
 }

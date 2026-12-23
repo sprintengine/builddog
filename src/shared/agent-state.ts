@@ -246,6 +246,10 @@ export type AgentState = {
   // to his settings. Set at launch, and taken off when his model setting moves
   // him to a new chat on another CLI (server/core/studio-dog.ts).
   dog?: true
+  // The long-lived agent whose own chat this is, by its id (shared/residents.ts):
+  // the one that its server opens for it. Set at launch and never edited
+  // (server/residents/computer/resident-chats.ts).
+  resident?: string
   // The key the owning module opened this chat under (`openChat`'s
   // `dedupeKey`), so asking again focuses it instead of opening another. Set
   // once, beside `ownerModuleId`, and never edited.

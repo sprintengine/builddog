@@ -21,7 +21,7 @@ import { MCP_SECRET_ENV_PREFIX, TOOL_TIMEOUT_MS_ENV } from '../shared/studio-env
 /** The fields of a server this file renders; both the chat and the terminal launch shapes have them. */
 export type CodexMcpServerFields = Pick<
   ConversationMcpServer,
-  'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames'
+  'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames' | 'toolTimeoutMs'
 > & {
   id?: string
   /** The names of the values that the person saved as secrets. One is never written into the table. */
@@ -33,7 +33,8 @@ export type CodexMcpServerFields = Pick<
  * How long Codex holds a call to the app's own gateway open. It gives up after
  * 300 seconds by default, whatever progress it is sent, so nothing keeps a
  * longer wait alive; the longest wait of any tool is 600 seconds. The
- * gateway is told the same number, so a tool that waits answers inside it.
+ * gateway is told the same number, so a tool that waits answers inside it. A
+ * chat whose server names its own limit (`toolTimeoutMs`) has that one instead.
  */
 const CODEX_GATEWAY_TOOL_TIMEOUT_S = 660
 
@@ -117,15 +118,20 @@ export function codexMcpServerFields(
     if (secrets.includes(name)) options.leftOut?.()
     else table.push([name, tomlString(value)])
   }
+  const gateway = server.id === STUDIO_MCP_SERVER_ID
+  const timeoutS = server.toolTimeoutMs
+    ? Math.ceil(server.toolTimeoutMs / 1_000)
+    : gateway && server.transport === 'stdio'
+      ? CODEX_GATEWAY_TOOL_TIMEOUT_S
+      : null
   if (server.transport === 'stdio') {
-    const gateway = server.id === STUDIO_MCP_SERVER_ID
     fields.push(['command', tomlString(server.command ?? '')])
     if (server.args?.length) fields.push(['args', tomlList(server.args)])
     const names = [...(server.envVarNames ?? [])]
     const inline: Array<[string, string]> = []
     const env = {
       ...server.env,
-      ...(gateway ? { [TOOL_TIMEOUT_MS_ENV]: String(CODEX_GATEWAY_TOOL_TIMEOUT_S * 1000) } : {}),
+      ...(gateway && timeoutS ? { [TOOL_TIMEOUT_MS_ENV]: String(timeoutS * 1000) } : {}),
     }
     for (const [key, value] of Object.entries(env)) {
       if (!options.inlineEnv && carryServerEnv(carrier, key, value)) {
@@ -134,7 +140,7 @@ export function codexMcpServerFields(
     }
     if (names.length > 0) fields.push(['env_vars', tomlList(names)])
     if (inline.length > 0) fields.push(['env', tomlInlineTable(inline)])
-    if (gateway) fields.push(['tool_timeout_sec', String(CODEX_GATEWAY_TOOL_TIMEOUT_S)])
+    if (timeoutS) fields.push(['tool_timeout_sec', String(timeoutS)])
     return fields
   }
   fields.push(['url', tomlString(server.url ?? '')])
@@ -149,5 +155,6 @@ export function codexMcpServerFields(
   }
   if (inline.length > 0) fields.push(['http_headers', tomlInlineTable(inline)])
   if (byName.length > 0) fields.push(['env_http_headers', tomlInlineTable(byName)])
+  if (timeoutS) fields.push(['tool_timeout_sec', String(timeoutS)])
   return fields
 }

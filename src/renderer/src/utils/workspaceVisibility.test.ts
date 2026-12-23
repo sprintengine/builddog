@@ -71,6 +71,7 @@ test('workspaceVisibility', async () => {
   run('Dog’s own chat is hidden by the mark on its agent, and a chat without it is not', () => {
     const mode = STANDARD_WORKSPACE_MODE
     assert.equal(isHiddenFromRail({ mode, agents: { a: { dog: true }, helper: {} } }), true)
+    assert.equal(isHiddenFromRail({ mode, agents: { a: { resident: 'biscuit' }, helper: {} } }), true)
     assert.equal(isHiddenFromRail({ mode, agents: { a: {} } }), false)
   })
 

@@ -100,6 +100,8 @@ import { createStudioFileViewsHandlers } from './studio-file-views'
 import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
+import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
+import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
@@ -337,6 +339,10 @@ export type StudioRpcRouterOptions = {
   editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat; without him, `dog.chat` is answered `unavailable`. */
   dog?: Pick<StudioDog, 'ensure'>
+  /** The person's long-lived agents; without them, `residents.*` is answered `unavailable`. */
+  residents?: StudioResidents
+  /** In those agents' container, their chats and browser; without it, `resident.*` and `computer.*` are answered `unavailable`. */
+  residentComputer?: StudioResidentComputer
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
   /** The machine marks kept the same on the owner's desktops; without it, `machineMarks.*` is answered `unavailable`. */
@@ -2797,6 +2803,17 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
+    // ── The person's long-lived agents, and the computer they share ────────
+
+    ...createStudioResidentsHandlers({
+      ...(options.residents ? { residents: options.residents } : {}),
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+    ...createStudioResidentComputerHandlers({
+      ...(options.residentComputer ? { computer: options.residentComputer } : {}),
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+
     // ── The agents' instructions, kept the same across paired machines ─────
     // A paired machine reads; only an owner turns it on and applies, once per command id.
 
@@ -2908,6 +2925,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         exportSweep.unref?.()
       }
       if (slot !== undefined) options.fileSystem?.releaseSlot(slot)
+      options.residentComputer?.connectionClosed(connectionId)
     },
     watchPath: (params, asking, listener) => fileSystem.watch(params, asking, listener),
     followCheckout: (checkoutPath, asking, listener) => gitRouting.followCheckout(checkoutPath, asking, listener),

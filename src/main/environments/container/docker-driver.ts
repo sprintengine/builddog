@@ -28,6 +28,7 @@ import {
   unpushedScript,
   type CloneCache,
 } from './container-scripts'
+import { removeResidentsLoginsScript } from './residents-container'
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 
 // The steps that a container's host takes, behind one interface
@@ -93,6 +94,8 @@ export type RunContainerInput = {
   loginsVolume?: string
   reposVolume?: string
   agentsVolume?: string
+  env?: Readonly<Record<string, string>>
+  repos?: boolean
 }
 
 /**
@@ -143,8 +146,10 @@ export type DockerDriver = {
   execChannel(name: string, context: string | null): ExecChannel
   /** Stop a container, only when it is Studio's. */
   stop(name: string, context: string | null, options: StepOptions): Promise<StopEnd>
-  /** Remove a container and its home volume, only when it is Studio's. */
-  remove(name: string, context: string | null, options: StepOptions): Promise<RemoveEnd>
+  /** Remove a container and, unless `keepHome`, its home volume, only when it is Studio's. */
+  remove(name: string, context: string | null, options: StepOptions & { keepHome?: boolean }): Promise<RemoveEnd>
+  /** Remove the logins volume of the long-lived agents, and never the one that the chat containers share. */
+  removeResidentsLogins(volume: string, context: string | null, options: StepOptions): Promise<StepEnd>
   /** Install an agent into the host's agent cache; `onInstalling` is told when the cache lacks it. */
   installAgent(
     input: { agent: AgentRecipe; image: string; context: string | null; volume?: string; network?: string | null },
@@ -278,7 +283,10 @@ export function shellDocker(run: HostRunner, options: { interactive?: boolean } 
       return { stopped: /^@@stopped (\S+)/mu.exec(result.stdout)?.[1] ?? null, said: lastLine(result) }
     },
     async remove(name, context, step) {
-      return parseRemoval(await on(removeContainerScript(name, context), step))
+      return parseRemoval(await on(removeContainerScript(name, context, { keepHome: step.keepHome }), step))
+    },
+    async removeResidentsLogins(volume, context, step) {
+      return stepEnd(await on(removeResidentsLoginsScript(volume, context), step))
     },
     async installAgent(input, step) {
       const { onInstalling, ...rest } = step

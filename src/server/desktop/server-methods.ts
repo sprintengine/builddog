@@ -1,3 +1,4 @@
+import type { ResidentComputer } from '../../../packages/studio-protocol/src/public'
 import type { AgentLaunchSettings, AgentLaunchSettingsRecord } from '../../shared/launch-settings'
 import type { WorkspaceSyncSnapshot, WorkspaceSyncState } from '../../shared/workspace-sync'
 import type { MeshConnection, MeshMachineReachability } from '../../shared/tailnet-mesh'
@@ -152,6 +153,19 @@ export const SHELL_METHODS = {
    * chat container.
    */
   chatContainerStart: 'shell.chat-container.start',
+  /**
+   * `{}` → `ResidentsWakeAnswer`: make, update or start the container that the
+   * long-lived agents share, whichever it needs, and answer once the server in
+   * it does. Asks made at once share one. Many minutes the first time, while
+   * its image is built.
+   */
+  residentsEnsure: 'shell.residents.ensure',
+  /** `{}` → `{ ok: true } | { ok: false, message }`: close the agents' browser and stop their container. */
+  residentsStop: 'shell.residents.stop',
+  /** `{}` → `{ ok: true } | { ok: false, message }`: delete it with its home and its logins. */
+  residentsRemove: 'shell.residents.remove',
+  /** `{}` → `ResidentsComputerTold`: how it stands now. */
+  residentsState: 'shell.residents.state',
   /**
    * `{}` → `ContainerPlaceView[]`: the places where a chat's fresh container
    * can be made, as Settings lists them, each asked quietly how Docker stands
@@ -316,6 +330,12 @@ export const SERVER_EVENTS = {
    * (`conversation.containerSetup`).
    */
   chatContainerSetup: 'chat-containers.setup',
+  /**
+   * Shell → server: how the container of the long-lived agents stands
+   * (`ResidentsComputerTold`), on every change and to a server that has just
+   * started.
+   */
+  residentsComputer: 'residents.computer',
   /** Server → shell: `{ extensionId }`, an extension's worker stopped, and its hidden pages stop with it. */
   hiddenPageStop: 'hidden-pages.stop',
   /** Shell → server: a `HiddenPageLogLine`, an error or warning that a hidden page printed, for its extension's log. */
@@ -330,6 +350,12 @@ export const SERVER_EVENTS = {
   hintFocus: 'hint.focus',
   hintOnline: 'hint.online',
 } as const
+
+/** How the long-lived agents' container stands, and the saved machine that it is; null before it is made. */
+export type ResidentsComputerTold = { computer: ResidentComputer; machine: string | null }
+
+/** What waking it answered: the machine to reach it at, and its server's environment id. */
+export type ResidentsWakeAnswer = { ok: true; machine: string; environmentId: string } | { ok: false; message: string }
 
 /** What `shellConnect` answers: the shell's connection, and the ticket its hello presents. */
 export type ShellConnectResult = { connectionId: string; ticket: string }

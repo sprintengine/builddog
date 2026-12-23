@@ -132,6 +132,8 @@ export type ConversationMcpServer = {
   url?: string
   headers?: Record<string, string>
   envVarNames?: string[]
+  /** How long one call of its tools may take, where the CLI's own limit is too short for one of them. */
+  toolTimeoutMs?: number
   /**
    * An installed extension's server: the generation of the extension's
    * content it runs (its projection and its folder's digest), so a live chat

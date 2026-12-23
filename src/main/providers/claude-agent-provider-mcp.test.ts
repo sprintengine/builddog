@@ -292,6 +292,12 @@ test('a server that names a reference the CLI expands stays on the command line,
   assert.deepEqual(claudeMcpLaunch(null, []), { commandLine: {}, control: {}, env: {} })
 })
 
+test('a server with a tool that waits for a person says for how long, and no other does', () => {
+  const launch = claudeMcpLaunch({ ...GATEWAY, toolTimeoutMs: 1_860_000 }, [])
+  assert.equal((launch.commandLine.builddog as { timeout?: number }).timeout, 1_860_000)
+  assert.ok(!('timeout' in claudeMcpLaunch(GATEWAY, []).commandLine.builddog!))
+})
+
 test('a server on the command line names its literal values by reference, never carrying them', () => {
   const secret = 'sk-test-0123456789abcdef'
   const launch = claudeMcpLaunch(null, [

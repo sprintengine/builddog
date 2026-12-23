@@ -38,6 +38,7 @@ import {
 } from './container-scripts'
 import { LOGINS_ROOT } from './container-logins'
 import { REPOS_ROOT } from './container-repos'
+import { checkResidentsLogins, LOGINS_LABEL_TEMPLATE } from './residents-container'
 import type { HostResult } from './docker-host'
 import {
   AGENT_INSTALLING_LINE,
@@ -476,7 +477,7 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       if (!label) return ended(null, null)
       if ('absent' in label) {
         if (label.absent) {
-          await removeHomeVolume(at, words, checked)
+          if (!options.keepHome) await removeHomeVolume(at, words, checked)
           return ended('absent', 0)
         }
         at.complain(label.said)
@@ -485,8 +486,21 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       if (label.label !== '1') return ended('not-ours', 3)
       const removed = await at.run([...words, 'rm', '-f', checked])
       if (removed.code !== 0) return ended('failed', removed.code === null ? null : 4)
-      await removeHomeVolume(at, words, checked)
+      if (!options.keepHome) await removeHomeVolume(at, words, checked)
       return ended('yes', 0)
+    },
+
+    async removeResidentsLogins(volume, context, options) {
+      const words = dockerContextArgs(context)
+      const logins = checkResidentsLogins(volume)
+      const at = step(options.timeoutMs)
+      const labelled = await at.run([...words, 'volume', 'inspect', '-f', LOGINS_LABEL_TEMPLATE, logins], {
+        quiet: true,
+      })
+      if (labelled.code !== 0 || captured(labelled.stdout) !== '1')
+        return labelled.code === null ? stepEnd(at.end(null)) : { ok: true }
+      const removed = await at.run([...words, 'volume', 'rm', logins])
+      return stepEnd(at.end(removed.code))
     },
 
     async installAgent(input, options) {

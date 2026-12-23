@@ -65,7 +65,10 @@ export function ReadinessState({
 }) {
   if (readiness.kind === 'loading' || readiness.kind === 'preparing-worktree') {
     return (
-      <div className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+      <div
+        data-chat-empty=""
+        className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+      >
         <p className="text-meta text-[color:var(--text-muted)]">{readinessLabel(readiness)}</p>
       </div>
     )
@@ -73,7 +76,10 @@ export function ReadinessState({
   if (readiness.kind === 'installing-agent') {
     const words = readinessLabel(readiness)
     return (
-      <div className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+      <div
+        data-chat-empty=""
+        className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+      >
         <p role="status" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
           {words}
           <WorkingMark label={words} />

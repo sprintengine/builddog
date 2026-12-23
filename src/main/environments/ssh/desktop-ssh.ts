@@ -13,6 +13,9 @@ import { ContainerExtensions } from '../container/container-extensions'
 import { ContainerAgentSetups } from '../container/container-agent-setups'
 import { defaultUserModuleRoot } from '../../modules/user-module-registry'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import { ResidentsComputer } from '../container/residents-computer'
+import { residentsVolumes } from '../container/residents-container'
+import { residentsImage } from '../container/residents-image'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { containerImage, PUBLISHED_IMAGE_REPOSITORY, type ContainerImage } from '../container/container-image'
@@ -21,7 +24,15 @@ import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
-import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
+import {
+  SERVER_EVENTS,
+  SHELL_METHODS,
+  type ResidentsComputerTold,
+  type ResidentsWakeAnswer,
+} from '../../../server/desktop/server-methods'
+import { machinePolicy } from '../../../server/policy/machine-policy'
+import { DEFAULT_AGENT_LAUNCH_CLI } from '../../../shared/launch-settings'
+import { residentsAvailability, residentsBrowserAllowed } from '../../../shared/residents'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import {
   chatContainerEntriesOf,
@@ -241,6 +252,26 @@ export function createDesktopSsh(deps: {
 
   if (deps.server) {
     serveSshToServer(deps.server, sshEnvironments, chatContainers)
+    // The one container that the person's long-lived agents share (docs/design/long-lived-agents.md).
+    const settings = deps.server.mirror.launchSettings
+    const residents = new ResidentsComputer({
+      machines: sshEnvironments,
+      containers,
+      image: () => {
+        const tree = sshEnvironments.serverTree()
+        return residentsImage(tree ? { version: deps.version, digest: tree.digest } : null)
+      },
+      volumes: residentsVolumes(suffix ?? ''),
+      availability: () => residentsAvailability(machinePolicy(), settings.get().residents),
+      browserAllowed: () => residentsBrowserAllowed(machinePolicy()),
+      agent: () => settings.get().residents?.model?.cli ?? DEFAULT_AGENT_LAUNCH_CLI,
+      hostLabel: hostLabel({ kind: 'local' }),
+      log: (message) => {
+        void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+      },
+    })
+    serveResidentsToServer(deps.server, residents)
+    app.on('before-quit', () => residents.end())
     // The places where a chat's container can be made, for the agents' `container.places`.
     deps.server.rpc.handle(SHELL_METHODS.containerPlaces, () =>
       containerPlacesNow({
@@ -329,5 +360,27 @@ function serveSshToServer(
   server.onServing(() => {
     tellChatContainers(true)
     for (const key of environments.connectedKeys()) server.rpc.emit(SERVER_EVENTS.sshConnected, { key })
+  })
+}
+
+/** The desktop's server wakes, stops and deletes the long-lived agents' container, and hears how it stands. */
+function serveResidentsToServer(server: ShellServerLink, residents: ResidentsComputer): void {
+  const told = (): ResidentsComputerTold => ({ computer: residents.state(), machine: residents.saved()?.id ?? null })
+  const tell = (): void => server.rpc.emit(SERVER_EVENTS.residentsComputer, told())
+  server.rpc.handle(SHELL_METHODS.residentsEnsure, async (): Promise<ResidentsWakeAnswer> => {
+    const woken = await residents.ensure()
+    const machine = residents.saved()?.id
+    if (!woken.ok) return woken
+    if (machine) return { ...woken, machine }
+    return { ok: false, message: copy.main.environments.container.residentsComputer.didNotSayWhoItIs }
+  })
+  server.rpc.handle(SHELL_METHODS.residentsStop, () => residents.stop())
+  server.rpc.handle(SHELL_METHODS.residentsRemove, () => residents.remove())
+  server.rpc.handle(SHELL_METHODS.residentsState, told)
+  residents.onChanged(tell)
+  // Once the server serves, the settings that say whether agents are on have been read.
+  server.onServing(() => {
+    tell()
+    residents.begin()
   })
 }

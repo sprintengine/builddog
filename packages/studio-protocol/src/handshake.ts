@@ -543,6 +543,20 @@ export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as co
 export const STUDIO_DOG_CAPABILITY = 'dog' as const
 
 /**
+ * The person's long-lived agents (`residents.ts`): who they are, what they are
+ * doing and the routines that wake them. An owner's. Offered by a desktop's
+ * server, and by none that runs inside a container or on another machine.
+ */
+export const STUDIO_RESIDENTS_CAPABILITY = 'residents' as const
+
+/**
+ * The computer that the long-lived agents share (`resident-computer.ts`): their
+ * chats, and the browser that a client watches and takes control of. Offered
+ * only by the server in their container.
+ */
+export const STUDIO_RESIDENT_COMPUTER_CAPABILITY = 'resident-computer' as const
+
+/**
  * `workspaces.list` marks Dog's own chat (`StudioWorkspace.dog`), so that a
  * client knows him by the mark and keeps his chat out of its lists of chats
  * and projects. A Studio before it marks nothing: a client there knows his
@@ -906,6 +920,8 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_MCP_SERVER_FORM_CAPABILITY,
+  STUDIO_RESIDENTS_CAPABILITY,
+  STUDIO_RESIDENT_COMPUTER_CAPABILITY,
 ] as const
 
 /**

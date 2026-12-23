@@ -10,16 +10,14 @@
 <link rel="preload" href="fonts/inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="app-clone-tokens.css" />
-<link rel="stylesheet" href="app-clone.css" />
-<link rel="stylesheet" href="app-clone-chat.css" />
-<link rel="stylesheet" href="app-clone-term.css" />
-<link rel="stylesheet" href="mb-scene.css" />
+<link rel="stylesheet" href="fonts.css" />
 <link rel="stylesheet" href="base.css" />
 <link rel="stylesheet" href="agents.css" />
 <link rel="stylesheet" href="site.css" />
 <link rel="stylesheet" href="home.css" />
 <link rel="stylesheet" href="jigsaw.css" />
+<link rel="stylesheet" href="window.css" />
+<link rel="stylesheet" href="devices.css" />
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -38,29 +36,26 @@
     </div>
     <button class="again" type="button">Build a different one</button>
   </div>
-  <section class="card art build-sec">
-    <img class="pt" src="art/day.webp" srcset="art/day-small.webp 1600w, art/day.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" decoding="async" />
-    <div class="wrap">
-      <h2 class="reveal">Ask for a tool, and it’s in your app.</h2>
-      <p class="reveal">Your agent builds the tool that you’re missing, and it opens right beside your chat. You’ll find it in your browser and on your phone too.</p>
-    </div>
-    <div class="mb-track" data-show="build"><div class="mb-stage"><div class="mb-view"><div class="mb-cam"></div></div></div></div>
-  </section>
-  <section class="top card reply-sec art">
+  <section class="card art ext-sec">
     <img class="pt" src="art/dusk.webp" srcset="art/dusk-small.webp 1600w, art/dusk.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" decoding="async" />
-    <div class="wrap">
-      <h2 class="reveal">Your agent can hand you a screen.</h2>
-      <p class="reveal">When words aren’t enough, it answers with a form, a chart or a button, made from the same components.</p>
-      <div class="rp" id="rp"><div class="rp-tabs" role="tablist"></div><div class="rp-win"></div></div>
-    </div>
+    <div class="wrap"><h2 class="reveal">Writing code got easy. Now make your whole setup yours.</h2>
+      <p class="lede reveal">BuildDog is a platform for shaping the place that you work in. Describe what you want, and your agent builds it right into the app.</p>
+      <div class="ask" role="group" aria-label="Examples"></div></div>
+    <div class="xo"><div class="xw" id="x-ext"><div class="xw-fit"><div class="w dk glass making"></div></div></div></div>
   </section>
-  <section class="card win-sec">
-    <div class="wrap"><h2 class="reveal">Your remote machines feel local.</h2><p class="win-p reveal">BuildDog has its own terminal multiplexer. Every terminal and every chat, from every machine that you own, sits in one window.</p></div>
-    <div class="mb-track" data-show="term">
-      <div class="mb-stage">
-        <div class="mb-view"><div class="mb-cam"></div></div>
-      </div>
-    </div>
+  <section class="card art one-sec" id="one">
+    <img class="pt" src="art/field.webp" srcset="art/field-small.webp 1600w, art/field.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" decoding="async">
+    <div class="wrap"><h2 class="reveal">Write it once. It’s live on every device.</h2><p class="lede reveal">An extension is a small TypeScript project. It runs on your server, and its page is made from our component library. Tick a box on one device, and it’s ticked on all of them.</p></div>
+    <div class="one"><div class="src"></div><div class="trio"></div></div>
+  </section>
+  <section class="card art ph-sec" id="phones">
+    <img class="pt" src="art/day.webp" srcset="art/day-small.webp 1600w, art/day.webp 2400w" sizes="(max-width: 759px) 100vw, 1600px" alt="" loading="lazy" decoding="async">
+    <div class="wrap"><h2 class="reveal">Change your tools from your phone.</h2><p class="lede reveal">Your chats and your extensions come with you. Ask for a change on the train, and use it before your stop.</p></div>
+    <div class="phs"><div class="fone" id="fa"><div class="fs"></div></div><div class="fone" id="fb"><div class="fs"></div></div><div class="fone" id="fc"><div class="fs"></div></div></div>
+  </section>
+  <section class="term-sec">
+    <div class="wrap"><h2 class="reveal">Your remote machines feel local.</h2><p class="lede reveal">BuildDog has its own terminal multiplexer. Every terminal, from every machine that you own, sits in one window.</p></div>
+    <div class="xw" id="x-term"><div class="xw-fit"><div class="w lt full terms"></div></div></div>
   </section>
 
   <section class="agents dark card art" id="agents">
@@ -83,13 +78,11 @@
   <div class="wrap page-foot"><footer class="foot"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></footer></div>
 </main>
 
-<script defer src="app-clone-icons.js"></script>
-<script defer src="app-clone-term.js"></script>
-<script defer src="app-clone.js"></script>
-<script defer src="app-clone-motion.js"></script>
-<script defer src="mb-scene.js"></script>
+<script defer src="icons.js"></script>
 <script type="module" src="agents.js"></script>
-<script defer src="reply.js"></script>
+<script type="module" src="extensions.js"></script>
+<script type="module" src="devices.js"></script>
+<script type="module" src="terminals.js"></script>
 <script type="module" src="hero.js"></script>
 <script type="module" src="jigsaw.js"></script>
 <script>

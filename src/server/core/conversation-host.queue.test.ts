@@ -16,6 +16,7 @@ import type {
   ConversationEventType,
   ConversationMessageOrigin,
 } from '../../shared/conversation-runtime'
+import { residentRoutineMessage } from '../../shared/residents'
 import { createStudioScheduledMessages, studioHeldMessages } from './studio-scheduled-messages'
 import { createConversationGatewayHost } from './conversation-host'
 
@@ -367,6 +368,21 @@ test('a message scheduled for a time goes past a held queue, and does not let it
     const timed = await nextTurn(chat, 2)
     assert.equal(timed.message, 'On time')
     timed.end()
+    await staysAt(chat, 2)
+    assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
+  } finally {
+    await chat.cleanup()
+  }
+})
+
+test("a long-lived agent's routine that comes due goes ahead of a held queue, and leaves it held", async () => {
+  const chat = await stopped()
+  try {
+    const routine = residentRoutineMessage('Prices', 'Look at the price.')
+    assert.equal((await chat.command(queue(routine))).ok, true)
+    const due = await nextTurn(chat, 2)
+    assert.equal(due.message, routine)
+    due.end()
     await staysAt(chat, 2)
     assert.deepEqual(chat.held(), ['One', 'Two', 'Three'])
   } finally {

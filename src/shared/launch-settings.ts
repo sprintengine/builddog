@@ -29,6 +29,7 @@ import {
   normalizeLayoutTemplateSettings,
 } from './layout-templates'
 import { applyDogSettingsPatch, normalizeDogSettings, normalizeDogSettingsPatch } from './dog'
+import { applyResidentsSettingsPatch, normalizeResidentsSettings, normalizeResidentsSettingsPatch } from './residents'
 import { applySpeechSettingsPatch, normalizeSpeechSettings, normalizeSpeechSettingsPatch } from './speech/settings'
 import {
   normalizeExecutionHostId,
@@ -286,6 +287,7 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
     ...layoutTemplatesOf(raw.layoutTemplates),
     ...dogOf(raw.dog),
+    ...residentsOf(raw.residents),
     ...speechOf(raw.speech),
   }
 }
@@ -298,6 +300,11 @@ function layoutTemplatesOf(raw: unknown): Pick<AgentLaunchSettings, 'layoutTempl
 function dogOf(raw: unknown): Pick<AgentLaunchSettings, 'dog'> {
   const dog = normalizeDogSettings(raw)
   return dog ? { dog } : {}
+}
+
+function residentsOf(raw: unknown): Pick<AgentLaunchSettings, 'residents'> {
+  const residents = normalizeResidentsSettings(raw)
+  return residents ? { residents } : {}
 }
 
 function speechOf(raw: unknown): Pick<AgentLaunchSettings, 'speech'> {
@@ -442,6 +449,8 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   if (newChatWorktree) patch.projectNewChatWorktree = newChatWorktree
   const dog = normalizeDogSettingsPatch(raw.dog)
   if (dog) patch.dog = dog
+  const residents = normalizeResidentsSettingsPatch(raw.residents)
+  if (residents) patch.residents = residents
   const speech = normalizeSpeechSettingsPatch(raw.speech)
   if (speech) patch.speech = speech
   return patch
@@ -535,6 +544,7 @@ export function applyAgentLaunchSettingsPatch(
     if (on !== null) next.projectNewChatWorktree[key] = on
   }
   if (patch.dog) next.dog = applyDogSettingsPatch(next.dog, patch.dog)
+  if (patch.residents) next.residents = applyResidentsSettingsPatch(next.residents, patch.residents)
   if (patch.speech) next.speech = applySpeechSettingsPatch(next.speech, patch.speech)
   return next
 }

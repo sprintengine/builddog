@@ -71,6 +71,8 @@ export const LAUNCH_SETTINGS_REACH = {
   projectNewChatWorktree: 'machine',
   // Dog's chat lives on the desktop's own server, which a window asks for it.
   dog: 'machine',
+  // The long-lived agents are this desktop's own, and so is the container that they run in.
+  residents: 'machine',
   speech: 'person',
 } as const satisfies Record<keyof AgentLaunchSettings, SettingReach | 'split'>
 

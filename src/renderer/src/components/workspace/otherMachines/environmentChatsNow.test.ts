@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { chatOnRoute, chatsAtAddress, heldChatOpenSpec } from './environmentChatsNow'
+import { chatOnRoute, chatsAtAddress, heldChatOpenSpec, withoutResidents } from './environmentChatsNow'
 import { environmentChatRows, type EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { UNKNOWN_CONNECTION } from '../../../../../shared/environments'
@@ -77,6 +77,17 @@ test('a link names another environment’s chat by its address there, and opens 
   assert.deepEqual(chatsAtAddress(rows, link('env-mini', 'rw1')), [])
   assert.equal(chatsAtAddress(rows, link(null, 'rw1'))[0]?.environmentId, null)
   assert.deepEqual(chatsAtAddress([], link(null, 'rw1')), [], 'rows that no longer hold it open nothing')
+})
+
+test('the chats of the long-lived agents are in no list, by the mark on their container alone', () => {
+  const views = [source('ssh:build-box', 'build-box', null), source('ssh:agents', "The agents' computer", null)]
+  const agents = { ...entry('env-agents', { kind: 'ssh', machine: 'agents' }) }
+  const marked = { ...agents, chatContainer: { stopped: false, residents: true as const } }
+  assert.deepEqual(
+    withoutResidents(views, [...environments, marked]).map((view) => view.route),
+    ['ssh:build-box'],
+  )
+  assert.equal(withoutResidents(views, [...environments, { ...agents, chatContainer: { stopped: false } }]).length, 2)
 })
 
 test('a link to a chat a window here holds opens by its address, spending its snooze, and asks for its agent', () => {

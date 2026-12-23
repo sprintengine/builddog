@@ -9,6 +9,7 @@ import {
   configureEnvironmentStudio,
   environmentRefusal,
   holdEnvironmentStudio,
+  keepUnlistedRoute,
 } from './environmentStudio'
 import { readKnowledgeBase } from './knowledgeBases'
 import { readNewChatMemory } from './newChatMemory'
@@ -106,4 +107,41 @@ test('the chats a held WSL connection lists come back in folders as this compute
     folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
     worktree: { projectFolder: 'D:\\code' },
   })
+})
+
+test('a route that the list leaves out on purpose keeps its connection while the desktop that carries it is listed', async () => {
+  const relay = 'relay:mini.env-agents'
+  const mini = { routes: [{ kind: 'tailnet', connection: 'mini' }] }
+  let listed: unknown[] = [mini]
+  let changed = () => {}
+  const closed: string[] = []
+  const api = {
+    environmentsList: async () => listed,
+    onEnvironmentsChanged: (listener: () => void) => {
+      changed = listener
+      return () => {}
+    },
+  } as never
+  configureEnvironmentStudio(api, {
+    connect: async (route) =>
+      ({ state: 'open', close: () => closed.push(route), closed: new Promise(() => {}) }) as never,
+  })
+  const listChanged = async () => {
+    changed()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  const letGo = keepUnlistedRoute(relay, 'tailnet:mini')
+  await holdEnvironmentStudio({ route: relay, name: 'mac-mini' }, { api }).client
+  await listChanged()
+  assert.deepEqual(closed, [])
+  // The pairing is forgotten.
+  listed = []
+  await listChanged()
+  assert.deepEqual(closed, [relay])
+  // A route that nothing keeps goes as it always did.
+  letGo()
+  listed = [mini]
+  await holdEnvironmentStudio({ route: relay, name: 'mac-mini' }, { api }).client
+  await listChanged()
+  assert.deepEqual(closed, [relay, relay])
 })

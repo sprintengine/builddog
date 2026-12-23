@@ -824,7 +824,9 @@ export function NewChatScreen({
     const result = await apiFor(next.deviceId)?.listWorkspaces();
     // Dog's own chat is no project, whatever its folder is called.
     const named = result?.ok
-      ? (result.data ?? []).filter((workspace) => workspace.projectName === target.projectName && !workspace.dog)
+      ? (result.data ?? []).filter(
+          (workspace) => workspace.projectName === target.projectName && !workspace.dog && !workspace.resident,
+        )
       : [];
     const match = named.find((workspace) => !workspace.worktree) ?? named[0];
     if (!match) {

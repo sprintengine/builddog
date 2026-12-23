@@ -1,6 +1,8 @@
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
 import type { StudioDog } from '../../server/core/studio-dog'
+import type { StudioResidents } from '../../server/rpc/studio-residents'
+import type { StudioResidentComputer } from '../../server/rpc/studio-resident-computer'
 import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSecrets } from '../../server/agent-secrets/agent-secrets'
@@ -289,6 +291,10 @@ export type StudioRpcServiceOptions = {
   editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
+  /** The person's long-lived agents (`residents`). */
+  residents?: StudioResidents
+  /** Those agents' chats and browser, in their container (`resident-computer`). */
+  residentComputer?: StudioResidentComputer
   /** The surfaces that chats' agents drew, for every client. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for (`agent-secrets`). */
@@ -617,6 +623,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
       ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       ...(options.dog ? { dog: options.dog } : {}),
+      ...(options.residents ? { residents: options.residents } : {}),
+      ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
