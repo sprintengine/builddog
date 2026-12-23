@@ -134,14 +134,145 @@ export type ActivityPromptsInput = {
   limit?: number
 }
 
-export type ModuleActivityErrorCode = 'not_permitted' | 'approval_required' | 'invalid_input' | 'unavailable'
+export type ModuleActivityErrorCode =
+  'not_permitted' | 'approval_required' | 'invalid_input' | 'not_found' | 'unavailable'
 
 export type ModuleActivityResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: ModuleActivityErrorCode; message: string }
 
+// ── A chat's steps ────────────────────────────────────────────────────────
+
+export type ActivityChatRef = { workspaceId: string; agentId: string }
+
+export type ActivityCallKind =
+  | 'command'
+  | 'file_read'
+  | 'file_edit'
+  | 'file_write'
+  | 'search'
+  | 'list'
+  | 'web'
+  | 'mcp'
+  | 'subagent'
+  | 'todo'
+  | 'other'
+
+export type ActivityCallFile = { path: string; added?: number; removed?: number }
+
+export type ActivityCall = {
+  id: string
+  name: string
+  kind: ActivityCallKind
+  summary: string
+  status: 'running' | 'ok' | 'error' | 'declined' | 'stopped'
+  failed: boolean
+  startedAt?: number
+  endedAt?: number
+  files: ActivityCallFile[]
+  added?: number
+  removed?: number
+  outputCut?: true
+}
+
+export type ActivityStep = {
+  id: string
+  turnId: string | null
+  laneId: string | null
+  said?: string
+  saidCut?: true
+  thought?: string
+  thoughtCut?: true
+  summary: string
+  calls: ActivityCall[]
+  added?: number
+  removed?: number
+  failed: number
+  state: 'running' | 'done'
+  startedAt?: number
+  endedAt?: number
+}
+
+export type ActivityMessage = {
+  id: string
+  seq?: number
+  turnId: string | null
+  laneId: string | null
+  at?: number
+  text: string
+  textCut?: true
+  images?: number
+}
+
+export type ActivityLane = {
+  id: string
+  parentId: string | null
+  stepId: string | null
+  turnId: string | null
+  name?: string
+  kind?: string
+  state: 'running' | 'completed' | 'failed' | 'stopped' | 'unknown'
+  startedAt?: number
+  endedAt?: number
+  reply?: string
+  replyCut?: true
+  error?: string
+}
+
+export type ActivityTurn = {
+  id: string
+  state: 'running' | 'completed' | 'failed' | 'interrupted'
+  model?: string
+  startedAt?: number
+  endedAt?: number
+  reply?: string
+  replyCut?: true
+  thought?: string
+  thoughtCut?: true
+  error?: string
+  steered?: true
+}
+
+export type ActivityStepItems = {
+  turns: ActivityTurn[]
+  messages: ActivityMessage[]
+  steps: ActivityStep[]
+  lanes: ActivityLane[]
+}
+
+export type ActivityStepsPage = ActivityStepItems & { hasMore: boolean; before: number | null }
+
+export type ActivityStepsOptions = { before?: number; turnLimit?: number }
+
+export type ActivityFollowStepsOptions = { afterSeq?: number; generation?: string; turnLimit?: number }
+
+export type ActivityStepsFrame =
+  | { type: 'snapshot'; page: ActivityStepsPage; reset?: true; generation?: string }
+  | ({ type: 'changed'; seq: number } & ActivityStepItems)
+  | { type: 'synchronized'; seq: number; generation?: string }
+  | { type: 'error'; message: string }
+
+export type ActivityStepDetail = {
+  input: unknown
+  output: unknown
+  status: 'ok' | 'error' | 'declined' | 'stopped'
+  exitCode?: number
+  mime?: string
+  cut: boolean
+}
+
 export type ModuleActivityService = {
   listChats(input?: ActivityListChatsInput): Promise<ModuleActivityResult<{ chats: ActivityChatSummary[] }>>
   prompts(input: ActivityPromptsInput): Promise<ModuleActivityResult<{ prompts: ActivityPrompt[]; truncated: boolean }>>
+  steps(
+    ref: ActivityChatRef,
+    options?: ActivityStepsOptions,
+  ): Promise<ModuleActivityResult<{ page: ActivityStepsPage }>>
+  followSteps(
+    ref: ActivityChatRef,
+    options: ActivityFollowStepsOptions | undefined,
+    onFrame: (frame: ActivityStepsFrame) => void,
+  ): () => void
+  stepDetail(ref: ActivityChatRef, callId: string): Promise<ModuleActivityResult<{ detail: ActivityStepDetail }>>
 }
 
 export type ModuleActivityRegistry = {

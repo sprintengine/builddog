@@ -339,3 +339,35 @@ test('the projection keeps the goal the session last reported, until it is clear
   expect(reported([...opened, event('session_updated', 20, { goal: null })])).toBeNull()
   expect(reported([...opened, event('session_started', 30)])).toBeNull()
 })
+
+test('a question the agent does not wait for stays open past its turn and its session, and holds nothing up', () => {
+  const asked = (blocking?: false) => [
+    event('turn_started', 1, { turnId: 't1' }),
+    event('approval_requested', 2, {
+      turnId: 't1',
+      requestId: 'q',
+      kind: 'question',
+      questions: [{ question: 'Red or Blue?', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] }],
+      ...(blocking === false ? { blocking } : {}),
+    }),
+    event('turn_completed', 3, { turnId: 't1' }),
+    event('session_closed', 4),
+  ]
+  const phone = { sessionEndSettlesWork: true }
+  const statusOf = (events: ConversationEvent[]) => {
+    const projection = projectConversation(events, [], phone)
+    const card = projection.entries.find((entry) => entry.kind === 'approval')
+    return [card?.kind === 'approval' ? card.status : undefined, projection.awaitingApproval]
+  }
+  expect(statusOf(asked(false))).toEqual(['pending', false])
+  expect(statusOf(asked())).toEqual(['cancelled', false])
+  expect(projectConversation(asked().slice(0, 2), []).awaitingApproval).toBe(true)
+  // Stop closes it with the turn, as it closes every other card.
+  expect(
+    statusOf([...asked(false).slice(0, 2), event('turn_failed', 3, { turnId: 't1', reason: 'interrupted' })]),
+  ).toEqual(['cancelled', false])
+  expect(statusOf([...asked(false), event('approval_resolved', 5, { requestId: 'q', approved: true })])).toEqual([
+    'approved',
+    false,
+  ])
+})

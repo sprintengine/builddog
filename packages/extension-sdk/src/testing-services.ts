@@ -39,10 +39,17 @@ import type {
   WorkspaceCreateResult,
 } from './index.js'
 import type {
+  ActivityChatRef,
   ActivityChatSummary,
+  ActivityFollowStepsOptions,
   ActivityListChatsInput,
   ActivityPrompt,
   ActivityPromptsInput,
+  ActivityStepDetail,
+  ActivityStepItems,
+  ActivityStepsFrame,
+  ActivityStepsOptions,
+  ActivityStepsPage,
   UsageGroupBy,
   UsageLimits,
   UsageLimitSnapshot,
@@ -2677,6 +2684,16 @@ export type FakeActivity = {
   addChat(chat: Partial<ActivityChatSummary> & { workspaceId: string; agentId: string }): void
   /** Add a message the person sent (with the tail of the reply, if any). */
   addPrompt(prompt: ActivityPrompt): void
+  /**
+   * What a chat holds, oldest first; a list left out is empty. Adds the chat
+   * when `addChat` has not. A follower gets it as a snapshot with
+   * `reset: true`. An item whose `turnId` is null is on the newest page.
+   */
+  setSteps(ref: ActivityChatRef, items: Partial<ActivityStepItems>): void
+  /** Add items to a chat, or replace them by id, and send its followers one `changed` frame. */
+  changeSteps(ref: ActivityChatRef, items: Partial<ActivityStepItems>): void
+  /** What `stepDetail` answers for a call; without it, `not_found`. */
+  setStepDetail(ref: ActivityChatRef, callId: string, detail: ActivityStepDetail): void
   /** Every chat added, open workspace or not. */
   chats(): ActivityChatSummary[]
 }
@@ -2707,7 +2724,144 @@ function activityRegistry(context: FakeServiceContext): { registry: object; hand
   const reachable = (workspaceId: string, only?: string): boolean =>
     (only === undefined || workspaceId === only) && workspaces.find(workspaceId) !== undefined
 
+  // Each chat's steps. `changedAt` is the sequence of each item's last change,
+  // which a follow that comes back with a cursor is caught up from.
+  type Steps = {
+    items: ActivityStepItems
+    changedAt: Map<string, number>
+    seq: number
+    generation: number
+    details: Map<string, ActivityStepDetail>
+  }
+  type Follower = { ref: ActivityChatRef; options: ActivityFollowStepsOptions; onFrame: OnFrame; started: boolean }
+  type OnFrame = (frame: ActivityStepsFrame) => void
+  const lists = ['turns', 'messages', 'steps', 'lanes'] as const
+  const steps = new Map<string, Steps>()
+  const followers = new Set<Follower>()
+  const keyOf = (ref: ActivityChatRef): string => `${ref.workspaceId}\u0000${ref.agentId}`
+  const itemsOf = (items: Partial<ActivityStepItems>): ActivityStepItems =>
+    structuredClone({
+      turns: items.turns ?? [],
+      messages: items.messages ?? [],
+      steps: items.steps ?? [],
+      lanes: items.lanes ?? [],
+    })
+  const stepsOf = (ref: ActivityChatRef): Steps => {
+    const key = keyOf(ref)
+    let held = steps.get(key)
+    if (!held) {
+      held = { items: itemsOf({}), changedAt: new Map(), seq: 0, generation: 1, details: new Map() }
+      steps.set(key, held)
+    }
+    return held
+  }
+  const known = (ref: ActivityChatRef): boolean => chats.has(keyOf(ref)) && reachable(ref.workspaceId)
+  const refIssue = (ref: unknown): string | null => {
+    const { workspaceId, agentId } = (ref ?? {}) as Partial<Record<'workspaceId' | 'agentId', unknown>>
+    return typeof workspaceId === 'string' && workspaceId.trim() && typeof agentId === 'string' && agentId.trim()
+      ? null
+      : 'A chat ref names its workspaceId and agentId.'
+  }
+  const optionsIssue = (options: (ActivityStepsOptions & ActivityFollowStepsOptions) | undefined): string | null => {
+    const { before, turnLimit, afterSeq } = options ?? {}
+    if (turnLimit !== undefined && !(Number.isInteger(turnLimit) && turnLimit >= 1 && turnLimit <= 100))
+      return '"turnLimit" must be between 1 and 100.'
+    if (before !== undefined && !(Number.isSafeInteger(before) && before > 0))
+      return '"before" must be the "before" of a page.'
+    if (afterSeq !== undefined && !(Number.isSafeInteger(afterSeq) && afterSeq >= 0))
+      return '"afterSeq" must be a sequence number.'
+    return null
+  }
+  const refused = (ref: ActivityChatRef) => {
+    const issue = refIssue(ref)
+    if (issue) return failure('invalid_input', issue)
+    if (!known(ref)) return failure('not_found', `No chat "${ref.agentId}" in an open workspace "${ref.workspaceId}".`)
+    return workspaces.find(ref.workspaceId)?.folderPath
+      ? null
+      : failure('unavailable', `Workspace "${ref.workspaceId}" has no project folder.`)
+  }
+  // `before` counts the turns that are older than the page it came with.
+  const pageOf = ({ items }: Steps, options: ActivityStepsOptions = {}): ActivityStepsPage => {
+    const end = Math.min(options.before ?? items.turns.length, items.turns.length)
+    const start = Math.max(0, end - (options.turnLimit ?? 10))
+    const turns = items.turns.slice(start, end)
+    const ids = new Set(turns.map((turn) => turn.id))
+    const here = (item: { turnId: string | null }): boolean =>
+      item.turnId === null ? options.before === undefined : ids.has(item.turnId)
+    return structuredClone({
+      turns,
+      messages: items.messages.filter(here),
+      steps: items.steps.filter(here),
+      lanes: items.lanes.filter(here),
+      hasMore: start > 0,
+      before: start > 0 ? start : null,
+    })
+  }
+  const generationOf = (held: Steps): string => `fake-${held.generation}`
+  const sendSnapshot = ({ ref, options, onFrame }: Follower, reset: boolean): void => {
+    const held = stepsOf(ref)
+    const page = pageOf(held, options.turnLimit === undefined ? {} : { turnLimit: options.turnLimit })
+    onFrame({ type: 'snapshot', page, ...(reset ? { reset: true as const } : {}), generation: generationOf(held) })
+    onFrame({ type: 'synchronized', seq: held.seq, generation: generationOf(held) })
+  }
+  const startFollower = (follower: Follower): void => {
+    follower.started = true
+    const { ref, options, onFrame } = follower
+    const held = stepsOf(ref)
+    const { afterSeq, generation } = options
+    if (!workspaces.find(ref.workspaceId)?.folderPath) {
+      followers.delete(follower)
+      onFrame({ type: 'error', message: `Workspace "${ref.workspaceId}" has no project folder.` })
+    } else if (afterSeq === undefined || generation !== generationOf(held) || afterSeq > held.seq) {
+      sendSnapshot(follower, afterSeq !== undefined)
+    } else {
+      const changed = itemsOf({})
+      for (const list of lists)
+        (changed[list] as { id: string }[]) = structuredClone(
+          held.items[list].filter((item) => (held.changedAt.get(`${list}:${item.id}`) ?? 0) > afterSeq),
+        )
+      if (lists.some((list) => changed[list].length > 0)) onFrame({ type: 'changed', seq: held.seq, ...changed })
+      onFrame({ type: 'synchronized', seq: held.seq, generation: generationOf(held) })
+    }
+  }
+  // A follow of a chat that is not known yet starts when it is, as on the host.
+  const startWaiting = (): void => {
+    for (const follower of [...followers]) if (!follower.started && known(follower.ref)) startFollower(follower)
+  }
+  const followersOf = (ref: ActivityChatRef): Follower[] =>
+    [...followers].filter((follower) => follower.started && keyOf(follower.ref) === keyOf(ref))
+
   const registry = {
+    async steps(_m: string, ref: ActivityChatRef, options?: ActivityStepsOptions) {
+      const issue = optionsIssue(options)
+      if (issue) return failure('invalid_input', issue)
+      return refused(ref) ?? { ok: true as const, page: pageOf(stepsOf(ref), options) }
+    },
+    followSteps(
+      _m: string,
+      ref: ActivityChatRef,
+      options: ActivityFollowStepsOptions | undefined,
+      onFrame: (frame: ActivityStepsFrame) => void,
+    ) {
+      const issue = refIssue(ref) ?? optionsIssue(options)
+      if (issue) throw new Error(issue)
+      const follower: Follower = { ref: { ...ref }, options: { ...options }, onFrame, started: false }
+      followers.add(follower)
+      startWaiting()
+      return () => {
+        followers.delete(follower)
+      }
+    },
+    async stepDetail(_m: string, ref: ActivityChatRef, callId: string) {
+      if (typeof callId !== 'string' || !callId.trim())
+        return failure('invalid_input', '"callId" must be the id of a call.')
+      const refusal = refused(ref)
+      if (refusal) return refusal
+      const detail = stepsOf(ref).details.get(callId)
+      return detail
+        ? { ok: true as const, detail: structuredClone(detail) }
+        : failure('not_found', `Nothing was kept of a call "${callId}" in this chat.`)
+    },
     async listChats(_m: string, input?: ActivityListChatsInput) {
       const invalid = invalidWindow(input?.from, input?.to, false) ?? invalidWorkspace(input?.workspaceId)
       if (invalid) return failure('invalid_input', invalid)
@@ -2755,9 +2909,39 @@ function activityRegistry(context: FakeServiceContext): { registry: object; hand
         status: 'ready',
         ...structuredClone(chat),
       })
+      startWaiting()
     },
     addPrompt(prompt) {
       prompts.push(structuredClone(prompt))
+    },
+    setSteps(ref, items) {
+      const held = stepsOf(ref)
+      held.items = itemsOf(items)
+      held.changedAt.clear()
+      held.seq += 1
+      held.generation += 1
+      for (const follower of followersOf(ref)) sendSnapshot(follower, true)
+      if (!chats.has(keyOf(ref))) handle.addChat({ ...ref })
+    },
+    changeSteps(ref, items) {
+      if (!chats.has(keyOf(ref))) handle.addChat({ ...ref })
+      const held = stepsOf(ref)
+      const changed = itemsOf(items)
+      held.seq += 1
+      for (const list of lists) {
+        const all = held.items[list] as { id: string }[]
+        for (const item of changed[list]) {
+          const at = all.findIndex((candidate) => candidate.id === item.id)
+          if (at < 0) all.push(structuredClone(item))
+          else all[at] = structuredClone(item)
+          held.changedAt.set(`${list}:${item.id}`, held.seq)
+        }
+      }
+      for (const { onFrame } of followersOf(ref))
+        onFrame({ type: 'changed', seq: held.seq, ...structuredClone(changed) })
+    },
+    setStepDetail(ref, callId, detail) {
+      stepsOf(ref).details.set(callId, structuredClone(detail))
     },
     chats: () => structuredClone([...chats.values()]),
   }

@@ -554,6 +554,8 @@ export type RemoteNewChatLaunch = {
    * Absent for one that does not: the panel offered no level there.
    */
   effort?: string
+  /** At its model's faster speed, where that machine takes it (`conversation-fast-mode`). */
+  fast?: true
   /**
    * The branch the chat starts on over there, as the panel read it before the
    * create: the checkout's, or the picked worktree's. A new worktree's branch
@@ -2714,6 +2716,7 @@ export default function NewAgentPanel({
         cliModel: confirm.model ?? null,
         permissionPreset: effectivePreset,
         ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        ...(confirm.fast ? { fast: true as const } : {}),
         branch: null,
         remoteRepository: null,
       })
@@ -2766,6 +2769,7 @@ export default function NewAgentPanel({
         cliModel: confirm.model ?? null,
         permissionPreset: effectivePreset,
         ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        ...(confirm.fast ? { fast: true as const } : {}),
         // The seat's checkout is a worktree's, not the project's, when the project is named by its folder.
         branch: folder !== null || projectFolder !== null ? null : (remoteTarget.checkout?.branch ?? null),
         // A worktree cut for it from the default branch on origin, by its name.
@@ -2822,6 +2826,7 @@ export default function NewAgentPanel({
         cliModel: confirm.model ?? null,
         permissionPreset: effectivePreset,
         ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        ...(confirm.fast ? { fast: true as const } : {}),
         branch: null,
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: null,
@@ -4128,6 +4133,9 @@ export default function NewAgentPanel({
                 onSelectModel={(cli, next) => composer.setEngineModel(selection, cli, next)}
                 onSelectReasoning={(cli, next) => composer.setEngineReasoning(selection, cli, next)}
                 effortOffered={effortOffered}
+                {...(isChatLaunch && !scheduled
+                  ? { fast: { on: composer.fastForSelection(selection, launchCli), onChange: composer.setFast } }
+                  : {})}
                 // Permissions live in the picker rather than on a chip beside
                 // it (owner, 2026-09-05). A preset is a property of the runtime
                 // the row names — each CLI spells bypass its own way — so it is

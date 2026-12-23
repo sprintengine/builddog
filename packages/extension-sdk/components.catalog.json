@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "catalogId": "builddog/catalog/9",
+  "catalogId": "builddog/catalog/10",
   "protocolVersion": "1.0",
   "title": "BuildDog components",
   "description": "BuildDog's components catalogue in A2UI form: the components that every BuildDog client draws with its own controls.",
@@ -5259,6 +5259,234 @@
         }
       ],
       "unevaluatedProperties": false
+    },
+    "SecretField": {
+      "type": "object",
+      "description": "Since catalogue 9.",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "SecretField"
+            },
+            "visible": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "label": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "name": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "sites": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 267,
+                    "pattern": "^https:\\/\\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?$"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "placeholder": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "saved": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "disabled": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "onSaved": {
+              "$ref": "common_types.json#/$defs/Action"
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "name",
+            "sites",
+            "onSaved"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Timeline": {
+      "type": "object",
+      "description": "Since catalogue 10.",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Timeline"
+            },
+            "visible": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "label": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "items": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/TimelineItem"
+                  }
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "selected": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "defaultSelected": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "layout": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "auto",
+                    "list",
+                    "graph"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "follow": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "maxHeight": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "sm",
+                    "md",
+                    "lg",
+                    "none"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "onSelect": {
+              "$ref": "common_types.json#/$defs/Action"
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "items"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
     }
   },
   "functions": {
@@ -5891,7 +6119,7 @@
     },
     "openChat": {
       "type": "object",
-      "description": "Brings a chat to the front, by its agent id, in the viewer's window: a chat of `workspaceId` when it is given, or else of the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
+      "description": "Brings a chat to the front, by its agent id, in the viewer's window: a chat of `workspaceId` when it is given, or else of the surface's workspace. A door is in no workspace, so a door names it. `item` takes the person to a place in the chat: the id of a step, a call, a message, a turn or a lane, as the activity service names it. An item that the chat does not hold leaves the chat where it is, and the surface says so. Only a press can run it.",
       "returnType": "void",
       "allowedCallers": "rendererOnly",
       "requiresUserActivation": true,
@@ -5906,6 +6134,9 @@
               "$ref": "common_types.json#/$defs/DynamicString"
             },
             "workspaceId": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "item": {
               "$ref": "common_types.json#/$defs/DynamicString"
             }
           },
@@ -5949,6 +6180,42 @@
           },
           "required": [
             "path"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "unevaluatedProperties": false
+    },
+    "quoteInChat": {
+      "type": "object",
+      "description": "Brings a chat to the front and puts `text` in its message box as a quote, where the caret is, for the person to add to and send. What they had typed stays, and nothing is sent. The text is at most 8,000 characters, and the surface says so when it is longer. The chat is named as `openChat` names it. Only a press can run it.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "quoteInChat"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "workspaceId": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "text": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "id",
+            "text"
           ],
           "unevaluatedProperties": false
         }
@@ -6130,6 +6397,12 @@
         },
         {
           "$ref": "#/components/Steps"
+        },
+        {
+          "$ref": "#/components/SecretField"
+        },
+        {
+          "$ref": "#/components/Timeline"
         }
       ]
     },
@@ -6197,6 +6470,9 @@
         },
         {
           "$ref": "#/functions/openFile"
+        },
+        {
+          "$ref": "#/functions/quoteInChat"
         }
       ]
     },
@@ -6271,6 +6547,76 @@
       "required": [
         "key",
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "TimelineItem": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]{1,64}$"
+        },
+        "kind": {
+          "enum": [
+            "step",
+            "note",
+            "branch"
+          ]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "running",
+            "done",
+            "failed",
+            "abandoned"
+          ]
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "startedAt": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        },
+        "endedAt": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        }
+      },
+      "required": [
+        "key",
+        "title"
       ],
       "additionalProperties": false
     }

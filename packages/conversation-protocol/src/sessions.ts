@@ -157,8 +157,17 @@ export type ConversationSessionActionResult =
   // `session_not_found` (CONVERSATION_SESSION_NOT_FOUND), `busy`, a send
   // that arrived while a turn runs, to send again after `retryAfterMs`, and
   // `ceiling_exceeded`, a command held to a `limit` for a chat that runs
-  // looser than it.
-  | { ok: false; message: string; event?: ConversationEvent; code?: string; retryAfterMs?: number }
+  // looser than it. `untilTurnEnds` is on a `busy` that no retry gets past
+  // while the turn runs: a message that opens with a slash command, sent to
+  // go into the turn. Its sender queues it.
+  | {
+      ok: false
+      message: string
+      event?: ConversationEvent
+      code?: string
+      retryAfterMs?: number
+      untilTurnEnds?: true
+    }
 
 /**
  * The refusal of a call about a session the runtime does not hold: the
@@ -315,8 +324,15 @@ export type ConversationForkResult = { ok: true } | { ok: false; message: string
 export type ConversationListSessionsResult =
   { ok: true; sessions: ConversationSessionSummary[] } | { ok: false; message: string }
 
-/** `authUrl` is where a sign-in is finished, in the person's browser; the CLI waits on its own callback. */
-export type ConversationMcpServerActionResult = { ok: true; authUrl?: string } | { ok: false; message: string }
+/**
+ * `authUrl` is where a sign-in is finished, in the person's browser; the CLI
+ * waits on its own callback, on the loopback of the machine that runs the chat.
+ * `takesCallbackUrl` says that a browser on another device can finish it too:
+ * the address that the browser ends on is sent back as the action's
+ * `callbackUrl`.
+ */
+export type ConversationMcpServerActionResult =
+  { ok: true; authUrl?: string; takesCallbackUrl?: true } | { ok: false; message: string }
 
 /** `cancelled`: called off before it was answered, which says nothing to the person. */
 export type ConversationSideQuestionResult =

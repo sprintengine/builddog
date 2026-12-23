@@ -345,3 +345,54 @@ test('a waiting action acts as the connection is when it reaches the worker, and
   await answer()
   assert.equal(receives().length, 2)
 })
+
+test('the agent that a subscription names reaches the panel, under each viewer that the hub makes for it', () => {
+  const { hub, calls, subscriber } = harness()
+  const one = subscriber()
+  hub.open({ ...one.made, params: { ...one.made.params, agentId: 'agent-1' } })
+  hub.workers.closed('acme.tasks', subscribed(calls)[0]!)
+  const viewers = calls.flatMap((call) => (call.kind === 'surface-subscribe' ? [call.viewer] : []))
+  assert.deepEqual(
+    viewers.map((viewer) => viewer.agentId),
+    ['agent-1', 'agent-1'],
+  )
+})
+
+test('a SecretField’s value goes to the secrets of the extension that the viewer views, and never to its worker', async () => {
+  const kept: unknown[] = []
+  let fails = false
+  const calls: WorkerSurfaceCall[] = []
+  const logged: string[] = []
+  const hub = createSurfacePanelHub({
+    workers: () => ({
+      surfaceStanding: () => 'declared',
+      surfaceCall: async (_extension, call) => void calls.push(call),
+      surfaceLeave: () => undefined,
+    }),
+    keepSecret: async (extensionId, secret) => {
+      if (fails) throw new Error(`no: ${secret.value}`)
+      kept.push([extensionId, secret])
+      return { ok: true }
+    },
+    log: (message) => logged.push(message),
+  })
+  hub.open({
+    connectionId: 'c1',
+    params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: null },
+    invokers,
+    push: () => undefined,
+    backlog: () => ({ frames: 0, bytes: 0, connection: { frames: 0, bytes: 0, maxFrames: 1024, maxBytes: 1024 } }),
+    dropBacklog: () => undefined,
+  })
+  const viewer = (calls[0] as { viewer: { id: string } }).viewer.id
+  const secret = { name: 'key', sites: ['https://api.example.com'], value: 'made-up-value-93471' }
+  assert.deepEqual(await hub.saveSecret('c1', viewer, secret, ownerInvoker()), { ok: true })
+  assert.deepEqual(kept, [['acme.tasks', secret]])
+  // Another connection cannot name this one's viewer.
+  assert.equal((await hub.saveSecret('c2', viewer, secret, ownerInvoker())).ok, false)
+  fails = true
+  const failed = await hub.saveSecret('c1', viewer, secret, ownerInvoker())
+  assert.equal(failed.ok, false)
+  assert.equal(kept.length, 1)
+  assert.equal(JSON.stringify([calls, logged, failed]).includes('93471'), false)
+})

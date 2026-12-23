@@ -174,6 +174,9 @@ function farMethods(
     })),
     'conversation.send': typed('conversation.send', () => ({})),
     'conversation.cancelQueued': typed('conversation.cancelQueued', () => ({})),
+    'conversation.sendQueuedNow': typed('conversation.sendQueuedNow', () => ({})),
+    'conversation.moveQueued': typed('conversation.moveQueued', () => ({})),
+    'conversation.resumeQueued': typed('conversation.resumeQueued', () => ({})),
     'conversation.resolveApproval': typed('conversation.resolveApproval', () => ({})),
     'conversation.answerQuestion': typed('conversation.answerQuestion', () => ({})),
     'conversation.interrupt': typed('conversation.interrupt', () => ({})),
@@ -234,6 +237,27 @@ function farMethods(
       modelId: asked.modelId,
       notice: 'The new model starts with your next message.',
     })),
+    // The agents that machine runs: the chat's own, another, and a CLI with no chats.
+    'cliRuntimes.list': typed('cliRuntimes.list', () => ({
+      clis: [
+        { id: 'claude-code', displayName: 'Claude Code', catalog: { conversational: true, models: [] } },
+        {
+          id: 'codex',
+          displayName: 'Codex',
+          catalog: { conversational: true, models: [{ id: 'gpt-6', label: 'GPT-6' }] },
+        },
+        {
+          id: 'cursor',
+          displayName: 'Cursor',
+          catalog: {
+            conversational: true,
+            chatNamesModels: true,
+            models: [{ id: 'terminal-id', label: 'Terminal model' }],
+          },
+        },
+        { id: 'plain', displayName: 'Plain', catalog: { conversational: false, models: [] } },
+      ],
+    })),
     // The composer's reads of the chat's folder over there, by the chat's key.
     'conversation.searchFiles': typed('conversation.searchFiles', () => ({
       entries: [{ path: 'docs/release-notes.md', kind: 'file' }],
@@ -289,6 +313,7 @@ async function mountRemote({
   permissionPreset,
   models,
   modelSwitch = false,
+  agentSwitch = false,
   permissionModes = false,
   cliPermissionModes = false,
   queuedSends = false,
@@ -296,6 +321,7 @@ async function mountRemote({
   permanentApprovals = false,
   quotes = false,
   steerSends = false,
+  declineSends = true,
   stopSubagents = false,
   messageSubagents = false,
   handoff = false,
@@ -340,6 +366,8 @@ async function mountRemote({
   permissionPreset?: MeshConversation['permissionPreset']
   models?: MeshConversation['models']
   modelSwitch?: boolean
+  /** The machine moves a chat to another of its agents (`conversation-agent-switch`). */
+  agentSwitch?: boolean
   permissionModes?: boolean
   /** The machine runs chats on their CLI's own modes (`conversation-cli-permission-modes`). */
   cliPermissionModes?: boolean
@@ -350,6 +378,8 @@ async function mountRemote({
   permanentApprovals?: boolean
   quotes?: boolean
   steerSends?: boolean
+  /** The machine takes words that decline a request (`conversation-decline-sends`). */
+  declineSends?: boolean
   /** The machine stops one agent of a chat by itself (`conversation-stop-subagent`). */
   stopSubagents?: boolean
   messageSubagents?: boolean
@@ -553,6 +583,7 @@ async function mountRemote({
       }),
       conversationCapabilities: served({
         'conversation-models': modelSwitch,
+        'conversation-agent-switch': agentSwitch,
         'conversation-permission-modes': permissionModes,
         'conversation-cli-permission-modes': cliPermissionModes,
         'conversation-queued-sends': queuedSends,
@@ -560,6 +591,7 @@ async function mountRemote({
         'conversation-permanent-approvals': permanentApprovals,
         'conversation-quote-tokens': quotes,
         'conversation-steer-sends': steerSends,
+        'conversation-decline-sends': declineSends,
         'conversation-stop-subagent': stopSubagents,
         'conversation-agent-message': messageSubagents,
         'conversation-handoff': handoff,
@@ -871,21 +903,22 @@ test('a machine that saves the rule offers "always allow" in its workspace, and 
 test('a send goes to the machine that holds the conversation, with no session started here', async () => {
   const chat = await mountRemote({ access: 'operate' })
   try {
-    // The turn is still waiting on its approval, so a send queues; answering
-    // lets it through, as it would on the desktop itself.
-    await chat.act(async () => chat.type('Try it with --runInBand'))
-    await chat.act(async () => chat.enter())
-    expect(chat.host.textContent).toContain('Queued')
-    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
       key: ref,
       requestId: 'approval-1',
       decision: 'deny',
     })
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    // The turn still runs, so a send queues, and goes when it ends.
+    await chat.act(async () => chat.type('Try it with --runInBand'))
+    await chat.act(async () => chat.enter())
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
+    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     expect(chat.far['conversation.send']).not.toHaveBeenCalled()
     await chat.act(async () => {
-      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
@@ -918,6 +951,9 @@ test('a send goes to the machine that holds the conversation, with no session st
 test('a message queued for a machine that holds its own queue is handed to it at once, and shown from what it holds', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     // Handed over now, mid-turn, so it goes even if this machine sleeps.
@@ -934,7 +970,6 @@ test('a message queued for a machine that holds its own queue is handed to it at
       }),
     )
     const row = chat.host.querySelector('[aria-label="Queued message"]')
-    expect(row?.textContent).toContain('Queued')
     expect(row?.textContent).toContain('Try it with --runInBand')
     // The turn ending here sends nothing from here: that machine sends it.
     await chat.act(async () => {
@@ -942,8 +977,8 @@ test('a message queued for a machine that holds its own queue is handed to it at
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
-    // Edit takes it back from there into this composer.
-    await chat.act(async () => chat.button('Edit')!.click())
+    // A click on it takes it back from there into this composer.
+    await chat.act(async () => chat.button('Try it with --runInBand')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('Try it with --runInBand')
     await chat.act(async () => chat.emit({ type: 'queued', messages: [] }))
@@ -980,17 +1015,12 @@ async function holdingMessage(options: { steerSends: boolean }) {
   return chat
 }
 
-test('Send now on a message the machine holds takes it back and steers it in, and the turn is not stopped', async () => {
+test('Send now on a message the machine holds is asked of that machine, and the turn is not stopped from here', async () => {
   const chat = await holdingMessage({ steerSends: true })
   try {
     await chat.act(async () => chat.button('Send now')!.click())
-    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
-    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({
-      key: ref,
-      message: 'Keep the print styles square',
-      steer: true,
-      localTurnId: expect.any(String),
-    })
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
     expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
@@ -1037,22 +1067,17 @@ test('Primary+Enter with nothing typed steers in the message the machine holds',
         }),
       ),
     )
-    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
-    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({
-      key: ref,
-      message: 'Keep the print styles square',
-      steer: true,
-      localTurnId: expect.any(String),
-    })
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
     expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
   }
 })
 
-test('a held message that could not be taken back is left to that machine, and the turn is not stopped', async () => {
+test('a held message that could not be sent now is left to that machine, and the turn is not stopped', async () => {
   const chat = await holdingMessage({ steerSends: true })
-  chat.far['conversation.cancelQueued'].mockImplementationOnce(() =>
+  chat.far['conversation.sendQueuedNow'].mockImplementationOnce(() =>
     refused('conflict', 'That message is already being sent.'),
   )
   try {
@@ -1065,13 +1090,172 @@ test('a held message that could not be taken back is left to that machine, and t
   }
 })
 
-test('a machine that takes no steer offers Stop and send for the message it holds, which stops the turn', async () => {
+test('several held messages are a row each, and one is moved, removed or, as a command, never steered', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    const at = 1_700_000_000_000
+    await chat.act(async () =>
+      chat.emit({
+        type: 'queued',
+        messages: [
+          { id: 'sm-1', text: 'First', createdAt: at },
+          { id: 'sm-2', text: '/compact', createdAt: at + 1, command: true },
+          { id: 'sm-3', text: 'Last', createdAt: at + 2 },
+        ],
+      }),
+    )
+    const rows = () => [...chat.host.querySelectorAll<HTMLElement>('[aria-label="Queued message"]')]
+    const buttons = (row: HTMLElement) => [...row.querySelectorAll('button')].map((button) => button.textContent)
+    expect(rows().map((row) => buttons(row).slice(0, 2))).toEqual([
+      ['First', 'Send now'],
+      ['/compact', 'Stop and send'],
+      ['Last', 'Send now'],
+    ])
+    const up = new chat.document.defaultView!.KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true })
+    await chat.act(async () => void chat.button('Last')!.dispatchEvent(up))
+    expect(chat.far['conversation.moveQueued']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      queuedId: 'sm-3',
+      beforeId: 'sm-2',
+    })
+    await chat.act(async () => rows()[0]!.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!.click())
+    expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    expect(chat.draft(), 'let go of, not taken back').toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('two messages queued in a row are handed over one at a time, and one behind a refused one waits behind it here', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    let refuse = () => undefined as void
+    chat.far['conversation.send'].mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new StudioError('unavailable', 'This chat’s queue is full.'))
+        }) as never,
+    )
+    for (const text of ['First', 'Second']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(chat.far['conversation.send'], 'the second waits for the first').toHaveBeenCalledTimes(1)
+    await chat.act(async () => refuse())
+    const rows = [...chat.host.querySelectorAll('[aria-label="Queued message"]')].map((row) => row.textContent)
+    expect(rows.map((text) => text?.replace(/Send now|Stop and send/u, ''))).toEqual(['First', 'Second'])
+    expect(chat.far['conversation.send'], 'nor does it go ahead of it').toHaveBeenCalledTimes(1)
+  } finally {
+    await chat.act(async () => {
+      for (const button of chat.host.querySelectorAll<HTMLButtonElement>('button[aria-label="Remove"]')) button.click()
+    })
+    await chat.unmount()
+  }
+})
+
+test('a message written while the machine still holds others goes behind them, though no turn runs', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    await chat.act(async () => chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) }))
+    await chat.act(async () => chat.type('And then this'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith({ key: ref, message: 'And then this', queue: true })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that takes no steer offers Stop and send for the message it holds, and stops the turn itself', async () => {
   const chat = await holdingMessage({ steerSends: false })
   try {
     expect(chat.button('Send now')).toBeUndefined()
     await chat.act(async () => chat.button('Stop and send')!.click())
-    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('words sent while a request waits decline it, and the send says so; a command is queued', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    queuedSends: true,
+    commands: [{ name: 'compact', description: 'Compact', source: 'cli' }],
+  })
+  try {
+    expect(chat.button('Decline and send'), 'nothing is typed').toBeUndefined()
+    await chat.act(async () => chat.type('/compact'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.type('Use the dry run first'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Use the dry run first', steer: true, declines: 'approval-1' }),
+    )
+    expect(chat.draft()).toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('with several requests waiting, words decline the one that the dock shows', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({
+        type: 'event',
+        event: event('approval_requested', { requestId: 'approval-2', turnId: 'a', action: 'Bash', kind: 'tool' }),
+      }),
+    )
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[aria-label="Next request"]')!.click())
+    await chat.act(async () => chat.type('Not that one'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Not that one', steer: true, declines: 'approval-2' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that knows no such send is offered the ordinary queue while a request waits', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true, declineSends: false })
+  try {
+    await chat.act(async () => chat.type('Use the dry run first'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: 'Use the dry run first',
+      queue: true,
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a queue that a Stop held back over there offers Resume here, and a new message goes straight in', async () => {
+  const chat = await holdingMessage({ steerSends: true })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+      chat.emit({
+        type: 'queued',
+        messages: [{ id: 'sm-1', text: 'Keep the print styles square', createdAt: 1_700_000_000_000, onHold: true }],
+      })
+    })
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(chat.far['conversation.resumeQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref })
+    await chat.act(async () => chat.button('Send now')!.click())
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
+    await chat.act(async () => chat.type('Something else'))
+    await chat.act(async () => chat.enter())
+    const sent = chat.far['conversation.send'].mock.lastCall![0] as Record<string, unknown>
+    expect(sent.message).toBe('Something else')
+    expect(sent.queue, 'not behind the held one').toBeUndefined()
   } finally {
     await chat.unmount()
   }
@@ -2079,9 +2263,59 @@ test('an image dropped on a chat over there that takes images is attached, and g
   }
 })
 
+test('a Stop takes back a message whose picture is still going up, and Resume sends it after the held ones', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
+  const held = { id: 'sm-1', text: 'First', createdAt: 1_700_000_000_000 }
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
+      chat.emit({ type: 'queued', messages: [held] })
+    })
+    let uploaded = () => undefined as void
+    chat.far['uploads.append'].mockImplementationOnce(
+      () => new Promise((resolve) => (uploaded = () => resolve({ received: 8 }))) as never,
+    )
+    await chat.act(async () => {
+      dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
+    })
+    await chat.act(async () => chat.type('With a picture'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('button[aria-label="Stop responding"]')!.click(),
+    )
+    expect(chat.far['conversation.interrupt']).toHaveBeenCalledTimes(1)
+    await chat.act(async () => {
+      chat.emit({ type: 'queued', messages: [{ ...held, onHold: true }] })
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+    })
+    await chat.act(async () => uploaded())
+    expect(chat.far['conversation.send'], 'nothing goes after the Stop').not.toHaveBeenCalled()
+    expect(chat.far['uploads.discard']).toHaveBeenCalledExactlyOnceWith({ uploadIds: ['upload-1'] })
+    const rows = [...chat.host.querySelectorAll('[aria-label="Queued message"]')].map((row) => row.textContent)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('First')
+    expect(rows[1]).toContain('With a picture')
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(chat.far['conversation.resumeQueued']).toHaveBeenCalledTimes(1)
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [held] }))
+    expect(chat.far['conversation.send'], 'behind the one written before it').not.toHaveBeenCalled()
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [] }))
+    expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
+    expect(chat.far['conversation.send'].mock.lastCall![0]).toMatchObject({
+      message: 'With a picture',
+      uploadIds: ['upload-2'],
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a message with a picture queued for a machine that holds it whole goes over at once, and nothing waits here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -2116,8 +2350,8 @@ test('a message with a picture queued for a machine that holds it whole goes ove
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledTimes(1)
-    // Edit brings back the words and the skill, and says the picture did not come.
-    await chat.act(async () => chat.button('Edit')!.click())
+    // A click on it brings back the words and the skill, and says the picture did not come.
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('And this one')
     expect(chat.host.textContent).toContain("Couldn't restore 1 picture from mac-mini. Attach them again to send.")
@@ -2129,6 +2363,9 @@ test('a message with a picture queued for a machine that holds it whole goes ove
 test('a message with a picture waits here for a machine that holds words only', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -2141,7 +2378,7 @@ test('a message with a picture waits here for a machine that holds words only', 
   }
 })
 
-test('Send now on a held message carrying a picture stops the turn there, rather than take it back without it', async () => {
+test('Send now on a held message carrying a picture leaves it whole on the machine that sends it', async () => {
   const chat = await mountRemote({
     access: 'operate',
     queuedSends: true,
@@ -2161,7 +2398,7 @@ test('Send now on a held message carrying a picture stops the turn there, rather
     )
     await chat.act(async () => chat.button('Send now')!.click())
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
-    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
   } finally {
     await chat.unmount()
   }
@@ -2535,6 +2772,72 @@ test('a server that failed over there is retried from the card that "+" opens, t
   }
 })
 
+test('a server over there is signed in to from here, and the address the browser ended on goes back to that machine', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect', 'sign-in'] },
+    extensions: { skills: [], servers: [{ ...failedServer, status: 'needs-auth', error: undefined }] },
+  })
+  const asked = chat.far['conversation.mcpServerAction']
+  asked.mockImplementation(async () => ({ authUrl: 'https://auth.example.com/authorize', takesCallbackUrl: true }))
+  const openExternal = vi.fn()
+  Object.assign((chat.document.defaultView as unknown as { api: object }).api, { openExternal })
+  try {
+    expect(await openExtensions(chat, true)).toBe(true)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click(),
+    )
+    expect(openExternal).toHaveBeenCalledWith('https://auth.example.com/authorize')
+    const form = chat.document.querySelector<HTMLFormElement>('[data-mcp-sign-in-finish]')!
+    const box = form.querySelector('input')!
+    const view = chat.document.defaultView!
+    const address = 'http://localhost:4100/callback?code=abc&state=st-1'
+    await chat.act(async () => {
+      Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value')!.set!.call(box, address)
+      box.dispatchEvent(new view.Event('input', { bubbles: true }))
+    })
+    await chat.act(async () => {
+      form.dispatchEvent(new view.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(asked.mock.calls.map(([params]) => params)).toEqual([
+      { key: ref, serverId: 'tracker', action: 'sign-in' },
+      { key: ref, serverId: 'tracker', action: 'sign-in', callbackUrl: address },
+    ])
+    expect(chat.document.querySelector('[data-mcp-sign-in-finish]')).toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a sign-in over there that no pasted address can finish says so, and offers no box', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['sign-in'] },
+    extensions: { skills: [], servers: [{ ...failedServer, status: 'needs-auth', error: undefined }] },
+  })
+  chat.far['conversation.mcpServerAction'].mockImplementation(async () => ({
+    authUrl: 'https://auth.example.com/authorize',
+  }))
+  Object.assign((chat.document.defaultView as unknown as { api: object }).api, { openExternal: vi.fn() })
+  try {
+    expect(await openExtensions(chat, true)).toBe(true)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click(),
+    )
+    expect(chat.document.querySelector('[data-mcp-sign-in-finish]')).toBeNull()
+    expect(chat.document.body.textContent).toContain('sign in on the machine that runs this chat instead')
+    expect(chat.document.body.textContent).not.toContain('Finish signing in from your browser.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('no server action where the machine does not take one, or lists the chat as taking none', async () => {
   for (const options of [
     { mcpServerActions: false, capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect' as const] } },
@@ -2799,6 +3102,51 @@ test("a chat on a machine that offers model switching lists that machine's model
     expect(engineChip(chat.host)?.textContent).toContain('Sonnet')
     expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
     expect(chat.host.textContent).toContain('The new model starts with your next message.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+const railAgents = (document: Document) =>
+  ['Claude Code', 'Codex', 'Plain'].filter((name) => document.querySelector(`button[aria-label="${name}"]`))
+
+test("the picker offers that machine's other agents, says that one gets the conversation, and moves the chat to it", async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true, agentSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code', 'Codex'])
+    const says = () => chat.document.body.textContent?.includes('gets this conversation with your next message')
+    expect(says()).toBe(false)
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    expect(says()).toBe(true)
+    // One that names its own models is offered at its default, not at its terminal's ids.
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(chat.document.querySelectorAll('[data-model-row="true"]')).toHaveLength(1)
+    expect(chat.document.body.textContent).not.toContain('Terminal model')
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    const row = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')).find((item) =>
+      item.textContent?.includes('GPT-6'),
+    )!
+    const listReads = chat.far['conversation.list'].mock.calls.length
+    await chat.act(async () => row.click())
+    expect(chat.far['conversation.setModel']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      modelId: 'gpt-6',
+      cli: 'codex',
+    })
+    expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that does not move chats offers the chat its own agent alone', async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code'])
+    expect(chat.far['cliRuntimes.list']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
   }
@@ -3614,6 +3962,35 @@ test("a $ in a chat over there lists that machine's skills, and the send carries
       skills: ['systematic-debugging'],
       localTurnId: expect.any(String),
     })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a long paste waits as a text file, and a shorter one is typed', async () => {
+  const chat = await mountRemote({ access: 'operate', messageFiles: true })
+  try {
+    await settleTurn(chat)
+    const attachPastedText = vi.fn(async () => '/Users/dev/pasted/pasted-text.txt')
+    Object.assign(window.api, { attachPastedText })
+    const paste = (text: string) => {
+      const event = new window.Event('paste', { bubbles: true, cancelable: true })
+      Object.assign(event, { clipboardData: { items: [], files: [], types: ['text/plain'], getData: () => text } })
+      chat.composer().dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const log = 'a line of the log\n'.repeat(2000)
+    await chat.act(async () => void paste(log))
+    expect(attachPastedText).toHaveBeenCalledExactlyOnceWith(log)
+    expect(chat.composer().textContent).not.toContain('a line of the log')
+    await chat.act(async () => chat.type('Read it'))
+    await chat.act(async () => chat.enter())
+    expect(chat.readAttachedFile).toHaveBeenCalledExactlyOnceWith('/Users/dev/pasted/pasted-text.txt')
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: 'Read it', uploadIds: ['upload-1'] }),
+    )
+    await chat.act(async () => void paste('short words'))
+    expect(attachPastedText).toHaveBeenCalledOnce()
   } finally {
     await chat.unmount()
   }

@@ -295,6 +295,15 @@ test('the running card lists the servers up and the work left running, with Stop
   expect(onStopBackground).toHaveBeenCalled()
 })
 
+test('a run that the agent scheduled is in the Running pill, with when it runs', () => {
+  const run = { taskId: 'a9bf32ce', kind: 'scheduled' as const, description: 'Check CI', nextRunAt: 1797968460000 }
+  act(() => root.render(<Row input={{ ...QUIET, backgroundTasks: [run] }} />))
+  expect(pill('running')?.getAttribute('aria-label')).toBe('1 scheduled run')
+  act(() => pill('running')!.click())
+  expect(card()?.textContent).toContain('Check CI')
+  expect(card()?.textContent).toMatch(/Runs at \d/)
+})
+
 test('the pull request card lists them open first, and the row hides from its round button', () => {
   const onHide = vi.fn()
   act(() =>

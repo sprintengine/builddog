@@ -3,8 +3,10 @@
 // `node --test` can pin every rule here.
 
 import {
+  parseConversationWireModelTraits,
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
 } from "../../../../packages/conversation-protocol/src/public";
+import { isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { copy } from "../../../../src/shared/copy";
 
 export interface CliRuntimeModel {
@@ -51,6 +53,8 @@ export interface CliRuntimeCatalog {
   /** The line under each row on the desktop: "Z.AI · via Claude Code", or the CLI's name. */
   providerLabel: string;
   allowCustomModelId: boolean;
+  /** The agent names its own models in a chat, so `models` are its terminal's alone. */
+  chatNamesModels?: true;
   /** The picker's rows in its order; every id sharing a `family` is one row. */
   models: CliCatalogModel[];
 }
@@ -66,6 +70,10 @@ export interface CliCatalogModel {
   contextLabel: string;
   /** The picker marks the row New: one of its ids was first listed recently. */
   isNew?: boolean;
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true;
+  /** The effort levels that the model lists, cheapest first. */
+  effortLevels?: string[];
 }
 
 /**
@@ -158,6 +166,7 @@ export function readCliRuntimeCatalog(value: unknown): CliRuntimeCatalog | null 
       familyDefault: model.familyDefault === true,
       contextLabel: contextLabel || copy.phone.conversations.launchLogic.standard,
       ...(model.isNew === true ? { isNew: true } : {}),
+      ...parseConversationWireModelTraits(model),
     });
   }
   return {
@@ -165,6 +174,7 @@ export function readCliRuntimeCatalog(value: unknown): CliRuntimeCatalog | null 
     hostedVia: value.hostedVia === "claude-code" ? "claude-code" : null,
     providerLabel,
     allowCustomModelId: value.allowCustomModelId === true,
+    ...(value.chatNamesModels === true ? { chatNamesModels: true as const } : {}),
     models,
   };
 }
@@ -231,6 +241,9 @@ const CHAT_PRESET_REFUSALS: Readonly<Record<string, readonly PermissionPreset[]>
   cursor: ["manual"],
 };
 
+/** Nothing can make an agent that the person added ask first, so it is held to neither. */
+const CUSTOM_AGENT_PRESET_REFUSALS: readonly PermissionPreset[] = ["manual", "auto"];
+
 /**
  * The CLI a chat provider rides. The desktop names each CLI's chat provider
  * `<cli>-agent`, with one exception kept here rather than guessed: Claude's is
@@ -272,7 +285,9 @@ export function offeredPermissionPresets(input: {
   cli?: string | null;
   current?: PermissionPreset;
 }): (typeof PERMISSION_PRESET_OPTIONS)[number][] {
-  const refused = (input.cli && CHAT_PRESET_REFUSALS[input.cli]) || [];
+  const refused = isCustomAgentCli(input.cli)
+    ? CUSTOM_AGENT_PRESET_REFUSALS
+    : (input.cli && CHAT_PRESET_REFUSALS[input.cli]) || [];
   const allowed = new Set<PermissionPreset>(
     !input.fourPresets
       ? ["bypass", "none"]

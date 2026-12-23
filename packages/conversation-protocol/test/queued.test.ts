@@ -75,6 +75,28 @@ test('a held message is taken back by its id; a malformed one is a bad frame, an
   )
 })
 
+test('a held message is sent now or moved by its id, and a malformed one is a bad frame', () => {
+  const read = (body: Record<string, unknown>) => {
+    const frame = parseConversationClientMessage(command(body))
+    return frame?.type === 'command' ? frame.command : frame
+  }
+  assert.deepEqual(read({ kind: 'sendQueuedNow', queuedId: 'sm-1', note: 1 }), {
+    kind: 'sendQueuedNow',
+    queuedId: 'sm-1',
+  })
+  assert.deepEqual(read({ kind: 'moveQueued', queuedId: 'sm-2', beforeId: 'sm-1' }), {
+    kind: 'moveQueued',
+    queuedId: 'sm-2',
+    beforeId: 'sm-1',
+  })
+  assert.deepEqual(read({ kind: 'moveQueued', queuedId: 'sm-2' }), { kind: 'moveQueued', queuedId: 'sm-2' })
+  assert.deepEqual(read({ kind: 'resumeQueued', note: 1 }), { kind: 'resumeQueued' })
+  assert.equal(read({ kind: 'sendQueuedNow' }), null)
+  assert.equal(read({ kind: 'moveQueued', queuedId: 'sm-2', beforeId: '' }), null)
+  for (const kind of ['sendQueuedNow', 'moveQueued'])
+    assert.equal(explainRejectedConversationMessage(command({ kind })).code, 'invalid_frame', kind)
+})
+
 test('a queued frame is read whole, an unreadable message left out and the rest kept', () => {
   assert.equal(isKnownConversationServerFrameType({ type: 'queued' }), true)
   const frame = parseConversationServerFrame({
@@ -82,6 +104,9 @@ test('a queued frame is read whole, an unreadable message left out and the rest 
     key: { ...key, workspaceRoot: '/Users/dev/app' },
     messages: [
       { id: 'sm-1', text: 'First this.\nThen that.', createdAt: 1_700_000_000_000, extra: 1 },
+      { id: 'sm-5', text: '/compact', createdAt: 1_700_000_000_200, command: true },
+      { id: 'sm-6', text: 'prose', createdAt: 1_700_000_000_300, command: 'yes', onHold: 'yes' },
+      { id: 'sm-7', text: 'Later.', createdAt: 1_700_000_000_400, onHold: true },
       { id: 'sm-2', text: 'Refused.', createdAt: 1_700_000_000_500, failure: 'Conversation session is stopped.' },
       { id: '', text: 'no id', createdAt: 1 },
       { id: 'sm-3', text: 7, createdAt: 1 },
@@ -94,6 +119,9 @@ test('a queued frame is read whole, an unreadable message left out and the rest 
     key,
     messages: [
       { id: 'sm-1', text: 'First this.\nThen that.', createdAt: 1_700_000_000_000 },
+      { id: 'sm-5', text: '/compact', createdAt: 1_700_000_000_200, command: true },
+      { id: 'sm-6', text: 'prose', createdAt: 1_700_000_000_300 },
+      { id: 'sm-7', text: 'Later.', createdAt: 1_700_000_000_400, onHold: true },
       {
         id: 'sm-2',
         text: 'Refused.',

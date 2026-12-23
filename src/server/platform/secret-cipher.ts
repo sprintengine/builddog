@@ -29,6 +29,12 @@ export type SecretCipher = {
    * once: Electron on Linux answers false until the app is ready.
    */
   available(): boolean
+  /**
+   * The key is a file beside the data, which an agent running as the same
+   * user can read. Sealing then hides nothing from that agent, so a value
+   * that an agent must not be given (server/agent-secrets) stays in memory.
+   */
+  keyBesideData?: true
   /** Seal a UTF-8 string. Throws when the cipher is not available. */
   seal(plaintext: string): Buffer
   /** Open what `seal` produced. Throws on another key's ciphertext or a damaged one. */
@@ -158,6 +164,7 @@ export function createKeyFileSecretCipher(options: KeyFileSecretCipherOptions): 
     return loaded
   }
   return {
+    keyBesideData: true,
     available: () => load() !== null,
     seal: (plaintext) => required().seal(plaintext),
     open: (sealed) => required().open(sealed),

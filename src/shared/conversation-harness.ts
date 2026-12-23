@@ -9,8 +9,11 @@
 // CLIs have a chat runtime.
 //
 // Providers that are not a CLI (the API-key providers) are deliberately absent.
+// So are the agents that the person added: their ids say what they are
+// (custom-agents.ts), so each function here answers for them without a list.
 
 import { copy } from './copy'
+import { customAgentCli, customAgentProviderId, isCustomAgentCli } from './custom-agents'
 
 const CONVERSATION_PROVIDER_CLI: Readonly<Record<string, string>> = {
   'claude-agent': 'claude-code',
@@ -61,7 +64,8 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
 const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>> = {
   'claude-code': ['acceptEdits', 'dontAsk'],
   codex: ['workspace'],
-  grok: ['acceptEdits', 'dontAsk'],
+  // Not its Accept edits, which ends a chat's process as it starts.
+  grok: ['dontAsk'],
 }
 
 // The CLI's own sign-in, for a chat whose CLI holds its own login rather than
@@ -71,6 +75,7 @@ const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>>
 const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readonly string[] }>> = {
   'claude-code': { name: 'Claude Code', args: ['auth', 'login'] },
   'kimi-code': { name: 'Kimi Code', args: ['login'] },
+  grok: { name: 'Grok Build', args: ['login'] },
   // `agy acp --login` prints a link, takes the code the browser shows, and exits.
   antigravity: { name: 'Antigravity', args: ['acp', '--login'] },
 }
@@ -85,16 +90,24 @@ export function conversationPermissionModes(cli: string | null | undefined): rea
   return (cli && CONVERSATION_PERMISSION_MODES[cli]) || []
 }
 
+// The protocol has no word for how much an agent may do without asking, so
+// nothing can hold one that the person added to asking first.
+const CUSTOM_AGENT_PRESET_REFUSALS = {
+  manual: copy.shared.conversationHarness.customAgentFollowsItsOwnSettings,
+  auto: copy.shared.conversationHarness.customAgentFollowsItsOwnSettings,
+}
+
 /** The presets a CLI's chat cannot run, each with the reason; empty when it runs every one. */
 export function conversationPermissionPresetRefusals(
   cli: string | null | undefined,
 ): Partial<Record<import('./cli-permission-preset').CliPermissionPreset, string>> {
+  if (isCustomAgentCli(cli)) return CUSTOM_AGENT_PRESET_REFUSALS
   return (cli && CONVERSATION_PERMISSION_PRESET_REFUSALS[cli]) || {}
 }
 
 /** The CLI a conversation provider rides, or null for a provider that is not a CLI. */
 export function cliForConversationProvider(providerId: string | null | undefined): string | null {
-  return (providerId && CONVERSATION_PROVIDER_CLI[providerId]) || null
+  return (providerId && CONVERSATION_PROVIDER_CLI[providerId]) || customAgentCli(providerId)
 }
 
 /** The conversation provider that drives a CLI as a chat, or null when the CLI has none. */
@@ -103,11 +116,11 @@ export function conversationProviderForCli(cli: string | null | undefined): stri
   for (const [providerId, providerCli] of Object.entries(CONVERSATION_PROVIDER_CLI)) {
     if (providerCli === cli) return providerId
   }
-  return null
+  return customAgentProviderId(cli)
 }
 
 /**
- * Every CLI that has a chat runtime. Each one's chat can run on a WSL machine
+ * Every CLI of BuildDog's own that has a chat runtime. Each one's chat can run on a WSL machine
  * as well as on this one: its child is started inside the distribution, with
  * the login and settings under the Linux home (owner ruling 2026-10-01).
  */

@@ -214,6 +214,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'tours:reveal-ack': EDITOR('send'),
   'tours:reveal-request': EDITOR('push'),
   'attached-files:open': ATTACHED('invoke'),
+  'attached-files:paste-text': ATTACHED('invoke'),
   'attached-files:preview': ATTACHED('invoke'),
   'attached-files:read': ATTACHED('invoke'),
   'attached-files:register': ATTACHED('invoke'),

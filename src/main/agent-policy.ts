@@ -5,11 +5,14 @@ import {
   type CliPermissionPreset,
 } from '../shared/cli-permission-preset'
 import type { CliPermissionSetting } from '../shared/cli-permission-mode'
+import { isCustomAgentCli } from '../shared/custom-agents'
 import type { PluginManifest } from '../shared/plugin-manifest'
 import {
   capPermissionPreset,
   policyAgentEnv,
   policyAllowsAgent,
+  policyAllowsCustomAgents,
+  policyCapStopsCustomAgents,
   policyPermissionCap,
   STRICTEST_PERMISSION_LEVEL,
 } from '../shared/policy/policy-limits'
@@ -26,6 +29,10 @@ import { POLICY_PERMISSION_CAPS, type PolicyPermissionCap } from '../shared/poli
 export function agentPolicyRefusal(cli: string | null | undefined): string | null {
   const policy = machinePolicy()
   if (!policy || !cli || policyAllowsAgent(policy, cli)) return null
+  if (isCustomAgentCli(cli)) {
+    if (policyCapStopsCustomAgents(policy)) return copy.main.agentPolicy.customCannotBeHeldToTheCap(policy.organization)
+    if (!policyAllowsCustomAgents(policy)) return copy.main.agentPolicy.customNotAllowed(policy.organization)
+  }
   return copy.main.agentPolicy.notAllowed(policy.organization, cli)
 }
 

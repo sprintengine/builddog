@@ -65,7 +65,8 @@ export type ChatTitlerDeps = {
    */
   installed: (cli: string) => boolean | undefined
   cliRuntimes: () => ChatTitleRequest['cliRuntimes']
-  generate: (request: ChatTitleRequest) => Promise<TextGenerationResult>
+  /** Aborting `signal` stops the CLI that is writing. */
+  generate: (request: ChatTitleRequest & { signal: AbortSignal }) => Promise<TextGenerationResult>
   /** The first message that the person sent in the chat, or null when none is kept. */
   firstPrompt: (workspaceId: string) => Promise<string | null>
   /** Where a title that did not come is written down. */
@@ -83,8 +84,12 @@ export type ChatTitler = {
    * chat holds it back, and a failure is said rather than logged.
    */
   regenerate: (workspaceId: string) => Promise<RegeneratedTitle>
-  /** Stop following the chats; a title still being written is dropped when it arrives. */
-  dispose: () => void
+  /**
+   * Stop following the chats, and stop the CLIs that still write a title.
+   * Settles once they have ended, or after `waitMs`, so that none outlives the
+   * app and writes to its folders.
+   */
+  dispose: (waitMs?: number) => Promise<void>
 }
 
 /**
@@ -95,6 +100,9 @@ export type ChatTitler = {
  */
 const CHAT_TITLE_RETRY_DELAY_MS = 2_000
 
+/** How long a close waits for the CLIs that it stopped, well inside a quit's own budget. */
+const CLOSE_WAIT_MS = 2_000
+
 export function createChatTitler(
   deps: ChatTitlerDeps,
   options: { retryDelayMs?: number; wait?: (ms: number) => Promise<void> } = {},
@@ -104,13 +112,22 @@ export function createChatTitler(
   // The workspaces a model title has been asked for in this run.
   const asked = new Set<string>()
   let disposed = false
+  const closing = new AbortController()
+  const writing = new Set<Promise<unknown>>()
+  const generate = (request: ChatTitleRequest): Promise<TextGenerationResult> => {
+    const run = deps.generate({ ...request, signal: closing.signal })
+    writing.add(run)
+    const ended = () => void writing.delete(run)
+    run.then(ended, ended)
+    return run
+  }
 
   const generateWithRetry = async (request: ChatTitleRequest): Promise<TextGenerationResult> => {
-    const first = await deps.generate(request)
+    const first = await generate(request)
     if (first.ok || (first.code !== 'transport' && first.code !== 'timeout')) return first
     await wait(retryDelayMs)
     if (disposed) return first
-    return deps.generate(request)
+    return generate(request)
   }
 
   // The heuristic half: name a still-open workspace after the prompt, and
@@ -141,7 +158,7 @@ export function createChatTitler(
     if (!engine) return { ok: false, code: 'conflict', message: words.chatNamingIsOffOr }
     const prompt = await deps.firstPrompt(workspaceId).catch(() => null)
     if (!prompt) return { ok: false, code: 'conflict', message: words.sendAMessageFirst }
-    const result = await deps.generate({ prompt, engine, cliRuntimes: deps.cliRuntimes() })
+    const result = await generate({ prompt, engine, cliRuntimes: deps.cliRuntimes() })
     if (!result.ok) return { ok: false, code: 'unavailable', message: result.message }
     const title = result.value.trim()
     return title ? { ok: true, title } : { ok: false, code: 'unavailable', message: words.theModelReturnedNoTitle }
@@ -181,9 +198,14 @@ export function createChatTitler(
 
   return {
     regenerate,
-    dispose: () => {
+    dispose: async (waitMs = CLOSE_WAIT_MS) => {
       disposed = true
       unsubscribe()
+      closing.abort()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const deadline = new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs)))
+      await Promise.race([Promise.allSettled([...writing]), deadline])
+      clearTimeout(timer)
     },
   }
 }

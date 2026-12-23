@@ -41,6 +41,11 @@ export type MountedChatView = {
    */
   insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null) => void
   /**
+   * Set an extension's text into the composer as a quote where its caret is,
+   * and put the keyboard there. False when it is too long, or there is no room.
+   */
+  insertExtensionQuote?: (text: string) => boolean
+  /**
    * What a page quote for this chat needs to know once the chat is no longer
    * drawn: the number that its next quote takes, and whether its machine reads
    * a page quote's token.
@@ -239,9 +244,32 @@ function listenWhileMounted(change: () => void): void {
   if (before && !after) window.removeEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
 }
 
+const mountWaiters = new Set<(entry: MountedChatView) => void>()
+/** How long a chat that was just brought forward has to draw, in milliseconds. */
+const MOUNT_WAIT_MS = 15_000
+
+/** The chat's view, now or as soon as it is drawn; null when it is not drawn in time. */
+export function whenChatViewMounted(workspaceId: string, agentId: string): Promise<MountedChatView | null> {
+  const mounted = mountedChatViewFor(workspaceId, agentId)
+  if (mounted) return Promise.resolve(mounted)
+  return new Promise((resolve) => {
+    const done = (view: MountedChatView | null) => {
+      mountWaiters.delete(heard)
+      clearTimeout(timer)
+      resolve(view)
+    }
+    const heard = (entry: MountedChatView) => {
+      if (entry.workspaceId === workspaceId && entry.agentId === agentId) done(entry)
+    }
+    const timer = setTimeout(() => done(null), MOUNT_WAIT_MS)
+    mountWaiters.add(heard)
+  })
+}
+
 /** Register a mounted chat view as a possible responder; returns the unregister. */
 export function registerMountedChatView(entry: MountedChatView): () => void {
   listenWhileMounted(() => mountedChatViews.push(entry))
+  for (const heard of [...mountWaiters]) heard(entry)
   return () => {
     if (entry.agentId && entry.quoteMemory)
       quoteMemories.set(chatKey(entry.workspaceId, entry.agentId), entry.quoteMemory())

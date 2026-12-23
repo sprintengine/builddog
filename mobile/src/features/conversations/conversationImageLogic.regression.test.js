@@ -4,7 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const build = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features/conversations");
-const { fitPicture, isConversationImagePath, toolPicture } = require(path.join(build, "conversationImageLogic.js"));
+const { fitPicture, isConversationImagePath, picturesOfSteps, toolPicture } = require(path.join(build, "conversationImageLogic.js"));
 const { toolStep } = require(path.join(build, "conversationLogic.js"));
 
 test("a path names a picture by its extension, in any case", () => {
@@ -66,4 +66,15 @@ test("a picture keeps its proportions inside the column and its height cap", () 
   assert.deepEqual(fitPicture({ width: 64, height: 48 }, bounds), { width: 64, height: 48 });
   // Nothing measured yet: a box the width of the column.
   assert.deepEqual(fitPicture({ width: 0, height: 0 }, bounds), { width: 300, height: 300 });
+});
+
+test("the pictures that a run read or returned are named in order, without what failed or was made", () => {
+  const read = (id, path, status = "ok") => ({ id, name: "Read", toolKind: "file_read", status, input: { path } });
+  const shot = { id: "shot", name: "screenshot", status: "ok", input: {}, images: ["/tmp/1.png", "/tmp/2.png"] };
+  const made = { id: "made", name: "GenerateImage", status: "ok", input: { path: "/tmp/made.png" } };
+  assert.deepEqual(picturesOfSteps([read("a", "/work/a.png"), read("b", "/work/b.png", "error"), shot, made, read("c", "/work/c.ts")]), [
+    { toolUseId: "a", label: "a.png" },
+    { toolUseId: "shot", image: 0, label: "1.png" },
+    { toolUseId: "shot", image: 1, label: "2.png" },
+  ]);
 });

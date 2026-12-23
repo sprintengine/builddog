@@ -79,7 +79,7 @@ import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
 import { createStudioWorktreesHandlers } from './studio-worktrees'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 import { createStudioWorkspaceSyncHandlers } from './studio-workspace-sync'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import { createStudioExtensionsHandlers } from './studio-extensions'
 import { createStudioAccessHandlers, type StudioAccessDomain } from './studio-access'
 import { extensionInvokerOfGrant, starterOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
@@ -113,6 +113,7 @@ import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
+import type { AgentSecrets } from '../agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createRemoteArtwork, type RemoteArtwork } from '../extensions/catalogue/remote-artwork'
 import {
@@ -255,8 +256,10 @@ export type StudioRpcRouterOptions = {
   worktrees?: StudioWorktrees
   /** The desktop's own windows' workspace registry; without it, `workspaceSync.*` and its neighbours are answered `unavailable`. */
   workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the CLI catalogue, the scaffold and the feeds; without it, `extensions` is answered `unavailable`. */
+  /** The marketplace, the scaffold and the feeds; without it, `extensions` is answered `unavailable`. */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue (`cliPlugins.*`), for a Studio without `extensions`. */
+  cliCatalogue?: StudioCliCatalogue
   /** Who may reach the agents from this machine; without it, `gateway.status`, `mcpHttp.*` and `localApps.*` are answered `unavailable`. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, once its front door gave them; until then `webDevices.*` is answered `unavailable`. */
@@ -328,6 +331,8 @@ export type StudioRpcRouterOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The surfaces that chats' agents drew; without them, `agentSurfaces.act` is answered `unavailable`. */
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
+  /** The secrets that chats' agents ask for; without them, `agentSecrets.*` is answered `unavailable`. */
+  agentSecrets?: Pick<AgentSecrets, 'answer' | 'dismiss'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
@@ -774,7 +779,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     asking: Asking,
     params: { key: StudioConversationKey; commandId: string; limit?: ConversationWirePermissionPreset },
     command: ConversationCommand,
-  ): Promise<{ ok: true; carried: ConversationCommand; answer: StudioCommandAnswer } | CommandRefused> {
+  ): Promise<
+    | { ok: true; carried: ConversationCommand; answer: StudioCommandAnswer; data?: Record<string, unknown> }
+    | CommandRefused
+  > {
     const { grant, voice, fingerprint } = asking
     const key = resolve(params.key, grant)
     if (!key) return notFound(params.key)
@@ -835,7 +843,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       )
     if (!outcome.ok)
       return voice.failedFrom(outcome.code, outcome.message, `conversation.${carried.kind}`, outcome.retryAfterMs)
-    return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
+    return {
+      ok: true,
+      carried,
+      answer: outcome.notice ? { notice: outcome.notice } : {},
+      ...(outcome.data ? { data: outcome.data } : {}),
+    }
   }
 
   /**
@@ -1148,6 +1161,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     runtimeId,
   })
   const keptId = (method: StudioMethod, grant: StudioGrant, id: string) => `${method}:${runtimeId(grant, id)}`
+  /**
+   * Whether the person who asks is known to be at another machine: on a paired
+   * device, or at the desktop that manages this SSH machine. A browser may be
+   * on either machine, so it is not known.
+   */
+  const askedFromElsewhere = ({ clientId }: StudioGrant): boolean =>
+    /^(?:tailnet|carried):/u.test(clientId) ||
+    (options.info().environment.hostKind === 'ssh' && !clientId.startsWith('web:'))
   /** A step of a sign-in, answered once per command id: a retried start is the same login, not a second. */
   const signInOnce = <R>(
     method: 'providers.signInStart' | 'providers.signInPaste' | 'providers.signInWait' | 'providers.signInCancel',
@@ -1167,6 +1188,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   }
   const extensionsRouting = createStudioExtensionsHandlers({
     ...(options.extensions ? { extensions: options.extensions } : {}),
+    ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
     once: (id, work, voice, method) => once(id, work, voice as Voice, method),
     runtimeId,
     mayName,
@@ -1393,11 +1415,28 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return done.ok ? { ok: true, result: { modelId: p.modelId, ...done.answer } } : done
     },
     'conversation.cancelQueued': (p, asking) => plainCommand(asking, p, { kind: 'cancelQueued', ...members(p) }),
+    'conversation.sendQueuedNow': (p, asking) => plainCommand(asking, p, { kind: 'sendQueuedNow', ...members(p) }),
+    'conversation.moveQueued': (p, asking) => plainCommand(asking, p, { kind: 'moveQueued', ...members(p) }),
+    'conversation.resumeQueued': (p, asking) => plainCommand(asking, p, { kind: 'resumeQueued' }),
     'conversation.stopSubagent': (p, asking) => plainCommand(asking, p, { kind: 'stopSubagent', ...members(p) }),
     'conversation.messageSubagent': (p, asking) => plainCommand(asking, p, { kind: 'messageSubagent', ...members(p) }),
     'conversation.setReasoningEffort': (p, asking) =>
       plainCommand(asking, p, { kind: 'setReasoningEffort', ...members(p) }),
-    'conversation.mcpServerAction': (p, asking) => plainCommand(asking, p, { kind: 'mcpServerAction', ...members(p) }),
+    'conversation.setFastMode': (p, asking) => plainCommand(asking, p, { kind: 'setFastMode', ...members(p) }),
+    'conversation.mcpServerAction': async (p, asking) => {
+      const done = await command(asking, p, { kind: 'mcpServerAction', ...members(p) })
+      if (!done.ok) return done
+      // A sign-in's page, and whether the address it ends on can be sent back.
+      const { authUrl, takesCallbackUrl } = done.data ?? {}
+      return {
+        ok: true,
+        result: {
+          ...done.answer,
+          ...(typeof authUrl === 'string' ? { authUrl } : {}),
+          ...(takesCallbackUrl === true ? { takesCallbackUrl } : {}),
+        },
+      }
+    },
     'conversation.restartSession': (p, asking) => plainCommand(asking, p, { kind: 'restartSession' }),
     'conversation.scheduleSend': (p, asking) => plainCommand(asking, p, { kind: 'scheduleSend', ...members(p) }),
     'conversation.sendScheduledNow': (p, asking) =>
@@ -1510,7 +1549,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!key) return notFound(wire)
       const picture = await read(
         key,
-        which.toolUseId !== undefined ? { toolUseId: which.toolUseId } : { attachment: which.attachment! },
+        which.toolUseId !== undefined
+          ? { toolUseId: which.toolUseId, ...(which.image === undefined ? {} : { image: which.image }) }
+          : { attachment: which.attachment! },
       )
       if (!picture.ok) return refuse(picture.code, picture.message)
       return { ok: true, result: { mediaType: picture.mediaType, dataBase64: picture.bytes.toString('base64') } }
@@ -2448,7 +2489,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
         if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
-        return table.start(cli, workspaceId && agentId ? chatAgentSetup({ workspaceId, agentId }) : undefined)
+        const chat = workspaceId && agentId ? { workspaceId, agentId } : undefined
+        return table.start(cli, chat && chatAgentSetup(chat), chat, askedFromElsewhere(grant))
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),
@@ -2489,11 +2531,62 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       surfaces.act(context.connectionId, viewer, up)
       return { ok: true, result: {} }
     },
+    // What a person typed in a panel's SecretField, for the extension's own secrets: never for the panel's worker.
+    'surfaces.saveSecret': ({ viewer, secret, commandId }, { grant, context, voice }) => {
+      const surfaces = options.modules?.surfaces() ?? null
+      if (!surfaces) return unserved('surfaces.saveSecret')
+      return once(
+        keptId('surfaces.saveSecret', grant, commandId),
+        async () => {
+          const saved = await surfaces.saveSecret(
+            context.connectionId,
+            viewer,
+            secret,
+            extensionInvokerOfGrant(grant, context),
+          )
+          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
+        },
+        voice,
+        'surfaces.saveSecret',
+      )
+    },
     'agentSurfaces.act': ({ viewer, up }, { context }) => {
       const surfaces = options.agentSurfaces
       if (!surfaces) return unserved('agentSurfaces.act')
       surfaces.act(context.connectionId, viewer, up)
       return { ok: true, result: {} }
+    },
+    // A person's answer to an agent that asked for a secret. The value goes to the asks alone: the audit names the
+    // chat and the outcome, and a refusal is one of their own sentences, never what was sent.
+    'agentSecrets.save': ({ key: asked, name, values, commandId }, { grant, voice }) => {
+      const secrets = options.agentSecrets
+      if (!secrets) return unserved('agentSecrets.save')
+      const key = resolve(asked, grant)
+      if (!key) return notFound(asked)
+      return once(
+        keptId('agentSecrets.save', grant, commandId),
+        async () => {
+          const saved = await secrets.answer(key, name, values, grant.owner ? null : grant.name)
+          return saved.ok ? { ok: true as const, result: {} } : refuse('conflict', saved.message)
+        },
+        voice,
+        'agentSecrets.save',
+      )
+    },
+    'agentSecrets.dismiss': ({ key: asked, name, commandId }, { grant, voice }) => {
+      const secrets = options.agentSecrets
+      if (!secrets) return unserved('agentSecrets.dismiss')
+      const key = resolve(asked, grant)
+      if (!key) return notFound(asked)
+      return once(
+        keptId('agentSecrets.dismiss', grant, commandId),
+        async () => {
+          const done = await secrets.dismiss(key, name, grant.owner ? null : grant.name)
+          return done.ok ? { ok: true as const, result: {} } : refuse('conflict', done.message)
+        },
+        voice,
+        'agentSecrets.dismiss',
+      )
     },
     'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
       const surfaces = options.modules?.surfaces() ?? null
@@ -2937,7 +3030,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           {
             ...auditTargets(read),
             ...(published ? { localPort: published } : {}),
-            ...(method === 'surfaces.act' ? surfaceAuditTargets(context, read) : {}),
+            ...(method === 'surfaces.act' || method === 'surfaces.saveSecret'
+              ? surfaceAuditTargets(context, read)
+              : {}),
             ...(method === 'agentSurfaces.act' ? agentSurfaceAuditTargets(context, read) : {}),
           },
           answer,

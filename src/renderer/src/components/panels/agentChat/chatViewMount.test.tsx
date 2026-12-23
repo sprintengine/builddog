@@ -766,10 +766,12 @@ test('the composer offers one engine chip — no plan toggle, no separate permis
       ).toBe(false)
     }
     expect(chat.host.textContent).not.toMatch(/\$\d/)
-    // The chip opens the terminal agent's picker, locked to this chat's CLI.
+    // The chip opens the terminal agent's picker on this chat's own agent,
+    // with the others beside it, which the chat can move to.
     await chat.act(async () => chips[0].click())
     const rail = chat.dom.window.document.querySelector('[role="radiogroup"][aria-label="Provider"]')
-    expect(rail?.querySelectorAll('[role="radio"]')).toHaveLength(1)
+    expect(rail?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label')).toBe('Claude Code')
+    expect(rail?.querySelectorAll('[role="radio"]').length).toBeGreaterThan(1)
     expect(chat.dom.window.document.querySelector('[role="listbox"][aria-label="Agent runtime"]')).not.toBeNull()
     // The chat's own permissions, on the picker's trailing row.
     expect(buttons().filter(permissionChip)).toHaveLength(1)
@@ -1094,7 +1096,11 @@ test('a chat already loaded opens at its New divider on its first frame when it 
   }
 })
 
-test('a kept chat whose unseen reply comes in its catch-up still opens at the New divider', async () => {
+test.each([
+  ['still opens at the New divider', false],
+  ['stays at the item that a jump went to before it', true],
+])('a kept chat whose unseen reply comes in its catch-up %s', async (_what, jumps) => {
+  const { requestConversationItem } = await import('../../../utils/conversationHistoryNavigation')
   const { noteChatLeft } = await import('./unreadDivider')
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const before = [
@@ -1106,7 +1112,7 @@ test('a kept chat whose unseen reply comes in its catch-up still opens at the Ne
   ]
   // Read and left while the agent was still at it: the window keeps what it
   // had then.
-  const folderPath = '/Users/dev/kept-catch-up'
+  const folderPath = `/Users/dev/kept-catch-up-${jumps}`
   const first = await mountChat({ events: before, folderPath })
   await first.act(async () =>
     first.emit({ type: 'synchronized', seq: before.at(-1)!.seq!, generation: 'kept' } as ConversationSessionFrame),
@@ -1125,18 +1131,25 @@ test('a kept chat whose unseen reply comes in its catch-up still opens at the Ne
     useWorkspaceStore.setState((state) => ({
       workspaces: state.workspaces.map((workspace) => ({ ...workspace, lastVisitedAt: 2_500 })),
     }))
+    let jumped: string | undefined
+    if (jumps) void requestConversationItem('workspace', 'agent', 'a').then((how) => (jumped = how))
     await chat.act(async () => useWorkspaceStore.getState().setActiveWorkspace('workspace'))
+    if (jumps) expect(jumped, 'the jump is over before the catch-up').toBe('shown')
     expect(listedKeys.current.indexOf('assistant:b'), 'the held transcript has no reply to b yet').toBe(-1)
     // The catch-up behind this join's fence.
     await chat.act(async () => {
       for (const next of after) chat.emit({ type: 'event', event: next })
       chat.emit({ type: 'synchronized', seq: after.at(-1)!.seq!, generation: 'kept' } as ConversationSessionFrame)
     })
-    for (let turn = 0; turn < 50 && !scrolledToIndex.length; turn++)
+    for (let turn = 0; turn < 50 && (jumps ? turn < 10 : !scrolledToIndex.length); turn++)
       await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
     const divider = listedKeys.current.indexOf('assistant:b')
     expect(divider).toBeGreaterThan(0)
     expect(chat.host.innerHTML).toContain('New since you last looked')
+    if (jumps) {
+      expect(scrolledToIndex.map((target) => target.index)).not.toContain(divider)
+      return
+    }
     expect(scrolledToIndex.at(-1), 'it lands at the divider').toEqual({ index: divider, viewPosition: 0 })
   } finally {
     noteChatLeft('workspace')
@@ -1299,6 +1312,58 @@ test("an ACP chat's picker lists exactly the models its agent reported, and a pi
     expect(setModel).toHaveBeenCalledWith({ sessionId: 'session', modelId: 'composer-2.5[fast=true]' })
     expect(chat.agent().conversation?.modelId).toBe('composer-2.5[fast=true]')
     expect(chip().getAttribute('aria-label')).toBe('Engine: Composer 2.5')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the other agents that name their own models are asked for them as the picker opens, not before', async () => {
+  const provider = (id: string, capabilities: object) => ({
+    id,
+    displayName: id,
+    providerType: 'agent-harness',
+    models: [],
+    capabilities,
+  })
+  const list = vi.fn(async () => ({
+    ok: true,
+    providers: [provider('claude-agent', { liveModelSwitch: true }), provider('cursor-agent', { models: [] })],
+  }))
+  const models = vi.fn(async (_input: Record<string, unknown>) => ({
+    ok: true,
+    models: [{ id: 'composer-2.5[fast=true]', displayName: 'Composer 2.5' }],
+  }))
+  const plugin = (id: string, displayName: string) => ({
+    id,
+    displayName,
+    source: 'bundled',
+    version: 1,
+    binary: id,
+    modelSelection: { allowCustomId: false },
+  })
+  const chat = await mountChat({
+    providerId: 'claude-agent',
+    modelId: 'default',
+    capabilities: { liveModelSwitch: true },
+    plugins: [plugin('claude-code', 'Claude Code'), plugin('cursor', 'Cursor')],
+    cliModelCatalog: {
+      cursor: { fetchedAt: 1, source: 'argv-probe', models: [{ id: 'terminal-id', label: 'Terminal model' }] },
+    },
+    api: { conversationProvidersList: list, conversationProviderModels: models },
+  })
+  try {
+    const doc = chat.dom.window.document
+    const asked = () => models.mock.calls.filter(([input]) => input.probe).map(([input]) => input.providerId)
+    expect(asked()).toEqual([])
+    const chip = Array.from(doc.querySelectorAll('button')).find((item) =>
+      item.getAttribute('aria-label')?.startsWith('Engine:'),
+    )!
+    await chat.act(async () => chip.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(asked()).toEqual(['cursor-agent'])
+    await chat.act(async () => doc.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(doc.body.textContent).toContain('Composer 2.5')
+    expect(doc.body.textContent).not.toContain('Terminal model')
   } finally {
     await chat.unmount()
   }
@@ -1539,7 +1604,6 @@ test('a queued message is a row of the composer tray, not a bubble over the tran
     const row = chat.host.querySelector<HTMLElement>('[aria-label="Queued message"]')!
     expect(row.closest('[data-composer-tray]'), 'in the tray above the composer').not.toBeNull()
     expect(row.closest('[role="log"]'), 'not over the transcript').toBeNull()
-    expect(row.textContent).toContain('Queued')
     expect(row.textContent).toContain('Use the staging config')
     expect(turn.sendTurn).toHaveBeenCalledOnce()
   } finally {
@@ -1572,6 +1636,9 @@ function heldStudio(answer: (command: Record<string, unknown>) => { ok: boolean;
   return {
     api,
     commands,
+    sayQueued: (messages: unknown[]) => {
+      for (const listener of queued) listener(messages)
+    },
     sayScheduled: (messages: unknown[]) => {
       for (const listener of scheduled) listener(messages)
     },
@@ -1794,6 +1861,251 @@ async function sendBehindRunningTurn(chat: Awaited<ReturnType<typeof mountChat>>
 async function steerQueued(chat: Awaited<ReturnType<typeof mountChat>>) {
   await chat.act(async () => chat.button('Send now')!.click())
 }
+
+test('messages queued in the view go one at a time, in order, each as a turn of its own', async () => {
+  const calls: string[] = []
+  const releases: Array<() => void> = []
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return { ok: true }
+  })
+  const chat = await mountChat({ sendTurn })
+  try {
+    for (const text of ['One', '/compact', 'Three']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(calls).toEqual(['One'])
+    await chat.act(async () => releases[0]!())
+    expect(calls, 'a command is joined to nothing').toEqual(['One', '/compact'])
+    await chat.act(async () => releases[1]!())
+    expect(calls).toEqual(['One', '/compact', 'Three'])
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).toBeNull()
+  } finally {
+    for (const release of releases) release()
+    await chat.unmount()
+  }
+})
+
+/** A chat whose first turn, One, the person stopped with `waiting` queued in the view. */
+async function stoppedChat(waiting: string[]) {
+  const calls: string[] = []
+  const releases: Array<() => void> = []
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return { ok: true }
+  })
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({ sendTurn, api: { conversationSessionInterrupt: interrupt } })
+  const say = async (text: string) => {
+    await chat.act(async () => chat.type(text))
+    await chat.act(async () => chat.enter())
+  }
+  await say('One')
+  await chat.act(async () => chat.emit({ type: 'event', event: event('turn_started', { turnId: 't1' }) }))
+  for (const text of waiting) await say(text)
+  await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[aria-label="Stop responding"]')!.click())
+  expect(interrupt).toHaveBeenCalledOnce()
+  await chat.act(async () => {
+    chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+    releases[0]!()
+  })
+  return {
+    chat,
+    calls,
+    say,
+    end: (turn: number) => chat.act(async () => releases[turn]!()),
+    leave: async () => {
+      // Rows left behind would come back in the next chat that is mounted.
+      for (;;) {
+        const remove = chat.host.querySelector<HTMLButtonElement>('[aria-label="Remove"]')
+        if (!remove) break
+        await chat.act(async () => remove.click())
+      }
+      for (const release of releases) release()
+      await chat.unmount()
+    },
+  }
+}
+
+test('Stop holds what is queued in the view, and Resume lets it go on in order', async () => {
+  const { chat, calls, end, leave } = await stoppedChat(['Two', 'Three'])
+  try {
+    expect(calls).toEqual(['One'])
+    await chat.act(async () => chat.type('typing'))
+    expect(chat.button('Resume'), 'the send is back while there is something to send').toBeUndefined()
+    await chat.act(async () => chat.type(''))
+    await chat.act(async () => chat.button('Resume')!.click())
+    expect(calls).toEqual(['One', 'Two'])
+    await end(1)
+    expect(calls).toEqual(['One', 'Two', 'Three'])
+    expect(chat.button('Resume')).toBeUndefined()
+  } finally {
+    await leave()
+  }
+})
+
+test('after a Stop a new message goes first and the queue follows it; Send now on one leaves the rest', async () => {
+  const { chat, calls, say, end, leave } = await stoppedChat(['Two', 'Three', 'Four'])
+  try {
+    const row = Array.from(chat.host.querySelectorAll('[aria-label="Queued message"]')).find((item) =>
+      item.textContent?.includes('Three'),
+    )!
+    await chat.act(async () =>
+      Array.from(row.querySelectorAll('button'))
+        .find((item) => item.textContent?.includes('Send now'))!
+        .click(),
+    )
+    expect(calls).toEqual(['One', 'Three'])
+    await end(1)
+    expect(calls, 'the rest stay').toEqual(['One', 'Three'])
+    expect(chat.button('Resume')).toBeDefined()
+    await say('New')
+    expect(calls).toEqual(['One', 'Three', 'New'])
+    await end(2)
+    expect(calls).toEqual(['One', 'Three', 'New', 'Two'])
+  } finally {
+    await leave()
+  }
+})
+
+test('Stop with nothing queued offers no Resume', async () => {
+  const { chat, calls, leave } = await stoppedChat([])
+  try {
+    expect(calls).toEqual(['One'])
+    expect(chat.button('Resume')).toBeUndefined()
+  } finally {
+    await leave()
+  }
+})
+
+test('a queued message that is refused comes back to the composer, and the next does not go ahead of it', async () => {
+  const calls: string[] = []
+  let end = () => undefined as void
+  const sendTurn = vi.fn<SendTurn>(async (input) => {
+    calls.push((input as { message: string }).message)
+    if (calls.length === 1) await new Promise<void>((resolve) => (end = resolve))
+    return calls.length === 2 ? { ok: false, message: 'The model is not available.' } : { ok: true }
+  })
+  const chat = await mountChat({ sendTurn })
+  try {
+    for (const text of ['One', 'Two', 'Three']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    await chat.act(async () => end())
+    expect(calls).toEqual(['One', 'Two'])
+    expect(chat.draft()).toBe('Two')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Three')
+    await chat.act(async () => chat.enter())
+    expect(calls, 'sent again, it goes first and the queue goes on').toEqual(['One', 'Two', 'Two', 'Three'])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a command sent into the turn waits in the queue at once, with no error', async () => {
+  const turn = runningTurnSend()
+  const sendTurn = vi.fn<SendTurn>(async (input) =>
+    (input as { steer?: boolean }).steer
+      ? { ok: false, code: 'busy', untilTurnEnds: true, message: 'A command can’t join work that’s already going' }
+      : turn.sendTurn(input),
+  )
+  const chat = await mountChat({ capabilities: { steer: true }, sendTurn })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await steerQueued(chat)
+    expect(sendTurn, 'not asked again while the turn runs').toHaveBeenCalledTimes(2)
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
+    expect(chat.host.textContent).not.toContain('A command can’t join')
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a command waiting in the view says Stop and send, and stops the turn to go next; a path is steered', async () => {
+  const turn = runningTurnSend()
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({
+    capabilities: { steer: true },
+    sendTurn: turn.sendTurn,
+    api: { conversationSessionInterrupt: interrupt },
+  })
+  const rows = () =>
+    Array.from(chat.host.querySelectorAll('[aria-label="Queued message"]')).map((row) => row.textContent ?? '')
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    for (const text of ['/tmp/build is full', '/tmp is full', '/compact']) {
+      await chat.act(async () => chat.type(text))
+      await chat.act(async () => chat.enter())
+    }
+    expect(rows().map((text) => (text.includes('Stop and send') ? 'stop' : 'steer'))).toEqual([
+      'steer',
+      'steer',
+      'steer',
+      'stop',
+    ])
+    await chat.act(async () => chat.button('Stop and send')!.click())
+    expect(interrupt).toHaveBeenCalledOnce()
+    expect(turn.sendTurn, 'never offered to the running turn').toHaveBeenCalledOnce()
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+      turn.release()
+    })
+    expect(turn.calls[1]).toMatchObject({ message: '/compact' })
+    expect(turn.calls[1]).not.toHaveProperty('steer', true)
+    expect(rows()).toHaveLength(3)
+    // Rows left behind would come back in the next chat that is mounted.
+    while (rows().length > 0)
+      await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[aria-label="Remove"]')!.click())
+    expect(rows()).toHaveLength(0)
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a command sent now with ⌘↵ stops the turn and goes ahead of what the Studio holds', async () => {
+  const turn = runningTurnSend()
+  const studio = heldStudio(() => ({ ok: true }))
+  const interrupt = vi.fn(async () => ({ ok: true }))
+  const chat = await mountChat({
+    capabilities: { steer: true },
+    sendTurn: turn.sendTurn,
+    api: { ...studio.api, conversationSessionInterrupt: interrupt },
+  })
+  try {
+    await sendBehindRunningTurn(chat, turn.calls)
+    await settleStudio(chat.act)
+    await chat.act(async () =>
+      studio.sayQueued([{ id: 'sm-1', text: 'Use the staging config', createdAt: 1_700_000_000_000 }]),
+    )
+    await chat.act(async () => chat.type('/compact'))
+    await chat.act(async () => {
+      chat.field().dispatchEvent(
+        new chat.dom.window.KeyboardEvent('keydown', {
+          key: 'Enter',
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+    expect(interrupt).toHaveBeenCalledOnce()
+    expect(turn.sendTurn, 'never offered to the running turn').toHaveBeenCalledOnce()
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 't1', reason: 'interrupted' }) })
+      turn.release()
+    })
+    expect(turn.calls[1]).toMatchObject({ message: '/compact' })
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
 
 test('a steer that fails after its message landed reports the failure and is not sent a second time', async () => {
   const calls: Array<Record<string, unknown>> = []
@@ -3589,7 +3901,7 @@ test('a sent message moves the chat up the sidebar while its agent is still star
   }
 })
 
-test('a reply queued behind a New chat’s first message comes back after it when the worktree fails', async () => {
+test('a reply queued behind a New chat’s first message waits for it when the worktree fails', async () => {
   const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
   const worktree = deferredWorktree()
   const chat = await mountPendingChat({
@@ -3605,7 +3917,8 @@ test('a reply queued behind a New chat’s first message comes back after it whe
     expect(chat.draft()).toBe('')
     await chat.act(async () => worktree.settle({ ok: false, message: 'Could not fetch origin.' }))
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(chat.draft(), 'the first message, then the reply').toBe('fix the login\nand the signup page')
+    expect(chat.draft(), 'the first message, joined to nothing').toBe('fix the login')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('and the signup page')
     expect(sendTurn).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()

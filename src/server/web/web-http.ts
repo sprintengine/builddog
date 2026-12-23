@@ -35,6 +35,8 @@ export function contentSecurityPolicy(input: CspInput): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    // A video or a sound that a chat plays, once its bytes are here.
+    "media-src 'self' blob:",
     `connect-src 'self' ${socket}`,
     "worker-src 'self' blob:",
     `frame-src 'self' blob: ${previews}`,

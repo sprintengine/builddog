@@ -42,6 +42,7 @@ export async function startEnvironmentNewAgent(
       ...(launch.cliModel ? { cliModel: launch.cliModel } : {}),
       permissionPreset: launch.permissionPreset,
       ...(launch.effort ? { effort: launch.effort } : {}),
+      ...(launch.fast ? { fast: launch.fast } : {}),
       ...(launch.images?.length ? { images: launch.images } : {}),
       ...(launch.files?.length ? { files: launch.files } : {}),
       ...(launch.skills?.length ? { skills: launch.skills } : {}),

@@ -21,6 +21,7 @@ import {
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import type { ForkOpener } from './forkFromHere'
 import type { ChatReadiness } from './chatStates'
+import type { StudioSubagent } from './chatSubagents'
 import { useStudioChatHeld } from './chatServerHeld'
 import { usePullRequestsOfConversation } from '../../workspace/useConversationPullRequests'
 import { useLocalServersOfConversation } from '../../workspace/useLocalServers'
@@ -39,6 +40,7 @@ export type ChatAgentFields = Pick<
   | 'cliPermissionMode'
   | 'conversationMode'
   | 'conversationReasoningEffort'
+  | 'conversationFast'
   | 'conversationSkills'
   | 'chatStartupPrompt'
   | 'chatStartupImages'
@@ -96,6 +98,8 @@ export type ChatBinding = {
    * catalog for the chat's CLI.
    */
   engine?: CliRuntimeOption
+  /** The other agents that machine runs chats with, which this one can move to (`capabilities.agentSwitch`). */
+  otherEngines?: readonly CliRuntimeOption[]
   /**
    * The messages the chat's server holds for its turn to end, as it last
    * said (`capabilities.hostQueue`).
@@ -133,6 +137,8 @@ export type ChatBinding = {
     onGoToParent: () => void
     /** Why it cannot take a message from this view, where it cannot: the bar is drawn for the box. */
     blocked?: string
+    /** Set while its task waits for its CLI to be signed in; its server carries on with it once it is. */
+    signedOut?: Pick<StudioSubagent, 'cli' | 'failure' | 'error'>
   }
   listed?: {
     branch: string | null

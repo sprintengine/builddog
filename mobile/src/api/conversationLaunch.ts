@@ -80,6 +80,8 @@ export interface CreateConversationInput {
    * `unsupported_effort`. Omitted, the CLI's own default.
    */
   effort?: string;
+  /** Start it at its model's faster speed, which can cost more. Only for a model that the desktop lists with one. */
+  fast?: boolean;
   /**
    * Start the chat in a fresh container of its own on the desktop's own
    * computer, with the project cloned into it from its remote. Only to a
@@ -152,6 +154,7 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
   if (input.container) args.container = { place: { kind: "local" } };
   const effort = input.effort?.trim();
   if (effort) args.effort = effort;
+  if (input.fast) args.fast = true;
   return args as ConversationCreateArgs;
 }
 

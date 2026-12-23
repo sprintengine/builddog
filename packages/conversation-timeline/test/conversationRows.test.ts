@@ -294,3 +294,31 @@ test("a workflow's agents are lanes to open, not cards under its call", () => {
     [['workflow:task_1:0', 'toolu_flow', 'item-a']],
   )
 })
+
+test("a step's row carries the pictures that it returned, so each is asked for by its place", () => {
+  const projection = projectConversation([
+    event('turn_started', 1, { turnId: 't' }),
+    event('tool_started', 2, { turnId: 't', toolUseId: 'x', name: 'browser_screenshot' }),
+    event('tool_output', 3, { turnId: 't', toolUseId: 'x', status: 'ok', images: ['/a.png', '/b.png'] }),
+  ])
+  const tools = deriveConversationRows(projection).rows.flatMap((row) => (row.kind === 'tools' ? row.tools : []))
+  assert.deepEqual(tools[0]?.images, ['/a.png', '/b.png'])
+})
+
+test('a question that no turn waits on stays open once its turn, or its session, has ended', () => {
+  const asked = [
+    event('turn_started', 1, { turnId: 't' }),
+    event('approval_requested', 2, { turnId: 't', requestId: 'open', kind: 'question', blocking: false }),
+    event('approval_requested', 3, { turnId: 't', requestId: 'waiting', kind: 'question' }),
+  ]
+  const completed = event('turn_completed', 4, { turnId: 't' })
+  const waitingOn = (events: ConversationEvent[]) =>
+    deriveConversationRows(projectConversation(events, [], { sessionEndSettlesWork: true })).pending.map(({ id }) => id)
+  assert.deepEqual(waitingOn(asked), ['open', 'waiting'])
+  assert.deepEqual(waitingOn([...asked, completed]), ['open'])
+  assert.deepEqual(waitingOn([...asked, event('session_closed', 4)]), ['open'])
+  assert.deepEqual(waitingOn([...asked, completed, event('session_closed', 5)]), ['open'])
+  // Answered, or gone with a turn that failed, it is no longer asked.
+  assert.deepEqual(waitingOn([...asked, completed, event('approval_resolved', 5, { requestId: 'open' })]), [])
+  assert.deepEqual(waitingOn([...asked, event('turn_failed', 4, { turnId: 't' })]), [])
+})

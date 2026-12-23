@@ -39,6 +39,7 @@ test('a row names what a listed chat names of itself, beside what is a sub-agent
         endedAt: 2_000,
         status: 'failed',
         error: 'The model is unavailable.',
+        failure: { kind: 'auth_expired', retryable: false, cli: 'codex' },
         unknownToThisClient: 'skipped',
       },
     ],
@@ -56,6 +57,7 @@ test('a row names what a listed chat names of itself, beside what is a sub-agent
         endedAt: 2_000,
         status: 'failed',
         error: 'The model is unavailable.',
+        failure: { kind: 'auth_expired', retryable: false, cli: 'codex' },
       },
     ],
   })

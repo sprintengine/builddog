@@ -1,4 +1,5 @@
 import type { ChatLifecycleApi } from "../api/chatLifecycle";
+import type { StudioSecretAsk } from "../../../packages/studio-protocol/src/public";
 import type { ConversationApi, ConversationStreamHandlers } from "../api/desktopConversations";
 import {
   type ConversationWireEvent as ConversationEvent,
@@ -1053,9 +1054,27 @@ function shownTurn(
     said(turn, "tool_output", { toolUseId: "shown-view", output: JSON.stringify(shown, null, 2), status: "ok" }, 2 * day + 38 * minutes),
     said(turn, "tool_started", { toolUseId: "shown-offer", name: "mcp__builddog__plugin_offer", ...studio, input: { sourceId: "acme-plugins", pluginId: "sheets" } }, 2 * day + 37 * minutes),
     said(turn, "tool_output", { toolUseId: "shown-offer", output: JSON.stringify(offered, null, 2), status: "ok" }, 2 * day + 37 * minutes),
+    said(turn, "tool_started", { toolUseId: "shown-secret", name: "mcp__builddog__secret_ask", ...studio, input: { name: "budget", title: "API key for the budget service" } }, 2 * day + 37 * minutes),
+    said(turn, "tool_output", { toolUseId: "shown-secret", output: JSON.stringify({ ok: true, state: "waiting" }), status: "ok" }, 2 * day + 37 * minutes),
     said(turn, "content_delta", { text: "Lines 9 to 12 of the notes say what a paired phone may do. Sheets reads the budget workbook; install it if you want me to compare it line by line." }, 2 * day + 36 * minutes),
     said(turn, "turn_completed", { durationMs: 4 * minutes }, 2 * day + 36 * minutes),
   ];
+}
+
+/** The key that the fixture's agent asks for, and whoever draws it. */
+let fakeSecretAsk: StudioSecretAsk = {
+  name: "budget",
+  title: "API key for the budget service",
+  reason: "I need it to read this quarter’s numbers.",
+  url: "https://example.com/account/keys",
+  use: { kind: "site", sites: ["https://api.example.com"] },
+  fields: [{ name: "value", label: "API key", hidden: true, optional: false }],
+  state: "waiting",
+};
+const secretFollowers = new Set<(asks: readonly StudioSecretAsk[]) => void>();
+function tellSecretAsk(state: StudioSecretAsk["state"]): void {
+  fakeSecretAsk = { ...fakeSecretAsk, state, by: "Phone" };
+  for (const tell of secretFollowers) tell([fakeSecretAsk]);
 }
 
 /** The files the fixture's agent showed, as the fake desktop serves them. */
@@ -1343,7 +1362,13 @@ export const fakeConversationsApi: ConversationApi = {
             );
             if (--chat.pending === 0) endTurn("turn_completed");
           } else if (command.kind === "interrupt") {
+            // As the desktop's: a Stop holds back what waits.
+            chat.desktopHeld = chat.desktopHeld.map((message) => ({ ...message, onHold: true as const }));
             if (chat.turnOpen) endTurn("turn_failed");
+            tellHeld();
+          } else if (command.kind === "resumeQueued") {
+            chat.desktopHeld = chat.desktopHeld.map(({ onHold: _onHold, ...message }) => message);
+            tellHeld();
           } else if (command.kind === "stopSubagent") {
             publish(event("subagent_status", { toolUseId: command.toolUseId, status: "stopped" }, 0, owner));
           } else if (command.kind === "messageSubagent") {
@@ -1372,16 +1397,32 @@ export const fakeConversationsApi: ConversationApi = {
               return;
             }
             tellHeld();
+          } else if (command.kind === "moveQueued") {
+            const moved = chat.desktopHeld.find((message) => message.id === command.queuedId);
+            const others = chat.desktopHeld.filter((message) => message !== moved);
+            const at = others.findIndex((message) => message.id === command.beforeId);
+            if (moved) others.splice(at === -1 ? others.length : at, 0, moved);
+            chat.desktopHeld = others;
+            tellHeld();
+          } else if (command.kind === "sendQueuedNow") {
+            const sent = chat.desktopHeld.find((message) => message.id === command.queuedId);
+            chat.desktopHeld = chat.desktopHeld.filter((message) => message !== sent);
+            tellHeld();
+            if (sent)
+              publish(event("user_message", { turnId: "turn-one", text: sent.text, commandId }, 0, owner));
           } else if (command.kind === "send" && command.steer && chat.turnOpen) {
             publish(event("user_message", { turnId: "turn-one", text: command.message, commandId }, 0, owner));
           } else if (command.kind === "send" && command.queue) {
             if (!chat.turnOpen) reply(commandId, command.message);
             else {
-              // Joined with what else this turn has queued, as the desktop does.
+              // Each waits for a turn of its own, as on the desktop.
               const words = command.message.trim();
-              const joined = chat.desktopHeld.find((message) => message.failure === undefined);
-              if (joined) joined.text = `${joined.text}\n${words}`;
-              else chat.desktopHeld.push({ id: `held-${++counter}`, text: words, createdAt: Date.now() });
+              chat.desktopHeld.push({
+                id: `held-${++counter}`,
+                text: words,
+                createdAt: Date.now(),
+                ...(words.startsWith("/") ? { command: true as const } : {}),
+              });
               tellHeld();
             }
           } else if (command.kind === "send") {
@@ -1426,8 +1467,33 @@ export const fakeConversationsApi: ConversationApi = {
       ? { ok: true, text: file.text }
       : { ok: false, problem: "gone", message: "This chat showed no such file." };
   },
+  async linkedFile(path) {
+    const file = FAKE_SHOWN_FILES.find((candidate) => candidate.path === path);
+    return file ? { ok: true, text: file.text } : { ok: false, problem: "gone", message: "" };
+  },
+  async linkedMedia() {
+    return { ok: false, problem: "gone" };
+  },
+  async linkedPicture() {
+    return { ok: true, uri: fixturePicture };
+  },
   async editorShown() {
     return null;
+  },
+  secretAsks: {
+    follow(_key, onAsks) {
+      secretFollowers.add(onAsks);
+      onAsks([fakeSecretAsk]);
+      return () => secretFollowers.delete(onAsks);
+    },
+    async save() {
+      tellSecretAsk("saved");
+      return { ok: true };
+    },
+    async dismiss() {
+      tellSecretAsk(fakeSecretAsk.state === "saved" ? "gone" : "declined");
+      return { ok: true };
+    },
   },
   async skills() {
     return {

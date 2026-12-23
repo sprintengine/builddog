@@ -1,10 +1,11 @@
 import { access, readdir, readFile, stat } from 'fs/promises'
 import { extname } from 'path'
 import { pathToFileURL } from 'url'
-import { imageMimeType } from './filesystem-image'
+import { imageMimeType, mediaMimeType } from './filesystem-image'
 import {
   MAX_ATTACH_IMAGE_READ_BYTES,
   MAX_IMAGE_DATA_URL_BYTES,
+  MAX_MEDIA_READ_BYTES,
   MAX_TEXT_FILE_READ_BYTES,
 } from './filesystem-read-limits'
 import { readConfinedFile } from './confined-file'
@@ -20,11 +21,11 @@ const MAX_CONTROL_CHARACTER_RATIO = 0.05
 export { MAX_ATTACH_IMAGE_READ_BYTES, MAX_IMAGE_DATA_URL_BYTES, MAX_TEXT_FILE_READ_BYTES }
 
 /**
- * A picture too large to attach. Its message is meant for the person, so the
+ * A picture too large to attach, or a video or sound too large to play. Its message is meant for the person, so the
  * server answers it as a `too_large` refusal in these words, where any other
  * failure of a read is told only as "could not carry that out".
  */
-export class ImageTooLargeToAttachError extends Error {}
+export class FileTooLargeToReadError extends Error {}
 
 /**
  * What the reads that hand a file to the OS need: the shell's file manager and
@@ -93,14 +94,15 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
      * Read a picture as a data URL. `purpose: 'attach'` reads it to be attached
      * to a message, under the attachment's own ceiling: the composer shrinks
      * it afterwards, so a screenshot larger than a preview allows still fits.
+     * `purpose: 'play'` reads a video or a sound instead, and no picture.
      */
-    async readImageDataUrl(requested: string, options: { purpose?: 'attach' } = {}) {
+    async readImageDataUrl(requested: string, options: { purpose?: 'attach' | 'play' } = {}) {
       // Refused before the disk is asked: on Windows a stat of a UNC path is a
       // connection to that server offering it the person's credentials.
       if (typeof requested !== 'string' || namesNetworkLocation(requested))
         throw new Error(copy.server.filesystemRead.imagesOnAnotherComputerAre)
       const filePath = expandHomePath(requested)
-      const mimeType = imageMimeType(filePath)
+      const mimeType = options.purpose === 'play' ? mediaMimeType(filePath) : imageMimeType(filePath)
       if (!mimeType) throw new Error(copy.server.filesystemRead.unsupportedImageFileType)
       const targetStats = await stat(filePath)
       if (!targetStats.isFile()) {
@@ -108,10 +110,18 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
       }
       if (options.purpose === 'attach') {
         if (targetStats.size > MAX_ATTACH_IMAGE_READ_BYTES)
-          throw new ImageTooLargeToAttachError(
+          throw new FileTooLargeToReadError(
             copy.server.filesystemRead.imageTooLargeToAttach(
               formatBytes(targetStats.size),
               formatBytes(MAX_ATTACH_IMAGE_READ_BYTES),
+            ),
+          )
+      } else if (options.purpose === 'play') {
+        if (targetStats.size > MAX_MEDIA_READ_BYTES)
+          throw new FileTooLargeToReadError(
+            copy.server.filesystemRead.mediaTooLargeToPlay(
+              formatBytes(targetStats.size),
+              formatBytes(MAX_MEDIA_READ_BYTES),
             ),
           )
       } else if (targetStats.size > MAX_IMAGE_DATA_URL_BYTES) {

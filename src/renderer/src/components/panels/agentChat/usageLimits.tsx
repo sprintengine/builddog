@@ -14,7 +14,7 @@ import {
   type UsageLimitsState,
 } from '../../../../../shared/usage-limits'
 import { useRelativeNow, useRelativeNowFor } from '../../../hooks/useRelativeNow'
-import { retainUsageLimits, useUsageLimitsStore } from '../../../store/usageLimitsStore'
+import { askUsageLimits, retainUsageLimits, useUsageLimitsStore } from '../../../store/usageLimitsStore'
 import { GhostButton, Popover, Tooltip } from '../../ui'
 import { Meter } from '../../ui/Meter'
 import { Modal, ModalBody, ModalHeader } from '../../ui/Modal'
@@ -170,6 +170,7 @@ export function UsageLimitsPanel({
   state: UsageLimitsState | null
   first?: UsageLimitProvider | null
 }): JSX.Element {
+  useEffect(() => askUsageLimits(), [])
   const now = useRelativeNow(RESET_TICK_MS)
   const snapshots = [...(state?.snapshots ?? [])].sort(
     (a, b) => Number(b.provider === first) - Number(a.provider === first),

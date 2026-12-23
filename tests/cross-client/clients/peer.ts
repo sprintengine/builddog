@@ -144,6 +144,7 @@ export async function peerClient(input: {
           panel,
           openUrl: () => undefined,
           openChat: () => false,
+          quoteInChat: () => false,
           openFile: () => undefined,
           locale: 'en',
         })

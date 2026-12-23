@@ -6,12 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { type Workspace, type HighlightColor } from '../../../../../shared/workspace'
 import { CheckIcon, FolderTypeIcon, resolveEnabledWorkspaceType } from '../../AppIcons'
 import type { WorkspaceTypeRowAction, WorkspaceTypeSidebarWorkspace } from '../../../modules/renderer-host'
-import {
-  type SnoozePresetId,
-  isSnoozedWorkspace,
-  canSnoozeWorkspace,
-  resolveSnoozePresets,
-} from '../../../utils/workspaceSnooze'
+import { type SnoozeAction, isSnoozedWorkspace, canSnoozeWorkspace } from '../../../utils/workspaceSnooze'
 import { newChatProjectTarget, type FolderGroup } from './folderGroups'
 import { isSettledWorkspace, normalizeAutoSettleAfterDays } from '../../../utils/workspaceSettle'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -36,6 +31,7 @@ import { LOCAL_HOST_ID } from '../../../../../shared/execution-host'
 import { isMachinePath } from '../../../../../shared/machine-paths'
 import { clientSupports } from '../../../clientCapabilities'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
+import { SNOOZE_PAGE, snoozePage } from './snoozePages'
 import { chatMenuTooltips as tips, type ChatMenuPlace } from './chatMenuTooltips'
 import type { MeshConversationManage } from '../../../../../shared/tailnet-mesh'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
@@ -108,10 +104,9 @@ export type ChatMarkAction =
   | 'toggle-star'
   | 'toggle-settle'
   | 'toggle-auto-settle'
-  // Snooze presets dispatch as `snooze:<presetId>` so the union stays closed
-  // while the list of wake times remains data: a new wake time is a row in the
-  // preset table, not a new member of this union.
-  | `snooze:${SnoozePresetId}`
+  // `snooze:<presetId>`, or `snooze:<time>` for one the person picked: a new
+  // wake time is a row in the preset table, not a new member of this union.
+  | SnoozeAction
   | 'wake'
   | 'clear-color'
 
@@ -127,7 +122,6 @@ const ChatMenuItem = DescribedMenuItem
 
 // The pages of a chat's menu (one sliding menu, owner ruling 2026-12-03): a
 // row whose choice leads to another choice slides to a page of its own.
-const SNOOZE_PAGE = 'snooze'
 const MOVE_PAGE = 'move'
 
 /** From this many projects up, the Move to project page has a field to find one. */
@@ -534,28 +528,18 @@ export function EnvironmentChatContextMenu({
         : move.projects.every((project) => project.folder === move.current)
           ? appCopy.workspace.sidebar.contextMenus.noOtherProject
           : null))
-  // Resolved against the clock when the page is drawn, so the wake times on
-  // its rows are the ones a click lands on; the click resolves them again.
   const page = (id: string): SlidingMenuPage | null => {
-    if (id === SNOOZE_PAGE && snooze && snooze !== 'wake')
-      return {
-        title: appCopy.workspace.sidebar.contextMenus.snoozeUntil,
-        content: resolveSnoozePresets(Date.now()).map((preset) => (
-          <ChatMenuItem
-            key={preset.id}
-            hint={preset.whenLabel}
-            tooltip={tips.snoozeUntil(preset.label, preset.whenLabel)}
-            onClick={() => onSelect(`snooze:${preset.id}`)}
-          >
-            {preset.label}
-          </ChatMenuItem>
-        )),
-      }
     if (id === MOVE_PAGE && move && onMove)
       return {
         title: appCopy.workspace.sidebar.contextMenus.moveToProject,
         content: <MoveToProjectPage offer={move} where={where} onMove={onMove} onClose={onClose} />,
       }
+    if (snooze && snooze !== 'wake')
+      return snoozePage(id, {
+        title: appCopy.workspace.sidebar.contextMenus.snoozeUntil,
+        tooltip: (preset) => tips.snoozeUntil(preset.label, preset.whenLabel),
+        onSelect,
+      })
     return null
   }
   return (

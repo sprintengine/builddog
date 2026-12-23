@@ -15,6 +15,9 @@ import {
   getUsageService,
   usageLimitFor,
   type UsageLimits,
+  type ActivityStep,
+  type ActivityStepsFrame,
+  type ActivityTurn,
 } from '../src/activity.js'
 import { getPullRequestService } from '../src/pull-requests.js'
 import { getConversationService, getTextGenerationService } from '../src/conversation.js'
@@ -963,6 +966,68 @@ describe('createFakeMainHost: usage and activity', () => {
     const refused = await activity.listChats()
     assert.equal(!refused.ok && refused.code, 'not_permitted')
   })
+
+  test('activity pages a chat’s steps, follows them from a cursor, and answers a call’s detail', async () => {
+    const main = createFakeMainHost({ moduleId: 'timeline', permissions: ['conversation:read'] })
+    const activity = getActivityService(main.host)
+    const fake = main.services.activity
+    const ref = { workspaceId: 'ws-app', agentId: 'a1' }
+    const turn = (id: string): ActivityTurn => ({ id, state: 'completed' })
+    const step = (id: string, turnId: string, state: ActivityStep['state'] = 'done'): ActivityStep => ({
+      id,
+      turnId,
+      laneId: null,
+      summary: 'Read app.ts',
+      calls: [],
+      failed: 0,
+      state,
+    })
+
+    // A follow of a chat that is not known yet starts when it is.
+    const frames: ActivityStepsFrame[] = []
+    const stop = activity.followSteps(ref, undefined, (frame) => frames.push(frame))
+    assert.equal(frames.length, 0)
+    const unknown = await activity.steps(ref)
+    assert.equal(!unknown.ok && unknown.code, 'not_found')
+    fake.setSteps(ref, { turns: [turn('t1'), turn('t2')], steps: [step('c1', 't1'), step('c2', 't2', 'running')] })
+    assert.deepEqual(
+      frames.map((frame) => frame.type),
+      ['snapshot', 'synchronized'],
+    )
+    const fence = frames[1]
+    assert.ok(fence?.type === 'synchronized' && fence.generation)
+
+    const newest = await activity.steps(ref, { turnLimit: 1 })
+    assert.ok(newest.ok && newest.page.before !== null)
+    assert.deepEqual(
+      newest.page.steps.map(({ id }) => id),
+      ['c2'],
+    )
+    const earlier = await activity.steps(ref, { turnLimit: 1, before: newest.page.before })
+    assert.ok(earlier.ok && !earlier.page.hasMore)
+    assert.deepEqual(
+      earlier.page.steps.map(({ id }) => id),
+      ['c1'],
+    )
+
+    fake.changeSteps(ref, { steps: [step('c2', 't2')] })
+    const changed = frames.at(-1)
+    assert.ok(changed?.type === 'changed' && changed.steps[0]?.state === 'done')
+    stop()
+    const caughtUp: ActivityStepsFrame[] = []
+    activity.followSteps(ref, { afterSeq: fence.seq, generation: fence.generation }, (frame) => caughtUp.push(frame))
+    assert.deepEqual(
+      caughtUp.map((frame) => (frame.type === 'changed' ? frame.steps.map(({ id }) => id) : frame.type)),
+      [['c2'], 'synchronized'],
+    )
+
+    const none = await activity.stepDetail(ref, 'c2')
+    assert.equal(!none.ok && none.code, 'not_found')
+    fake.setStepDetail(ref, 'c2', { input: { path: 'app.ts' }, output: 'text', status: 'ok', cut: false })
+    const detail = await activity.stepDetail(ref, 'c2')
+    assert.equal(detail.ok && detail.detail.output, 'text')
+    assert.throws(() => activity.followSteps(ref, { turnLimit: 0 }, () => {}), /turnLimit/)
+  })
 })
 
 describe('createFakeMainHost: settings, workspaces, storage, GitHub and skills', () => {
@@ -1552,6 +1617,20 @@ describe('createFakeFrameHost', () => {
     assert.deepEqual(await studio.host.call('links.open', { url: pr }), { opened: true })
     await assert.rejects(studio.host.call('links.open', { url: pr }), { code: 'not_permitted' })
     assert.deepEqual(frame.openedLinks, [pr])
+    // A chat opens at an item, and takes a quote, each from a press of its own.
+    const quote = { workspaceId: 'ws-app', id: 'agent-1', text: 'Three files changed.' }
+    await assert.rejects(studio.host.call('chat.quote', quote), { code: 'not_permitted' })
+    frame.grantGesture()
+    assert.deepEqual(await studio.host.call('chat.quote', quote), { quoted: true })
+    frame.grantGesture()
+    await assert.rejects(studio.host.call('chat.quote', { ...quote, text: 'x'.repeat(8001) }), {
+      code: 'invalid_params',
+    })
+    assert.deepEqual(frame.chatQuotes, [quote])
+    const step = { workspaceId: 'ws-app', kind: 'chat' as const, id: 'agent-1', item: 'toolu_1' }
+    frame.grantGesture()
+    assert.deepEqual(await studio.host.call('tabs.focus', step), { focused: true, found: true })
+    assert.deepEqual(frame.focusedTabs, [step])
     const themes: unknown[] = []
     studio.on('theme', (theme) => themes.push(theme))
     frame.setColorScheme('dark')

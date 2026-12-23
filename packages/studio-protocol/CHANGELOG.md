@@ -26,6 +26,123 @@
   that does not know them keeps the picture in its own picture folder, as
   before, and answers that path.
 
+### Changed (the agent CLIs' catalogue is on every Studio)
+
+- `cliPlugins.list`, `cliPlugins.availability` and `cliPlugins.launchPreview`
+  are offered under `agent-runtimes` and no longer under `extensions`, so a
+  Studio that holds no extensions answers them too. One from before that does
+  not hold any refuses them with `unavailable`.
+
+### Added (the faster speed of a model)
+
+- `conversation.setFastMode` (`{ key, commandId, on }`) turns the faster speed of
+  a chat's model on or off from its next turn, and a create takes `fast`. Both go
+  with `conversation-fast-mode`. `PluginModelOption.fastMode` marks a model that
+  has one. A server built before it is not sent either.
+
+### Added (the effort levels of a model)
+
+- `PluginModelOption.effortLevels` holds the effort levels that a model lists,
+  cheapest first. Codex's `reasoningLevels` gain `persistent`. A create at a
+  level that the CLI has and the model lacks runs at the nearest cheaper one.
+
+### Added (adding and changing an MCP server, with secret values)
+
+- `mcpServers.save` (`{ commandId, server }` → `{ ok: true, id }` or
+  `{ ok: false, message }`), the owner's, under the new capability
+  `mcp-server-form`, adds an MCP server to the launch settings or changes one,
+  which keeps its id, whether it is on and where it is used. A variable or a
+  header with `secret` is sealed where the server runs, and is never sent back.
+- `McpServerConfig.savedEnvNames` and `savedHeaderNames` name the values that
+  are kept so, and `McpServerConfig.argsLine` is the arguments as they were
+  typed. A client that does not know them can write a server back without them:
+  the names stay while the server runs the same thing.
+- `PluginRegistryListEntry.terminalMcpSecrets` says how a terminal of a CLI
+  takes a secret value of an MCP server, so that a client can say which
+  terminals start a server without it.
+
+### Added (agents that name their own models)
+
+- `cliRuntimes.list` marks a row's `catalog` with `chatNamesModels: true` where
+  the agent names its own models in a chat. The catalog's `models` are then its
+  terminal's, and a chat that moves to the agent takes its default.
+
+### Added (video and sound in a chat)
+
+- `files.readImage` takes `purpose: "play"`, which reads a video or a sound of
+  at most 20 MiB, and no picture, for a client to play. A larger one is refused
+  `too_large`, and a Studio from before this refuses the purpose.
+
+### Added (agents of the public ACP registry)
+
+- `customAgents.registry` (`{}` → `{ agents, message? }`) and
+  `customAgents.install` (`{ commandId, agentId, version }` → the answer of
+  `customAgents.save`), the owner's, under the new capability `agent-registry`,
+  list the agents of the public registry and install one, or bring an installed
+  one to the version that the list has. `agents` is null where there is no list.
+- `CustomAgent.source` can be `{ kind: 'registry', agentId, version, env? }`,
+  and `CustomAgentListing.update` is the registry's version where it is another
+  one than is installed.
+
+### Added (a secret that an agent or an extension asks for)
+
+- The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or
+  other secret that a chat's agent asked for (`StudioSecretAsk`), at once and
+  on each change. `agentSecrets.save` (`{ key, name, values, commandId }`)
+  answers one, and `agentSecrets.dismiss` (`{ key, name, commandId }`) declines
+  it or forgets what was saved. They are offered as `agent-secrets`. No push or
+  answer carries a value.
+- `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
+commandId }`) saves what a person typed in the SecretField of an extension's
+  panel into that extension's own secrets, under `surface-secrets` with
+  `extensions:operate`.
+
+### Added (agents that the person adds)
+
+- `customAgents.list` (`{}` → `{ agents }`), `customAgents.save`
+  (`{ commandId, agent }`) and `customAgents.remove` (`{ commandId, id }` →
+  `{ removed }`), the owner's, under the new capability `custom-agents`, hold the
+  programs that the person added to run as agents over the Agent Client
+  Protocol. A save starts the program first and is answered `ok: false`, with
+  `message` and maybe `output`, when it does not answer. The values of an
+  agent's variables are taken and never sent: `CustomAgent.envNames` has their
+  names.
+- `isCustomAgentCli`, `customAgentProviderId`, `customAgentCli` and
+  `customAgentNameFromId` tell such an agent from its id alone: `acp-<name>`,
+  whose chat provider is `acp-<name>-agent`.
+- `PluginSource` and a provider's `source` can be `custom`.
+
+### Added (an MCP server's sign-in, finished from another device)
+
+- `session.mcpServerAction` and `conversation.mcpServerAction` take
+  `callbackUrl` with the action `sign-in`: the address that the browser ended
+  on. The BuildDog that runs the chat requests it itself, once it has checked
+  that it is the return of the sign-in it started. The answer to a `sign-in`
+  carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
+
+### Added (words that decline a request)
+
+- `session.send` and `conversation.send` take `declines` beside `steer`: the
+  `requestId` of the permission or plan that the message declines. The
+  capability `conversation-decline-sends`, in `welcome.conversation`, names a
+  BuildDog that takes it.
+
+### Added (one message of a chat's queue)
+
+- `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and
+  `conversation.moveQueued` (`key`, `commandId`, `queuedId`, `beforeId?`), under
+  `conversation:operate` and `conversation-queued-sends`, send a held message
+  ahead of the others and change the order that they go in.
+- `conversation.resumeQueued` (`key`, `commandId`), under the same two, lets the
+  messages that a person's Stop held back go on.
+
+### Added (the pictures a step returned)
+
+- `conversation.picture` takes `image` beside `toolUseId`: the place of one of
+  the pictures that the step returned, in the `images` of its `tool_output`,
+  from 0. The chat's record names the file, as it does for a step asked for
+  without it.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

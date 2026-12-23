@@ -422,7 +422,10 @@ export function createEnvironmentChatSource(
 
   const publishRows = (update: (rows: EnvironmentRows) => EnvironmentRows): void => {
     if (closed) return
-    publish({ ...snapshot, rows: update(snapshot.rows) })
+    // A session read says the id of every other environment. The window's own
+    // Studio has none here, and a web tab has no environment list to say it.
+    const environmentId = readsSessions ? snapshot.environmentId : (current?.welcome?.environment?.id ?? null)
+    publish({ ...snapshot, environmentId, rows: update(snapshot.rows) })
   }
   // Asked on the client the source holds, given up on after a while: a read
   // that never comes back must not hold every later read behind it.

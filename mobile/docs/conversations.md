@@ -825,6 +825,16 @@ device holds, and it runs the plugin's servers there, so the card says to
 install it in Studio on that desktop. A call that failed, or whose answer
 names no plugin, is its step.
 
+A password, a key or another secret that the agent asks for with
+`secret.ask` is a card to answer (`SecretAskCard.tsx`): what it is for, the
+page where you find it, a box, and BuildDog's own line about where the value
+goes. What you type stays in the card until you save it, and goes up with
+`agentSecrets.save`. It is in no draft and in none of the phone's caches. An
+answer given on the desktop, or on another device, shows here at once. The
+card is drawn where the desktop advertises `agent-secrets`; a pairing that
+may only read the chat sees it without the box, and on an older desktop the
+call is its step.
+
 ### A message queued on the desktop
 
 A desktop that advertises `conversation-queued-sends` holds a message queued
@@ -835,25 +845,40 @@ as soon as it holds it. After every subscription's fence, a redial's included,
 the phone sends `watchQueued`, and the desktop answers with a `queued` frame
 then and whenever what it holds for the chat changes: the whole list each
 time, at most twenty, each `{ id, text, createdAt, failure? }`. That list is
-the one word on what waits there. The queued bubble draws it entry by entry;
-the desktop joins what one turn queued into one message, a line apiece, so
-three lines queued read as one entry of three lines. The line under it says
-"Queued on the desktop · sends when this turn ends". Between the phone sending
-it and the desktop's list naming it, it reads "Queuing on the desktop…" and
-offers nothing, since it can only be taken back by the id the list gives it.
+the one word on what waits there, in the order it goes. Each message is an
+entry of its own and goes as a turn of its own, so a command such as
+`/compact` is never joined to the words beside it. More than three scroll.
+Between the phone sending one and the desktop's list naming it, it reads
+"Queuing on the desktop…" and offers nothing, since it can only be acted on by
+the id the list gives it.
 
-Edit takes a held message back (`cancelQueued` with its id) and, only once the
-desktop gives it back, puts its words in the composer. The desktop refuses
+A tap on a held message takes it back (`cancelQueued` with its id) and, only
+once the desktop gives it back, puts its words in the composer. Remove takes it
+back without that. A long press offers Move up and Move down (`moveQueued`),
+which a screen reader offers as actions of the message. While a turn runs, Send
+now (`sendQueuedNow`) has the desktop send it ahead of the others, into the
+turn; where the chat's agent takes no message mid-turn, and for a message that
+opens with a command (`command` in the list), it reads "Stop and send", and the
+desktop stops the turn for it. The desktop refuses
 once the message is on its way into the chat, and the phone shows its reason
 ("That message is already on its way into the chat."). A held message the chat
 refused when its turn came stays in the list with its `failure`, which the
-bubble shows in the error ink as "Not sent: …", with Remove (take it back
-without sending) beside Edit. A send the desktop will not hold (its twenty are
+bubble shows in the error ink as "Not sent: …". A send the desktop will not hold (its twenty are
 full, say) is shown as not sent, with the reason, as any refused send is.
+
+Stop, on the phone or anywhere else, holds what waits on the desktop (`onHold` in
+the list). With the box empty, Resume takes the send's place and lets it go on
+(`resumeQueued`). Send now sends one and leaves the rest, and a new message goes
+straight in, with the held ones after it.
+While a question that the agent did not wait for has the composer's place,
+Resume is not shown. Answering the question lets the queue go on, and dismissing
+it brings the composer back, with Resume in it.
 
 Not every message goes to the desktop (`queuedSends.ts`):
 
-- With no turn running a message goes straight into the chat, as before.
+- With no turn running, and none that the desktop will still send by itself, a message goes
+  straight into the chat. Behind ones still held there it is handed over too,
+  so that it goes after them.
 - A message with pictures or files goes to the desktop only where it holds
   those too (`conversation-queued-attachments`), which copies them the moment
   it holds the message. A desktop that does not hold them refuses `queue` beside
@@ -886,7 +911,7 @@ is kept with the send in the cache (the cursor it was queued at), so a stream
 that takes the send over later, the chat reopened, the courier or the app
 restarted, reads the chat from there as well. Only the first person's message
 after that point can be the held one: the desktop sends what it holds before
-anything sent later, and refuses or joins a send made while the turn runs.
+anything sent later, and refuses or holds a send made while the turn runs.
 Words are not an identity, and this is the trade-off: if the offer never
 reached the desktop and that first message happens to carry the same words
 (a "yes" typed on the desktop), the phone takes it for delivery and its own
@@ -960,8 +985,8 @@ Run `npm run ci` and `npx expo export --platform android` for the normal app.
 For isolated native screen checks, build with both
 `EXPO_PUBLIC_VERIFY_HARNESS=1` and `EXPO_PUBLIC_VERIFY_CONVERSATION=1`. That
 fixture renders the real chat screen against a mock API, with tool, question and
-plan requests, and two messages queued behind the running turn, held by the
-fixture desktop as one entry of two lines (`EXPO_PUBLIC_VERIFY_CONVERSATION=queued-failed`
+plan requests, and messages queued behind the running turn, held by the
+fixture desktop (`EXPO_PUBLIC_VERIFY_CONVERSATION=queued-failed`
 adds a held message the chat refused, with Remove); `builddog://verify/conversation/model` opens it with the
 model picker up. Built with `EXPO_PUBLIC_VERIFY_HARNESS=1` alone, the harness
 runs the whole app against a fake desktop that advertises the worktree,
@@ -1032,7 +1057,19 @@ where the desktop holds messages, and otherwise waits on the phone for it. Where
 approval is pending, or the turn ended on the way) the desktop holds it as a
 queued send, answers with a notice saying so, and its `queued` frame draws it
 in the bubble; with no turn left it is an ordinary send. A steer is never lost.
+A message that opens with a slash command never goes into the turn: the desktop
+holds it for a turn of its own.
 A desktop that does not advertise the capability is sent nothing new.
+
+### A side question from the phone
+
+`/btw` and a question is asked beside the chat (`conversation.askSideQuestion`)
+where its agent answers side questions (`capabilities.sideQuestion`), whatever
+the turn is doing, and the answer shows in the transcript as the desktop keeps
+it. A question that got no answer comes back to the composer with the reason. It
+is never sent as a message (`sideQuestion.ts`): with an agent that answers none,
+with a picture or file attached, or with no question typed, it stays in the
+composer and the phone says why.
 
 ### Stopping one agent
 
@@ -1125,6 +1162,23 @@ sends the passage as a blockquote with the comment under it, the words an
 agent reads, and reads quotes as words. A
 held or scheduled message reads its quotes as words in its bubble and row,
 and Copy message copies the passage and comment, never the address.
+
+### A place in the chat, and a quote, from an extension
+
+A press in an extension's panel or door can open a chat at something in it: a
+step, a message, a turn or a sub-agent, by the id that the desktop's activity
+service gives it. The request waits in `chatRequests.ts` until the chat's
+screen is in front, and `useChatRequest.ts` carries it out. Earlier pages are
+read first when the place is on one. The fold that hides a step opens, and the
+place is lit for a moment (`placeLight.tsx`). A sub-agent's step opens on that
+agent's page. A place that the chat does not hold moves nothing, and the chat
+says so.
+
+A press can also put a quote in the message box. It is a chip like any other,
+with no Go to source, since it came from no reply. A panel opened from the
+chat goes back to that chat's own screen, which holds what the person was
+typing. Otherwise the chat opens over the panel or the door, and Back returns
+to it.
 
 ### The chat's page
 

@@ -2,16 +2,31 @@
 
 ## 0.15.0
 
+### What the agent did in a chat
+
+- `getActivityService(studio)` reads the steps of any chat on this machine,
+  with the `conversation:read` permission that it already takes. A step is the
+  agent's words and the tool calls that followed them. `steps(ref, options)`
+  reads a page of the chat's history, `followSteps(ref, options, onFrame)`
+  sends a snapshot and then what changes, and `stepDetail(ref, callId)` reads
+  one call's input and output. Beside the steps come the person's messages, the
+  sub-agents as lanes, and how each turn ended. Check
+  `studio.supports('activity-steps')`. The guide's `api-main` topic, section
+  "Usage, usage limits and activity", describes them.
+- `ModuleActivityErrorCode` has `not_found`.
+- The testing kit's `services.activity` has `setSteps`, `changeSteps` and
+  `setStepDetail`.
+
 ### Progress on a row of a door's sidebar list
 
 - A row of a door's list may have a `progress`, `{ done, inReview?,
-  inProgress?, remaining? }`. The window and the phone draw it as a bar, with
+inProgress?, remaining? }`. The window and the phone draw it as a bar, with
   the share that is done, in place of the row's `detail`. In a door that is
   joined across machines, a row of the whole door shows every machine's counts
   together. An older BuildDog ignores `progress` and draws `detail`, so keep
   both. The new type is `ExtensionDoorNavProgress`.
 
-### A board as a list, and a drawer beside the panel (catalogue 9)
+### Boards as lists, drawers beside the panel, and a box for a password (catalogue 9)
 
 The catalogue's id is now `builddog/catalog/9`. A surface written for
 `builddog/catalog/8` is still drawn, since catalogue 9 only adds to it. A
@@ -27,6 +42,67 @@ for `engines.studio` `>=0.15.0`.
 - `Drawer` takes a `placement`, `over` (the default) or `beside`. A drawer
   placed beside is a column next to the panel's content, which stays in use. It
   is drawn over the panel where there is no room for both, and on a phone.
+- `SecretField` takes a password or an API key and saves it into the
+  extension's own secrets, for the sites that it names. BuildDog draws the line
+  that says where the value goes and sends the value apart from every action.
+  The panel's `onSaved` hears only that it was saved.
+- `PanelControls` has `saveSecret(target)`, which saves in a SecretField as the
+  person does.
+- An `Input` of type `password` and `getSecretsService(studio).set` work as
+  they did. The guide's `brokers` topic no longer shows a key that passes
+  through the extension's code.
+
+### How long an agent waits for a tool
+
+- `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling
+  agent holds a tool call open, where BuildDog set that limit. A tool that
+  waits can answer inside it.
+
+### A timeline of work, with its branches (catalogue 10)
+
+The catalogue's id is now `builddog/catalog/10`. A surface written for an older
+catalogue is still drawn, since catalogue 10 only adds to them. A client that
+knows only an older catalogue refuses a surface written for 10 with a sentence,
+so an extension that is built with this SDK and draws a surface asks for
+`engines.studio` `>=0.15.0`.
+
+- `Timeline` shows what was done, in order: steps, notes from outside, and
+  branches of work that leave the main line and come back. It is drawn as a
+  list or, where there is room, as a graph with its branches in columns, and as
+  a list on a phone. It holds up to 2000 items, and reports the selected item
+  as `{ key }`. With `follow` it opens at its newest item and stays there as
+  items arrive, until the viewer scrolls away.
+- The type of its items is `TimelineItem`, exported beside `TreeItem`.
+- `openChat` takes an `item`: a step, a call, a message, a turn or a lane, by
+  the id that the activity service gives it. The chat scrolls to it and lights
+  it, and opens or loads what hides it.
+- `quoteInChat` puts a text of at most 8,000 characters in a chat's message box
+  as a quote. The person adds to it and sends it.
+- The testing kit records them: `openedChats` has the `item`, and `chatQuotes`
+  has the quotes.
+
+### A place in a chat, and a quote, from a frame
+
+- `tabs.focus` takes an `item` for a chat, and then also answers `found`.
+- `chat.quote` puts a quote in a chat's message box, and answers `{ quoted }`.
+  Check `studio.host.has('chat.quote')`.
+- Both need the person's press, and neither needs a permission. The testing
+  kit's fake frame host records them in `focusedTabs` and `chatQuotes`.
+
+### A panel hears of a viewer that leaves
+
+- `definePanel` takes `leave(viewer)`, called once when a viewer closes the
+  panel or its connection ends, after `panel.viewers()` stopped listing it. A
+  worker that polled `viewers()` to learn this can stop.
+- `SurfacePanelViewer` is the type of a viewer that `viewers()` lists.
+
+### A panel knows which chat it was opened beside
+
+- `view(opening)` is handed `agentId`, the agent whose chat was in front when
+  the viewer opened the panel, in the window, a browser tab and the phone. The
+  viewers that `viewers()` and `leave` give have it as well. It is absent when
+  no chat was in front, and from an older BuildDog.
+- In the testing kit, `openSurface` takes an `agentId`.
 
 ### A rail icon in the app's own ink
 
@@ -411,18 +487,19 @@ The `4.0.0-beta` numbers below were the SDK's own.
 - The exports that carried the old product name have new names, and the old
   names are removed. An extension that still uses one no longer compiles:
 
-  | Old name | New name |
-  | --- | --- |
-  | `createFakeFrameStudio` | `createFakeFrameHost` |
-  | `FakeFrameStudio` | `FakeFrameHost` |
-  | `FakeFrameStudioOptions` | `FakeFrameHostOptions` |
-  | `ExtensionMountStudio` | `ExtensionMountContext` |
-  | `compareStudioVersions` | `compareBuildDogVersions` |
-  | `STUDIO_EXTENSION_VERSION` | `BUILDDOG_EXTENSION_VERSION` |
-  | `SPRINTENGINE_FILE_DROP_MIME` | `FILE_DROP_MIME` |
+  | Old name                      | New name                     |
+  | ----------------------------- | ---------------------------- |
+  | `createFakeFrameStudio`       | `createFakeFrameHost`        |
+  | `FakeFrameStudio`             | `FakeFrameHost`              |
+  | `FakeFrameStudioOptions`      | `FakeFrameHostOptions`       |
+  | `ExtensionMountStudio`        | `ExtensionMountContext`      |
+  | `compareStudioVersions`       | `compareBuildDogVersions`    |
+  | `STUDIO_EXTENSION_VERSION`    | `BUILDDOG_EXTENSION_VERSION` |
+  | `SPRINTENGINE_FILE_DROP_MIME` | `FILE_DROP_MIME`             |
 
   The CLI's own `connectStudio`, `StudioTools` and `devStudioEvent` are now
   `connectBuildDog`, `BuildDogTools` and `devBuildDogEvent`.
+
 - `FILE_DROP_MIME` is `application/x-builddog-file-drop`, the one drag type
   that `setFileDropData`, `hasFileDropData` and `readFileDropPayload` write
   and read. The `FILE_DROP_MIME_TYPES` list is gone.
@@ -482,7 +559,7 @@ The `4.0.0-beta` numbers below were the SDK's own.
   Studio and acts on it as the person would (`press`, `type`, `toggle`,
   `select`, `sort`, `selectRows`, `expand`, …), reading back what Studio
   would draw and store and what it would drop or refuse; `stored(value,
-  version)` seeds an older version's value. `sprintengine-extension test`
+version)` seeds an older version's value. `sprintengine-extension test`
   compiles a panel's JSX for its module and resolves the components module
   and `/testing` to the SDK's own copies.
 - `check` renders each components panel against the fake Studio, once per
@@ -757,7 +834,7 @@ extension built against 3.x must be rewritten to this one.
     and every file the extension ships, so an update that changes any of them
     asks again.
   - A provider (`{ id, name, baseUrl, chatCompletionsPath?, modelsPath?,
-    models, apiKey? }`) is an OpenAI-compatible endpoint, known as
+models, apiKey? }`) is an OpenAI-compatible endpoint, known as
     `<publisher>.<id>/<provider id>`. Its key is entered in Settings, never
     read from the environment, and sent only to `baseUrl`'s origin; a path that
     would leave that origin fails validation. It asks once, and again when an
@@ -987,7 +1064,7 @@ main })` take the parsed extension.json; the install key defaults to
 - `host.supports('events')` and `host.supports('terminals')`.
 - `createFakeMainHost` serves both: `fake.events.fire(event, payload)` and
   `fake.services.terminals` (`setShownWorkspaces` narrows where `send` types); `createFakeFrameStudio`'s `studioEvent(event,
-  payload)` reaches `studio.on` once its subscription was admitted.
+payload)` reaches `studio.on` once its subscription was admitted.
 
 ### Pull requests
 
@@ -1154,7 +1231,6 @@ main })` take the parsed extension.json; the install key defaults to
   `examples/todo-editor/` is a custom editor for `.todo` files, in plain
   JavaScript with no build.
 
-
 ### No build step: development folders and the dev loop
 
 - Studio loads an extension's source as written, installed and development
@@ -1234,7 +1310,7 @@ main })` take the parsed extension.json; the install key defaults to
 - Templates have no build: the source is in `extension/src/`, and the scripts
   are `typecheck`, `test`, `validate`, `check`, `dev`
   (`sprintengine-extension dev watch extension --check --shot
-  extension/.sprintengine/shots`), `pack` and `keygen`. `build:ui`,
+extension/.sprintengine/shots`), `pack` and `keygen`. `build:ui`,
   `build:main`, `dev:install`, `scripts/validate.mjs` and the smoke test are
   gone; templates draw with plain DOM and keep their styles in a string.
 
@@ -1675,14 +1751,14 @@ beside it.
 
 - **`turn_completed` carries `text` and `usage`.** `text` is the agent's last
   message of the turn; `usage` is `{ inputTokens, outputTokens,
-  cacheReadTokens, cacheWriteTokens }` summed over the turn, fresh input
+cacheReadTokens, cacheWriteTokens }` summed over the turn, fresh input
   apart from the prompt cache's share, a count the runtime cannot report left
   out (`ModuleConversationTurnCompletedPayload`,
   `ModuleConversationTurnUsage`). Claude Code, Codex and ACP agents report
   them. `reply(ref, turnId?)` reads a finished turn's text off the transcript;
   `no_reply` joins the error codes. `conversation-replies`.
 - **`getTextGenerationService(host).generate({ prompt, system?, model?,
-  maxOutputTokens?, json?, cli? })`**: one prompt answered by the person's own
+maxOutputTokens?, json?, cli? })`**: one prompt answered by the person's own
   agent CLI (`claude-code` or `codex`; absent, the runtime and model they chose
   for Studio's text generation, else Claude Code) with no workspace or chat,
   as `{ ok, text, usage, model }` or a typed failure. `maxOutputTokens` is
@@ -2001,10 +2077,10 @@ module must change every import, including the `--external:` flags for
 
   Both subpaths ship TYPES ONLY: their runtime is a stub that throws
   `"@sprintengine/module-sdk/ui is provided by the host at runtime; mark it
-  external in your bundler"`, so forgetting the external is a loud failure at
+external in your bundler"`, so forgetting the external is a loud failure at
   load rather than a silent second React. Add
   `--external:@monaco-editor/react --external:@sprintengine/module-sdk/ui
-  --external:@sprintengine/module-sdk/surface` to your bundle.
+--external:@sprintengine/module-sdk/surface` to your bundle.
 
   Two things this does NOT give you. Tailwind utility classes written inside a
   module compile to nothing — the app's Tailwind build scans app source only —
@@ -2013,6 +2089,7 @@ module must change every import, including the `--external:` flags for
   purpose: it is a versioned contract pinned in both directions by the drift
   guard, so a component that is not on it is cheaper copied into your module
   than frozen here forever.
+
 - **A modal surface contributes the row that opens it** (D7, 2026-09-10).
   `ModalSurfaceDefinition.launcher = { label, letter, Glyph }` puts your
   surface in the workspace pane's kind list — the strip's "+" menu and the
@@ -2074,7 +2151,7 @@ module must change every import, including the `--external:` flags for
   and print the `provides` array to paste.** A registry entry's `provides` must
   equal the component kinds the app derives from the bundle, and the app derives
   them by filtering `MARKETPLACE_COMPONENT_KINDS` (`mcp, skills, module, cli,
-  automation`) — so an author who typed `--component cli --component mcp`, or who
+automation`) — so an author who typed `--component cli --component mcp`, or who
   hand-wrote `plugin.json`, read one order out of their own file and the
   downloader computed another. The mismatch surfaced as a registry-mismatch
   failure on the user's machine, naming two lists that look the same. Both
@@ -2101,7 +2178,7 @@ module must change every import, including the `--external:` flags for
   else. Every method checks `agents:session` at runtime — the third scope that
   is genuinely gated, alongside `ipc:invoke` and `agents:companion`.
 
-  *Known limitation.* Agent-id namespaces are registered on the RENDERER host and
+  _Known limitation._ Agent-id namespaces are registered on the RENDERER host and
   main holds no mirror of that registry yet, so main cannot verify that a prefix
   is one you registered. Until it can, a prefix is validated as non-empty and
   ownership falls back to "prefixes this module has spawned under in this
@@ -2118,7 +2195,7 @@ module must change every import, including the `--external:` flags for
   into the app, so a module that wanted an agent to run with its own skill had
   no way to say so — it could spawn an agent and name a skill that was never
   copied anywhere. `registerSkills([{ id, sourceDir, targetPolicy,
-  description }])` hands the host a directory inside your module root
+description }])` hands the host a directory inside your module root
   (resolved and containment-checked; a rootless bundled module passes an
   absolute path) and the host then treats it exactly as it treats its own:
   same check-first install, same managed manifest, same `'all-native'` fan-out
@@ -2171,7 +2248,7 @@ module must change every import, including the `--external:` flags for
 
 - **Modal surfaces** (doors→modals, 2026-09-01). A new contribution kind beside
   the door pair: `registerModalSurface({ id, order, label, Icon, onOpen?,
-  Component })` mounts your zero-prop body in the shell's modal shell (workbench
+Component })` mounts your zero-prop body in the shell's modal shell (workbench
   width, flat darkening scrim — never a backdrop blur, terminals render at 60fps
   behind it — focus trap, Escape/scrim close) and renders your trigger as a
   glyph button in the sidebar footer's settings cluster, tooltip and accessible
@@ -2309,7 +2386,7 @@ module must change every import, including the `--external:` flags for
   filtered CLI catalog (no plugin internals);
   `watchWorkspaceFile(workspaceId, relativePath, cb)` — debounced content
   watch (null = file absent), absolute/escaping paths reject with a named
-  cause; and `getWorkingRoot(workspaceId)` — the *effective working root*
+  cause; and `getWorkingRoot(workspaceId)` — the _effective working root_
   (`ModuleWorkspaceView.folderPath` stays the durable primary checkout;
   worktree-backed workspaces do live work under a worktree, and the file
   watch, spawn cwd, and file-tab focus all resolve against that root).

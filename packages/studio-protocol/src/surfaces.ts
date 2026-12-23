@@ -1,3 +1,4 @@
+import { isStudioSecretName, STUDIO_SECRET_LIMITS } from './agent-secrets.js'
 import {
   studioParams,
   studioParamsRefused,
@@ -7,7 +8,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import { studioUtf8Bytes } from './envelope.js'
-import { STUDIO_SURFACE_PANELS_CAPABILITY } from './handshake.js'
+import { STUDIO_SURFACE_PANELS_CAPABILITY, STUDIO_SURFACE_SECRETS_CAPABILITY } from './handshake.js'
 
 // An extension's surface panels, for every client that reaches the Studio
 // that runs the extension. A surface panel is A2UI 1.0 data that the
@@ -30,6 +31,11 @@ import { STUDIO_SURFACE_PANELS_CAPABILITY } from './handshake.js'
 // has already started the client's numbers again. `surfaces.reopen` hands
 // the panel's view new `args`, as `openPanel` does for a panel that is
 // already open.
+//
+// What a person types in a SecretField is not an action. It goes up with
+// `surfaces.saveSecret`, apart from every message that the panel reads, and
+// the Studio saves it into the extension's own secrets. The panel hears only
+// that it was saved, as the field's own action.
 //
 // Reading a panel is `extensions:read`, as reading an extension is. What an
 // action may do is the panel's to decide: the Studio builds the invoker that
@@ -64,6 +70,14 @@ export type StudioSurfaceUp = {
   message: StudioSurfaceMessage
 }
 
+/** What a person saved in a SecretField: the value, with the name and the sites that the client showed beside it. */
+export type StudioSurfaceSecret = {
+  name: string
+  /** The https origins that the value may be sent to, and no others. */
+  sites: string[]
+  value: string
+}
+
 /** What `surfaces.panel` pushes. */
 export type StudioSurfacePush =
   /** One envelope for the viewer named. A new viewer id starts with the surface's snapshot. */
@@ -81,6 +95,8 @@ export type StudioSurfacePanelRef = {
   panelId: string
   /** The workspace whose pane draws the panel; null for none. */
   workspaceId: string | null
+  /** The agent of that workspace whose chat was in front when the panel was opened; absent when none was. */
+  agentId?: string
   /** What `openPanel` handed the panel, as JSON. */
   args?: unknown
 }
@@ -94,6 +110,17 @@ export type StudioSurfacesMethodMap = {
    * a viewer that is gone, so it is dropped rather than matched on its id.
    */
   'surfaces.act': { params: { viewer: string; up: StudioSurfaceUp; commandId: string }; result: Record<string, never> }
+  /**
+   * Save a SecretField's value into the secrets of the extension whose panel
+   * the viewer is of. No answer, push or log line carries the value, and the
+   * panel's code is never given it.
+   */
+  'surfaces.saveSecret': {
+    params: { viewer: string; secret: StudioSurfaceSecret; commandId: string }
+    result: Record<string, never>
+    /** `conflict`: it could not be kept, in a sentence for the person. */
+    errors: 'not_found' | 'conflict'
+  }
   /**
    * The panel is opened again with new `args`: the viewer's own view starts
    * again from them. It changes nothing that another viewer sees, and sent
@@ -259,6 +286,34 @@ export const STUDIO_SURFACES_METHODS: StudioMethodTable<StudioSurfacesMethodMap>
       return studioParams({ viewer: value.viewer, up: up.params, commandId: value.commandId })
     },
   },
+  'surfaces.saveSecret': {
+    scope: 'extensions:operate',
+    mutation: true,
+    capability: STUDIO_SURFACE_SECRETS_CAPABILITY,
+    params: (value) => {
+      if (!id(value.viewer)) return refuse(VIEWER)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
+      // A refusal never quotes what it refuses: it may be the secret.
+      const secret = value.secret
+      if (!record(secret)) return refuse('"secret" is { name, sites, value }.')
+      if (!isStudioSecretName(secret.name)) return refuse('"name" is the name that the field gives its secret.')
+      const { sites } = secret
+      if (
+        !Array.isArray(sites) ||
+        sites.length === 0 ||
+        sites.length > STUDIO_SECRET_LIMITS.sites ||
+        !sites.every((site) => id(site, 512))
+      )
+        return refuse(`"sites" lists 1 to ${STUDIO_SECRET_LIMITS.sites} https origins.`)
+      if (!id(secret.value, STUDIO_SECRET_LIMITS.valueChars))
+        return refuse(`"value" is text of at most ${STUDIO_SECRET_LIMITS.valueChars} characters.`)
+      return studioParams({
+        viewer: value.viewer,
+        secret: { name: secret.name, sites: [...sites] as string[], value: secret.value },
+        commandId: value.commandId,
+      })
+    },
+  },
   'surfaces.reopen': {
     ...surfaces,
     params: (value) => {
@@ -280,12 +335,15 @@ export const STUDIO_SURFACES_TOPICS: StudioTopicTable<StudioSurfacesTopicMap> = 
       if (!id(value.panelId)) return refuse('"panelId" names the panel in its extension.json.')
       if (!(value.workspaceId === null || id(value.workspaceId)))
         return refuse('"workspaceId" names the workspace whose pane draws the panel, or is null for none.')
+      if (!(value.agentId === undefined || id(value.agentId)))
+        return refuse('"agentId" names the agent whose chat the panel was opened beside.')
       const args = parseArgs(value.args)
       if (!args.ok) return args
       return studioParams({
         extensionId: value.extensionId,
         panelId: value.panelId,
         workspaceId: value.workspaceId,
+        ...(value.agentId === undefined ? {} : { agentId: value.agentId }),
         ...args.params,
       })
     },

@@ -3,6 +3,7 @@
 // and on the last part Submit. Every answer goes back together, in one
 // `answerQuestion`, keyed by each part's whole question text.
 
+import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One part's answer: its picks in the order picked, then the typed words. */
@@ -18,6 +19,24 @@ export function questionAnswers(
   freeText: Readonly<Record<string, string>>,
 ): Record<string, string> {
   return Object.fromEntries(labels.map((label) => [label, questionAnswer(picks[label], freeText[label])]));
+}
+
+/**
+ * Whether the card offers Dismiss: only for a question that the agent does not
+ * wait for, whose card would otherwise keep the composer away until it is
+ * answered, and only where this phone may operate the chat.
+ */
+export function questionDismissable(request: PendingRequest, canOperate: boolean): boolean {
+  return canOperate && request.entry.requestKind === "question" && request.entry.blocking === false;
+}
+
+/**
+ * Whether words sent while this request waits decline it: a permission or a
+ * plan. The composer then stays under its card. A question is answered on its
+ * own card, which takes the composer's place.
+ */
+export function declinedWithWords(request: PendingRequest | undefined): boolean {
+  return request !== undefined && request.entry.requestKind !== "question";
 }
 
 export type QuestionStep = {

@@ -162,3 +162,21 @@ test("words clear 4.5:1 on every ground they are set on, in all four themes", ()
   }
   assert.deepEqual(failures, []);
 });
+
+// The light on a card, a bubble or a row that a panel asked for lies over it
+// (`placeLight.tsx`): a wash on the ground and the words alike, inside an edge.
+test("the light over a card is seen, and its words are still read, in all four themes", () => {
+  const over = (wash, hex) => {
+    const [r, g, b, alpha] = wash.match(/[\d.]+/gu).map(Number);
+    const mixed = [r, g, b].map((value, i) => Math.round(value * alpha + parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * (1 - alpha)));
+    return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+  };
+  for (const [name, { colors }] of Object.entries(themes)) {
+    const lit = (token) => over(colors.toneNeutralSoft, colors[token]);
+    assert.ok(contrast(lit("bgSurfaceRaised"), colors.bgSurfaceRaised) >= 1.2, `${name}: the wash is seen`);
+    assert.ok(contrast(colors.textSubtle, colors.agentSurface) >= 3, `${name}: the edge is seen`);
+    for (const ink of ["textPrimary", "textDefault", "textMuted"])
+      assert.ok(contrast(lit(ink), lit("bgSurfaceRaised")) >= 4.5, `${name}: ${ink} is read`);
+    assert.ok(contrast(lit("textPrimary"), lit("controlFill")) >= 4.5, `${name}: the person's own words are read`);
+  }
+});

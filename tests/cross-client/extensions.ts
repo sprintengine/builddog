@@ -234,6 +234,7 @@ export async function hostedThere(input: {
         panel: { extensionId: GATE_EXTENSION, panelId: 'counter', workspaceId: input.workspaceId },
         openUrl: () => undefined,
         openChat: () => false,
+        quoteInChat: () => false,
         openFile: () => undefined,
         locale: 'en',
       }),
@@ -347,6 +348,7 @@ export async function mergedThere(input: {
       panel: { extensionId: GATE_EXTENSION, panelId: 'board', workspaceId: null },
       openUrl: () => undefined,
       openChat: () => false,
+      quoteInChat: () => false,
       openFile: () => undefined,
       locale: 'en',
     })

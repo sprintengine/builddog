@@ -18,6 +18,8 @@
 import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
+import { fitEffort, pickedModelTraits, type ChatModelTraits } from "../../../../src/shared/chat-model-traits";
+import { chatReasoningEfforts } from "../../../../src/shared/chat-reasoning-efforts";
 import type { CliCatalogModel, CliReasoningLevel, CliRuntime } from "./launchLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -29,7 +31,7 @@ export type PickerModel = {
   familyDefault?: boolean;
   contextLabel?: string;
   isNew?: boolean;
-};
+} & ChatModelTraits;
 
 /** One context window a family offers: the id it selects and what it is called ("Standard", "1M"). */
 export type PickerVariant = { id: string; label: string; base: boolean };
@@ -80,13 +82,34 @@ export type PickerProvider = {
   levels: EffortLevel[];
   /** The level it runs at when none is passed, where it names one. */
   defaultLevel: string | null;
+  /** Its models, and what its own default can do where that has no entry among them. */
+  models?: readonly PickerModel[];
+  defaultModel?: ChatModelTraits;
 };
+
+/** Whether the picked model has a faster speed: the sheet shows the Fast switch only then. */
+export function hasFastMode(provider: PickerProvider | null, model: string | null): boolean {
+  return pickedModelTraits(provider?.models, model, provider?.defaultModel).fastMode === true;
+}
+
+/**
+ * The effort levels that a chat runs on the picked model: the ones that the
+ * model lists, or for one that lists none those that the CLI's chat always runs.
+ */
+export function modelLevels(provider: PickerProvider | null, model: string | null): EffortLevel[] {
+  if (!provider) return [];
+  const listed = pickedModelTraits(provider.models, model, provider.defaultModel).effortLevels;
+  const runs = listed ?? chatReasoningEfforts(provider.cli);
+  return runs.length ? provider.levels.filter((level) => runs.includes(level.id)) : provider.levels;
+}
 
 /** What is picked: the CLI (null is New's "Desktop default") and its model (null is the CLI's own default). */
 export type PickerSelection = { cli: string | null; model: string | null };
 
 /** The trigger's words while nothing is picked on New, and the sheet's row for it. */
 export const DESKTOP_DEFAULT_LABEL = copy.phone.conversations.modelPickerLogic.desktopDefault;
+const EFFORT_WORDS: Readonly<Record<string, string>> = copy.panels.agentChat.chatEngine.effortLevels;
+
 /** The effort ramp's first stop: no level passed, the CLI's own default effort. The desktop's word. */
 export const EFFORT_UNSET_LABEL = copy.phone.conversations.modelPickerLogic.auto;
 /** The note a chat whose model cannot change wears over its list, in the desktop's words. */
@@ -233,6 +256,8 @@ function catalogModels(models: readonly CliCatalogModel[]): PickerModel[] {
     familyDefault: model.familyDefault,
     contextLabel: model.contextLabel,
     ...(model.isNew ? { isNew: true } : {}),
+    ...(model.fastMode ? { fastMode: true as const } : {}),
+    ...(model.effortLevels ? { effortLevels: model.effortLevels } : {}),
   }));
 }
 
@@ -259,9 +284,25 @@ export function newChatProviders(runtimes: readonly CliRuntime[]): PickerProvide
       rows: providerRows({ cli: runtime.id, label: runtime.displayName, providerLabel, models }),
       levels,
       defaultLevel: levels.length ? (runtime.defaultReasoningLevel ?? null) : null,
+      models,
     });
   }
   return providers;
+}
+
+/**
+ * The other agents that an open chat can move to. One that names its own models
+ * is offered at its default alone: the ids that the desktop lists for it are its
+ * terminal's, which a chat refuses.
+ */
+export function otherChatProviders(runtimes: readonly CliRuntime[], current: string): PickerProvider[] {
+  return newChatProviders(
+    runtimes
+      .filter((runtime) => runtime.id !== current)
+      .map((runtime) =>
+        runtime.catalog?.chatNamesModels ? { ...runtime, catalog: { ...runtime.catalog, models: [] } } : runtime,
+      ),
+  );
 }
 
 /**
@@ -269,13 +310,14 @@ export function newChatProviders(runtimes: readonly CliRuntime[]): PickerProvide
  * with the models the desktop lists for the chat (`thread.models`), which are
  * the ones it can switch to. Where the desktop also lists its picker's rows
  * for that CLI (`runtime.catalog`), a model is matched to its row by id for
- * the family, window and New mark the chat's own list does not carry. No
- * levels: a chat's effort cannot be changed over the wire.
+ * the family, window and New mark the chat's own list does not carry.
+ * `efforts` are the levels that the desktop lists for the chat on its model.
  */
 export function chatProvider(
   models: NonNullable<ConversationThread["models"]>,
   runtime: CliRuntime | null,
   current: string | null,
+  efforts: readonly string[] = [],
 ): PickerProvider {
   const byId = new Map((runtime?.catalog?.models ?? []).map((model) => [model.id, model]));
   const pickerModels: PickerModel[] = models.options.map((option) => {
@@ -284,6 +326,8 @@ export function chatProvider(
     return {
       id: option.id,
       ...(label ? { label } : {}),
+      ...(option.fastMode ? { fastMode: true as const } : {}),
+      ...(option.effortLevels ? { effortLevels: option.effortLevels } : {}),
       ...(known
         ? { family: known.family, familyDefault: known.familyDefault, contextLabel: known.contextLabel, ...(known.isNew ? { isNew: true } : {}) }
         : {}),
@@ -296,8 +340,10 @@ export function chatProvider(
     label,
     providerLabel,
     rows: providerRows({ cli: models.cli, label, providerLabel, models: pickerModels, current }),
-    levels: [],
+    levels: efforts.map((id) => ({ id, label: EFFORT_WORDS[id] ?? id })),
     defaultLevel: null,
+    models: pickerModels,
+    ...(models.defaultModel ? { defaultModel: models.defaultModel } : {}),
   };
 }
 
@@ -439,7 +485,12 @@ export function costliestEffort(levels: readonly EffortLevel[]): string | null {
 
 /** A picked level the CLI still declares, else none: a level left from another CLI is not sent. */
 export function keptEffort(levels: readonly EffortLevel[], value: string | null): string | null {
-  return value && levels.some((level) => level.id === value) ? value : null;
+  return (
+    fitEffort(
+      value,
+      levels.map((level) => level.id),
+    ) ?? null
+  );
 }
 
 /**

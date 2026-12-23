@@ -162,7 +162,7 @@ import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
 import {
   canSnoozeWorkspace,
   isSnoozedWorkspace,
-  resolveSnoozePresets,
+  snoozeWakeAt,
   snoozeWakeLabel,
   workspaceWokeAt,
 } from '../../utils/workspaceSnooze'
@@ -1834,24 +1834,19 @@ function WorkspaceSidebar({
         const seen = remoteChatSeen(current) ?? undefined
         changeRemoteChat(target, { kind: 'snooze', until: null, seen }, { snoozedUntil: null })
       } else if (action.startsWith('snooze:')) {
-        const presetId = action.slice('snooze:'.length)
-        const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
+        const wakeAt = snoozeWakeAt(action, Date.now())
         const seen = remoteChatSeen(current) ?? undefined
         // A chat snoozed already goes back to its earlier wake, while that is still ahead.
         const before = current.snoozedUntil
-        if (preset)
-          changeRemoteChat(
-            target,
-            { kind: 'snooze', until: preset.wakeAt, seen },
-            { snoozedUntil: preset.wakeAt },
-            () =>
-              recordUndoable('snooze', {
-                chat: pendingChatKey(target.route, target.workspaceId),
-                restore: () => {
-                  const until = typeof before === 'number' && before > Date.now() ? before : null
-                  changeRemoteChat(target, { kind: 'snooze', until }, { snoozedUntil: until })
-                },
-              }),
+        if (wakeAt !== null)
+          changeRemoteChat(target, { kind: 'snooze', until: wakeAt, seen }, { snoozedUntil: wakeAt }, () =>
+            recordUndoable('snooze', {
+              chat: pendingChatKey(target.route, target.workspaceId),
+              restore: () => {
+                const until = typeof before === 'number' && before > Date.now() ? before : null
+                changeRemoteChat(target, { kind: 'snooze', until }, { snoozedUntil: until })
+              },
+            }),
           )
       }
     },
@@ -2458,9 +2453,8 @@ function WorkspaceSidebar({
   // a header over an empty body is the quiet-folder case above.
   // The chats folded into the Working section while their agent works, when
   // the person has turned it on (sidebar/workingSection.ts), or into the By
-  // status list's Working shelf, which is that list's whole point: there the
-  // chat in front goes too (`front` below), since a list by status that left
-  // out the one chat being watched would say something false about it.
+  // status list's Working shelf, which is that list's whole point. The chat in
+  // front goes too, so opening a chat never moves its row.
   const workingSectionSetting = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
   const workingSectionOn = workingSectionSetting || chatListView === 'status'
   const workingIds = useMemo<ReadonlySet<WorkspaceId>>(() => {
@@ -2468,10 +2462,7 @@ function WorkspaceSidebar({
     const ids = new Set<WorkspaceId>()
     for (const workspace of localRailWorkspaces) {
       if (isShelved(workspace) || isAsleep(workspace)) continue
-      const chat = {
-        starred: starredWorkspaceIds.has(workspace.id),
-        front: chatListView !== 'status' && workspace.id === frontWorkspaceId,
-      }
+      const chat = { starred: starredWorkspaceIds.has(workspace.id) }
       const sources = {
         activity: rowActivityByWorkspaceId[workspace.id] ?? 'idle',
         conversations: conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS,
@@ -2482,30 +2473,22 @@ function WorkspaceSidebar({
     return ids
   }, [
     workingSectionOn,
-    chatListView,
     localRailWorkspaces,
     isShelved,
     isAsleep,
     starredWorkspaceIds,
-    frontWorkspaceId,
     rowActivityByWorkspaceId,
     conversationsByWorkspaceId,
     sessionsByWorkspaceId,
   ])
   // The same question of other environments' chats, asked of what their
   // environment says, as By status ranks them (`remoteRowActivity`).
-  // `streamRemote` has already left out the starred and the sleeping. A chat
-  // whose record here is the window's chat in front is the one in front, as a
-  // local chat is: its record is not a row, its address row is.
+  // `streamRemote` has already left out the starred and the sleeping.
   const workingRemote = useMemo<readonly RemoteConversation[]>(() => {
     if (!workingSectionOn) return NO_WORKING_REMOTE
     return streamRemote.filter((conversation) =>
       inWorkingSection(
-        {
-          starred: false,
-          front:
-            chatListView !== 'status' && conversation.layerId !== null && conversation.layerId === frontWorkspaceId,
-        },
+        { starred: false },
         {
           activity: remoteRowActivity(conversation),
           conversations: NO_CONVERSATIONS,
@@ -2513,7 +2496,7 @@ function WorkspaceSidebar({
         },
       ),
     )
-  }, [workingSectionOn, streamRemote, chatListView, frontWorkspaceId])
+  }, [workingSectionOn, streamRemote])
   const workingRemoteKeys = useMemo<ReadonlySet<string>>(
     () => new Set(workingRemote.map((conversation) => conversation.key)),
     [workingRemote],
@@ -3101,11 +3084,10 @@ function WorkspaceSidebar({
       for (const workspace of chats) if (!isSettledWorkspace(workspace)) settleWorkspaceById(workspace.id)
       for (const each of remote.filter(remoteTakes.settle)) settleRemoteConversation(each)
     } else {
+      const wakeAt = snoozeWakeAt(action, Date.now())
+      if (wakeAt === null) return
       for (const each of remote.filter(remoteTakes.snooze)) changeRemoteChatMarks(each, each, action)
-      const presetId = action.slice('snooze:'.length)
-      const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
-      if (!preset) return
-      for (const workspace of chats) if (canSnoozeWorkspace(workspace)) snoozeWorkspaceById(workspace.id, preset.wakeAt)
+      for (const workspace of chats) if (canSnoozeWorkspace(workspace)) snoozeWorkspaceById(workspace.id, wakeAt)
     }
     bulk.clear()
   }
@@ -4752,13 +4734,8 @@ function WorkspaceSidebar({
               return
             }
             if (action.startsWith('snooze:')) {
-              const presetId = action.slice('snooze:'.length)
-              // Re-resolved against the clock at CLICK time, not at open time:
-              // a menu left open across the hour would otherwise snooze to a
-              // wake time already in the past, and the row would sleep for no
-              // time at all.
-              const preset = resolveSnoozePresets(Date.now()).find((candidate) => candidate.id === presetId)
-              if (preset) snoozeWorkspaceById(workspace.id, preset.wakeAt)
+              const wakeAt = snoozeWakeAt(action, Date.now())
+              if (wakeAt !== null) snoozeWorkspaceById(workspace.id, wakeAt)
               setContextMenu(null)
               return
             }

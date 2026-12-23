@@ -135,10 +135,11 @@ export function createPairedChatTransport(input: {
       | 'attachments'
       | 'mode'
       | 'steer'
+      | 'declines'
       | 'composedAt'
       | 'confirmedStale'
       | 'commandId'
-    > & { queue?: boolean },
+    > & { queue?: boolean; leaves?: () => boolean },
   ): Promise<Result> => {
     let uploadIds: string[] = []
     try {
@@ -148,6 +149,10 @@ export function createPairedChatTransport(input: {
     } catch (error) {
       return failed(error)
     }
+    if (turn.leaves?.() === false) {
+      giveBack(uploadIds)
+      return { ok: false, message: copy.panels.agentChatView.stoppedBeforeItWent }
+    }
     const params = {
       key: ref,
       commandId: turn.commandId ?? randomId(),
@@ -156,7 +161,7 @@ export function createPairedChatTransport(input: {
       ...(turn.localTurnId ? { localTurnId: turn.localTurnId } : {}),
       ...(turn.skills?.length ? { skills: turn.skills.map((skill) => skill.id) } : {}),
       ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
-      ...(turn.steer ? { steer: true as const } : {}),
+      ...(turn.steer ? { steer: true as const, ...(turn.declines ? { declines: turn.declines } : {}) } : {}),
       ...(turn.queue ? { queue: true as const } : {}),
       ...(turn.mode && turn.mode !== 'default' ? { mode: turn.mode } : {}),
       ...(turn.composedAt !== undefined ? { composedAt: turn.composedAt } : {}),
@@ -262,12 +267,19 @@ export function createPairedChatTransport(input: {
     // A surface that the chat's agent drew, followed and pressed on that machine (`agentSurfaces.*`).
     followAgentSurface: (input, follower) => parts.followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts.actOnAgentSurface(input),
+    // What the chat's agent asks for in secret, seen and answered on that machine (`agentSecrets.*`).
+    followSecretAsks: (input, follower) => parts.followSecretAsks(input, follower),
+    saveSecret: (input) => parts.saveSecret(input),
+    dismissSecret: (input) => parts.dismissSecret(input),
     attachment: (stored) => parts.attachment(stored),
     rewind: (turn) => parts.rewind(turn),
     handoff: (handed) => parts.handoff(handed),
     fork: (fork) => parts.fork(fork),
     revert: (turn) => parts.revert(turn),
     cancelQueued: (held) => parts.cancelQueued(held),
+    sendQueuedNow: (held) => parts.sendQueuedNow(held),
+    moveQueued: (held) => parts.moveQueued(held),
+    resumeQueued: (chat) => parts.resumeQueued(chat),
     scheduleSend: (scheduled) => parts.scheduleSend(scheduled),
     sendScheduledNow: (scheduled) => parts.sendScheduledNow(scheduled),
     cancelScheduled: (scheduled) => parts.cancelScheduled(scheduled),
@@ -296,22 +308,27 @@ export function createPairedChatTransport(input: {
         ...(change.permissionMode ? { permissionMode: change.permissionMode } : {}),
       }),
     setModel: (change) => command('conversation.setModel', { modelId: change.modelId }),
+    switchAgent: ({ cli, modelId }) => command('conversation.setModel', { modelId, cli }),
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),
-    mcpServerAction: async (asked) => {
-      // Its CLI waits for the sign-in's callback over there.
-      if (asked.action === 'sign-in')
+    setFastMode: (change) => command('conversation.setFastMode', { on: change.on }),
+    // A sign-in answers the page to sign in at, and is finished by the address it ended on.
+    mcpServerAction: (asked) =>
+      outcome(async () => {
+        const { authUrl, takesCallbackUrl } = await ask(client, 'conversation.mcpServerAction', {
+          key: ref,
+          commandId: randomId(),
+          serverId: asked.serverId,
+          action: asked.action,
+          ...(asked.callbackUrl === undefined ? {} : { callbackUrl: asked.callbackUrl }),
+        })
         return {
-          ok: false,
-          message: copy.panels.agentChat.pairedChat.signInToOn(asked.serverId, machineName),
+          ok: true as const,
+          ...(authUrl ? { authUrl } : {}),
+          ...(takesCallbackUrl ? { takesCallbackUrl } : {}),
         }
-      const done = await command('conversation.mcpServerAction', {
-        serverId: asked.serverId,
-        action: asked.action,
-      })
-      return done.ok ? { ok: true } : { ok: false, message: done.message }
-    },
+      }),
     stopSubagent: (stop) => command('conversation.stopSubagent', { toolUseId: stop.toolUseId }),
     messageSubagent: (words) =>
       command('conversation.messageSubagent', { toolUseId: words.toolUseId, message: words.message }),
@@ -355,9 +372,13 @@ export function createPairedChatTransport(input: {
       }
     },
     // By the step's id, never its path, which names a file over there.
-    toolImage: async ({ toolUseId }) => {
+    toolImage: async ({ toolUseId, image }) => {
       try {
-        const picture = await ask(client, 'conversation.picture', { key: ref, toolUseId })
+        const picture = await ask(client, 'conversation.picture', {
+          key: ref,
+          toolUseId,
+          ...(image === undefined ? {} : { image }),
+        })
         return { ok: true, src: `data:${picture.mediaType};base64,${picture.dataBase64}` }
       } catch (error) {
         const unsupported = error instanceof StudioError && ['unknown_method', 'outdated'].includes(error.code)

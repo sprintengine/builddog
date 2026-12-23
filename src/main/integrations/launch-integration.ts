@@ -94,6 +94,8 @@ export type LaunchIntegration = {
   }
   /** Synced servers this CLI cannot be handed, for a diagnostic. */
   skippedServers: string[]
+  /** Servers, by name, that start without a secret that this CLI could take only on its command line. */
+  incompleteServers?: string[]
 }
 
 // What the bridge's connect frame reads from its environment (the CLI is baked
@@ -229,6 +231,7 @@ export function buildCodexLaunchIntegration(input: CodexLaunchInput): LaunchInte
     env: mcp.env,
     carries: { mcp: true, agentState: hookArgs.length > 0, skills: [] },
     skippedServers: mcp.skipped.map((server) => server.id),
+    ...(mcp.incomplete.length > 0 ? { incompleteServers: mcp.incomplete.map((server) => server.name) } : {}),
   }
 }
 
@@ -535,6 +538,10 @@ export async function prepareLaunchIntegration(
   for (const id of integration.skippedServers) {
     // not-copy: This warning only reaches the diagnostics log.
     deps.warn?.(`MCP server "${id}" cannot be handed to ${input.cli} at launch, so this session starts without it.`)
+  }
+  for (const name of integration.incompleteServers ?? []) {
+    // not-copy: This warning only reaches the diagnostics log.
+    deps.warn?.(`MCP server "${name}" starts without a saved value that ${input.cli} takes only on its command line.`)
   }
   return { ok: true, integration }
 }

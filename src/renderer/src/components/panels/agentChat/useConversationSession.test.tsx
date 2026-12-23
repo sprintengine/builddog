@@ -532,6 +532,13 @@ test('a reader renders tokens at a capped rate, slower in the background, and on
     expect(hook.events).toHaveLength(4)
     await act(async () => root.render(createElement(Reader, { active: true })))
     expect(hook.events).toHaveLength(5)
+
+    // Unseen again, it takes in what it was held back from when it is asked to.
+    await act(async () => root.render(createElement(Reader, { active: false })))
+    await act(async () => token('later'))
+    expect(hook.events).toHaveLength(5)
+    await act(async () => hook.catchUp())
+    expect(hook.events).toHaveLength(6)
   } finally {
     await act(async () => root.unmount())
     vi.restoreAllMocks()

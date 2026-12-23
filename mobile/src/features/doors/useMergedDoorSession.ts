@@ -10,7 +10,7 @@ import {
 import type { SurfacePanelSession } from "../../../../packages/surface-reader/src/session";
 import { copy } from "../../../../src/shared/copy";
 import { desktopStudio, studioFailure } from "../../api/desktopStudio";
-import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
+import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop, type PressedChat } from "../../api/surfacePanels";
 import { createTailnetWorkspacesApi } from "../../api/tailnetWorkspaces";
 import type { MobileSession } from "../../api/types";
 import { useChats } from "../conversations/ChatsContext";
@@ -76,7 +76,7 @@ export function useMergedDoorSession({
   doorId: string;
   extensionName: string;
   /** Opens a chat of a desktop; absent where the phone cannot open the door's chats. */
-  onOpenChat?: (target: { deviceId: string; workspaceId: string; agentId: string }) => void;
+  onOpenChat?: (target: PressedChat & { deviceId: string }) => void;
 }): MergedDoor {
   const { apiFor } = useChats();
   const enabled = origins !== null;
@@ -159,7 +159,7 @@ export function useMergedDoorSession({
               void askToOpenLink({ deviceId: key, extensionId, extensionName: latest.current.extensionName }, url),
             ...(opensChats && origin.machine === null
               ? {
-                  openChat: (chat: { workspaceId: string; agentId: string }) =>
+                  openChat: (chat: PressedChat) =>
                     latest.current.onOpenChat?.({ deviceId: origin.session.deviceId, ...chat }),
                 }
               : {}),

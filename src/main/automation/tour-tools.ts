@@ -189,7 +189,13 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
             },
             required: ['steps'],
           },
-          replace: { type: 'array', items: STEP_SCHEMA },
+          replace: {
+            type: 'array',
+            // The shape is not written out twice: it is most of this tool's size.
+            items: { type: 'object' },
+            description:
+              'Whole steps, each with the fields that a step in insertAfter.steps takes. Its id names the step that it replaces.',
+          },
           remove: { type: 'array', items: { type: 'string' } },
           title: { type: 'string' },
           overview: { type: 'string' },

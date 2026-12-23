@@ -61,6 +61,9 @@ export type ConversationProviderAdapter = {
   listAgentModels?(input: { cwd?: string; probe?: boolean }): Promise<ConversationWireModelOption[] | null>
   // Hear that an ask (`probe`) learned a list nothing had reported.
   onAgentModelsChanged?(listener: () => void): () => void
+  // What the person saved for this agent has changed: a process that is not in
+  // a turn is ended, and the next one starts from what is saved now.
+  launchChanged?(): void
   // 'stateless' (default when absent): the runtime owns chat history and
   // replays `[...history, user]` every turn. 'stateful': the adapter owns a
   // long-lived provider session (history, native resume, mid-turn approvals);
@@ -78,6 +81,11 @@ export type ConversationProviderAdapter = {
   startSession(input: MockAdapterSessionInput): ConversationProviderEventStream
   sendTurn(input: MockAdapterTurnInput): ConversationProviderEventStream
   resolveApproval(input: MockAdapterApprovalInput): ConversationProviderEventStream
+  // Decline a permission request or a plan and tell the agent that asked why,
+  // in the same answer. False when nothing waits on that request any more, and
+  // then nothing was said. Absent for an agent that takes no reason: the
+  // person's words reach it as a message after the refusal.
+  declineWith?(input: { sessionId: string; requestId: string; reason: string }): boolean
   interrupt(input: MockAdapterSessionInput): ConversationProviderEventStream
   stopSession(
     input: MockAdapterSessionInput,
@@ -105,16 +113,25 @@ export type ConversationProviderAdapter = {
     sessionId: string,
     next: { knowledgeBase?: ConversationKnowledgeBaseInput; mcpServers?: ConversationMcpServer[] },
   ): void
-  /** Reconnect, switch or sign in to one of the live session's MCP servers (`capabilities.mcpServerActions`). */
+  /**
+   * Reconnect, switch or sign in to one of the live session's MCP servers
+   * (`capabilities.mcpServerActions`). A sign-in's `signedIn` settles once the
+   * provider reports the server as signed in. It is the runtime's alone, and
+   * reaches no client.
+   */
   mcpServerAction?(
     input: MockAdapterSessionInput & { serverId: string; action: ConversationMcpServerAction },
-  ): Promise<ConversationMcpServerActionResult>
+  ): Promise<ConversationMcpServerActionResult & { signedIn?: Promise<void> }>
   // Take an idle session back to a point the adapter itself recorded: the
   // `providerCursor` it put on an earlier turn's end, or null for before the
   // first turn. The adapter drops its live child and continues from there on
   // the next turn, so the turns after the point leave the provider's context.
   // An adapter that implements this declares `capabilities.rewind`.
   rewind?(input: MockAdapterRewindInput): Promise<ConversationProviderPermissionResult>
+  // Set by an adapter whose provider keeps no point to go back to. Its rewind
+  // starts a new provider session, whose first message carries the
+  // conversation up to the point as text (`keptHistory`), as a fork's does.
+  rewindsFromHistory?: true
   // Let an idle session's provider session go, and start the next one afresh,
   // pointed at a file of the conversation's messages (`handoffPath`) by the
   // next message that is not a command: what "Handoff" does instead of a
@@ -215,6 +232,9 @@ export type MockAdapterSessionInput = {
   // is not a command points the new session at this file of the
   // conversation's messages.
   handoffPath?: string
+  // What that message opens with instead of the adapter's own pointer to the
+  // file, for a chat that moved here from another agent (`switchAgent`).
+  handoffSeed?: string
   // The tool call that first spawned each agent the chat has seen, by task, as
   // its transcript and earlier sessions recorded them: an agent resumed after a
   // restart goes on in the lane it started in.
@@ -257,6 +277,13 @@ export type MockAdapterSessionInput = {
   // list goes on counting a process that is gone; a turn the child was running
   // fails on its own stream. Absent for stateless adapters.
   onChildExited?: () => void
+  // The provider session this one would resume is gone from the machine (its
+  // file was cleaned up or deleted). The runtime saves the conversation's
+  // messages to a file and records the handoff, and the adapter starts a new
+  // provider session pointed at that file, as `handoffPath` does. Null when
+  // there is nothing to hand over or it could not be saved; the adapter then
+  // resumes as it would have.
+  onSessionLost?: () => Promise<{ handoffPath: string } | null>
   onBeforeTool?: (name: string) => Promise<void>
   // Extensions' agent hooks on this chat's tool calls (`agent.tool.before`
   // and `.after`), for a provider whose CLI asks before each tool runs. Absent
@@ -299,6 +326,9 @@ export type ConversationMessage = {
 
 export type MockAdapterTurnInput = MockAdapterSessionInput & {
   reasoningEffort?: string
+  // The model's faster speed (true) or its standard one (false). Absent for a
+  // model that has no faster one.
+  fast?: boolean
   mode?: 'default' | 'plan' | 'ask'
   turnId: string
   requestId: string
@@ -359,6 +389,8 @@ export type MockAdapterRewindInput = MockAdapterSessionInput & {
   // The point gone back to is the start of a session a handoff began, before
   // any message carried its pointer: the next message carries it again.
   handoffPath?: string
+  // The conversation that stays, for an adapter that `rewindsFromHistory`.
+  keptHistory?: ConversationMessage[]
 }
 
 // The session context plus the file the conversation's messages were saved to.

@@ -54,6 +54,7 @@ import {
   type DesktopStudioOptions,
   type DesktopTarget,
 } from "./desktopStudio";
+import { createSecretAsksApi, type SecretAsksApi } from "./secretAsks";
 import { copy } from "../../../src/shared/copy";
 
 // The phone's chats on a paired desktop, over the desktop's Studio protocol:
@@ -120,7 +121,9 @@ export type ChatRead =
   | { type: "getTurnDiff"; turnSeq: number; path?: string }
   /** The diff that the chat's editor shows (`editorState.diff`), as the desktop's git reads it now. */
   | { type: "getEditorDiff"; path?: string }
-  | { type: "getEvent"; seq: number; id: string };
+  | { type: "getEvent"; seq: number; id: string }
+  /** A question about the chat that its agent answers beside it (`/btw`), kept in its transcript once answered. */
+  | { type: "askSideQuestion"; question: string };
 
 export interface ConversationStreamHandlers {
   onState(state: ConversationConnectionState, detail?: string): void;
@@ -172,9 +175,13 @@ export type CarriedSend = {
   stale?: true;
 };
 
-/** Which picture of a chat: the step that made or read it, or the `ref` a message recorded. */
+/**
+ * Which picture of a chat: the step that made or read it, or the `ref` a
+ * message recorded. `image` is the place of one that the step returned beside
+ * its words, such as a browser step's screenshot, counted from 0.
+ */
 export type ConversationImageRef = { workspaceId: string; agentId: string } & (
-  | { toolUseId: string; attachment?: never }
+  | { toolUseId: string; image?: number; attachment?: never }
   | { attachment: string; toolUseId?: never }
 );
 
@@ -232,6 +239,20 @@ export interface ConversationApi {
    */
   fileView(ref: ConversationFileViewRef): Promise<ConversationFileView>;
   /**
+   * A file that a reply links to, read by its path on the chat's machine
+   * (`files.readText`). That machine decides what this pairing may read: the
+   * phone asks only where its welcome says that the method is served here.
+   */
+  linkedFile(path: string): Promise<ConversationFileView>;
+  /**
+   * A picture that a reply names, as a file in the phone's cache
+   * (`files.readImage`). It is kept by its path, its size and the time it was
+   * last written, so one that was rewritten under the same name is read again.
+   */
+  linkedPicture(path: string): Promise<ConversationPicture>;
+  /** The same for a video or a sound, read once the person asks to play it. */
+  linkedMedia(path: string): Promise<ConversationPicture>;
+  /**
    * What the chat's editor shows (`editorState.read`, `editor-state`): the
    * files or the diff that its agent last opened. Null before it opened any,
    * and from a desktop that does not keep it.
@@ -245,6 +266,8 @@ export interface ConversationApi {
    * over there.
    */
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
+  /** What the chat's agent asks the person for with `secret.ask`, and the answers. */
+  secretAsks: SecretAsksApi;
   /**
    * The chat's agent's own sign-in, run with no terminal on the machine that
    * runs the chat (`providers.signInStart` and the calls after it). That
@@ -420,12 +443,16 @@ export function createDesktopConversationsApi(
     uploadFile: async (file) => upload(await studio(), file, "attachment"),
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
+    linkedFile: (path) => linkedFile(studio, path),
+    linkedPicture: (path) => linkedPicture(target, studio, path),
+    linkedMedia: (path) => linkedMedia(target, studio, path),
     editorShown: async (key) => {
       const client = await studio();
       if (!client.supports(STUDIO_EDITOR_STATE_CAPABILITY)) return null;
       return (await client.request("editorState.read", { key })).shown;
     },
     skills: (key) => skills(studio, key),
+    secretAsks: createSecretAsksApi(target, studio, identifier),
     signIn: chatSignInCalls(target, studio),
   };
 }
@@ -537,10 +564,26 @@ async function fileView(studio: () => Promise<StudioClient>, ref: ConversationFi
     });
     return { ok: true, text: read.text };
   } catch (error) {
-    const { code, message } = refusalOf(error);
-    return { ok: false, problem: code === "not_found" ? "gone" : code === "too_large" ? "too_large" : "unavailable", message };
+    return unreadFile(error);
   }
 }
+
+async function linkedFile(studio: () => Promise<StudioClient>, path: string): Promise<ConversationFileView> {
+  try {
+    const client = await studio();
+    return { ok: true, text: (await client.request("files.readText", { path })).text };
+  } catch (error) {
+    return unreadFile(error);
+  }
+}
+
+function unreadFile(error: unknown): ConversationFileView {
+  const { code, message } = refusalOf(error);
+  return { ok: false, problem: problemOf(code), message };
+}
+
+const problemOf = (code: string | undefined): ConversationImageProblem =>
+  code === "not_found" ? "gone" : code === "too_large" ? "too_large" : "unavailable";
 
 function openStream(input: {
   key: ConversationWireKey;
@@ -1081,6 +1124,13 @@ function openStream(input: {
             });
           case "getEvent":
             return reading.request("conversation.event", { key: ref, seq: request.seq, id: request.id });
+          case "askSideQuestion":
+            return reading.request("conversation.askSideQuestion", {
+              key: ref,
+              commandId: identifier(),
+              questionId: identifier(),
+              question: request.question,
+            });
         }
       };
       return { ok: true, ...((await answer()) as object) };
@@ -1194,6 +1244,10 @@ async function crossingOne<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** What names a step's picture among the chat's: the step, and the picture's place when the step returned several. */
+export const toolPictureKey = (toolUseId: string, image?: number): string =>
+  image === undefined ? `step\n${toolUseId}` : `step\n${toolUseId}\n${image}`;
+
 /** A short stable name for a picture's address: FNV-1a over its parts, twice over. */
 function pictureName(parts: string): string {
   let a = 0x811c9dc5;
@@ -1204,6 +1258,81 @@ function pictureName(parts: string): string {
     b = Math.imul(b ^ code, 0x811c9dc5) >>> 0;
   }
   return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
+}
+
+/** The file in the phone's cache that holds a picture already read, or null. */
+async function keptPicture(stem: string): Promise<string | null> {
+  for (const extension of Object.values(EXTENSIONS)) {
+    const info = await LegacyFileSystem.getInfoAsync(`${stem}.${extension}`).catch(() => null);
+    if (info?.exists) return `${stem}.${extension}`;
+  }
+  return null;
+}
+
+/** Writes a picture's bytes to its file in the phone's cache, and answers the file. */
+async function keepPicture(stem: string, picture: { mediaType: string; dataBase64: string }): Promise<string> {
+  const file = `${stem}.${EXTENSIONS[picture.mediaType] ?? "img"}`;
+  await LegacyFileSystem.makeDirectoryAsync(stem.slice(0, stem.lastIndexOf("/") + 1), { intermediates: true }).catch(
+    () => undefined,
+  );
+  await LegacyFileSystem.writeAsStringAsync(file, picture.dataBase64, { encoding: LegacyFileSystem.EncodingType.Base64 });
+  return file;
+}
+
+/** Where the phone keeps a file on the chat's machine, by its path, its size and when it was last written. */
+async function linkedFileStem(target: DesktopTarget, client: StudioClient, base: string, path: string): Promise<string> {
+  const { stat } = await client.request("files.stat", { path });
+  const machine = `${target.baseUrl}\n${target.container ?? ""}\n${target.machine ?? ""}`;
+  return `${base}${PICTURE_FOLDER}${pictureName(`${machine}\nfile\n${path}\n${stat.modifiedAtMs}\n${stat.sizeBytes}`)}`;
+}
+
+async function linkedPicture(
+  target: DesktopTarget,
+  studio: () => Promise<StudioClient>,
+  path: string,
+): Promise<ConversationPicture> {
+  const base = LegacyFileSystem.cacheDirectory;
+  if (!base) return { ok: false, problem: "unavailable" };
+  try {
+    const client = await studio();
+    const stem = await linkedFileStem(target, client, base, path);
+    const kept = await keptPicture(stem);
+    if (kept) return { ok: true, uri: kept };
+    const uri = await crossingOne(async () => {
+      const { dataUrl } = await client.request("files.readImage", { path });
+      const comma = dataUrl.indexOf(",");
+      const mediaType = /^data:(image\/[a-z0-9.+-]+);base64$/iu.exec(dataUrl.slice(0, comma))?.[1];
+      return mediaType ? keepPicture(stem, { mediaType, dataBase64: dataUrl.slice(comma + 1) }) : null;
+    });
+    return uri ? { ok: true, uri } : { ok: false, problem: "unavailable" };
+  } catch (error) {
+    return { ok: false, problem: problemOf(refusalOf(error).code) };
+  }
+}
+
+async function linkedMedia(
+  target: DesktopTarget,
+  studio: () => Promise<StudioClient>,
+  path: string,
+): Promise<ConversationPicture> {
+  const base = LegacyFileSystem.cacheDirectory;
+  const extension = /\.([a-z0-9]+)$/iu.exec(path)?.[1]?.toLowerCase();
+  if (!base || !extension) return { ok: false, problem: "unavailable" };
+  try {
+    const client = await studio();
+    const file = `${await linkedFileStem(target, client, base, path)}.${extension}`;
+    if ((await LegacyFileSystem.getInfoAsync(file).catch(() => null))?.exists) return { ok: true, uri: file };
+    await crossingOne(async () => {
+      const { dataUrl } = await client.request("files.readImage", { path, purpose: "play" });
+      await LegacyFileSystem.makeDirectoryAsync(`${base}${PICTURE_FOLDER}`, { intermediates: true }).catch(() => undefined);
+      await LegacyFileSystem.writeAsStringAsync(file, dataUrl.slice(dataUrl.indexOf(",") + 1), {
+        encoding: LegacyFileSystem.EncodingType.Base64,
+      });
+    });
+    return { ok: true, uri: file };
+  } catch (error) {
+    return { ok: false, problem: problemOf(refusalOf(error).code) };
+  }
 }
 
 /**
@@ -1219,32 +1348,29 @@ async function picture(
 ): Promise<ConversationPicture> {
   const base = LegacyFileSystem.cacheDirectory;
   if (!base) return { ok: false, problem: "unavailable" };
-  const which = ref.toolUseId !== undefined ? `step\n${ref.toolUseId}` : `sent\n${ref.attachment}`;
+  const which = ref.toolUseId !== undefined ? toolPictureKey(ref.toolUseId, ref.image) : `sent\n${ref.attachment}`;
   const stem = `${base}${PICTURE_FOLDER}${pictureName(`${target.baseUrl}\n${ref.workspaceId}\n${ref.agentId}\n${which}`)}`;
   const known = reading.get(stem);
   if (known) return known;
   const read = (async (): Promise<ConversationPicture> => {
-    for (const extension of Object.values(EXTENSIONS)) {
-      const info = await LegacyFileSystem.getInfoAsync(`${stem}.${extension}`).catch(() => null);
-      if (info?.exists) return { ok: true, uri: `${stem}.${extension}` };
-    }
+    const kept = await keptPicture(stem);
+    if (kept) return { ok: true, uri: kept };
     try {
       const client = await studio();
       // The text is let go once it is in the file, before the next crossing starts.
       const path = await crossingOne(async () => {
         const answer = await client.request("conversation.picture", {
           key: { workspaceId: ref.workspaceId, agentId: ref.agentId },
-          ...(ref.toolUseId !== undefined ? { toolUseId: ref.toolUseId } : { attachment: ref.attachment! }),
+          ...(ref.toolUseId !== undefined
+            ? { toolUseId: ref.toolUseId, ...(ref.image === undefined ? {} : { image: ref.image }) }
+            : { attachment: ref.attachment! }),
         });
-        const file = `${stem}.${EXTENSIONS[answer.mediaType] ?? "img"}`;
-        await LegacyFileSystem.makeDirectoryAsync(`${base}${PICTURE_FOLDER}`, { intermediates: true }).catch(() => undefined);
-        await LegacyFileSystem.writeAsStringAsync(file, answer.dataBase64, { encoding: LegacyFileSystem.EncodingType.Base64 });
-        return file;
+        return keepPicture(stem, answer);
       });
       return { ok: true, uri: path };
     } catch (error) {
       const { code } = refusalOf(error);
-      return { ok: false, problem: code === "not_found" ? "gone" : code === "too_large" ? "too_large" : "unavailable" };
+      return { ok: false, problem: problemOf(code) };
     }
   })();
   reading.set(stem, read);

@@ -5,7 +5,7 @@ import type { StudioDatabase } from './database'
 // their runs, the scheduled messages, the usage-limit resumes), each change
 // one transaction. Read with the store's own parser, as its file was.
 
-export type SnapshotStoreName = 'schedules' | 'scheduled_messages' | 'usage_limit_resumes'
+export type SnapshotStoreName = 'schedules' | 'scheduled_messages' | 'usage_limit_resumes' | 'agent_secrets'
 
 export type SnapshotStorage = {
   /** The record as last written, or null when there is none. */

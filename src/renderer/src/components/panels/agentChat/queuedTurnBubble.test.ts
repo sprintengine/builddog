@@ -30,3 +30,10 @@ test('one steer is delivered at a time, and nothing is sent into a turn that is 
   assert.equal(queuedTurnSendNow({ ...running, canSteer: false, stopping: true }).disabled, true)
   assert.equal(queuedTurnSendNow({ ...running, canSteer: true, activeTurn: false }).disabled, true)
 })
+
+test('a queue that is held back while nothing runs offers to send, and stops nothing', () => {
+  const resting = queuedTurnSendNow({ ...running, activeTurn: false, canSteer: false, held: true })
+  assert.equal(resting.label, 'Send now')
+  assert.equal(resting.disabled, false)
+  assert.equal(queuedTurnSendNow({ ...running, canSteer: false, held: true }).label, 'Stop and send')
+})

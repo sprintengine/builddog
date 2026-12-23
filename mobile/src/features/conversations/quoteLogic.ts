@@ -14,13 +14,16 @@ import {
   QUOTE_CONTEXT_CHARS,
   QUOTE_TOKEN_MAX_CHARS,
   collectQuotes,
+  extensionQuoteToken,
   mayHoldQuotes,
+  nextQuoteNumber,
   quoteToken,
   quotesToInlineText,
   quotesToReadableMarkdown,
   type ChatQuote,
   type ChatQuoteToken,
 } from "../../../../src/shared/chat-quotes";
+import { MAX_DRAFT_LENGTH } from "./composerDrafts";
 import { copy } from "../../../../src/shared/copy";
 
 const fold = (text: string) => text.replace(/\s+/gu, " ").trim();
@@ -139,6 +142,24 @@ export function joinQuoteDraft(tokens: readonly string[], words: string): string
   return words ? `${tokens.join(" ")} ${words}` : tokens.join(" ");
 }
 
+/** The draft with one more quote after those that it holds, its words as they were. */
+export function withQuoteToken(draft: string, token: string): string {
+  const { quotes, words } = splitQuoteDraft(draft);
+  return joinQuoteDraft([...quotes.map((quote) => quote.token), token], words);
+}
+
+/**
+ * The draft with an extension's text added as a quote (`quoteInChat`), or null
+ * when it is too much for the box. `said` is what the chat already says, whose
+ * quotes' numbers are not used again.
+ */
+export function withExtensionQuote(draft: string, text: string, said: readonly string[]): string | null {
+  const token = extensionQuoteToken(text, nextQuoteNumber([draft, ...said]));
+  if (token === null) return null;
+  const next = withQuoteToken(draft, token);
+  return next.length > MAX_DRAFT_LENGTH ? null : next;
+}
+
 /**
  * A message as it goes to its desktop: with its quotes as tokens where the
  * desktop expands them for its agent (`conversation-quote-tokens`), and
@@ -151,7 +172,7 @@ export function messageForDesktop(text: string, tokens: boolean): string {
 
 /** A message on one line (a scheduled message's row): each quote as its passage in quotation marks. */
 export function messageInline(text: string): string {
-  return mayHoldQuotes(text) ? quotesToInlineText(text) : text;
+  return quotesToInlineText(text);
 }
 
 /** A person's message cut into what it says and the quotes it carries, in order. */

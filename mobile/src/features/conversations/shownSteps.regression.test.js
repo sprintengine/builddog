@@ -114,6 +114,16 @@ test("a card is Studio's call alone, under any runtime's spelling, and never a f
   assert.equal(phoneShownToUser({ name: "Read", status: "ok" }, cards), false);
 });
 
+test("an ask for a secret is a card where the desktop keeps it, and otherwise the step it was", () => {
+  const asked = { name: "mcp__builddog__secret_ask", status: "ok", input: { name: "deploy", title: "Deploy key" } };
+  const kept = { fileViews: false, secretAsks: true };
+  assert.equal(shownCard(asked, kept), "secret-ask");
+  assert.equal(phoneShownToUser(asked, kept), true);
+  assert.equal(shownCard(asked, { fileViews: true, secretAsks: false }), null, "an older desktop");
+  assert.equal(shownCard({ ...asked, input: { name: "deploy" } }, kept), null, "a read of what came of it");
+  assert.equal(shownCard({ ...asked, name: "mcp__other__secret_ask" }, kept), null, "another server's tool of the name");
+});
+
 test("the files are read from the call's answer, each once, by the path Studio resolved", () => {
   const files = fileViewFiles({ status: "ok", output: JSON.stringify({ ...SHOWN, files: [...SHOWN.files, SHOWN.files[0], { path: "" }, 7] }) });
   assert.deepEqual(files.map((file) => file.path), ["/Users/dev/app/docs/pairing.md", "/Users/dev/app/CLAUDE.md"]);

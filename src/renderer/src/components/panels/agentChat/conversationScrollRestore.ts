@@ -79,12 +79,15 @@ export function useConversationScrollRestore(input: {
 
   useEffect(() => {
     const current = latest.current
-    if (done.current || !current.hydrated) return
-    if (current.searching || current.landsElsewhere) {
-      // A search jump, or the divider, owns the scroll position now.
+    if (done.current) return
+    // A jump owns the scroll position now, even one that lands in the rows a
+    // reopened chat kept and is over before the chat has caught up. The
+    // divider does once the chat has.
+    if (current.searching || (current.hydrated && current.landsElsewhere)) {
       done.current = true
       return
     }
+    if (!current.hydrated) return
     if (current.loadingEarlier || fetching) return
     const index = current.rows.findIndex((row) => row.id === current.memory!.rowId)
     if (index >= 0) {

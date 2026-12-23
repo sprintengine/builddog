@@ -72,11 +72,11 @@ test("a remote send runs at the chat's recorded effort when its provider runs th
   }
 })
 
-test("a remote send to a chat whose provider does not run the recorded level runs at the provider's default", async () => {
+test('a remote send to a chat whose model lacks the recorded level runs at the nearest cheaper one', async () => {
   const f = await fixture('max', ['low', 'high'])
   try {
     await f.send('send-1')
-    assert.deepEqual(f.sentAt, [undefined])
+    assert.deepEqual(f.sentAt, ['high'])
   } finally {
     await f.cleanup()
   }

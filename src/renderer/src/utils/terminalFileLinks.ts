@@ -2,7 +2,7 @@ import type { IBufferLine, ILink, ILinkProvider, Terminal } from '@xterm/xterm'
 import { distroOfHostId } from '../../../shared/execution-host'
 import { distroOfUncPath, isWindowsPath, isWslDriveMountPath, wslToWindowsPath } from '../../../shared/host-paths'
 import { namesNetworkLocation } from '../../../shared/network-paths'
-import { basename, isAbsoluteFilePath, joinFilePath, pathSeparatorFor } from './paths'
+import { basename, isAbsoluteFilePath, joinFilePath, normalizeResolvedPath } from './paths'
 import { copy } from '../../../shared/copy'
 
 export type TerminalFileReference = {
@@ -175,41 +175,6 @@ function isRemoteOrShellReference(value: string): boolean {
 }
 
 /**
- * Collapses `.`, `..` and repeated separators, keeping the root (a leading
- * separator, or a `C:` drive) so `..` can never climb out of it.
- *
- * Exported because `terminalOscLinks.ts` needs the SAME answer: a path that
- * arrives as an OSC 8 `file:` URI and one the heuristic provider matched in the
- * output are both judged by their prefix, so two normalisations would mean a
- * `..` that reads as inside the workspace through one route and outside it
- * through the other.
- */
-export function normalizePath(pathValue: string): string {
-  const separator = pathSeparatorFor(pathValue)
-  const normalized = pathValue.replace(/[\\/]+/gu, separator)
-  const drive = /^[A-Za-z]:[\\/]/u.exec(normalized)?.[0]?.slice(0, 2) ?? ''
-  const absoluteRoot = !drive && normalized.startsWith(separator) ? separator : ''
-  const root = drive ? `${drive}${separator}` : absoluteRoot
-  const rest = root ? normalized.slice(root.length) : normalized
-  const segments: string[] = []
-
-  for (const segment of rest.split(separator)) {
-    if (!segment || segment === '.') continue
-    if (segment === '..') {
-      if (segments.length > 0 && segments.at(-1) !== '..') {
-        segments.pop()
-      } else if (!root) {
-        segments.push(segment)
-      }
-      continue
-    }
-    segments.push(segment)
-  }
-
-  return `${root}${segments.join(separator)}` || root || '.'
-}
-
-/**
  * Decision of record (2026-09-08, item `terminal-relative-links-dropped`):
  * with neither root known we leave a relative path UNLINKED rather than guess
  * a base for it. A guessed root produces links that open the wrong file — or,
@@ -302,22 +267,6 @@ export function terminalWslDistro(input: {
     if (distro) return distro
   }
   return null
-}
-
-/**
- * `normalizePath`, keeping a UNC path's `\\server\share` whole. The normaliser
- * collapses every run of separators, so `\\wsl.localhost\Ubuntu\…` handed to it
- * as it is would come back as a path on the current drive; and a `..` has to
- * stop at the share, as it stops at a drive. A posix `//x` is not a share and
- * is collapsed as it always was.
- */
-function normalizeResolvedPath(pathValue: string): string {
-  const unc = /^\\\\[^\\/]/u.test(pathValue) || distroOfUncPath(pathValue) !== null
-  if (!unc) return normalizePath(pathValue)
-  const [server = '', share = '', ...rest] = pathValue.slice(2).split(/[\\/]+/u)
-  const root = `\\\\${server}\\${share}`
-  const tail = normalizePath(`\\${rest.join('\\')}`)
-  return tail === '\\' ? root : `${root}${tail}`
 }
 
 export function findTerminalFileReferences(

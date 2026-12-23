@@ -63,6 +63,7 @@ const EXAMPLE_VALUES: Readonly<Record<string, unknown>> = {
   'limits.spellcheck.enabled': true,
   'limits.spellcheck.dictionaryUrl': 'https://mirror.example.com/builddog/dictionaries/',
   'limits.agents.allow': ['claude-code', 'codex'],
+  'limits.agents.allowCustom': false,
   'limits.agents.env': { 'claude-code': { CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION: 'eu-west-1' } },
   'limits.agents.maxPermissionMode': 'auto',
   'limits.agentTelemetry.enabled': false,

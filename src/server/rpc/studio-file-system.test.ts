@@ -23,7 +23,7 @@ import {
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import { createStudioFileSystem, type StudioFileSystem } from '../files/studio-file-system'
-import { MAX_ATTACH_IMAGE_READ_BYTES } from '../../main/filesystem-read-limits'
+import { MAX_ATTACH_IMAGE_READ_BYTES, MAX_MEDIA_READ_BYTES } from '../../main/filesystem-read-limits'
 import {
   connectLineClient,
   createFakeBackend,
@@ -226,6 +226,33 @@ test('a picture read to be attached may be larger than a preview, up to what one
     codeOf(await owner.request('files.readImage', { path: screenshot, purpose: 'thumbnail' })),
     'invalid_params',
   )
+})
+
+test('a video or a sound is read only to be played, from the same folders as every file', async () => {
+  const { started, workspace, outside } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  const demo = join(workspace, 'demo.mp4')
+  writeFileSync(demo, 'video')
+  writeFileSync(join(workspace, 'shot.png'), 'png')
+  const play = (path: string) => owner.request('files.readImage', { path, purpose: 'play' })
+  assert.equal(
+    resultOf<{ dataUrl: string }>(await play(demo)).dataUrl,
+    `data:video/mp4;base64,${Buffer.from('video').toString('base64')}`,
+  )
+  assert.equal(codeOf(await owner.request('files.readImage', { path: demo })), 'unavailable')
+  // Nothing but a video or a sound is handed over as one.
+  assert.equal(codeOf(await play(join(workspace, 'shot.png'))), 'unavailable')
+  assert.equal(codeOf(await play(join(workspace, 'a.txt'))), 'unavailable')
+  const long = join(workspace, 'long.mov')
+  writeFileSync(long, Buffer.alloc(MAX_MEDIA_READ_BYTES + 1))
+  assert.equal(codeOf(await play(long)), 'too_large')
+  // A link out of the folders is no way in, and a paired app is told only that nothing is there.
+  writeFileSync(join(outside, 'private.mp4'), 'private')
+  symlinkSync(join(outside, 'private.mp4'), join(workspace, 'link.mp4'))
+  const app = await client(started.path, pairFakeClient(started.auth, 'app', ['files:read']))
+  assert.equal(codeOf(await app.request('files.readImage', { path: demo, purpose: 'play' })), null)
+  for (const path of [join(outside, 'private.mp4'), join(workspace, 'link.mp4')])
+    assert.equal(codeOf(await app.request('files.readImage', { path, purpose: 'play' })), 'not_found', path)
 })
 
 test('an owner reads, writes, renames, copies, moves and trashes on this disk', async () => {

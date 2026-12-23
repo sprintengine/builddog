@@ -4,6 +4,7 @@ import { ChatGlyph } from '../../AppIcons'
 import { OutlineButton, PrimaryButton } from '../../ui'
 import { WorkingMark } from '../../ui/WorkingMark'
 import { copy } from '../../../../../shared/copy'
+import { customAgentCli, customAgentNameFromId } from '../../../../../shared/custom-agents'
 import { CARD_CLEAR_CLASS, FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
 
 // ── Readiness gating ────────────────────────────────────────────────────────
@@ -42,6 +43,9 @@ export function readinessLabel(readiness: ChatReadiness): string {
   if (readiness.kind === 'error' || readiness.kind === 'worktree-failed') return readiness.message
   if (readiness.kind === 'installing-agent')
     return copy.panels.agentChat.chatStates.installingForThisChatsContainer(readiness.name)
+  const added = readiness.kind === 'provider-unavailable' ? customAgentCli(readiness.providerId) : null
+  // The name that its id was made from, which is what gives it this id again; not one it was given since.
+  if (added) return copy.main.conversationRuntime.addedAgentIsNotHere(customAgentNameFromId(added))
   return READINESS_COPY[readiness.kind]
 }
 

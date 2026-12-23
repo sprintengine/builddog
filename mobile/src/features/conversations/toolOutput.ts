@@ -5,6 +5,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatHunkHeader, parseUnifiedDiff } from "../diff/unifiedDiff";
 import { copy } from "../../../../src/shared/copy";
+import { webSearchLinks } from "../../../../src/shared/conversation/webSearchLinks";
 
 // What an opened tool step shows: the step's output read the way its kind
 // reads, as the desktop's tool rows read it (ToolRow.tsx), rather than the
@@ -453,7 +454,7 @@ export type ToolOutputView =
   | { kind: "read"; path: string; output: string; failed: boolean }
   | { kind: "edit"; path: string; edits: EditView[]; output: string; failed: boolean }
   | { kind: "matches"; heading: string; output: string; empty: string }
-  | { kind: "web"; heading: string; output: string }
+  | { kind: "web"; heading: string; output: string; found: ReturnType<typeof webSearchLinks> }
   | { kind: "todo"; items: { text: string; status: "pending" | "in_progress" | "completed" }[] }
   | { kind: "note"; text: string }
   | { kind: "data"; call: string; output: string };
@@ -532,7 +533,7 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
       return { view: { kind: "matches", heading, output, empty: kind === "search" ? copy.phone.conversations.toolOutput.noMatches : copy.phone.conversations.toolOutput.nothingListed }, clipped };
     }
     case "web":
-      return { view: { kind: "web", heading: read(input, "url", "query"), output }, clipped };
+      return { view: { kind: "web", heading: read(input, "url", "query"), output, found: webSearchLinks(output) }, clipped };
     case "todo": {
       const todos = Array.isArray(input.todos) ? input.todos : [];
       return {

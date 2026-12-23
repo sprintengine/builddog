@@ -1,3 +1,4 @@
+import { customAgentNameFromId, isCustomAgentCli } from '../../../shared/custom-agents'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
@@ -20,6 +21,7 @@ import type { ConversationImageAttachment } from '../../../shared/conversation-r
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
 import {
+  CONVERSATION_FAST_MODE_CAPABILITY,
   parseConversationWireHighlight,
   readConversationSkillArtwork,
 } from '../../../../packages/conversation-protocol/src/public'
@@ -371,6 +373,8 @@ export type EnvironmentChatLaunch = {
   cliModel?: string
   permissionPreset?: string
   effort?: string
+  /** At its model's faster speed; a machine that does not take it starts the chat at the standard one. */
+  fast?: true
   worktree?: MeshNewChatWorktree
   /** Pictures that go with the first message, staged there once the chat exists. */
   images?: ConversationImageAttachment[]
@@ -516,9 +520,14 @@ export async function createEnvironmentChat(
             { onPayload: (setup) => onSetup(setup.steps) },
           )
         : null
-    const created = await client.rpc['conversation.create'](
-      create as Parameters<StudioClient['rpc']['conversation.create']>[0],
-    ).finally(() => stopSetup?.())
+    // A server that keeps no faster speed starts the chat at the standard one.
+    const fast =
+      launch.fast && client.welcome.conversation.capabilities.includes(CONVERSATION_FAST_MODE_CAPABILITY)
+        ? { fast: true }
+        : {}
+    const created = await client.rpc['conversation.create']({ ...create, ...fast } as Parameters<
+      StudioClient['rpc']['conversation.create']
+    >[0]).finally(() => stopSetup?.())
     if (!carries) return { created, first: null, environmentId }
     // The first message, with its pictures and files, the way a chat there is sent one.
     const sessionId = created.conversation.sessionId
@@ -643,31 +652,47 @@ export async function listEnvironmentFolders(
  * Which of these agent CLIs another environment has installed, asked of that
  * machine's own Studio (`cliRuntimes.detect`, one probe per CLI there): the
  * agent picker for a chat there lists that machine's CLIs, not this
- * computer's. Null when it cannot say (not reached, not allowed).
+ * computer's. The agents that the person added on that machine are found in
+ * its own list and carry their names, and the ones added here are not asked
+ * about. Null when it cannot say (not reached, not allowed).
  */
 export async function environmentAgentAvailability(
   target: EnvironmentTarget,
   clis: readonly string[],
 ): Promise<AgentCliAvailabilityMap | null> {
   const answer = await askEnvironment(target, STUDIO_AGENT_SETTINGS_CAPABILITY, discoveryUnsupported, (client) =>
-    Promise.all(
-      clis.map(async (cli) => {
-        const found = await client.rpc['cliRuntimes.detect']({ cli }).catch(() => null)
-        return [cli, found] as const
-      }),
-    ),
+    client.rpc['cliRuntimes.list']({})
+      .then(({ clis: there }) =>
+        there.flatMap(({ id, displayName }) =>
+          isCustomAgentCli(id)
+            ? [{ cli: id, name: displayName?.trim().slice(0, 100) || customAgentNameFromId(id) }]
+            : [],
+        ),
+      )
+      .catch(() => [])
+      .then((added) =>
+        Promise.all(
+          [...clis.filter((cli) => !isCustomAgentCli(cli)).map((cli) => ({ cli, name: undefined })), ...added].map(
+            async ({ cli, name }) => {
+              const found = await client.rpc['cliRuntimes.detect']({ cli }).catch(() => null)
+              return [cli, found, name] as const
+            },
+          ),
+        ),
+      ),
   )
   if (!answer.ok) return null
   // A CLI it would not probe (not allowed, not served) is left out; a
   // machine that probed none says nothing.
   const map: AgentCliAvailabilityMap = {}
-  for (const [cli, found] of answer.value)
+  for (const [cli, found, name] of answer.value)
     if (found)
       map[cli] = {
         cli,
         installed: found.installed === true,
         version: found.version ?? null,
         resolvedPath: found.resolvedPath ?? null,
+        ...(name ? { name } : {}),
       }
   return Object.keys(map).length > 0 ? map : null
 }
