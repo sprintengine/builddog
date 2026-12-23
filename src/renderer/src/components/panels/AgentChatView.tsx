@@ -152,7 +152,7 @@ import {
 } from './agentChat/conversationTransport'
 import { useEnvironmentConversationTransport } from './agentChat/environmentChat'
 import { useListedChat, type ListedChatInput } from './agentChat/listedChat'
-import { chatHostIdOf, chatServerOpensPullRequests, type PaneChat } from './agentChat/paneChat'
+import { chatHostIdOf, type PaneChat } from './agentChat/paneChat'
 import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
@@ -5075,13 +5075,9 @@ function ConversationChatBodyAt({
   )
   // "Create PR" is asked of the server the chat runs on, which does every
   // step in the chat's own checkout there (owner ruling 2026-10-18), where it
-  // serves it and this client may drive the chat. A chat on WSL or an SSH
-  // machine opens none from here, read off its address.
+  // serves it and this client may drive the chat.
   const pullRequestHost = useMemo(
-    () =>
-      transport.capabilities.hostPullRequests && operate && chatServerOpensPullRequests(transport.environment.route)
-        ? (transport.pullRequestHost?.(chatKey) ?? null)
-        : null,
+    () => (transport.capabilities.hostPullRequests && operate ? (transport.pullRequestHost?.(chatKey) ?? null) : null),
     // The capability is read off the transport each render; a host is made for the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transport, transport.capabilities.hostPullRequests, operate, chatKey],

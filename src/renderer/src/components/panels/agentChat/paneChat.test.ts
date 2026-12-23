@@ -86,11 +86,3 @@ test("a chat's CLI host is read off its address: a distribution's for a WSL chat
   expect(chatHostIdOf('ssh:m1', '/srv/app')).toBeUndefined()
   expect(chatHostIdOf('tailnet:c1', null)).toBeUndefined()
 })
-
-test("Create PR is asked of this computer's and a paired desktop's server, by the chat's address", async () => {
-  const { chatServerOpensPullRequests } = await import('./paneChat')
-  expect(chatServerOpensPullRequests(null)).toBe(true)
-  expect(chatServerOpensPullRequests('tailnet:c1')).toBe(true)
-  expect(chatServerOpensPullRequests('ssh:m1')).toBe(false)
-  expect(chatServerOpensPullRequests('wsl:Ubuntu')).toBe(false)
-})

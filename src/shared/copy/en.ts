@@ -7340,6 +7340,7 @@ export const en = {
       pullRequestHost: {
         itWasNotRecorded: 'Couldn’t link the pull request to this chat.',
         theDraftCouldNotBe: (message: unknown) => `Couldn’t write the draft: ${message}`,
+        onMachine: (machine: string, message: string) => `On ${machine}: ${message}`,
       },
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {

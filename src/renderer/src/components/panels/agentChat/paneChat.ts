@@ -132,16 +132,6 @@ export function chatHostIdOf(route: string | null, folderPath: string | null | u
   return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
 }
 
-/**
- * Whether a chat's Create PR is asked of the server it runs on, read off its
- * address: this computer's and a paired desktop's are; an SSH machine's or a
- * WSL distribution's server opens none for this window.
- */
-export function chatServerOpensPullRequests(route: string | null): boolean {
-  const kind = route ? parseEnvironmentRoute(route)?.kind : null // chat-locality-allow: which servers open a pull request for this window
-  return kind !== 'ssh' && kind !== 'wsl'
-}
-
 /** What this window opens beside a chat, read off its address alone. */
 export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): PaneReach {
   if (!chat.environment) return { machine: null, files: true, terminal: {} }

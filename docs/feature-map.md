@@ -830,7 +830,12 @@ of that machine's own server over the connection its chats use (`src/renderer/sr
 
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
-another machine is followed on its own server). Doc: `docs/design/agent-changes.md`.
+another machine is followed on its own server). A chat's Create PR
+(`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
+whichever machine that is (`src/renderer/src/components/panels/agentChat/pullRequestHost.ts`,
+`src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
+`pullRequests.createState` to `pullRequests.create` (capability `pull-request-create`). Tests:
+`AgentChatView.paired.test.tsx`. Doc: `docs/design/agent-changes.md`.
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
