@@ -179,12 +179,12 @@ test.skipIf(!DOCKER_TESTS)(
       // Codex signs in as the app's Sign in does it: the server in the container runs it.
       const owner = await machines.ownerClient(a.id)
       assert.ok(owner.ok)
-      inside(a.name, 'echo "model = 1" > /studio-logins/codex/config.toml')
       const ask = { commandId: 'codex-in', providerId: 'codex' }
       const started = await owner.client.request('providers.signInStart', ask)
       assert.ok(started.ok, JSON.stringify(started))
       const done = await owner.client.request('providers.signInWait', { commandId: 'codex-wait', id: started.id })
       assert.ok(done.ok, JSON.stringify(done))
+      assert.equal(inside(a.name, 'ls -A ~ | grep codex-sign-in'), '', 'the private folder is gone')
       assert.equal(inside(a.name, 'readlink ~/.codex/auth.json'), '/studio-logins/codex/auth.json', 'still the link')
 
       // GitHub's login, which a clone's helper reads through a read-only mount and answers git with.
@@ -242,10 +242,10 @@ test.skipIf(!DOCKER_TESTS)(
       assert.notEqual(inside(a.name, 'grep -rl question-from-a ~/.claude/projects'), '')
       const firstRun = inside(b.name, 'cat ~/.claude/.claude.json')
       assert.match(firstRun, /"hasCompletedOnboarding": ?true/u)
-      // All that the containers share is logins, the locks beside them, and what signing Codex in leaves.
+      // All that the containers share is logins and the locks beside them.
       const shared = inside(b.name, 'cd /studio-logins && find . -type f | sort').split('\n')
       const login =
-        /^\.\/(claude\/\.credentials\.json|(codex|grok)\/auth\.[a-z.]+|gh\/hosts\.yml|grok\/\.[0-9.]+\.tmp|codex\/(log|tmp)\/.*|kimi-code\/(credentials|oauth)\/.*)$/u
+        /^\.\/(claude\/\.credentials\.json|(codex|grok)\/auth\.[a-z.]+|gh\/hosts\.yml|grok\/\.[0-9.]+\.tmp|kimi-code\/(credentials|oauth)\/.*)$/u
       assert.deepEqual(
         shared.filter((file) => !login.test(file)),
         [],

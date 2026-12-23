@@ -111,8 +111,12 @@ createServer(
       const text = JSON.stringify(
         said ?? { type: 'error', error: { type: 'invalid_request_error', message: 'made up' } },
       )
-      response.writeHead(said ? 200 : 400, { 'content-type': 'application/json' })
-      response.end(text)
+      const send = () => {
+        response.writeHead(said ? 200 : 400, { 'content-type': 'application/json' })
+        response.end(text)
+      }
+      // Codex's sign-in is approved after a while, as by a person, so that it is still there to be waited on.
+      setTimeout(send, path.includes('deviceauth/token') ? 10_000 : 0)
     })
   },
 ).listen(443, '0.0.0.0', () => console.log('ready'))

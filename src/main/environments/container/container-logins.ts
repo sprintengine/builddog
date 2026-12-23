@@ -141,10 +141,11 @@ export const CHAT_HOME_SEEDS: Readonly<Record<string, string>> = {
 }
 
 /**
- * Codex's folder while BuildDog signs it in inside a chat container, or null
- * anywhere else. `codex login` starts by deleting the login in its folder,
- * which in the home is the link, so it signs in where the link leads.
+ * The shared folder that a sign-in to Codex puts its login in, or null outside
+ * a chat container. `codex login` starts by deleting the login in its folder,
+ * which in the home is the link, so BuildDog signs it in somewhere private and
+ * copies the login here.
  */
-export function codexSignInFolder(env: Readonly<Record<string, string | undefined>>): string | null {
+export function codexSharedLoginFolder(env: Readonly<Record<string, string | undefined>>): string | null {
   return env[CONTAINER_MARKER] === '1' ? `${LOGINS_ROOT}/codex` : null
 }

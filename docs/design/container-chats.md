@@ -204,10 +204,11 @@ Two limits:
 
 - `codex login` and `codex logout` begin by deleting the login in Codex's
   folder, which in a container is the link. BuildDog's own sign-in runs Codex in
-  the shared folder instead, and first removes everything there except the
-  login, because Codex also reads settings from the folder that it signs in
-  from. A person who types `codex login` in a container's terminal signs in that
-  container alone.
+  a private folder in the container's home instead, and then puts the login in
+  the shared folder. It deletes nothing there, and it refuses a link in that
+  folder's place, since an agent in any container can put one there. A person
+  who types `codex login` in a container's terminal signs in that container
+  alone.
 - A container that was there before the first Kimi sign-in on its host has no
   list of models until `kimi login` runs in it.
 
@@ -925,8 +926,7 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   network is full. They stay when a container is deleted, and Delete says so.
 - **Kept from the other containers:** each CLI's settings, hooks, MCP servers,
   history and sessions, and git's configuration. The volume that they share
-  holds login files, the locks beside them, and the logs that signing Codex in
-  leaves. None of the CLIs runs anything from there, with one exception.
+  holds login files and the locks beside them. None of the CLIs runs anything from there, with one exception.
   **OpenCode** reads its login file for more than logins: an entry of the kind
   `wellknown` names an address that OpenCode fetches settings from, and those
   can hold an MCP server, which is a command. So an agent in one container that

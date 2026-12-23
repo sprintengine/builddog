@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  symlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import { agentSignInClis } from '../../../packages/client-runtime/src/public'
-import { codexSignInFolder, LOGINS_ENV } from '../../main/environments/container/container-logins'
+import { codexSharedLoginFolder, LOGINS_ENV } from '../../main/environments/container/container-logins'
 import {
   signInFailureReason,
   createSignIns,
   giteaSignInFlow,
-  keepOnlyLogin,
   readSignInOutput,
   resolveOnPath,
   SIGN_IN_FLOWS,
@@ -296,15 +304,80 @@ test("a runtime signs in to the folder of the chat's own setup", async () => {
   }
 })
 
-test('Codex signs in to the folder that containers share, once everything there but the login is gone', async () => {
-  const shared = join(dir, 'shared-codex')
-  mkdirSync(join(shared, 'tmp'), { recursive: true })
-  for (const file of ['auth.json', 'auth.lock', 'config.toml', '.env', 'tmp/x']) writeFileSync(join(shared, file), file)
-  await keepOnlyLogin(shared)
-  assert.deepEqual(readdirSync(shared).sort(), ['auth.json', 'auth.lock'])
-  await keepOnlyLogin(join(dir, 'not-there'))
-  assert.equal(codexSignInFolder({ BUILDDOG_CONTAINER: '1' }), '/studio-logins/codex')
-  assert.equal(codexSignInFolder(LOGINS_ENV), null)
+/** Codex's sign-in in a chat container whose home is `home`, run by a stand-in with these lines. */
+async function codexInContainer(home: string, shared: string, body: string, cancel = false) {
+  const bin = mkdtempSync(join(dir, 'codex-bin-'))
+  const link = 'echo "https://auth.openai.com/codex/device"; echo "ABCD-EFGHI"'
+  writeFileSync(join(bin, 'codex'), `#!/bin/sh\nprintf %s "$CODEX_HOME" > "${bin}/ran-in"\n${link}\n${body}\n`)
+  chmodSync(join(bin, 'codex'), 0o755)
+  vi.stubEnv('HOME', home)
+  try {
+    const signIns = createSignIns({
+      resolve: async () => join(bin, 'codex'),
+      env: () => ({ PATH: process.env.PATH, BUILDDOG_CONTAINER: '1' }),
+      codexSharedFolder: () => shared,
+    })
+    const started = await signIns.start('codex')
+    assert.ok(started.ok, JSON.stringify(started))
+    const done = signIns.wait(started.id)
+    if (cancel) signIns.cancel(started.id)
+    return { done: await done, ranIn: readFileSync(join(bin, 'ran-in'), 'utf8') }
+  } finally {
+    vi.unstubAllEnvs()
+  }
+}
+
+test('in a chat container, Codex signs in to a private folder, and its login alone goes to the shared one', async () => {
+  const home = mkdtempSync(join(dir, 'home-'))
+  const shared = mkdtempSync(join(dir, 'shared-'))
+  for (const file of ['auth.json', 'config.toml']) writeFileSync(join(shared, file), 'before')
+  const { done, ranIn } = await codexInContainer(
+    home,
+    shared,
+    'echo log > "$CODEX_HOME/log"; echo new > "$CODEX_HOME/auth.json"',
+  )
+  assert.deepEqual(done, { ok: true })
+  assert.ok(ranIn.startsWith(join(home, '.codex-sign-in-')), ranIn)
+  assert.equal(readFileSync(join(shared, 'auth.json'), 'utf8'), 'new\n')
+  assert.deepEqual(readdirSync(shared).sort(), ['auth.json', 'config.toml'], 'nothing there was deleted or left')
+  assert.deepEqual(readdirSync(home), [], 'the private folder is gone')
+})
+
+test("a shared Codex folder that is a link into the home costs the home nothing, and the sign-in says that it wasn't saved", async () => {
+  const home = mkdtempSync(join(dir, 'home-'))
+  const work = join(home, 'work')
+  mkdirSync(join(work, 'app'), { recursive: true })
+  for (const file of ['auth.json', 'notes.md', 'app/main.ts']) writeFileSync(join(work, file), file)
+  const shared = join(mkdtempSync(join(dir, 'volume-')), 'codex')
+  symlinkSync(work, shared)
+  const { done } = await codexInContainer(home, shared, 'echo new > "$CODEX_HOME/auth.json"')
+  assert.equal(done.ok, false)
+  assert.match(done.ok ? '' : done.message, /^Codex signed in, but BuildDog couldn't save the sign-in: /u)
+  assert.deepEqual(readdirSync(home), ['work'])
+  assert.deepEqual(readdirSync(work).sort(), ['app', 'auth.json', 'notes.md'])
+  for (const file of ['auth.json', 'notes.md', 'app/main.ts'])
+    assert.equal(readFileSync(join(work, file), 'utf8'), file)
+})
+
+test('a Codex sign-in in a container that saved nothing, failed or was cancelled leaves the shared login and no private folder', async () => {
+  for (const [body, cancel] of [
+    ['exit 0', false],
+    ['echo half > "$CODEX_HOME/auth.json"; exit 1', false],
+    ['echo half > "$CODEX_HOME/auth.json"; sleep 30', true],
+  ] as const) {
+    const home = mkdtempSync(join(dir, 'home-'))
+    const shared = mkdtempSync(join(dir, 'shared-'))
+    writeFileSync(join(shared, 'auth.json'), 'before')
+    const { done } = await codexInContainer(home, shared, body, cancel)
+    assert.equal(done.ok, false, body)
+    assert.equal(readFileSync(join(shared, 'auth.json'), 'utf8'), 'before', body)
+    assert.deepEqual([readdirSync(home), readdirSync(shared)], [[], ['auth.json']], body)
+  }
+})
+
+test('only a chat container has a shared folder for the Codex login', () => {
+  assert.equal(codexSharedLoginFolder({ BUILDDOG_CONTAINER: '1' }), '/studio-logins/codex')
+  assert.equal(codexSharedLoginFolder(LOGINS_ENV), null)
 })
 
 test('every agent that a client offers a sign-in for with no terminal has one here', () => {

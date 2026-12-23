@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readdir, rm } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { copyFile, lstat, mkdtemp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,7 +10,7 @@ import { copy } from '../../shared/copy'
 import { isCustomAgentCli } from '../../shared/custom-agents'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
-import { codexSignInFolder } from '../../main/environments/container/container-logins'
+import { codexSharedLoginFolder } from '../../main/environments/container/container-logins'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
@@ -202,14 +203,23 @@ export function signInFailureReason(output: string): string {
 }
 
 /**
- * Leave only the login in the folder that the containers on a host share for
- * Codex. Codex reads settings from the folder that it signs in from, and any
- * container there can write to this one.
+ * Put Codex's login from the private folder `from` into the folder that the
+ * containers on a host share. An agent in any of them can change that folder,
+ * so nothing in it is read or deleted, and a link in its place is refused:
+ * following it would write into this container's own files. The rename puts
+ * the login in whole, and replaces a link of the login's name.
  */
-export async function keepOnlyLogin(folder: string): Promise<void> {
-  const names = await readdir(folder).catch(() => [])
-  for (const name of names)
-    if (!name.startsWith('auth.')) await rm(join(folder, name), { recursive: true, force: true })
+async function shareCodexLogin(from: string, shared: string): Promise<void> {
+  // not-copy: Shown as the reason after BuildDog's own sentence, as a system error is.
+  if (!(await lstat(shared)).isDirectory()) throw new Error(`${shared} is not a folder`)
+  const temporary = join(shared, `.auth-${randomBytes(8).toString('hex')}`)
+  try {
+    await copyFile(join(from, 'auth.json'), temporary, constants.COPYFILE_EXCL)
+    await rename(temporary, join(shared, 'auth.json'))
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => undefined)
+    throw error
+  }
 }
 
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
@@ -223,6 +233,8 @@ export type SignInDeps = {
    * CLI started through `env node` finds node.
    */
   env?: () => NodeJS.ProcessEnv
+  /** Where Codex's login goes once it is signed in, in a chat container; a test names a folder of its own. */
+  codexSharedFolder?: typeof codexSharedLoginFolder
   spawn?: typeof spawn
   platform?: NodeJS.Platform
   /** How long a login asked to end has before it is killed. */
@@ -279,15 +291,18 @@ export function createSignIns(deps: SignInDeps) {
     const binary = await deps.resolve(flow.binary, cli)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const base = deps.env?.() ?? process.env
-    const codexFolder = cli === 'codex' ? codexSignInFolder(base) : null
-    if (codexFolder) await keepOnlyLogin(codexFolder)
+    const shared = cli === 'codex' ? (deps.codexSharedFolder ?? codexSharedLoginFolder)(base) : null
+    const privateFolder = shared ? await mkdtemp(join(homedir(), '.codex-sign-in-')) : null
+    const removePrivate = async () => {
+      if (privateFolder) await rm(privateFolder, { recursive: true, force: true }).catch(() => undefined)
+    }
     const env = {
       ...base,
       ...flow.env,
       // Windows has no `true` to run, so its page opens as before.
       ...(elsewhere && platform !== 'win32' ? flow.elsewhereEnv : {}),
       ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
-      ...(codexFolder ? { CODEX_HOME: codexFolder } : {}),
+      ...(privateFolder ? { CODEX_HOME: privateFolder } : {}),
     }
     // On Windows a CLI is often the launcher that its package manager wrote
     // (`codex.cmd`), which is started as a chat starts it.
@@ -301,6 +316,7 @@ export function createSignIns(deps: SignInDeps) {
         ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
       }) as ChildProcessWithoutNullStreams
     } catch (error) {
+      await removePrivate()
       return {
         ok: false,
         message: copy.server.machine.machineSignIn.couldNotStart(
@@ -322,7 +338,7 @@ export function createSignIns(deps: SignInDeps) {
     }
     child.stdout.on('data', take)
     child.stderr.on('data', take)
-    const done = new Promise<SignInDone>((resolve) => {
+    const ended = new Promise<SignInDone>((resolve) => {
       child.once('error', (error) =>
         resolve({ ok: false, message: copy.server.machine.machineSignIn.couldNotStart(flow.binary, error.message) }),
       )
@@ -346,6 +362,19 @@ export function createSignIns(deps: SignInDeps) {
         )
       })
     })
+    const done = !(shared && privateFolder)
+      ? ended
+      : ended.then(async (result) => {
+          try {
+            if (result.ok) await shareCodexLogin(privateFolder, shared)
+            return result
+          } catch (error) {
+            const why = error instanceof Error ? error.message : String(error)
+            return { ok: false, message: copy.server.machine.machineSignIn.couldNotSaveSignIn(flow.name, why) }
+          } finally {
+            await removePrivate()
+          }
+        })
     const id = randomBytes(8).toString('hex')
     const timer = setTimeout(() => end(child), SIGN_IN_TIMEOUT_MS)
     timer.unref?.()

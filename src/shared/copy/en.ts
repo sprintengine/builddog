@@ -17104,6 +17104,8 @@ export const en = {
         couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
         didNotSignIn: (name: unknown, reason: string) => `Couldn't sign in to ${name}.${reason ? ` ${reason}` : ''}`,
         codexDeviceCodeIsOff: "Turn on device code sign-in for Codex in ChatGPT's security settings, then try again.",
+        couldNotSaveSignIn: (name: unknown, reason: string) =>
+          `${name} signed in, but BuildDog couldn't save the sign-in: ${reason}`,
         printedNoSignInLink: (binary: unknown) => `${binary} didn't give a sign-in link.`,
         thatSignInHasAlready: 'That sign-in has already ended.',
       },
