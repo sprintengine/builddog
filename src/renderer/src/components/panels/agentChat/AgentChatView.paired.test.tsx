@@ -1168,6 +1168,26 @@ test('words sent while a request waits decline it, and the send says so; a comma
   }
 })
 
+test('with several requests waiting, words decline the one that the dock shows', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({
+        type: 'event',
+        event: event('approval_requested', { requestId: 'approval-2', turnId: 'a', action: 'Bash', kind: 'tool' }),
+      }),
+    )
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[aria-label="Next request"]')!.click())
+    await chat.act(async () => chat.type('Not that one'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Not that one', steer: true, declines: 'approval-2' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a queue that a Stop held back over there offers Resume here, and a new message goes straight in', async () => {
   const chat = await holdingMessage({ steerSends: true })
   try {

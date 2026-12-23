@@ -305,6 +305,7 @@ import {
   ConversationPendingDock,
   coversComposer,
   orderedPendingRequests,
+  shownPendingRequest,
   type ApprovalModeSwitch,
 } from './agentChat/pendingDock'
 import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
@@ -2336,6 +2337,13 @@ function ConversationChatBodyAt({
   // The request that a message sent now declines, set further down beside the
   // button that says so.
   const declinesRef = useRef<string | null>(null)
+  // The one it declined when a send was pressed that waits for dictated words.
+  const heldDeclineRef = useRef<string | null>(null)
+  const waitsForDictation = useCallback((action: DictationSendAction): boolean => {
+    if (!dictationRef.current || dictationRef.current.requestSend(action)) return false
+    heldDeclineRef.current = declinesRef.current
+    return true
+  }, [])
 
   // Composer submit (Enter or the send affordance). Sends immediately when the
   // session is idle. While a turn runs the message queues by default, where it
@@ -2354,7 +2362,7 @@ function ConversationChatBodyAt({
   const copyPullRequestNumberRef = useRef<() => void>(() => undefined)
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
-      if (dictationRef.current && !dictationRef.current.requestSend(forceQueue ? 'queue' : 'send')) return false
+      if (waitsForDictation(forceQueue ? 'queue' : 'send')) return false
       const text = draft.trim()
       // Typed while a New chat is still setting up, before its first message
       // has gone, or while the machine the chat runs on is not answering:
@@ -3226,7 +3234,7 @@ function ConversationChatBodyAt({
   // turn, or, where the provider cannot take it, sent once the turn is
   // stopped. With nothing typed, the first queued message goes so.
   const commitComposerNow = () => {
-    if (dictationRef.current && !dictationRef.current.requestSend('now')) return
+    if (waitsForDictation('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
     if (sendAt !== null) {
       submitComposer()
@@ -3284,6 +3292,8 @@ function ConversationChatBodyAt({
   // send that waited for it goes the way that the person pressed it.
   const dictationSendRef = useRef<(action: DictationSendAction) => void>(() => undefined)
   dictationSendRef.current = (action) => {
+    // Another card is up than the one that was there at the press: the words decline neither.
+    if (heldDeclineRef.current !== declinesRef.current) declinesRef.current = null
     if (action === 'queue') submitQueued()
     else if (action === 'now') commitComposerNow()
     else if (action === 'sendAndNew') {
@@ -4508,7 +4518,6 @@ function ConversationChatBodyAt({
   })
 
   const pendingApprovalEntries = shape.pendingApprovals
-  const pendingApprovalEntry = pendingApprovalEntries[0]
   // A question takes the composer's place, so no placeholder speaks for it;
   // the tray's requests leave the field showing beneath them. A ready field
   // says the line New chat says (`CHAT_COMPOSER_PLACEHOLDER`): an empty box
@@ -4516,7 +4525,8 @@ function ConversationChatBodyAt({
   // menu had no other mention on the box. Something in the way speaks instead.
   // Words sent while a permission or a plan waits decline it and go to the agent
   // that asked. A command does not: it waits for its own turn.
-  const requestShown = orderedPendingRequests(pendingApprovalEntries)[0]
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
+  const requestShown = shownPendingRequest(orderedPendingRequests(pendingApprovalEntries), selectedRequestId)
   const declines =
     requestShown &&
     operate &&
@@ -4528,8 +4538,8 @@ function ConversationChatBodyAt({
       ? requestShown.requestId
       : null
   declinesRef.current = declines
-  const composerPlaceholder = pendingApprovalEntry
-    ? pendingApprovalEntry.requestKind === 'plan'
+  const composerPlaceholder = requestShown
+    ? requestShown.requestKind === 'plan'
       ? appCopy.panels.agentChatView.respondToThePlanAbove
       : appCopy.panels.agentChatView.respondToTheRequestAbove
     : !ready && !startupHolding
@@ -6085,6 +6095,8 @@ function ConversationChatBodyAt({
                     <ConversationPendingDock
                       placement="tray"
                       pendingApprovals={pendingApprovalEntries}
+                      selectedId={selectedRequestId}
+                      onSelect={setSelectedRequestId}
                       workspaceRoot={workspaceRoot ?? undefined}
                       onApprove={resolveApproval}
                       modeSwitches={approvalModeSwitches}
@@ -6517,7 +6529,7 @@ function ConversationChatBodyAt({
                       // only once the message has gone or been queued.
                       if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
                         event.preventDefault()
-                        if (dictationRef.current && !dictationRef.current.requestSend('sendAndNew')) return
+                        if (waitsForDictation('sendAndNew')) return
                         if (submitComposer()) runAppCommand('chat.new')
                         return
                       }
