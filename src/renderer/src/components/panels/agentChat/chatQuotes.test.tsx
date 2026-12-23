@@ -732,3 +732,35 @@ test("a page quote's words show as the page showed them, not read as markdown", 
     }
   })
 })
+
+test('an extension’s quote joins the words already typed, at the caret, and its chip has no source to go to', async () => {
+  await inDom(async (dom) => {
+    const chat = await mountChat(dom, 'Look at this please')
+    try {
+      chat.view().dispatch({ selection: { anchor: 'Look at'.length } })
+      let took = false
+      await chat.act(async () => {
+        took = chat.state.quotes!.insertFromExtension('It changed **three** files.')
+      })
+      expect(took).toBe(true)
+      const [made] = collectQuotes(chat.state.draft)
+      expect(chat.state.draft).toBe(`Look at ${made!.token}  this please`)
+      expect(made!.quote).toBe('It changed **three** files.')
+      expect(chat.state.sent).toEqual([])
+      // No comment editor opens: the person writes in the box itself.
+      expect(dom.window.document.querySelector('[data-quote-editor]')).toBeNull()
+      const chip = chat.host.querySelector<HTMLElement>('[data-quote-chip="1"] button')!
+      await chat.act(async () => chip.click())
+      const popover = dom.window.document.querySelector('[data-quote-popover="1"]')!
+      expect(popover.textContent).not.toContain('Go to source')
+      const before = chat.state.draft
+      await chat.act(async () => {
+        took = chat.state.quotes!.insertFromExtension('x'.repeat(8001))
+      })
+      expect(took).toBe(false)
+      expect(chat.state.draft).toBe(before)
+    } finally {
+      await chat.unmount()
+    }
+  })
+})
