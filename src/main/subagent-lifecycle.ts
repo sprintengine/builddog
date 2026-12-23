@@ -58,6 +58,11 @@ export type SubagentLifecycleDeps = {
   writeRound(chat: ChatRef, round: SubagentRound): void
   removeAgent(chat: ChatRef): void
   session(chat: ChatRef): ConversationSessionSummary | undefined
+  /**
+   * Whether it asked the person for something its task goes on with, a secret
+   * say. Its turn's end is not its own then: the answer starts the next turn.
+   */
+  awaitsPerson?(chat: ChatRef): boolean
   interrupt(sessionId: string): Promise<unknown>
   /** End the session's process and keep its transcript, as Settle does. */
   rest(sessionId: string): Promise<unknown>
@@ -73,8 +78,11 @@ export type SubagentLifecycle = {
   onSessionIdle(summary: IdleSummary): void
   /** A workspace's agents changed: a sub-agent whose parent left goes with it. */
   onAgentsChanged(workspaceId: string): void
-  /** Read as the app starts: what was running when it last quit is over. */
-  reconcile(): void
+  /**
+   * Read as the app starts: what was running when it last quit is over.
+   * `appStartedAt` leaves alone what this run has started before the read.
+   */
+  reconcile(appStartedAt?: number): void
   /**
    * Stop one, as `subagent.cancel` does. Ended already, it keeps its outcome,
    * and one that waited for a sign-in no longer does.
@@ -222,9 +230,9 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
     await deps.rest(session.sessionId)
   }
 
-  function stopChildren(parent: ChatRef): void {
+  function stopChildren(parent: ChatRef, children = childrenOf(parent)): void {
     // not-copy: this only goes to the log, which no window shows.
-    for (const child of childrenOf(parent)) quietly(stop(child), `Sub-agent ${child.agentId} was not stopped`)
+    for (const child of children) quietly(stop(child), `Sub-agent ${child.agentId} was not stopped`)
   }
 
   function onConversationEvent(event: ConversationEvent): void {
@@ -236,8 +244,9 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
       if (event.type === 'user_message') awaitingTask.delete(keyOf(chat))
       if (turnEnded) {
         if (turnWasInterrupted(event)) end(chat, 'stopped', event.createdAt)
-        else if (event.type === 'turn_completed') end(chat, 'completed', event.createdAt)
-        else {
+        else if (event.type === 'turn_completed') {
+          if (!deps.awaitsPerson?.(chat)) end(chat, 'completed', event.createdAt)
+        } else {
           const message = typeof event.payload?.message === 'string' ? event.payload.message : undefined
           const failure = readAgentFailure(event.payload?.failure)
           end(chat, 'failed', event.createdAt, {
@@ -245,11 +254,18 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
             ...(failure ? { failure } : {}),
           })
         }
-      } else if (event.type === 'session_closed' && !awaitingTask.has(keyOf(chat)))
+      } else if (event.type === 'session_closed' && !awaitingTask.has(keyOf(chat)) && !deps.awaitsPerson?.(chat))
         end(chat, 'stopped', event.createdAt)
       return
     }
-    if ((turnEnded && turnWasInterrupted(event)) || event.type === 'session_closed') stopChildren(chat)
+    if (turnEnded && turnWasInterrupted(event)) stopChildren(chat)
+    // A quit closes every session. A sub-agent that waits on the person loses
+    // no work by it, and goes on with the answer when the app is back.
+    else if (event.type === 'session_closed')
+      stopChildren(
+        chat,
+        childrenOf(chat).filter((each) => !deps.awaitsPerson?.(each)),
+      )
   }
 
   function onSessionIdle(summary: IdleSummary): void {
@@ -280,11 +296,13 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
     }
   }
 
-  function reconcile(): void {
+  function reconcile(appStartedAt = Number.POSITIVE_INFINITY): void {
     for (const workspaceId of deps.workspaceIds()) {
       for (const [agentId, agent] of Object.entries(deps.agentsOf(workspaceId) ?? {})) {
         if (!agent?.subagentOf || agent.subagentEnd) continue
         const chat = { workspaceId, agentId }
+        if ((agent.subagentRound?.startedAt ?? agent.subagentOf.startedAt) >= appStartedAt) continue
+        if (deps.awaitsPerson?.(chat)) continue
         const session = deps.session(chat)
         if (!session || session.status === 'stopped') end(chat, 'stopped', now())
       }

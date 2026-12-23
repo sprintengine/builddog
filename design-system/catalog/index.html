@@ -1169,6 +1169,8 @@ code {
 #ds-view-surface-sparkline:checked ~ .ds-catalog #surface-sparkline { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surfaces { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surface-steps { display: block; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog #surfaces { display: block; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog #surface-secretfield { display: block; }
 #ds-view-surfaces:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surfaces:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-stack:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-stack"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -1283,6 +1285,8 @@ code {
 #ds-view-surface-sparkline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-sparkline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-steps:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surface-steps:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-surface-secretfield:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-secretfield"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-surface-secretfield:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-secretfield"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns { display: block; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns .catalog-view { display: block; }
 #ds-view-pattern-context-rail:checked ~ .ds-catalog #patterns { display: block; }
@@ -20938,6 +20942,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-stat" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-sparkline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-steps" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-secretfield" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-patterns" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-context-rail" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-list-surface" />
@@ -21092,6 +21097,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-surface-stat">Stat</label>
 <label class="catalog-nav-item" for="ds-view-surface-sparkline">Sparkline</label>
 <label class="catalog-nav-item" for="ds-view-surface-steps">Steps</label>
+<label class="catalog-nav-item" for="ds-view-surface-secretfield">SecretField</label>
 <label class="catalog-nav-group" for="ds-view-patterns">Patterns</label>
 <label class="catalog-nav-item" for="ds-view-pattern-context-rail">Context rail</label>
 <label class="catalog-nav-item" for="ds-view-pattern-list-surface">List surface</label>
@@ -64559,6 +64565,53 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
           &quot;state&quot;: &quot;pending&quot;
         }
       ]
+    }
+  ]
+}</code></pre></details>
+</div>
+<div id="surface-secretfield" class="catalog-view catalog-surface">
+<h3>SecretField</h3>
+<p class="catalog-surface-since">In the catalogue since version 9.</p>
+<div class="catalog-surface-pair">
+<div class="ds-surface-stage" data-mode="light" data-theme="light">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span class="flex items-baseline justify-between gap-2"><label for="_r_1s_" class="text-meta font-medium text-[color:var(--text-default)]">Weather API key</label></span><p id="_r_1s_-line" class="text-meta text-[color:var(--text-muted)]">To save this here, update BuildDog on the machine that this extension runs on.</p></div></div></div><div class="contents"></div></div>
+</div>
+<div class="ds-surface-stage" data-mode="dark" data-theme="dark">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="flex min-w-0 flex-col gap-1"><span class="flex items-baseline justify-between gap-2"><label for="_r_1s_" class="text-meta font-medium text-[color:var(--text-default)]">Weather API key</label></span><p id="_r_1s_-line" class="text-meta text-[color:var(--text-muted)]">To save this here, update BuildDog on the machine that this extension runs on.</p></div></div></div><div class="contents"></div></div>
+</div>
+</div>
+<table class="catalog-surface-props"><tbody>
+<tr><td><code>label</code></td><td><code>string</code></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td></tr>
+<tr><td><code>sites</code></td><td><code>string[]</code></td></tr>
+<tr><td><code>placeholder?</code></td><td><code>string</code></td></tr>
+<tr><td><code>saved?</code></td><td><code>boolean</code></td></tr>
+<tr><td><code>disabled?</code></td><td><code>boolean</code></td></tr>
+<tr><td><code>onSaved</code></td><td><code>action</code></td></tr>
+</tbody></table>
+<details class="catalog-source"><summary>SecretField as a surface</summary><pre><code>{
+  &quot;surfaceId&quot;: &quot;SecretField&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;dataModel&quot;: {
+    &quot;hasKey&quot;: false
+  },
+  &quot;components&quot;: [
+    {
+      &quot;id&quot;: &quot;root&quot;,
+      &quot;component&quot;: &quot;SecretField&quot;,
+      &quot;label&quot;: &quot;Weather API key&quot;,
+      &quot;name&quot;: &quot;weather-api&quot;,
+      &quot;sites&quot;: [
+        &quot;https://api.weather.example&quot;
+      ],
+      &quot;saved&quot;: {
+        &quot;@path&quot;: &quot;/hasKey&quot;
+      },
+      &quot;onSaved&quot;: {
+        &quot;event&quot;: {
+          &quot;name&quot;: &quot;key.saved&quot;
+        }
+      }
     }
   ]
 }</code></pre></details>

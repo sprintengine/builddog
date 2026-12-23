@@ -54,6 +54,7 @@ import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
+import { createAgentSecretTools } from '../agent-secrets/agent-secret-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -110,18 +111,16 @@ const CONVERSATION_LIST_EVENTS = new Set<ConversationEventType>([
 
 /**
  * Whether a conversation event changes what a paired device's list says: one
- * of CONVERSATION_LIST_EVENTS, or a session telling its agent's new model
- * list, which a device's model picker reads from the list.
+ * of CONVERSATION_LIST_EVENTS, a chat that starts or stops waiting on the
+ * person for a secret, or a session telling its agent's new model list, which
+ * a device's model picker reads from the list.
  */
 export function conversationEventMovesList(event: Pick<ConversationEvent, 'type' | 'payload'>): boolean {
   if (CONVERSATION_LIST_EVENTS.has(event.type)) return true
+  if (event.type !== 'session_updated') return false
+  if (typeof event.payload?.awaitingPerson === 'boolean') return true
   const capabilities = event.payload?.capabilities
-  return (
-    event.type === 'session_updated' &&
-    typeof capabilities === 'object' &&
-    capabilities !== null &&
-    'models' in capabilities
-  )
+  return typeof capabilities === 'object' && capabilities !== null && 'models' in capabilities
 }
 
 // The module host's contribution type, read off the tool set rather than
@@ -430,6 +429,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ),
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
+    // A password or a key that the agent asks the person for on a private card, and web requests made with one.
+    ...createAgentSecretTools({
+      secrets: core.agentSecrets,
+      isChat: ({ workspaceId, agentId }) =>
+        core.workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.runtimeKind === 'conversation',
+    }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
     // from this core's pool, beside the chats that work in it. And
     // `worktree.cleanup`, which the person asks an agent for to clean this

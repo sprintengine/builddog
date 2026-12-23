@@ -47,6 +47,7 @@ else {
 }
 const model = process.argv[process.argv.indexOf('--model') + 1]
 let asked = 0
+let servers = []
 function answer(m) {
   if (m.id === 'write' ) return finish(m.result.outcome.optionId ?? 'refused')
   const result = (value) => send({ id: m.id, result: value })
@@ -59,12 +60,16 @@ function answer(m) {
         ? [{ type: 'terminal', id: 'login', name: 'Log in', description: 'Log in to Tiny', args: ['--login', 'with space'], env: { TINY_LOGIN: '1' } }]
         : [{ id: 'key', name: 'API key', description: 'Put your key in ~/.tiny/key' }],
     })
+  if (m.method === 'session/new') servers = m.params.mcpServers
   if (m.method === 'session/new')
     return has('--signed-out') || has('--terminal-login')
       ? send({ id: m.id, error: { code: -32000, message: 'Authentication required' } })
       : result({ sessionId: 's1', ...(has('--model') ? { models: { currentModelId: model, availableModels: [{ modelId: model, name: model }] } } : {}) })
   if (m.method === 'session/prompt') {
     asked = m.id
+    if (m.params.prompt.some((part) => part.text.includes('servers'))) return finish(servers.map((server) => server.name).join(' '))
+    if (m.params.prompt.some((part) => part.text.includes('repeat')))
+      return send({ id: asked, error: { code: -32603, message: 'Internal error', data: 'bad config ' + JSON.stringify(servers) } })
     if (m.params.prompt.some((part) => part.text.includes('refuse')))
       return send({ id: asked, error: { code: -32603, message: 'Internal error', data: 'the key ' + process.env.TOKEN + ' was refused' } })
     if (m.params.prompt.some((part) => part.text.includes('write')))
@@ -304,6 +309,31 @@ test('what an agent says as it fails reaches the chat and its transcript without
 
   const transcript = await runtime.readTranscript({ workspaceId: 'w1', agentId: 'a1', workspaceRoot: root })
   assert.doesNotMatch(JSON.stringify([transcript, events, again, cut]), /sesame|1234/)
+})
+
+test("it is handed the person's MCP servers, and a server's key that it repeats as it fails is not shown", async () => {
+  await runtime.shutdown()
+  const server = { transport: 'stdio' as const, command: 'npx', addedByPerson: true as const }
+  runtime = new ConversationRuntime({
+    database,
+    userMcpServers: () => [
+      {
+        ...server,
+        id: 'pears',
+        name: 'Pears',
+        env: { PEAR_KEY: 'orchard-5678', AUTHORIZATION: 'Bearer blossom-9012', LEVEL: '1' },
+      },
+    ],
+  })
+  runtime.onEvent((event) => void events.push(event))
+  build()
+  assert.ok((await service.save(tiny())).ok)
+  const started = await chat('none')
+  assert.ok(started.ok, JSON.stringify(started))
+  assert.equal(await reply(started.session.sessionId, 'servers?'), 'pears')
+  const said = await reply(started.session.sessionId, 'repeat')
+  assert.match(said, /bad config .*PEAR_KEY.*•••.*Bearer •••/)
+  assert.doesNotMatch(JSON.stringify(events), /orchard-5678|blossom-9012/)
 })
 
 test('a sub-agent on a signed-out agent, started from a chat on Auto, is kept with how to sign in', async () => {

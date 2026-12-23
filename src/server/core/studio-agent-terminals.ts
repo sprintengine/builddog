@@ -97,6 +97,8 @@ export type StudioAgentTerminalsDeps = {
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
   conversations: ConversationBackend
   subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
+  /** Whether a chat waits for the person to answer a secret its agent asked for. */
+  awaitsPerson(chat: { workspaceId: string; agentId: string }): boolean
   /** Whether the person is offered a sub-agent's sign-in that carries its task on (subagent-sign-in.ts). */
   signInOffered: (chat: { workspaceId: string; agentId: string }) => boolean
   onChatIdle: (listener: (summary: { sessionId: string; workspaceId: string; agentId: string }) => void) => void
@@ -273,6 +275,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
         : undefined
     },
     readSubagentResult: (child) => deps.subagents.result(child),
+    awaitsPerson: (child) => deps.awaitsPerson(child),
     readChild: (child) => {
       const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
       if (!agent?.subagentOf) return undefined

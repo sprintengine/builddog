@@ -1914,7 +1914,9 @@ export function createCodexConversationProvider(
       // name, so the app-server starts one gateway, the launch's. Their env
       // and header values go in the app-server's environment, which the
       // overrides name.
-      const mcp = codexMcpServerArgs(mcpServers, env, new Set(extensionServers.map((server) => server.id)))
+      // The person's own servers ride with the extensions', and theirs may hold a key.
+      const publicEnv = extensionServers.filter((server) => !server.addedByPerson).map((server) => server.id)
+      const mcp = codexMcpServerArgs(mcpServers, env, new Set(publicEnv))
       const transport = (options.createTransport ?? createCodexRpcTransport)({
         command,
         cwd: state.input.workspaceRoot ?? '',

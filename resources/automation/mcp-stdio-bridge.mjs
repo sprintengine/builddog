@@ -190,6 +190,8 @@ function connectFrameBody({ withLaunchToken = false } = {}) {
       cliId: studioEnv('BUILDDOG_AGENT_CLI'),
       // How long the agent's CLI holds a call open, where its entry says.
       ...(toolTimeoutMs > 0 ? { toolTimeoutMs } : {}),
+      // Set for an agent that sends its model every tool it is given.
+      ...(studioEnv('BUILDDOG_SHORT_TOOL_LIST') === '1' ? { shortToolList: true } : {}),
       ...(launchToken ? { launchToken } : {}),
     },
   })
