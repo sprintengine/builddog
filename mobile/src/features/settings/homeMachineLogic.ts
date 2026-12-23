@@ -40,7 +40,7 @@ export function homeMachineWaitingLine(
   const home = homeMachineName(state, desktopName);
   const place = waiting.onHome ? home : desktopName;
   const names = waiting.items.map((item) => item.name);
-  const line = (title: string, ...sentences: Array<string | null | undefined>): HomeMachineLine => ({
+  const line = (title: string, ...sentences: (string | null | undefined)[]): HomeMachineLine => ({
     title,
     detail: sentences.filter(Boolean).join(" "),
   });
