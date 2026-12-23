@@ -139,6 +139,12 @@ export type GatewayCallScope = {
   progress?: (update: { progress?: number; total?: number; message?: string }) => void
   /** Set by a client tool: which client answered, for the audit. */
   servedBy?: ClientToolServedBy
+  /** When the call reached this server: its agent's own limit runs from about then, and not from when it started. */
+  receivedAt?: number
+  /** How long this call's agent is known to hold it open; absent when unknown. */
+  heldForMs?: number
+  /** The call has done its work and only waits now, so the ones behind it on its connection may start. */
+  onWaiting?: () => void
 }
 
 const callScope = new AsyncLocalStorage<GatewayCallScope>()
@@ -151,6 +157,34 @@ export function runGatewayCall<T>(scope: GatewayCallScope, handler: () => T): T 
 /** What a running tool call is stopped by: its caller cancelling it, or the caller's connection going. */
 export function gatewayCallSignal(): AbortSignal | undefined {
   return callScope.getStore()?.signal
+}
+
+/**
+ * How long a tool may wait when nothing says how long its caller holds a call
+ * open. Agents give up at 60 seconds at the earliest (Cursor 2026.12.04 cuts a
+ * call there and asks for no progress), and a call that they gave up on
+ * answers nobody.
+ */
+export const UNKNOWN_CALLER_WAIT_MS = 45_000
+/** What is left of a known limit for the answer to get back in. */
+const HELD_CALL_MARGIN_MS = 15_000
+
+/**
+ * What a tool that waits does before it starts to wait: how long it may wait
+ * of the `requestedMs` it was asked for, so that its answer is out before its
+ * caller gives up, and what tells it that the caller has. Outside a gateway
+ * call it waits as long as it was asked to.
+ */
+export function beginGatewayWait(requestedMs: number): { waitMs: number; signal?: AbortSignal } {
+  const scope = callScope.getStore()
+  if (!scope) return { waitMs: requestedMs }
+  scope.onWaiting?.()
+  const heldFor = scope.heldForMs === undefined ? UNKNOWN_CALLER_WAIT_MS : scope.heldForMs - HELD_CALL_MARGIN_MS
+  const spent = scope.receivedAt === undefined ? 0 : Date.now() - scope.receivedAt
+  return {
+    waitMs: Math.max(0, Math.min(requestedMs, heldFor - spent)),
+    ...(scope.signal ? { signal: scope.signal } : {}),
+  }
 }
 
 /** The shell toolsets a first `tools/list` waits for: fixed, or read when that list comes. */

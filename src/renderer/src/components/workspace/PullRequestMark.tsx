@@ -309,7 +309,7 @@ export function openPullRequestExternally(url: string): void {
  * (design-system/components/tooltip → Anatomy). Block spans rather than a
  * newline-joined string, so the first line can carry the title treatment.
  */
-function MarkTooltip({ copy }: { copy: PullRequestCopy }) {
+export function MarkTooltip({ copy }: { copy: PullRequestCopy }) {
   return (
     <>
       <span className="block font-medium text-[color:var(--text-strong)]">{copy.title}</span>

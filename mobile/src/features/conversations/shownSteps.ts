@@ -2,6 +2,7 @@ import {
   isCliToolOffer,
   isFileView,
   isPluginOffer,
+  secretAskCall,
   type RowTool,
 } from "../../../../packages/conversation-timeline/src/public";
 import { clipLines, EXPANDED_LINES, type ClippedText } from "./toolOutput";
@@ -21,10 +22,12 @@ import { clipLines, EXPANDED_LINES, type ClippedText } from "./toolOutput";
 export type ShownCards = {
   /** The desktop serves the files a chat showed to this pairing (`fileViews.read`). */
   fileViews: boolean;
+  /** The desktop keeps what a chat's agent asks the person for, and sends it to this pairing (`agentSecrets.asks`). */
+  secretAsks: boolean;
 };
 
 /** Which card a step is drawn as here, or null for its ordinary step. */
-export type ShownCard = "file-view" | "plugin-offer" | "workflow";
+export type ShownCard = "file-view" | "plugin-offer" | "workflow" | "secret-ask";
 
 /**
  * The card a step is drawn as. A call that failed is its step, as on the
@@ -32,13 +35,14 @@ export type ShownCard = "file-view" | "plugin-offer" | "workflow";
  * from the call's own answer), and a file view needs the desktop to serve
  * the file.
  */
-export function shownCard(tool: Pick<RowTool, "name" | "serverName" | "status">, cards: ShownCards): ShownCard | null {
+export function shownCard(tool: Pick<RowTool, "name" | "serverName" | "status" | "input">, cards: ShownCards): ShownCard | null {
   if (tool.status === "error") return null;
   // A command-line tool offered is read and drawn as a plugin is: its name, its line, and "install it on the desktop".
   if (isPluginOffer(tool) || isCliToolOffer(tool)) return "plugin-offer";
   // A workflow the agent started: one row that opens its board.
   if (tool.name === "Workflow") return "workflow";
   if (cards.fileViews && isFileView(tool)) return "file-view";
+  if (cards.secretAsks && secretAskCall(tool) !== null) return "secret-ask";
   return null;
 }
 

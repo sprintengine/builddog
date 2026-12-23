@@ -3,7 +3,7 @@
   "displayName": "Cursor",
   "publisher": "anysphere",
   "version": 1,
-  "summary": "Cursor's terminal coding agent (cursor-agent).",
+  "summary": "Cursor's terminal coding agent (cursor-agent), now part of Grok Build.",
   "category": "Agent CLI",
   "icon": "icon.svg",
   "binary": "cursor-agent",

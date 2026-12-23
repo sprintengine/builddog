@@ -64,6 +64,7 @@ import {
 import { createQueuedSendCourier } from "./queuedSendCourier";
 import {
   cancelRefusal,
+  desktopSendsMore,
   handingSend,
   heldByDesktop,
   holdsOnDesktop,
@@ -162,7 +163,7 @@ function pageHeld(events: ConversationEvent[]) {
 // A change to the chat itself (its model, its permission preset) waiting on
 // the desktop's answer. The thread takes the change only once it is accepted.
 type PendingThreadChange = {
-  patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset">>;
+  patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset" | "fast" | "reasoningEffort">>;
   /** Said when the desktop refuses without a reason. */
   refused: string;
   /** Said when the link drops before the desktop answered. */
@@ -277,7 +278,7 @@ export function usePhoneConversation(
   const actionRequests = useRef(new Map<string, string>());
   // Model switches and preset changes waiting on their commandResult, by command id.
   const threadChanges = useRef(new Map<string, PendingThreadChange>());
-  // Held messages being taken back (`cancelQueued`), by command id.
+  // Held messages being taken back, sent now or moved, by command id.
   const cancellations = useRef(new Map<string, (result: CancelHeldResult) => void>());
   // Scheduled messages being made, sent now or taken back, by command id.
   const scheduledActions = useRef(new Map<string, (result: CancelHeldResult) => void>());
@@ -301,6 +302,7 @@ export function usePhoneConversation(
   // Whether the desktop keeps messages scheduled into a chat.
   const holdsScheduled = offers.hostSchedule;
   const takesSteer = offers.steer;
+  const takesDeclines = offers.declineSends;
   // Whether an agent of this chat can be stopped by itself from here, or told
   // something; whether the chat's own CLI can is its listed capabilities.
   const stopsAgents = offers.stopAgents && offers.operate;
@@ -311,9 +313,11 @@ export function usePhoneConversation(
   const quoteTokens = offers.quotes;
   // Whether the files a chat's agent showed are read from here, as a card each.
   const showsFileViews = offers.fileViews;
+  const showsSecretAsks = offers.secretAsks;
   // Read by a send as it is made: a turn running, and messages the phone holds.
   const turnBusyRef = useRef(false);
   const phoneQueuedRef = useRef(0);
+  const desktopWaitingRef = useRef(false);
 
   const metadataInFlight = useRef<Promise<void> | null>(null);
   const metadataAgain = useRef(false);
@@ -371,7 +375,7 @@ export function usePhoneConversation(
     const context = followContext(held?.context ?? null, events);
     folding.current = { state, context };
     // A step held out of its turn's fold only where the phone draws its card.
-    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews });
+    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews, secretAsks: showsSecretAsks });
     const rows = keepUnchangedRows(shown.current.rows, projected.rows);
     const lanes = keepUnchanged(shown.current.lanes, projected.lanes, (lane) => lane.id);
     const changedTurns = keepUnchanged(shown.current.changedTurns, projected.changedTurns, (turn) => turn.id);
@@ -386,9 +390,10 @@ export function usePhoneConversation(
       workflows: state.projection.workflows,
     };
     return { ...projected, rows, lanes, changedTurns, pills };
-  }, [events, showsFileViews]);
+  }, [events, showsFileViews, showsSecretAsks]);
   turnBusyRef.current = projection.turnBusy;
   phoneQueuedRef.current = queued.length;
+  desktopWaitingRef.current = handing.length > 0 || desktopSendsMore(desktopHeld);
   const cacheKey = useMemo(
     () => ({ workspaceId: thread.workspaceId, agentId: thread.agentId }),
     [thread.workspaceId, thread.agentId],
@@ -1316,7 +1321,7 @@ export function usePhoneConversation(
   // thread shows the change only once the desktop has accepted it.
   const changeThread = useCallback(
     (
-      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" }>,
+      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" | "setFastMode" | "setReasoningEffort" }>,
       change: Omit<PendingThreadChange, "settle">,
     ): Promise<ModelSwitchResult> =>
       new Promise<ModelSwitchResult>((resolve) => {
@@ -1338,15 +1343,42 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // Switch the chat to another model of its CLI.
+  // Switch the chat to another model of its CLI, or of the agent `cli` names,
+  // which the chat then moves to. The list read that follows says the rest.
   const setModel = useCallback(
-    (modelId: string) =>
+    (modelId: string, cli?: string) =>
       changeThread(
-        { kind: "setModel", modelId },
+        { kind: "setModel", modelId, ...(cli ? { cli } : {}) },
         {
           patch: { modelId },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedTheModel,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore2,
+        },
+      ),
+    [changeThread],
+  );
+  // Turn the faster speed of the chat's model on or off.
+  const setFastMode = useCallback(
+    (on: boolean) =>
+      changeThread(
+        { kind: "setFastMode", on },
+        {
+          patch: { fast: on ? true : undefined },
+          refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedFast,
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeFast,
+        },
+      ),
+    [changeThread],
+  );
+  // Run the chat at another effort, or with null at its CLI's own default.
+  const setReasoningEffort = useCallback(
+    (effort: string | null) =>
+      changeThread(
+        { kind: "setReasoningEffort", ...(effort ? { effort } : {}) },
+        {
+          patch: { reasoningEffort: effort ?? undefined },
+          refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedEffort,
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeEffort,
         },
       ),
     [changeThread],
@@ -1368,7 +1400,7 @@ export function usePhoneConversation(
   // only where the desktop takes one, with no pictures and a turn running, and
   // is otherwise an ordinary send (`followUp.ts`).
   const queueSend = useCallback(
-    (message: string, uploadIds: string[] = [], options: { steer?: boolean } = {}): Promise<string> => {
+    (message: string, uploadIds: string[] = [], options: { steer?: boolean; declines?: string } = {}): Promise<string> => {
       const owner = lifecycle.current;
       const sendingStream = stream.current;
       const run = async () => {
@@ -1399,13 +1431,16 @@ export function usePhoneConversation(
         // and files go into the turn with it. Where the turn cannot take it
         // after all, the desktop holds it with them, and its `queued` frame
         // draws it there.
-        const steer = options.steer === true && takesSteer && turnBusyRef.current;
+        // One that declines a request goes to the desktop the same way, whether or not the agent takes a steer.
+        const declines = takesDeclines ? options.declines : undefined;
+        const steer = declines !== undefined || (options.steer === true && takesSteer && turnBusyRef.current);
         // Behind a running turn, a desktop that holds messages takes this
         // one now and sends it itself (`queuedSends.ts` says when not).
         const handOver = !steer && holdsOnDesktop({
           declared: holdsQueued,
           attachments: holdsAttachments,
           turnBusy: turnBusyRef.current,
+          desktopWaiting: desktopWaitingRef.current,
           uploads: uploadIds.length,
           phoneQueued: phoneQueuedRef.current,
         });
@@ -1419,6 +1454,7 @@ export function usePhoneConversation(
               kind: "send",
               message: plainLineBreaks(message),
               steer: true,
+              ...(declines === undefined ? {} : { declines }),
               ...(uploadIds.length ? { uploadIds } : {}),
               composedAt: queuedAt,
             }
@@ -1469,13 +1505,17 @@ export function usePhoneConversation(
       };
       return serialize(run);
     },
-    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer],
+    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer, takesDeclines],
   );
-  // Take back a message the desktop holds, by the id its list names it by.
-  // Settles when the desktop answers; its next `queued` frame then leaves the
-  // message out. Refused once the message is on its way into the chat.
-  const cancelHeld = useCallback(
-    (queuedId: string): Promise<CancelHeldResult> =>
+  // Take back a message the desktop holds, send it ahead of the others, or
+  // move it among them, by the id its list names it by, or let the ones that a
+  // Stop held back go on. Settles when the
+  // desktop answers; its next `queued` frame then says what it holds. Refused
+  // once the message is on its way into the chat.
+  const heldCommand = useCallback(
+    (
+      command: Extract<ConversationCommand, { kind: "cancelQueued" | "sendQueuedNow" | "moveQueued" | "resumeQueued" }>,
+    ): Promise<CancelHeldResult> =>
       new Promise<CancelHeldResult>((resolve) => {
         if (!stream.current) {
           resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
@@ -1483,7 +1523,7 @@ export function usePhoneConversation(
         }
         let commandId: string;
         try {
-          commandId = stream.current.command({ kind: "cancelQueued", queuedId });
+          commandId = stream.current.command(command);
         } catch (error) {
           resolve({
             ok: false,
@@ -1494,6 +1534,13 @@ export function usePhoneConversation(
         cancellations.current.set(commandId, resolve);
       }),
     [],
+  );
+  const cancelHeld = useCallback((queuedId: string) => heldCommand({ kind: "cancelQueued", queuedId }), [heldCommand]);
+  const sendHeldNow = useCallback((queuedId: string) => heldCommand({ kind: "sendQueuedNow", queuedId }), [heldCommand]);
+  const resumeHeld = useCallback(() => heldCommand({ kind: "resumeQueued" }), [heldCommand]);
+  const moveHeld = useCallback(
+    (queuedId: string, to: { beforeId?: string }) => heldCommand({ kind: "moveQueued", queuedId, ...to }),
+    [heldCommand],
   );
   // Schedule a message into the chat, send a scheduled one now, or take one
   // back (`conversation-scheduled-sends`). Settles when the desktop answers;
@@ -1590,10 +1637,11 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // One of the chat's own actions from the "+", answered when the
-  // desktop has carried it out: the answer's members for a fork (where it is).
+  // One of the chat's own actions from the "+", or one on its MCP servers,
+  // answered when the desktop has carried it out: the answer's members for a
+  // fork (where it is) and a sign-in (its page).
   const chatAction = useCallback(
-    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" }>): Promise<ChatActionResult> =>
+    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" | "mcpServerAction" }>): Promise<ChatActionResult> =>
       new Promise<ChatActionResult>((resolve) => {
         if (!stream.current) {
           resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
@@ -1697,6 +1745,27 @@ export function usePhoneConversation(
       );
     }
   }, []);
+  // Ask a question about the chat beside it (`/btw`). The answer comes back as
+  // the chat's own `side_question` event, which the transcript draws, so all
+  // that is told here is why there is none.
+  const askSideQuestion = useCallback(
+    async (question: string): Promise<CancelHeldResult> => {
+      try {
+        const answer = (await request({ type: "askSideQuestion", question })) as { ok?: unknown; message?: unknown };
+        if (answer.ok !== false) return { ok: true };
+        return {
+          ok: false,
+          message:
+            typeof answer.message === "string" && answer.message.trim()
+              ? answer.message
+              : appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotAnswer,
+        };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    [request],
+  );
   const retry = useCallback(() => {
     setNotice("");
     stream.current?.retry();
@@ -1791,6 +1860,8 @@ export function usePhoneConversation(
     request,
     command,
     setModel,
+    setFastMode,
+    setReasoningEffort,
     setPermissionPreset,
     queueSend,
     queued,
@@ -1798,6 +1869,7 @@ export function usePhoneConversation(
     sendNow,
     holdsQueued,
     takesSteer,
+    takesDeclines,
     stopsAgents,
     stopAgent,
     messagesAgents,
@@ -1819,6 +1891,10 @@ export function usePhoneConversation(
     desktopHeld,
     handing,
     cancelHeld,
+    sendHeldNow,
+    moveHeld,
+    resumeHeld,
+    askSideQuestion,
     holdsScheduled,
     desktopScheduled,
     scheduleMessage,

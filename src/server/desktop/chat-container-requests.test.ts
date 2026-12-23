@@ -45,6 +45,7 @@ test('the shell is asked with the folder’s remote and the chat’s members, un
       workspaceId: 'ws-1',
       newChat: true,
       cli: 'claude-code',
+      fast: true,
       prompt: 'Fix it',
       skills: ['local-only'],
       permissionPreset: 'manual' as const,
@@ -59,10 +60,17 @@ test('the shell is asked with the folder’s remote and the chat’s members, un
   assert.equal(asked.length, 1)
   // The container has no SSH key: a GitHub SSH remote is cloned over HTTPS, with the host's GitHub sign-in.
   assert.equal(asked[0]!.repository, 'https://github.com/acme/app.git')
-  assert.deepEqual(asked[0]!.chat, { cli: 'claude-code', prompt: 'Fix it', permissionPreset: 'manual', openLayout })
+  assert.deepEqual(asked[0]!.chat, {
+    cli: 'claude-code',
+    fast: true,
+    prompt: 'Fix it',
+    permissionPreset: 'manual',
+    openLayout,
+  })
   // The shell reads the layout the chat opens with as the server sent it.
   const parsed = parseChatContainerRequest(asked[0])
   assert.deepEqual(parsed.ok ? parsed.request.chat.openLayout : null, openLayout)
+  assert.equal(parsed.ok && parsed.request.chat.fast, true, 'the chat there runs at the speed that was picked')
   assert.match(asked[0]!.commandId, /^[0-9a-f]{32}$/u)
   await requests.create(input)
   assert.equal(asked[1]!.commandId, asked[0]!.commandId, 'a retry is the same chat there')

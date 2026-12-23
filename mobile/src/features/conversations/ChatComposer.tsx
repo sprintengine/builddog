@@ -16,6 +16,7 @@ import {
 import { IconButton } from "../../components/IconButton";
 import { KeyboardRoom, useFootInset } from "../../components/KeyboardRoom";
 import { useReducedMotion } from "../../components/motion";
+import { PrimaryButton } from "../../components/PrimaryButton";
 import { SendButton } from "../../components/SendButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
@@ -55,6 +56,8 @@ type ComposerAction = {
 type ComposerInput = {
   value: string;
   onChangeText: (value: string) => void;
+  /** Where the caret stands, for a box that offers rows for what is typed there. */
+  onCaret?: (caret: number) => void;
   placeholder: string;
   editable: boolean;
   accessibilityLabel: string;
@@ -93,6 +96,7 @@ export function ChatComposer({
   picker,
   dictation,
   action,
+  spelled,
   strip,
   stop,
 }: {
@@ -159,6 +163,11 @@ export function ChatComposer({
   };
   /** `followUp`: what a send mid-turn does, drawn on the send; a long press does the other. */
   action: ComposerAction;
+  /**
+   * In words, in place of the send: Resume while the box is empty and a Stop holds messages back, or what
+   * else the send does while a request waits.
+   */
+  spelled?: Pick<ComposerAction, "label" | "disabled" | "onPress"> | null;
   strip?: ReactNode;
   /** A stop beside the send, while a reply runs and the box holds words. */
   stop?: { label: string; disabled: boolean; onPress: () => void } | null;
@@ -185,6 +194,7 @@ export function ChatComposer({
           editable={input.editable}
           multiline
           onChangeText={input.onChangeText}
+          onSelectionChange={input.onCaret ? (event) => input.onCaret?.(event.nativeEvent.selection.end) : undefined}
           onContentSizeChange={(event) => setOverflowing(event.nativeEvent.contentSize.height > INPUT_MAX_HEIGHT)}
           placeholder={input.placeholder}
           placeholderTextColor={colors.textSubtle}
@@ -311,15 +321,19 @@ export function ChatComposer({
               <StopGlyph color={colors.textMuted} size={iconSize.sm} />
             </Pressable>
           ) : null}
-          <SendButton
-            disabled={action.disabled}
-            hint={action.hint}
-            label={action.label}
-            onLongPress={action.onLongPress}
-            onPress={action.onPress}
-            renderIcon={(ink) => actionGlyph(action, colors[ink])}
-            variant={action.kind}
-          />
+          {spelled ? (
+            <PrimaryButton disabled={spelled.disabled} label={spelled.label} onPress={spelled.onPress} />
+          ) : (
+            <SendButton
+              disabled={action.disabled}
+              hint={action.hint}
+              label={action.label}
+              onLongPress={action.onLongPress}
+              onPress={action.onPress}
+              renderIcon={(ink) => actionGlyph(action, colors[ink])}
+              variant={action.kind}
+            />
+          )}
         </View>
       </View>
       <ComposerEditor action={action} input={input} onCollapse={() => setExpanded(false)} visible={expanded} />

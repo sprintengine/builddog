@@ -395,6 +395,8 @@ export type ChatContainerChat = {
   permissionPreset?: string
   permissionMode?: string
   effort?: string
+  /** The chat runs at its model's faster speed, which can cost more. */
+  fast?: true
   mode?: 'plan' | 'ask'
   /** The layout the chat opens with (`Workspace.openLayout`), which the container's chat keeps and lists. */
   openLayout?: StudioChatLayoutRow
@@ -473,6 +475,10 @@ export function parseChatContainerRequest(
   if (asked.prompt !== undefined) {
     if (typeof asked.prompt !== 'string' || asked.prompt.length > 200_000) return { ok: false, reason: 'prompt' }
     if (asked.prompt) chat.prompt = asked.prompt
+  }
+  if (asked.fast !== undefined) {
+    if (asked.fast !== true) return { ok: false, reason: 'fast' }
+    chat.fast = true
   }
   if (asked.mode !== undefined) {
     if (asked.mode !== 'plan' && asked.mode !== 'ask') return { ok: false, reason: 'mode' }

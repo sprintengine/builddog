@@ -19,6 +19,7 @@ function harness() {
     preview: vi.fn(async () => ({ kind: 'file' as const, thumbnailDataUrl: null, openable: true })),
     read: vi.fn(async () => ({ ok: true as const, name: 'report.pdf', dataBase64: 'JVBERg==' })),
     open: vi.fn(async () => undefined),
+    writePastedText: vi.fn(async () => '/Users/dev/pasted-text.txt'),
   }
   registerAttachedFilesIpc(
     { handle: (channel: string, handler: never) => handlers.set(channel, handler) } as unknown as IpcMain,
@@ -48,6 +49,9 @@ test('an embedded page holding the preload can neither grow the list nor open fr
   const { invoke, files } = harness()
   for (const sender of [{ url: APP_URL, parent: {} }, { url: 'https://example.com/' }]) {
     await expect(async () => invoke('attached-files:register', sender, '/Users/dev/payload.pdf')).rejects.toThrow(
+      'did not come from a BuildDog window',
+    )
+    await expect(async () => invoke('attached-files:paste-text', sender, 'words')).rejects.toThrow(
       'did not come from a BuildDog window',
     )
     await expect(async () => invoke('attached-files:open', sender, '/Users/dev/payload.pdf')).rejects.toThrow(

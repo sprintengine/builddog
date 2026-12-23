@@ -1,69 +1,17 @@
 import { useState } from 'react'
-import { LinkButton, MediaButton } from '../../ui'
-import { showToast } from '../../../store/toastStore'
-import { isHomePath, isPreviewableImagePath, useLocalImage } from './useLocalImage'
-import { namesNetworkLocation } from '../../../../../shared/network-paths'
+import { LinkButton } from '../../ui'
+import { isHomePath, useLocalImage } from './useLocalImage'
+import { conversationImageSource } from '../../../../../shared/links/imageSource'
+import { systemViewer, ViewablePicture } from './pictureViewer'
 import { copy } from '../../../../../shared/copy'
-
-type ImageSource = { kind: 'web'; url: string } | { kind: 'data'; url: string } | { kind: 'path'; path: string }
-
-const DATA_IMAGE = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/iu
-
-// What an image in a reply points at. A web or data URL is shown as it is; a
-// `file:` URL or a path is a file on the agent's disk and is read through main.
-// Any other scheme, a path that is not a picture, and a file on another
-// machine (a UNC path, a `file:` URL with a host) is stated by its alt text.
-export function conversationImageSource(src: string): ImageSource | null {
-  const value = src.trim()
-  if (/^https?:\/\//iu.test(value)) return { kind: 'web', url: value }
-  if (DATA_IMAGE.test(value)) return { kind: 'data', url: value }
-  if (namesNetworkLocation(value)) return null
-  let path = value
-  if (/^file:/iu.test(value)) {
-    try {
-      path = decodeURIComponent(new URL(value).pathname).replace(/^\/([a-z]:\/)/iu, '$1')
-    } catch {
-      return null
-    }
-  } else if (/^[a-z][a-z0-9+.-]*:/iu.test(value) && !/^[a-z]:[\\/]/iu.test(value)) {
-    return null
-  } else {
-    // A markdown destination escapes its spaces (`My%20Shot.png`); the file does not.
-    try {
-      path = decodeURIComponent(value)
-    } catch {
-      path = value
-    }
-  }
-  return isPreviewableImagePath(path) && !namesNetworkLocation(path) ? { kind: 'path', path } : null
-}
-
-async function openImage(source: ImageSource, dataUrl: string | undefined, name: string, open?: () => void) {
-  try {
-    if (source.kind === 'web') {
-      const result = await window.api.openExternal(source.url)
-      if (!result.ok) throw new Error(result.message)
-      return
-    }
-    if (source.kind === 'path' && open) return open()
-    const match = dataUrl ? DATA_IMAGE.exec(dataUrl) : null
-    if (!match) throw new Error(copy.panels.agentChat.conversationImage.theImageCouldNotBe)
-    await window.api.openImageAttachment({ mediaType: match[1], dataBase64: match[2].replace(/\s/gu, ''), name })
-  } catch (error) {
-    showToast({
-      tone: 'error',
-      title: copy.panels.agentChat.conversationImage.couldNotOpenThatImage,
-      description: error instanceof Error ? error.message : String(error),
-    })
-  }
-}
 
 // A picture the agent put in its reply — a screenshot it took, a chart it drew —
 // shown rather than described. It is bounded so a full-resolution capture cannot
-// push the conversation off screen. The click opens it where a close look
-// belongs: a file on this disk where the caller opens files, a web image in the
-// browser, anything else in the operating system's viewer. A file on another
-// machine, or one that is gone, says so in the place the picture would have been.
+// push the conversation off screen. The click opens it in the picture viewer,
+// which hands it on to where it lives: a file where the caller opens files, a
+// web image in the browser, anything else in the operating system's viewer. A
+// file that is gone says so
+// in the place the picture would have been.
 export function ConversationImage({
   src,
   alt,
@@ -74,8 +22,8 @@ export function ConversationImage({
   alt: string
   // Inside a link's label the link is the control; the image must not be a second one.
   inLink?: boolean
-  // Opens a local image file in the app; without it the file goes to the OS viewer.
-  onOpenFile?: (path: string) => void
+  // Opens an image file in the app; the OS viewer takes it where this answers false.
+  onOpenFile?: (path: string) => boolean
 }) {
   const source = conversationImageSource(src)
   const local = useLocalImage(source?.kind === 'path' ? source.path : null, { home: true })
@@ -99,9 +47,7 @@ export function ConversationImage({
     </span>
   )
   if (!source) return unavailable(copy.panels.agentChat.conversationImage.notAnImageThisApp)
-  if (source.kind === 'path' && !local.resolved)
-    return unavailable(copy.panels.agentChat.conversationImage.theImageIsNotOn)
-  if (source.kind === 'path' && local.failed)
+  if (source.kind === 'path' && (!local.resolved || local.failed))
     return unavailable(copy.panels.agentChat.conversationImage.theImageIsNoLonger)
   if (source.kind === 'web' && revealed !== source.url) {
     let host = source.url
@@ -127,36 +73,38 @@ export function ConversationImage({
       </span>
     )
   if (broken === url) return unavailable(copy.panels.agentChat.conversationImage.theImageCouldNotBe2)
-  const image = (
-    <img
-      src={url}
-      alt={alt}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(url)}
-      className="block max-h-80 max-w-full object-contain"
-    />
-  )
-  if (inLink) return image
-  const resolved = local.resolved
+  const className = 'block max-h-80 max-w-full object-contain'
+  if (inLink)
+    return (
+      <img
+        src={url}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(url)}
+        className={className}
+      />
+    )
+  const { resolved } = local
+  const words = copy.panels.agentChat.pictureViewer
+  const elsewhere =
+    source.kind === 'web'
+      ? { label: words.openInTheBrowser, open: () => void window.api.openExternal(source.url) }
+      : // A `~/` path is expanded only by main, so the picture opens in the
+        // system viewer rather than as a file the app would look up as typed.
+        source.kind === 'path' && resolved && !isHomePath(resolved) && onOpenFile
+        ? { label: words.openInATab, open: () => void (onOpenFile(resolved) || systemViewer(url, name).open()) }
+        : systemViewer(url, name)
   return (
-    <MediaButton
-      aria-label={copy.panels.agentChat.conversationImage.open(name)}
+    <ViewablePicture
+      src={url}
+      name={name}
+      alt={alt}
+      label={copy.panels.agentChat.conversationImage.open(name)}
+      elsewhere={elsewhere}
       className="my-2 w-fit max-w-full"
-      onClick={() =>
-        void openImage(
-          source,
-          url,
-          name,
-          // A `~/` path is expanded only by main, so the picture opens in the
-          // system viewer rather than as a file the app would look up as typed.
-          source.kind === 'path' && resolved && !isHomePath(resolved) && onOpenFile
-            ? () => onOpenFile(resolved)
-            : undefined,
-        )
-      }
-    >
-      {image}
-    </MediaButton>
+      imageClassName={className}
+      onError={() => setBroken(url)}
+    />
   )
 }

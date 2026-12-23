@@ -119,6 +119,8 @@ export const OTHER_SETTINGS_REACH = {
   usageLimitAutoResume: 'person',
   // Which setup the agents read: BuildDog's own folders or the person's global ones.
   agentSetup: 'person',
+  // The agents that the person added: each is a program, with its keys, on this one computer.
+  customAgents: 'machine',
   notifications: 'pending',
   approvalRules: 'pending',
 } as const satisfies Record<string, SettingReach>

@@ -324,7 +324,7 @@ test('designSystemAxes', async () => {
       // to `.composer-tray` in index.css, so the minimised tray can fold its
       // rows away in one wrapper.
       // 14 → 13, 2026-12-11: the Backlog panel was deleted.
-      'components/panels': 13,
+      'components/panels': 12,
       'components/settings': 3,
       'components/ui': 8,
       'components/usage': 2,

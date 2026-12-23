@@ -104,9 +104,12 @@ export function compactionLabel(entry: CompactionEntry): string {
   return [words.contextCompacted, trigger, tokens].filter(Boolean).join(' · ')
 }
 
-// "Handed off to a new session · 221k tokens left behind".
+// "Handed off to a new session · 221k tokens left behind", or why it was when
+// nobody asked.
 export function handoffLabel(entry: HandoffEntry): string {
   const words = copy.panels.agentChat.turnMeta
+  if (entry.sessionLost) return words.savedSessionNotFound
+  if (entry.movedTo !== undefined) return words.movedTo(entry.movedTo)
   const left = entry.preTokens !== undefined ? words.tokensLeftBehind(formatTokenCount(entry.preTokens)) : undefined
   return [words.handedOffToANewSession, left].filter(Boolean).join(' · ')
 }

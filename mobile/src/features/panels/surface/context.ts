@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { COMPONENT_EDIT_PROP } from "../../../../../packages/extension-sdk/src/components/catalog";
 import type { ComponentChild, ComponentNode } from "../../../../../packages/extension-sdk/src/components/tree";
+import type { SurfacePanelSession } from "../../../../../packages/surface-reader/src/session";
 import { componentGestureId } from "../../../../../packages/surface-reader/src/stationary";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { copy } from "../../../../../src/shared/copy";
@@ -29,6 +30,8 @@ export type PanelViewValue = {
   renderChildren(children: ComponentChild[], path: string): ReactNode;
   /** Whether an edit that the view sent is still drawn ahead of the worker. */
   editPending(edit: number): boolean;
+  /** Saves a SecretField's value; absent where the panel's BuildDog takes none, and the field then says so. */
+  saveSecret?: SurfacePanelSession["saveSecret"];
   /** Hold the panel's own scroll still while a card is dragged. */
   holdScroll(held: boolean): void;
 };

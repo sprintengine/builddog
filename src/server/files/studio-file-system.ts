@@ -73,8 +73,8 @@ export type StudioFileSystem = {
   listFolders(path: string): Promise<{ path: string; folders: StudioListedFolder[]; truncated?: true }>
   /** `confined`: `path` is a real path checked to be inside a folder; a link put there since is not followed. */
   readText(path: string, options?: { confined?: boolean }): Promise<string>
-  /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
-  readImage(path: string, options?: { purpose?: 'attach' }): Promise<string>
+  /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. `'play'`: a video or a sound, and no picture. */
+  readImage(path: string, options?: { purpose?: 'attach' | 'play' }): Promise<string>
   exists(path: string): Promise<boolean>
   stat(path: string): Promise<StudioPathStat>
   checkWorkspaceFolder(path: string): Promise<WorkspaceFolderCheckResult>

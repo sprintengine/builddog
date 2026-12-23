@@ -138,3 +138,20 @@ test('a chat given back on its own branch is only marked, and one already marked
     [['chat', 'agent/chat-1', 'number']],
   )
 })
+
+test('a sub-agent with a worktree of its own names the worktree and its branch', () => {
+  const [one] = poolChatsOf({
+    workspaces: [
+      chat('one', {
+        agents: {
+          child: { execution: { cwd: `${CONTAINER}/sub`, branch: 'agent/sub' } },
+          shared: { execution: { cwd: `${CONTAINER}/run` } },
+        } as unknown as Records[number]['agents'],
+      }),
+    ],
+    activeChat: null,
+    workspaceWindows: [],
+    chatViews: [],
+  })!
+  assert.deepEqual(one.agentWorktrees, [{ path: `${CONTAINER}/sub`, branch: 'agent/sub' }])
+})

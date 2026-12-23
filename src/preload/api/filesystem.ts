@@ -32,6 +32,7 @@ export const filesystemApi = {
     if (path) void ipcRenderer.invoke('attached-files:register', path).catch(() => undefined)
     return path
   },
+  attachPastedText: (text: string): Promise<string> => ipcRenderer.invoke('attached-files:paste-text', text),
   previewAttachedFile: (path: string): Promise<AttachedFilePreview> =>
     ipcRenderer.invoke('attached-files:preview', path),
   openAttachedFile: (path: string): Promise<void> => ipcRenderer.invoke('attached-files:open', path),
@@ -66,6 +67,7 @@ export const filesystemApi = {
   ElectronApi,
   | 'getPathForFile'
   | 'attachFile'
+  | 'attachPastedText'
   | 'previewAttachedFile'
   | 'openAttachedFile'
   | 'readAttachedFile'

@@ -48,6 +48,12 @@ export type ConversationSendRequest<Picture = ConversationSendUpload> = {
   mode?: ConversationTurnMode
   /** Into the turn that is running, where the provider takes one; with none running, an ordinary send. */
   steer?: boolean
+  /**
+   * The permission request or plan, by its `requestId`, that this message
+   * declines, beside `steer`. The agent hears the words with the refusal where
+   * it takes a reason, and otherwise as its next message.
+   */
+  declines?: string
   /** Held by the machine that runs the chat until its turn ends, and sent then. */
   queue?: boolean
   /**
@@ -81,6 +87,7 @@ const LANE_CARRIAGE = {
   files: 'uploaded',
   skills: 'by-id',
   steer: 'when-set',
+  declines: 'as-is',
   queue: 'when-set',
   confirmedStale: 'when-set',
   mode: 'unless-default',

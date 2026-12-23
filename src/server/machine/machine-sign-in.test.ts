@@ -15,6 +15,7 @@ import {
   resolveOnPath,
   SIGN_IN_FLOWS,
   signInCli,
+  signInsHeardByChats,
 } from './machine-sign-in'
 
 // CLI sign-ins on a server's machine with no terminal (decision R34), with
@@ -142,6 +143,51 @@ test("a failed login is told in the CLI's own words, without its link and its pa
   )
 })
 
+test.skipIf(process.platform === 'win32')(
+  'Claude Code opens its page on this machine only for a person who may be sitting at it',
+  async () => {
+    // A stand-in that opens the page with `$BROWSER`, as Claude Code does, and says whether it was left to.
+    writeFileSync(
+      join(dir, 'claude-browser'),
+      `#!/bin/sh\necho "visit: https://claude.ai/oauth/authorize?browser=\${BROWSER:-own}"\nprintf 'Paste code here if prompted > '\nread code\n`,
+    )
+    chmodSync(join(dir, 'claude-browser'), 0o755)
+    const env = { ...process.env }
+    delete env.BROWSER
+    const signIns = createSignIns({ resolve: async () => join(dir, 'claude-browser'), env: () => env })
+    const page = async (elsewhere?: boolean) => {
+      const started = await signIns.start('claude-code', undefined, undefined, elsewhere)
+      if (started.ok) signIns.cancel(started.id)
+      return started.ok ? started.url.split('browser=')[1] : started.message
+    }
+    assert.equal(await page(), 'own')
+    assert.equal(await page(true), 'true')
+  },
+)
+
+test('an account that has device codes turned off is told where to turn them on, and any other refusal stays', async () => {
+  // What Codex printed when its server answered 404, 403 and 500.
+  const told = async (printed: string) => {
+    writeFileSync(join(dir, 'codex-refused'), `#!/bin/sh\necho "Error logging in: ${printed}" >&2\nexit 1\n`)
+    chmodSync(join(dir, 'codex-refused'), 0o755)
+    const started = await createSignIns({ resolve: async () => join(dir, 'codex-refused') }).start('codex')
+    return started.ok ? '' : started.message
+  }
+  const off =
+    "Couldn't sign in to Codex. Turn on device code sign-in for Codex in ChatGPT's security settings, then try again."
+  assert.equal(
+    await told(
+      'device code login is not enabled for this Codex server. Use the browser login or verify the server URL.',
+    ),
+    off,
+  )
+  assert.equal(await told('device code request failed with status 403 Forbidden'), off)
+  assert.match(
+    await told('device code request failed with status 500 Internal Server Error'),
+    /status 500 Internal Server Error$/u,
+  )
+})
+
 test('a browser link that is cancelled; a CLI that is missing; a CLI with no flow', async () => {
   const signIns = createSignIns({ resolve })
   const started = await signIns.start('cursor')
@@ -263,4 +309,19 @@ test('Codex signs in to the folder that containers share, once everything there 
 
 test('every agent that a client offers a sign-in for with no terminal has one here', () => {
   for (const cli of agentSignInClis()) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
+})
+
+test('a sign-in that a chat asked for is heard once by that chat, and one that failed is not', async () => {
+  const heard: string[] = []
+  const table = signInsHeardByChats(createSignIns({ resolve }), ({ agentId }) => heard.push(agentId))
+  const started = await table.start('codex', undefined, { workspaceId: 'ws-1', agentId: 'child' })
+  assert.ok(started.ok)
+  await Promise.all([table.wait(started.id), table.wait(started.id)])
+  assert.deepEqual(heard, ['child'])
+
+  const cancelled = await table.start('cursor', undefined, { workspaceId: 'ws-1', agentId: 'other' })
+  assert.ok(cancelled.ok)
+  table.cancel(cancelled.id)
+  await table.wait(cancelled.id)
+  assert.deepEqual(heard, ['child'])
 })

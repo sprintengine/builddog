@@ -115,6 +115,7 @@ function harness(
       agentId: string
     }) => Promise<{ text: string; truncated: boolean } | null>
     readChild?: AgentLaunchNoticesDeps['readChild']
+    awaitsPerson?: AgentLaunchNoticesDeps['awaitsPerson']
   } = {},
 ) {
   let clock = 10_000
@@ -169,6 +170,7 @@ function harness(
     isSettled: (workspaceId) => options.settled?.has(workspaceId) ?? false,
     ...(options.storage ? { storage: options.storage } : {}),
     ...(options.readSubagentResult ? { readSubagentResult: options.readSubagentResult } : {}),
+    ...(options.awaitsPerson ? { awaitsPerson: options.awaitsPerson } : {}),
     ...(options.readChild ? { readChild: options.readChild } : {}),
     now: () => clock,
   })
@@ -464,6 +466,27 @@ test('a chat parent is sent the notice when its turn lets go, however late, what
     },
     'the chat records it as Studio’s, with each agent’s news beside the words',
   )
+  assert.equal(h.notices.pendingCount(parent), 0)
+})
+
+test('a chat parent that moves to another agent is told once that one has a session', async () => {
+  const h = harness({
+    terminals: [terminal({ sessionId: 'session-scout', agentId: 'agent-scout' })],
+    chats: [chat({ status: 'ready' })],
+  })
+  const parent = { workspaceId: 'ws-1', agentId: 'chat-agent' }
+  h.notices.link({ parent, child: SCOUT })
+  h.chats.length = 0
+  h.notices.onConversationEvent(chatEvent('session_closed', {}, { chatGoesOn: true }))
+  h.notices.onAgentPhase(scoutTurnEnd())
+  await settle()
+  assert.equal(h.notices.pendingCount(parent), 1)
+
+  h.chats.push(chat({ status: 'ready', sessionId: 'chat-moved' }))
+  h.notices.onChatIdle({ sessionId: 'chat-moved', ...parent })
+  await settle()
+  assert.equal(h.turns[0]?.sessionId, 'chat-moved')
+  h.notices.onConversationEvent(chatEvent('session_closed'))
   assert.equal(h.notices.pendingCount(parent), 0)
 })
 
@@ -1194,4 +1217,69 @@ test('a sub-agent with no session on record keeps its waiting notice: that says 
   await settle()
   assert.equal(h.turns.length, 1)
   assert.match(h.turns[0].message, /waiting for the person/u)
+})
+
+test('a sub-agent whose CLI is not signed in is told as that, not as a crash', async () => {
+  for (const offered of [true, false]) {
+    const h = harness({
+      chats: [chat({ status: 'ready', phase: 'idle' })],
+      readChild: () => ({
+        waiting: false,
+        end: { status: 'failed', error: '401 Unauthorized', signIn: { name: 'Codex', offered } },
+      }),
+    })
+    h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+    h.notices.onConversationEvent(chatEvent('turn_failed', STOPPED_REVIEWER, { message: '401 Unauthorized' }))
+    await settle()
+    assert.equal(h.turns.length, 1)
+    assert.match(h.turns[0].message, /did not run: Codex is not signed in/u)
+    assert.match(h.turns[0].message, offered ? /do not start it again/u : /ask the person to sign in/u)
+    assert.doesNotMatch(h.turns[0].message, /failed|401/u)
+  }
+})
+
+test('the old session of a sub-agent that begins its next round closes without news, and that round still reports', async () => {
+  let starting = true
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readChild: () => ({ waiting: false, starting }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(chatEvent('session_closed', STOPPED_REVIEWER))
+  await settle()
+  assert.equal(h.turns.length, 0)
+  starting = false
+  h.notices.onConversationEvent(chatEvent('turn_completed', { ...STOPPED_REVIEWER, sessionId: 'chat-reviewer-2' }))
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0].message, /finished/u)
+})
+
+test('a sub-agent whose next task was refused is told once, with the reason, in place of what was queued', async () => {
+  const h = harness({ chats: [chat({ status: 'ready', phase: 'idle' })], readChild: () => ({ waiting: false }) })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, '"Guard" blocked this: not here')
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, '"Guard" blocked this: not here')
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0].message, /failed: "Guard" blocked this: not here/u)
+})
+
+test('a sub-agent that waits for a secret is told as waiting, not as finished, until it is answered', async () => {
+  let waits = true
+  const h = harness({ chats: [chat({ status: 'ready', phase: 'idle' })], awaitsPerson: () => waits })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(chatEvent('session_updated', STOPPED_REVIEWER, { awaitingPerson: true }))
+  h.notices.onConversationEvent(chatEvent('turn_completed', STOPPED_REVIEWER))
+  await settle()
+  assert.equal(h.turns.length, 0, 'waiting alone does not wake the parent')
+  assert.equal(h.notices.pendingCount(CHAT_PARENT), 1)
+
+  waits = false
+  h.notices.onConversationEvent(chatEvent('session_updated', STOPPED_REVIEWER, { awaitingPerson: false }))
+  assert.equal(h.notices.pendingCount(CHAT_PARENT), 0)
+  h.notices.onConversationEvent(chatEvent('turn_completed', STOPPED_REVIEWER))
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.doesNotMatch(h.turns[0].message, /waiting for the person/u)
 })

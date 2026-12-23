@@ -3765,3 +3765,39 @@ test('worktree.cleanup cleans the pool of a project that no chat mentions any mo
 function slotIdOf(path: string): string {
   return basename(path)
 }
+
+test("a sub-agent's own worktree stays while it holds work of its own, and is kept for it once the work is on origin", async () => {
+  const harness = makeService({ chats: [] })
+  installWorktreePool(harness.service)
+  const child = await lease(harness, 'child')
+  harness.chats!.push({
+    workspaceId: 'ws-1',
+    folderPath: repo,
+    branch: null,
+    otherPaths: [child.path],
+    agentWorktrees: [{ path: child.path, branch: child.branch }],
+    open: false,
+    lastActiveAt: null,
+  })
+  const why = async () => (await sweep(harness, [repo, child.path], 3)).find((entry) => entry.path === child.path)
+
+  await writeFile(join(child.path, 'feature.txt'), 'feature\n')
+  assert.equal((await why())?.detail, '1 uncommitted change')
+  await git(child.path, 'add', 'feature.txt')
+  await git(child.path, 'commit', '-q', '-m', 'feature')
+  assert.equal((await why())?.detail, 'it has commits that aren’t pushed')
+  assert.equal(await exists(join(child.path, 'feature.txt')), true)
+
+  // Its agent moved to another branch than the one on its record: nothing could bring it back there.
+  await git(child.path, 'push', '-q', 'origin', child.branch)
+  await git(child.path, 'switch', '-q', '-c', 'agent/moved')
+  assert.equal((await why())?.verdict, 'in-use')
+  await git(child.path, 'switch', '-q', child.branch)
+
+  assert.equal((await why())?.verdict, 'returned')
+  assert.equal((await slotAt(harness, 'app-01')).parked?.branch, child.branch, 'kept for the sub-agent')
+  assert.equal(harness.service.awaitsChat(child.path, child.branch), true)
+  const restored = await restoreGitWorktree({ repoRoot: repo, path: child.path, branchName: child.branch })
+  assert.equal(restored.ok, true, restored.ok ? '' : restored.message)
+  assert.equal(await git(child.path, 'branch', '--show-current'), child.branch)
+})

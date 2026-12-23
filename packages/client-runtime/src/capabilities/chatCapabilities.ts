@@ -1,5 +1,6 @@
 import {
   CONVERSATION_AGENT_MESSAGE_CAPABILITY,
+  CONVERSATION_AGENT_SWITCH_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_MESSAGE_FILES_CAPABILITY,
@@ -14,6 +15,7 @@ import {
   CONVERSATION_SEND_MENTIONS_CAPABILITY,
   CONVERSATION_SEND_SKILLS_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
+  CONVERSATION_DECLINE_SENDS_CAPABILITY,
   CONVERSATION_STEER_SENDS_CAPABILITY,
   CONVERSATION_USAGE_LIMITS_CAPABILITY,
   STUDIO_METHODS,
@@ -57,8 +59,12 @@ export type ChatCapabilities = {
   commandList: boolean
   /** The chat takes all four permission presets, Manual and Auto among them. */
   permissionModes: boolean
+  /** Move the chat to another of the server's agents, keeping its transcript. */
+  agentSwitch: boolean
   /** Hand a message to a turn that is running (a steer), where the provider takes one. */
   steer: boolean
+  /** A message may decline the permission or the plan that the agent waits on. */
+  declineSends: boolean
   /** The server holds a message queued mid-turn and sends it when the turn ends. */
   hostQueue: boolean
   /** …with its images, files, skills and mentions, not its words alone. */
@@ -146,6 +152,7 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
       sends && serves(CONVERSATION_QUOTE_TOKENS_CAPABILITY) && serves(CONVERSATION_BROWSER_QUOTES_CAPABILITY),
     checkpointRevert: offers('conversation.revert'),
     modelSwitch: offers('session.setModel') && serves(CONVERSATION_MODELS_CAPABILITY),
+    agentSwitch: offers('conversation.setModel') && serves(CONVERSATION_AGENT_SWITCH_CAPABILITY),
     // An @ is a search of the chat's folder and a name the send carries: a
     // search of the folder by path where the grant reads files there
     // (`files.search`), else of the chat's own folder by its key
@@ -159,6 +166,7 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     commandList: offers('conversation.commands') || offers('conversation.listCommands'),
     permissionModes: serves(CONVERSATION_PERMISSION_MODES_CAPABILITY),
     steer: sends && serves(CONVERSATION_STEER_SENDS_CAPABILITY),
+    declineSends: sends && serves(CONVERSATION_DECLINE_SENDS_CAPABILITY),
     hostQueue: queues,
     hostQueueAttachments: queues && serves(CONVERSATION_QUEUED_ATTACHMENTS_CAPABILITY),
     skills: sends && serves(CONVERSATION_SEND_SKILLS_CAPABILITY),
@@ -188,7 +196,7 @@ const AGENT_SIGN_IN_NAMES: Readonly<Record<string, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   cursor: 'Cursor',
-  grok: 'Grok',
+  grok: 'Grok Build',
   'kimi-code': 'Kimi Code',
   muse: 'Muse',
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { ConversationEvent, ConversationEventType } from '../src/protocol.js'
 import { projectConversation } from '../src/conversationProjection.js'
+import { deriveConversationRows } from '../src/conversationRows.js'
 import { deriveConversationTimelineRows } from '../src/conversationTimeline.js'
 import { applyEvent, createConversationProjectionState } from '../src/incrementalConversationProjection.js'
 
@@ -77,6 +78,29 @@ test('the incremental projection draws the same divider', () => {
   )
 })
 
+test('a handoff made because the session was gone stands before the message that found it so', () => {
+  const lost = [
+    ...handedOff.slice(0, 5),
+    event('user_message', 6, { turnId: 't2', text: 'Where were we?' }),
+    event('turn_started', 7, { turnId: 't2' }),
+    event('context_handed_off', 8, {
+      path: FILE,
+      seedOwed: true,
+      providerSessionId: null,
+      sessionLost: true,
+      turnId: 't2',
+    }),
+    event('content_delta', 9, { turnId: 't2', text: 'Reading the file.' }),
+    event('turn_completed', 10, { turnId: 't2' }),
+  ]
+  const { entries } = projectConversation(lost)
+  expect(entries.map((entry) => entry.kind)).toEqual(['user', 'assistant', 'handoff', 'user', 'assistant'])
+  expect(entries[2]).toEqual({ kind: 'handoff', id: 'event-8', path: FILE, sessionLost: true, createdAt: 8 })
+  let state = createConversationProjectionState()
+  for (const each of lost) state = applyEvent(state, each)
+  expect(state.projection.entries).toEqual(entries)
+})
+
 test('a handoff taken back by Edit from here before it leaves the view with its turn', () => {
   const rewound = [...handedOff, event('session_updated', 12, { rewoundFromSeq: 1, providerSessionId: null })]
   expect(projectConversation(rewound).entries).toEqual([])
@@ -134,4 +158,55 @@ test('a cleared context reads as empty', () => {
   ])
   expect(before.usage?.contextUsed).toBe(221_000)
   expect(cleared.usage?.contextUsed).toBe(0)
+})
+
+test('a move to another agent names it, and drops what the one before it reported', () => {
+  const events = handedOff.map((entry) =>
+    entry.type === 'context_handed_off'
+      ? {
+          ...entry,
+          providerId: 'codex-agent',
+          payload: { path: FILE, from: { providerId: 'claude-agent', modelId: 'opus' }, agentName: 'Codex' },
+        }
+      : entry,
+  )
+  const projection = projectConversation(events)
+  expect(projection.entries[2]).toEqual({ kind: 'handoff', id: 'event-6', path: FILE, movedTo: 'Codex', createdAt: 6 })
+  expect(projection.usage).toBeNull()
+  expect(projection.promptCache ?? null).toBeNull()
+  expect(deriveConversationRows(projection).rows.find((row) => row.kind === 'handoff')).toEqual({
+    kind: 'handoff',
+    id: 'event-6',
+    movedTo: 'Codex',
+  })
+})
+
+test('a move taken back before anything was sent leaves no line, and what the agent had reported comes back', () => {
+  const before = [
+    ...handedOff.slice(0, 5),
+    event('session_updated', 6, { apiKeySource: 'none', agents: [{ name: 'scout', description: 'Looks around' }] }),
+  ]
+  const move = (at: number, agentName: string) =>
+    event('context_handed_off', at, { path: FILE, from: { providerId: 'claude-agent', modelId: 'opus' }, agentName })
+  const back = (at: number, from: number) =>
+    event('session_updated', at, { rewoundFromSeq: from, providerSessionId: 'thread-1' })
+  const stayed = projectConversation(before)
+  // There and back, and again by way of a third agent.
+  const returned = [...before, move(7, 'Codex'), back(8, 7), move(9, 'Codex'), back(10, 9), move(11, 'Gemini')]
+  const moved = projectConversation(returned)
+  expect(moved.entries.flatMap((entry) => (entry.kind === 'handoff' ? [entry.movedTo] : []))).toEqual(['Gemini'])
+  expect(moved.usage).toBeNull()
+
+  const home = [...returned, back(12, 11)]
+  const projection = projectConversation(home)
+  expect(projection.entries).toEqual(stayed.entries)
+  expect(projection.usage).toEqual(stayed.usage)
+  expect(projection.promptCache).toEqual(stayed.promptCache)
+  expect(projection.apiKeySource).toEqual(stayed.apiKeySource)
+  expect(projection.agentTypes).toEqual({ scout: 'Looks around' })
+  expect(deriveConversationRows(projection).rows.some((row) => row.kind === 'handoff')).toBe(false)
+
+  let state = createConversationProjectionState()
+  for (const each of home) state = applyEvent(state, each)
+  expect(state.projection).toEqual(projection)
 })

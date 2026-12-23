@@ -31,6 +31,19 @@ import type {
 import { copy } from "../../../../src/shared/copy";
 
 const words = copy.panels.agentChat.chatPills;
+const phoneWords = copy.phone.conversations.chatPills;
+
+/** What the Running pill is called: what runs, and what the agent set to run later. */
+export function runningPillWords({ servers, tasks }: { servers: readonly unknown[]; tasks: readonly ConversationBackgroundTask[] }): string {
+  const scheduled = tasks.filter((task) => task.kind === "scheduled").length;
+  return phoneWords.runningPill(servers.length, tasks.length - scheduled, scheduled);
+}
+
+/** The word beside a piece of background work: what it is, or when it runs. */
+export function backgroundTaskWord(task: ConversationBackgroundTask): string {
+  if (task.nextRunAt === undefined) return phoneWords.taskKind[task.kind];
+  return phoneWords.runsAt(new Date(task.nextRunAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+}
 
 /** A pull request as the listed chat carries it: the fields the pill reads. */
 export type PhonePillPullRequest = {

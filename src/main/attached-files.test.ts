@@ -57,6 +57,7 @@ function setup(options: { platform?: NodeJS.Platform; openPath?: (path: string) 
     thumbnails: createAttachedFileThumbnails({ platform, createThumbnail }),
     platform,
     openPath,
+    placeFile: (name) => ({ path: join(root, name) }),
   })
   return { registry, files, createThumbnail, openPath }
 }
@@ -373,4 +374,13 @@ test('Linux draws no thumbnails, and a huge file is not handed to the thumbnaile
   const mac = createAttachedFileThumbnails({ platform: 'darwin', createThumbnail })
   expect(await mac.thumbnail('/Users/dev/movie.mov', { size: MAX_THUMBNAIL_SOURCE_BYTES + 1, mtimeMs: 1 })).toBeNull()
   expect(createThumbnail).not.toHaveBeenCalled()
+})
+
+test('a long paste becomes a file that is attached, for its card and for a chat on another machine', async () => {
+  const { files } = setup()
+  const path = await files.writePastedText('line one\nline two')
+  expect(path).toBe(join(root, 'pasted-text.txt'))
+  expect(await files.preview(path)).toMatchObject({ kind: 'file', openable: true })
+  expect(await files.read(path)).toMatchObject({ ok: true, name: 'pasted-text.txt' })
+  await expect(files.writePastedText(42)).rejects.toThrow('too large')
 })

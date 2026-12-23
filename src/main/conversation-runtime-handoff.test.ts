@@ -73,10 +73,18 @@ type Calls = {
 
 type TurnScript = (input: MockAdapterSessionInput & { turnId: string }) => ConversationEvent[]
 
+// `gone` names the provider sessions whose files are no longer on the machine.
+type Script = { turn?: TurnScript; hold?: Promise<void>; gone?: Set<string> }
+
 // A stateful provider that numbers its sessions the way Claude Code's do: one
 // per fresh start, each turn ending at the next entry of the session it is in.
-function handingProvider(record: Calls, script: { turn?: TurnScript; hold?: Promise<void> } = {}) {
-  type State = { session: string | null; entries: number; owed?: string }
+function handingProvider(record: Calls, script: Script = {}) {
+  type State = {
+    session: string | null
+    entries: number
+    owed?: string
+    onSessionLost?: MockAdapterSessionInput['onSessionLost']
+  }
   const states = new Map<string, State>()
   const adapter: ConversationProviderAdapter = {
     id: 'handing',
@@ -93,12 +101,20 @@ function handingProvider(record: Calls, script: { turn?: TurnScript; hold?: Prom
         session: input.resumeSessionId ?? null,
         entries: 0,
         ...(input.handoffPath ? { owed: input.handoffPath } : {}),
+        onSessionLost: input.onSessionLost,
       })
       return [event(input, 'session_started', { providerSessionId: input.resumeSessionId ?? null })]
     },
     async *sendTurn(input) {
       const state = states.get(input.sessionId)!
       yield event(input, 'turn_started', { turnId: input.turnId })
+      if (state.session && script.gone?.has(state.session)) {
+        const lost = await state.onSessionLost?.()
+        if (lost) {
+          state.session = null
+          state.owed = lost.handoffPath
+        }
+      }
       const command = input.message.startsWith('/')
       const pointer = state.owed && !command ? state.owed : undefined
       record.sent.push({ message: input.message, ...(pointer ? { pointer } : {}) })
@@ -148,7 +164,7 @@ function handingProvider(record: Calls, script: { turn?: TurnScript; hold?: Prom
   return adapter
 }
 
-async function setup(script: { turn?: TurnScript; hold?: Promise<void> } = {}) {
+async function setup(script: Script = {}) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], handoffs: [], rewinds: [], sent: [], sessions: 0 }
@@ -243,6 +259,32 @@ test('after a restart the handed-off chat starts afresh owing the pointer, and r
     resumeSessionAt: undefined,
     handoffPath: undefined,
   })
+})
+
+test('a chat whose provider session is gone goes on in a new one, handed its messages, once', async () => {
+  const gone = new Set<string>()
+  const chat = await setup({ gone })
+  await chat.send('make the release script check the tag')
+  await chat.restart()
+  gone.add('provider-1')
+  await chat.send('where were we?')
+  const marks = async () => (await chat.events()).filter((entry) => entry.type === 'context_handed_off')
+  const [mark] = await marks()
+  const { path, turnId, ...rest } = mark!.payload as { path: string; turnId: string }
+  assert.deepEqual(rest, { seedOwed: true, providerSessionId: null, sessionLost: true })
+  assert.equal(turnId, (await chat.events()).filter((entry) => entry.type === 'user_message').at(-1)?.payload?.turnId)
+  assert.deepEqual(chat.record.sent.at(-1), { message: 'where were we?', pointer: path })
+  // The new session is sent the message that asked, so the file leaves it out.
+  const file = await readFile(path, 'utf8')
+  assert.match(file, /reply to make the release script check the tag/u)
+  assert.doesNotMatch(file, /where were we/u)
+
+  await chat.send('and then?')
+  await chat.restart()
+  await chat.send('and now?')
+  assert.equal(chat.record.starts.at(-1)?.resumeSessionId, 'provider-2')
+  assert.deepEqual(chat.record.sent.slice(-2), [{ message: 'and then?' }, { message: 'and now?' }])
+  assert.equal((await marks()).length, 1)
 })
 
 test('a command after a handoff carries no pointer, and the pointer is still owed after a restart', async () => {
@@ -411,7 +453,7 @@ test('a handoff is refused while a shell or monitor the chat started is still ru
   assert.equal(handed.ok, false)
   assert.match(
     handed.ok ? '' : handed.message,
-    /A shell or monitor that this chat started is still running\. Wait for/u,
+    /A shell, monitor or scheduled run that this chat started is still there\. Wait for/u,
   )
   assert.equal(chat.record.handoffs.length, 0)
 })

@@ -555,17 +555,20 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
 
     /**
      * Wait on an asking surface's answer for at most `ms`. One answered or
-     * closed already says so at once.
+     * closed already says so at once. A call that `signal` says was given up on
+     * stops waiting, so a press after that reaches the agent as its next message.
      */
     async wait(
       chat: AgentSurfaceChat,
       surfaceId: string,
       ms: number,
+      signal?: AbortSignal,
     ): Promise<AgentSurfaceWaited | AgentSurfaceFailure> {
       const entry = await entryOf(chat, surfaceId)
       if (!entry) return { ok: false, code: 'not_found', message: said.noSuchSurface(surfaceId) }
       // After every change made before it, so a press already on its way is seen.
       await entry.turn
+      if (signal?.aborted) return { kind: 'waiting' }
       const record = entry.record
       if (record.mode !== 'ask') return { ok: false, code: 'not_asking', message: said.notAsking(surfaceId) }
       if (record.state === 'answered' && record.choice) {
@@ -581,11 +584,14 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       return new Promise<AgentSurfaceWaited>((resolve) => {
         const done = (outcome: AgentSurfaceWaited) => {
           clearTimeout(timer)
+          signal?.removeEventListener('abort', givenUp)
           entry.waiters.delete(done)
           resolve(outcome)
         }
-        const timer = setTimeout(() => done({ kind: 'waiting' }), ms)
+        const givenUp = () => done({ kind: 'waiting' })
+        const timer = setTimeout(givenUp, ms)
         timer.unref?.()
+        signal?.addEventListener('abort', givenUp, { once: true })
         entry.waiters.add(done)
       })
     },

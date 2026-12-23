@@ -49,6 +49,7 @@ import { PhoneGesturesContext, createPhoneGestures } from "./gestures";
 import { BoxView, CardView, CollapsibleView, FieldView, GridView, RowView, SeparatorView, StackView, TabsView, ToolbarView } from "./layout";
 import { DialogView, DrawerView, MenuView } from "./overlays";
 import { AgentPickerView, DateTimeInputView } from "./pickers";
+import { SecretFieldView } from "./secretField";
 
 // A surface panel's tree in the phone's own controls. Each component the
 // phone draws has its view here, and the registry's type makes the list in
@@ -111,6 +112,7 @@ const VIEWS: Record<PhoneDrawnComponent, DrawnView> = {
   Dialog: DialogView,
   Drawer: DrawerView,
   DateTimeInput: DateTimeInputView,
+  SecretField: SecretFieldView,
 };
 
 /**
@@ -151,12 +153,13 @@ export type SurfaceTreeProps = {
   send(callback: string, args: unknown[], edit?: number): void;
   grantGesture(stood: boolean): void;
   openLink(href: string): void;
+  saveSecret?: PanelViewValue["saveSecret"];
   /** Above the tree, in the same scroll: the sentence of an action that the panel refused. */
   header?: ReactNode;
 };
 
 /** The panel's tree in its own scroll, which a dragged card or slider holds still. */
-export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, runtimes, send, grantGesture, openLink, header }: SurfaceTreeProps) {
+export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, runtimes, send, grantGesture, openLink, saveSecret, header }: SurfaceTreeProps) {
   const gestures = useMemo(() => createPhoneGestures(), []);
   const [held, setHeld] = useState(false);
 
@@ -191,9 +194,10 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
       runtimes,
       renderChildren,
       editPending: (edit) => pendingEdits.includes(edit),
+      ...(saveSecret ? { saveSecret } : {}),
       holdScroll: setHeld,
     }),
-    [send, grantGesture, openLink, inert, locale, run, runtimes, pendingEdits],
+    [send, grantGesture, openLink, saveSecret, inert, locale, run, runtimes, pendingEdits],
   );
 
   const footInset = useScreenBottomInset();

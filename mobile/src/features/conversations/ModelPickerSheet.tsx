@@ -5,12 +5,14 @@ import { pickerSearchOffered, initialPickerFilter, type PickerProvider, type Pic
 import {
   AccessRow,
   EffortRamp,
+  FastRow,
   PickerRows,
   PickerSearch,
   ProviderChips,
   ProviderLine,
   usePickerView,
   type PickerEffort,
+  type PickerFast,
 } from "./ModelPickerParts";
 import { copy } from "../../../../src/shared/copy";
 
@@ -29,6 +31,7 @@ export function ModelPickerSheet({
   note,
   locked = false,
   effort,
+  fast,
   access,
   onDismiss,
 }: {
@@ -38,11 +41,12 @@ export function ModelPickerSheet({
   providers: readonly PickerProvider[];
   selection: PickerSelection;
   onSelect: (next: PickerSelection) => void;
-  /** A quiet line about the one provider shown, after its name: why its list cannot be picked from. */
-  note?: string | null;
+  /** A quiet line about the provider on screen, after its name: why its list cannot be picked from, or what a pick does. */
+  note?: (cli: string) => string | null;
   /** The list is the record of what the chat runs, not a choice. */
   locked?: boolean;
   effort?: PickerEffort | null;
+  fast?: PickerFast | null;
   /** The Access row: the preset, in its sheet a tap away. */
   access?: { label: string; onPress: () => void } | null;
   /** Once the sheet has gone: where another sheet opens from this one (`useSheetHandoff`). */
@@ -63,12 +67,13 @@ export function ModelPickerSheet({
       {providers.length > 1 ? (
         <ProviderChips onChange={show} providers={providers} value={view.searching ? null : (view.railed?.cli ?? null)} />
       ) : null}
-      {!view.searching && view.railed ? <ProviderLine note={note} provider={view.railed} /> : null}
+      {!view.searching && view.railed ? <ProviderLine note={note?.(view.railed.cli)} provider={view.railed} /> : null}
       {pickerSearchOffered(providers, locked) ? (
         <PickerSearch onChange={view.setQuery} title={title} value={view.query} />
       ) : null}
       <PickerRows locked={locked} onSelect={onSelect} rows={view.rows} searching={view.searching} selection={selection} />
       {effort?.levels.length ? <EffortRamp {...effort} /> : null}
+      {fast ? <FastRow {...fast} /> : null}
       {access ? <AccessRow {...access} /> : null}
     </BottomSheet>
   );

@@ -101,7 +101,8 @@ function callDeadline(startedAt: number, timeoutMs: number | undefined, now: () 
 }
 
 export async function generateChatTitle(
-  request: ChatTitleRequest,
+  /** `signal`: the app is closing, and the CLI is stopped. */
+  request: ChatTitleRequest & { signal?: AbortSignal },
   deps: TextGenerationServiceDeps = {},
 ): Promise<TextGenerationResult> {
   return runStructuredJob(
@@ -109,6 +110,7 @@ export async function generateChatTitle(
       engine: request.engine,
       cliRuntimes: request.cliRuntimes,
       timeoutMs: request.timeoutMs,
+      signal: request.signal,
       prompt: buildChatTitlePrompt(request.prompt),
       schema: CHAT_TITLE_OUTPUT_SCHEMA,
       read: (answer) => sanitizeGeneratedChatTitle(readChatTitleOutput(answer)),
