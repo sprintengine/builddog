@@ -411,6 +411,9 @@ test('a retry after a 403 says access was refused, not that the sign-in failed',
   const retry = { attempt: 1, maxAttempts: 10 }
   assert.equal(retryLabel({ ...retry, error: 'authentication_failed', status: 403 }), 'Access refused · retry 1 of 10…')
   assert.equal(retryLabel({ ...retry, status: 403 }), 'Access refused · retry 1 of 10…')
+  // OpenCode names no limit to its tries, and may give a reason in its own words alone.
+  assert.equal(retryLabel({ attempt: 2, error: 'rate_limit' }), 'Rate limited · retry 2…')
+  assert.equal(retryLabel({ attempt: 2, reason: 'Free usage exceeded' }), 'Free usage exceeded · retry 2…')
   assert.equal(
     retryLabel({ ...retry, error: 'authentication_failed', status: 401 }),
     'Couldn’t sign in · retry 1 of 10…',

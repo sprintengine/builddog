@@ -78,6 +78,50 @@ test('on screen: a control that moved starts its wait again, and scrolling the p
   expect(geometry.isSettled(id, now)).toBe(true)
 })
 
+test('a press that draws the control smaller is not a move, and a control that grows or slides is', () => {
+  let now = 0
+  const geometry = createComponentGestureGeometry(() => now)
+  const layout = { left: 10, top: 100, width: 80, height: 24 }
+  let scale = 1
+  const control = boxed(layout)
+  control.getBoundingClientRect = () => {
+    const width = layout.width * scale
+    const height = layout.height * scale
+    return {
+      left: layout.left + (layout.width - width) / 2,
+      top: layout.top + (layout.height - height) / 2,
+      width,
+      height,
+    } as DOMRect
+  }
+  Object.defineProperty(control, 'offsetWidth', { get: () => layout.width })
+  Object.defineProperty(control, 'offsetHeight', { get: () => layout.height })
+  geometry.refFor(id)(control)
+  const settledAfter = (change: () => void) => {
+    now += 600
+    geometry.sample()
+    expect(geometry.isSettled(id, now)).toBe(true)
+    change()
+    geometry.sample()
+    return geometry.isSettled(id, now)
+  }
+  for (const pressed of [0.991, 0.9777, 0.97, 1]) expect(settledAfter(() => (scale = pressed))).toBe(true)
+  // Grown about its centre, which stays where it was.
+  expect(settledAfter(() => Object.assign(layout, { left: 0, width: 100 }))).toBe(false)
+  // Slid under the pointer while it is pressed.
+  scale = 0.97
+  expect(settledAfter(() => (layout.top += 2))).toBe(false)
+  // Slid so slowly that no two measures differ by much.
+  expect(
+    settledAfter(() => {
+      for (let step = 0; step < 4; step++) {
+        layout.top += 0.2
+        geometry.sample()
+      }
+    }),
+  ).toBe(false)
+})
+
 test('a nested label that changes starts the wait again: the whole visible content is the signature', () => {
   const stability = createComponentGestureStability()
   const row = (label: string) =>

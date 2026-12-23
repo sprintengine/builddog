@@ -157,6 +157,8 @@ export type ScheduledMessage = ScheduledMessageChat & {
    * held, so it waits on the turn from the start.
    */
   queued?: true
+  /** A queued one that the person's Stop holds back, until they resume the queue or send a message. */
+  onHold?: true
   /**
    * Sent once this provider's usage limit has lifted, rather than at a time
    * the person picked: `sendAt` is the reset as it was known when it was

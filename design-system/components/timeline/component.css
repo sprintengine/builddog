@@ -1,0 +1,239 @@
+/* Timeline — what was done, in order, with the side lines of work that left it
+ * and came back. Shipped as the Timeline primitive
+ * (src/renderer/src/components/ui/Timeline.tsx), which the components
+ * catalogue's Timeline draws, and on the phone by its own renderer
+ * (mobile/src/features/panels/surface/timeline.tsx).
+ *
+ * This is the list. Each row draws its own piece of every line that passes
+ * it, so nothing is measured and a long timeline stays cheap. How deep a row
+ * is set in is per-instance data, carried by --ds-timeline-indent. */
+
+.ds-timeline {
+  --ds-timeline-step: 24px; /* ds-lint-allow: one indent, which the lines and the rows share */
+  --ds-timeline-line: 1.5px;
+  --ds-timeline-rail: calc(var(--ds-timeline-step) / 2 - var(--ds-timeline-line) / 2);
+  max-inline-size: 640px;
+  outline: none;
+  font-family: var(--sem-font-family-ui);
+}
+
+.ds-timeline-row {
+  position: relative;
+  padding-block-start: var(--sem-space-lg);
+  padding-inline-start: calc(var(--ds-timeline-indent, 0) * var(--ds-timeline-step));
+}
+
+.ds-timeline-row:first-child {
+  padding-block-start: 0;
+}
+
+/* ── lines ─────────────────────────────────────────────────────────────── */
+
+/* A line that runs past a row: the main one is the strong hairline, a side
+ * line is the branch ink. --ds-timeline-at is the indent that it stands at. */
+.ds-timeline-rail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--ds-timeline-at, 0) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  border-inline-start: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  pointer-events: none;
+}
+
+/* The stretch above an item alone, from the item before it on its line. */
+.ds-timeline-rail--above {
+  inset-block-end: auto;
+  block-size: var(--sem-space-lg);
+}
+
+/* From under a branch's header to its first item. */
+.ds-timeline-rail--below {
+  inset-block-start: calc(var(--sem-space-lg) + 22px);
+}
+
+/* Where a side line leaves the line that it came from. */
+.ds-timeline-bend {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc((var(--ds-timeline-indent, 1) - 1) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  block-size: 24px;
+  inline-size: 15px;
+  border: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  border-block-start: 0;
+  border-inline-end: 0;
+  border-end-start-radius: var(--sem-radius-control);
+  pointer-events: none;
+}
+
+.ds-timeline-bend--card {
+  block-size: 32px;
+  inline-size: 12px;
+}
+
+.ds-timeline-line--branch {
+  border-color: var(--sem-color-timeline-branch);
+  opacity: 0.65;
+}
+
+/* Work that was abandoned: its line is dashed as well as its card. */
+.ds-timeline-line--abandoned {
+  border-style: dashed;
+}
+
+/* ── items ─────────────────────────────────────────────────────────────── */
+
+.ds-timeline-item {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-md) var(--sem-space-lg);
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-control);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
+  cursor: pointer;
+}
+
+.ds-timeline-item:hover {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-hover);
+}
+
+/* The item that the keyboard is on wears the ring, turned inward: the whole of
+ * a long timeline is rarely in view, so a ring around it would be lost. */
+.ds-timeline:focus-visible .ds-timeline-item--current {
+  outline: var(--sem-focus-ring);
+  outline-offset: calc(-1 * var(--sem-focus-ring-offset));
+}
+
+/* A note joined the work from outside. It is flat and filled, so it never
+ * reads as a step. */
+.ds-timeline-item--note {
+  border-color: transparent;
+  background: var(--sem-color-bg-well);
+  box-shadow: none;
+}
+
+.ds-timeline-item--abandoned {
+  border-style: dashed;
+  border-color: var(--sem-color-border-strong);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The head of a side line has no card: it is the line's name. */
+.ds-timeline-item--branch {
+  padding: var(--sem-space-3xs) var(--sem-space-lg) var(--sem-space-3xs) var(--sem-space-xs);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ds-timeline-item--selected {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-selected);
+  box-shadow: none;
+}
+
+.ds-timeline-head {
+  display: flex;
+  min-inline-size: 0;
+  align-items: flex-start;
+  gap: var(--sem-space-xs);
+}
+
+/* The glyph and the time stand on the title's first line, which is 20px high. */
+.ds-timeline-head .ds-timeline-glyph {
+  margin-block-start: 3px; /* ds-lint-allow: centres a 14px glyph on a 20px line */
+}
+
+.ds-timeline-head .ds-timeline-took {
+  line-height: 20px;
+}
+
+.ds-timeline-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--sem-font-size-body);
+  font-weight: var(--sem-font-weight-medium);
+  line-height: 20px;
+  color: var(--sem-color-text-primary);
+}
+
+.ds-timeline-item--branch .ds-timeline-title {
+  color: var(--sem-color-timeline-branch);
+}
+
+.ds-timeline-item--pending .ds-timeline-title,
+.ds-timeline-item--abandoned .ds-timeline-title {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-item--abandoned .ds-timeline-title {
+  text-decoration: line-through;
+}
+
+/* The chevron of a header, and an item's own glyph. */
+.ds-timeline-glyph {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-glyph--failed,
+.ds-timeline-failed {
+  flex: none;
+  color: var(--sem-color-status-danger);
+}
+
+/* The quiet line. With a diff count on it, the counts take a line of their own
+ * before they cut the words off. */
+.ds-timeline-quiet {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--sem-space-2xs) var(--sem-space-xs);
+  white-space: nowrap;
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-muted);
+}
+
+/* Under a header it starts where the title does, past the chevron, so that the
+ * branch's line passes clear of it. */
+.ds-timeline-item--branch .ds-timeline-quiet {
+  padding-inline-start: calc(14px + var(--sem-space-xs)); /* ds-lint-allow: the width of the glyph */
+}
+
+.ds-timeline-quiet--counts {
+  flex-wrap: wrap;
+}
+
+.ds-timeline-words {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-timeline-counts {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--sem-space-xs);
+}
+
+.ds-timeline-took {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

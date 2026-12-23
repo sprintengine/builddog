@@ -799,8 +799,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         notifyParent: {
           type: 'boolean',
           description:
-            'Tell the calling agent when the launched agent finishes a turn, fails or stops, with a short ' +
-            'notice that arrives as a new message once the caller is idle. Defaults to true. ' +
+            'Whether the calling agent gets that notice. Defaults to true. ' +
             'Pass false to hear nothing and read agent.status instead.',
         },
       },

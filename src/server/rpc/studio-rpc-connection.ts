@@ -77,6 +77,7 @@ import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
+import type { AgentSecrets } from '../agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type {
   StudioAuditEntry,
@@ -201,6 +202,8 @@ export type StudioRpcConnectionOptions = {
   modules?: StudioModules
   /** The surfaces that chats' agents drew: the `agentSurfaces.surface` stream. */
   agentSurfaces?: Pick<AgentSurfaces, 'open'>
+  /** The secrets that chats' agents ask for: the `agentSecrets.asks` stream. */
+  agentSecrets?: Pick<AgentSecrets, 'follow'>
   /** Studio's events, as extensions' surfaces hear them: the `extension.studioEvents` stream. */
   extensionEvents?: ExtensionEvents
   /** The terminals on this machine: the `terminal.*` streams. */
@@ -1338,6 +1341,35 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     else opened.close()
   }
 
+  /** What one chat's agent asks for in secret (agent-secrets.ts), as asks alone: nothing that is pushed holds a value. */
+  function subscribeAgentSecrets(id: string, params: StudioTopicParams<'agentSecrets.asks'>): void {
+    const secrets = options.agentSecrets
+    if (!secrets) {
+      subscriptionFailed(
+        id,
+        'unavailable',
+        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('agentSecrets.asks'),
+      )
+      return
+    }
+    const known = backend.resolveKey(params.key.workspaceId, params.key.agentId)
+    if (!known) {
+      subscriptionFailed(
+        id,
+        'not_found',
+        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(params.key.agentId, params.key.workspaceId),
+      )
+      return
+    }
+    const subscription: Subscription = { id, topic: 'agentSecrets.asks', key: null, replay: null, handle: null }
+    subscriptions.set(id, subscription)
+    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    const stop = secrets.follow({ workspaceId: known.workspaceId, agentId: known.agentId }, (asks) => {
+      if (current() && stillGranted('agentSecrets.asks')) push('agentSecrets.asks', id, { asks })
+    })
+    subscription.handle = { dispose: stop }
+  }
+
   /** Whether the grant as it stands still reaches a topic; a revoked or narrowed one ends what it no longer reaches. */
   function stillGranted(topic: StudioTopic): boolean {
     const grant = liveGrant()
@@ -1809,6 +1841,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     },
     'surfaces.panel': subscribeSurfacePanel,
     'agentSurfaces.surface': subscribeAgentSurface,
+    'agentSecrets.asks': subscribeAgentSecrets,
   }
 
   // ── Reading ───────────────────────────────────────────────────────────────

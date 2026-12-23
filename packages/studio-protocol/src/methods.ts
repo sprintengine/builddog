@@ -173,6 +173,12 @@ import {
   type StudioAgentSurfacesTopicMap,
 } from './agent-surfaces.js'
 import {
+  STUDIO_AGENT_SECRETS_METHODS,
+  STUDIO_AGENT_SECRETS_TOPICS,
+  type StudioAgentSecretsMethodMap,
+  type StudioAgentSecretsTopicMap,
+} from './agent-secrets.js'
+import {
   STUDIO_AGENT_SYNC_METHODS,
   STUDIO_AGENT_SYNC_TOPICS,
   type StudioAgentSyncMethodMap,
@@ -392,6 +398,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioExtensionsMethodMap &
   StudioSurfacesMethodMap &
   StudioAgentSurfacesMethodMap &
+  StudioAgentSecretsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
   StudioWebTabMethodMap &
@@ -438,6 +445,15 @@ type StudioConversationMethodMap = {
    */
   'conversation.cancelQueued': Command<'cancelQueued'>
   /**
+   * Sends a message the desktop holds ahead of the others, into the running
+   * turn or in place of it, and moves one in the order they go (the
+   * conversation lane's `sendQueuedNow` and `moveQueued`).
+   */
+  'conversation.sendQueuedNow': Command<'sendQueuedNow'>
+  'conversation.moveQueued': Command<'moveQueued'>
+  /** Lets the messages that a person's Stop held back go on (the conversation lane's `resumeQueued`). */
+  'conversation.resumeQueued': Command<'resumeQueued'>
+  /**
    * Stops one agent the chat spawned, by the call that spawned it (its lane's
    * `toolUseId`; the conversation lane's `stopSubagent`), and leaves the chat,
    * its turn and its other agents running. Refused for an agent that is not
@@ -458,12 +474,22 @@ type StudioConversationMethodMap = {
    */
   'conversation.setReasoningEffort': Command<'setReasoningEffort'>
   /**
+   * Turns the faster speed of the chat's model on or off from its next turn
+   * (the conversation lane's `setFastMode`), kept on the chat. It can cost
+   * more. Refused for a model that has none.
+   */
+  'conversation.setFastMode': Command<'setFastMode'>
+  /**
    * Reconnects one of a live chat's MCP servers, or switches it on or off (the
    * conversation lane's `mcpServerAction`), where its listed
-   * `capabilities.mcpServerActions` names the action. Never a sign-in, whose
-   * callback the chat's CLI waits for on the desktop.
+   * `capabilities.mcpServerActions` names the action. A `sign-in` answers the
+   * page to sign in at (`authUrl`), and where `takesCallbackUrl` is true it is
+   * finished by sending it again with the address that the browser ended on.
    */
-  'conversation.mcpServerAction': Command<'mcpServerAction'>
+  'conversation.mcpServerAction': Command<
+    'mcpServerAction',
+    StudioCommandAnswer & { authUrl?: string; takesCallbackUrl?: true }
+  >
   /**
    * Restarts the chat's agent (the conversation lane's `restartSession`): its
    * process ends, the session keeps its place, and the next message starts it
@@ -556,9 +582,13 @@ export const STUDIO_COMMAND_METHODS = {
   'conversation.setPermissionPreset': 'setPermissionPreset',
   'conversation.setModel': 'setModel',
   'conversation.cancelQueued': 'cancelQueued',
+  'conversation.sendQueuedNow': 'sendQueuedNow',
+  'conversation.moveQueued': 'moveQueued',
+  'conversation.resumeQueued': 'resumeQueued',
   'conversation.stopSubagent': 'stopSubagent',
   'conversation.messageSubagent': 'messageSubagent',
   'conversation.setReasoningEffort': 'setReasoningEffort',
+  'conversation.setFastMode': 'setFastMode',
   'conversation.mcpServerAction': 'mcpServerAction',
   'conversation.restartSession': 'restartSession',
   'conversation.scheduleSend': 'scheduleSend',
@@ -698,7 +728,9 @@ const noParams = (): StudioParsed<Record<string, never>> => studioParams({})
  * workspace, in a worktree cut for it (`worktree`, named from `worktreeName`)
  * or one the project already has (`inWorktree`, a path `workspaces.checkout`
  * lists), under no project at all (`noProject`, in place of `workspaceId`),
- * at a reasoning effort (`effort`, one of the CLI's `reasoningLevels`), and
+ * at a reasoning effort (`effort`, one of the CLI's `reasoningLevels`), at its
+ * model's faster speed (`fast`, `conversation-fast-mode`; a model that has none
+ * runs at its standard speed), and
  * in a mode (`mode`, `new-chat-mode`): every turn of it, the first included,
  * runs in `plan` or `ask`, whoever sends it, and a chat whose agent cannot run
  * that mode is refused `unsupported_mode`, never started writable.
@@ -710,6 +742,7 @@ export type StudioNewChatOptions = {
   worktreeName?: string
   inWorktree?: string
   effort?: string
+  fast?: boolean
   mode?: ConversationSendMode
   /** A fresh container of its own, made in this place, that the project is cloned into (`chat-containers`). */
   container?: { place: StudioContainerPlace }
@@ -765,6 +798,7 @@ export function parseStudioConversationCreate(
     worktreeName,
     inWorktree,
     effort,
+    fast,
     mode,
     container,
     openLayout,
@@ -783,6 +817,7 @@ export function parseStudioConversationCreate(
   for (const [name, flag] of [
     ['newChat', newChat],
     ['worktree', worktree],
+    ['fast', fast],
   ] as const)
     if (flag !== undefined && typeof flag !== 'boolean') return { ok: false, message: `"${name}" is a boolean.` }
   for (const [name, text, max] of [
@@ -831,6 +866,7 @@ export function parseStudioConversationCreate(
     ...(typeof worktreeName === 'string' ? { worktreeName: worktreeName.trim() } : {}),
     ...(typeof inWorktree === 'string' ? { inWorktree: inWorktree.trim() } : {}),
     ...(typeof effort === 'string' ? { effort: effort.trim() } : {}),
+    ...(fast === true ? { fast: true } : {}),
     // `default` is the same as naming none, and is read as none.
     ...(mode === 'plan' || mode === 'ask' ? { mode } : {}),
     ...(place ? { container: { place } } : {}),
@@ -879,9 +915,13 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
   ),
   'conversation.setModel': command('conversation.setModel', 'setModel', operateDurably),
   'conversation.cancelQueued': command('conversation.cancelQueued', 'cancelQueued'),
+  'conversation.sendQueuedNow': command('conversation.sendQueuedNow', 'sendQueuedNow'),
+  'conversation.moveQueued': command('conversation.moveQueued', 'moveQueued'),
+  'conversation.resumeQueued': command('conversation.resumeQueued', 'resumeQueued'),
   'conversation.stopSubagent': command('conversation.stopSubagent', 'stopSubagent'),
   'conversation.messageSubagent': command('conversation.messageSubagent', 'messageSubagent'),
   'conversation.setReasoningEffort': command('conversation.setReasoningEffort', 'setReasoningEffort'),
+  'conversation.setFastMode': command('conversation.setFastMode', 'setFastMode'),
   'conversation.mcpServerAction': command('conversation.mcpServerAction', 'mcpServerAction'),
   'conversation.restartSession': command('conversation.restartSession', 'restartSession'),
   'conversation.scheduleSend': command('conversation.scheduleSend', 'scheduleSend', operateDurably),
@@ -986,6 +1026,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_EXTENSIONS_METHODS,
   ...STUDIO_SURFACES_METHODS,
   ...STUDIO_AGENT_SURFACES_METHODS,
+  ...STUDIO_AGENT_SECRETS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
   ...STUDIO_WEB_TAB_METHODS,
@@ -1059,6 +1100,7 @@ export type StudioTopicMap = {
   StudioWorkspaceSyncTopicMap &
   StudioSurfacesTopicMap &
   StudioAgentSurfacesTopicMap &
+  StudioAgentSecretsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
   StudioWebTabTopicMap &
@@ -1115,6 +1157,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_WORKSPACE_SYNC_TOPICS,
   ...STUDIO_SURFACES_TOPICS,
   ...STUDIO_AGENT_SURFACES_TOPICS,
+  ...STUDIO_AGENT_SECRETS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,
   ...STUDIO_WEB_TAB_TOPICS,

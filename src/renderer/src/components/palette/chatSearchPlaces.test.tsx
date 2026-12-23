@@ -101,7 +101,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
   // Its list does not name that agent, so its tab is called by its chat, not by another agent.
   expect(opened[0]!.agent?.title).toBe(opened[0]!.title)
   // The chat view here reads the jump as it reads a match in this computer's chats.
-  let pending: number | null = null
+  let pending: ReturnType<typeof usePendingConversationJump> = null
   function Probe() {
     pending = usePendingConversationJump('w-here', 'agent-2')
     return null

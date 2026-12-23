@@ -2,6 +2,66 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (reading a chat's steps outside a view)
+
+- `partitionWorkTimeline`: a turn's tool calls, split where the agent stopped to
+  think or to write. The desktop's chat view and the server's step service both
+  read it.
+- `TranscriptToolEntry` has `changedFiles`: the files that a finished step said
+  it changed, with their line counts where it gave them.
+- `laneOf` reads a lane header as the agent that it stands for, and
+  `isEarlierLaneTurn` tells the stand-in turn of a lane that started on an
+  earlier page from a turn that the log has.
+
+### Added (a chat that moved to another agent)
+
+- `HandoffEntry` and the handoff row carry `movedTo`, the name of the agent that
+  the chat moved to, or an empty string where the event names none. The context
+  reading and the prompt cache of the agent before it are dropped there.
+
+### Fixed (a chat that moved to another agent and straight back)
+
+- `projectConversation` leaves out a handoff that a rewind covers, and brings
+  back the context reading, the prompt cache, the goal, the key source and the
+  agent types that the move had dropped.
+
+### Fixed (a request that a steer left in an earlier turn)
+
+- `deriveConversationRows` keeps it in `pending` while the work goes on in the
+  turn that the steer opened, and `projectConversation` cancels it when that
+  turn ends. It reads `cancelled` on an `approval_resolved`.
+
+### Added (a secret that the agent asks for)
+
+- `secretAskCall`: the name that a call of Studio's `secret.ask` asks the
+  person for a secret under, or null for any other call. Such a call is a card
+  for the person, so it is never folded with a run (`stepShownToUser`).
+
+### Added (the pictures that a step returned)
+
+- `RowTool` carries `images`, the pictures that a step returned beside its
+  words, so that a client drawing rows can ask for each by its place.
+
+### Added (a question that the agent does not wait for)
+
+- An approval entry carries `blocking: false` for a question that the agent
+  asked and works on without an answer to. It does not count toward
+  `awaitingApproval`, and it stays open when its session ends.
+- `deriveConversationRows` keeps such a question in `pending` once its turn has
+  ended. Every other request is still cancelled with its turn.
+
+### Added (runs that the agent scheduled)
+
+- `readBackgroundTasks` and `describeBackgroundTasks` know the `scheduled` kind.
+  It never counts as work that wakes the agent (`backgroundTasksWakeAgent`), so
+  a chat that waits for its next run reads as resting.
+
+### Added (a handoff that nobody asked for)
+
+- `HandoffEntry` and the handoff row carry `sessionLost` where the old session
+  was gone from the machine. The entry stands before the message that found it
+  so.
+
 ### Added (what Dog is doing in a chat)
 
 - `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,

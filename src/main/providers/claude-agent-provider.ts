@@ -40,7 +40,10 @@ import { randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openConfinedExistingFile, readBoundedConversationFile } from '../conversation-file-access'
+import type { CliAvailability } from '../../shared/electron-api'
+import { compareSemver } from '../../shared/semver'
+import { readProjectInstructions } from './claude-project-instructions'
+import { keptSchedules, readClaudeSchedules, type ClaudeSchedule } from './claude-schedules'
 import {
   projectCommandsFingerprint,
   readProjectCommands,
@@ -79,7 +82,8 @@ import {
   useClaudeUsageLimitPrefixes,
 } from '../usage-limits/sources'
 import type { PromptCacheTtl } from '../../shared/prompt-cache'
-import { leadingCommandFor, leadingSlashCommand } from '../conversation-commands/leading-command'
+import { leadingCommandFor } from '../conversation-commands/leading-command'
+import { leadingSlashCommand } from '../../shared/conversation/commands'
 import {
   conversationCommandsFor,
   publishConversationCommands,
@@ -149,6 +153,7 @@ import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { countEditLines } from '../../../packages/conversation-timeline/src/editLineCounts'
 import { AgentFailureError, failurePayload } from './agent-failure-error'
+import { answerMcpElicitation } from './mcp-elicitation'
 import type {
   ConversationProviderAdapter,
   ConversationProviderForkResult,
@@ -190,6 +195,8 @@ export const CLAUDE_AGENT_SESSION_ENV_KEY = 'BUILDDOG_CONVERSATION_SESSION_ID'
 
 type SdkQueryFunction = typeof import('@anthropic-ai/claude-agent-sdk').query
 
+type InstalledClaude = Pick<CliAvailability, 'resolvedPath' | 'version'>
+
 export type ClaudeAgentProviderOptions = {
   // What installed extensions hand the chat: their MCP servers beside the
   // session's own, and their skills as plugin folders. Read at each start.
@@ -197,6 +204,9 @@ export type ClaudeAgentProviderOptions = {
   // Injectable seams for tests; defaults wire the real SDK + CLI detection.
   loadQuery?: () => Promise<SdkQueryFunction>
   resolveExecutable?: (cliRuntimes?: ConversationCliRuntimeOverrides) => Promise<string>
+  // What detection already knows of the installed Claude Code, never waited
+  // for. With an executable of the caller's own, nothing is known of it.
+  installedCli?: (cliRuntimes?: ConversationCliRuntimeOverrides) => Promise<InstalledClaude | null>
   buildEnv?: (input: {
     workspaceId: string
     agentId: string
@@ -241,6 +251,8 @@ export type ClaudeAgentProviderAdapter = ConversationProviderAdapter & {
 
 type PermissionDecision = {
   approved: boolean
+  /** What the person wrote as they declined it. */
+  reason?: string
   answers?: Record<string, string>
 }
 
@@ -276,7 +288,13 @@ type TrackedSubagent = {
 // A task the child reported that is not an agent: a shell, a monitor, a
 // workflow. `background` once it runs on past the call that started it; a
 // foreground one is the turn's own work and is not listed.
-type TrackedTask = { task: ConversationBackgroundTask; background: boolean }
+type TrackedTask = {
+  task: ConversationBackgroundTask
+  background: boolean
+  // The call that started it, and whether a steer has asked for it to be moved.
+  toolUseId?: string
+  moving?: boolean
+}
 
 /** The names Claude Code runs `/clear` under. */
 const CLEAR_COMMAND_NAMES: ReadonlySet<string> = new Set(['clear', 'reset', 'new'])
@@ -291,7 +309,13 @@ type ActiveTurn = {
 // Why a child ended, for the line that the log keeps about it: what the
 // runtime asks for, and what the adapter decides on its own.
 type ChildEndReason =
-  ConversationChildEndReason | 'runtime-asked' | 'stop-unanswered' | 'rewind' | 'handoff' | 'cli-exited'
+  | ConversationChildEndReason
+  | 'runtime-asked'
+  | 'stop-unanswered'
+  | 'rewind'
+  | 'handoff'
+  | 'schedule-stopped'
+  | 'cli-exited'
 
 // not-copy-block: these words go only to the server's log, which no window shows.
 const CHILD_END_WORDS: Record<ChildEndReason, string> = {
@@ -306,6 +330,7 @@ const CHILD_END_WORDS: Record<ChildEndReason, string> = {
   'stop-unanswered': 'it did not answer a stop',
   rewind: 'the chat was rewound',
   handoff: 'the chat was handed off',
+  'schedule-stopped': 'what Claude had scheduled was stopped',
   'cli-exited': 'the CLI exited by itself',
 }
 
@@ -335,6 +360,11 @@ type SessionState = {
   projectCommands: StagedProjectCommands | null
   mode?: 'default' | 'plan' | 'ask'
   reasoningEffort?: string
+  // Whether the live child was put on its model's faster speed, or undefined
+  // while it was told nothing. Belongs to the child, so a new one starts over.
+  fast?: boolean
+  // Why the faster speed last did not run, as the chat was told, so that it is said once.
+  fastRefusal?: string
   onBeforeTool?: (name: string) => Promise<void>
   toolHooks?: ConversationToolHooks
   providerSessionId: string | null
@@ -353,7 +383,8 @@ type SessionState = {
   // this session is the one the handoff began: every child it spawns may read
   // it unasked. `owed` until a message has pointed the session at it
   // (handoffSeedText); a message that is a command does not.
-  handoff: { path: string; owed: boolean } | null
+  // `seed` is what that message opens with, for a chat that another agent had.
+  handoff: { path: string; owed: boolean; seed?: string } | null
   // Folders outside the workspace the agent is handed files in, read without
   // asking (`readableDirectories`, the images sent with its turns).
   readableDirectories?: string[]
@@ -412,6 +443,7 @@ type SessionState = {
   // Told when the child ends by itself (pump's end), so the runtime stops
   // counting the session as holding a process.
   onChildExited?: () => void
+  onSessionLost?: MockAdapterSessionInput['onSessionLost']
   // Monotonic counter for continuation-turn ids, unique within the session.
   continuationSequence: number
   lastActivityAt: number
@@ -422,9 +454,30 @@ type SessionState = {
   // The SDK reports cost as a running total for the life of one query() call;
   // the total already attributed to earlier turns of the live child.
   queryCostUsd: number
-  // What the check of a resumed session's file found that the conversation
-  // should be told, shown at the start of the turn that spawned the child.
-  resumeNote: string | null
+  // What starting the child found that the conversation should be told (a
+  // repaired session file, instructions left out for their size), shown at
+  // the start of the turn that spawned it.
+  startNotes: string[]
+  // The project instructions the chat has been told were left out for their
+  // size, so that each new child does not say so again.
+  instructionsLeftOut?: string
+  // What Claude scheduled in the live child, as its last turn's end listed
+  // it, and the ones of them the child is kept for (claude-schedules.ts).
+  schedules: ClaudeSchedule[]
+  keptSchedules: ConversationBackgroundTask[]
+  scheduleTimer: ReturnType<typeof setTimeout> | null
+  // Schedules the chat was told are too far off to be kept for, and whether
+  // it was told that its last message is too long ago.
+  farSchedulesTold: Set<string>
+  scheduleLapseTold: boolean
+  // Stop was pressed on a schedule while the child could not be ended
+  // (endStoppedSchedules), and the wait for what follows an agent's end.
+  schedulesToStop: boolean
+  stopSchedulesTimer: ReturnType<typeof setTimeout> | null
+  // When the chat was last sent a message.
+  lastMessageAt: number
+  // A steered message waits for the turn's next tool round to end.
+  steerWaiting: boolean
   // The live child's running Bash commands, read from the files it writes
   // their output to (claude-command-output.ts). Null for a child whose files
   // this machine cannot read.
@@ -473,6 +526,8 @@ type SessionState = {
   // Shells, monitors and workflows the child runs, by task. The background
   // ones are what `session_updated` lists as `backgroundTasks`.
   tasks: Map<string, TrackedTask>
+  // The newest run of each task the live child has reported (isLateTaskMessage).
+  taskRuns: Map<string, string>
   // The workflows the child runs (claude-workflows.ts), and the timer that
   // reads on in their agents' transcripts while any has something to read.
   workflows: ClaudeWorkflows
@@ -589,6 +644,7 @@ class PushStream<T> implements AsyncIterable<T> {
 export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = {}): ClaudeAgentProviderAdapter {
   const loadQuery = options.loadQuery ?? defaultLoadQuery
   const resolveExecutable = options.resolveExecutable ?? defaultResolveExecutable
+  const installedCli = options.installedCli ?? (options.resolveExecutable ? async () => null : knownInstalledClaude)
   const buildEnv = options.buildEnv ?? defaultBuildEnv
   const now = options.now ?? Date.now
   const tempDir = options.tempDir ?? tmpdir()
@@ -682,6 +738,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   function endTurn(state: SessionState): void {
     state.turn?.queue.end()
     state.turn = null
+    state.steerWaiting = false
     state.lastActivityAt = now()
   }
 
@@ -768,6 +825,28 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     })
     state.agentsMoving = moving
     return moving
+  }
+
+  // A steered message is read once the running tool round ends, so a command
+  // that the turn waits on, a build or a long test run, held it back for as
+  // long as it ran. It goes to the background, as Ctrl+B does in a terminal:
+  // its call returns at once, the message is read, and Claude hears of the
+  // command's end as of any background one. Claude Code reports a command only
+  // once it has run for a few seconds, and can move it only then, so one that
+  // is reported while the message still waits is moved as it is, and a short
+  // one never is. A child that refuses leaves the command where it was.
+  function moveWaitedOnCommandsToBackground(state: SessionState): void {
+    const query = state.query
+    if (!state.steerWaiting || !query || typeof query.backgroundTasks !== 'function') return
+    for (const tracked of state.tasks.values()) {
+      const { toolUseId } = tracked
+      if (tracked.background || tracked.moving || tracked.task.kind !== 'command') continue
+      if (!toolUseId || !state.openToolUseIds.has(toolUseId)) continue
+      tracked.moving = true
+      void Promise.resolve()
+        .then(() => query.backgroundTasks(toolUseId))
+        .catch(() => undefined)
+    }
   }
 
   // Stop, on a child that never acknowledges it, ends the child. A process
@@ -880,13 +959,85 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // the chat shows is emptied, so it does not go on waiting on a monitor that
   // will never report.
   function stopTrackedTasks(state: SessionState): void {
-    const listed = backgroundTaskList(state.tasks)
+    const listed = backgroundWorkList(state)
     state.tasks.clear()
+    state.taskRuns.clear()
+    forgetScheduleStop(state)
+    state.schedules = []
+    state.keptSchedules = []
+    if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
+    state.scheduleTimer = null
     state.monitorCalls.clear()
     if (listed.length === 0) return
     const event = eventFor(state, 'session_updated', { backgroundTasks: [] })
     if (state.onSessionEvent) state.onSessionEvent(event)
     else state.pendingSessionEvents.push(event)
+  }
+
+  // Brings the schedules the child is kept for up to date: at each turn's end,
+  // and again when time alone changes them. They join the background work the
+  // chat lists, which is what keeps an idle child, and never wake a chat that
+  // rests, so the chat does not read as working. What is not kept is said.
+  function followSchedules(state: SessionState): void {
+    if (state.scheduleTimer) clearTimeout(state.scheduleTimer)
+    state.scheduleTimer = null
+    const at = now()
+    const { kept, far, lapsed, changesAt } = keptSchedules(state.schedules, state.lastMessageAt, at)
+    const changed = JSON.stringify(kept) !== JSON.stringify(state.keptSchedules)
+    state.keptSchedules = kept
+    const words = copy.main.providers.claudeAgentProvider
+    const newlyFar = far.filter((id) => !state.farSchedulesTold.has(id))
+    for (const id of newlyFar) state.farSchedulesTold.add(id)
+    const notices = [
+      ...(newlyFar.length > 0 ? [words.scheduleTooFarOff] : []),
+      ...(lapsed && !state.scheduleLapseTold ? [words.schedulesLapsed] : []),
+    ]
+    if (lapsed) state.scheduleLapseTold = true
+    if (changed) deliver(state, [eventFor(state, 'session_updated', { backgroundTasks: backgroundWorkList(state) })])
+    for (const notice of notices) deliver(state, [eventFor(state, 'session_updated', { notice })])
+    if (changesAt === null) return
+    // A timer cannot be set further off than this; it only looks again.
+    const wait = Math.min(Math.max(changesAt - at, 1000), 2 ** 31 - 1)
+    state.scheduleTimer = setTimeout(() => followSchedules(state), wait)
+    state.scheduleTimer.unref?.()
+  }
+
+  // Claude Code has no request that ends a schedule (`stopTask` answers and
+  // leaves it), so a Stop ends the child that would run it, once no turn and no
+  // background agent, which has a Stop of its own, is left in it. Until then
+  // the schedule stays listed, since it can still run.
+  function endStoppedSchedules(state: SessionState): void {
+    if (!state.schedulesToStop || state.turn) return
+    for (const agent of state.subagents.values()) if (agent.background) return
+    if (state.keptSchedules.length > 0) disposeChild(state, 'schedule-stopped')
+    else forgetScheduleStop(state)
+  }
+
+  // A background agent's end is followed by the exchange in which Claude reads
+  // its answer, so the child is ended after that one: its init calls the wait
+  // off, and its result asks again. The wait is for an end that nothing follows.
+  function followStoppedSchedules(state: SessionState, message: Record<string, unknown>): void {
+    if (!state.schedulesToStop) return
+    if (message.type === 'result') return endStoppedSchedules(state)
+    if (message.type !== 'system') return
+    if (message.subtype !== 'init' && message.subtype !== 'task_notification') return
+    if (state.stopSchedulesTimer) clearTimeout(state.stopSchedulesTimer)
+    state.stopSchedulesTimer = null
+    if (message.subtype === 'init') return
+    state.stopSchedulesTimer = setTimeout(() => endStoppedSchedules(state), STOPPED_SCHEDULE_WAIT_MS)
+    state.stopSchedulesTimer.unref?.()
+  }
+
+  function forgetScheduleStop(state: SessionState): void {
+    state.schedulesToStop = false
+    if (state.stopSchedulesTimer) clearTimeout(state.stopSchedulesTimer)
+    state.stopSchedulesTimer = null
+  }
+
+  function noteMessageSent(state: SessionState): void {
+    forgetScheduleStop(state)
+    state.lastMessageAt = now()
+    state.scheduleLapseTold = false
   }
 
   // A workflow ends with the child that runs it: each still running is told
@@ -930,13 +1081,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     return !state.turn && !backgroundWorkRunning(state)
   }
 
-  // A background agent, shell or monitor the live child runs: work that ends
+  // A background agent, shell, monitor or schedule the live child has: work that ends
   // with the child, so a setting that would replace it waits for it instead.
   function backgroundWorkRunning(state: SessionState): boolean {
     if (!state.query) return false
     for (const agent of state.subagents.values()) if (agent.background) return true
     for (const tracked of state.tasks.values()) if (tracked.background) return true
-    return false
+    return state.keptSchedules.length > 0
   }
 
   // Move the live child to another effort over the control channel, as
@@ -953,6 +1104,52 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       { rejectAsUnanswered: true },
     )
     return applied && state.query === query
+  }
+
+  // Put the live child on its model's faster speed, or back on the standard
+  // one. A model that has none (undefined) is told only to leave it. False
+  // when Claude Code did not take it (one older than `apply_flag_settings`),
+  // and the turn then runs at the speed that the child was on.
+  async function applyFastLive(state: SessionState, fast: boolean | undefined): Promise<boolean> {
+    if (state.fast === (fast ?? false) || (fast === undefined && state.fast === undefined)) return true
+    const query = state.query
+    if (!query || typeof query.applyFlagSettings !== 'function') return false
+    const applied = await answeredWithin(query.applyFlagSettings({ fastMode: fast === true }), childAnswerTimeoutMs, {
+      rejectAsUnanswered: true,
+    })
+    if (!applied || state.query !== query) return false
+    state.fast = fast === true
+    if (fast !== true) delete state.fastRefusal
+    return true
+  }
+
+  // Claude Code takes the faster speed and then runs at the standard one where
+  // the account cannot pay for it, or while it is resting after a limit. The
+  // chat says so, once for each reason, since its switch reads as on.
+  function fastRefusalEvents(
+    state: SessionState,
+    message: { type?: unknown; fast_mode_state?: unknown; fast_mode_disabled_reason?: unknown },
+  ): ConversationEvent[] {
+    if (message.type !== 'result' || !state.fast || !message.fast_mode_state) return []
+    if (message.fast_mode_state === 'on') {
+      delete state.fastRefusal
+      return []
+    }
+    const reason =
+      message.fast_mode_state === 'cooldown' ? 'cooldown' : String(message.fast_mode_disabled_reason ?? 'unknown')
+    if (state.fastRefusal === reason) return []
+    state.fastRefusal = reason
+    const words = copy.main.providers.claudeAgentProvider.fastDidNotRun
+    return [
+      eventFor(state, 'session_updated', {
+        notice:
+          reason === 'cooldown'
+            ? words.cooldown
+            : reason === 'extra_usage_disabled'
+              ? words.extraUsageOff
+              : words.unavailable,
+      }),
+    ]
   }
 
   // A child that does not run under the session's recorded preset is replaced
@@ -1001,6 +1198,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               // carries it — but shown nowhere.
               mapSdkMessage(state, message, { interrupted: true })
               if (message.type === 'result') state.interruptedSendUuids.clear()
+              followStoppedSchedules(state, message)
               continue
             }
             // A result that also answers a message sent since: the stopped
@@ -1017,9 +1215,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         const events = mapSdkMessage(state, message, { exchangeContinues: message.type === 'result' && !ends })
         // A step's pictures are on disk before the step says where they are.
         if (state.toolImageWrites?.length) await Promise.all(state.toolImageWrites.splice(0))
-        deliver(state, events)
+        deliver(state, [...fastRefusalEvents(state, message), ...events])
+        if (message.type === 'user' && state.openToolUseIds.size === 0) state.steerWaiting = false
+        moveWaitedOnCommandsToBackground(state)
         followWorkflows(state)
         if (ends) endTurn(state)
+        followStoppedSchedules(state, message)
         // The fork point a rewind asked for is not in the session: this child
         // runs a session of its own nobody recorded. The next send starts a
         // child on the session as it was.
@@ -1148,18 +1349,21 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // A sign-in finishes in the browser and the child reconnects the server
   // itself; its state is read again every few seconds until it has, for as
   // long as a person takes to sign in, so the picker shows it connected.
-  function watchSignIn(state: SessionState, serverId: string): void {
+  function watchSignIn(state: SessionState, serverId: string): Promise<void> {
     const startedAt = now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       const q = state.query
       if (!q || now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       const listed = await q.mcpServerStatus().catch(() => null)
       await refreshMcpServers(state)
       const server = listed?.find((entry) => entry.name === serverId)
-      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return
+      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   function ensureQuery(state: SessionState): Promise<void> {
@@ -1204,7 +1408,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }),
     )
     assertSpawnWanted(state, generation)
-    const instructions = await readWorkspaceInstructions(state.workspaceRoot)
+    const instructions = await readProjectInstructions(state.workspaceRoot)
+    const leftOut = instructions.tooLarge.join('\n')
+    if (leftOut && leftOut !== state.instructionsLeftOut)
+      state.startNotes.push(copy.main.providers.claudeAgentProvider.projectInstructionsTooLarge(instructions.tooLarge))
+    state.instructionsLeftOut = leftOut
     const studioGateway = await options.resolveStudioMcpServer?.().catch(() => null)
     const extensions = options.extensionContributions?.() ?? { mcpServers: [], pluginDirs: [] }
     const mcpServers = claudeMcpLaunch(
@@ -1223,10 +1431,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       VISUALS_INSTRUCTION,
       studioGateway ? SURFACES_INSTRUCTION : '',
       state.knowledgeBase?.instruction ?? '',
-      instructions,
+      instructions.text,
     ]
       .filter(Boolean)
       .join('\n\n')
+    const installed = await installedCli(state.cliRuntimes).catch(() => null)
     await swept
     assertSpawnWanted(state, generation)
     const skillPlugin = state.skillIds?.length
@@ -1254,15 +1463,27 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // which `claudeChatBaseEnv` set, or the volume folder in a container.
       const configDir = globalAgentConfigDir('claude', localAgentConfigContext(homedir(), env))
       const check = await ensureResumableTranscript(configDir, state.workspaceRoot, state.providerSessionId)
-      state.resumeNote = transcriptCheckNote(check)
+      const note = transcriptCheckNote(check)
+      if (note) state.startNotes.push(note)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
+      // Claude Code deletes a session's file after a while (30 days, unless
+      // the person set another time), and a resume of one that is gone fails
+      // on every message. The chat's own messages are handed to a new session.
+      const lost = check.kind === 'missing' ? await state.onSessionLost?.() : null
+      if (lost) {
+        state.providerSessionId = null
+        state.resumeAt = null
+        state.lastChainUuid = null
+        state.settledChainUuid = null
+        state.handoff = { path: lost.handoffPath, owed: true }
+      }
       // The chat's task list is held in memory, so a chat resumed after the
       // app restarted would start its next task tool row from an empty list:
       // a new task shown alone, an update shown as no list at all. It starts
       // from the list the CLI left on disk instead, the one the resumed
       // session goes on writing. Shown only; one that cannot be read is
       // left as before.
-      if (state.claudeTasks === undefined) {
+      if (state.claudeTasks === undefined && state.providerSessionId) {
         const listId = env.CLAUDE_CODE_TASK_LIST_ID?.trim() || state.providerSessionId
         const stored = await readStoredClaudeTasks(configDir, listId)
         if (stored && state.claudeTasks === undefined) state.claudeTasks = stored
@@ -1302,6 +1523,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       ...(state.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.modelId } : {}),
       ...(state.reasoningEffort ? { effort: state.reasoningEffort as Options['effort'] } : {}),
       includePartialMessages: true,
+      // Current models answer with thinking blocks that hold no text unless
+      // the summary is asked for. Asked with the flag alone: the SDK's
+      // `thinking` option carries the same flag but also turns thinking on,
+      // over a person who turned it off in their settings. A Claude Code that
+      // does not know the flag exits on it, so it has to be known to be new
+      // enough, and to be the one that this chat runs.
+      ...(installed?.resolvedPath === executablePath && takesThinkingDisplay(installed.version)
+        ? { extraArgs: { 'thinking-display': 'summarized' } }
+        : {}),
       // A one-line "what it is doing now" for each running agent, forked from
       // the agent's own context about every 30s; shown on its lane and card.
       agentProgressSummaries: true,
@@ -1339,8 +1569,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // session on the CLI's default would show here, and hooks, which run
       // commands on this machine as soon as the session starts. Omitting the option loads every source,
       // so the list is always explicit. What the project contributes that the
-      // agent does need arrives another way: its CLAUDE.md through the system
-      // prompt above, attached skills as a plugin of their own, and the
+      // agent does need arrives another way: its CLAUDE.md, with what that
+      // imports and its rules, through the system prompt above
+      // (claude-project-instructions.ts), attached skills as a plugin of their own, and the
       // project's `.claude/commands` as another (claude-project-commands.ts).
       settingSources: ['user'],
       // Which is also why the app's MCP gateway is passed here rather than
@@ -1362,6 +1593,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       abortController: abort,
       canUseTool: (toolName, toolInput, callbackOptions) =>
         handleCanUseTool(state, toolName, toolInput, callbackOptions?.signal, callbackOptions),
+      // An MCP server's own question. Without this the CLI declines each one,
+      // and nobody is told that the server asked.
+      onElicitation: (request, { signal }) =>
+        answerMcpElicitation(request, (questions) => askOnCard(state, questions, signal)),
       hooks: {
         PreToolUse: [
           {
@@ -1432,6 +1667,20 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             ],
           },
         ],
+        // The only place Claude Code lists what Claude scheduled for later.
+        Stop: [
+          {
+            hooks: [
+              async (input) => {
+                if (input.hook_event_name === 'Stop' && state.abort === abort) {
+                  state.schedules = readClaudeSchedules(input.session_crons)
+                  followSchedules(state)
+                }
+                return {}
+              },
+            ],
+          },
+        ],
         // Extensions hear each finished call; nothing waits for them.
         PostToolUse: [
           {
@@ -1481,6 +1730,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
     const q = sdkQuery({ prompt: inputQueue, options: queryOptions })
     state.query = q
+    delete state.fast
     const taskOutputRoot = (options.claudeTaskOutputRoot ?? claudeTaskOutputRoot)(env)
     state.commandOutputTails?.stopAll()
     state.commandOutputTails = taskOutputRoot
@@ -1800,6 +2050,70 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     ])
   }
 
+  // Asks the person questions that no tool call of the model's carries (an MCP
+  // server's): on the turn that is open, or on one opened for an agent that
+  // still works in the background. With neither there is no one at work to ask
+  // for, such as a server that asks as it starts, and it is dismissed.
+  async function askOnCard(
+    state: SessionState,
+    questions: ConversationQuestion[],
+    signal: AbortSignal,
+  ): Promise<Record<string, string> | null> {
+    const turn = openTurn(state) ?? (backgroundWorkList(state).length > 0 ? ensureContinuationTurn(state) : null)
+    if (!turn || signal.aborted) return null
+    turn.approvalSequence += 1
+    const requestId = `${turn.requestId}_${turn.approvalSequence}`
+    const decided = waitForDecision(state, turn.turnId, requestId, false, signal)
+    turn.queue.push(
+      eventFor(state, 'approval_requested', {
+        turnId: turn.turnId,
+        requestId,
+        // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+        action: 'AskUserQuestion',
+        input: { questions },
+        toolKind: 'mcp',
+        cwd: state.workspaceRoot,
+        mustAsk: true,
+        summary: questions[0]?.question,
+        kind: 'question',
+        questions,
+      }),
+    )
+    const decision = await decided
+    const answers = decision.approved ? (decision.answers ?? {}) : null
+    turn.queue.push(
+      eventFor(state, 'approval_resolved', {
+        turnId: turn.turnId,
+        requestId,
+        approved: decision.approved,
+        ...(answers ? { answers } : {}),
+      }),
+    )
+    return answers
+  }
+
+  /** The person's answer to a card, or a refusal once whoever asked has gone. */
+  async function waitForDecision(
+    state: SessionState,
+    turnId: string,
+    requestId: string,
+    bypassable: boolean,
+    signal?: AbortSignal,
+  ): Promise<PermissionDecision> {
+    const decision = await new Promise<PermissionDecision>((resolve) => {
+      state.pendingPermissions.set(requestId, { turnId, resolve, bypassable })
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (state.pendingPermissions.delete(requestId)) resolve({ approved: false })
+        },
+        { once: true },
+      )
+    })
+    state.pendingPermissions.delete(requestId)
+    return decision
+  }
+
   async function handleCanUseTool(
     state: SessionState,
     toolName: string,
@@ -1883,17 +2197,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
     turn.queue.push(eventFor(state, 'approval_requested', requestPayload))
 
-    const decision = await new Promise<PermissionDecision>((resolve) => {
-      state.pendingPermissions.set(requestId, { turnId: turn.turnId, resolve, bypassable })
-      signal?.addEventListener(
-        'abort',
-        () => {
-          if (state.pendingPermissions.delete(requestId)) resolve({ approved: false })
-        },
-        { once: true },
-      )
-    })
-    state.pendingPermissions.delete(requestId)
+    const decision = await waitForDecision(state, turn.turnId, requestId, bypassable, signal)
     let planTransitionError: string | undefined
     // A plan Claude entered on its own (EnterPlanMode) leaves plan mode on
     // approval too: the chat never chose it, so nothing else would.
@@ -1927,7 +2231,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             ? copy.main.providers.claudeAgentProvider.theUserDismissedTheQuestion
             : plan !== null
               ? copy.main.providers.claudeAgentProvider.theUserRejectedThisPlan
-              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool),
+              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool) +
+            (decision.reason ? copy.main.providers.claudeAgentProvider.andTheyWrote(decision.reason) : ''),
       }
     }
     if (questions) {
@@ -1998,7 +2303,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         settledChainUuid: null,
         openToolUseIds: new Set(),
         resumeAt: (input.resumeSessionId?.trim() && input.resumeSessionAt?.trim()) || null,
-        handoff: input.handoffPath?.trim() ? { path: input.handoffPath.trim(), owed: true } : null,
+        handoff: input.handoffPath?.trim()
+          ? {
+              path: input.handoffPath.trim(),
+              owed: true,
+              ...(input.handoffSeed ? { seed: input.handoffSeed } : {}),
+            }
+          : null,
         ...(input.readableDirectories?.length ? { readableDirectories: input.readableDirectories } : {}),
         ...(input.knowledgeBase ? { knowledgeBase: input.knowledgeBase } : {}),
         query: null,
@@ -2019,11 +2330,21 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         pendingSessionEvents: [],
         onSessionEvent: input.onSessionEvent ?? null,
         ...(input.onChildExited ? { onChildExited: input.onChildExited } : {}),
+        ...(input.onSessionLost ? { onSessionLost: input.onSessionLost } : {}),
         continuationSequence: 0,
         lastActivityAt: now(),
         stderrTail: '',
         queryCostUsd: 0,
-        resumeNote: null,
+        startNotes: [],
+        schedules: [],
+        keptSchedules: [],
+        scheduleTimer: null,
+        farSchedulesTold: new Set(),
+        scheduleLapseTold: false,
+        schedulesToStop: false,
+        stopSchedulesTimer: null,
+        lastMessageAt: now(),
+        steerWaiting: false,
         spawning: null,
         spawnGeneration: 0,
         pendingSendUuids: new Set(),
@@ -2034,6 +2355,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         agentsMoving: null,
         agentLanes: new Map(input.knownSubagentLanes),
         tasks: new Map(),
+        taskRuns: new Map(),
         workflows: new ClaudeWorkflows({ now }),
         workflowPoll: null,
         monitorCalls: new Map(),
@@ -2043,6 +2365,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         clearing: false,
       }
       sessions.set(input.sessionId, state)
+      // Asked for now where nothing has yet, so that the first message's child
+      // finds the answer.
+      void installedCli(input.cliRuntimes).catch(() => undefined)
       return [
         eventFor(state, 'session_started', {
           providerSessionId: state.providerSessionId,
@@ -2065,6 +2390,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         )
         return
       }
+      noteMessageSent(state)
       yield eventFor(state, 'turn_started', { turnId: input.turnId })
       // What waits for the chat's background work, said once the turn opens.
       const waiting: string[] = []
@@ -2114,6 +2440,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         await followExtensionServers(state)
         await reconcilePresetWhileBusy(state)
         await ensureQuery(state)
+        if (!(await applyFastLive(state, input.fast)) && input.fast && state.fastRefusal !== 'not-taken') {
+          state.fastRefusal = 'not-taken'
+          state.startNotes.push(copy.main.providers.claudeAgentProvider.fastDidNotRun.unavailable)
+        }
         await leaveStrayPlanMode(state)
       } catch (error) {
         yield eventFor(state, 'turn_failed', {
@@ -2139,12 +2469,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       state.turn = turn
       state.lastActivityAt = now()
       for (const pendingEvent of state.pendingSessionEvents.splice(0)) turn.queue.push(pendingEvent)
-      if (state.resumeNote) {
-        turn.queue.push(
-          eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output: state.resumeNote }),
-        )
-        state.resumeNote = null
-      }
+      for (const output of state.startNotes.splice(0))
+        turn.queue.push(eventFor(state, 'command_output', { turnId: input.turnId, adapterNote: true, output }))
       if (waiting.length > 0)
         turn.queue.push(
           eventFor(state, 'session_updated', {
@@ -2178,7 +2504,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // A handoff's pointer goes ahead of the first message that is not a
       // command, once: a command is the CLI's to run, and read after the
       // pointer it would be prose. It waits for the next message instead.
-      const seed = state.handoff?.owed && !opensWithCommand ? handoffSeedText(state) : null
+      const seed = state.handoff?.owed && !opensWithCommand ? (state.handoff.seed ?? handoffSeedText(state)) : null
       // not-copy: This is the message that the agent reads as its input.
       const message =
         input.skills?.length && skillsLoaded && !opensWithCommand
@@ -2216,7 +2542,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // applied here, since a respawn would drop the work the message is meant
     // to redirect; the next ordinary send applies it. An agent the turn is
     // waiting on goes to the background first, so the next tool round is now
-    // rather than when the agent finishes, and the agent works on.
+    // rather than when the agent finishes, and the agent works on. So does a
+    // command that the turn waits on.
     async steer(input: MockAdapterSteerInput): Promise<ConversationProviderSteerResult> {
       const state = sessions.get(input.sessionId)
       if (!state)
@@ -2236,6 +2563,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // here" on it goes back to.
       const sessionId = state.providerSessionId
       const at = state.settledChainUuid
+      noteMessageSent(state)
       pushUserMessage(
         state,
         buildUserMessageContent(
@@ -2245,6 +2573,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         ),
       )
       state.lastActivityAt = now()
+      // After the message, so that it is there when the command's call returns.
+      state.steerWaiting = true
+      moveWaitedOnCommandsToBackground(state)
       return { ok: true, ...(sessionId && at ? { providerCursor: { sessionId, at } } : {}) }
     },
 
@@ -2284,6 +2615,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // approval_resolved is emitted through the still-open turn stream so the
       // transcript stays ordered; nothing to return here.
       return []
+    },
+
+    declineWith({ sessionId, requestId, reason }) {
+      const state = sessions.get(sessionId)
+      const pending = state?.pendingPermissions.get(requestId)
+      if (!state || !pending) return false
+      state.pendingPermissions.delete(requestId)
+      pending.resolve({ approved: false, reason })
+      return true
     },
 
     setKnowledgeBase(sessionId, next) {
@@ -2431,10 +2771,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               message: copy.main.providers.claudeAgentProvider.thisClaudeCodeCannotSign,
             }
           const answer = (await authenticate.call(q, input.serverId)) as { authUrl?: unknown } | null
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl =
             typeof answer?.authUrl === 'string' && /^https?:\/\//u.test(answer.authUrl) ? answer.authUrl : null
-          return { ok: true, ...(authUrl ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(authUrl ? { authUrl } : {}) }
         }
       } catch (error) {
         return {
@@ -2582,9 +2922,16 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const q = state?.query
       if (!state || !q) return false
       const listed = backgroundTaskList(state.tasks)
-      if (listed.length === 0) return false
+      const scheduled = state.keptSchedules.length > 0
+      const { lastMessageAt } = state
+      if (listed.length === 0 && !scheduled) return false
       state.lastActivityAt = now()
       await Promise.all(listed.map((task) => answeredWithin(q.stopTask(task.taskId), childAnswerTimeoutMs)))
+      // Not if the child went, or a message came, while the tasks stopped.
+      if (scheduled && state.query === q && state.lastMessageAt === lastMessageAt) {
+        state.schedulesToStop = true
+        endStoppedSchedules(state)
+      }
       return true
     },
 
@@ -2843,33 +3190,6 @@ export async function sweepStaleSkillPlugins(tempDir: string): Promise<void> {
 
 function isRunning(pid: number): boolean {
   return pid === process.pid || processIsRunning(pid)
-}
-
-// The project instructions Claude Code would read from a trusted checkout. The
-// project setting source is off (see ensureQuery), so they are read here and
-// appended to the system prompt: instructions only, never settings.
-// agent-config-dir-allow: a project's own instructions.
-const INSTRUCTION_FILES = ['CLAUDE.md', join('.claude', 'CLAUDE.md')]
-const INSTRUCTION_BYTES = 64 * 1024
-
-async function readWorkspaceInstructions(workspaceRoot: string): Promise<string> {
-  const sections: string[] = []
-  for (const name of INSTRUCTION_FILES) {
-    try {
-      const file = await openConfinedExistingFile(workspaceRoot, name)
-      try {
-        if ((await file.stat()).size > INSTRUCTION_BYTES) continue
-        const text = (await readBoundedConversationFile(file, INSTRUCTION_BYTES)).toString('utf8').trim()
-        // not-copy: These project instructions are sent to the agent as part of its input.
-        if (text) sections.push(`Contents of ${join(workspaceRoot, name)} (project instructions):\n\n${text}`)
-      } finally {
-        await file.close()
-      }
-    } catch {
-      // Absent, a symlink, or unreadable: the session runs without it.
-    }
-  }
-  return sections.join('\n\n')
 }
 
 // How long a child has to answer a control request — a permission-mode switch,
@@ -3291,6 +3611,27 @@ async function defaultLoadQuery(): Promise<SdkQueryFunction> {
 // The `claude` a chat runs, which the command probe runs too.
 export { defaultResolveExecutable as resolveClaudeExecutable }
 
+/** The first published version that takes `--thinking-display`; 2.1.92, the one before it, exits on it. */
+const THINKING_DISPLAY_SINCE = '2.1.94'
+
+function takesThinkingDisplay(version: string | null): boolean {
+  return (compareSemver(version, THINKING_DISPLAY_SINCE) ?? -1) >= 0
+}
+
+// Detection's last answer for the Claude Code that a chat with these runtimes
+// starts, on the machine this process runs on, which is the chat's. When it has
+// none yet, it is asked for beside the start and not waited for.
+async function knownInstalledClaude(cliRuntimes?: ConversationCliRuntimeOverrides): Promise<InstalledClaude | null> {
+  const [{ detectAgentCliAvailability, knownCliAvailability }, { listPluginRegistryEntries }] = await Promise.all([
+    import('../cli-availability'),
+    import('../plugin-registry-instance'),
+  ])
+  const onlyClaude = { listEntries: () => listPluginRegistryEntries().filter((entry) => entry.id === 'claude-code') }
+  const known = knownCliAvailability({ cliRuntimes }, onlyClaude)['claude-code']
+  if (!known) void detectAgentCliAvailability({ cliRuntimes }, onlyClaude).catch(() => undefined)
+  return known ?? null
+}
+
 async function defaultResolveExecutable(cliRuntimes?: ConversationCliRuntimeOverrides): Promise<string> {
   const { resolveCliExecutable } = await import('../cli-runtime-install')
   const runtime = cliRuntimes?.['claude-code']
@@ -3385,6 +3726,7 @@ export function mapSdkMessage(
     subagents?: Map<string, TrackedSubagent>
     agentLanes?: Map<string, string>
     tasks?: Map<string, TrackedTask>
+    taskRuns?: Map<string, string>
     workflows?: ClaudeWorkflows
     monitorCalls?: Map<string, { persistent: boolean }>
     lastChainUuid?: string | null
@@ -3696,6 +4038,7 @@ export function mapSdkMessage(
       if (message.subtype !== 'compact_boundary') {
         // Spawned agents report through `task_*` system messages, and so do
         // the shells and monitors the child runs in the background.
+        if (isLateTaskMessage(state.taskRuns, message)) break
         events.push(...mapTaskMessage(state, message))
         events.push(...mapBackgroundTaskMessage(state, message))
         const workflow = state.workflows?.noteTaskMessage(message)
@@ -4223,6 +4566,20 @@ export function mapSdkMessage(
   return events
 }
 
+// Whether a task message is from an earlier run of its task than one already
+// seen. A resumed agent keeps its task id and gets a new `run_id`, and a notice
+// of the run before it that comes late would close the lane it works in. The
+// run ids of one task sort in the order the runs began; a Claude Code older
+// than them sends none, and nothing of its is late.
+function isLateTaskMessage(runs: Map<string, string> | undefined, message: Record<string, unknown>): boolean {
+  const { task_id: taskId, run_id: run } = message
+  if (!runs || typeof taskId !== 'string' || typeof run !== 'string' || !run) return false
+  const newest = runs.get(taskId)
+  if (newest !== undefined && run < newest) return true
+  runs.set(taskId, run)
+  return false
+}
+
 // Claude Code reports each spawned agent through `task_*` system messages:
 // started, progress (latest tool, token use, a one-line summary), updated
 // (moved to the background, ended) and a final notification. Only agents are
@@ -4346,6 +4703,15 @@ function backgroundTaskList(tasks: Map<string, TrackedTask> | undefined): Conver
     .map((tracked) => tracked.task)
 }
 
+// All the background work a chat lists: what the child reports as running, and
+// the schedules the child is kept for.
+function backgroundWorkList(state: {
+  tasks?: Map<string, TrackedTask>
+  keptSchedules?: readonly ConversationBackgroundTask[]
+}): ConversationBackgroundTask[] {
+  return [...backgroundTaskList(state.tasks), ...(state.keptSchedules ?? [])]
+}
+
 // A Monitor call, wherever it is made: its task starts under it, and is a
 // monitor rather than a shell for that.
 function noteMonitorCalls(
@@ -4372,7 +4738,7 @@ function mapBackgroundTaskMessage(
   const tasks = state.tasks
   if (!tasks) return []
   const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-  const before = JSON.stringify(backgroundTaskList(tasks))
+  const before = JSON.stringify(backgroundWorkList(state))
   const taskId = text(message.task_id)
   switch (message.subtype) {
     case 'background_tasks_changed': {
@@ -4409,6 +4775,7 @@ function mapBackgroundTaskMessage(
         },
         // Set for shells; a workflow or an MCP task always runs on its own.
         background: tasks.get(taskId)?.background === true || message.is_backgrounded !== false,
+        ...(toolUseId ? { toolUseId } : {}),
       })
       break
     }
@@ -4428,7 +4795,7 @@ function mapBackgroundTaskMessage(
     default:
       return []
   }
-  const after = backgroundTaskList(tasks)
+  const after = backgroundWorkList(state)
   if (JSON.stringify(after) === before) return []
   return [eventFor(state, 'session_updated', { backgroundTasks: after })]
 }
@@ -4507,6 +4874,9 @@ function readParentToolUseId(message: Record<string, unknown>): string | null {
 const SUBAGENT_MESSAGE_CHARS = 32 * 1024
 // How often a running workflow's agents' transcripts are read on.
 const WORKFLOW_POLL_MS = 1_000
+
+// How long after a background agent ends its answer may take to reach Claude.
+const STOPPED_SCHEDULE_WAIT_MS = 5_000
 
 // Names the CLI exposes for spawning a subagent; installed versions differ, so
 // both are recognized and either one is the header of a lane.

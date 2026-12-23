@@ -6,6 +6,7 @@ import {
   isSnoozeUnexpired,
   isSnoozedWorkspace,
   resolveSnoozePresets,
+  snoozeWakeAt,
   snoozeWakeLabel,
   snoozeWorkspacePatch,
   wakeSnoozedWorkspacePatch,
@@ -233,4 +234,11 @@ test('workspaceSnooze', async () => {
   }
 
   console.log('ok - workspaceSnooze')
+})
+
+test('a snooze wakes at the time on offer, or at the time that the person picked', () => {
+  const now = new Date(2026, 8, 9, 10, 0).getTime()
+  assert.equal(snoozeWakeAt('snooze:hour', now), now + 60 * 60 * 1000)
+  assert.equal(snoozeWakeAt(`snooze:${now + 5000}`, now), now + 5000)
+  assert.equal(snoozeWakeAt(`snooze:${now - 5000}`, now), null, 'a time that has passed is no snooze')
 })

@@ -1,3 +1,5 @@
+import type { CustomAgentService } from '../custom-agents/custom-agent-service'
+import type { McpServerForm } from '../mcp-servers/mcp-server-form'
 import type {
   AgentLaunchSettingsRecord,
   AgentLaunchSettingsSnapshot,
@@ -73,6 +75,10 @@ export type StudioAgentSettings = {
    */
   draftCommitMessage(request: CommitMessageDraftRequest, draftKey: string | null): Promise<CommitMessageResult>
   cancelCommitMessage(draftKey: string): void
+  /** The agents that the person added here; absent where none can be. */
+  customAgents?: CustomAgentService
+  /** Adds and changes the person's MCP servers. */
+  mcpServerForm?: McpServerForm
 }
 
 export type StudioAgentSettingsDeps = {
@@ -81,6 +87,8 @@ export type StudioAgentSettingsDeps = {
   settledChatsSettings: { get(): SettledChatsSettings; known(): boolean; subscribe(listener: () => void): () => void }
   /** Where the person's settings from a desktop are taken; absent on a desktop. */
   personSettings?: PersonSettingsReceiver | null
+  customAgents?: CustomAgentService
+  mcpServerForm?: McpServerForm
   discover?: (input: CliModelDiscoveryInput) => Promise<CliModelDiscoveryResult>
   onModelsChanged?: (listener: (result: CliModelDiscoveryResult) => void) => () => void
   generateTitle?: (request: ChatTitleRequest) => Promise<TextGenerationResult>
@@ -122,6 +130,8 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
       return () => stops.forEach((stop) => stop())
     },
     setTextGenerationSettings: (settings) => deps.textGenerationSettings.set(settings),
+    ...(deps.customAgents ? { customAgents: deps.customAgents } : {}),
+    ...(deps.mcpServerForm ? { mcpServerForm: deps.mcpServerForm } : {}),
     applyPersonSettings: deps.personSettings ? (settings) => deps.personSettings!.apply(settings) : null,
 
     async chatTitle(request) {

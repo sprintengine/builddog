@@ -134,6 +134,12 @@ test('a CLI with a chat runtime is conversational, and one without is not', asyn
   assert.equal(catalogOf(clis, 'plain-cli').conversational, false)
 })
 
+test('a CLI whose chats name their own models says so, for its models are its terminal’s', async () => {
+  const clis = await list({ readCliModelSources: async () => SOURCES, namesOwnModels: (cli) => cli === 'plain-cli' })
+  assert.equal(catalogOf(clis, 'plain-cli').chatNamesModels, true)
+  assert.equal('chatNamesModels' in catalogOf(clis, 'claude-code'), false)
+})
+
 test('a hosted runtime names the CLI it rides on its provider line, as the picker does', async () => {
   const clis = await list({ readCliModelSources: async () => SOURCES })
   assert.equal(catalogOf(clis, 'zai').hostedVia, 'claude-code')

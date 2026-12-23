@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { McpServerConfig } from '../../shared/electron-api'
 import { homedir, hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
@@ -8,7 +9,9 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
+import { agentSignInName } from '../../../packages/client-runtime/src/public'
+import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -93,6 +96,11 @@ import { startedDependencyInstall } from '../../main/worktree-pool/dependency-in
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
 import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-registry'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import { createAgentInstaller } from '../custom-agents/agent-installer'
+import { createAgentRegistry } from '../custom-agents/agent-registry'
+import type { PublicFileReader } from '../extensions/catalogue/catalogue-fetch'
+import { maskCustomAgentValues } from '../custom-agents/custom-agent-store'
+import { createCustomAgentService } from '../custom-agents/custom-agent-service'
 import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
 import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
 import {
@@ -104,6 +112,7 @@ import {
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
 import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
+import { discoveredModelTraits, modelEfforts } from '../../shared/chat-model-traits'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -141,7 +150,11 @@ import {
   type ConversationSessionSummary,
 } from '../../shared/conversation-runtime'
 import { installedStudioPlatform, installStudioPlatform, type StudioPlatform } from '../platform/platform'
-import { createStudioExtensions, type StudioExtensionsDeps } from '../extensions/extensions-domain'
+import {
+  createStudioCliCatalogue,
+  createStudioExtensions,
+  type StudioExtensionsDeps,
+} from '../extensions/extensions-domain'
 import { listKnownWorkspaceRoots } from '../../main/workspace-roots'
 import { createPullRequestDomain } from '../pull-requests/pull-request-domain'
 import { createLocalServerDomain } from '../local-servers/local-server-domain'
@@ -172,6 +185,11 @@ import { capPermissionPreset } from '../../shared/policy/policy-limits'
 import { residentsBrowserAllowed } from '../../shared/residents'
 import { policyInForce } from '../policy/machine-policy'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
+import { createUsageLimitsRefresher, usageLimitReads } from '../../main/usage-limits/refresh'
+import { createBackgroundAgentWakes } from './background-agent-wakes'
+import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
+import { usageLimitProviderOfConversation } from '../../shared/usage-limits'
+import { usageLimitsStore, usageRateLimit } from '../../main/usage-limits/store'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
@@ -182,6 +200,10 @@ import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } f
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
+import { createAgentSecrets, type AgentSecrets } from '../agent-secrets/agent-secrets'
+import { createSecretMask } from '../agent-secrets/secret-mask'
+import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
+import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
@@ -244,6 +266,8 @@ const DOG_CLIENT_ID = 'studio-dog'
 // routes (src/server/tools/).
 
 export type StudioCoreOptions = {
+  /** How a small public file is read: through the desktop's shell, or with Node's own `fetch` when absent. */
+  readPublicFile?: PublicFileReader
   /** Which kind of process this core runs in; decides the lock and secret rules below. */
   role: StudioRole
   /**
@@ -374,6 +398,23 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     resolveUserDataDir: () => platform.paths.dataDir(),
     logDiagnostic: logDiagnostic('agents'),
   })
+  const secretMask = createSecretMask()
+  maskCustomAgentValues(secretMask)
+  // The values that the person saved as secrets for their MCP servers. Every
+  // chat's servers are filled from here, and the settings never hold one.
+  const mcpServerValues = createMcpServerValueStore({
+    path: join(platform.paths.dataDir(), MCP_SERVER_VALUES_FILE),
+    cipher: platform.secrets,
+    mask: secretMask,
+  })
+  agentLaunchSettings.subscribe((record) => {
+    void mcpServerValues.keepOnly(record.settings.mcp.servers).catch((error: NodeJS.ErrnoException) =>
+      // not-copy: this only goes to the log, which no window shows.
+      console.warn('[mcp-servers] The values of a removed server could not be deleted.', error.code),
+    )
+  })
+  const chatMcpServer = async (server: McpServerConfig) =>
+    conversationMcpServer(await mcpServerValues.openedAndFilled(server))
   // The prefix every worktree branch this process names starts with, and the
   // ones its cleanup recognises: read from the record on each use, so a
   // change in Settings ▸ Worktrees names the next one.
@@ -713,7 +754,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const record = workspaceRegistry.getRecord(workspaceId)
       return record ? workspaceProjectRootOf(record) : null
     },
-    mcpServer: conversationMcpServer,
+    mcpServer: chatMcpServer,
     ghClone: ghCloneRepository,
     gitClone: gitCloneRepository,
     gitPull: gitPullRepository,
@@ -781,11 +822,25 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     }
     return found
   }
+  // The values that people gave this server's agents, which no chat's record may hold.
+  // Since when a chat has waited for the person to answer a secret its agent
+  // asked for. The asks (`agentSecrets`, below) say, once they are made.
+  let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
+  // What a chat's model can do, from the list that its pickers draw from.
+  const chatModelTraits = async (providerId: string, modelId: string) => {
+    const cli = cliForConversationProvider(providerId)
+    const hidden = cli ? agentLaunchSettings.get().cliRuntimes[cli]?.removedModels : undefined
+    return discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId, hidden)
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
+    secretMask,
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
-      beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
+      beforeAgentStart: async (input) => {
+        await mcpServerValues.open()
+        await agentSetupImport.beforeAgentStart(input)
+      },
     }),
     extensionHooks,
     chatInvoker,
@@ -797,10 +852,23 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME), join(dataDir, WEB_UPLOADS_DIRNAME)],
     planStore: new ConversationPlanStore(dataDir),
     outbox: new ConversationOutbox(database),
+    personAwaitedSince: (chat) => secretAwaitedSince(chat),
+    hasOpenSubagents: ({ workspaceId, agentId }) =>
+      Object.values(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}).some(
+        (agent) => agent?.subagentOf?.agentId === agentId && !agent.subagentEnd,
+      ),
     heldChatMode: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
     },
+    fastMode: ({ workspaceId, agentId }) => ({
+      on: workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationFast === true,
+      clear: () =>
+        void workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { conversationFast: undefined }, 'system'),
+    }),
+    reasoningEffortOf: ({ workspaceId, agentId }) =>
+      workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationReasoningEffort,
+    modelTraits: (providerId, modelId) => chatModelTraits(providerId, modelId),
     releasableAskHold: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       if (!agent?.conversationModeHeld || agent.conversationMode !== 'ask' || agent.subagentReadOnly) return null
@@ -825,7 +893,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
-    userMcpServers: (client) => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, client),
+    // Asked only by a session that has started, so `beforeAgentStart` has opened the values.
+    userMcpServers: () =>
+      userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, (server) =>
+        conversationMcpServer(mcpServerValues.filled(server)),
+      ),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
@@ -847,8 +919,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // without its lock. (A server this one took over has exited by now.)
   // First, a chat move a crash cut short is finished (chat-moves.ts), so the
   // history read after it is under the project its record names.
+  let openTurnsClosed: Promise<void> = Promise.resolve()
   if (dataDirLock)
-    void settleInterruptedChatMoves({
+    openTurnsClosed = settleInterruptedChatMoves({
       database,
       folderOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath?.trim() || null,
       moveFolder: moveConversationStorage,
@@ -927,6 +1000,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
       return listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
     },
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     interrupt: (sessionId) => conversations.interrupt({ sessionId }),
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     readEvents: async (chat, turns) => {
@@ -962,7 +1036,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         })
     }
   })
-  subagents.reconcile()
+
+  // Whether a client of this server offers a sub-agent's sign-in with no
+  // terminal, which is the one that is heard finishing: the CLI has such a
+  // sign-in, this server runs it, and the CLI runs on this machine and not in
+  // a WSL distribution that this server does not sign in to.
+  function subagentSignInOffered(chat: { workspaceId: string; agentId: string }): boolean {
+    const record = workspaceRegistry.getRecord(chat.workspaceId)
+    const cli = cliForConversationProvider(record?.agents[chat.agentId]?.conversation?.providerId)
+    const signsIn = options.role === 'desktop' || options.hostKind === 'wsl' || options.hostKind === 'ssh'
+    return Boolean(record) && signsIn && agentSignInName(cli) !== null && !isWslHostId(workspaceHostIdOf(record!))
+  }
 
   // Who hears that an agent is about to launch here: a chat's session or a
   // terminal agent. Told without waiting on them, so no launch is held up.
@@ -984,6 +1068,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // machine's that has no build of it).
   agentTerminals = createStudioAgentTerminals({
     platform,
+    mcpServerValues,
     // A desktop that could not take the directory carries on as builds
     // before the lock did, its reporter included; any other process listens
     // only with the lock, so two never share the socket.
@@ -994,6 +1079,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentLaunchSettings,
     conversations,
     subagents,
+    signInOffered: subagentSignInOffered,
+    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -1097,6 +1184,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     manifest: () => sharedModelManifest().current(),
   })
 
+  // The agent CLIs this Studio runs, with what its own model picker offers for
+  // each: `cliRuntimes.list`, and what a chat can move to.
+  const studioCliRuntimes = createStudioCliRuntimes({
+    listPlugins: () => getPluginRegistry().loaded(),
+    // The model picker's sources, read where the picker's are: the
+    // discovery cache under this Studio's data, and the person's own ids.
+    readCliModelSources: async () => ({
+      discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
+      userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
+      removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+      manifest: sharedModelManifest().current(),
+    }),
+    namesOwnModels: (cli) =>
+      conversationRuntime.getProviderCapabilities(conversationProviderForCli(cli) ?? '')?.models !== undefined,
+  })
+
   // Starting a chat for a caller with no window to start it in (a paired
   // machine's New chat, `conversation.create`, a module). The record goes
   // through the sequenced bus like any agent the core registers, so every
@@ -1123,6 +1226,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     hookInvoker: (startedBy) => activeInvoker() ?? hookInvokers.ofAgent({ startedBy }),
     getWorkspace: (workspaceId) => workspaceRegistry.getRecord(workspaceId) ?? null,
     getLaunchSettings: () => agentLaunchSettings.get(),
+    mcpServer: chatMcpServer,
     writeAgent: (workspaceId, agentId, agent) =>
       workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system'),
     listWorkspaces: () => workspaceRegistry.getRecords(),
@@ -1150,8 +1254,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       listPluginRegistryEntries()
         .find((entry) => entry.id === cli)
         ?.reasoningSelection?.levels.map((level) => level.id) ?? [],
-    // The levels that a chat provider runs, which an extension's chat is held to.
-    providerEfforts: (providerId) => conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+    // The levels that a chat runs on its model, which an extension's chat is held to.
+    providerEfforts: async (providerId, modelId) =>
+      modelEfforts(
+        conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+        (await chatModelTraits(providerId, modelId))?.effortLevels,
+      ),
     // A new chat's worktree, cut by the machine the chat runs on, as a
     // scheduled run's is: from this core's worktree pool (a fresh one when the
     // pool declines), on the default branch, locked to its branch until the
@@ -1256,6 +1364,32 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       return ids
     },
   })
+
+  // A chat whose CLI does not go on by itself when the agents it left working
+  // are done is told what they did (background-agent-wakes.ts).
+  const backgroundAgentWakes = createBackgroundAgentWakes({
+    session: (sessionId) => {
+      const listed = conversations.listSessions()
+      return listed.ok ? listed.sessions.find((session) => session.sessionId === sessionId) : undefined
+    },
+    mayWake: (chat, session) => {
+      const record = workspaceRegistry.getRecord(chat.workspaceId)
+      const agent = record?.agents[chat.agentId]
+      if (!record || !agent || agent.subagentOf || isSettledWorkspace(record)) return false
+      if (session.phase === 'waiting_for_input' || secretAwaitedSince(chat) !== undefined) return false
+      const provider = usageLimitProviderOfConversation(session.providerId)
+      if (provider && usageRateLimit(provider).limited) return false
+      return !scheduledMessages
+        .state()
+        .messages.some(
+          (message) => message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
+        )
+    },
+    send: (input) => conversations.sendTurn(input),
+    log: (message) => console.warn(`[background-agents] ${message}`),
+  })
+  conversations.onEvent(backgroundAgentWakes.onConversationEvent)
+  conversationRuntime.onSessionIdle(backgroundAgentWakes.onSessionIdle)
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard
   // from a chat's create calls, from a client's forwarded terminal tool calls,
@@ -1622,6 +1756,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
+  // The usage limits, read again when somebody looks at them and the last
+  // reading is old: a window's list, or a paired device that opens a chat.
+  const refreshUsageLimits = createUsageLimitsRefresher({
+    store: usageLimitsStore(),
+    read: usageLimitReads(() => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides),
+  })
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -1679,6 +1819,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       {
         workspaceOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
         cliRuntimes: () => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides,
+        agentClis: studioCliRuntimes,
+        agentInstalled: (cli) =>
+          knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
         // What chats sent, the pictures their steps returned, and pasted images.
         imageRoots: () => [
           join(dataDir, CONVERSATION_ATTACHMENTS_DIRECTORY),
@@ -1695,6 +1838,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             }),
         reasoningEffortOf: (key) =>
           workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationReasoningEffort,
+        fastOf: (key) => workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationFast === true,
         // A phone's switch moves the chat's record as the chat view's own does,
         // through the same bus, so it outlives the session it was applied to.
         writeAgentChoice: (key, patch) => {
@@ -1758,7 +1902,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         // What this machine's agents reported of their plans' limits, and the
         // resume it sends a chat a limit stopped, for a paired machine's strip
         // and tray.
-        usageLimits: studioConversationUsageLimits(() => usageLimitResumes),
+        usageLimits: studioConversationUsageLimits(() => usageLimitResumes, undefined, refreshUsageLimits),
         // What moves a paired machine's panel for a chat here.
         subagentChanges: subagentChangesOf({
           onEvent: (listener) => conversations.onEvent(listener),
@@ -1839,6 +1983,63 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       },
     })
     return round.startedAt
+  }
+
+  // A sub-agent whose CLI was not signed in goes on with its task once the
+  // person has signed in beside it, on the same path (subagent-sign-in.ts).
+  const subagentSignIns = createSubagentSignIns({
+    agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+    session: newestSessionOf,
+    cliOf: (agent) => cliForConversationProvider(agent.conversation?.providerId),
+    setupOf: (chat) => chatAgentSetup(chat),
+    lastMessage: async (chat, until) => {
+      const key = subagentKey(chat)
+      if (!key) return null
+      const read = await conversations.readConversationSync(key, { turnLimit: 50 })
+      if (!read.ok) return null
+      const events = read.kind === 'snapshot' ? read.page.events : read.events
+      const sent = events.findLast((event) => event.type === 'user_message' && event.createdAt <= until)
+      return typeof sent?.payload?.text === 'string' ? sent.payload.text : null
+    },
+    rest: (sessionId) => conversations.suspendSession({ sessionId }),
+    beginRound: (chat, taskLine) => resumeSubagentRound(chat, taskLine),
+    send: async (chat, message, commandId, hookAs) => {
+      const host = createConversationHost({ origin: SUBAGENT_TASK_ORIGIN, ...(hookAs ? { hookAs } : {}) })
+      // Where its session ran, which is its parent's worktree when that has one.
+      const key = subagentKey(chat)
+      if (!key) return { ok: false, message: copy.server.core.studioCore.theResumeDidNotReach }
+      // The notice that its parent was still owed about the missing sign-in
+      // goes once the chat has taken the task, which then reports its own end.
+      const stopWatching = conversations.onEvent((event) => {
+        if (event.type !== 'user_message' || event.payload?.commandId !== commandId) return
+        if (event.workspaceId === chat.workspaceId && event.agentId === chat.agentId)
+          agentTerminals?.launchNotices.withdraw(chat)
+      })
+      try {
+        const sent = await host.command(key, 'studio-subagent-sign-in', commandId, { kind: 'send', message })
+        if (sent.ok) return { ok: true }
+        return {
+          ok: false,
+          message: sent.message ?? copy.server.core.studioCore.theResumeDidNotReach,
+          ...(sent.failure ? { failure: sent.failure } : {}),
+        }
+      } finally {
+        stopWatching()
+      }
+    },
+    fail: (chat, message, refused) => {
+      // A turn that ran has ended the round, and its parent hears that end.
+      const ended = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]?.subagentEnd
+      subagents.fail(chat, message, refused)
+      // Refused for want of a sign-in still, what the parent was told stands.
+      if (!ended && refused.failure?.kind !== 'auth_expired')
+        agentTerminals?.launchNotices.subagentFailed(chat, message)
+    },
+    log: (message) => console.warn(`[subagents] ${message}`),
+  })
+  function newestSessionOf(chat: { workspaceId: string; agentId: string }) {
+    const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
+    return listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
   }
 
   // A sub-agent's record says when Studio resumes it, so that its row says so
@@ -1972,11 +2173,33 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: () => createConversationHost(),
+    resumesFirst: (chat) => usageLimitResumes.restartResumeDue(chat),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Scheduled messages', message })
     },
   })
   void scheduledMessages.start()
+  // A person's Stop on a session holds back what waits in its chat.
+  const holdQueueOf = (sessionId: string) => {
+    const listed = conversations.listSessions()
+    const session = listed.ok ? listed.sessions.find((entry) => entry.sessionId === sessionId) : undefined
+    if (session) scheduledMessages.holdBack(session)
+  }
+
+  // An answer that a person gave an agent on a card of its chat reaches it as
+  // the person's next message, held until its turn ends, as a paired machine's
+  // queued message is, and is taken back when a call of the agent's reads it first.
+  const agentAnswers = {
+    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string, byPerson = true) => {
+      const held = scheduledMessages.hold(chat, text, source, undefined, byPerson)
+      return held.ok ? { ok: true as const, id: held.id } : { ok: false as const, reason: held.reason }
+    },
+    withdraw: (id: string, text: string) => {
+      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
+      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
+      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+    },
+  }
 
   // The surfaces that chats' agents draw in their chats (`surface.show`,
   // `surface.ask`): kept here beside the chats, so every client draws the same
@@ -1984,15 +2207,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // its turn ends, as a paired machine's queued message is.
   const agentSurfaces = createAgentSurfaces({
     database,
-    deliver: (chat, text, source) => {
-      const held = scheduledMessages.hold(chat, text, source)
-      return held.ok ? { ok: true, id: held.id } : { ok: false, reason: held.reason }
-    },
-    withdraw: (id, text) => {
-      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
-      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
-      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
-    },
+    ...agentAnswers,
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })
       return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
@@ -2005,6 +2220,47 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed')
       agentSurfaces.turnEnded({ workspaceId: event.workspaceId, agentId: event.agentId })
   })
+
+  // The passwords and keys that chats' agents ask the person for
+  // (`secret.ask`), kept here with the chats. A settled or deleted chat's
+  // values are forgotten with it.
+  const agentSecrets = createAgentSecrets({
+    ...agentAnswers,
+    // The person answered a card and wrote nothing, so what their Stop held back stays held.
+    deliver: (chat, text, source) => agentAnswers.deliver(chat, text, source, false),
+    storage: createSnapshotStorage(database, 'agent_secrets'),
+    runDir: join(dataDir, 'run'),
+    cipher: platform.secrets,
+    mask: secretMask,
+    chatState: ({ workspaceId, agentId }) => {
+      if (isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId)) return 'gone'
+      const record = workspaceRegistry.getRecord(workspaceId)
+      // A registry with no records at all may simply not have loaded.
+      if (!record) return workspaceRegistry.getRecords().length > 0 ? 'gone' : null
+      if (!record.agents[agentId]) return 'gone'
+      return record.settledAt ? 'rest' : 'open'
+    },
+    waitingChanged: (chat) => conversationRuntime.personAwaitedChanged(chat),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent secrets', message })
+    },
+  })
+  secretAwaitedSince = agentSecrets.waitingSince
+  // Once the kept asks are read: a sub-agent that waits on one was not cut off
+  // by the last quit, and a chat that waits on one needs its session for every
+  // list to say so. No agent's process starts until the chat's next turn.
+  const coreStartedAt = Date.now()
+  void agentSecrets.waitingChats().then(async (chats) => {
+    subagents.reconcile(coreStartedAt)
+    await openTurnsClosed
+    const host = createConversationHost()
+    for (const chat of chats) {
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      // not-copy: this only goes to the log, which no window shows.
+      if (key) await host.resume?.(key).catch(() => console.warn('[secrets] A chat that waits could not be resumed.'))
+    }
+  })
+  const stopSweepingSecrets = workspaceRegistry.subscribe(() => agentSecrets.sweep())
 
   // The first messages of chats a launch made that the last stop cut off,
   // sent now through each chat's ordinary send under the id they were meant
@@ -2322,6 +2578,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => {
         for (const stop of stopFollowingWatchedChats.splice(0)) stop()
         pullRequests.dispose()
+        stopSweepingSecrets()
+        agentSecrets.dispose()
       },
       // The servers the Studio itself started stop with it: nothing would be
       // left to stop them from.
@@ -2384,6 +2642,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     /** The data folder's database (`server/db/`): the stores that moved out of files keep their records in it. */
     database,
     agentLaunchSettings,
+    mcpServerForm: createMcpServerForm({ settings: agentLaunchSettings, values: mcpServerValues }),
+    // The agents that the person added on this machine, changed by the owner's clients alone.
+    customAgents: createCustomAgentService({
+      chats: conversationRuntime,
+      registry: createAgentRegistry({ dataDir, readFile: options.readPublicFile }),
+      installer: createAgentInstaller({ dataDir }),
+    }),
     hosts,
     workspaceRegistry,
     workspaceSyncService,
@@ -2415,20 +2680,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
      * `cli.runtime.list` answer them: its plugins, with what its own model
      * picker offers for each, in every mode.
      */
-    cliRuntimes: createStudioCliRuntimes({
-      listPlugins: () => getPluginRegistry().loaded(),
-      // The model picker's sources, read where the picker's are: the
-      // discovery cache under this Studio's data, and the person's own ids.
-      readCliModelSources: async () => ({
-        discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
-        userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
-        removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
-        manifest: sharedModelManifest().current(),
-      }),
-    }),
+    cliRuntimes: studioCliRuntimes,
     conversations,
     conversationOwner,
     subagents,
+    /** What a finished sign-in does for the sub-agents that waited for it (subagent-sign-in.ts). */
+    subagentSignIns,
+    subagentSignInOffered,
     /** Windows: the WSL servers chats may run on, for Settings' status; null elsewhere. */
     wslServers,
     approvalRules,
@@ -2447,6 +2705,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     editorStates,
     /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
     agentSurfaces,
+    /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
+    agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */
     settledChatsSettings,
     /** The rest sweep, for the module run states the windows push. */
@@ -2458,9 +2718,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     usageLimitResumes,
     /** Settles once the resumes and their switch are read from the disk. */
     usageLimitResumesRead,
+    refreshUsageLimits,
     /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
     autoCompact,
     scheduledMessages,
+    holdQueueOf,
     /** This server's scheduled agents (studio-scheduled-agents.ts). */
     scheduledAgents,
     /** What this machine has and lacks for its background work (`environment.readiness`). */
@@ -2484,6 +2746,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agents,
     /** The marketplace, the CLI catalogue, the scaffold and the feeds; null where this Studio serves none. */
     extensions,
+    /** The agent CLIs' catalogue, which a Studio without extensions has too. */
+    cliCatalogue: extensions ?? createStudioCliCatalogue(),
     /** The composer's `/` lists, which a window's IPC and a paired desktop's reads share. */
     conversationCommands,
     stopUsageLimitResumes,

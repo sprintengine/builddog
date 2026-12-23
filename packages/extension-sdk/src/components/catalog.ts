@@ -34,6 +34,8 @@ export const COMPONENT_LIMITS = {
   /** Items across every level of one Tree, and how deep they nest. */
   maxTreeItems: 2000,
   maxTreeItemDepth: 16,
+  /** Items in one Timeline, those in its branches included. */
+  maxTimelineItems: 2000,
   maxKeyValueItems: 200,
   /** Markdown and CodeView text. */
   maxDocumentLength: 64 * 1024,
@@ -42,7 +44,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 9
+export const COMPONENT_CATALOG_VERSION = 10
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -122,9 +124,10 @@ type Parsed = { ok: true; value: unknown } | { ok: false }
 export type Parser = ((value: unknown) => Parsed) & { readonly schema: JsonSchema }
 /**
  * One prop: whether it is required, its check, and whether it is an action
- * (a callback in a panel's tree, an A2UI `Action` in a surface).
+ * (a callback in a panel's tree, an A2UI `Action` in a surface). `since` is
+ * the catalogue that it came with, where that is later than its component's.
  */
-export type PropSpec = { required: boolean; parse: Parser; action?: true }
+export type PropSpec = { required: boolean; parse: Parser; action?: true; since?: number }
 
 const parser = (schema: JsonSchema, parse: (value: unknown) => Parsed): Parser => Object.assign(parse, { schema })
 
@@ -282,6 +285,7 @@ const record = (key: Parser, item: Parser, max: number): Parser =>
 
 const opt = (parse: Parser): PropSpec => ({ required: false, parse })
 const req = (parse: Parser): PropSpec => ({ required: true, parse })
+const since = (catalogue: number, prop: PropSpec): PropSpec => ({ ...prop, since: catalogue })
 
 const L = COMPONENT_LIMITS
 const label = str({ max: L.maxLabelLength })
@@ -302,6 +306,11 @@ const variant = opt(oneOf(['solid', 'outline', 'ghost']))
 const maxHeight = opt(oneOf(['sm', 'md', 'lg', 'none']))
 const itemKey = str({ min: 1, max: L.maxLabelLength })
 const editAck = { [COMPONENT_EDIT_PROP]: opt(num({ int: true, min: 0, max: Number.MAX_SAFE_INTEGER })) }
+
+/** One site that a SecretField's value may be sent to: an https origin as a browser writes it, with no path. */
+const secretSite = str({ max: 253 + 14, pattern: /^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?$/u })
+/** The name that a secret is kept under, as the extension's secrets service takes it. */
+const secretName = str({ min: 1, max: 64, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/u })
 
 /** How a `RelativeTime` reads: `long` "5 minutes ago", `short` "5m ago", `duration` "5m". */
 export const RELATIVE_TIME_FORMATS = ['long', 'short', 'duration'] as const
@@ -346,14 +355,6 @@ const treeItemFields: Record<string, PropSpec> = {
   children: opt(
     parser({ type: 'array', items: { $ref: '#/$defs/TreeItem' } }, (value) => (Array.isArray(value) ? ok(value) : no)),
   ),
-}
-
-/**
- * Schemas that the catalogue's props name by reference, for the A2UI
- * document's `$defs`: a Tree's item holds items of its own.
- */
-export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
-  TreeItem: objectSchema(treeItemFields),
 }
 
 /** A Tree's items, iteratively: no stack for a deep list; over its caps or keys repeated, refused. */
@@ -492,6 +493,67 @@ function chartProblem(props: Readonly<Record<string, unknown>>): string | null {
       if (value !== undefined && value !== null && typeof value !== 'number')
         return `data[${index}].${each.key} is ${quoted(value)}, and a series value is a number, or null for none`
     }
+  }
+  return null
+}
+
+// ── Catalogue 10: the timeline ──────────────────────────────────────────────
+
+/** What an item of a Timeline is: a step of the work, something that joined it from outside, or the head of a side line. */
+export const TIMELINE_ITEM_KINDS = ['step', 'note', 'branch'] as const
+/** How an item of a Timeline stands. `abandoned` is a dead end: work that was given up. */
+export const TIMELINE_ITEM_STATES = ['pending', 'running', 'done', 'failed', 'abandoned'] as const
+export const TIMELINE_LAYOUTS = ['auto', 'list', 'graph'] as const
+
+export type TimelineItemData = {
+  key: string
+  title: string
+  description?: string
+  icon?: string
+  kind?: (typeof TIMELINE_ITEM_KINDS)[number]
+  branch?: string
+  state?: (typeof TIMELINE_ITEM_STATES)[number]
+  added?: number
+  removed?: number
+  startedAt?: number
+  endedAt?: number
+}
+
+const timelineItemFields: Record<string, PropSpec> = {
+  key: req(itemKey),
+  title: req(requiredLabel),
+  description: opt(label),
+  icon: opt(icon),
+  kind: opt(oneOf(TIMELINE_ITEM_KINDS)),
+  branch: opt(itemKey),
+  state: opt(oneOf(TIMELINE_ITEM_STATES)),
+  added: count,
+  removed: count,
+  startedAt: opt(instant),
+  endedAt: opt(instant),
+}
+const timelineItem = parser({ $ref: '#/$defs/TimelineItem' }, obj(timelineItemFields))
+
+/**
+ * Schemas that the catalogue's props name by reference, for the A2UI
+ * document's `$defs`, which are also the types that an author builds the data
+ * with: a Tree's item, which holds items of its own, and a Timeline's.
+ */
+export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
+  TreeItem: objectSchema(treeItemFields),
+  TimelineItem: objectSchema(timelineItemFields),
+}
+
+/** A Timeline's items against its cap and its keys, in a sentence for the author. */
+function timelineProblem(props: Readonly<Record<string, unknown>>): string | null {
+  if (!Array.isArray(props.items)) return null
+  const items = props.items as TimelineItemData[]
+  if (items.length > L.maxTimelineItems)
+    return `it has ${items.length} items, and a timeline draws at most ${L.maxTimelineItems}: join small steps into one, or give the latest ${L.maxTimelineItems}`
+  const keys = new Set<string>()
+  for (const { key } of items) {
+    if (keys.has(key)) return `two of its items have the key ${quoted(key)}, and each item needs a key of its own`
+    keys.add(key)
   }
   return null
 }
@@ -855,9 +917,9 @@ export const COMPONENT_CATALOG = {
     4,
   ),
   // ── Catalogue 5 ──
-  // `layout` (catalogue 9): its lanes side by side, or as the groups of one list.
+  // `layout`: its lanes side by side, or as the groups of one list.
   Board: entry(
-    { label: req(requiredLabel), layout: opt(oneOf(['lanes', 'list'])), onMove: callback, ...editAck },
+    { label: req(requiredLabel), layout: since(9, opt(oneOf(['lanes', 'list']))), onMove: callback, ...editAck },
     'lanes',
     5,
   ),
@@ -869,8 +931,8 @@ export const COMPONENT_CATALOG = {
       icon: opt(icon),
       emptyText: opt(label),
       acceptsDrop: flag,
-      // Catalogue 9: whether its group starts open while the board is a list.
-      defaultOpen: flag,
+      // Whether its group starts open while the board is a list.
+      defaultOpen: since(9, flag),
     },
     'lane',
     5,
@@ -959,8 +1021,8 @@ export const COMPONENT_CATALOG = {
     {
       title: req(requiredLabel),
       open: flag,
-      // Catalogue 9: beside the panel's content where there is room for both.
-      placement: opt(oneOf(['over', 'beside'])),
+      // Beside the panel's content where there is room for both.
+      placement: since(9, opt(oneOf(['over', 'beside']))),
       onClose: { ...callback, required: true },
       ...editAck,
     },
@@ -1049,6 +1111,42 @@ export const COMPONENT_CATALOG = {
     'none',
     8,
   ),
+  // ── Catalogue 9 ──
+  // A box for a password or an API key, which saves into the extension's own
+  // secrets. BuildDog draws the line that says where the value goes, sends it
+  // apart from every action, and tells the panel only that it was saved. So
+  // it has no value and no change, and its `onSaved` carries nothing.
+  SecretField: entry(
+    {
+      label: req(requiredLabel),
+      name: req(secretName),
+      sites: req(arr(secretSite, { min: 1, max: 16 })),
+      placeholder: opt(label),
+      saved: flag,
+      disabled: flag,
+      onSaved: { ...callback, required: true },
+    },
+    'none',
+    9,
+  ),
+  // ── Catalogue 10 ──
+  // What was done, in order, with side lines that branch off and come back.
+  Timeline: entry(
+    {
+      label: req(requiredLabel),
+      items: req(arr(timelineItem, { max: Number.MAX_SAFE_INTEGER })),
+      selected: opt(label),
+      defaultSelected: opt(label),
+      layout: opt(oneOf(TIMELINE_LAYOUTS)),
+      follow: flag,
+      maxHeight,
+      onSelect: callback,
+      ...editAck,
+    },
+    'none',
+    10,
+    timelineProblem,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -1101,6 +1199,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Collapsible',
   'Table',
   'Tree',
+  'Timeline',
   'Markdown',
   'Board',
   'BoardCard',
@@ -1108,6 +1207,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Dialog',
   'Drawer',
   'DateTimeInput',
+  'SecretField',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */
@@ -1153,6 +1253,7 @@ export const COMPONENT_VALUE_CONTROLS = {
   Collapsible: { value: 'open', change: 'onChange' },
   Table: { value: 'selected', change: 'onSelectionChange' },
   Tree: { value: 'selected', change: 'onSelect' },
+  Timeline: { value: 'selected', change: 'onSelect' },
   DateTimeInput: { value: 'value', change: 'onChange' },
 } as const satisfies Partial<Record<ComponentName, { value: string; change: string }>>
 

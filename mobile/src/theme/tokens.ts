@@ -160,6 +160,8 @@ export interface ThemeColors {
   markYellow: string;
   markViolet: string;
   markRed: string;
+  /** `--sem-color-timeline-branch`: a timeline's side lines, and the titles at their heads. */
+  timelineBranch: string;
 
   /**
    * `--sem-color-pill-*`: the hue each pill above a chat's composer wears
@@ -296,6 +298,7 @@ const darkColors: ThemeColors = {
   markYellow: "#fcc030",
   markViolet: "#8957e5",
   markRed: "#fc787c",
+  timelineBranch: "#b49af0",
 
   pillAgents: "#69b88a",
   pillTasks: "#5aa2e6",
@@ -402,6 +405,7 @@ const lightColors: ThemeColors = {
   markYellow: "#9a6000",
   markViolet: "#8957e5",
   markRed: "#d92d2d",
+  timelineBranch: "#6e3fd1",
 
   pillAgents: "#2f8a5b",
   pillTasks: "#2b6cd4",

@@ -1,4 +1,4 @@
-import React, { useId, type JSX } from 'react'
+import React, { useEffect, useId, type JSX } from 'react'
 
 import {
   formatUsageResetIn,
@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/usage-limits'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import CliIcon from '../CliIcon'
+import { askUsageLimits } from '../../store/usageLimitsStore'
 import { usageReadingAge, useUsageLimitsState } from '../panels/agentChat/usageLimits'
 import { EmptyState } from '../ui'
 import { Meter } from '../ui/Meter'
@@ -35,6 +36,7 @@ const PACE_WORDS: Record<UsagePace, string> = {
 
 export function UsageLimitsView(): JSX.Element {
   const state = useUsageLimitsState()
+  useEffect(() => askUsageLimits(), [])
   const now = useRelativeNow(RESET_TICK_MS)
   const snapshots = state?.snapshots ?? []
   if (snapshots.length === 0) {

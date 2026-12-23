@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
-import { leadingCommandFor, leadingSlashCommand } from './leading-command'
+import { leadingSlashCommand } from '../../shared/conversation/commands'
+import { leadingCommandFor } from './leading-command'
 import { publishConversationCommands } from './registry'
 
 test('a message that opens with a command names it, with or without arguments', () => {

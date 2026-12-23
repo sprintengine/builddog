@@ -48,6 +48,7 @@ test('claude-agent-provider', async () => {
     await testBypassAnswersSubagentAsksButKeepsSafetyAndRuleAsks()
     await testDeniedToolResultReadsAsDeclined()
     await testAskUserQuestionBecomesQuestionCardAndAnswersFlowBack()
+    await testAnMcpServersQuestionBecomesQuestionCard()
     await testExitPlanModeBecomesPlanCard()
     await testPermissionPresetMapsToSdkPermissionMode()
     await testRootGetsNoBypassOptIn()
@@ -984,6 +985,22 @@ test('claude-agent-provider', async () => {
     )
     assert.equal(deniedEvents.find((event) => event.type === 'approval_resolved')?.payload?.approved, false)
     assert.equal(decisions[1]?.behavior, 'deny')
+
+    // Declined with words: Claude reads them in the refusal.
+    await collect(
+      adapter.sendTurn(
+        turnInput({ turnId: 'turn_3', requestId: 'approval_3', message: 'third' }),
+      ) as AsyncIterable<ConversationEvent>,
+      (event) => {
+        if (event.type !== 'approval_requested') return
+        const decline = () =>
+          adapter.declineWith!({ sessionId: SESSION_INPUT.sessionId, requestId: 'approval_3', reason: 'Dry run first' })
+        assert.equal(decline(), true)
+        assert.equal(decline(), false, 'it is answered once')
+      },
+    )
+    assert.equal(decisions[2]?.behavior, 'deny')
+    assert.match(String(decisions[2]?.message), /denied.*They wrote:\n\nDry run first$/su)
   }
 
   // Under bypass the CLI still asks for some subagent calls (an Explore
@@ -1032,6 +1049,60 @@ test('claude-agent-provider', async () => {
       ['allow', 'deny', 'deny'],
     )
     adapter.disposeAll()
+  }
+
+  async function testAnMcpServersQuestionBecomesQuestionCard(): Promise<void> {
+    const answers: unknown[] = []
+    const { adapter } = createAdapter(async (_userMessage, context) => {
+      const onElicitation = context.options.onElicitation as (
+        request: Record<string, unknown>,
+        options: { signal: AbortSignal; requestId: string },
+      ) => Promise<unknown>
+      const ask = (signal = new AbortController().signal) =>
+        onElicitation(
+          {
+            serverName: 'acme',
+            message: 'Which region?',
+            mode: 'form',
+            requestedSchema: { properties: { region: { type: 'string', enum: ['eu', 'us'] } }, required: ['region'] },
+          },
+          { signal, requestId: 'r1' },
+        )
+      answers.push(await ask())
+      // The server stops waiting: the card comes down and nobody is said to have refused.
+      const stopped = new AbortController()
+      const second = ask(stopped.signal)
+      stopped.abort()
+      answers.push(await second)
+      context.emit({
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        session_id: 's1',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    })
+    await collect(adapter.startSession(SESSION_INPUT) as ConversationEvent[])
+    let cards = 0
+    const events = await collect(adapter.sendTurn(turnInput()) as AsyncIterable<ConversationEvent>, (event) => {
+      if (event.type !== 'approval_requested' || ++cards > 1) return
+      assert.equal(event.payload?.kind, 'question')
+      assert.equal(event.payload?.summary, 'Which region?')
+      void collect(
+        adapter.resolveApproval({
+          ...SESSION_INPUT,
+          turnId: 'turn_1',
+          requestId: event.payload?.requestId as string,
+          approved: true,
+          answers: { 'Which region?': 'eu' },
+        }) as ConversationEvent[],
+      )
+    })
+    assert.deepEqual(answers, [{ action: 'accept', content: { region: 'eu' } }, { action: 'cancel' }])
+    assert.deepEqual(
+      events.filter((event) => event.type === 'approval_resolved').map((event) => event.payload?.approved),
+      [true, false],
+    )
   }
 
   async function testAskUserQuestionBecomesQuestionCardAndAnswersFlowBack(): Promise<void> {
@@ -2773,6 +2844,42 @@ test('a Claude agent resumed by SendMessage in a later child reports to the lane
   assert.equal(finished[0]?.payload?.toolUseId, 'toolu_agent', 'its answer lands in its own lane, not on SendMessage')
   assert.equal(finished[1]?.payload?.toolUseId, 'toolu_agent')
   assert.equal(finished[1]?.payload?.status, 'completed')
+})
+
+// `run_id` as Claude Code 2.1.354 writes it: the resumed run's sorts after the
+// one before it, whose last notice can still be on its way.
+test('a late notice from the run before leaves a resumed agent, or a task of the same id, running', () => {
+  for (const taskType of ['local_agent', 'local_bash']) {
+    const state = {
+      ...mapperState(),
+      subagents: new Map(),
+      agentLanes: new Map<string, string>(),
+      tasks: new Map(),
+      taskRuns: new Map<string, string>(),
+    }
+    const map = (subtype: string, runId: string | undefined, rest: Record<string, unknown> = {}) =>
+      mapSdkMessage(state, {
+        type: 'system',
+        subtype,
+        session_id: 'native',
+        task_id: 'task_1',
+        ...(runId ? { run_id: runId } : {}),
+        tool_use_id: 'toolu_1',
+        ...rest,
+      })
+    const begin = { task_type: taskType, is_backgrounded: true, description: 'Look into it' }
+    const running = () => state.subagents.size + state.tasks.size
+    map('task_started', '0mxz16i4x-0585cc94', begin)
+    map('task_started', '0mxz19k2c-11fe03b7', begin)
+    assert.deepEqual(map('task_notification', '0mxz16i4x-0585cc94', { status: 'stopped' }), [])
+    assert.equal(running(), 1, `${taskType} works on`)
+    assert.ok(map('task_notification', '0mxz19k2c-11fe03b7', { status: 'completed' }).length > 0)
+    assert.equal(running(), 0)
+    // A Claude Code that names no runs is read as before.
+    map('task_started', undefined, begin)
+    map('task_notification', undefined, { status: 'completed' })
+    assert.equal(running(), 0)
+  }
 })
 
 // The same agent after the app restarted: the session that spawned it is gone,

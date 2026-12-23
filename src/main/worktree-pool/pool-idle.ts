@@ -37,8 +37,9 @@ import { copy } from '../../shared/copy'
  *
  * Only a slot its chat can be brought back to is given back: one whose
  * folder IS the chat's (a worktree chat), leased on the branch that chat
- * records. An agent working in it from a chat in another folder has no way
- * back, and keeps it. The agent in a worktree chat often moves to a branch of
+ * records, or one cut for a sub-agent alone (`AgentExecution.branch`). Any
+ * other agent working in it from a chat in another folder has no way back, and
+ * keeps it. The agent in a worktree chat often moves to a branch of
  * its own (a scheduled run names its pull request's branch, `git switch -c`):
  * the slot is given back on that branch, the chat's record is moved to it
  * (`onGivenBack`), and the chat comes back where its agent left off, not on
@@ -67,6 +68,8 @@ export type PoolChat = {
   branch: string | null
   /** Every other folder its records name: its agents' working directories, its worktree entries. */
   otherPaths: string[]
+  /** Those of them that were cut for one sub-agent, which can be brought back to it on the branch. */
+  agentWorktrees?: ReadonlyArray<{ path: string; branch: string }>
   /** A window shows it now. */
   open: boolean
   /** When anything last happened in it: a message, a finished turn, terminal output, a visit. */
@@ -225,7 +228,18 @@ export async function judgeIdle(
     if (!gone) return no(copy.main.worktreePool.poolIdle.leasedByAnAgentWhose)
     agentId = null
   }
+  let forSubagent = false
   for (const { chat, folder } of chats) {
+    // A sub-agent's own worktree is brought back to it as a chat's is
+    // (chat-folder-guard.ts), as long as it is on the branch on its record.
+    if (
+      chat.agentWorktrees?.some(
+        (own) => comparablePath(own.path) === comparablePath(slot.path) && own.branch === lease.branch,
+      )
+    ) {
+      forSubagent = true
+      continue
+    }
     // Brought back only as a worktree chat is: its folder, on its branch.
     const ownFolder = folder !== null && inSlot(folder) && insideAny(slotSpellings, folder)
     if (!ownFolder) return no(copy.main.worktreePool.poolIdle.anAgentOfAChat)
@@ -295,6 +309,8 @@ export async function judgeIdle(
     if (nobody) return { ok: true, keeper: null }
     return no(copy.main.worktreePool.poolIdle.itIsOnADetachedHead(lease.branch))
   }
+  if (forSubagent && branch !== lease.branch)
+    return no(copy.main.worktreePool.poolIdle.itsChatRecordsNot(lease.branch, branch))
   const oid = status.status.oid
   if (!oid || !(await workIsElsewhere(ctx, pool, slot.path, oid)))
     return no(copy.main.worktreePool.poolIdle.itHasCommitsNotPushed)

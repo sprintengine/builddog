@@ -70,7 +70,9 @@ import { MenuView } from './componentsMenu'
 import { DateTimeInputView } from './componentsDateTime'
 import { DialogView, DrawerView } from './componentsOverlays'
 import { ChartView, SparklineView, StatView, StepsView } from './componentsCharts'
+import { SecretFieldView } from './componentsSecret'
 import { TableView } from './componentsTable'
+import { TimelineView } from './componentsTimeline'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
@@ -130,6 +132,8 @@ const VIEWS: Record<string, NodeView> = {
   Stat: StatView,
   Sparkline: SparklineView,
   Steps: StepsView,
+  SecretField: SecretFieldView,
+  Timeline: TimelineView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */
@@ -177,6 +181,7 @@ export function ComponentsView({
   grantGesture,
   openLink,
   readImage,
+  saveSecret,
   inert,
   locale,
   run = '',
@@ -222,6 +227,7 @@ export function ComponentsView({
         if (!inert) openLink(href)
       },
       readImage,
+      ...(saveSecret ? { saveSecret } : {}),
       inert,
       locale,
       run,
@@ -238,6 +244,7 @@ export function ComponentsView({
       grantGesture,
       openLink,
       readImage,
+      saveSecret,
       inert,
       locale,
       run,

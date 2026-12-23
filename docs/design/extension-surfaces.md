@@ -65,7 +65,7 @@ There is one catalogue, the components catalogue in
 `packages/extension-sdk/src/components/catalog.ts`. Its data form is written
 from the same table by `packages/extension-sdk/src/components/surface-catalog.ts`.
 
-- **Its id is `builddog/catalog/9`** (`COMPONENT_CATALOG_ID`). A2UI matches a
+- **Its id is `builddog/catalog/10`** (`COMPONENT_CATALOG_ID`). A2UI matches a
   catalogue by its id alone, so the id carries the version
   (`COMPONENT_CATALOG_VERSION`). A new version of the catalogue is a new id.
   There is one id at any time and no negotiation: a client that is asked to
@@ -145,13 +145,17 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
 | `formatDate`     | `value`, `format`                                         | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts                                                                                                               |
 | `pluralize`      | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text                                                                                                                                                                                                 |
 | `openUrl`        | `url`                                                     | nothing; opens an https, http or mailto address, and only from a press                                                                                                                               |
-| `openChat`       | `id`                                                      | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press                                                                                               |
+| `openChat`       | `id`, `workspaceId?`, `item?`                             | nothing; brings a chat to the front, by its agent id, at the step, message, turn or lane that `item` names, and only from a press                                                                    |
+| `quoteInChat`    | `id`, `workspaceId?`, `text`                              | nothing; puts a text in a chat's message box as a quote, and only from a press                                                                                                                       |
 | `openFile`       | `path`, `line?`, `column?`                                | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
 client brings a chat or a file forward as a frame's `tabs.focus` does. The reader
 checks their arguments and hands them to its host (`openChat`, `openFile`),
-which knows the surface's workspace and refuses a path outside it.
+which knows the surface's workspace and refuses a path outside it. The host
+answers whether it could, and the session says a sentence when it could not:
+that the chat is not here, that the chat no longer holds the `item`, or that
+the quoted text is too long.
 
 The paths that `set`, `toggle` and `clear` take are relative to a template's
 item when they have no leading `/`, as a binding's are. A function that
@@ -184,7 +188,8 @@ plain TypeScript.
 const reader = createSurfaceReader({
   send(up) {}, // a SurfaceUp for the worker: an action, with its number
   openUrl(url) {}, // after a press only
-  openChat(id) {}, // after a press only
+  openChat({ id, workspaceId, item }) {}, // after a press only
+  quoteInChat({ id, workspaceId, text }) {}, // after a press only
   openFile({ path, line, column }) {}, // after a press only
   locale: 'en', // for the format functions
   timeZone: undefined, // the machine's own
@@ -226,7 +231,7 @@ What it does:
   so the reader checks first.
 - **It draws its catalogue and the older ones.** Each catalogue only adds
   to the one before it, so a `createSurface` written for an older
-  `builddog/catalog/N` is drawn as `builddog/catalog/9`. One that names a
+  `builddog/catalog/N` is drawn as `builddog/catalog/10`. One that names a
   newer catalogue, or one that is not BuildDog's, is refused with a
   sentence.
 - **One reader holds one surface.** A message for another surface is refused.
@@ -259,8 +264,8 @@ What it does:
   reaches that item. A callback that is no longer drawn does nothing.
 - **A two-way write is local and immediate.** When a value control's value prop
   is bound (an Input's or a Select's `value`, a Switch's or a Checkbox's
-  `checked`, a Collapsible's `open`, a Table's or a Tree's `selected`, an
-  AgentPicker's `cli`, `model` and `effort`, and no other prop of it, and an
+  `checked`, a Collapsible's `open`, a Table's, a Tree's or a Timeline's
+  `selected`, an AgentPicker's `cli`, `model` and `effort`, and no other prop of it, and an
   overlay's `open`), the reader gives the control a change callback that
   writes the new value into its data model at once and sends nothing. If the
   author also gave the change prop an action, it runs after the write, so its
@@ -277,7 +282,7 @@ What it does:
   the data at the item where it was pressed, sent as a `SurfaceUp` with the
   revision that the viewer had and the action's number.
   What a control itself reports (a Board's move, a Table's sort, a Tree's
-  item) is put in the context as `$event`.
+  or a Timeline's item) is put in the context as `$event`.
 - **Drawing only reads.** Building the tree evaluates bindings, checks and
   formats, and never calls the host or writes the data model. A function that
   changes something runs only while an action runs, and a message that calls
@@ -655,7 +660,7 @@ and it works on the reader's data with no round trip.
   runtimes is drawn by the window, as now, and the panel's data holds only the
   choice. The picker lists the runtimes of the surface's server: not yet
   built, since the window lists its own today.
-- **Opening things.** `openUrl`, `openChat` and `openFile` need a press
+- **Opening things.** `openUrl`, `openChat`, `quoteInChat` and `openFile` need a press
   (`requiresUserActivation`). The reader runs them only from a press that
   `dispatch` was given the window's gesture grant for, so only a press that
   the window's stationary rule accepts opens anything.
@@ -675,8 +680,12 @@ capability `surface-panels`, which a server advertises when it hosts
 extensions:
 
 - The push topic `surfaces.panel`, with the params
-  `{ extensionId, panelId, workspaceId: string | null, args? }`, is the
-  subscription. Each payload is either
+  `{ extensionId, panelId, workspaceId: string | null, agentId?, args? }`, is
+  the subscription. `agentId` is the agent whose chat was in front when the
+  person opened the panel: the window and the browser tab read it from the
+  chat's layout, and the phone from the chat's page that opened the panel. It
+  only tells the panel what the person was looking at, and grants nothing.
+  Each payload is either
   `{ type: 'down', viewer, down: SurfaceDown }` or
   `{ type: 'unavailable', message }`, the one sentence that says why the panel
   cannot be drawn now.
@@ -690,6 +699,14 @@ extensions:
   opened again while it shows, so its view starts again from the new args. It
   stays a read, because it changes nothing but what this viewer looks at, and
   sending it twice does no harm.
+- `surfaces.saveSecret` takes `{ viewer, secret: { name, sites, value },
+  commandId }`, behind its own capability `surface-secrets` and
+  `extensions:operate`. It is what a person typed in a SecretField. The server
+  saves it into the extension's own secrets, judged as the extension's own
+  `set` is, and the worker is never sent it. The client then sends the
+  field's `onSaved` as an action, which carries nothing. The name and the
+  sites are the ones that the client drew beside the box, so a panel cannot
+  show one site and save for another.
 
 Subscribing and unsubscribing are the topic's own, not methods of their own.
 The topic machinery already ends a subscription with its connection, checks
@@ -949,9 +966,12 @@ Nobody uses extensions yet, so there is no transition.
   would refuse of an overlay: an `open` that is not bound under `/view`, an
   `onClose` or `onOpenChange` that is a client function rather than an event
   or nothing, and an overlay with a bound `open` inside a template's item.
-- **The panel.** `definePanel({ id, layout, load, view, actions })` answers
+- **The panel.** `definePanel({ id, layout, load, view, leave, actions })` answers
   `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
 views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
+  `leave(viewer)` is called once for each viewer that went, after it left
+  `viewers()`. A subscribe that was cancelled or whose snapshot failed was
+  never a viewer, so it is not told of.
   `forget` drops the model of a workspace that nobody views, and the panel
   never drops one by itself. A model has `read`,
   `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`
@@ -974,6 +994,7 @@ views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
 type SurfaceViewer = {
   id: string
   workspaceId: string | null
+  agentId?: string // the agent whose chat was in front when the panel was opened
   args?: JsonValue
   invoker: SurfaceInvoker
   send(down: SurfaceDown): void

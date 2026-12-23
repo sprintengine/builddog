@@ -86,6 +86,9 @@ test('a handoff divider says what was left behind, and opens the file', () => {
   const entry = { kind: 'handoff' as const, id: 'h1', createdAt: 0, path: '/Users/dev/handoff.md', preTokens: 221_000 }
   expect(handoffLabel(entry)).toBe('Handed off to a new session · 221k tokens left behind')
   expect(handoffLabel({ ...entry, preTokens: undefined })).toBe('Handed off to a new session')
+  expect(handoffLabel({ ...entry, preTokens: undefined, sessionLost: true })).toBe(
+    'Saved session not found · messages handed to a new one',
+  )
   const html = renderToStaticMarkup(<HandoffDivider entry={entry} onOpenFile={() => undefined} />)
   expect(html).toContain('role="separator"')
   expect(html).toContain('aria-label="Handed off to a new session · 221k tokens left behind"')

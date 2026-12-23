@@ -57,6 +57,7 @@ import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSes
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { LogSection } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
+import { CustomAgentsSection, useCustomAgentInstall } from './CustomAgentsSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
@@ -901,6 +902,7 @@ export default function SettingsPanel({
   )
   const agentsOnWsl = agentsMachine.id !== LOCAL_HOST_ID
   const agentCliRuns = useAgentCliRuns()
+  const customAgentInstall = useCustomAgentInstall()
   // Re-check is the one time after startup that detection runs again: main
   // detects every CLI on every machine the switcher offers, then compares
   // against the registry, and both lists read that answer back. The hourly
@@ -1574,6 +1576,8 @@ export default function SettingsPanel({
               />
             }
           />
+          {/* The agents that the person added are this computer's alone. */}
+          {agentsOnWsl ? null : <CustomAgentsSection run={customAgentInstall} />}
           {/* A WSL machine's own `gh`, beside its agent CLIs: its chats open
               pull requests with it. This machine's is under Git and issues. */}
           {agentsOnWsl ? (

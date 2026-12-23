@@ -176,3 +176,8 @@ test("New's Worktree switch opens where the project's New chat last left it on t
   assert.equal(rememberedWorktreeOn(null), true);
   assert.equal(rememberedWorktreeOn({ ok: true, data: { worktree: "no" } }), true);
 });
+
+test("an agent that the person added offers No flag and Bypass, before the desktop has listed anything for the chat", () => {
+  const ids = offeredPermissionPresets({ fourPresets: true, cli: "acp-tiny" }).map((entry) => entry.id);
+  assert.deepEqual(ids, ["bypass", "none"]);
+});

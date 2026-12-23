@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { ReplyFiles } from "../../components/document/replyFiles";
 import type { ChatImages } from "./ConversationImage";
 import type { usePhoneConversation } from "./usePhoneConversation";
 import type { SubagentChatParent } from "./subagentLogic";
@@ -19,6 +20,8 @@ export type LiveConversation = ReturnType<typeof usePhoneConversation> & {
   deviceId: string;
   /** The chat's pictures, as its transcript fetches them; null when the desktop does not serve them. */
   images: ChatImages | null;
+  /** The files and pictures that its replies name. */
+  files?: ReplyFiles;
   /** The chat it was started from, when it is a subagent itself. */
   parent?: SubagentChatParent;
 };

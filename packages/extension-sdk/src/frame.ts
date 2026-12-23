@@ -108,14 +108,24 @@ export type ExtensionFrameMethods = {
   /**
    * Bring a chat (by its agent id) or a file (by its path in the workspace) to
    * the front in the window that opened the surface. A file may name the
-   * 1-based `line` that its editor lands on, and a `column` on that line.
+   * 1-based `line` that its editor lands on, and a `column` on that line. A
+   * chat may name an `item`, the id of a place in it as the activity service
+   * names one: a step, a call, a message, a turn or a lane. The answer then
+   * also says whether the chat holds it (`found`).
    */
   'tabs.focus': {
     params:
-      | { workspaceId: string; kind: 'chat'; id: string }
+      | { workspaceId: string; kind: 'chat'; id: string; item?: string }
       | { workspaceId: string; kind: 'file'; id: string; line?: number; column?: number }
-    result: { focused: boolean }
+    result: { focused: boolean; found?: boolean }
   }
+  /**
+   * Bring a chat (by its agent id) to the front and put `text` in its message
+   * box as a quote, where the caret is, for the person to add to and send.
+   * What they had typed stays, and nothing is sent. The text is at most 8,000
+   * characters; a longer one is `invalid_params`.
+   */
+  'chat.quote': { params: { workspaceId: string; id: string; text: string }; result: { quoted: boolean } }
   /** Open one of the extension's doors (`contributes.doors`) in the window that opened the surface. */
   'doors.open': { params: { id: string }; result: { opened: boolean } }
   /**

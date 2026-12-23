@@ -10,6 +10,8 @@
 
 import type { AgentCli } from '../../../../shared/workspace'
 import type { PluginModelCatalog, PluginReasoningCatalog } from '../../../../shared/plugin-manifest'
+import { fitEffort, pickedModelTraits, type ChatModelTraits } from '../../../../shared/chat-model-traits'
+import { chatReasoningEfforts } from '../../../../shared/chat-reasoning-efforts'
 import type { ModuleChatRuntimeOption } from '../../../../shared/modules/conversation-service'
 
 export { buildModelFamilies, familyForModel, type CliModelFamily } from '../../../../shared/cli-model-families'
@@ -23,6 +25,48 @@ export type CliRuntimeOption = {
   modelSelection?: PluginModelCatalog
   reasoningSelection?: PluginReasoningCatalog
   hostedVia?: 'claude-code'
+  /** What the CLI's own default model can do, where the row's list has no entry for it. */
+  defaultModel?: ChatModelTraits
+}
+
+/** The CLI's effort levels, held to the ones that the picked model lists where it lists any. */
+export function modelReasoning(
+  option: CliRuntimeOption | undefined,
+  model: string | undefined,
+): PluginReasoningCatalog | undefined {
+  const declared = option?.reasoningSelection
+  const listed = pickedModelTraits(option?.modelSelection?.options, model, option?.defaultModel).effortLevels
+  if (!declared || !listed) return declared
+  const levels = declared.levels.filter((level) => listed.includes(level.id))
+  const { default: standard } = declared
+  return { levels, ...(standard && listed.includes(standard) ? { default: standard } : {}) }
+}
+
+/** A picked level as the model can run it, so a picker names what will run. */
+export function fittedReasoning(
+  picked: string | undefined,
+  offered: PluginReasoningCatalog | undefined,
+): string | undefined {
+  if (!offered) return picked
+  return fitEffort(
+    picked,
+    offered.levels.map((level) => level.id),
+  )
+}
+
+/**
+ * The runtimes as a chat runs them. One whose chat takes no effort offers none,
+ * and on the CLI's own default model, whose levels nobody lists, a chat runs
+ * the ones that its provider always does.
+ */
+export function chatRuntimeOptions<T extends CliRuntimeOption>(options: readonly T[]): T[] {
+  return options.map((option) => {
+    if (!option.reasoningSelection) return option
+    const { reasoningSelection, ...rest } = option
+    const runs = chatReasoningEfforts(option.value)
+    if (runs.length === 0) return rest as T
+    return { ...option, defaultModel: { effortLevels: [...runs], ...option.defaultModel } }
+  })
 }
 
 /**

@@ -5,7 +5,8 @@ import type { TranscriptToolEntry } from './conversationProjection'
 import { FileViewCard } from './fileView/FileViewCard'
 import { CliToolOfferCard } from './pluginOffer/CliToolOfferCard'
 import { PluginOfferCard } from './pluginOffer/PluginOfferCard'
-import { agentSurfaceCall, isCliToolOffer, isFileView, isPluginOffer } from './turnFolds'
+import { SecretAskCard } from './secretAsk/SecretAskCard'
+import { agentSurfaceCall, isCliToolOffer, isFileView, isPluginOffer, secretAskCall } from './turnFolds'
 
 // What a transcript draws as a card for the person instead of a step of the
 // agent's work: one entry for each of Studio's tools that shows the person
@@ -36,6 +37,8 @@ const TRANSCRIPT_CARDS: readonly TranscriptCard[] = [
   // A surface the agent drew, drawn while the call still runs, so an ask is
   // answered while the agent waits. One that was refused is its tool row.
   { takes: (tool) => agentSurfaceCall(tool) !== null && tool.outputStatus !== 'error', Card: AgentSurfaceCard },
+  // A password or a key that the agent asked for. One that was refused is its tool row.
+  { takes: (tool) => secretAskCall(tool) !== null && tool.outputStatus !== 'error', Card: SecretAskCard },
 ]
 
 /** The card that draws a call for the person, or null for a call that is a step of the work. */

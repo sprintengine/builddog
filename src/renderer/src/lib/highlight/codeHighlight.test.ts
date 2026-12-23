@@ -58,6 +58,16 @@ test('completed lines retain identity and unfinished lines remain plain', async 
   expect(settled[0]).toBe(first[0])
 })
 
+test('the lines that a diff adds and removes wear the diff colours, and the rest stay plain', async () => {
+  const engine = await loadCodeLanguage('diff')
+  const lines = engine.codeToTokensBase(' kept\n-gone\n+new', { lang: 'diff', theme: 'semantic-code' })
+  expect(lines.map((line) => line.at(-1)?.color)).toEqual([
+    'var(--sem-syntax-foreground)',
+    'var(--sem-color-diff-removed)',
+    'var(--sem-color-diff-added)',
+  ])
+})
+
 test('normalizes aliases and rejects prototype keys or unsupported languages', () => {
   expect(normalizeCodeLanguage('TS')).toBe('typescript')
   expect(normalizeCodeLanguage('zsh')).toBe('bash')

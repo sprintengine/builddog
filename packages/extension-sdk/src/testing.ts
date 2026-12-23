@@ -32,6 +32,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { EXTENSION_COMMAND_ACTIONS } from './extension-manifest.js'
 import { dirname, resolve as resolvePath } from 'node:path'
 
+import { CHAT_QUOTE_MAX_CHARS } from './chat-quote.js'
 import { jsonValueProblem, type JsonValue } from './json-value.js'
 import { createPanelOpenBudget, panelOpenArgsProblem, readPanelOpenShape } from './panels.js'
 import { hiddenPageError, type HiddenPageCallOptions } from './hidden-pages.js'
@@ -206,6 +207,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'usage',
   'usage-limits',
   'activity',
+  'activity-steps',
   'pull-requests',
   'module-id',
   'chart-tokens',
@@ -1368,8 +1370,17 @@ export type FakeFrameHost = {
   pressNavCreate(doorId: string): void
   /** The person chose `action` in the right-click menu of row `id`: the door's `on('nav.menu')` hears it. */
   chooseNavMenu(doorId: string, id: string, action: string): void
-  /** Chats and files brought to the front, with the line and column that a file was opened at. */
-  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
+  /** Chats and files brought to the front, with a file's line and column, and the item that a chat was opened at. */
+  focusedTabs: Array<{
+    workspaceId: string
+    kind: 'chat' | 'file'
+    id: string
+    line?: number
+    column?: number
+    item?: string
+  }>
+  /** Quotes put in a chat's message box (`chat.quote`), in order. */
+  chatQuotes: Array<{ workspaceId: string; id: string; text: string }>
   /** Web addresses opened in the person's browser (`links.open`), in order. */
   openedLinks: string[]
   /** Log rows raised with `notify` (Settings ▸ Log). */
@@ -1379,8 +1390,8 @@ export type FakeFrameHost = {
   /** Every surface that called `ready()`, in order. */
   readied: ExtensionSurface[]
   /**
-   * Grant one gesture: the next `tabs.focus` or `links.open` within a second
-   * is admitted, as a click inside the frame is. Without one, it is
+   * Grant one gesture: the next `tabs.focus`, `chat.quote` or `links.open`
+   * within a second is admitted, as a click inside the frame is. Without one, it is
    * `not_permitted`.
    */
   grantGesture(): void
@@ -1772,14 +1783,30 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
         throw frameError('invalid_params', '"tabs.focus" takes a line and a column only for a file.')
       if (p.column !== undefined && p.line === undefined)
         throw frameError('invalid_params', '"tabs.focus" takes a column only beside a line.')
+      if (p.item !== undefined && (typeof p.item !== 'string' || p.item.length === 0 || p.item.length > 256))
+        throw frameError('invalid_params', '"tabs.focus" takes an item as a text of 1 to 256 characters.')
+      if (p.item !== undefined && p.kind !== 'chat')
+        throw frameError('invalid_params', '"tabs.focus" takes an item only for a chat.')
       fake.focusedTabs.push({
         workspaceId: String(p.workspaceId),
         kind: p.kind,
         id: String(p.id),
         ...(p.line === undefined ? {} : { line: p.line as number }),
         ...(p.column === undefined ? {} : { column: p.column as number }),
+        ...(p.item === undefined ? {} : { item: p.item }),
       })
-      return { focused: true }
+      return { focused: true, ...(p.item === undefined ? {} : { found: true }) }
+    },
+    'chat.quote': (p) => {
+      if (clock() > gestureUntil)
+        throw frameError('not_permitted', 'Putting a quote in a chat needs a press inside the frame.')
+      gestureUntil = 0
+      if (typeof p.workspaceId !== 'string' || typeof p.id !== 'string' || typeof p.text !== 'string' || !p.text.trim())
+        throw frameError('invalid_params', '"chat.quote" takes a workspaceId, a chat’s id and a text.')
+      if (p.text.length > CHAT_QUOTE_MAX_CHARS)
+        throw frameError('invalid_params', `"chat.quote" takes a text of at most ${CHAT_QUOTE_MAX_CHARS} characters.`)
+      fake.chatQuotes.push({ workspaceId: p.workspaceId, id: p.id, text: p.text })
+      return { quoted: true }
     },
     'links.open': (p) => {
       // The address is checked before the press is spent, as BuildDog's window checks it.
@@ -1886,6 +1913,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       hearNav(doorId, 'nav.menu', { id, action })
     },
     focusedTabs: [],
+    chatQuotes: [],
     openedLinks: [],
     notifications: [],
     logs: [],

@@ -213,6 +213,13 @@ export type TerminalRuntimeOptions = {
     /** The setup that the chat's agent runs in (`chatAgentSetup`): where a user-level skill copy goes. */
     agentSetup?: AgentSetupMode
   }): Promise<{ ok: true; integration: LaunchIntegration | null } | { ok: false; message: string }>
+  // Puts the saved values of the person's MCP servers where this launch's CLI
+  // takes them (server/mcp-servers/terminal-server-values.ts): the settings to
+  // hand it, and what its terminal's environment carries for them.
+  mcpServerValues?(
+    settings: McpSettings,
+    launch: { cli: AgentCli; wsl: boolean; connector: boolean },
+  ): Promise<{ settings: McpSettings; env: Record<string, string> }>
   // Ensures a built-in skill is installed into the workspace before an agent
   // launches, so a prefilled invocation of it resolves to a real skill. Best-effort: the caller swallows failures and
   // the prompt still states what to do. `cli` is the agent about to launch: a
@@ -423,6 +430,7 @@ const agentSessionExitListeners = new Set<AgentSessionExitListener>()
 const agentPhaseListeners = new Set<AgentPhaseListener>()
 let syncMcpConfig: TerminalRuntimeOptions['syncMcpConfig']
 let prepareLaunchIntegration: TerminalRuntimeOptions['prepareLaunchIntegration']
+let mcpServerValues: TerminalRuntimeOptions['mcpServerValues']
 let agentContextFor: TerminalRuntimeOptions['agentContextFor']
 let ensureBuiltinSkillInstalled: TerminalRuntimeOptions['ensureBuiltinSkillInstalled']
 let excludeWorktreeMcpConfig: TerminalRuntimeOptions['excludeWorktreeMcpConfig']
@@ -475,6 +483,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   agentPhaseListeners.clear()
   syncMcpConfig = options.syncMcpConfig
   prepareLaunchIntegration = options.prepareLaunchIntegration
+  mcpServerValues = options.mcpServerValues
   agentContextFor = options.agentContextFor
   ensureBuiltinSkillInstalled = options.ensureBuiltinSkillInstalled
   excludeWorktreeMcpConfig = options.excludeWorktreeMcpConfig
@@ -3393,11 +3402,19 @@ async function spawnTerminalNow(
     // this spawn has no record yet, so its launch record carries the setup.
     const agentSetup = agentRecord?.agentSetup ?? chatAgentSetup({ workspaceId, agentId })
     let launchIntegration: LaunchIntegration | null = null
+    const servers: { settings: McpSettings; env: Record<string, string> } = {
+      settings: mcpSettings ?? { syncEnabled: false, servers: {} },
+      env: {},
+    }
+    if (!shellOnly && mcpServerValues) {
+      const launch = { cli: agentCli, wsl: host.kind === 'wsl', connector: connectorLaunch === true }
+      Object.assign(servers, await mcpServerValues(servers.settings, launch))
+    }
     if (!shellOnly && prepareLaunchIntegration) {
       const prepared = await prepareLaunchIntegration({
         workspaceRoot: workingDirectory,
         cli: agentCli,
-        settings: mcpSettings ?? { syncEnabled: false, servers: {} },
+        settings: servers.settings,
         skillIds: spawnSkillId ? [spawnSkillId] : [],
         hostId: host.id,
         integration: hostIntegration,
@@ -3432,7 +3449,7 @@ async function spawnTerminalNow(
     if (!shellOnly && syncMcpConfig && !launchIntegration?.carries.mcp) {
       const syncResult = await syncMcpConfig({
         workspaceRoot: workingDirectory,
-        settings: mcpSettings ?? { syncEnabled: false, servers: {} },
+        settings: servers.settings,
         clients: [agentCli],
         executionPathStyle,
         hostId: host.id,
@@ -3616,13 +3633,13 @@ async function spawnTerminalNow(
             // for it (`delivered-at-launch`).
             launchSkills: spawnSkillId ? [spawnSkillId] : [],
             agentSetup,
-            ...(launchIntegration
+            ...(launchIntegration || Object.keys(servers.env).length > 0
               ? {
                   integration: {
-                    args: launchIntegration.args,
-                    env: launchIntegration.env,
-                    ...(launchIntegration.settings ? { settings: launchIntegration.settings } : {}),
-                    ...(launchIntegration.pluginDirs ? { pluginDirs: launchIntegration.pluginDirs } : {}),
+                    args: launchIntegration?.args ?? [],
+                    env: { ...launchIntegration?.env, ...servers.env },
+                    ...(launchIntegration?.settings ? { settings: launchIntegration.settings } : {}),
+                    ...(launchIntegration?.pluginDirs ? { pluginDirs: launchIntegration.pluginDirs } : {}),
                   },
                 }
               : {}),

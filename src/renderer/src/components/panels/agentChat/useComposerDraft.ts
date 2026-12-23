@@ -35,11 +35,11 @@ export type DraftSendInput = {
 const sendsOut = new Set<string>()
 
 // The pictures that fit beside the drafts in storage, and how many did not.
-function keptPictures(pictures: readonly ConversationImageAttachment[]) {
+function keptPictures(pictures: readonly ConversationImageAttachment[], room = MAX_PENDING_PICTURE_CHARS) {
   const attachments: ConversationImageAttachment[] = []
   let chars = 0
   for (const picture of pictures) {
-    if (chars + picture.dataBase64.length > MAX_PENDING_PICTURE_CHARS) continue
+    if (chars + picture.dataBase64.length > room) continue
     chars += picture.dataBase64.length
     attachments.push(picture)
   }
@@ -292,25 +292,36 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
     flushDraft()
   }, [key, update, flushDraft])
   /**
-   * Keep the turn that waits in this chat's queue (or, with null, let go of
-   * it), written to storage at once: the queue is the view's, and a reload or
-   * a quit would take it with the view.
+   * Keep the turns that wait in this chat's queue, in order (none lets go of
+   * them), written to storage at once: the queue is the view's, and a reload
+   * or a quit would take it with the view.
    */
   const keepQueued = useCallback(
-    (turn: { text: string; attachments: ConversationImageAttachment[]; metadata: ComposerDraftMetadata } | null) =>
-      store
-        .getState()
-        .putQueued(
-          chat,
-          agentId,
-          turn ? { text: turn.text, ...turn.metadata, ...keptPictures(turn.attachments), at: Date.now() } : null,
-        ),
+    (
+      turns: ReadonlyArray<{
+        text: string
+        attachments: ConversationImageAttachment[]
+        metadata: ComposerDraftMetadata
+      }>,
+    ) => {
+      // One allowance for the pictures of them all: they share storage with every draft.
+      let left = MAX_PENDING_PICTURE_CHARS
+      store.getState().putQueued(
+        chat,
+        agentId,
+        turns.map((turn) => {
+          const kept = keptPictures(turn.attachments, left)
+          for (const picture of kept.attachments) left -= picture.dataBase64.length
+          return { text: turn.text, ...turn.metadata, ...kept, at: Date.now() }
+        }),
+      )
+    },
     [store, chat, agentId],
   )
-  /** Take the turn that a view of this chat left in its queue when it closed, and let go of it. */
-  const takeQueued = useCallback((): QueuedComposerTurn | null => {
+  /** Take the turns that a view of this chat left in its queue when it closed, in order, and let go of them. */
+  const takeQueued = useCallback((): QueuedComposerTurn[] => {
     const found = store.getState().readQueued(chat, agentId)
-    if (found) store.getState().putQueued(chat, agentId, null)
+    if (found.length) store.getState().putQueued(chat, agentId, [])
     return found
   }, [store, chat, agentId])
   return {

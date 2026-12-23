@@ -58,6 +58,7 @@ import {
   createSurfaceFunctions,
   type FunctionHost,
   type FunctionScope,
+  type SurfaceChatQuote,
   type SurfaceChatTarget,
   type SurfaceFileTarget,
 } from './functions.js'
@@ -82,6 +83,8 @@ export type SurfaceReaderOptions = {
   openChat?(chat: SurfaceChatTarget): void
   /** Brings a file of the surface's workspace to the front, at a line and a column, after a press (`openFile`). */
   openFile?(file: SurfaceFileTarget): void
+  /** Puts a passage in a chat's message box as a quote, after a press (`quoteInChat`). It is never sent. */
+  quoteInChat?(quote: SurfaceChatQuote): void
   /** The viewer's language, for the format functions. English by default. */
   locale?: string
   /** The time zone that `formatDate` shows; the machine's own when absent. */
@@ -343,6 +346,7 @@ const EMPTY_VALUE: Readonly<Record<string, { empty: unknown; default: string }>>
   RadioGroup: { empty: '', default: 'defaultValue' },
   Table: { empty: [], default: 'defaultSelected' },
   Tree: { empty: '', default: 'defaultSelected' },
+  Timeline: { empty: '', default: 'defaultSelected' },
   DateTimeInput: { empty: null, default: 'defaultValue' },
 }
 
@@ -395,7 +399,7 @@ function editedValue(type: string, args: readonly unknown[]): unknown {
   if (open) return open.value(args)
   const arg = args[0]
   if (type === 'Table') return isPlainObject(arg) ? arg.keys : undefined
-  if (type === 'Tree') return isPlainObject(arg) ? arg.key : undefined
+  if (type === 'Tree' || type === 'Timeline') return isPlainObject(arg) ? arg.key : undefined
   return arg
 }
 
@@ -623,6 +627,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     },
     openFile: (file) => {
       if (activated) options.openFile?.(file)
+    },
+    quoteInChat: (quote) => {
+      if (activated) options.quoteInChat?.(quote)
     },
   }
   const implementations = createSurfaceFunctions(host)

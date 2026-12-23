@@ -1,15 +1,15 @@
 // The person's Studio chats for capability modules (SDK `getActivityService`,
 // permission `conversation:read`): a summary of every chat in the open
-// workspaces, and the messages the person sent with the end of each reply.
+// workspaces, the messages the person sent with the end of each reply, and the
+// steps of each chat, live and from its history, with every tool call's input
+// and output.
 //
-// Read-only, and narrow on purpose. It reads the transcripts the chat view
-// reads, through the runtime's own reader, and hands back only three things
-// out of them: what the person typed, the tail of the agent's reply text, and
-// the chat's counts. Tool calls, tool output, attachments, reasoning and
-// approvals never leave, and every event is redacted the way the conversation
-// service redacts what it hands modules before anything is read off it.
-// Chats a module started are the person's too and are included; chats in a
-// closed workspace are not reachable here.
+// Read-only. It reads the transcripts that the chat view reads, through the
+// runtime's own readers, and every event is redacted the way the conversation
+// service redacts what it hands modules before anything is read off it. The
+// steps are grouped in module-activity-steps.ts and followed in
+// module-activity-follow.ts. Chats that a module started are the person's too
+// and are included; chats in a closed workspace are not reachable here.
 
 import { conversationWorkingRoot, type AgentState } from '../../shared/agent-state'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
@@ -19,18 +19,28 @@ import {
   type ConversationEvent,
   type ConversationListSessionsInput,
   type ConversationListSessionsResult,
+  type ConversationLoadEarlierInput,
+  type ConversationPageResult,
+  type ConversationToolDetailInput,
+  type ConversationToolDetailResult,
   type ConversationTranscriptInput,
   type ConversationTranscriptResult,
 } from '../../shared/conversation-runtime'
 import type {
+  ActivityChatRef,
   ActivityChatSummary,
   ActivityPrompt,
+  ActivityStepsOptions,
   ModuleActivityErrorCode,
   ModuleActivityRegistry,
 } from '../../shared/modules/activity-service'
 import { redactEvent } from '../companion-agent-service'
 import { quotesToPlainText } from '../../shared/chat-quotes'
 import { copy } from '../../shared/copy'
+import { createChatFollows, type ChatFollowSource } from './chat-follows'
+import { createActivityStepsStream } from './module-activity-follow'
+import { activityStepsPage, createActivityStepsReader } from './module-activity-steps'
+import { followCursor, isRef } from './module-conversation-service'
 
 export type ModuleActivityWorkspace = {
   id: string
@@ -52,6 +62,14 @@ export type ModuleActivityDeps = {
   /** Open workspaces with their agent records, read fresh on each call. */
   getWorkspaces: () => readonly ModuleActivityWorkspace[]
   runtime: ModuleActivityRuntime
+  /** The session API that every follower of a chat reads through. */
+  sessions: {
+    subscribe: ChatFollowSource
+    loadEarlier(input: ConversationLoadEarlierInput): Promise<ConversationPageResult>
+    getToolDetail(input: ConversationToolDetailInput): Promise<ConversationToolDetailResult>
+  }
+  /** Hears when a workspace or an agent record changes, for a follow of a chat not known yet. */
+  onWorkspacesChanged?: (listener: () => void) => () => void
 }
 
 type Failure = { ok: false; code: ModuleActivityErrorCode; message: string }
@@ -70,7 +88,37 @@ type Chat = {
 
 const failure = (code: ModuleActivityErrorCode, message: string): Failure => ({ ok: false, code, message })
 
-export function createModuleActivityRegistry(deps: ModuleActivityDeps): ModuleActivityRegistry {
+export function createModuleActivityRegistry(deps: ModuleActivityDeps): {
+  registry: ModuleActivityRegistry
+  /** End every follow. */
+  dispose(): void
+} {
+  const follows = createChatFollows({
+    follow: (input, listener) => deps.sessions.subscribe(input, listener),
+    onWorkspacesChanged: deps.onWorkspacesChanged,
+  })
+
+  /** The chat of a ref in the open workspaces, and the folder that its log is under. */
+  function find(ref: ActivityChatRef): { workingRoot: string | null } | null {
+    const workspace = deps.getWorkspaces().find((candidate) => candidate.id === ref.workspaceId)
+    const agent = workspace?.agents[ref.agentId]
+    if (!workspace || agent?.runtimeKind !== 'conversation') return null
+    return { workingRoot: conversationWorkingRoot(agent, workspace.folderPath) }
+  }
+
+  function keyOf(ref: unknown): { workspaceRoot: string; workspaceId: string; agentId: string } | Failure {
+    if (!isRef(ref)) return failure('invalid_input', copy.main.moduleHost.moduleActivity.aChatRefNamesIts)
+    const { workspaceId, agentId } = ref
+    const chat = find(ref)
+    if (!chat) return failure('not_found', copy.main.moduleHost.moduleActivity.noChatInWorkspace(agentId, workspaceId))
+    if (!chat.workingRoot)
+      return failure(
+        'unavailable',
+        copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(workspaceId),
+      )
+    return { workspaceRoot: chat.workingRoot, workspaceId, agentId }
+  }
+
   function liveStatus(workspaceId: string, agentId: string): { status: ActivityChatSummary['status']; model?: string } {
     const listed = deps.runtime.listSessions({ workspaceId, agentId })
     if (!listed.ok) return { status: 'absent' }
@@ -126,7 +174,7 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): ModuleAc
     return found
   }
 
-  return {
+  const registry: ModuleActivityRegistry = {
     async listChats(_moduleId, input) {
       const invalid = invalidWindow(input?.from, input?.to, false) ?? invalidWorkspace(input?.workspaceId)
       if (invalid) return failure('invalid_input', invalid)
@@ -171,7 +219,76 @@ export function createModuleActivityRegistry(deps: ModuleActivityDeps): ModuleAc
         return failure('unavailable', error instanceof Error ? error.message : String(error))
       }
     },
+
+    async steps(_moduleId, ref, options) {
+      const invalid = invalidPage(options)
+      if (invalid) return failure('invalid_input', invalid)
+      const key = keyOf(ref)
+      if ('ok' in key) return key
+      try {
+        const read = await deps.sessions.loadEarlier({
+          key,
+          // Past the end of any log: the newest page.
+          beforeCursor: options?.before ?? Number.MAX_SAFE_INTEGER,
+          ...(options?.turnLimit === undefined ? {} : { turnLimit: options.turnLimit }),
+        })
+        if (!read.ok) return failure('unavailable', read.message)
+        const events = read.page.events.map(redactEvent)
+        return { ok: true, page: activityStepsPage(createActivityStepsReader(), { ...read.page, events }) }
+      } catch (error) {
+        return failure('unavailable', error instanceof Error ? error.message : String(error))
+      }
+    },
+
+    followSteps(_moduleId, ref, options, onFrame) {
+      if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleActivity.aChatRefNamesIts)
+      const cursor = followCursor(options)
+      if (typeof cursor === 'string') throw new Error(cursor)
+      const chat = { workspaceId: ref.workspaceId, agentId: ref.agentId }
+      const stream = createActivityStepsStream(cursor, onFrame)
+      const end = follows.open({
+        ref: chat,
+        // Joined without the caller's cursor, which the stream answers itself.
+        cursor: cursor.turnLimit === undefined ? {} : { turnLimit: cursor.turnLimit },
+        find: () => find(chat),
+        gone: copy.main.moduleHost.moduleActivity.thisChatIsNoLonger,
+        deliver: stream.receive,
+      })
+      return () => {
+        end()
+        stream.close()
+      }
+    },
+
+    async stepDetail(_moduleId, ref, callId) {
+      if (typeof callId !== 'string' || !callId.trim())
+        return failure('invalid_input', copy.main.moduleHost.moduleActivity.callIdIsRequired)
+      const key = keyOf(ref)
+      if ('ok' in key) return key
+      try {
+        const read = await deps.sessions.getToolDetail({ ...key, toolUseId: callId })
+        if (!read.ok)
+          return read.code === 'not_found'
+            ? failure('not_found', copy.main.moduleHost.moduleActivity.noDetailOfCall(callId))
+            : failure(read.code, read.message)
+        const { input, output, status, exitCode, mime, clipped } = read.detail
+        return {
+          ok: true,
+          detail: {
+            input,
+            output,
+            status,
+            ...(exitCode === undefined ? {} : { exitCode }),
+            ...(mime === undefined ? {} : { mime }),
+            cut: clipped,
+          },
+        }
+      } catch (error) {
+        return failure('unavailable', error instanceof Error ? error.message : String(error))
+      }
+    },
   }
+  return { registry, dispose: () => follows.dispose() }
 }
 
 /**
@@ -258,4 +375,13 @@ function invalidLimit(limit: unknown): string | null {
   return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= MAX_LIMIT
     ? null
     : copy.main.moduleHost.moduleActivity.limitMustBeAWhole(MAX_LIMIT)
+}
+
+function invalidPage(options: unknown): string | null {
+  const cursor = followCursor(options as ActivityStepsOptions | undefined)
+  if (typeof cursor === 'string') return cursor
+  const before = (options as ActivityStepsOptions | undefined)?.before
+  return before === undefined || (Number.isSafeInteger(before) && before > 0)
+    ? null
+    : copy.main.moduleHost.moduleActivity.beforeMustBeA
 }

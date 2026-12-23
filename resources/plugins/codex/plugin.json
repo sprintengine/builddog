@@ -51,7 +51,8 @@
       { "id": "high", "label": "High" },
       { "id": "xhigh", "label": "Extra high" },
       { "id": "max", "label": "Max" },
-      { "id": "ultra", "label": "Ultra" }
+      { "id": "ultra", "label": "Ultra" },
+      { "id": "persistent", "label": "Persistent" }
     ],
     "default": "medium"
   },

@@ -44,24 +44,21 @@ import {
   MAX_ATTACHMENTS_PER_TURN,
   splitImageDataUrl,
 } from './agentChat/imageAttachments'
-import {
-  attachmentCountLabel,
-  attachmentPreviewUrl,
-  ComposerAttachmentStrip,
-  openAttachmentImage,
-} from './ComposerAttachmentStrip'
+import { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip } from './ComposerAttachmentStrip'
+import { systemViewer } from './agentChat/pictureViewer'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'
 import {
   composerSendAction,
   isConversationBusy,
-  mergeQueuedTurn,
+  moveQueuedTurn,
   queueComposerDraft,
   queuedBusyRetryDelay,
   restoreRefusedText,
   draftAfterRetried,
   stopDisabledForPending,
 } from './agentChat/composerQueue'
+import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { dataTransferHasFiles } from '../../utils/imageFileTransfer'
 import { formatStepDuration } from './agentChat/stepDuration'
 import { isAuthShapedFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
@@ -80,6 +77,7 @@ import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { test, vi } from 'vitest'
+import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
@@ -380,6 +378,16 @@ test('AgentChatView', async () => {
 
   assert.equal(readinessLabel({ kind: 'ready' }), 'Ready')
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
+  assert.match(
+    readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
+    /Tiny was removed from this computer.*Settings, under Agents/,
+  )
+  // One that was renamed takes this chat's id again only under the name that it was first added with.
+  rememberCustomAgentNames([{ id: 'acp-tiny', name: 'Work helper' }])
+  assert.match(
+    readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
+    /^Tiny was removed from this computer/,
+  )
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
 
@@ -984,7 +992,19 @@ test('AgentChatView', async () => {
   const laneWindow = { api: { platform: 'darwin' } as Record<string, unknown> }
   vi.stubGlobal('window', laneWindow)
   await installStudioLoopback(laneWindow).welcomed()
-  const laneMarkup = renderToStaticMarkup(createElement(WorkTimeline, { tools: laneTools, live: true }))
+  const laneMarkup = renderToStaticMarkup(
+    createElement(
+      ConversationLinkProvider,
+      {
+        viewKey: 'view',
+        workspaceId: 'workspace',
+        workspaceRoot: '/repo',
+        cwd: '/repo',
+        agentId: 'agent',
+      } as Parameters<typeof ConversationLinkProvider>[0],
+      createElement(WorkTimeline, { tools: laneTools, live: true }),
+    ),
+  )
   vi.unstubAllGlobals()
   assert.ok(laneMarkup.includes('Explore agent'), 'a running lane names the agent that was spawned')
   assert.ok(laneMarkup.includes('general-purpose agent'), 'concurrent lanes both render')
@@ -1367,43 +1387,6 @@ test('AgentChatView', async () => {
   // never a blank row that reads as nothing queued.
   assert.equal(attachmentCountLabel(1), '1 image', 'the count never reads "1 images"')
 
-  // A second commit while the turn is locked folds into the waiting queued turn.
-  const img = (n: number): ConversationImageAttachment => ({
-    id: `q${n}`,
-    mediaType: 'image/png',
-    dataBase64: 'Zm9v',
-    byteLength: 3,
-  })
-  assert.deepEqual(
-    mergeQueuedTurn(null, 'first', [img(1)]),
-    { text: 'first', attachments: [img(1)], dropped: 0 },
-    'the first commit while busy becomes the queued turn',
-  )
-  assert.deepEqual(
-    mergeQueuedTurn({ text: 'first', attachments: [img(1)] }, 'second', [img(2)]),
-    { text: 'first\nsecond', attachments: [img(1), img(2)], dropped: 0 },
-    'a second commit appends its text and concatenates its images',
-  )
-  assert.equal(
-    mergeQueuedTurn({ text: '', attachments: [] }, 'only text', []).text,
-    'only text',
-    'an empty queued text does not leave a leading newline',
-  )
-  assert.equal(
-    mergeQueuedTurn({ text: 'staged', attachments: [] }, '', [img(1)]).text,
-    'staged',
-    'an image-only commit keeps the queued text as-is',
-  )
-  // The cap is the IPC boundary's, so trimming is right — but a queue that
-  // swallowed the tail of a paste in silence would look like it took everything.
-  const overflowed = mergeQueuedTurn(
-    { text: 'a', attachments: Array.from({ length: MAX_ATTACHMENTS_PER_TURN }, (_, i) => img(i)) },
-    'b',
-    [img(99), img(98)],
-  )
-  assert.equal(overflowed.attachments.length, MAX_ATTACHMENTS_PER_TURN, 'the queued turn never exceeds the cap')
-  assert.equal(overflowed.dropped, 2, 'the trim is counted so the composer can report it')
-
   // A queued turn whose send was refused comes back to the composer even when
   // the person has typed more since, ahead of it, not only onto an empty box.
   assert.equal(restoreRefusedText('', 'queued'), 'queued')
@@ -1481,8 +1464,8 @@ test('AgentChatView', async () => {
     'a text-only bubble is unchanged',
   )
 
-  // A thumbnail is a door, not a picture: clicking one hands the image to the
-  // operating system's viewer, so it has to be a real button with a name of its
+  // A thumbnail is a door, not a picture: clicking one opens it larger, and
+  // from there in the operating system's viewer, so it has to be a real button with a name of its
   // own — a bare <img> is what made the click do nothing at all.
   assert.ok(
     stripMarkup.includes('aria-label="Open screenshot.png"'),
@@ -1504,7 +1487,8 @@ test('AgentChatView', async () => {
         opened.push(input)
       },
     }
-    await openAttachmentImage(staged[0]!)
+    systemViewer(attachmentPreviewUrl(staged[0]!), staged[0]!.name).open()
+    await new Promise((resolve) => setTimeout(resolve))
     assert.deepEqual(
       opened,
       [{ mediaType: 'image/png', dataBase64: 'Zm9v', name: 'screenshot.png' }],
@@ -1519,7 +1503,8 @@ test('AgentChatView', async () => {
         throw new Error('no application knows how to open it')
       },
     }
-    await openAttachmentImage(staged[0]!)
+    systemViewer(attachmentPreviewUrl(staged[0]!), staged[0]!.name).open()
+    await new Promise((resolve) => setTimeout(resolve))
     for (const toast of useToastStore.getState().toasts) reported.push(`${toast.tone}:${toast.title}`)
     assert.ok(reported.includes('error:Couldn’t open that image'), 'a failed open is reported rather than swallowed')
     useToastStore.setState({ toasts: priorToasts })
@@ -1680,7 +1665,7 @@ test('AgentChatView', async () => {
     chatViewSource.indexOf('const commitDraft = useCallback('),
     chatViewSource.indexOf('const openComposerMenu = useCallback('),
   )
-  assert.match(submitSource, /setQueuedTurn\(turn\)/, 'a busy submit queues the message')
+  assert.match(submitSource, /setQueuedTurns\(\(current\) => /, 'a busy submit queues the message')
   assert.match(
     submitSource,
     /resolveComposerDispatch\(\{[\s\S]*?behavior: followUpBehavior[\s\S]*?if \(dispatch === 'steer'\)/,
@@ -1689,7 +1674,7 @@ test('AgentChatView', async () => {
   assert.doesNotMatch(submitSource, /steerOnSend/, 'nothing else hands the message to the running turn')
   assert.doesNotMatch(
     chatViewSource,
-    /useEffect\(\(\) => \{\s*if \(queuedTurn === null[^}]*\}\s*if \(steer/,
+    /useEffect\(\(\) => \{\s*const turn = queuedTurns\[0\][^}]*\}\s*if \(steer/,
     'nothing steers a queued message without the person asking',
   )
 
@@ -1737,10 +1722,10 @@ test('AgentChatView', async () => {
     true,
     'every image attach entry point (paste, drop, picker) is gated on provider support',
   )
-  assert.match(
-    chatViewSource.slice(chatViewSource.indexOf('queueComposerDraft(queuedTurn')),
-    /^[\s\S]{0,300}?setActionError\(queuedDropNotice\(dropped\)\)/,
-    'a queue merge that hit the cap tells the user, instead of trimming in silence',
+  assert.equal(
+    (chatViewSource.match(/\} = queueComposerDraft\(text, attachments, draftMetadata\)/g) ?? []).length,
+    (chatViewSource.match(/setActionError\(queuedDropNotice\(dropped\)\)/g) ?? []).length,
+    'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 
   // The right-click menu (1793) is DOM-bound (pointer coordinates, the field's
@@ -1945,43 +1930,31 @@ test('AgentChatView', async () => {
   console.log('AgentChatView.test.ts (model picker 1772): ok')
 })
 
-test('a draft folded into the queue keeps the queued message first and every attached context', () => {
+test('each draft queued is a message of its own, with its context, and one moves without touching the others', () => {
   const image = (id: string): ConversationImageAttachment => ({
     id,
     mediaType: 'image/png',
     dataBase64: 'Zm9v',
     byteLength: 3,
   })
-  const first = queueComposerDraft(null, 'check the logs', [image('a')], {
-    skillIds: ['review'],
-    mentions: [],
-    files: ['/Users/dev/Desktop/crash.log'],
-  })
+  const metadata = { skillIds: ['review'], mentions: [], files: ['/Users/dev/Desktop/crash.log'] }
+  const none = { skillIds: [], mentions: [], files: [] }
+  const first = queueComposerDraft('check the logs', [image('a')], metadata)
   assert.deepEqual(first, {
-    turn: {
-      text: 'check the logs',
-      attachments: [image('a')],
-      metadata: { skillIds: ['review'], mentions: [], files: ['/Users/dev/Desktop/crash.log'] },
-    },
+    turn: { id: first.turn.id, text: 'check the logs', attachments: [image('a')], metadata },
     dropped: 0,
   })
-  const mention = { kind: 'file' as const, path: 'src/app.ts' }
-  const second = queueComposerDraft(first.turn, 'then fix it', [image('b')], {
-    skillIds: ['review', 'tests'],
-    mentions: [mention],
-    // A file attached to both is sent once.
-    files: ['/Users/dev/Desktop/crash.log', '/Users/dev/Desktop/spec.pdf'],
-  })
-  assert.equal(second.turn.text, 'check the logs\nthen fix it')
-  assert.deepEqual(
-    second.turn.attachments.map((entry) => entry.id),
-    ['a', 'b'],
-  )
-  assert.deepEqual(second.turn.metadata, {
-    skillIds: ['review', 'tests'],
-    mentions: [mention],
-    files: ['/Users/dev/Desktop/crash.log', '/Users/dev/Desktop/spec.pdf'],
-  })
+  // The cap is the IPC boundary's, so trimming is right, but a queue that
+  // swallowed the tail of a paste in silence would look like it took everything.
+  const many = Array.from({ length: MAX_ATTACHMENTS_PER_TURN + 2 }, (_, index) => image(`i${index}`))
+  const overflowed = queueComposerDraft('', many, none)
+  assert.equal(overflowed.turn.attachments.length, MAX_ATTACHMENTS_PER_TURN)
+  assert.equal(overflowed.dropped, 2)
+  const [a, b, c] = [first.turn, queueComposerDraft('/compact', [], none).turn, queueComposerDraft('c', [], none).turn]
+  const texts = (turns: { text: string }[]) => turns.map((turn) => turn.text)
+  assert.deepEqual(texts(moveQueuedTurn([a, b, c], c.id, a.id)), ['c', 'check the logs', '/compact'])
+  assert.deepEqual(texts(moveQueuedTurn([a, b, c], a.id)), ['/compact', 'c', 'check the logs'])
+  assert.deepEqual(moveQueuedTurn([a, b, c], 'gone', a.id), [a, b, c])
 })
 
 test('a busy commit is named by what the follow-up choice makes it, and an idle one still sends', () => {

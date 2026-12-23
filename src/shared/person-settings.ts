@@ -125,6 +125,8 @@ export const OTHER_SETTINGS_REACH = {
   // global setup syncs no setup files, so one desktop's choice would silently
   // stop, or start, the sync of every other one's agents.
   agentSetup: 'person',
+  // The agents that the person added: each is a program, with its keys, on this one computer.
+  customAgents: 'machine',
   notifications: 'pending',
   approvalRules: 'pending',
 } as const satisfies Record<string, SettingReach>

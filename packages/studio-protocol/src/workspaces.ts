@@ -98,7 +98,8 @@ export type StudioCliRuntimeModel = { id: string; label?: string; [member: strin
 /**
  * One agent CLI this Studio can start, as its registry holds it: declared,
  * not probed. Only a row with `agentSelectable` starts as an agent, and only
- * one with `conversational` as a chat.
+ * one with `conversational` as a chat. One whose `source` is `custom` is an
+ * agent that the person added, which runs in chats alone.
  */
 export type StudioCliRuntime = {
   id: string

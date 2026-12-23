@@ -12,6 +12,83 @@
 
 ### Added
 
+- **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
+  background and whose provider does not tell the chat's own agent. The desktop
+  sends the chat an `agent-notice` with the result. A reader built before it
+  ignores the member.
+- **The effort levels of a model.** A listed model carries `effortLevels`, the
+  levels that it lists, cheapest first, and a thread's
+  `capabilities.reasoningEfforts` are now the ones that its own model runs, so
+  they can hold `max`, `ultra` and `persistent`. A level that the chat's model
+  lacks runs at the nearest cheaper one that it has, and `reasoningEffort` names
+  that one. A reader built before it ignores the member.
+- **The faster speed of a model.** `conversation-fast-mode` lets a device turn it
+  on for a chat. A listed model that has one carries `fastMode`, and
+  `defaultModel` on a thread's `models` says the same of the CLI's own default. A
+  thread that runs at it carries `fast`, and `setFastMode` with `on` changes it
+  from the next turn. It can cost more, so it is off until a person turns it on.
+  A reader built before it ignores the members, and a desktop built before it
+  runs every chat at the standard speed.
+- **A chat can move to another agent.** `setModel` takes `cli`, another agent of
+  the desktop's `cliRuntimes.list`, with one of that agent's models, where the
+  desktop advertises `conversation-agent-switch`. The transcript stays one chat,
+  and the `context_handed_off` that records the move carries `from`, the agent
+  that the chat left. A desktop built before it drops `cli` and reads the command
+  as a change of model, so a client sends it only where it is advertised. A reader
+  built before it draws the move as a handoff.
+
+- **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
+  an agent that the person added, when a terminal on its machine can be opened
+  to sign in to it. A reader built before it ignores the member.
+
+- **`sign-in` among the MCP server actions, and `callbackUrl`.** A desktop that
+  can sign in to a chat's MCP server from a device lists `sign-in` in
+  `capabilities.mcpServerActions`. The command answers `authUrl`, and
+  `takesCallbackUrl` where the address that the device's browser ended on can
+  be sent back as `callbackUrl` to finish it. A reader built before it drops
+  `sign-in` from the list, and a desktop built before it never lists it.
+- **A message can decline the request that the agent waits on.** A `send` with
+  `steer` takes `declines`, the `requestId` of a permission or a plan. The
+  desktop declines it and gives the agent the words: with the refusal where the
+  agent takes a reason, else in the turn, else as the next message.
+  `CONVERSATION_DECLINE_SENDS_CAPABILITY` (`conversation-decline-sends`) names a
+  desktop that takes it. A desktop without it drops the member, so the request
+  goes on waiting and the message is held: offer the send only with the
+  capability.
+- **`cancelled` on an `approval_resolved`.** It is `true` where the request's
+  turn, or a turn that went on from it, ended with nobody having answered.
+  `approved` is `false` beside it, which is what a reader built before it reads.
+- **One queued message can be sent now or moved.** `sendQueuedNow` with a
+  `queuedId` sends a message that the desktop holds ahead of the others: into
+  the running turn where the provider takes one, else in place of it.
+  `moveQueued` puts one before `beforeId`, or last without it. Both go with
+  `conversation-queued-sends`. A desktop now sends each held message as a turn
+  of its own, in the order of the `queued` frame, where it used to join them.
+- **A person's Stop holds the queue.** `interrupt` leaves the messages that the
+  desktop holds in place, each with `onHold` in the `queued` frame. `resumeQueued`
+  lets them go on, and so does the person's next message, which goes first. A
+  reader built before it ignores the member and has nothing to change.
+- **`command` on a `ConversationQueuedMessage`**: the message opens with a slash
+  command, so it is never sent into a running turn. A reader built before it
+  ignores the member.
+- **`untilTurnEnds` on a refused `ConversationSessionActionResult`**: a `busy`
+  that lasts as long as the turn does, given to a slash command that was sent to
+  go into the turn. A reader built before it asks again, as for any `busy`.
+- **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
+  stays open until the work ends, for a provider whose background command is the
+  step that started it. A reader built before it ignores the member.
+- **`blocking` on an `approval_requested`.** It is `false` on a question that
+  the agent does not wait for: the agent works on, and the question stays open
+  after its turn has completed. It is answered as any question is, and the
+  desktop passes the answer to the agent as a message. A reader built before it
+  shows the question as one that the turn waits on.
+- **`scheduled`, a kind of `ConversationBackgroundTask`**: a run that the agent
+  set for later in its own process, with `nextRunAt` where the provider says
+  when. A reader built before it leaves the entry out.
+- **`sessionLost` on a `context_handed_off`**: nobody asked for the handoff. The
+  provider session was gone from the machine when a message came for it, and
+  `turnId` names that message's turn. A reader built before it draws the
+  handoff it knows.
 - **`onConversationBranch` on a listed chat's pull request.** It is present when
   the pull request is from the branch that the chat's checkout is on now. A
   chat keeps the pull requests that it opened on a branch it has since left,
@@ -27,6 +104,11 @@
   therefore `string | null`, and `parseConversationUsageLimitNotice` reads a
   null provider only beside `reason: 'restart'`. A reader built before it
   drops such a notice, as it drops any that it cannot read.
+- **`failure` on a `ConversationSubagent`**: the kind of failure that ended a
+  sub-agent, as an `AgentFailure`, beside the words in `error`. `auth_expired`
+  is one whose CLI is not signed in, which the desktop carries on with once a
+  sign-in that names the sub-agent has finished. A reader built before it
+  ignores the member.
 - **`resumeAt` on a `ConversationSubagent`**: when the desktop resumes a
   sub-agent that a usage limit stopped, while that resume is scheduled. A
   reader built before it ignores the member.

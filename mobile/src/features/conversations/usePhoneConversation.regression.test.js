@@ -565,6 +565,20 @@ test("a model switch goes out as setModel, and the thread names the new model on
   assert.equal(listed, 1, "the list is read again to confirm the model");
   h.unmount();
 });
+test("a model of another agent goes out with that agent's CLI, and the list says which agent has the chat", async () => {
+  const h = fixture();
+  h.list(async () => [{ ...thread(), providerId: "codex-agent", modelId: "gpt-6" }]);
+  h.render({ ...thread(), modelId: "model-a" });
+  await settle();
+  const switching = h.render().setModel("gpt-6", "codex");
+  const sent = h.commands.at(-1);
+  assert.equal(JSON.stringify(sent.command), JSON.stringify({ kind: "setModel", modelId: "gpt-6", cli: "codex" }));
+  h.connections[0].handlers.onFrame({ type: "commandResult", commandId: sent.id, ok: true });
+  assert.equal((await switching).ok, true);
+  await settle();
+  assert.equal(h.render().effectiveThread.providerId, "codex-agent");
+  h.unmount();
+});
 test("a refused model switch says why and leaves the model where it was", async () => {
   const h = fixture();
   h.render({ ...thread(), modelId: "model-a" });
@@ -882,6 +896,43 @@ test("taking a held message back sends cancelQueued and says the desktop's reaso
   frames.onFrame({ type: "commandResult", commandId: second.id, ok: false, message: "That message is already being sent." });
   assert.deepEqual(plain(await refused), { ok: false, message: "That message is already being sent." });
   assert.equal(h.render().notice, "", "said where the person asked, not as the chat's notice");
+  h.unmount();
+});
+test("a held message is sent now and moved by the id the desktop's list gives it", async () => {
+  const h = holding();
+  h.render();
+  await settle();
+  const frames = await runTurn(h);
+  const sent = h.render().sendHeldNow("q2");
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "sendQueuedNow", queuedId: "q2" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: false, message: "Answer the agent first, then send this message." });
+  assert.deepEqual(plain(await sent), { ok: false, message: "Answer the agent first, then send this message." });
+  const moved = h.render().moveHeld("q2", { beforeId: "q1" });
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "moveQueued", queuedId: "q2", beforeId: "q1" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  assert.deepEqual(plain(await moved), { ok: true });
+  const resumed = h.render().resumeHeld();
+  assert.deepEqual(plain(h.commands.at(-1).command), { kind: "resumeQueued" });
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  assert.deepEqual(plain(await resumed), { ok: true });
+  h.unmount();
+});
+test("a message written after the turn ended goes behind what the desktop still holds", async () => {
+  const h = holding();
+  h.render();
+  await settle();
+  const frames = h.connections[0].handlers;
+  await h.render().queueSend("goes at once");
+  await settle();
+  assert.equal(h.commands.at(-1).command.queue, undefined);
+  h.render();
+  frames.onFrame({ type: "commandResult", commandId: h.commands.at(-1).id, ok: true });
+  frames.onFrame({ type: "queued", key: { workspaceId: "w", agentId: "a" }, messages: [{ id: "q1", text: "First", createdAt: 1 }] });
+  await settle();
+  h.render();
+  await h.render().queueSend("Second");
+  await settle();
+  assert.equal(h.commands.at(-1).command.queue, true);
   h.unmount();
 });
 /** A desktop that stops one agent by itself, paired with the given scopes. */

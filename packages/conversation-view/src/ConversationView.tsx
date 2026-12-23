@@ -213,7 +213,13 @@ function Row({
     case 'compaction':
       return <p className="se-row se-note">Earlier messages were summarised to make room.</p>
     case 'handoff':
-      return <p className="se-row se-note">Handed off to a new session.</p>
+      return (
+        <p className="se-row se-note">
+          {row.entry.movedTo === undefined
+            ? 'Handed off to a new session.'
+            : `The chat moved to ${row.entry.movedTo || 'another agent'}.`}
+        </p>
+      )
     case 'sideQuestion':
       return (
         <details className="se-row se-note">

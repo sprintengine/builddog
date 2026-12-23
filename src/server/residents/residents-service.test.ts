@@ -128,6 +128,8 @@ async function fakeContainer() {
       end()
       turnEnded?.({ ...chat, type: 'turn_completed' } as ConversationEvent)
       await heldClock.advance(5_000)
+      // The next held message goes once the one before it is known to have gone.
+      await settle()
     },
     /** Holds `resident.chat` open until it is called. */
     holdChat: null as Promise<void> | null,

@@ -107,10 +107,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** What a chat last said of itself, read once: for a moment such as a hover, with nothing to keep in step. */
+export function chatPanelFacts(workspaceId: string | null, agentId: string | null): ChatPanelFacts | null {
+  return workspaceId && agentId ? (published.get(keyOf(workspaceId, agentId)) ?? null) : null
+}
+
 export function useChatPanelFacts(workspaceId: string | null, agentId: string | null): ChatPanelFacts | null {
-  return useSyncExternalStore(subscribe, () =>
-    workspaceId && agentId ? (published.get(keyOf(workspaceId, agentId)) ?? null) : null,
-  )
+  return useSyncExternalStore(subscribe, () => chatPanelFacts(workspaceId, agentId))
 }
 
 /** Called once per chat view: says what the chat is now, and takes it back when the view goes. */

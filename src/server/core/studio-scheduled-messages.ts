@@ -76,6 +76,8 @@ export type StudioScheduledMessagesDeps = {
   }
   /** A workspace's record: the agents (chats) it holds. */
   workspaceRecord: (workspaceId: string) => { agents: Record<string, unknown> } | null
+  /** Whether work that a restart cut short is still to be sent on in the chat, ahead of its held messages. */
+  resumesFirst?: (chat: { workspaceId: string; agentId: string }) => boolean
   /** A conversation host whose sends are recorded as the person's. */
   createHost: () => Pick<ConversationGatewayHost, 'resolveKey' | 'command'>
   /** Where the messages are kept: the data folder's database (`createSnapshotStorage`). */
@@ -94,6 +96,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
     },
     onConversationEvent: (listener) => deps.conversations.onEvent(listener),
     rateLimit: (provider, now) => usageRateLimit(provider, now),
+    ...(deps.resumesFirst ? { resumesFirst: deps.resumesFirst } : {}),
     chatExists: ({ workspaceId, agentId }) => {
       const record = deps.workspaceRecord(workspaceId)
       return Boolean(record && Object.hasOwn(record.agents, agentId))
@@ -103,12 +106,19 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
     // and the chat counts them as their last message. A held message's
     // pictures and files go from where they are kept here, and its skills and
     // mentions as a device's send names them.
-    send: async (chat, text, commandId, carried) => {
+    send: async (chat, text, commandId, carried, options) => {
       host ??= deps.createHost()
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
       if (!key) return { ok: false, message: copy.server.core.studioScheduledMessages.theChatHasNoFolder }
       const [command, held] = heldMessageSend(text, carried)
-      return host.command(key, STUDIO_SCHEDULED_MESSAGE_CLIENT_ID, commandId, command, undefined, { carried: held })
+      return host.command(
+        key,
+        STUDIO_SCHEDULED_MESSAGE_CLIENT_ID,
+        commandId,
+        options?.steer ? { ...command, steer: true } : command,
+        undefined,
+        { carried: held, ...(options?.steer ? { heldAlready: true as const } : {}) },
+      )
     },
     release: (carried, sent) => releaseCarried(deps.dataDir, carried, sent, deps.log),
     ...(deps.now ? { now: deps.now } : {}),
@@ -162,10 +172,18 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
         (message) => message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
       )
   const uploadsRoot = join(dataDir, TAILNET_UPLOADS_DIRNAME)
+  /** Why a held message can no longer be acted on, or null while it waits. */
+  const notWaiting = (chat: { workspaceId: string; agentId: string }, id: string) => {
+    const message = heldIn(chat).find((entry) => entry.id === id)
+    if (!message) return { ok: false as const, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger }
+    return message.sending
+      ? { ok: false as const, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
+      : null
+  }
   return {
-    async hold(chat, text, source, attachments) {
+    async hold(chat, text, source, attachments, byPerson) {
       if (!attachments || (!attachments.images.length && !attachments.files.length)) {
-        const held = scheduled().hold(chat, text, source, attachments && carriedWords(attachments))
+        const held = scheduled().hold(chat, text, source, attachments && carriedWords(attachments), byPerson)
         return held.ok ? { ok: true } : { ok: false, message: held.reason }
       }
       if (scheduled().heldFrom(source) !== null) return { ok: true }
@@ -192,7 +210,7 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
           ),
         }
       }
-      const held = scheduled().hold(chat, text, source, carried)
+      const held = scheduled().hold(chat, text, source, carried, byPerson)
       // Refused, or held already under this command: what was made for it goes.
       if (!held.ok || held.repeat) {
         await rm(folder, { recursive: true, force: true }).catch(() => undefined)
@@ -211,22 +229,38 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
       return scheduled().heldFrom(source) !== null
     },
     cancel(chat, id) {
-      const message = heldIn(chat).find((entry) => entry.id === id)
-      if (!message) return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger }
-      if (message.sending)
-        return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
+      const refused = notWaiting(chat, id)
+      if (refused) return refused
       scheduled().update({ kind: 'delete', id })
       return { ok: true }
     },
+    sendNow(chat, id, steer) {
+      const refused = notWaiting(chat, id)
+      if (refused) return refused
+      scheduled().sendHeldNow(id, steer)
+      return { ok: true }
+    },
+    move(chat, id, beforeId) {
+      const refused = notWaiting(chat, id) ?? (beforeId === undefined ? null : notWaiting(chat, beforeId))
+      if (refused) return refused
+      scheduled().moveHeld(id, beforeId)
+      return { ok: true }
+    },
+    holdBack: (chat) => scheduled().holdBack(chat),
+    resume(chat) {
+      scheduled().release(chat)
+      return { ok: true }
+    },
+    // In the order they go, which the scheduled messages keep.
     list(chat) {
       return heldIn(chat)
         .filter((message) => !message.sending)
-        .sort((a, b) => a.createdAt - b.createdAt)
         .map((message) => ({
           id: message.id,
           text: message.text,
           createdAt: message.createdAt,
           ...(message.failure !== undefined ? { failure: message.failure } : {}),
+          ...(message.onHold ? { onHold: true as const } : {}),
           ...message.carries,
         }))
     },

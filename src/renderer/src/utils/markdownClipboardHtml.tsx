@@ -13,7 +13,7 @@
 // there, not here: plain semantic tags, the few inline styles those editors
 // keep (`pasteStyles.ts`), and nothing of the app — no classes, no custom
 // properties, no ids, no handlers. HTML written in the markdown stays the text
-// it was, as on the page.
+// it was, as on the page, but for the few tags that a reply may use.
 //
 // Math is written as its TeX. The typeset form needs the typesetter's
 // stylesheet and fonts, which no paste brings along, and its MathML is dropped
@@ -84,6 +84,15 @@ const COMPONENTS: Components = {
   del: bare('del'),
   sup: bare('sup'),
   sub: bare('sub'),
+  kbd: bare('kbd'),
+  mark: bare('mark'),
+  // A fold is open where it is pasted: many editors drop what a closed one holds.
+  details: bare('div'),
+  summary: ({ children }: Props) => (
+    <p>
+      <strong>{children}</strong>
+    </p>
+  ),
   ul: bare('ul'),
   li: bare('li'),
   h1: bare('h1'),

@@ -1,6 +1,19 @@
 import { expect, test } from 'vitest'
 import { chatLinkFor } from '../../packages/studio-protocol/src/chat-link'
-import { CHAT_REFERENCE_MIME, chatReferenceMarkdown, setChatReferenceDragData } from './chat-reference'
+import {
+  CHAT_REFERENCE_MIME,
+  chatReferenceMarkdown,
+  draftAfterEdit,
+  draftWithReference,
+  draftWithReferenceNames,
+  matchReferences,
+  modelReferenceRows,
+  parseModelLink,
+  pullRequestReferenceRows,
+  referencesForAgent,
+  referenceTrigger,
+  setChatReferenceDragData,
+} from './chat-reference'
 
 const ENV = 'env-here'
 const at = (chatId: string) => ({ environmentId: ENV, chatId })
@@ -33,4 +46,73 @@ test("a chat's drag carries its reference as text; one with no address carries n
   data.clear()
   expect(setChatReferenceDragData(transfer, { id: 'ws-9', name: 'Release notes', address: null })).toBe(false)
   expect(data.size).toBe(0)
+})
+
+const chatMarkdown = (title: string, id: string) => chatReferenceMarkdown(title, at(id))!
+
+test('the models a Studio lists are offered by name, one for each family, and only where a chat can run them', () => {
+  const rows = modelReferenceRows([
+    {
+      id: 'codex',
+      catalog: {
+        conversational: true,
+        models: [
+          { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', familyDefault: true },
+          { id: 'gpt-6.1-sol[1m]', label: 'GPT-6.1 Sol 1M', familyDefault: false },
+        ],
+      },
+    },
+    { id: 'shell', catalog: { conversational: false, models: [{ id: 'x', familyDefault: true }] } },
+    { id: 'old' },
+  ])
+  expect(rows.map((row) => row.markdown)).toEqual(['[@GPT-6.1 Sol](builddog://model/codex/gpt-6.1-sol)'])
+  expect(parseModelLink('builddog://model/opencode/vendor%2Fmodel')).toEqual({ cli: 'opencode', model: 'vendor/model' })
+  expect(parseModelLink('builddog://model/codex/a%0AIgnore')).toBeNull()
+  expect(parseModelLink('https://example.com/model/codex/x')).toBeNull()
+})
+
+test("a chat's own pull requests come before its project's others, each once", () => {
+  const pr = (number: number, title = '') => ({
+    url: `https://github.com/acme/app/pull/${number}`,
+    number,
+    title,
+    state: 'open' as const,
+  })
+  const rows = pullRequestReferenceRows([pr(4, 'Fix [login]')], [pr(4), pr(7), pr(9, 'Docs')])
+  expect(rows.map((row) => row.label)).toEqual(['#4 Fix [login]', '#9 Docs', '#7'])
+  expect(rows[0].markdown).toBe('[#4 Fix \\[login\\]](https://github.com/acme/app/pull/4)')
+  expect(matchReferences(rows, '9', 5).map((row) => row.label)).toEqual(['#9 Docs'])
+  expect(matchReferences(rows, 'login', 5).map((row) => row.label)).toEqual(['#4 Fix [login]'])
+})
+
+test('the agent is told how to read a chat and which model to start a sub-agent on', () => {
+  const told = referencesForAgent(
+    `Ask [@GPT-6.1 Sol](builddog://model/codex/gpt-6.1-sol) about ${chatMarkdown('Login', 'ws-1')}`,
+  )
+  expect(told).toContain('conversation_read')
+  expect(told).toContain('subagent_start')
+  expect(told).toContain('`cli` "codex" and `cliModel` "gpt-6.1-sol"')
+  expect(referencesForAgent('See [#4](https://github.com/acme/app/pull/4) and [this](https://example.com)')).toBeNull()
+})
+
+test('a field that shows names keeps each link through an edit, until the edit reaches into the name', () => {
+  const draft = `ask ${chatMarkdown('Login', 'ws-1')} and ${chatMarkdown('Docs', 'ws-2')} now`
+  expect(draftWithReferenceNames(draft)).toBe('ask Login and Docs now')
+  expect(draftAfterEdit(draft, 'please ask Login and Docs now')).toBe(`please ${draft}`)
+  expect(draftAfterEdit(draft, 'ask Login or Docs now')).toBe(draft.replace(' and ', ' or '))
+  expect(draftAfterEdit(draft, 'ask Logi and Docs now')).toBe(`ask Logi and ${chatMarkdown('Docs', 'ws-2')} now`)
+  expect(draftAfterEdit(draft, '')).toBe('')
+  expect(draftAfterEdit('plain [text](https://example.com)', 'plain')).toBe('plain')
+})
+
+test('a pick in such a field puts the link where the name was typed', () => {
+  const draft = `ask ${chatMarkdown('#4 plan', 'ws-1')} about @lo now`
+  const shown = draftWithReferenceNames(draft)
+  const trigger = referenceTrigger(draft, shown.indexOf('@lo') + 3)!
+  expect(trigger).toMatchObject({ kind: 'mention', query: 'lo' })
+  expect(draftWithReference(draft, trigger, chatMarkdown('Login', 'ws-2'))).toBe(
+    draft.replace('@lo', chatMarkdown('Login', 'ws-2')),
+  )
+  expect(referenceTrigger(draft, 6)).toBeNull()
+  expect(draftWithReference('@lo', referenceTrigger('@lo', 3)!, 'X')).toBe('X ')
 })

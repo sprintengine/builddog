@@ -179,6 +179,14 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'conversationImport.import',
   'conversationImport.scan',
   'launchSettings.changed',
+  // An agent that the person added names a program that this machine runs.
+  'customAgents.list',
+  'customAgents.save',
+  'customAgents.remove',
+  'customAgents.registry',
+  'customAgents.install',
+  // A server can be a program that this machine runs, and the form carries its keys.
+  'mcpServers.save',
   'launchSettings.get',
   'launchSettings.update',
   // The layouts that the owner saved as templates, traded between the owner's own desktops.

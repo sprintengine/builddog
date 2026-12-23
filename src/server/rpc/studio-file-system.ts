@@ -10,7 +10,7 @@ import type {
   StudioMethodParams,
   StudioMethodResult,
 } from '../../../packages/studio-protocol/src/public'
-import { ImageTooLargeToAttachError } from '../../main/filesystem-read'
+import { FileTooLargeToReadError } from '../../main/filesystem-read'
 import { expandHomePath } from '../../main/home-path'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -366,12 +366,12 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
     },
     stat: (path: string, asking: StudioFileSystemAsking) =>
       reading('files.stat', path, asking, (fs, at) => fs.stat(at)),
-    readImage: async (path: string, purpose: 'attach' | undefined, asking: StudioFileSystemAsking) => {
+    readImage: async (path: string, purpose: 'attach' | 'play' | undefined, asking: StudioFileSystemAsking) => {
       try {
         return await reading('files.readImage', path, asking, (fs, at) => fs.readImage(at, purpose ? { purpose } : {}))
       } catch (error) {
-        // The one failure told in its own words: how large the picture is, and how large it may be.
-        if (error instanceof ImageTooLargeToAttachError)
+        // The one failure told in its own words: how large the file is, and how large it may be.
+        if (error instanceof FileTooLargeToReadError)
           return { ok: false as const, error: { code: 'too_large' as const, message: error.message } }
         throw error
       }

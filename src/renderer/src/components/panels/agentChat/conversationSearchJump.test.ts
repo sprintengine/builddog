@@ -91,6 +91,16 @@ test('a jump walks multiple earlier pages before scrolling and stops after the m
       scrollToRow: scroll,
       pauseFollowing: pause,
       reportError,
+      items: {
+        caughtUp: true,
+        catchUp: () => undefined,
+        following: () => false,
+        resumeFollowing: () => undefined,
+        uncover: () => undefined,
+        openFolds: () => undefined,
+        openLane: null,
+        scroller: () => null,
+      },
     })
     return null
   }

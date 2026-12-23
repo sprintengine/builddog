@@ -30,6 +30,8 @@ export * from './agents.js'
 export * from './terminals.js'
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 export * from './agent-settings.js'
+export * from './custom-agents.js'
+export * from './mcp-servers.js'
 // What a Studio's agents are set up with beyond their CLIs.
 export * from './agent-setup.js'
 // Keeping each machine's agent setup the same as its paired machines'.
@@ -72,6 +74,7 @@ export * from './extensions-types.js'
 export * from './surfaces.js'
 // The surfaces that a chat's agent draws in its chat, kept as records of the chat.
 export * from './agent-surfaces.js'
+export * from './agent-secrets.js'
 export * from './access.js'
 export * from './access-types.js'
 export * from './web-devices.js'

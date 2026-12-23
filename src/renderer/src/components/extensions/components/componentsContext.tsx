@@ -8,6 +8,7 @@ import { COMPONENT_EDIT_PROP } from '../../../../../../packages/extension-sdk/sr
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from '../../ui/tokens'
+import type { ComponentsSaveSecret } from './componentsViewTypes'
 import {
   ComponentGesturesContext,
   componentGestureId,
@@ -22,6 +23,8 @@ export type ComponentsContextValue = {
   grantGesture(stood: boolean): void
   openLink(href: string): void
   readImage(src: string): Promise<string | null>
+  /** Save a SecretField's value, apart from every edit and action; absent where BuildDog there takes none. */
+  saveSecret?: ComponentsSaveSecret
   inert: boolean
   locale: string
   /** The run that drew the tree: the edit protocol's count starts over with a new one. */

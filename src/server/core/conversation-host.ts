@@ -1,4 +1,5 @@
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
+import { fitEffort, modelEfforts, pickedModelTraits, speedForModel } from '../../shared/chat-model-traits'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -30,13 +31,12 @@ import {
   type ConversationWirePullRequest,
   type ConversationWireLocalServer,
   type ConversationWireModels,
-  type ConversationWireMcpServerAction,
   type ConversationLaneSend,
   type ConversationWireMention,
   isStaleConversationSend,
 } from '../../../packages/conversation-protocol/src/public'
 import { backgroundTasksWakeAgent } from '../../shared/conversation/backgroundTasks'
-import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
+import { subagentFailureOf, subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
 import {
   conversationPhaseWorking,
   conversationSummaryPhase,
@@ -67,11 +67,16 @@ import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-setti
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
+import { readResidentRoutineMessage } from '../../shared/residents'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
+import type { StudioCliRuntimes } from './studio-cli-runtimes'
+import { decideSwitch, rowModes, type SwitchDecision } from './conversation-agent-switch'
+import { leadingCommandFor } from '../../main/conversation-commands/leading-command'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { FileSearchResult } from '../../shared/ipc/filesystem'
 import { openConfinedExistingFile } from '../../main/conversation-file-access'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
@@ -160,11 +165,10 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         // control only where there are some.
         reasoningEfforts: [...(capabilities.reasoningEfforts ?? [])],
         // What a device may do to the chat's servers while it runs
-        // (`conversation-mcp-server-actions`). Not a sign-in: the CLI waits
-        // for its callback on this machine, where no device could finish it.
-        mcpServerActions: (capabilities.mcpServerActions ?? []).filter(
-          (action): action is ConversationWireMcpServerAction => action !== 'sign-in',
-        ),
+        // (`conversation-mcp-server-actions`), a sign-in among it: the CLI
+        // waits for its callback on this machine, which requests the address
+        // that the device's browser ended on (`callbackUrl`).
+        mcpServerActions: [...(capabilities.mcpServerActions ?? [])],
       }
     : undefined
 
@@ -207,6 +211,8 @@ export type ConversationGatewayHost = {
    */
   machine?(): { kind: string; color: string; name?: string } | null
   resolveKey(workspaceId: string, agentId: string): ConversationKey | null
+  /** Give a chat at rest its session again, with nothing sent, so that every list says where it stands. */
+  resume?(key: ConversationKey): Promise<{ ok: true } | { ok: false; message: string }>
   subscribe(
     key: ConversationKey,
     cursor: Omit<ConversationSubscribeInput, 'key'>,
@@ -227,9 +233,10 @@ export type ConversationGatewayHost = {
    * Where the picture one step made or looked at is on this disk, read from
    * the conversation's own record of that step. `unknown_conversation` when
    * the workspace has no such chat; `unknown_image` when the chat has no such
-   * step, or the step shows no picture.
+   * step, or the step shows no picture. With `image`, one of the pictures the
+   * step returned, by its place among them.
    */
-  toolImagePath?(key: ConversationKey, toolUseId: string): Promise<ConversationToolImagePath>
+  toolImagePath?(key: ConversationKey, toolUseId: string, image?: number): Promise<ConversationToolImagePath>
   /**
    * A picture the person sent with one of the chat's messages, by the `ref`
    * its `user_message` recorded. Read only from this machine's attachment
@@ -420,6 +427,8 @@ function relay(
 /** What a command carries beside itself (`ConversationGatewayHost.command`). */
 export type ConversationCommandOptions = {
   carried?: ConversationHeldSend
+  /** The send is a held message's own: a steer the turn cannot take is answered `busy`, never held a second time. */
+  heldAlready?: true
   limit?: ConversationPermissionPreset
 }
 
@@ -434,6 +443,8 @@ export function drivesChat(command: ConversationCommand): boolean {
     // A message scheduled, or sent early, is a send all the same.
     case 'scheduleSend':
     case 'sendScheduledNow':
+    case 'sendQueuedNow':
+    case 'resumeQueued':
       return true
     case 'resolveApproval':
       return command.decision !== 'deny'
@@ -470,6 +481,8 @@ export type ConversationGatewayCommandResult = {
   /** With `busy`: when trying again can succeed. */
   retryAfterMs?: number
   notice?: string
+  /** What kind of failure it was, for a chat whose agent did not start. */
+  failure?: AgentFailure
   /** What a command that answers more than yes or no says, as its `commandResult`'s `data` (a `revert`'s files). */
   data?: Record<string, unknown>
 }
@@ -690,7 +703,7 @@ export type ConversationListWorkspace = {
     Record<
       string,
       | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
-          Partial<Pick<AgentState, 'name' | 'conversation'>>)
+          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode'>>)
       | undefined
     >
   >
@@ -711,6 +724,14 @@ export type ConversationRegistryLink = {
    * CLI on the PATH.
    */
   cliRuntimes?: () => ConversationCliRuntimeOverrides | undefined
+  /**
+   * The agent CLIs this machine runs, as `cliRuntimes.list` answers them under
+   * the managed policy: what a chat can move to (`conversation-agent-switch`).
+   * Absent, no chat moves.
+   */
+  agentClis?: StudioCliRuntimes
+  /** Whether a CLI is on this machine, as last detected; undefined where nobody has looked. */
+  agentInstalled?: (cli: string) => boolean | undefined
   /** A person sent one of the workspace's chats a message from a paired device. */
   noteUserMessage?: (workspaceId: string, at: number) => void
   /**
@@ -742,6 +763,8 @@ export type ConversationRegistryLink = {
    * each time the person moved between the phone and the desk.
    */
   reasoningEffortOf?: (key: { workspaceId: string; agentId: string }) => string | null | undefined
+  /** Whether the chat's agent record asks for its model's faster speed, which the runtime runs every turn at. */
+  fastOf?: (key: { workspaceId: string; agentId: string }) => boolean
   /**
    * Writes a choice a paired device made for a chat to its agent record, as the
    * chat view writes the person's own: the record is what the chat starts on
@@ -836,13 +859,15 @@ export type ConversationHeldMessages = {
    * Hold `text` for the chat, with what it `carried` beside it
    * (`conversation-queued-attachments`), which the held messages make their
    * own before answering. `source` names the command it came in on: the same
-   * one twice is held once.
+   * one twice is held once. Only a message `byPerson` lets go what their Stop
+   * holds back.
    */
   hold(
     chat: ChatOf,
     text: string,
     source: string,
-    carried?: ConversationHeldAttachments,
+    carried: ConversationHeldAttachments | undefined,
+    byPerson: boolean,
   ): HeldAnswer | Promise<HeldAnswer>
   /**
    * Whether the command `source` was held already, still held or gone: sent
@@ -852,7 +877,18 @@ export type ConversationHeldMessages = {
   heldBefore?(source: string): boolean
   /** Take a held message back; refused once it is on its way into the chat. */
   cancel(chat: ChatOf, id: string): { ok: true } | { ok: false; message: string }
-  /** What the chat has held now, oldest first, leaving out one already on its way. */
+  /**
+   * Send a held message ahead of the others: into the running turn (`steer`),
+   * else as the chat's next turn. Refused once it is on its way.
+   */
+  sendNow(chat: ChatOf, id: string, steer: boolean): HeldAnswer
+  /** Put a held message before another, or last with none named. Refused once either is on its way. */
+  move(chat: ChatOf, id: string, beforeId?: string): HeldAnswer
+  /** A person stopped the chat's turn: none of what it has held goes until they resume it, or send a message. */
+  holdBack(chat: ChatOf): void
+  /** What a Stop held back goes on, in order. */
+  resume(chat: ChatOf): HeldAnswer
+  /** What the chat has held now, in the order it goes, leaving out one already on its way. */
   list(chat: ChatOf): ConversationQueuedMessage[]
   /** Something held changed, for some chat. */
   onChanged(listener: () => void): () => void
@@ -950,6 +986,8 @@ export type AgentChoicePatch = {
   conversation?: { providerId: string; modelId: string }
   /** Cleared with `undefined`: the chat then runs at its provider's own default. */
   conversationReasoningEffort?: string | undefined
+  /** Cleared with `undefined`: the chat then runs at its model's standard speed. */
+  conversationFast?: true | undefined
 }
 
 /**
@@ -1217,7 +1255,7 @@ export function createConversationGatewayHost(
     string,
     { commandId: string; deviceId: string; promise: Promise<ConversationGatewayCommandResult> }
   >()
-  const sessionFor = (key: ConversationKey) => {
+  const sessionFor = (key: ChatOf) => {
     const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
     return listed.ok
       ? listed.sessions.find(
@@ -1228,6 +1266,39 @@ export function createConversationGatewayHost(
             session.status !== 'failed',
         )
       : undefined
+  }
+  // Whether the chat's agent runs a message as a slash command, judged as the
+  // runtime judges the message when it is sent.
+  const opensWithCommand = (chat: ChatOf, text: string): boolean => {
+    const session = sessionFor(chat)
+    return (
+      leadingCommandFor(text, {
+        cli: session ? cliForConversationProvider(session.providerId) : null,
+        cwd: resolveWorkspaceRoot(chat.workspaceId),
+      }) !== null
+    )
+  }
+  // Send now, for a message held here: into the turn that is running where the
+  // chat's provider takes one, else as the next turn, with the running one
+  // stopped for it. A command is never sent into a turn, so it stops it too.
+  const sendQueuedNow = async (
+    key: ConversationKey,
+    commandId: string,
+    queuedId: string,
+  ): Promise<ConversationGatewayCommandResult> => {
+    const held = registry.heldMessages
+    if (!held) return { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued }
+    const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
+    const live = sessionFor(key)
+    if (live?.status === 'awaiting_approval')
+      return { ok: false, message: copy.server.core.conversationHost.answerTheAgentFirst }
+    const working = live?.status === 'active'
+    const text = held.list(chat).find((message) => message.id === queuedId)?.text ?? ''
+    const steer = working && live.capabilities?.steer === true && !opensWithCommand(chat, text)
+    const sent = held.sendNow(chat, queuedId, steer)
+    if (!sent.ok || !working || steer) return sent
+    // The turn's end is what lets the message go, at the head of the others.
+    return relay(await api.interrupt({ sessionId: live.sessionId, commandId }))
   }
   // How loose the chat runs, for a caller's limit: its newest session's
   // preset, else the one its record resumes it on, as its listed thread says
@@ -1254,6 +1325,7 @@ export function createConversationGatewayHost(
       const latest = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0]
       const providerId = agent.conversation?.providerId ?? latest?.providerId ?? ''
       const error = agent.subagentEnd?.error
+      const failure = subagentFailureOf(agent, latest)
       const round = agent.subagentRound
       rows.push({
         ...key,
@@ -1269,6 +1341,7 @@ export function createConversationGatewayHost(
         startedAt: wholeNumber(parent.startedAt) ?? 0,
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
+        ...(failure ? { failure } : {}),
         // One that a usage limit stopped says when it resumes, as its row here does.
         ...(epoch(agent.subagentEnd?.resumeAt) ? { resumeAt: Math.trunc(agent.subagentEnd.resumeAt) } : {}),
         // A resumed one says which round it is on, so a device draws one row
@@ -1302,6 +1375,13 @@ export function createConversationGatewayHost(
   const threadFor = async (key: ConversationKey) => {
     const indexed = await runtime.listThreads(key)
     return indexed.ok ? indexed.threads.find((entry) => entry.agentId === key.agentId) : undefined
+  }
+  // A sub-agent whose CLI was not signed in never opened a session, so there is
+  // no transcript to resume: its record says what to start it on.
+  const neverStarted = (key: ConversationKey): { providerId: string; model: string } | undefined => {
+    const agent = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+    if (!isSubagentRecord(agent) || !agent?.conversation) return undefined
+    return { providerId: agent.conversation.providerId, model: agent.conversation.modelId }
   }
   // The folder a chat works in, for what a paired device's composer reads of
   // it: its live session's (a New chat's pool worktree), else its
@@ -1376,7 +1456,7 @@ export function createConversationGatewayHost(
     let request = starting.get(id)
     if (!request) {
       request = (async () => {
-        const thread = await threadFor(key)
+        const thread = (await threadFor(key)) ?? neverStarted(key)
         if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
         const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
         const cliRuntimes = registry.cliRuntimes?.()
@@ -1532,17 +1612,146 @@ export function createConversationGatewayHost(
       return switched.code === 'ceiling_exceeded'
         ? { ok: false, code: switched.code, message: switched.message }
         : { ok: false, message: switched.message }
-    registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
+    registry.writeAgentChoice?.(key, {
+      conversation: { providerId: session.providerId, modelId },
+      ...speedForModel(
+        registry.fastOf?.(key) === true,
+        pickedModelTraits(models.options, modelId, models.defaultModel),
+      ),
+    })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
-  // The effort a chat runs at, as its record keeps it and a send applies it:
-  // only a level its provider runs, as the chat view reads it.
+  // A switch to another of this machine's agents, which takes the chat over
+  // with the person's next message (ConversationRuntime.switchAgent). Asked of
+  // the agents and models that this machine's own picker offers under its
+  // policy, and never at a looser permission than the chat has. The chat's
+  // record then names the new agent. Nothing is started or resumed for it,
+  // and a resume that a usage limit left is let go: it was the old agent's.
+  const switchAgent = async (
+    key: ConversationKey,
+    cli: string,
+    modelId: string,
+    limit?: ConversationPermissionPreset,
+  ): Promise<ConversationGatewayCommandResult> => {
+    const words = copy.server.core.conversationHost
+    const record = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+    if (isSubagentRecord(record)) return { ok: false, message: words.aSubagentStaysWithItsAgent }
+    const providerId = conversationProviderForCli(cli)
+    const listed = await registry.agentClis?.list(cli)
+    const row = listed?.ok ? listed.clis[0] : undefined
+    if (!providerId || !row || registry.agentInstalled?.(cli) === false)
+      return { ok: false, message: words.thisMachineCannotRunThatAgent }
+    const label = row.displayName ?? cli
+    const capabilities = runtime.getProviderCapabilities(providerId)
+    // An agent that names its own models takes no other: the row's are its terminal's.
+    const picker = capabilities?.models ? undefined : (row.catalog?.models as Array<{ id?: unknown }> | undefined)
+    const unlisted = modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)
+    // An agent that names its own models is started to be asked, so only for a model that it must name.
+    const models =
+      unlisted || !capabilities?.models ? await modelsFor(providerId, undefined, undefined, key.workspaceRoot) : null
+    if (unlisted && !models?.options.some((option) => option.id === modelId))
+      return { ok: false, code: 'unsupported_model', message: words.doesNotOfferThatModel(label) }
+    const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId ?? record?.conversation?.providerId
+    const sessions = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
+    const running = {
+      // A chat that no session is listed for keeps its mode on its record.
+      permissionMode: record?.cliPermissionMode,
+      ...permissionFor(key, sessions.ok ? sessions.sessions : []),
+    }
+    const fromCli = from ? cliForConversationProvider(from) : null
+    const old = running.permissionMode && fromCli ? await registry.agentClis?.list(fromCli) : undefined
+    const readOnly = rowModes(old?.ok ? old.clis[0] : undefined).some(
+      (mode) => mode.id === running.permissionMode && mode.readOnly,
+    )
+    const effort = registry.reasoningEffortOf?.(key) ?? undefined
+    const kept = registry.fastOf?.(key) === true
+    // On only where the chat shows it: the model that it has now may have none, or be hidden since.
+    const now = kept ? await runsOn(key) : null
+    const fast =
+      now?.providerId && now.modelId ? hasFast(await modelsFor(now.providerId, now.session), now.modelId) : false
+    const decided: { move?: SwitchDecision } = {}
+    const moved = await runtime.switchAgent(
+      {
+        key,
+        providerId,
+        modelId,
+        ...(record?.conversationMode ? { mode: record.conversationMode } : {}),
+        ...(record?.conversation ? { from: record.conversation } : {}),
+      },
+      (undo, back) => {
+        const move = decideSwitch({
+          now: {
+            preset: running.permissionPreset,
+            ...(running.permissionMode ? { mode: running.permissionMode } : {}),
+            ...(effort ? { effort } : {}),
+            ...(fast ? { fast } : {}),
+          },
+          readOnly,
+          undo,
+          back,
+          row,
+          offered: capabilities?.permissionPresets,
+          efforts: effortsOn(capabilities, models, modelId),
+          hasFast: hasFast(models, modelId),
+          limit,
+        })
+        if (!move) return words.thatAgentHasNoPermissionAsStrict(label)
+        decided.move = move
+        return move.undo
+      },
+    )
+    if (!moved.ok) return moved
+    const { permission, restored, effort: nextEffort, fast: nextFast } = decided.move!
+    registry.writeAgentChoice?.(key, {
+      conversation: { providerId, modelId },
+      cliPermissionPreset: permission.preset,
+      cliPermissionMode: permission.mode?.id,
+      ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
+      ...(nextFast !== kept ? { conversationFast: nextFast || undefined } : {}),
+    })
+    registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
+    return restored || permission.preset === running.permissionPreset
+      ? { ok: true }
+      : {
+          ok: true,
+          notice: words.thatAgentRunsAt(label, permission.mode?.label ?? words.presetNames[permission.preset]),
+        }
+  }
+  // What a chat runs on. One at rest starts on what its record names, which may
+  // be newer than what it last ran.
+  const runsOn = async (key: ConversationKey) => {
+    const session = sessionFor(key)
+    const picked = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.conversation
+    const thread = session || picked ? null : await threadFor(key)
+    return {
+      session,
+      providerId: session?.providerId ?? picked?.providerId ?? thread?.providerId,
+      modelId: session?.modelId ?? picked?.modelId ?? thread?.model,
+    }
+  }
+  const effortsOn = (
+    capabilities: ConversationSessionSummary['capabilities'] | undefined,
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): readonly string[] =>
+    modelEfforts(
+      capabilities?.reasoningEfforts,
+      pickedModelTraits(models?.options, modelId, models?.defaultModel).effortLevels,
+    )
+  // The levels a chat's own model runs, and the one it runs at: its record's,
+  // as the model can take it. The runtime fits each turn's the same way.
   const effortOf = (
     key: { workspaceId: string; agentId: string },
     capabilities: ConversationSessionSummary['capabilities'] | undefined,
-  ): Pick<ConversationThread, 'reasoningEffort'> => {
-    const effort = registry.reasoningEffortOf?.(key) ?? undefined
-    return effort && capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'reasoningEffort' | 'capabilities'> => {
+    const levels = effortsOn(capabilities, models, modelId)
+    const effort = fitEffort(registry.reasoningEffortOf?.(key), levels)
+    return {
+      ...capabilitiesOf(capabilities && { ...capabilities, reasoningEfforts: [...levels] }),
+      ...(effort ? { reasoningEffort: effort } : {}),
+    }
   }
   // The chat's effort, as its own effort control sets it: written to its
   // record, which every turn sent to it reads, whichever device sends it. A
@@ -1555,16 +1764,46 @@ export function createConversationGatewayHost(
   ): Promise<ConversationGatewayCommandResult> => {
     if (!registry.writeAgentChoice || !registry.reasoningEffortOf)
       return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoReasoning }
-    const session = sessionFor(key)
-    const providerId = session?.providerId ?? (await threadFor(key))?.providerId
-    if (!providerId) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
-    const levels = (session?.capabilities ?? runtime.getProviderCapabilities(providerId))?.reasoningEfforts ?? []
+    const { session, providerId, modelId } = await runsOn(key)
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    const levels = effortsOn(
+      session?.capabilities ?? runtime.getProviderCapabilities(providerId),
+      await modelsFor(providerId, session),
+      modelId,
+    )
     if (levels.length === 0) return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentHasNo }
     if (effort !== undefined && !levels.includes(effort))
       return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentDoesNot(effort) }
     registry.writeAgentChoice(key, { conversationReasoningEffort: effort })
     // As the chat view says it: the turn running, if any, keeps its own.
     return { ok: true, ...(session ? { notice: copy.server.core.conversationHost.reasoningEffortAppliesFromThe } : {}) }
+  }
+  // The chat's faster speed, as its Fast switch sets it. It can cost more, so it
+  // is listed and taken only where the chat's own model says that it has one.
+  const hasFast = (models: ConversationWireModels | null, modelId: string): boolean =>
+    pickedModelTraits(models?.options, modelId, models?.defaultModel).fastMode === true
+  const fastOf = (
+    key: { workspaceId: string; agentId: string },
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'fast'> =>
+    registry.fastOf?.(key) && hasFast(models, modelId) ? { fast: true as const } : {}
+  const setFastMode = async (key: ConversationKey, on: boolean): Promise<ConversationGatewayCommandResult> => {
+    if (!registry.writeAgentChoice || !registry.fastOf)
+      return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoFast }
+    const { session, providerId, modelId } = await runsOn(key)
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    if (on && !hasFast(await modelsFor(providerId, session), modelId))
+      return { ok: false, message: copy.server.core.conversationHost.thisModelHasNoFast }
+    registry.writeAgentChoice(key, { conversationFast: on ? true : undefined })
+    return {
+      ok: true,
+      ...(session?.status === 'active' || session?.status === 'awaiting_approval'
+        ? { notice: copy.server.core.conversationHost.fastAppliesFromThe(on) }
+        : {}),
+    }
   }
   // The machine once per workspace, and the pull requests in one read of the
   // record for the whole list. A failed read leaves the rows without them, as
@@ -1723,8 +1962,13 @@ export function createConversationGatewayHost(
             // first turn. A chat at rest used to be listed with none, so a
             // client read it as taking no pictures, and a screenshot dropped
             // into it went over as the path of a file on the other machine.
-            ...capabilitiesOf(summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
-            ...effortOf(key, summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
+            ...effortOf(
+              key,
+              summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId),
+              models,
+              thread.model,
+            ),
+            ...fastOf(key, models, thread.model),
             ...turnStartOf(summary),
             ...workingSinceOf(summary),
             ...backgroundWorkOf(summary),
@@ -1753,8 +1997,13 @@ export function createConversationGatewayHost(
           ...permissionFor(summary, sessions),
           ...(models ? { models } : {}),
           sessionId: summary.sessionId,
-          ...capabilitiesOf(summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
-          ...effortOf(summary, summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
+          ...effortOf(
+            summary,
+            summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId),
+            models,
+            summary.modelId,
+          ),
+          ...fastOf(summary, models, summary.modelId),
           ...turnStartOf(summary),
           ...workingSinceOf(summary),
           ...backgroundWorkOf(summary),
@@ -1808,6 +2057,10 @@ export function createConversationGatewayHost(
       const workspaceRoot = resolveWorkspaceRoot(workspaceId)
       return workspaceRoot ? { workspaceRoot, workspaceId, agentId } : null
     },
+    resume: async (key) => {
+      const resumed = await ensureSession(key)
+      return resumed.ok ? { ok: true } : resumed
+    },
     subscribe: (key, cursor, listener) =>
       api.subscribe(
         { key, afterSeq: cursor.afterSeq, generation: cursor.generation, turnLimit: cursor.turnLimit },
@@ -1818,8 +2071,8 @@ export function createConversationGatewayHost(
     getEvent: (key, seq, id) => api.readEvent({ ...key, seq, id }),
     getTurnDiff: (key, turnSeq, path) => api.getTurnDiff({ key, turnSeq, path }),
     getConversationDiff: (key, path) => api.getConversationDiff({ key, path }),
-    toolImagePath(key, toolUseId) {
-      const id = JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId, toolUseId])
+    toolImagePath(key, toolUseId, image) {
+      const id = JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId, toolUseId, image])
       const now = Date.now()
       const kept = imagePaths.get(id)
       if (kept && now - kept.at < IMAGE_PATH_TTL_MS) return kept.found
@@ -1834,12 +2087,18 @@ export function createConversationGatewayHost(
         const tool = await runtime.findToolCall({ ...key, toolUseId })
         // A step declined, stopped or failed shows no picture in the chat,
         // so its file is not served either.
-        if (tool?.status && tool.status !== 'ok') return { ok: false, code: 'unknown_image' }
+        // What a failed step returned is shown with its error, as it is here.
+        const failedWithPictures = image !== undefined && tool?.status === 'error'
+        if (tool?.status && tool.status !== 'ok' && !failedWithPictures) return { ok: false, code: 'unknown_image' }
         // Nor one not yet ended: a read still waiting on its approval may be
         // declined, and the chat's device draws a picture only once it is done.
         if (tool?.ended === false) return { ok: false, code: 'unknown_image' }
         settled = tool?.status === 'ok' || tool?.ended === true
-        const recorded = tool ? conversationImagePathOf(tool) : null
+        const recorded = !tool
+          ? null
+          : image === undefined
+            ? conversationImagePathOf(tool)
+            : (tool.images?.[image] ?? null)
         if (!recorded) return { ok: false, code: 'unknown_image' }
         // A chat's recorded path is this machine's own: a WSL chat is its
         // distribution's Studio's, which serves its pictures there.
@@ -1983,7 +2242,16 @@ export function createConversationGatewayHost(
       for (const id of [...uploads.keys()]) discardUpload(id)
     },
     ...(registry.heldMessages
-      ? { watchQueued: (key, listener) => watchHeld(registry.heldMessages!, key, listener) }
+      ? {
+          watchQueued: (key, listener) => {
+            const held = registry.heldMessages!
+            const list = (chat: ChatOf): ConversationQueuedMessage[] =>
+              held
+                .list(chat)
+                .map((message) => (opensWithCommand(chat, message.text) ? { ...message, command: true } : message))
+            return watchHeld({ list, onChanged: (changed) => held.onChanged(changed) }, key, listener)
+          },
+        }
       : {}),
     // As the chat view's /btw asks one: of the chat's session, started first
     // when there is none, as a send would start it, and kept out of the chat.
@@ -2078,9 +2346,20 @@ export function createConversationGatewayHost(
           })
       }
       const bound = limit ? { limit } : {}
-      if (command.kind === 'setModel') return setModel(key, commandId, command.modelId, fingerprint, limit)
+      if (command.kind === 'setModel') {
+        const { cli, modelId } = command
+        return cli === undefined
+          ? setModel(key, commandId, modelId, fingerprint, limit)
+          : receipted(key, deviceId, commandId, async () => {
+              const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId
+              return from !== undefined && cliForConversationProvider(from) === cli
+                ? setModel(key, commandId, modelId, fingerprint, limit)
+                : switchAgent(key, cli, modelId, limit)
+            })
+      }
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
+      if (command.kind === 'setFastMode') return setFastMode(key, command.on)
       if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)
       const held = registry.heldMessages
       const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
@@ -2100,6 +2379,17 @@ export function createConversationGatewayHost(
             ? held.cancel(chat, command.queuedId)
             : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
         )
+      if (command.kind === 'moveQueued')
+        return Promise.resolve(
+          held
+            ? held.move(chat, command.queuedId, command.beforeId)
+            : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
+        )
+      if (command.kind === 'resumeQueued')
+        return Promise.resolve(
+          held ? held.resume(chat) : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
+        )
+      if (command.kind === 'sendQueuedNow') return sendQueuedNow(key, commandId, command.queuedId)
       // As this machine's own Edit from here and Revert: the runtime refuses
       // either in words while a turn runs, and neither needs a live session,
       // so neither resumes a chat at rest: after a rewind, the next message,
@@ -2148,7 +2438,9 @@ export function createConversationGatewayHost(
         if (heldMessages.heldBefore?.(source)) return { ok: true }
         const read = await carriedBy(key, deviceId, send)
         if (!read.ok) return read
-        const holding = await heldMessages.hold(chat, send.message, source, read.carried)
+        // A long-lived agent's routine comes over the desktop's connection as a person's words do.
+        const byPerson = !registry.sendOrigin && !readResidentRoutineMessage(send.message)
+        const holding = await heldMessages.hold(chat, send.message, source, read.carried, byPerson)
         // Its pictures are in the held message now, and its files are its own:
         // their staged copies and references go, as a sent message's do.
         if (holding.ok) for (const id of send.uploadIds ?? []) spendUpload(id)
@@ -2176,11 +2468,16 @@ export function createConversationGatewayHost(
         // Not one in a mode of its own: held, it would go in the default one.
         // Refused busy, which a phone sends again as it does any send made
         // mid-turn.
-        if (command.kind !== 'send' || !held || command.mode)
+        if (command.kind !== 'send' || !held || command.mode || options?.heldAlready)
           return { ok: false, code: 'busy', retryAfterMs: SEND_BUSY_RETRY_MS, message: reason }
         const stale = staleHold()
         if (stale) return stale
+        const waiting = held.list(chat)[0]
         const holding = await holdMessage(command, held)
+        // What the person wrote as they declined a request goes next, ahead of
+        // what already waits.
+        const reply = command.declines && waiting ? held.list(chat).at(-1) : undefined
+        if (holding.ok && waiting && reply && reply.id !== waiting.id) held.move(chat, reply.id, waiting.id)
         return holding.ok
           ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding
@@ -2191,17 +2488,35 @@ export function createConversationGatewayHost(
       const joinsTurn = live?.status === 'active' || live?.status === 'awaiting_approval'
       // Not asked of a provider that cannot take one: the runtime would only
       // refuse it, after resolving its skills and mentions.
-      if (joinsTurn && live?.capabilities?.steer !== true)
+      if (joinsTurn && live?.capabilities?.steer !== true) {
+        // The request that it declines is still declined, before the words
+        // wait. One answered meanwhile stays as it was answered.
+        if (command.kind === 'send' && command.declines)
+          return api
+            .resolveApproval({
+              sessionId: live!.sessionId,
+              commandId: `${commandId}:decline`,
+              requestId: command.declines,
+              approved: false,
+              decision: 'deny',
+            })
+            .then(() => holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA))
         return holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA)
+      }
       const stamp = fingerprint ? { commandFingerprint: fingerprint } : {}
       const execute = async (): Promise<ConversationGatewayCommandResult> => relay(await run())
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
         let session = sessionFor(key)
         // A send, or a preset switch, reaches a conversation with no live
-        // session by resuming it; the switch then applies to that session.
+        // session by resuming it; the switch then applies to that session. So
+        // does an answer, which a question that no turn waits on takes later.
         if (
           !session &&
-          (command.kind === 'send' || command.kind === 'setPermissionPreset' || command.kind === 'messageSubagent')
+          (command.kind === 'send' ||
+            command.kind === 'setPermissionPreset' ||
+            command.kind === 'messageSubagent' ||
+            command.kind === 'answerQuestion' ||
+            command.kind === 'resolveApproval')
         ) {
           const resumed = await ensureSession(key)
           if (!resumed.ok) return resumed
@@ -2214,10 +2529,8 @@ export function createConversationGatewayHost(
         if (!session) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
         switch (command.kind) {
           case 'send': {
-            // Only a level the chat's provider runs, as the chat view checks it.
             const effort = registry.reasoningEffortOf?.(key) ?? undefined
-            const turnEffort =
-              effort && session.capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+            const turnEffort = effort ? { reasoningEffort: effort } : {}
             const ids = command.uploadIds ?? []
             const heldCount = (carried?.images.length ?? 0) + (carried?.files.length ?? 0)
             if (ids.length + heldCount > MAX_ATTACHMENTS_PER_TURN)
@@ -2235,7 +2548,7 @@ export function createConversationGatewayHost(
               ids.every((id) => spent.get(id)?.deviceId === deviceId && spent.get(id)?.commandId === commandId)
             // Into the running turn, where there is one; with none, the runtime
             // sends it as the next turn, as an ordinary send.
-            const turnSteer = steer ? { steer: true } : {}
+            const turnSteer = steer ? { steer: true, ...(command.declines ? { declines: command.declines } : {}) } : {}
             // When the person wrote it, and whether they confirmed one written
             // long ago: the runtime refuses an unconfirmed old one and records
             // the time on the message.
@@ -2403,6 +2716,9 @@ export function createConversationGatewayHost(
             return sent
           }
           case 'interrupt':
+            // A person's Stop holds what waits in the chat, before the turn's end
+            // can let it go. Another agent's does not.
+            if (!registry.sendOrigin) held?.holdBack(chat)
             return api.interrupt({ sessionId: session.sessionId, commandId, ...stamp })
           // One agent, as its Stop on this machine stops it: never a resume,
           // since an agent runs only in a live session. Sent twice, the second
@@ -2422,12 +2738,21 @@ export function createConversationGatewayHost(
           // action its provider does not take. Sent twice, a reconnect
           // reconnects again and a switch finds the server where it left it.
           case 'mcpServerAction': {
-            const done = await runtime.mcpServerAction({
-              sessionId: session.sessionId,
-              serverId: command.serverId,
-              action: command.action,
-            })
-            return done.ok ? { ok: true } : { ok: false, message: done.message }
+            const { sessionId } = session
+            const act = async (): Promise<ConversationGatewayCommandResult> => {
+              const done = await runtime.mcpServerAction({
+                sessionId,
+                serverId: command.serverId,
+                action: command.action,
+                ...(command.callbackUrl === undefined ? {} : { callbackUrl: command.callbackUrl }),
+              })
+              if (!done.ok) return { ok: false, message: done.message }
+              const { ok: _ok, ...answer } = done
+              return { ok: true, ...(answer.authUrl ? { data: answer } : {}) }
+            }
+            // A sign-in sent twice is the same sign-in: finished once, its
+            // address is spent, and a second one would replace the first.
+            return command.action === 'sign-in' ? receipted(key, deviceId, commandId, act) : act()
           }
           case 'resolveApproval':
             return api.resolveApproval({

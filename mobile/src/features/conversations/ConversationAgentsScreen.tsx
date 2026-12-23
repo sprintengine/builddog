@@ -17,6 +17,7 @@ import {
   subagentEntries,
   subagentsFooter,
   subagentThread,
+  subagentSignedOut,
   type SubagentChatParent,
   type SubagentEntry,
 } from "./subagentLogic";
@@ -64,7 +65,12 @@ export function ConversationAgentsScreen({
           live &&
           onOpenSubagent({
             thread: subagentThread(entry.subagent, live.effectiveThread),
-            parent: { agentId: conversation.agentId, name: live.effectiveThread.title, main: !live.parent },
+            parent: {
+              agentId: conversation.agentId,
+              name: live.effectiveThread.title,
+              main: !live.parent,
+              ...(subagentSignedOut(entry.subagent) ? { signedOut: true } : {}),
+            },
           })
         }
       />

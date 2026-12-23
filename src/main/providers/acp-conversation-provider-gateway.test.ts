@@ -214,3 +214,34 @@ test('an ACP chat whose gateway cannot be resolved still starts, with only its o
     provider.disposeAll?.()
   }
 })
+
+// Only an agent that was measured to send its model every tool, and to read its list again in the middle of a turn.
+for (const profile of ACP_PROFILES)
+  for (const version of ['1.18.32', '2.0.32'])
+    test(`${profile.displayName} ${version} is handed the ${profile.cli === 'opencode' && version.startsWith('1.') ? 'short' : 'whole'} list of tools`, async () => {
+      const answers = agent(false).replace(
+        'protocolVersion: 1,',
+        `protocolVersion: 1, agentInfo: { name: 'agent', version: '${version}' },`,
+      )
+      const provider = createAcpConversationProvider(
+        { ...profile, authenticate: undefined, sideChannel: undefined, minimumVersion: undefined },
+        {
+          detect: async () => `/usr/local/bin/${profile.cli}`,
+          buildEnv: async () => ({ PATH: process.env.PATH }),
+          resolveStudioMcpServer: async () => LOCAL_GATEWAY,
+          spawnChild: (() =>
+            spawn(process.execPath, ['-e', answers], { stdio: ['pipe', 'pipe', 'pipe'] })) as unknown as typeof spawn,
+          startupTimeoutMs: 5_000,
+        },
+      )
+      const input = sessionInput(profile)
+      try {
+        await provider.startSession(input)
+        const env = envOf((await report(provider, input)).told[0]!.mcpServers[0]!)
+        expect(env.BUILDDOG_SHORT_TOOL_LIST).toBe(
+          profile.cli === 'opencode' && version.startsWith('1.') ? '1' : undefined,
+        )
+      } finally {
+        provider.disposeAll?.()
+      }
+    })

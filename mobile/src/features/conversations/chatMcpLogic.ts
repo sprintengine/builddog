@@ -96,3 +96,25 @@ export function nextMcpRead(
   if (answer.ok) return { state: "ready", servers: answer.data };
   return current.state === "ready" ? current : { state: "failed", message: answer.message };
 }
+
+/** What a sign-in answered: the page to sign in at, and whether the address it ends on can be sent back. */
+export type McpSignInAnswer =
+  | { ok: true; page: string | null; takesAddress: boolean }
+  | { ok: false; message: string };
+
+/** Starts a server's sign-in or, with the address the browser ended on, finishes it. */
+export type McpSignIn = (serverId: string, callbackUrl?: string) => Promise<McpSignInAnswer>;
+
+/** A sign-in's answer, read fail-soft: only a web page is opened. */
+export function readMcpSignInAnswer(answer: Record<string, unknown> | undefined): McpSignInAnswer {
+  const page = typeof answer?.authUrl === "string" && /^https?:\/\//iu.test(answer.authUrl) ? answer.authUrl : null;
+  return { ok: true, page, takesAddress: page !== null && answer?.takesCallbackUrl === true };
+}
+
+/**
+ * Whether a server's row offers Sign in: it waits on one, and the chat's
+ * desktop takes one from a device, which it lists among the chat's actions.
+ */
+export function phoneOffersMcpSignIn(server: ChatMcpServer, actions: readonly string[] | undefined): boolean {
+  return server.status === "needs-auth" && actions?.includes("sign-in") === true;
+}

@@ -1,10 +1,12 @@
 import type { StudioClient } from '../../client-runtime/src/public.js'
 import {
   STUDIO_SURFACE_LIMITS,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   parseStudioSurfaceDown,
   studioUtf8Bytes,
   type StudioSurfacePanelRef,
   type StudioSurfacePush,
+  type StudioSurfaceSecret,
   type StudioSurfaceUp,
 } from '../../studio-protocol/src/public.js'
 import {
@@ -14,7 +16,7 @@ import {
   type ExtensionDoorNavEventName,
   type ExtensionDoorNavEvents,
 } from '../../extension-sdk/src/door-nav.js'
-import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
+import type { SurfaceChatQuote, SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
@@ -40,7 +42,7 @@ import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type Su
 // envelopes come from, where its presses go and its sentences differ.
 
 /** What a surface panel session needs of a Studio client. */
-export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request'>
+export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request' | 'supports'>
 
 /** What the client draws. */
 export type SurfacePanelState = {
@@ -76,6 +78,14 @@ export type SurfacePanelSession = {
   subscribe(listener: () => void): () => void
   /** A press or an edit from the drawn tree, with the client's gesture grant for this press. */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /** Whether the Studio takes a SecretField's value now: one before that capability does not. */
+  savesSecrets(): boolean
+  /**
+   * Save what the person typed in a SecretField, apart from every action. Once
+   * the Studio has kept it, `callback` (the field's `onSaved`) is dispatched
+   * with no argument: the panel hears that it was saved and never the value.
+   */
+  saveSecret(callback: string, secret: StudioSurfaceSecret): Promise<SurfaceSecretSaved>
   /**
    * The person used a surface door's navigation: a row (`nav.select`, which
    * also selects it here at once), the "New …" row or an item of a row's menu.
@@ -89,6 +99,9 @@ export type SurfacePanelSession = {
   close(): void
 }
 
+/** Whether a secret was kept; when it was not, the Studio's sentence for the person, or null when it gave none. */
+export type SurfaceSecretSaved = { ok: true } | { ok: false; message: string | null }
+
 /** The sentences that a session shows, in the client's own words. */
 export type SurfacePanelWords = {
   /** An action that is too large to send. */
@@ -101,6 +114,10 @@ export type SurfacePanelWords = {
   unreadable: string
   /** A press that should have shown a chat, which the client could not show. */
   chatNotHere: string
+  /** A press that named a place in a chat which the chat does not hold; the chat was still shown. */
+  chatItemNotHere: string
+  /** A press whose text is too long to put in a chat's message box as a quote. */
+  quoteTooLong: string
   /** A press that should have shown a file, which the client could not show; nothing is said when absent. */
   fileNotHere?: string
 }
@@ -115,6 +132,11 @@ export type SurfaceChannel = {
   act(viewer: string, up: StudioSurfaceUp, commandId: string): Promise<unknown>
   /** The surface was opened again with new args: a panel's alone. */
   reopen?(viewer: string, args: unknown): Promise<unknown>
+  /** A SecretField's value: a panel's alone, and only where the Studio takes one. */
+  secrets?: {
+    supported(): boolean
+    save(viewer: string, secret: StudioSurfaceSecret, commandId: string): Promise<unknown>
+  }
 }
 
 export type SurfacePanelSessionOptions = SurfaceSessionCommon & {
@@ -128,6 +150,15 @@ export type SurfaceSessionOptions = SurfaceSessionCommon & {
   args?: unknown
 }
 
+/**
+ * What came of showing a chat: whether it could be shown, or `no-item` when it
+ * was shown but does not hold the item that the press named.
+ */
+export type SurfaceChatShown = boolean | 'no-item'
+
+/** What came of a quote: whether the chat's message box took it, or `too-long`. */
+export type SurfaceChatQuoted = boolean | 'too-long'
+
 type SurfaceSessionCommon = {
   /** The client's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
@@ -135,9 +166,11 @@ type SurfaceSessionCommon = {
    * Brings a chat to the front, and answers whether it could, at once or once
    * it has tried: when it could not, the surface says so.
    */
-  openChat(chat: SurfaceChatTarget): boolean | Promise<boolean>
+  openChat(chat: SurfaceChatTarget): SurfaceChatShown | Promise<SurfaceChatShown>
   /** Brings a file to the front. When it answers false, at once or once it has tried, the surface says so. */
   openFile(file: SurfaceFileTarget): void | boolean | Promise<boolean>
+  /** Puts a quote in a chat's message box, never sending it. When it could not, the surface says so. */
+  quoteInChat(quote: SurfaceChatQuote): SurfaceChatQuoted | Promise<SurfaceChatQuoted>
   words: SurfacePanelWords
   /** A fresh command id for each action, which names it in the server's audit. */
   commandId(): string
@@ -158,6 +191,10 @@ function panelChannel(client: SurfacePanelClient, ref: StudioSurfacePanelRef): S
       ),
     act: (viewer, up, commandId) => client.request('surfaces.act', { viewer, up, commandId }),
     reopen: (viewer, args) => client.request('surfaces.reopen', { viewer, ...(args === undefined ? {} : { args }) }),
+    secrets: {
+      supported: () => client.supports(STUDIO_SURFACE_SECRETS_CAPABILITY),
+      save: (viewer, secret, commandId) => client.request('surfaces.saveSecret', { viewer, secret, commandId }),
+    },
   }
 }
 
@@ -225,12 +262,16 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     for (const listener of [...listeners]) listener()
   }
 
-  /** Opens something for a press, and says the sentence when the client answers that it could not. */
-  function tell(open: () => void | boolean | Promise<boolean>, sentence: string | undefined): void {
-    const said = (shown: void | boolean) => {
-      if (shown === false && sentence !== undefined && !closed) change({ refused: sentence })
+  /** Does something for a press, and says the sentence that belongs to the client's answer, when there is one. */
+  function tell<Answer extends string | boolean | void>(
+    open: () => Answer | Promise<Answer>,
+    sentenceFor: (answer: Answer | false) => string | undefined,
+  ): void {
+    const said = (answer: Answer | false) => {
+      const sentence = sentenceFor(answer)
+      if (sentence !== undefined && !closed) change({ refused: sentence })
     }
-    let shown: void | boolean | Promise<boolean> = false
+    let shown: Answer | false | Promise<Answer> = false
     try {
       shown = open()
     } catch {
@@ -256,8 +297,21 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     },
     openUrl: (url) => options.openUrl(url),
     // A press that opens nothing would look broken, so the surface says why.
-    openChat: (chat) => tell(() => options.openChat(chat), words.chatNotHere),
-    openFile: (file) => tell(() => options.openFile(file), words.fileNotHere),
+    openChat: (chat) =>
+      tell<SurfaceChatShown>(
+        () => options.openChat(chat),
+        (shown) => (shown === 'no-item' ? words.chatItemNotHere : shown ? undefined : words.chatNotHere),
+      ),
+    openFile: (file) =>
+      tell<void | boolean>(
+        () => options.openFile(file),
+        (shown) => (shown === false ? words.fileNotHere : undefined),
+      ),
+    quoteInChat: (quote) =>
+      tell<SurfaceChatQuoted>(
+        () => options.quoteInChat(quote),
+        (quoted) => (quoted === 'too-long' ? words.quoteTooLong : quoted ? undefined : words.chatNotHere),
+      ),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })
@@ -366,6 +420,19 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       // A new action leaves the last refusal behind.
       if (state.refused !== null) change({ refused: null })
       reader.dispatch(callback, args, extra)
+    },
+    savesSecrets: () => options.channel.secrets?.supported() === true,
+    async saveSecret(callback, secret) {
+      const to = viewer
+      if (closed || to === null || !options.channel.secrets) return { ok: false, message: null }
+      try {
+        await options.channel.secrets.save(to, secret, options.commandId())
+      } catch (error) {
+        const { code, message } = error as { code?: unknown; message?: unknown }
+        return { ok: false, message: code === 'conflict' && typeof message === 'string' ? message : null }
+      }
+      if (!closed && viewer !== null) reader.dispatch(callback, [])
+      return { ok: true }
     },
     navigate(event, payload) {
       if (closed || viewer === null) return

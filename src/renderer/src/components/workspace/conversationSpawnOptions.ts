@@ -39,11 +39,14 @@ export function conversationLaunchEnginePatch(launch: {
   /** The CLI's own mode at that preset, when it is not the preset's own. */
   permissionMode?: string
   reasoning?: string | null
+  /** At its model's faster speed, as the picker's switch was left. */
+  fast?: true
 }): Partial<AgentState> {
   return {
     cliPermissionPreset: launch.permissionPreset,
     ...(launch.permissionMode ? { cliPermissionMode: launch.permissionMode } : {}),
     ...(launch.reasoning ? { conversationReasoningEffort: launch.reasoning } : {}),
+    ...(launch.fast ? { conversationFast: true as const } : {}),
   }
 }
 
@@ -58,6 +61,7 @@ export function conversationNewChatSeed(
     provider?: { providerId: string; modelId: string; modelLabel: string }
     skills?: readonly Pick<WorkspaceSkill, 'id'>[]
     reasoning?: string | null
+    fast?: true
   },
   launch: {
     prompt?: string
@@ -77,6 +81,7 @@ export function conversationNewChatSeed(
         permissionPreset: launch.permissionPreset,
         ...(launch.permissionMode ? { permissionMode: launch.permissionMode } : {}),
         reasoning: confirm.reasoning,
+        ...(confirm.fast ? { fast: confirm.fast } : {}),
       }),
       ...conversationLaunchDraftPatch(confirm.skills, launch.prompt, launch.images, launch.files),
     },

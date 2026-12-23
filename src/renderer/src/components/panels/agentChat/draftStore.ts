@@ -58,11 +58,12 @@ export type PendingComposerSend = {
  * A message that the person sent while the chat could not take it yet (its
  * machine was not answering, or a turn was at work), which waits in the chat
  * view's queue. It is kept in storage as well, so that closing the chat, a
- * reload or a quit does not lose it: the next view of the chat puts it back in
- * the composer. Each chat's is an entry of its own (`QUEUED_ENTRY`), read and
- * written straight through, never held in a window's memory: another window
- * that takes it (a chat moved to a new window) leaves this one nothing to put
- * back, or to write back with the drafts.
+ * reload or a quit does not lose it: the next view of the chat takes it back.
+ * Each chat's are one entry (`QUEUED_ENTRY`), a list in the order they go (a
+ * window from before the list kept one message there, read as a list of one),
+ * read and written straight through, never held in a window's memory: another
+ * window that takes it (a chat moved to a new window) leaves this one nothing
+ * to put back, or to write back with the drafts.
  */
 export type QueuedComposerTurn = {
   text: string
@@ -77,7 +78,7 @@ export type QueuedComposerTurn = {
 }
 /** The most a pending send's pictures may take in storage, which every draft shares. */
 export const MAX_PENDING_PICTURE_CHARS = 600_000
-/** Where each chat's queued turn is kept: this, then the chat's key (`chatMemoryKey`). */
+/** Where each chat's queued turns are kept: this, then the chat's key (`chatMemoryKey`). */
 export const QUEUED_ENTRY = 'builddog-conversation-queued:'
 const MAX_PENDING_SENDS = 50
 const MAX_DRAFT_FILES = 50
@@ -138,6 +139,12 @@ function normalizeQueuedTurn(value: unknown): QueuedComposerTurn | null {
   }
   return isEmptyQueuedTurn(turn) ? null : turn
 }
+
+// A chat's entry as this version writes it, or the one turn an older one wrote.
+const normalizeQueuedTurns = (value: unknown): QueuedComposerTurn[] =>
+  (Array.isArray(value) ? value : [value])
+    .map(normalizeQueuedTurn)
+    .filter((turn): turn is QueuedComposerTurn => turn !== null)
 
 const isEmptyQueuedTurn = (turn: QueuedComposerTurn) =>
   !turn.text &&
@@ -327,10 +334,10 @@ type DraftState = {
   readSend(chat: string, agentId: string): PendingComposerSend | null
   /** Keep (or, with null, let go of) the chat's pending send. */
   putSend(chat: string, agentId: string, send: PendingComposerSend | null): void
-  /** The turn that waits in the chat's queue (`QueuedComposerTurn`), as storage holds it now. */
-  readQueued(chat: string, agentId: string): QueuedComposerTurn | null
-  /** Keep (or, with null, let go of) the turn that waits in the chat's queue. */
-  putQueued(chat: string, agentId: string, turn: QueuedComposerTurn | null): void
+  /** The turns that wait in the chat's queue (`QueuedComposerTurn`), in order, as storage holds them now. */
+  readQueued(chat: string, agentId: string): QueuedComposerTurn[]
+  /** Keep the turns that wait in the chat's queue, or with none let go of its entry. */
+  putQueued(chat: string, agentId: string, turns: readonly QueuedComposerTurn[]): void
   read(chat: string, agentId: string): ComposerDraft
   // `files` may be left out by a caller that seeds a draft with words alone (a fork, an opener).
   put(chat: string, agentId: string, draft: Omit<ComposerDraft, 'updatedAt' | 'files'> & { files?: string[] }): void
@@ -371,12 +378,12 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
       // Nothing to do: the next take reads it, and lets go of it again.
     }
   }
-  const readQueuedEntry = (key: string): QueuedComposerTurn | null => {
+  const readQueuedEntry = (key: string): QueuedComposerTurn[] => {
     try {
       const raw = storage.getItem(QUEUED_ENTRY + key)
-      return typeof raw === 'string' ? normalizeQueuedTurn(JSON.parse(raw)) : null
+      return typeof raw === 'string' ? normalizeQueuedTurns(JSON.parse(raw)) : []
     } catch {
-      return null
+      return []
     }
   }
   const store = createStore<DraftState>()(
@@ -412,28 +419,28 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
           // A removed machine's chat keeps nothing here (`forgottenEnvironments.ts`).
           if (isForgottenChat(chat)) {
             removeQueued(key)
-            return null
+            return []
           }
           return readQueuedEntry(key)
         },
-        putQueued: (chat, agentId, turn) => {
+        putQueued: (chat, agentId, turns) => {
           const key = keyOf(chat, agentId)
-          if (!turn || isForgottenChat(chat)) {
+          if (!turns.length || isForgottenChat(chat)) {
             removeQueued(key)
             return
           }
           try {
-            storage.setItem(QUEUED_ENTRY + key, JSON.stringify(turn))
+            storage.setItem(QUEUED_ENTRY + key, JSON.stringify(turns))
           } catch {
-            // Storage is full: the turn still waits in the view's queue.
+            // Storage is full: they still wait in the view's queue.
             return
           }
           // The newest ones, a bounded number of them, as with pending sends.
           const newest = boundedSends(
             Object.fromEntries(
               queuedKeys().flatMap((other) => {
-                const found = readQueuedEntry(other)
-                return found ? [[other, found] as const] : []
+                const latest = readQueuedEntry(other).at(-1)
+                return latest ? [[other, latest] as const] : []
               }),
             ),
           )

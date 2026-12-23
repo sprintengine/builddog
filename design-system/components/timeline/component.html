@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Timeline</title>
+<link rel="stylesheet" href="../../foundations/tokens.css" />
+<link rel="stylesheet" href="../diff-stat-pill/component.css" />
+<link rel="stylesheet" href="../liveness/component.css" />
+<link rel="stylesheet" href="component.css" />
+<style>
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+  }
+  .demo-stage .ds-timeline {
+    max-width: 420px;
+  }
+</style>
+</head>
+<body>
+  <div class="demo-stage" data-mode="light">
+    <div class="ds-timeline" role="tree" aria-label="Release 2.1" tabindex="0">
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        
+        <div class="ds-timeline-item ds-timeline-item--note" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Ship 2.1 once the upload test passes twice.</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5" /></svg><span class="ds-timeline-title">Build the three installers</span><span class="ds-timeline-took">4m 0s</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-line--branch" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--branch" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg><span class="ds-timeline-title">Windows checks</span><span class="ds-timeline-took">7m 0s</span></span><span class="ds-timeline-quiet"><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">The upload never finished</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="2" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test on Windows</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph ds-timeline-glyph--failed" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8" /></svg><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">Timed out on a slow disk</span><span class="ds-timeline-counts"><span class="ds-timeline-took">7m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--abandoned" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Wait longer for the disk</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Undone, it still timed out</span><span class="ds-timeline-counts"><span class="ds-timeline-took">5m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--selected ds-timeline-item--current" role="treeitem" aria-level="1" aria-selected="true"><span class="ds-timeline-head"><span class="ds-timeline-title">Write the upload in smaller parts</span></span><span class="ds-timeline-quiet ds-timeline-quiet--counts"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Edited 2 files</span><span class="ds-timeline-counts"><span class="ds-diff-stat-pill" role="img" aria-label="18 lines added, 5 lines removed"><span class="ds-diff-stat-pill-added">+18</span><span class="ds-diff-stat-pill-removed">−5</span></span><span class="ds-timeline-took">14m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test again</span></span><span class="ds-timeline-quiet"><span class="ds-working-mark" role="img" aria-label="Running"><svg class="ds-working-mark-strip" viewBox="0 0 168 14" aria-hidden="true"><circle cx="3.3" cy="8.9" r="1.35" /><circle cx="7" cy="8.9" r="1.35" /><circle cx="10.7" cy="8.9" r="1.35" /><circle cx="17.3" cy="8.9" r="1.35" /><circle cx="21" cy="8.9" r="1.35" /><circle cx="24.7" cy="8.9" r="1.35" /><circle cx="31.3" cy="8.9" r="1.35" /><circle cx="35" cy="8.9" r="1.35" /><circle cx="38.7" cy="8.9" r="1.35" /><circle cx="45.3" cy="8.9" r="1.35" /><circle cx="49" cy="8.9" r="1.35" /><circle cx="52.7" cy="8.9" r="1.35" /><circle cx="59.3" cy="8.9" r="1.35" /><circle cx="63" cy="8.9" r="1.35" /><circle cx="66.7" cy="8.9" r="1.35" /><circle cx="73.3" cy="8.9" r="1.35" /><circle cx="77" cy="8.9" r="1.35" /><circle cx="80.7" cy="8.9" r="1.35" /><circle cx="87.3" cy="8.9" r="1.35" /><circle cx="91" cy="8.9" r="1.35" /><circle cx="94.7" cy="8.9" r="1.35" /><circle cx="101.3" cy="8.9" r="1.35" /><circle cx="105" cy="8.9" r="1.35" /><circle cx="108.7" cy="8.9" r="1.35" /><circle cx="115.3" cy="8.9" r="1.35" /><circle cx="119" cy="8.9" r="1.35" /><circle cx="122.7" cy="8.9" r="1.35" /><circle cx="129.3" cy="8.9" r="1.35" /><circle cx="133" cy="8.9" r="1.35" /><circle cx="136.7" cy="8.9" r="1.35" /><circle cx="143.3" cy="8.9" r="1.35" /><circle cx="147" cy="8.9" r="1.35" /><circle cx="150.7" cy="8.9" r="1.35" /><circle cx="157.3" cy="8.9" r="1.35" /><circle cx="161" cy="8.9" r="1.35" /><circle cx="164.7" cy="8.9" r="1.35" /></svg></span><span class="ds-timeline-words">Second of two runs</span><span class="ds-timeline-counts"><span class="ds-timeline-took">3m 12s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--pending" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z" /></svg><span class="ds-timeline-title">Publish the release</span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="demo-stage" data-mode="dark">
+    <div class="ds-timeline" role="tree" aria-label="Release 2.1" tabindex="0">
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        
+        <div class="ds-timeline-item ds-timeline-item--note" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Ship 2.1 once the upload test passes twice.</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5" /></svg><span class="ds-timeline-title">Build the three installers</span><span class="ds-timeline-took">4m 0s</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-line--branch" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--branch" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg><span class="ds-timeline-title">Windows checks</span><span class="ds-timeline-took">7m 0s</span></span><span class="ds-timeline-quiet"><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">The upload never finished</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="2" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test on Windows</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph ds-timeline-glyph--failed" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8" /></svg><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">Timed out on a slow disk</span><span class="ds-timeline-counts"><span class="ds-timeline-took">7m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--abandoned" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Wait longer for the disk</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Undone, it still timed out</span><span class="ds-timeline-counts"><span class="ds-timeline-took">5m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--selected ds-timeline-item--current" role="treeitem" aria-level="1" aria-selected="true"><span class="ds-timeline-head"><span class="ds-timeline-title">Write the upload in smaller parts</span></span><span class="ds-timeline-quiet ds-timeline-quiet--counts"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Edited 2 files</span><span class="ds-timeline-counts"><span class="ds-diff-stat-pill" role="img" aria-label="18 lines added, 5 lines removed"><span class="ds-diff-stat-pill-added">+18</span><span class="ds-diff-stat-pill-removed">−5</span></span><span class="ds-timeline-took">14m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test again</span></span><span class="ds-timeline-quiet"><span class="ds-working-mark" role="img" aria-label="Running"><svg class="ds-working-mark-strip" viewBox="0 0 168 14" aria-hidden="true"><circle cx="3.3" cy="8.9" r="1.35" /><circle cx="7" cy="8.9" r="1.35" /><circle cx="10.7" cy="8.9" r="1.35" /><circle cx="17.3" cy="8.9" r="1.35" /><circle cx="21" cy="8.9" r="1.35" /><circle cx="24.7" cy="8.9" r="1.35" /><circle cx="31.3" cy="8.9" r="1.35" /><circle cx="35" cy="8.9" r="1.35" /><circle cx="38.7" cy="8.9" r="1.35" /><circle cx="45.3" cy="8.9" r="1.35" /><circle cx="49" cy="8.9" r="1.35" /><circle cx="52.7" cy="8.9" r="1.35" /><circle cx="59.3" cy="8.9" r="1.35" /><circle cx="63" cy="8.9" r="1.35" /><circle cx="66.7" cy="8.9" r="1.35" /><circle cx="73.3" cy="8.9" r="1.35" /><circle cx="77" cy="8.9" r="1.35" /><circle cx="80.7" cy="8.9" r="1.35" /><circle cx="87.3" cy="8.9" r="1.35" /><circle cx="91" cy="8.9" r="1.35" /><circle cx="94.7" cy="8.9" r="1.35" /><circle cx="101.3" cy="8.9" r="1.35" /><circle cx="105" cy="8.9" r="1.35" /><circle cx="108.7" cy="8.9" r="1.35" /><circle cx="115.3" cy="8.9" r="1.35" /><circle cx="119" cy="8.9" r="1.35" /><circle cx="122.7" cy="8.9" r="1.35" /><circle cx="129.3" cy="8.9" r="1.35" /><circle cx="133" cy="8.9" r="1.35" /><circle cx="136.7" cy="8.9" r="1.35" /><circle cx="143.3" cy="8.9" r="1.35" /><circle cx="147" cy="8.9" r="1.35" /><circle cx="150.7" cy="8.9" r="1.35" /><circle cx="157.3" cy="8.9" r="1.35" /><circle cx="161" cy="8.9" r="1.35" /><circle cx="164.7" cy="8.9" r="1.35" /></svg></span><span class="ds-timeline-words">Second of two runs</span><span class="ds-timeline-counts"><span class="ds-timeline-took">3m 12s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--pending" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z" /></svg><span class="ds-timeline-title">Publish the release</span></span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

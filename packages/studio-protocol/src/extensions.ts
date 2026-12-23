@@ -6,7 +6,7 @@ import {
   type StudioParsed,
 } from './contract.js'
 import type { SkillHarness } from './agent-setup.js'
-import { STUDIO_EXTENSIONS_CAPABILITY } from './handshake.js'
+import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_EXTENSIONS_CAPABILITY } from './handshake.js'
 import type {
   AgentLaunchPreviewInput,
   AgentLaunchPreviewResult,
@@ -250,6 +250,8 @@ function scaffoldCreate(value: Record<string, unknown>): StudioParsed<ExtensionS
 
 const reads = (scope: 'providers:read' | 'files:read') =>
   ({ scope, mutation: false, capability: STUDIO_EXTENSIONS_CAPABILITY }) as const
+// Every Studio that has agent CLIs has their catalogue, also one that holds no extensions.
+const cliCatalogue = { scope: 'providers:read', mutation: false, capability: STUDIO_AGENT_RUNTIMES_CAPABILITY } as const
 const marketplaceOwner = (mutation: boolean) =>
   ({
     scope: 'environment:maintain',
@@ -270,9 +272,9 @@ export const STUDIO_EXTENSIONS_METHODS: StudioMethodTable<StudioExtensionsMethod
   'marketplace.install': { ...marketplaceOwner(true), params: commanded(registryInstall) },
   'marketplace.update': { ...marketplaceOwner(true), params: commanded(registryInstall) },
   'marketplace.uninstall': { ...marketplaceOwner(true), params: commanded(uninstall) },
-  'cliPlugins.list': { ...reads('providers:read'), params: studioNoParams },
-  'cliPlugins.availability': { ...reads('providers:read'), params: availability },
-  'cliPlugins.launchPreview': { ...reads('providers:read'), params: launchPreview },
+  'cliPlugins.list': { ...cliCatalogue, params: studioNoParams },
+  'cliPlugins.availability': { ...cliCatalogue, params: availability },
+  'cliPlugins.launchPreview': { ...cliCatalogue, params: launchPreview },
   'studioPlugin.status': {
     ...reads('files:read'),
     params: (value) =>

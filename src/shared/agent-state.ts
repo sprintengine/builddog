@@ -11,6 +11,7 @@ import { DEFAULT_CLI_PERMISSION_PRESET, type CliPermissionPreset } from './cli-p
 import { copy } from './copy'
 import type { ExecutionHostId } from './execution-host'
 
+import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import type { AgentCli, AgentExecutionMode } from '../../packages/studio-protocol/src/public'
 
 export type { AgentCli, AgentExecutionMode }
@@ -37,6 +38,12 @@ export type AgentExecution = {
   mode: AgentExecutionMode
   worktreeId: string | null
   cwd: string | null
+  /**
+   * The branch of a worktree that was cut for this agent alone (a sub-agent
+   * started with `worktree`), so that it can be brought back on that branch
+   * after the worktree pool took it back.
+   */
+  branch?: string
 }
 
 // Standard workspace agents run through one of two runtimes. `terminal` is the
@@ -92,6 +99,10 @@ export type AgentState = {
   // mode applies only to the sends that read it for themselves.
   conversationModeHeld?: true
   conversationReasoningEffort?: string
+  // The chat runs at its model's faster speed, which can cost more. Absent is
+  // the standard speed. A turn on a model that has none runs at the standard
+  // speed and clears it.
+  conversationFast?: true
   /**
    * This chat is a sub-agent of another chat agent in the same workspace,
    * started for one task (subagent-tools.ts). Written once, when it is created.
@@ -111,6 +122,14 @@ export type AgentState = {
     at: number
     status: 'completed' | 'failed' | 'stopped'
     error?: string
+    /** What kind of failure it was, where its CLI said: a sign-in that is missing is offered beside its row. */
+    failure?: AgentFailure
+    /**
+     * The task as it was sent, for one whose CLI was not signed in and never
+     * took it, so that no transcript holds it: what goes again after a sign-in
+     * (subagent-sign-in.ts).
+     */
+    unsentTask?: string
     /**
      * When Studio resumes it, for one that a usage limit stopped and whose
      * resume is scheduled (studio-core.ts keeps this in step with the resume).

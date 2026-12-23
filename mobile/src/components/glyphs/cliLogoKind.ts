@@ -1,6 +1,8 @@
 // Which logo a coding CLI wears. Kept apart from the component so the node
 // regression suite can load it without react-native-svg.
 
+import { isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
+
 export type CliLogoKind =
   | "claude-code"
   | "codex"
@@ -11,6 +13,7 @@ export type CliLogoKind =
   | "cursor"
   | "muse"
   | "antigravity"
+  | "letter"
   | "terminal";
 
 /**
@@ -31,5 +34,6 @@ export function resolveCliLogoKind(cli: string | null | undefined): CliLogoKind 
   if (cli === "cursor") return "cursor";
   if (cli === "muse") return "muse";
   if (cli === "antigravity") return "antigravity";
+  if (isCustomAgentCli(cli)) return "letter";
   return "terminal";
 }

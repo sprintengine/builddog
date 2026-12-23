@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
+import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
@@ -9,8 +9,15 @@ import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
+import { ReplyFold, OpenFoldsContext } from "./rich/ReplyFold";
+import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
+import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
+import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
+import { sayWhereItGoes, SiteMark } from "./SiteMark";
 import { SourceBlock } from "./SourceBlock";
+import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
+import type { MarkdownAlertKind } from "../../../../src/shared/conversation/markdownAlerts";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
 
@@ -44,6 +51,10 @@ interface MarkdownDocumentProps {
    * the person before a web address opens.
    */
   onLinkPress?: (url: string) => void;
+  /** Opens the files that a reply links to, and draws the pictures that it names. */
+  files?: ReplyFiles | null;
+  /** What tells the reply that `files` is for from the chat's others, the same each time that the reply is drawn. */
+  message?: string;
 }
 
 // Stable instance: the library's default is constructed inside a default
@@ -54,6 +65,11 @@ const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as un
 // fence's completeness besides.
 const replyParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 installReplyMarkup(replyParser as unknown as ReplyMarkdownIt);
+installReplyTags(replyParser as unknown as FoldingMarkdownIt);
+for (const parser of [markdownParser, replyParser]) installMarkdownMarks(parser as unknown as CoreMarkdownIt);
+// A reply may name a file by its `file:` address. It is only ever read from the chat's machine (`ReplyFiles`).
+const webLinks = replyParser.validateLink;
+replyParser.validateLink = (url: string) => /^file:/iu.test(url.trim()) || webLinks(url);
 
 const openableSchemes = /^(https?|mailto):/i;
 
@@ -188,6 +204,8 @@ export function MarkdownDocument({
   tone = "default",
   marks,
   onLinkPress: takeLink,
+  files = null,
+  message = "",
 }: MarkdownDocumentProps) {
   // They differ only in their values' literal types; all hand the same keys to the library.
   const factory = (
@@ -204,10 +222,10 @@ export function MarkdownDocument({
         takeLink(url);
         return false;
       }
-      onLinkBlocked(url);
+      if (!files?.open(url)) onLinkBlocked(url);
       return false;
     },
-    [onLinkBlocked, takeLink],
+    [onLinkBlocked, takeLink, files],
   );
 
   const renderer = useMemo(
@@ -250,7 +268,42 @@ export function MarkdownDocument({
   // The reply's state reaches its fences by context, so a reply that stops
   // streaming redraws its diagrams and formulas without reparsing the rest.
   const marked = marks?.length ? <QuoteMarksContext.Provider value={marks}>{drawn}</QuoteMarksContext.Provider> : drawn;
-  return replyState ? <ReplyContext.Provider value={replyState}>{marked}</ReplyContext.Provider> : marked;
+  // Which folds are open. A reply still arriving is drawn afresh as it grows, and an open fold stays open.
+  const openFolds = useRef(new Set<string>()).current;
+  const pictures = useMemo(() => (files ? { files, message } : null), [files, message]);
+  const withFiles = pictures ? <ReplyFilesContext.Provider value={pictures}>{marked}</ReplyFilesContext.Provider> : marked;
+  return replyState ? <ReplyContext.Provider value={replyState}><OpenFoldsContext.Provider value={openFolds}>{withFiles}</OpenFoldsContext.Provider></ReplyContext.Provider> : withFiles;
+}
+
+/** The mark of a checklist's item. The document owns the list, so it is not a control. */
+function TaskBox({
+  checked,
+  styles,
+}: {
+  checked: boolean;
+  styles: Pick<ReturnType<typeof createMarkdown>["markdownStyles"], "taskBox" | "taskMark" | "taskDone">;
+}) {
+  return (
+    <View accessible accessibilityRole="checkbox" accessibilityState={{ checked, disabled: true }} style={styles.taskBox}>
+      <View style={[styles.taskMark, checked ? styles.taskDone : null]}>
+        {checked ? <CheckIcon size={iconSize.xs} tone="buttonInk" /> : null}
+      </View>
+    </View>
+  );
+}
+
+// Each kind's ink and ground, as the desktop's alerts take them (`ALERTS` in its `markdown.tsx`).
+const ALERT_TONES: Record<MarkdownAlertKind, { ink: keyof Theme["colors"]; ground: keyof Theme["colors"] }> = {
+  note: { ink: "accentPrimary", ground: "toneAccentSoft" },
+  tip: { ink: "toneGood", ground: "toneGoodSoft" },
+  important: { ink: "toneMerged", ground: "toneNeutralSoft" },
+  warning: { ink: "toneWarn", ground: "toneWarnSoft" },
+  caution: { ink: "toneError", ground: "toneErrorSoft" },
+};
+
+function ReplyImage({ src, alt, named }: { src: string; alt: string; named: ReactNode }) {
+  const reply = useContext(ReplyFilesContext);
+  return reply?.files.picture(src, alt, reply.message) ?? named;
 }
 
 // Everything the library hardcodes in `lib/styles.js` (#000000 rules, #CCCCCC
@@ -345,6 +398,30 @@ const createMarkdown = (theme: Theme) => {
 
     paragraph: { marginTop: 0, marginBottom: space.lg },
 
+    // An alert: the desktop's box, with a hairline over its kind's soft tint.
+    alert: {
+      borderColor: colors.borderSubtle,
+      borderRadius: radius.control,
+      borderWidth: StyleSheet.hairlineWidth,
+      marginVertical: space.sm,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm,
+    },
+    alertHead: { alignItems: "center", flexDirection: "row", gap: space.xs, marginBottom: space["2xs"] },
+    alertTitle: { fontSize: 15, fontWeight: fontWeight.emphasis },
+    // A checklist's box stands where the bullet does, on the first line of its item.
+    taskBox: { height: 22, justifyContent: "center", marginRight: space.sm },
+    taskMark: {
+      alignItems: "center",
+      borderColor: colors.borderStrong,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      height: iconSize.sm,
+      justifyContent: "center",
+      width: iconSize.sm,
+    },
+    taskDone: { backgroundColor: colors.buttonBg, borderColor: colors.buttonBg },
+
     imageNotice: { color: colors.textMuted, fontSize: 13, lineHeight: 20, marginVertical: space["2xs"] },
   });
 
@@ -397,6 +474,26 @@ const createMarkdown = (theme: Theme) => {
       </TableCell>
     ),
 
+    blockquote: (node, children, parent, styles) => {
+      const kind = readAttribute(node, "alert") as MarkdownAlertKind | "";
+      if (!kind)
+        return (
+          <View key={node.key} style={styles._VIEW_SAFE_blockquote}>
+            {children}
+          </View>
+        );
+      const { ink, ground } = ALERT_TONES[kind];
+      return (
+        <View key={node.key} style={[markdownStyles.alert, { backgroundColor: colors[ground] }]}>
+          <View style={markdownStyles.alertHead}>
+            <AlertGlyph kind={kind} tone={ink} />
+            <Text style={[markdownStyles.alertTitle, { color: colors[ink] }]}>{copy.utils.markdown[kind]}</Text>
+          </View>
+          {children}
+        </View>
+      );
+    },
+
     // The library picks the list marker from *any* list ancestor, so an ordered
     // list nested in a bullet list renders bullets, and a `start` attribute is
     // concatenated as a string rather than added. Both are fixed here. The
@@ -405,6 +502,8 @@ const createMarkdown = (theme: Theme) => {
       const list = (parent as ASTNode[]).find(
         (ancestor) => ancestor.type === "bullet_list" || ancestor.type === "ordered_list",
       );
+      const checked = readAttribute(node, "checked");
+      const box = checked ? <TaskBox checked={checked === "true"} styles={markdownStyles} /> : null;
 
       if (list?.type === "ordered_list") {
         const start = Number(list.attributes?.start ?? 1);
@@ -414,6 +513,7 @@ const createMarkdown = (theme: Theme) => {
               {(Number.isFinite(start) ? start : 1) + node.index}
               {node.markup}
             </Text>
+            {box}
             <View style={styles._VIEW_SAFE_ordered_list_content}>{children}</View>
           </View>
         );
@@ -421,9 +521,11 @@ const createMarkdown = (theme: Theme) => {
 
       return (
         <View key={node.key} style={styles._VIEW_SAFE_list_item}>
-          <Text accessible={false} style={styles.bullet_list_icon}>
-            {"•"}
-          </Text>
+          {box ?? (
+            <Text accessible={false} style={styles.bullet_list_icon}>
+              {"•"}
+            </Text>
+          )}
           <View style={styles._VIEW_SAFE_bullet_list_content}>{children}</View>
         </View>
       );
@@ -447,6 +549,8 @@ const createMarkdown = (theme: Theme) => {
 // The chat's reply scale, over the document's: 15.5 on 1.6, every heading at
 // body size and told apart by weight, as the desktop's chat sets a reply.
 const CHAT_BODY: { fontSize: number; lineHeight: number } = { fontSize: 15.5, lineHeight: 25 };
+// The words inside take the tag's style by its name, as they do for `strong`.
+const tagged: NonNullable<RenderRules["strong"]> = (node, children) => <Text key={node.key}>{children}</Text>;
 const createChatMarkdown = (theme: Theme) => {
   const { colors } = theme;
   const base = createMarkdown(theme);
@@ -468,6 +572,8 @@ const createChatMarkdown = (theme: Theme) => {
     heading6: { ...heading, color: colors.textMuted },
     bullet_list_icon: { ...base.markdownStyles.bullet_list_icon, ...CHAT_BODY },
     ordered_list_icon: { ...base.markdownStyles.ordered_list_icon, ...CHAT_BODY },
+    taskBox: { ...base.markdownStyles.taskBox, height: CHAT_BODY.lineHeight },
+    alertTitle: { ...base.markdownStyles.alertTitle, fontSize: CHAT_BODY.fontSize },
     code_inline: {
       ...base.markdownStyles.code_inline,
       backgroundColor: colors.bgSurfaceSelected,
@@ -477,9 +583,32 @@ const createChatMarkdown = (theme: Theme) => {
       fontSize: 13,
     },
     paragraph: { marginTop: 0, marginBottom: space.sm },
+    kbd: { backgroundColor: colors.bgSurfaceSelected, color: colors.textMuted, fontFamily: monoFontFamily, fontSize: 13 },
+    sub: { fontSize: 11 },
+    sup: { fontSize: 11 },
+    mark: { backgroundColor: colors.toneWarnSoft },
   });
   const rules: RenderRules = {
     ...base.rules,
+    // A web link has its site's mark in front of it, as on the desktop. The
+    // words are underlined on their own, so the line does not run under it.
+    link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
+      const href = readAttribute(node, "href");
+      const open = () => {
+        if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
+      };
+      return (
+        <Text
+          key={node.key}
+          accessibilityRole="link"
+          onPress={open}
+          onLongPress={sayWhereItGoes(href, open)}
+        >
+          <SiteMark href={href} color={String((StyleSheet.flatten(styles.link) as TextStyle).color)} />
+          <Text style={styles.link}>{children}</Text>
+        </Text>
+      );
+    },
     // A run of a reply's words, with a passage a quote marks lit in it.
     text: (node, _children, _parent, styles, inheritedStyles = {}) => (
       <MarkedText key={node.key} content={node.content} style={[inheritedStyles, styles.text]} />
@@ -501,6 +630,25 @@ const createChatMarkdown = (theme: Theme) => {
     math_block: (node) => (
       <ReplyMathBlock key={node.key} meta={(node as ASTNode & { sourceMeta?: unknown }).sourceMeta} tex={node.content} />
     ),
+    // The tags that a reply may use (`rich/replyFolds.ts`): only a reply's parser makes them.
+    fold: (node, children) => {
+      const summary = node.children[0]?.type === "fold_summary";
+      return (
+        <ReplyFold
+          key={node.key}
+          // Its place in the reply, which holds as the reply grows past it.
+          id={String(node.tokenIndex)}
+          title={summary ? children[0] : <Text style={markdownStyles.body}>{copy.utils.markdown.details}</Text>}
+        >
+          {summary ? children.slice(1) : children}
+        </ReplyFold>
+      );
+    },
+    fold_summary: (node, children) => <View key={node.key}>{children}</View>,
+    kbd: tagged,
+    sub: tagged,
+    sup: tagged,
+    mark: tagged,
     // Inline math is its TeX in a code pill: a text run cannot hold a typeset
     // formula without breaking its line around it.
     math_inline: (node, children, parent, styles) => (
@@ -509,6 +657,13 @@ const createChatMarkdown = (theme: Theme) => {
       </Text>
     ),
     code_block: (node) => <SourceBlock key={node.key} content={trimTrailingNewline(node.content)} header="code" />,
+    // A picture that a reply names, where the chat can show it. Inside a link
+    // the link is the control, so the picture stays its name there.
+    image: (node, children, parent, styles, ...handlers) => {
+      const named = base.rules.image!(node, children, parent, styles, ...handlers);
+      if ((parent as ASTNode[]).some((ancestor) => ancestor.type === "link" || ancestor.type === "blocklink")) return named;
+      return <ReplyImage key={node.key} src={readAttribute(node, "src")} alt={readAttribute(node, "alt")} named={named} />;
+    },
   };
   return { markdownStyles, rules };
 };

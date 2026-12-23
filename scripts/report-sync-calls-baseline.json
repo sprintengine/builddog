@@ -354,6 +354,9 @@
   "src/server/core/take-data-dir.ts": {
     "fs": 3
   },
+  "src/server/custom-agents/custom-agent-store.ts": {
+    "fs": 1
+  },
   "src/server/db/database.ts": {
     "fs": 2,
     "db": 2

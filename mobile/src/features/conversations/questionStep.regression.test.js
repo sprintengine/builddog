@@ -3,8 +3,11 @@ const { test } = require("node:test");
 const {
   questionAnswer,
   questionAnswers,
+  declinedWithWords,
+  questionDismissable,
   questionStep,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/questionStepLogic.js");
+const { projectPhoneConversation } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
 
 test("a part's answer is its picks in order, then the typed words, trimmed", () => {
   assert.equal(questionAnswer(["Red", "Blue"], "  teal  "), "Red, Blue, teal");
@@ -71,4 +74,26 @@ test("a step outside the parts is held inside them, and no parts submit nothing"
   assert.equal(none.primary, "submit");
   assert.equal(none.primaryEnabled, false);
   assert.equal(none.meta, null);
+});
+
+test("only a question that the agent does not wait for can be dismissed, and it stays gone when the chat is opened again", () => {
+  const event = (seq, type, payload) => ({ id: `event-${seq}`, seq, sessionId: "session", workspaceId: "workspace", agentId: "agent", createdAt: seq, type, payload });
+  const asked = (seq, requestId, more) => event(seq, "approval_requested", { turnId: "turn", requestId, kind: "question", questions: [{ question: "Red or Blue?" }], ...more });
+  const events = [
+    event(1, "turn_started", { turnId: "turn" }),
+    asked(2, "open", { blocking: false }),
+    asked(3, "waiting"),
+    event(4, "approval_requested", { turnId: "turn", requestId: "tool", kind: "tool" }),
+  ];
+  const offered = (canOperate) =>
+    projectPhoneConversation(events).pending.filter((item) => questionDismissable(item, canOperate)).map((item) => item.id);
+  assert.deepEqual(offered(true), ["open"]);
+  assert.deepEqual(offered(false), []);
+  // The composer stays under a permission or a plan, whose card words decline.
+  assert.deepEqual(projectPhoneConversation(events).pending.filter(declinedWithWords).map((item) => item.id), ["tool"]);
+  events.push(event(5, "turn_completed", { turnId: "turn" }));
+  assert.deepEqual(offered(true), ["open"]);
+  // What the desktop records for a dismissal. With nothing pending, the composer is drawn again.
+  events.push(event(6, "approval_resolved", { requestId: "open", approved: false }), event(7, "session_closed"));
+  assert.deepEqual(projectPhoneConversation(events).pending, []);
 });

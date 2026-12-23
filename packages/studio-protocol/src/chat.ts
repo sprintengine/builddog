@@ -8,6 +8,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import {
+  CONVERSATION_MAX_CALLBACK_URL_CHARS,
   CONVERSATION_MAX_MESSAGE_CHARS,
   isConversationWirePermissionPreset,
   isConversationApprovalDecision,
@@ -361,10 +362,11 @@ export type StudioChatMethodMap = {
   /**
    * A picture on the Studio's disk, as a data URL. `purpose: 'attach'` reads
    * it to be attached to a message, which allows a larger file than a preview
-   * does: the client shrinks it before it is sent.
+   * does: the client shrinks it before it is sent. `purpose: 'play'` reads a
+   * video or a sound that a chat plays, and no picture.
    */
   'files.readImage': {
-    params: { path: string; purpose?: 'attach' }
+    params: { path: string; purpose?: 'attach' | 'play' }
     result: { dataUrl: string }
     errors: 'not_found'
   }
@@ -679,6 +681,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
       if (value.mode !== undefined && value.mode !== 'default' && value.mode !== 'plan' && value.mode !== 'ask')
         return refuse('"mode" is default, plan or ask.')
       if (!optional(value.steer, boolean)) return refuse('"steer" is a boolean.')
+      if (!optional(value.declines, id)) return refuse('"declines" names a request.')
       if (value.queue !== undefined)
         return refuse('"queue" is not taken here: a message queued behind the turn waits in the view that wrote it.')
       if (!optional(value.composedAt, integer))
@@ -716,6 +719,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
         ...(value.reasoningEffort === undefined ? {} : { reasoningEffort: value.reasoningEffort as string }),
         ...(value.mode === undefined ? {} : { mode: value.mode }),
         ...(value.steer === true ? { steer: true } : {}),
+        ...(value.declines === undefined ? {} : { declines: value.declines as string }),
         ...(value.composedAt === undefined ? {} : { composedAt: value.composedAt as number }),
         ...(value.confirmedStale === true ? { confirmedStale: true } : {}),
         ...(sent?.length ? { attachments: sent } : {}),
@@ -1031,9 +1035,9 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
     ...files,
     params: (value) => {
       if (!isStudioPath(value.path)) return refuse('"path" is a path on BuildDog’s disk.')
-      if (value.purpose !== undefined && value.purpose !== 'attach')
-        return refuse('"purpose" is "attach", or left out for a preview.')
-      return studioParams({ path: value.path, ...(value.purpose === undefined ? {} : { purpose: 'attach' as const }) })
+      if (value.purpose !== undefined && value.purpose !== 'attach' && value.purpose !== 'play')
+        return refuse('"purpose" is "attach" or "play", or left out for a preview.')
+      return studioParams({ path: value.path, ...(value.purpose === undefined ? {} : { purpose: value.purpose }) })
     },
   },
   'files.repoRoot': {
@@ -1068,10 +1072,19 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
       if (!id(value.serverId)) return refuse('"serverId" names the MCP server.')
       if (!MCP_SERVER_ACTIONS.includes(value.action as ConversationMcpServerAction))
         return refuse('"action" is reconnect, enable, disable or sign-in.')
+      if (
+        value.callbackUrl !== undefined &&
+        (value.action !== 'sign-in' ||
+          typeof value.callbackUrl !== 'string' ||
+          !value.callbackUrl ||
+          value.callbackUrl.length > CONVERSATION_MAX_CALLBACK_URL_CHARS)
+      )
+        return refuse('"callbackUrl" is the address that a sign-in ended on, given with the action sign-in.')
       return studioParams({
         ...session.params,
         serverId: value.serverId,
         action: value.action as ConversationMcpServerAction,
+        ...(value.callbackUrl === undefined ? {} : { callbackUrl: value.callbackUrl as string }),
       })
     },
   },
