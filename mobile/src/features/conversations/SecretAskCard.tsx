@@ -9,7 +9,7 @@ import type { SecretAnswered } from "../../api/secretAsks";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { SECRET_TEXT_INPUT_PROPS } from "../../components/secretTextInput";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { controlSize, fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { secretAskGoesTo, secretAskReady, secretAskSettled, secretPageHost } from "./secretAskLogic";
 
 // A password, a key or another secret that the chat's agent asks the person
@@ -187,19 +187,20 @@ function SecretAskBody({ ask, answers }: { ask: StudioSecretAsk; answers: ChatSe
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
+    // The chat's other requests are drawn on the same card (ConversationScreen's `requestCard`).
     card: {
       marginVertical: space.xs,
-      padding: space.lg,
-      gap: space.md,
-      borderRadius: radius.overlay,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      gap: space.lg,
+      padding: space.xl,
+      ...raisedCard(theme),
+      borderRadius: radius.composer,
+      boxShadow: depth.float,
     },
     words: { gap: space.xs },
-    title: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary },
+    title: { ...typography.heading, fontSize: 17, lineHeight: 22, color: colors.textPrimary },
     reason: { ...typography.body, color: colors.textDefault },
     page: { alignSelf: "flex-start" },
     link: { ...typography.meta, color: colors.accentPrimary, fontWeight: fontWeight.medium },
@@ -207,18 +208,16 @@ const createStyles = ({ colors }: Theme) =>
     label: { ...typography.meta, color: colors.textDefault, fontWeight: fontWeight.medium },
     input: {
       ...typography.body,
-      minHeight: controlSize.md,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.sm,
-      borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
-      backgroundColor: colors.bgSurface,
       color: colors.textPrimary,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
+      padding: space.md,
+      minHeight: 44,
     },
     quiet: { ...typography.meta, color: colors.textMuted },
     problem: { ...typography.meta, color: colors.toneError },
-    actions: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    actions: { gap: space.sm },
     settled: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingVertical: space.xs },
     pressed: { opacity: 0.6 },
   });
+};
