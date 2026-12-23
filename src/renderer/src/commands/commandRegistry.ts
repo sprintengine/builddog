@@ -327,11 +327,12 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: [],
     allowInEditableTarget: true,
-    availability: ['activeWorkspace', 'activeRecord'],
+    availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceSidebar',
-      action: 'canRegenerateTitleOf(activeWorkspace) -> regenerateStoreWorkspaceTitle(id) | toast',
+      action: 'canRegenerateTitleOf | canRegenerateRemoteTitle -> regenerateTitles(chats, remote) | toast',
     },
   }),
   command({

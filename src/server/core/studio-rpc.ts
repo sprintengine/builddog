@@ -536,6 +536,8 @@ export function createStudioRpc(
               .map((record) => ({ workspaceId: record.id, workspaceRoot: record.folderPath!, chatTitle: record.name })),
           search: (input) => core.conversations.searchThreads(input),
         }),
+      // The row menu's Regenerate title, written by the engine this server titles its chats with.
+      writeTitle: (workspaceId) => core.chatTitler.regenerate(workspaceId),
       // The row menu's Move to project: the move a chat's agent asks for with
       // `conversation.change_project`, and a paired device kept to this
       // machine's own projects, as that tool keeps it.

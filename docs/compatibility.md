@@ -243,6 +243,11 @@ in the chat (never moved past the BuildDog's own clock). The chat's BuildDog
 refuses the change `conflict` when the chat reads otherwise now or has had
 activity since.
 
+A chat is named again on its own BuildDog with `conversation.regenerateTitle`
+(capability `chat-regenerate-title`, 2026-12-23; `conversation:operate`): an
+agent CLI there titles it from its first message, and the answer is the new
+`name`. A client waits up to 100 seconds for it, since the CLI has 90.
+
 Each agent runtime's global instructions file is kept the same across the
 paired machines that turned sync on (capability `agent-sync`, 2026-12-06).
 A machine reads another's sync with `agentSync.versions`, which answers

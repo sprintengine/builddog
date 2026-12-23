@@ -26,6 +26,7 @@ function harness(
     settings?: TextGenerationEngineSettings
     installed?: Record<string, boolean>
     answer?: (request: ChatTitleRequest, call: number) => TextGenerationResult
+    firstPrompt?: string | null
   } = {},
 ) {
   const workspaces: Record<string, Workspace> = options.workspaces ?? { 'ws-1': { name: 'Chat 3' } }
@@ -60,6 +61,7 @@ function harness(
           pending.push(() => resolve(options.answer?.(request, call) ?? { ok: true, value: 'Upload retry fix', ms: 1 }))
         })
       },
+      firstPrompt: async () => (options.firstPrompt === undefined ? PROMPT : options.firstPrompt),
       log: (message) => logged.push(message),
     },
     { wait: async () => undefined },
@@ -170,6 +172,30 @@ test('the engine chosen in Settings is the one asked', () => {
   })
   send(PROMPT)
   assert.deepEqual(requests[0]?.engine, { cli: 'codex', model: 'gpt-5.6-luna', reasoning: 'medium' })
+})
+
+test('a title asked for again is written from the first message, whatever the name is locked to', async () => {
+  const { titler, requests, renames, answerAll } = harness({
+    workspaces: { 'ws-1': { name: 'Billing', titleLocked: true } },
+  })
+  const written = titler.regenerate('ws-1')
+  await answerAll()
+  assert.deepEqual(await written, { ok: true, title: 'Upload retry fix' })
+  assert.equal(requests[0]?.prompt, PROMPT)
+  // The caller names the chat, under whoever asked.
+  assert.deepEqual(renames, [])
+})
+
+test('a title asked for again that cannot be written says why', async () => {
+  const off = harness({ settings: { enabled: false, engine: null } })
+  assert.equal(((await off.titler.regenerate('ws-1')) as { code?: string }).code, 'conflict')
+  const empty = harness({ firstPrompt: null })
+  assert.equal(((await empty.titler.regenerate('ws-1')) as { code?: string }).code, 'conflict')
+  assert.deepEqual([...off.requests, ...empty.requests], [], 'no model call is spent')
+  const failed = harness({ answer: () => ({ ok: false, code: 'transport', message: 'exited 1' }) })
+  const written = failed.titler.regenerate('ws-1')
+  await failed.answerAll()
+  assert.deepEqual(await written, { ok: false, code: 'unavailable', message: 'exited 1' })
 })
 
 test('one model call per chat, however many messages follow', async () => {

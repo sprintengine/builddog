@@ -222,6 +222,8 @@ export type MeshConversationChange =
  */
 export type MeshConversationManageChange =
   | { kind: 'rename'; name: string }
+  /** Named again by a model there, from its first message (`chat-regenerate-title`). */
+  | { kind: 'regenerate-title' }
   | { kind: 'auto-compact'; enabled: boolean }
   /** One agent's watch of a pull request, by its address. */
   | { kind: 'unwatch-pull-request'; agentId: string; url: string }
@@ -240,6 +242,8 @@ export type MeshConversationManageChange =
  * found from here (`searchEnvironmentChats`). `unwatchPullRequest`:
  * `pull-request-watch`, a watch of the chat's pull request ended there
  * (`pullRequests.unwatch`), where its listed pull request says it is watched.
+ * `regenerateTitle`: `chat-regenerate-title`, the chat named again there by a
+ * model (`conversation.regenerateTitle`); absent where it does not say.
  * `move`: `chat-move`, the chat moved to another of that machine's projects
  * (`conversation.move`); absent where it does not say.
  */
@@ -249,6 +253,7 @@ export type MeshConversationManage = {
   unwatchPullRequest: boolean
   deleteSettled: boolean
   search: boolean
+  regenerateTitle?: boolean
   move?: boolean
 }
 

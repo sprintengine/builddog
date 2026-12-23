@@ -121,6 +121,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.setAutoSettle': CHAT_OPERATE,
   'conversation.setAutoCompact': CHAT_OPERATE,
   'conversation.rename': CHAT_OPERATE,
+  'conversation.regenerateTitle': CHAT_OPERATE,
   // Moving a chat to another of this machine's projects: the domain keeps a
   // device's folder inside them, as the agent tool does.
   'conversation.move': CHAT_OPERATE,

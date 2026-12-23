@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { StudioError } from '../../../../../packages/client-runtime/src/public'
 import {
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
 } from '../../../../../packages/studio-protocol/src/public'
@@ -21,6 +22,7 @@ import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { farViewOf, windowViewsOf } from '../../utils/windowViews.test-helper'
 import { CHAT_JUMP_HINT_DELAY_MS } from './sidebar/chatJumpHints'
+import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import WorkspaceSidebar from './WorkspaceSidebar'
 
 // What the keyboard and a selection of several chats do with a chat on
@@ -52,7 +54,12 @@ const settled = async () => {
 }
 
 const machine = (route: string) => ({
-  capabilities: new Set([...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY, STUDIO_CONVERSATIONS_CAPABILITY]),
+  capabilities: new Set([
+    ...PAIRED_STUDIO_CAPABILITIES,
+    STUDIO_CHAT_ROWS_CAPABILITY,
+    STUDIO_CONVERSATIONS_CAPABILITY,
+    STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+  ]),
   answers: {
     'workspaces.list': () => ({
       workspaces: listed[route]!.map(({ workspaceId, name, phase: _phase, ...facts }) => ({
@@ -95,6 +102,11 @@ const machine = (route: string) => ({
       return { starred: params.starred === true, color: null }
     },
     'conversation.markUnread': () => ({ lastVisitedAt: 1 }),
+    'conversation.regenerateTitle': (params: Record<string, unknown>) => {
+      const name = `Named again ${params.workspaceId}`
+      write(route, params, { name })
+      return { name }
+    },
     'conversation.rename': (params: Record<string, unknown>) => {
       write(route, params, { name: params.name })
       return { name: params.name }
@@ -457,7 +469,60 @@ test('the menu of a selection says how many chats each item reaches, and asks no
   expect(selectedRows()).toEqual(['u1', 'u2', 's1'])
   await chooseFromMenu('Ubuntu second')
   const labels = menuItems().map((item) => item.textContent?.trim())
-  expect(labels).toEqual(['Star2 of 3', 'Mark unread1 of 3', 'Regenerate titles0 of 3', 'Settle1 of 3', 'Snooze1 of 3'])
+  expect(labels).toEqual(['Star2 of 3', 'Mark unread1 of 3', 'Regenerate titles2 of 3', 'Settle1 of 3', 'Snooze1 of 3'])
   await chooseFromMenu('Ubuntu second', 'Snooze', 'Tomorrow')
   expect(asked()).toEqual(['snooze u2'])
+})
+
+const toasts = () => useToastStore.getState().toasts.map((toast) => toast.title)
+const revoke = async (route: string) => {
+  const answers = studio.served.get(route)!.answers
+  answers['workspaces.list'] = answers['conversation.list'] = () => {
+    throw new StudioError('revoked', 'This device was revoked.')
+  }
+  await readAgain(route)
+}
+
+test("Regenerate title asks the chat's own machine, from its menu and from the command", async () => {
+  await draw([], layerOf(SSH, 's1'))
+  await chooseFromMenu('Ubuntu first', 'Regenerate title')
+  expect(asked()).toEqual(['regenerateTitle u1'])
+  expect(rowOf('Named again u1')).toBeTruthy()
+
+  act(() => dispatchPanelCommandEvent('chat.regenerateTitle', layerOf(SSH, 's1')))
+  await settled()
+  expect(asked()).toEqual(['regenerateTitle u1', 'regenerateTitle s1'])
+  expect(rowOf('Named again s1')).toBeTruthy()
+  expect(toasts()).toEqual([])
+})
+
+test('Regenerate titles on a selection asks each chat of its own machine, and says which were not renamed', async () => {
+  studio.served.get(SSH)!.answers['conversation.regenerateTitle'] = () => {
+    throw new Error('Chat naming is off.')
+  }
+  const talked = {
+    ...record('w1', 'Alpha', 1),
+    agents: { a: { id: 'a', runtimeKind: 'conversation', conversation: { providerId: 'claude-agent' } } },
+  } as unknown as Workspace
+  await draw([talked], 'w1')
+  await clickRow('Build box chat', { shiftKey: true })
+  await chooseFromMenu('Ubuntu first', 'Regenerate titles')
+  expect(asked().sort()).toEqual([
+    'regenerateTitle s1',
+    'regenerateTitle u1',
+    'regenerateTitle u2',
+    'regenerateTitle w1',
+  ])
+  expect(toasts()).toEqual(['Build box chat was not renamed'])
+})
+
+test('a machine that is away is asked for no title: the menu leaves it out and the command says why', async () => {
+  await draw(LOCAL(), layerOf(SSH, 's1'))
+  await revoke(SSH)
+  await chooseFromMenu('Build box chat')
+  expect(menuItems().map((item) => item.textContent)).not.toContain('Regenerate title')
+  act(() => dispatchPanelCommandEvent('chat.regenerateTitle', layerOf(SSH, 's1')))
+  await settled()
+  expect(asked()).toEqual([])
+  expect(toasts()).toEqual(['Build box chat was not renamed'])
 })

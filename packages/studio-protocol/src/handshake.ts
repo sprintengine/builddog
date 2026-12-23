@@ -581,6 +581,15 @@ export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
 export const STUDIO_CHAT_MOVE_CAPABILITY = 'chat-move' as const
 
 /**
+ * `conversation.regenerateTitle` (`chat-lifecycle.ts`): a model on the
+ * Studio's machine names the chat again from its first message. The row
+ * menu's Regenerate title. Offered beside `chat-lifecycle` where the Studio
+ * can write titles; a client does not offer the row to one that does not say
+ * it.
+ */
+export const STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY = 'chat-regenerate-title' as const
+
+/**
  * A project's knowledge base on this Studio's machine (`knowledgeBase.*`):
  * read it with the choices to set it from (folders already used, the MCP
  * servers installed there, the GitHub repositories its account reaches), and
@@ -837,6 +846,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,

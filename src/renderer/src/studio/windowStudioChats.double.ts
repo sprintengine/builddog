@@ -1,5 +1,6 @@
 import {
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
 } from '../../../../packages/studio-protocol/src/public'
 import type { Workspace } from '../../../shared/workspace'
@@ -84,7 +85,12 @@ function install(api: object): WindowChatsDouble {
     }
   }
   studio.served.set(WINDOW_STUDIO_ROUTE, {
-    capabilities: new Set([...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY, STUDIO_CHAT_MOVE_CAPABILITY]),
+    capabilities: new Set([
+      ...PAIRED_STUDIO_CAPABILITIES,
+      STUDIO_CHAT_ROWS_CAPABILITY,
+      STUDIO_CHAT_MOVE_CAPABILITY,
+      STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+    ]),
     answers: {
       'workspaces.list': () => ({ workspaces: served.map(wire) }),
       'conversation.list': () => ({ conversations: [] }),
@@ -107,6 +113,10 @@ function install(api: object): WindowChatsDouble {
       'conversation.rename': (params) => {
         write(params, { name: String(params.name) })
         return {}
+      },
+      'conversation.regenerateTitle': (params) => {
+        write(params, { name: 'Named again' })
+        return { name: 'Named again' }
       },
       'conversation.setAutoSettle': (params) => {
         write(params, { autoSettleEnabled: params.enabled === true ? true : null })

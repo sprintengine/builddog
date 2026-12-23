@@ -4934,6 +4934,12 @@ export const en = {
         `"${cli}" can’t tell BuildDog what its agent is doing, so you can’t use it as an agent.`,
     },
     textGeneration: {
+      // src/main/text-generation/chat-titler.ts
+      chatTitler: {
+        chatNamingIsOffOr: 'Chat naming is off, or none of the installed agents can do it.',
+        sendAMessageFirst: 'Send a message first, so there’s something to name this chat after.',
+        theModelReturnedNoTitle: "The model didn't return a title.",
+      },
       // src/main/text-generation/text-generation-service.ts
       textGenerationService: {
         hasNoTextGenerationBackend: (cli: unknown) => `${cli} can’t write text for BuildDog.`,
@@ -13973,12 +13979,6 @@ export const en = {
     },
   },
   store: {
-    // src/renderer/src/store/generatedWorkspaceTitle.ts
-    generatedWorkspaceTitle: {
-      modelTitlesAreOffOr: 'Chat naming is off, or none of your installed agents can do it.',
-      noMessageOfYoursTo: 'Send a message first, so there’s something to name this chat after.',
-      theModelAnsweredWithNo: "The model didn't return a title.",
-    },
     // src/renderer/src/store/slices/workspacesSlice.ts
     workspacesSlice: {
       wasNotChanged: (name: unknown) => `“${name}” wasn’t changed`,
@@ -14116,6 +14116,8 @@ export const en = {
         `${machineName} can’t rename its chats from here yet. Update BuildDog there.`,
       canTSwitchAutoCompact: (machineName: string) =>
         `${machineName} can’t switch Auto compact on its chats from here yet. Update BuildDog there.`,
+      canTRegenerateItsTitles: (machineName: string) =>
+        `${machineName} can’t regenerate its chats’ titles from here yet. Update BuildDog there.`,
       canTMoveItsChats: (machineName: string) =>
         `${machineName} can’t move its chats to another project from here yet. Update BuildDog there.`,
     },
@@ -16503,6 +16505,7 @@ export const en = {
       // src/server/chat-lifecycle/chat-lifecycle-domain.ts
       chatLifecycleDomain: {
         theChatWasNotDeleted: 'The chat was not deleted.',
+        theChatIsNoLongerHere: 'This chat is no longer on this machine.',
         aPairedDeviceMovesA:
           'From a paired device, you can only move a chat to a folder inside a project that is open on this machine.',
       },
@@ -19914,7 +19917,7 @@ export const en = {
       itCanBeSettledOnce: 'It can be settled once its agents finish.',
       wasNotRenamed: (name: unknown) => `${name} was not renamed`,
       thereSNothingInIt: 'Send a message first before generating a title.',
-      wasNotRenamed2: (before: unknown) => `${before} was not renamed`,
+      itsMachineCannotNameIt: (machineName: string) => `${machineName} can’t generate a title for it right now.`,
       agentNotMoved: 'Agent not moved',
       alreadyHasThisAgentDrop: (name: unknown) => `${name} already has this agent. Drop it on New chat instead.`,
       chatsWereNotRenamed: (length: unknown) => `${length} chats were not renamed`,

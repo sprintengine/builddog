@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
 import { askChatChange, askChatRest, pendingChatKey } from '../../studio/pendingChatChanges'
+import { changeLocalChat } from '../../store/localChatRecord'
 import { recordUndoable } from './sidebar/chatUndo'
 import {
   environmentRouteAvailable,
@@ -167,7 +168,6 @@ import {
 import { workspaceRowEmphasis } from '../../utils/workspaceRowEmphasis'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
-import { regenerateStoreWorkspaceTitle } from '../../store/generatedWorkspaceTitle'
 import { inWorkingSection } from './sidebar/workingSection'
 import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate, type ChatDateSection } from './sidebar/dateSections'
 import { BULK_SELECTED_ROW_CLASS, useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
@@ -261,6 +261,7 @@ import {
   FolderContextMenu,
   EnvironmentChatContextMenu,
   autoCompactSwitchOf,
+  canRegenerateRemoteTitle,
   canRegenerateTitleOf,
   localChatMoveUnavailable,
   workspaceTypeRowActions,
@@ -2572,28 +2573,55 @@ function WorkspaceSidebar({
     const row = drawnRemote.find((conversation) => conversation.layerId === id)
     if (row?.rowMenu) changeRemoteChatMarks(row, row, 'toggle-star')
   })
+  // Regenerate title, on one chat or several, from the row menu, the command
+  // or a selection: each is named again by a model on the machine it lives on,
+  // and the ones that were not are said together.
+  const regenerateTitles = (chats: readonly Workspace[], remote: readonly RemoteConversation[]) => {
+    const asks = [
+      ...chats.map(async (workspace) => ({
+        name: workspace.name,
+        answer: await changeLocalChat(workspace, { kind: 'regenerate-title' }),
+      })),
+      ...remote.map(async (conversation) => {
+        const answer = await askChatChange(targetOfConversation(conversation), conversation.workspaceId, {
+          kind: 'regenerate-title',
+        }).catch((error: unknown) => ({
+          ok: false as const,
+          message: error instanceof Error ? error.message : String(error),
+        }))
+        if (answer.ok) refreshRemote(conversation.route)
+        return { name: conversation.title, answer }
+      }),
+    ]
+    void Promise.all(asks).then((outcomes) => {
+      const failed = outcomes.flatMap(({ name, answer }) => (answer.ok ? [] : [{ name, message: answer.message }]))
+      if (failed.length === 0) return
+      showToast({
+        tone: 'error',
+        title:
+          failed.length === 1
+            ? appCopy.workspace.workspaceSidebar.wasNotRenamed(failed[0]!.name)
+            : appCopy.workspace.workspaceSidebar.chatsWereNotRenamed(failed.length),
+        description: failed[0]!.message,
+      })
+    })
+  }
   // `chat.regenerateTitle`, the row menu's Regenerate title for the chat on
   // screen. A chat the menu would not offer it for says why instead.
   const regenerateTitleFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    if (!workspace || id !== activeWorkspaceId) return
-    if (!canRegenerateTitleOf(workspace)) {
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    if (workspace && canRegenerateTitleOf(workspace)) regenerateTitles([workspace], [])
+    else if (row && canRegenerateRemoteTitle(row)) regenerateTitles([], [row])
+    else if (workspace || row)
       showToast({
         tone: 'neutral',
-        title: appCopy.workspace.workspaceSidebar.wasNotRenamed(workspace.name),
-        description: appCopy.workspace.workspaceSidebar.thereSNothingInIt,
+        title: appCopy.workspace.workspaceSidebar.wasNotRenamed(workspace?.name ?? row!.title),
+        description: workspace
+          ? appCopy.workspace.workspaceSidebar.thereSNothingInIt
+          : appCopy.workspace.workspaceSidebar.itsMachineCannotNameIt(row!.machineName),
       })
-      return
-    }
-    const before = workspace.name
-    void regenerateStoreWorkspaceTitle(id).then((result) => {
-      if (!result.ok)
-        showToast({
-          tone: 'error',
-          title: appCopy.workspace.workspaceSidebar.wasNotRenamed2(before),
-          description: result.message,
-        })
-    })
   })
   useEffect(() => {
     const onPanelCommand = (event: Event) => {
@@ -3028,7 +3056,7 @@ function WorkspaceSidebar({
       snooze:
         chats.filter((workspace) => canSnoozeWorkspace(workspace) && !rowIsWorking(workspace.id)).length +
         remote.filter(remoteTakes.snooze).length,
-      regenerateTitle: chats.filter(canRegenerateTitleOf).length,
+      regenerateTitle: chats.filter(canRegenerateTitleOf).length + remote.filter(canRegenerateRemoteTitle).length,
       markUnread: chats.filter(canMarkWorkspaceUnread).length + remote.filter(remoteTakes.markUnread).length,
       star: chats.length + starrable.length,
       starred:
@@ -3058,23 +3086,7 @@ function WorkspaceSidebar({
       return
     }
     if (action === 'regenerate-titles') {
-      void Promise.all(
-        chats.filter(canRegenerateTitleOf).map(async (workspace) => ({
-          name: workspace.name,
-          result: await regenerateStoreWorkspaceTitle(workspace.id),
-        })),
-      ).then((outcomes) => {
-        const failed = outcomes.filter((outcome) => !outcome.result.ok)
-        if (failed.length === 0) return
-        showToast({
-          tone: 'error',
-          title:
-            failed.length === 1
-              ? appCopy.workspace.workspaceSidebar.wasNotRenamed(failed[0]!.name)
-              : appCopy.workspace.workspaceSidebar.chatsWereNotRenamed(failed.length),
-          description: failed[0]!.result.ok ? undefined : failed[0]!.result.message,
-        })
-      })
+      regenerateTitles(chats.filter(canRegenerateTitleOf), remote.filter(canRegenerateRemoteTitle))
       return
     }
     // Settle and Snooze leave a chat still working as it is, as each row's
@@ -4653,15 +4665,7 @@ function WorkspaceSidebar({
             }
             if (action === 'regenerate-title') {
               setContextMenu(null)
-              const before = workspace.name
-              void regenerateStoreWorkspaceTitle(workspace.id).then((result) => {
-                if (!result.ok)
-                  showToast({
-                    tone: 'error',
-                    title: appCopy.workspace.workspaceSidebar.wasNotRenamed2(before),
-                    description: result.message,
-                  })
-              })
+              regenerateTitles([workspace], [])
               return
             }
             if (action === 'stop-watching') {
@@ -4783,6 +4787,7 @@ function WorkspaceSidebar({
                 canSettle={conversation.lifecycle}
                 marks={conversation.rowMenu}
                 manage={conversation.manage}
+                canRegenerateTitle={canRegenerateRemoteTitle(conversation)}
                 autoCompact={conversation.autoCompact}
                 watchedPullRequestNumber={remoteWatchedPullRequest(conversation)?.number ?? null}
                 canNewChat={remoteNewChatTargetOf(conversation) !== null}
@@ -4814,6 +4819,7 @@ function WorkspaceSidebar({
                   }
                   setRemoteMenu(null)
                   if (action === 'rename') setRenamingRemote({ key: conversation.key, value: conversation.title })
+                  else if (action === 'regenerate-title') regenerateTitles([], [conversation])
                   else if (action === 'new-chat') {
                     const project = remoteNewChatTargetOf(conversation)
                     if (project) startRemoteNewChat(project)
@@ -6189,6 +6195,7 @@ function remoteChangeRefusedTitle(change: MeshConversationChange, title: string)
     case 'mark-unread':
       return appCopy.workspace.workspaceSidebar.notMarkedUnread
     case 'rename':
+    case 'regenerate-title':
       return appCopy.workspace.workspaceSidebar.wasNotRenamed(title)
     case 'auto-compact':
       return appCopy.workspace.workspaceSidebar.autoCompactWasNotChangedFor(title)

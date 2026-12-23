@@ -296,7 +296,11 @@ the first message and then by a model when model-written titles are on, in the p
 (`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its
 transcript in `src/main/conversation-index.ts`. An ACP agent that names its session with a `session_info_update`
 sets that thread title as a generated one, which never replaces a name the person typed
-(`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
+(`src/main/providers/acp-conversation-provider.ts`). Regenerate title (the row menu, `chat.regenerateTitle`, and a
+selection's menu) is `conversation.regenerateTitle`, asked of the machine the chat lives on, this computer's included:
+`regenerate` in the same titler, reached through `src/server/chat-lifecycle/chat-lifecycle-domain.ts`. Tests:
+`src/main/text-generation/chat-titler.test.ts`, `src/main/automation/tailnet/tailnet-studio-chat-title.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
 **How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All

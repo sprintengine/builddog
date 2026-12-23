@@ -76,6 +76,7 @@ import {
   STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
@@ -426,6 +427,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY || options.schedules !== undefined) &&
         (capability !== STUDIO_CHAT_LIFECYCLE_CAPABILITY || options.chatLifecycle !== undefined) &&
         (capability !== STUDIO_CHAT_MOVE_CAPABILITY || options.chatLifecycle?.move !== undefined) &&
+        (capability !== STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY ||
+          options.chatLifecycle?.regenerateTitle !== undefined) &&
         // A row's reading guards both a settle and a snooze, so it is said only where both are served.
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
