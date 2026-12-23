@@ -2370,7 +2370,8 @@ export const en = {
         },
         // src/main/environments/container/residents-computer.ts
         residentsComputer: {
-          label: "The agents' computer",
+          // Read in the middle of a sentence, such as "BuildDog couldn't reach the agents' computer".
+          label: "the agents' computer",
           off: 'Agents are off. Turn them on in Settings › Agents.',
           offByPolicy: "Your organization doesn't allow agents on this computer.",
           asleep: "The agents' computer is asleep. Open an agent to wake it.",
@@ -2381,6 +2382,8 @@ export const en = {
           starting: "Starting the agents' computer…",
           startingServer: "Starting BuildDog's server on the agents' computer…",
           didNotStart: (said: string) => `The agents' computer didn't start: ${said || 'it gave no reason.'}`,
+          inAnotherDocker: (current: string) =>
+            `The agents' computer is in Docker's default context, but Docker now uses ${current}. To use it again, run \`docker context use default\`. To start afresh here, delete the agents' computer in Settings › Agents.`,
           didNotSayWhoItIs: "The agents' computer started but didn't answer. Try again.",
           stoppedMeanwhile: "The agents' computer was stopped while it was starting.",
           deleting: "The agents' computer is being deleted. Try again in a moment.",
