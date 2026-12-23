@@ -16,7 +16,7 @@ import {
   movesSessionList,
   type EnvironmentChatSource,
 } from './environmentChats'
-import type { EnvironmentHold } from './environmentStudio'
+import { WINDOW_STUDIO_ROUTE, type EnvironmentHold } from './environmentStudio'
 
 const session = (workspaceId: string, sessionId = `s-${workspaceId}`): ConversationSessionSummary => ({
   sessionId,
@@ -158,6 +158,19 @@ test("the window's one session list is its own Studio's, and hears every followe
   followEnvironmentChats([])
   assert.deepEqual(followedEnvironmentChats(), [])
   assert.equal(machine.released(), 1, 'a route no longer followed lets its connection go')
+})
+
+test("the window's own Studio says its id with its rows, where no environment list names it", async () => {
+  const own = fakeEnvironment('env-own', [])
+  const source = createEnvironmentChatSource(
+    { route: WINDOW_STUDIO_ROUTE, name: 'build-box' },
+    { hold: () => own.hold, settleMs: 1, cache: null, snapshots: null },
+  )
+  source.subscribe(() => undefined)
+  await settle()
+  assert.equal(own.lists(), 0, 'its sessions are the window list already')
+  assert.equal(source.snapshot().environmentId, 'env-own')
+  source.close()
 })
 
 test('a step or a usage report there leaves the list alone, and a hidden window reads it once it is seen', async () => {
