@@ -8,8 +8,8 @@ import { inBuilddogContainer } from '../platform/agent-config-dirs'
 // starts a WSL distribution's server with the distribution in its envelope,
 // and an SSH machine's server detached (bootstrap/headless.ts). A chat's own
 // container is an SSH machine to that code, so it is told apart by the
-// variables that the desktop starts every container with (`LOGINS_ENV`,
-// read by `inBuilddogContainer`).
+// variables that the desktop starts every container with (`CHAT_LOGINS_ENV`,
+// and `LOGINS_ENV` in an older one, read by `inBuilddogContainer`).
 
 export type ServerPlace =
   /** The desktop app's own server. */

@@ -44,8 +44,8 @@ import { describeGlobalSetup, importAgentSetup, importedRuntimes } from './setup
 // theirs, so a new install there imports by itself as an upgrade does
 // (`hostKind`). One that a build before this one left waiting on an offer
 // imports at its next start. In a container that BuildDog made, the agents
-// keep the folders in the volume of sign-ins, so there is nothing to import
-// into.
+// keep the folders that the container gives them, so there is nothing to
+// import into.
 //
 // Every agent start that this server makes waits for the import first
 // (`beforeAgentStart`), and copies the session that it resumes into

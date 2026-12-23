@@ -625,8 +625,8 @@ phone is not told, since it has no file to open. Test:
 A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
 them and sends them when it makes the container, each time that it connects to it again, and each time that sync
 reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
-`agents.setups-changed` event). The container's server writes them into its agents' folders in the volume of
-sign-ins, beside the logins, through `agentSync.receiveSetups` under `container-agent-setups`
+`agents.setups-changed` event). The container's server writes them into its agents' folders in the container's
+own home, through `agentSync.receiveSetups` under `container-agent-setups`
 (`src/server/agent-sync/container-setups.ts`). A desktop in global mode sends nothing. Tests:
 `src/server/agent-sync/container-setups.test.ts` and
 `src/main/environments/container/container-agent-setups.test.ts`.
@@ -654,6 +654,9 @@ New chat, "+" ▸ Container slides to where the chat runs
 (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and the cube takes the machine chip's
 place once one is picked
 (`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
+The chat containers on a host share their logins only, and each keeps its agents' settings and history in its own
+home (`src/main/environments/container/container-logins.ts`). Test:
+`src/main/environments/container/container-logins.docker.test.ts`.
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.

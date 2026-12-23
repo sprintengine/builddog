@@ -735,7 +735,7 @@ export class ContainerMachines {
           message: copy.main.environments.container.containerMachines.theContainerDidNotStart(where, started.said),
         }
       }
-      // The host's logins volume ready for every CLI: its folders, its first files, the home's links.
+      // Ready for every CLI: the shared logins' folders, the home's links to them, and its first files.
       const unprepared = await this.prepareLogins(request.host, name, context, engine, needed.agent?.cli)
       if (unprepared) {
         await this.deps.machines.forget(id)
