@@ -9,6 +9,10 @@ import {
 } from '../../../../../packages/studio-protocol/src/public'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import { resetEnvironmentsForTests } from '../../hooks/useEnvironments'
+import { followedEnvironmentTargets } from '../../studio/environmentChats'
+import { readyEnvironmentForSend } from '../../studio/chatContainers'
+import { useEnvironmentReach } from '../../hooks/useEnvironmentReach'
+import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironments'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
 import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -297,6 +301,54 @@ test('the chat stands on the agent’s painting, and stays when its computer goe
   expect(host.querySelector('[data-chat]')!.getAttribute('data-face')).toBe('Biscuit')
   await push('residents.changed', snapshotOf({ computer: { state: 'stopped', steps: [], problem: null } }))
   expect(host.querySelector('[data-chat]')).not.toBeNull()
+})
+
+test('a paired desktop’s agent opens through that desktop, whose list leaves its computer out', async () => {
+  const relay = 'relay:mini.env-agents'
+  const changed: Array<() => void> = []
+  serve([OWN, PAIRED])
+  Object.assign(window.api, {
+    onEnvironmentsChanged: (listener: () => void) => {
+      changed.push(listener)
+      return () => undefined
+    },
+  })
+  let sleeping = false
+  studio.answers['residents.list'] = (_params, connection) =>
+    connection === 'mini'
+      ? snapshotOf(sleeping ? { computer: { state: 'stopped', steps: [], problem: null } } : {})
+      : snapshotOf({ residents: [] })
+  goToResidentsPlace({ kind: 'resident', route: 'tailnet:mini', id: 'r-1' })
+  const reach: { current: ReturnType<typeof useEnvironmentReach> } = { current: null }
+  function Around() {
+    useFollowWindowEnvironments()
+    reach.current = useEnvironmentReach(relay, null)
+    return <ResidentsPage onPick={() => undefined} />
+  }
+  await show(<Around />)
+  expect(asked('residents.open')).toMatchObject([{ connectionId: 'mini' }])
+  expect(host.querySelector('[data-chat]')!.getAttribute('data-chat')).toBe(`${relay}/w-1/a-1`)
+  // The chat's rows are followed there, and the chat never says that the machine was forgotten.
+  expect(followedEnvironmentTargets()).toContainEqual({ route: relay, name: 'mac-mini' })
+  expect(reach.current).toMatchObject({ kind: 'up', name: 'mac-mini' })
+
+  // The list is read again, still without it, and the connection stays.
+  await act(async () => changed.forEach((tell) => tell()))
+  await settle()
+  await push('computer.changed', viewOf())
+  await press("Watch Biscuit's browser")
+  await push('computer.frames', frame(3))
+  await act(async () => host.querySelector('img')!.dispatchEvent(new Event('load')))
+  await press('Take control')
+  expect(asked('computer.frameSeen')).toMatchObject([{ connectionId: relay }])
+  expect(asked('computer.take')).toMatchObject([{ connectionId: relay }])
+
+  // A message to the sleeping computer wakes it on the desktop that keeps it.
+  sleeping = true
+  await push('residents.changed', snapshotOf({ computer: { state: 'stopped', steps: [], problem: null } }))
+  await act(async () => readyEnvironmentForSend(relay))
+  expect(asked('residents.open').at(-1)).toMatchObject({ params: { id: 'r-1' } })
+  expect(asked('residents.open')).toHaveLength(2)
 })
 
 test('unread is cleared once the chat is seen', async () => {

@@ -302,6 +302,10 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
   so in its line. No status dot. A paired desktop's agents are listed too,
   under that desktop's name.
+  That desktop keeps the container out of every list of machines, so the window
+  has no entry for it. It works out the way there itself, as
+  `relay:<connection>.<environmentId>`, and that desktop carries the owner's own
+  devices to it.
 - **Making one.** A large face, a name, six choices (colour, ears, head, eyes,
   snout, painting), "What should it look after?", Surprise me and Create. The
   parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
