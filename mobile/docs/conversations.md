@@ -1095,6 +1095,23 @@ agent reads, and reads quotes as words. A
 held or scheduled message reads its quotes as words in its bubble and row,
 and Copy message copies the passage and comment, never the address.
 
+### A place in the chat, and a quote, from an extension
+
+A press in an extension's panel or door can open a chat at something in it: a
+step, a message, a turn or a sub-agent, by the id that the desktop's activity
+service gives it. The request waits in `chatRequests.ts` until the chat's
+screen is in front, and `useChatRequest.ts` carries it out. Earlier pages are
+read first when the place is on one. The fold that hides a step opens, and the
+place is lit for a moment (`placeLight.tsx`). A sub-agent's step opens on that
+agent's page. A place that the chat does not hold moves nothing, and the chat
+says so.
+
+A press can also put a quote in the message box. It is a chip like any other,
+with no Go to source, since it came from no reply. A panel opened from the
+chat goes back to that chat's own screen, which holds what the person was
+typing. Otherwise the chat opens over the panel or the door, and Back returns
+to it.
+
 ### The chat's page
 
 The title pill opens the chat's page, the phone's form of the desktop's

@@ -57,6 +57,21 @@ so an extension that is built with this SDK and draws a surface asks for
   a list on a phone. It holds up to 2000 items, and reports the selected item
   as `{ key }`.
 - The type of its items is `TimelineItem`, exported beside `TreeItem`.
+- `openChat` takes an `item`: a step, a call, a message, a turn or a lane, by
+  the id that the activity service gives it. The chat scrolls to it and lights
+  it, and opens or loads what hides it.
+- `quoteInChat` puts a text of at most 8,000 characters in a chat's message box
+  as a quote. The person adds to it and sends it.
+- The testing kit records them: `openedChats` has the `item`, and `chatQuotes`
+  has the quotes.
+
+### A place in a chat, and a quote, from a frame
+
+- `tabs.focus` takes an `item` for a chat, and then also answers `found`.
+- `chat.quote` puts a quote in a chat's message box, and answers `{ quoted }`.
+  Check `studio.host.has('chat.quote')`.
+- Both need the person's press, and neither needs a permission. The testing
+  kit's fake frame host records them in `focusedTabs` and `chatQuotes`.
 
 ### The layout that a scheduled agent's runs open with
 

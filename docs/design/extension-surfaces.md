@@ -145,13 +145,17 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
 | `formatDate`     | `value`, `format`                                         | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts                                                                                                               |
 | `pluralize`      | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text                                                                                                                                                                                                 |
 | `openUrl`        | `url`                                                     | nothing; opens an https, http or mailto address, and only from a press                                                                                                                               |
-| `openChat`       | `id`                                                      | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press                                                                                               |
+| `openChat`       | `id`, `workspaceId?`, `item?`                             | nothing; brings a chat to the front, by its agent id, at the step, message, turn or lane that `item` names, and only from a press                                                                    |
+| `quoteInChat`    | `id`, `workspaceId?`, `text`                              | nothing; puts a text in a chat's message box as a quote, and only from a press                                                                                                                       |
 | `openFile`       | `path`, `line?`, `column?`                                | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
 client brings a chat or a file forward as a frame's `tabs.focus` does. The reader
 checks their arguments and hands them to its host (`openChat`, `openFile`),
-which knows the surface's workspace and refuses a path outside it.
+which knows the surface's workspace and refuses a path outside it. The host
+answers whether it could, and the session says a sentence when it could not:
+that the chat is not here, that the chat no longer holds the `item`, or that
+the quoted text is too long.
 
 The paths that `set`, `toggle` and `clear` take are relative to a template's
 item when they have no leading `/`, as a binding's are. A function that
@@ -184,7 +188,8 @@ plain TypeScript.
 const reader = createSurfaceReader({
   send(up) {}, // a SurfaceUp for the worker: an action, with its number
   openUrl(url) {}, // after a press only
-  openChat(id) {}, // after a press only
+  openChat({ id, workspaceId, item }) {}, // after a press only
+  quoteInChat({ id, workspaceId, text }) {}, // after a press only
   openFile({ path, line, column }) {}, // after a press only
   locale: 'en', // for the format functions
   timeZone: undefined, // the machine's own
@@ -655,7 +660,7 @@ and it works on the reader's data with no round trip.
   runtimes is drawn by the window, as now, and the panel's data holds only the
   choice. The picker lists the runtimes of the surface's server: not yet
   built, since the window lists its own today.
-- **Opening things.** `openUrl`, `openChat` and `openFile` need a press
+- **Opening things.** `openUrl`, `openChat`, `quoteInChat` and `openFile` need a press
   (`requiresUserActivation`). The reader runs them only from a press that
   `dispatch` was given the window's gesture grant for, so only a press that
   the window's stationary rule accepts opens anything.

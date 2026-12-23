@@ -320,11 +320,13 @@ Row({
 })
 ```
 
-`openUrl`, `openChat` and `openFile` run only from the person's press on one of
-these controls. `openChat` brings a chat of the panel's workspace to the front
-by its agent id, and `openFile` a file of the workspace by its path there, at
+`openUrl`, `openChat`, `quoteInChat` and `openFile` run only from the person's
+press on one of these controls. `openChat` brings a chat of the panel's
+workspace to the front by its agent id, at an `item` in it when the press names
+one. `quoteInChat` puts a text in that chat's message box as a quote, which the
+person sends or not (the `conversations` topic describes both). `openFile` brings a file of the workspace by its path there, at
 a line and a column counted from 1. A door has no workspace of its own, so in
-a door both take a `workspaceId` as well, naming the workspace that holds the
+a door they all take a `workspaceId` as well, naming the workspace that holds the
 chat or the file. A panel may leave it out. A `Link` with an `href` and no `onPress`
 opens its address. A press on a `BoardCard` opens nothing, since a press that
 ends a drag is not one.
@@ -665,7 +667,8 @@ person picks one.
 | Function | Arguments | What it gives |
 | --- | --- | --- |
 | `set`, `toggle`, `clear` | `path`, and `value` for `set` | Writes the viewer's own data; only as a press |
-| `openUrl`, `openChat`, `openFile` | `url`; `id`, `workspaceId?`; `path`, `line?`, `column?`, `workspaceId?` | Opens something; only from a press |
+| `openUrl`, `openChat`, `openFile` | `url`; `id`, `workspaceId?`, `item?`; `path`, `line?`, `column?`, `workspaceId?` | Opens something; only from a press |
+| `quoteInChat` | `id`, `workspaceId?`, `text` (at most 8,000 characters) | Puts a quote in a chat's message box; only from a press |
 | `required` | `value` | A check that fails only for null, undefined, empty text and an empty list, so a text of only spaces passes: trim it in the handler |
 | `regex` | `value`, `pattern` | A check: the whole value matches |
 | `length`, `numeric` | `value`, `min?`, `max?` | A check |

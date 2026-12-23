@@ -69,6 +69,46 @@ person's own window moving, and the extension learns nothing about the chat
 from it, so it is not limited to the extension's own chats. There is no
 separate `chat.open`.
 
+### At a place in the chat
+
+Give `item` to go to something in the chat:
+`call('openChat', { id, item })`, or `item` beside the `id` of a chat in
+`tabs.focus`. An item is an id that the activity service gives (`api-main`,
+"Usage, usage limits and activity"), 1 to 256 characters long:
+
+| `item` | Where the chat goes |
+| --- | --- |
+| A step's or a call's `id` | That call's row. A fold that hides it opens |
+| A message's `id` | The person's message |
+| A turn's id | The start of the agent's reply in that turn |
+| A lane's `id` | The sub-agent's card |
+| A step or a call in a lane | That step, in the sub-agent's own view |
+
+The place scrolls into view and is lit for a moment. A chat that has not
+loaded that far back loads its earlier pages first. When the chat does not
+hold the item, it stays where it is and the panel says so in a sentence. A
+frame is told: `tabs.focus` with an `item` answers `{ focused, found }`, and
+`found` is false when the chat came to the front without the item.
+
+### With a quote in its message box
+
+`call('quoteInChat', { id, workspaceId, text })` brings the chat to the front
+and puts `text` in its message box as a quote, where the person can add to it
+and send it. What they had typed stays, and nothing is ever sent for them. The
+agent reads the quote as text that an extension put there, and not as the
+person's own words. A frame does the same with
+`studio.host.call('chat.quote', { workspaceId, id, text })`, which answers
+`{ quoted }`. Both need the person's press, as opening the chat does.
+
+A text holds at most 8,000 characters. Text outside the Latin alphabet
+takes more room, so it can be refused from about 4,400 characters. A text that
+is too long is refused whole and is never cut: the panel says so, and a frame's
+call is refused with `invalid_params`.
+
+On the phone, a panel or a door that is a surface does both in the phone's own
+chat screen. A frame there does neither, because the phone cannot see a press
+inside a frame: it answers `{ focused: false }` and `{ quoted: false }`.
+
 A file comes forward the same way, with `kind: 'file'` and its path in the
 workspace as `id`, when the window already has a tab that shows it; the call
 does not open a new one. Give `line`, and optionally `column`, both counted
@@ -79,7 +119,8 @@ The caret moves only if the file's editor shows within a few seconds. A tab
 that shows something else, such as a Markdown preview, comes forward as it
 is, and its caret stays put when the person switches it to the source later.
 A line or a column that is not a whole number from 1, a column without a line,
-or either one for a chat is refused with `invalid_params`.
+either one for a chat, or an `item` for a file is refused with
+`invalid_params`.
 
 ## Runtime ids
 

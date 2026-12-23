@@ -467,9 +467,11 @@ const opened = await studio.host.call('chat.draft', {
 `chat.draft` opens a chat in the window that drew the surface, with the prompt
 in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
-`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
-brings a chat or a file to the front, and a file's editor to a 1-based line
-and column. It needs the person's press in the frame: their recent
+`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column?, item? }`)
+brings a chat or a file to the front, a file's editor to a 1-based line
+and column, and a chat to an `item` in it, such as a step.
+`chat.quote` (`{ workspaceId, id, text }`) puts a text of at most 8,000
+characters in that chat's message box as a quote, which the person sends. Each needs the person's press in the frame: their recent
 activation while the frame has the keyboard, and one call a second at most.
 `links.open` (`{ url }`) opens an `https:` or `http:` address in the person's
 browser, after the same press, and answers `{ opened }`. BuildDog asks the
@@ -685,7 +687,7 @@ frame. Its
   `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
-  `chat.draft`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
+  `chat.draft`; `chat.quote`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
 - **`host.has(method)`**: whether this BuildDog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
