@@ -2,6 +2,8 @@ import type { JSX } from 'react'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { AgentCli } from '../../../../../shared/workspace'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import { customAgentName } from '../../../utils/customAgentNames'
 import CliIcon from '../../CliIcon'
 import { useConversationLinkContext } from './conversationLinks'
 
@@ -21,6 +23,7 @@ const CLI_NAMES: Readonly<Record<string, string>> = {
 
 /** A harness as a person reads its name. */
 export function harnessName(cli: string): string {
+  if (isCustomAgentCli(cli)) return customAgentName(cli)
   // Own keys only: an extension's AgentIcon names any id, and "constructor"
   // must not read the object's prototype.
   return Object.hasOwn(CLI_NAMES, cli) ? CLI_NAMES[cli]! : cli

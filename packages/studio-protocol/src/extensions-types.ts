@@ -898,8 +898,11 @@ export type HostedSourcesFeedReadResult =
 
 // ── The agent CLIs' plugin catalogue ────────────────────────────────────────
 
-/** Where a CLI or a provider comes from: the app itself, or an installed extension (providers only). */
-export type PluginSource = 'bundled' | 'extension'
+/**
+ * Where a CLI or a provider comes from: the app itself, an installed extension
+ * (providers only), or the person, who added the agent (custom-agents.ts).
+ */
+export type PluginSource = 'bundled' | 'extension' | 'custom'
 export type PluginSkillSupport = 'native' | 'prompt-shim' | 'unsupported'
 export type PluginSkillInstallScope = 'workspace' | 'user'
 export type PluginSkillFormat = 'agent-skills-v1' | 'claude-code' | 'codex' | 'opencode' | 'generic'
@@ -995,6 +998,8 @@ export type CliAvailability = {
   installed: boolean
   resolvedPath: string | null
   version: string | null
+  /** Set for an agent that the person added on another machine: what it is called there. */
+  name?: string
 }
 
 export type AgentCliAvailabilityMap = Record<AgentCli, CliAvailability>

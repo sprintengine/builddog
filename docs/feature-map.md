@@ -1915,6 +1915,19 @@ and started from its package manager's launcher in `src/main/providers/cli-child
 `src/main/cli-update-settle.test.ts`, `src/main/command-on-path.test.ts`,
 `src/main/providers/cli-child-process.windows.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 
+**Agents that the person adds** (Settings ▸ Agents ▸ Agents you add: any program that speaks the Agent Client
+Protocol): what such an agent is, and the rule that tells one from its id alone (`acp-<name>`, with the chat provider
+`acp-<name>-agent`), in `packages/studio-protocol/src/custom-agents.ts`. The server keeps them in
+`src/server/custom-agents/custom-agent-store.ts`, with their variables sealed, and `custom-agent-service.ts` starts one
+before it saves it. A chat on one runs on the shared provider with the profile in
+`src/main/providers/custom-agent-profile.ts`. The list and its form are
+`src/renderer/src/components/settings/CustomAgentsSection.tsx`. An agent wears its first letter, on the desktop
+(`CliIcon.tsx`) and the phone (`mobile/src/components/glyphs/CliLogo.tsx`). Wire: `customAgents.*`, an owner's alone
+(`packages/studio-protocol/src/agent-settings.ts`). A managed policy turns them off with `limits.agents.allowCustom`.
+Tests: `src/server/custom-agents/custom-agent-service.test.ts`,
+`packages/studio-protocol/test/custom-agents.test.ts`,
+`src/renderer/src/components/settings/CustomAgentsSection.test.tsx`.
+
 **Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI
 reports, the model manifest and the person's own ids in `src/shared/cli-model-catalog.ts`; the manifest in
 `src/shared/cli-model-manifest.json` (refreshed from the repository by
@@ -1933,7 +1946,8 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
-**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code and Antigravity): one provider,
+**Chats over the Agent Client Protocol** (Cursor, OpenCode, Grok Build, Kimi Code, Antigravity and the agents that the
+person adds): one provider,
 `src/main/providers/acp-conversation-provider.ts`, with a row for each agent in its `ACP_PROFILES`, which holds
 everything that differs between them. How an agent's own tool calls are read is
 `src/main/providers/acp-tool-calls.ts`, its errors `acp-failures.ts`, and the model list kept for an agent that

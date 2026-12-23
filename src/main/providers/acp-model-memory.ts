@@ -17,7 +17,8 @@ const FILE_NAME = 'acp-agent-models.json'
 
 export type AcpModelMemory = {
   read(agent: string): Promise<ConversationWireModelOption[] | null>
-  write(agent: string, models: ConversationWireModelOption[]): Promise<void>
+  /** Keeps an agent's models, or forgets them with null. */
+  write(agent: string, models: ConversationWireModelOption[] | null): Promise<void>
 }
 
 function isModel(value: unknown): value is ConversationWireModelOption {
@@ -25,30 +26,34 @@ function isModel(value: unknown): value is ConversationWireModelOption {
   return typeof id === 'string' && id !== '' && (label === undefined || typeof label === 'string')
 }
 
+// One change at a time, over every memory: each agent has one of its own on the
+// same file, and what one of them forgets must not come back with another's write.
+let queue: Promise<void> = Promise.resolve()
+
 /** A memory in one file. A file that cannot be read is an empty one, which costs the list until the next chat. */
 export function createAcpModelMemory(
   resolvePath: () => string = () => join(studioPlatform().paths.dataDir(), FILE_NAME),
 ): AcpModelMemory {
-  let loaded: Promise<Record<string, unknown>> | null = null
-  let queue: Promise<void> = Promise.resolve()
-  const load = () =>
-    (loaded ??= Promise.resolve()
-      .then(() => readFile(resolvePath(), 'utf8'))
-      .then((raw) => {
-        const parsed: unknown = JSON.parse(raw)
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
-      })
-      .catch((): Record<string, unknown> => ({})))
+  const load = async (): Promise<Record<string, unknown>> => {
+    try {
+      const parsed: unknown = JSON.parse(await readFile(resolvePath(), 'utf8'))
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
   return {
     async read(agent) {
+      await queue
       const agents = await load()
       const models = Object.hasOwn(agents, agent) ? agents[agent] : undefined
       return Array.isArray(models) ? models.filter(isModel).slice(0, CONVERSATION_MAX_MODEL_OPTIONS) : null
     },
     write(agent, models) {
       queue = queue.then(async () => {
-        const agents = { ...(await load()), [agent]: models }
-        loaded = Promise.resolve(agents)
+        const { [agent]: last, ...others } = await load()
+        if (!models && last === undefined) return
+        const agents = models ? { ...others, [agent]: models } : others
         try {
           const path = resolvePath()
           await mkdir(dirname(path), { recursive: true })

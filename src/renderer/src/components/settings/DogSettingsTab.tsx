@@ -113,7 +113,8 @@ function DogModelRow({
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
-  // The CLIs that run as a chat, since Dog's is one.
+  // The CLIs that run as a chat, since Dog's is one. Not an agent that the person
+  // added: Dog works through BuildDog's tools, which nothing says it can use.
   const options = useMemo(
     () =>
       selectAgentCliCatalog(
@@ -122,7 +123,7 @@ function DogModelRow({
         cliRuntimes,
         { map: cliAvailability, status: cliAvailabilityStatus },
         cliModelCatalog,
-      ).filter((option) => conversationProviderForCli(option.value) !== null),
+      ).filter((option) => conversationProviderForCli(option.value) !== null && !option.chatOnly),
     [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
   )
   return (

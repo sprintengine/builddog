@@ -119,6 +119,20 @@ test('an install’s output is followed per CLI and machine; the rest of the str
     assert.deepEqual(ok(parseStudioTopicParams(topic as never, undefined)), {}, topic)
 })
 
+test('an agent that a person adds is read by shape: its texts, its arguments one by one, and variables with or without a value', () => {
+  const agent = { name: 'Tiny', command: 'tiny', args: ['acp', '--label=two words'], env: [{ name: 'TOKEN' }] }
+  const save = (changed: object) =>
+    parseStudioMethodParams('customAgents.save', { commandId: 'c', agent: { ...agent, ...changed, extra: 1 } })
+  assert.deepEqual(ok(save({})), { commandId: 'c', agent })
+  assert.deepEqual(ok(save({ id: 'acp-tiny', env: [{ name: 'TOKEN', value: 's' }] })), {
+    commandId: 'c',
+    agent: { ...agent, id: 'acp-tiny', env: [{ name: 'TOKEN', value: 's' }] },
+  })
+  for (const bad of [{ id: 'codex' }, { args: 'acp' }, { args: [1] }, { env: { TOKEN: 's' } }, { command: undefined }])
+    assert.ok(refused(save(bad)), JSON.stringify(bad))
+  assert.ok(refused(parseStudioMethodParams('customAgents.remove', { commandId: 'c', id: 'codex' })))
+})
+
 test('installing keeps the machine, reading what can run is providers:read, and the launch settings, titles and commit messages are an owner’s', () => {
   assert.deepEqual(STUDIO_METHOD_ACCESS['cliRuntimes.install'], { permissions: ['environment:maintain'] })
   assert.deepEqual(STUDIO_METHOD_ACCESS['cliRuntimes.detect'], { permissions: ['providers:read'] })
@@ -137,6 +151,9 @@ test('installing keeps the machine, reading what can run is providers:read, and 
   assert.deepEqual(owners.sort(), [
     'commitMessage.cancel',
     'commitMessage.draft',
+    'customAgents.list',
+    'customAgents.remove',
+    'customAgents.save',
     'launchSettings.get',
     'launchSettings.update',
     'layoutTemplates.list',

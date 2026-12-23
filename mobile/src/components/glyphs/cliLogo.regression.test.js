@@ -38,3 +38,8 @@ test("an unknown, empty or missing CLI falls back to the terminal logo", () => {
   assert.equal(resolveCliLogoKind(null), "terminal");
   assert.equal(resolveCliLogoKind(undefined), "terminal");
 });
+
+test("an agent that the person added wears its letter", () => {
+  assert.equal(resolveCliLogoKind("acp-my-tool"), "letter");
+  assert.equal(resolveCliLogoKind("acp-my-tool-agent"), "terminal");
+});

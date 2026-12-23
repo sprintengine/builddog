@@ -1,7 +1,19 @@
 import type { AgentCli } from '../../../shared/workspace'
+import { customAgentLetter, isCustomAgentCli } from '../../../shared/custom-agents'
+import { customAgentName } from '../utils/customAgentNames'
 
 export type CliIconKind =
-  'claude-code' | 'codex' | 'opencode' | 'zai' | 'grok' | 'kimi' | 'cursor' | 'muse' | 'antigravity' | 'terminal'
+  | 'claude-code'
+  | 'codex'
+  | 'opencode'
+  | 'zai'
+  | 'grok'
+  | 'kimi'
+  | 'cursor'
+  | 'muse'
+  | 'antigravity'
+  | 'letter'
+  | 'terminal'
 
 export function resolveCliIconKind(cli: AgentCli): CliIconKind {
   if (cli === 'claude-code') return 'claude-code'
@@ -15,6 +27,7 @@ export function resolveCliIconKind(cli: AgentCli): CliIconKind {
   if (cli === 'cursor') return 'cursor'
   if (cli === 'muse') return 'muse'
   if (cli === 'antigravity') return 'antigravity'
+  if (isCustomAgentCli(cli)) return 'letter'
   return 'terminal'
 }
 
@@ -165,6 +178,18 @@ export default function CliIcon({ cli, className }: { cli: AgentCli; className?:
         xmlns="http://www.w3.org/2000/svg"
       >
         <path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" />
+      </svg>
+    )
+  }
+
+  if (iconKind === 'letter') {
+    // An agent that the person added has no mark, so it wears its first letter.
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
+        <text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor">
+          {customAgentLetter(customAgentName(cli))}
+        </text>
       </svg>
     )
   }

@@ -7,6 +7,7 @@ import {
   policyAgentEnv,
   policyAllows,
   policyAllowsAgent,
+  policyAllowsCustomAgents,
   policyAllowsExtensionAutoUpdate,
   policyAllowsFeedOverrides,
   policyExtensionRefusal,
@@ -102,6 +103,25 @@ test('agents are held to the allow list and the environment that the policy pins
   assert.deepEqual(policyAgentEnv(policy, 'codex'), { ...AGENT_TELEMETRY_OFF_ENV })
   assert.equal(policyAgentEnv(policy, 'codex')['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'], '1')
   assert.deepEqual(policyAgentEnv(base, 'codex'), {})
+})
+
+test('an agent that the person added is held to the allow list, the switch for such agents, and the cap', () => {
+  const under = (agents: NonNullable<ManagedPolicy['limits']>['agents']): ManagedPolicy => ({
+    ...base,
+    limits: { agents },
+  })
+  assert.equal(policyAllowsAgent(null, 'acp-tiny'), true)
+  assert.equal(policyAllowsAgent(under({ allow: ['claude-code'] }), 'acp-tiny'), false)
+  assert.equal(policyAllowsAgent(under({ allow: ['acp-tiny'] }), 'acp-tiny'), true)
+  // The switch turns away the ones that the list names as well, and no other agent.
+  const off = under({ allow: ['acp-tiny', 'codex'], allowCustom: false })
+  assert.equal(policyAllowsCustomAgents(off), false)
+  assert.equal(policyAllowsAgent(off, 'acp-tiny'), false)
+  assert.equal(policyAllowsAgent(off, 'codex'), true)
+  // Nothing can make such an agent ask first, so a cap below Bypass turns it away too.
+  assert.equal(policyAllowsAgent(under({ maxPermissionMode: 'auto' }), 'acp-tiny'), false)
+  assert.equal(policyAllowsAgent(under({ maxPermissionMode: 'bypass' }), 'acp-tiny'), true)
+  assert.equal(policyAllowsAgent(under({ maxPermissionMode: 'auto' }), 'codex'), true)
 })
 
 test('the permission cap takes a launch down to it, and never up', () => {

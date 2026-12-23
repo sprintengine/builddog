@@ -5,6 +5,7 @@ import { windowChatServices } from '../../panels/agentChat/windowChat'
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import {
+  optionsOnMachine,
   resolveAvailableAgentCli,
   resolveCliReasoning,
   resolveSurfaceModel,
@@ -239,7 +240,7 @@ export function useAgentCliCatalogOptions(availability?: {
   // CLI's own list.
   const cliModelCatalog = useWorkspaceStore((s) => s.appSettings.cliModelCatalog)
   const cliModelManifest = useCliModelManifest()
-  return React.useMemo(
+  const options = React.useMemo(
     () =>
       selectAgentCliCatalog(
         pluginCatalogStatus,
@@ -260,12 +261,16 @@ export function useAgentCliCatalogOptions(availability?: {
       cliModelManifest,
     ],
   )
+  // Handed in, the answer is another machine's.
+  const elsewhere = availability?.map
+  return React.useMemo(() => (elsewhere ? optionsOnMachine(options, elsewhere) : options), [options, elsewhere])
 }
 
 /**
  * What a launch can start: the catalog above without the runtimes that need a
- * key and have none (`agents`), and of those the CLIs a chat can run on, the
- * installed ones with a conversation runtime (`chats`). One hook, so the New
+ * key and have none. `agents` are the ones that run in a terminal, and `chats`
+ * the ones that a chat can run on: those with a conversation runtime, and the
+ * agents that the person added, which have no terminal. One hook, so the New
  * agent launcher, a chat agent's composer and an extension's agent picker
  * (extensions/components/componentsAgentPicker.tsx) offer the same rows.
  */
@@ -279,12 +284,13 @@ export function useLaunchableCliOptions(availability?: {
     [catalogOptions],
   )
   const withKey = useCliIdsWithKey(keyedIds)
-  const agents = React.useMemo(() => withoutUnkeyedRuntimes(catalogOptions, withKey), [catalogOptions, withKey])
+  const keyed = React.useMemo(() => withoutUnkeyedRuntimes(catalogOptions, withKey), [catalogOptions, withKey])
+  const agents = React.useMemo(() => keyed.filter((option) => !option.chatOnly), [keyed])
   // The picker's rail offers only these while a chat is being chosen, because
   // a chat on any other CLI would have nothing to drive it.
   const chats = React.useMemo(
-    () => agents.filter((option) => conversationProviderForCli(option.value) !== null),
-    [agents],
+    () => keyed.filter((option) => conversationProviderForCli(option.value) !== null),
+    [keyed],
   )
   return { agents, chats }
 }
@@ -321,7 +327,7 @@ export function useAgentComposer({
   // pending or failed probe leaves the annotated catalog in place and never
   // reaches here, which is what keeps a transient probe failure from emptying
   // the roster on a machine that has CLIs.
-  const noAgentCliInstalled = pluginCatalogStatus === 'ready' && agentCliOptions.length === 0
+  const noAgentCliInstalled = pluginCatalogStatus === 'ready' && agentCliOptions.length === 0 && chatClis.length === 0
 
   const allRows = React.useMemo<ComposerRow[]>(
     () =>

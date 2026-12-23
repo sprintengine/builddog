@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added (agents that the person adds)
+
+- `customAgents.list` (`{}` → `{ agents }`), `customAgents.save`
+  (`{ commandId, agent }`) and `customAgents.remove` (`{ commandId, id }` →
+  `{ removed }`), the owner's, under the new capability `custom-agents`, hold the
+  programs that the person added to run as agents over the Agent Client
+  Protocol. A save starts the program first and is answered `ok: false`, with
+  `message` and maybe `output`, when it does not answer. The values of an
+  agent's variables are taken and never sent: `CustomAgent.envNames` has their
+  names.
+- `isCustomAgentCli`, `customAgentProviderId`, `customAgentCli` and
+  `customAgentNameFromId` tell such an agent from its id alone: `acp-<name>`,
+  whose chat provider is `acp-<name>-agent`.
+- `PluginSource` and a provider's `source` can be `custom`.
+
 ### Added (an MCP server's sign-in, finished from another device)
 
 - `session.mcpServerAction` and `conversation.mcpServerAction` take

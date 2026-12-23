@@ -76,6 +76,8 @@ import {
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
+import { failureSignsIn } from './cliSignIn'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
 import { SignInWords } from './signInWords'
 import { SubagentSignInsAt } from './SubagentSignIn'
 import {
@@ -1161,7 +1163,8 @@ export function TurnErrorBlock({
   // Only the chat's latest turn, failed, offers a sign-in: an older failure
   // in the history is drawn as it always was.
   const latestFailure = chrome.retryTurnId === entry.turnId && chrome.latestTurnId === entry.turnId
-  const onSignIn = has('sign_in') && latestFailure ? chrome.onSignIn : undefined
+  const onSignIn =
+    has('sign_in') && latestFailure && failureSignsIn(chrome.cli, entry.failure) ? chrome.onSignIn : undefined
   // A config file the CLI could not read opens on the chat's own machine: as
   // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
   // distribution's by the spelling the file pane asks that machine by
@@ -1189,6 +1192,8 @@ export function TurnErrorBlock({
   const message: React.ReactNode =
     presented.kind !== 'auth_expired' ? (
       `${presented.sentence} ${kept}`
+    ) : isCustomAgentCli(chrome.cli) && detail ? (
+      `${detail} ${kept}`
     ) : (
       <>
         <SignInWords cli={chrome.cli} name={chrome.assistantName} /> {kept}

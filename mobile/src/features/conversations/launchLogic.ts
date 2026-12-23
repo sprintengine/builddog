@@ -5,6 +5,7 @@
 import {
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
 } from "../../../../packages/conversation-protocol/src/public";
+import { isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { copy } from "../../../../src/shared/copy";
 
 export interface CliRuntimeModel {
@@ -231,6 +232,9 @@ const CHAT_PRESET_REFUSALS: Readonly<Record<string, readonly PermissionPreset[]>
   cursor: ["manual"],
 };
 
+/** Nothing can make an agent that the person added ask first, so it is held to neither. */
+const CUSTOM_AGENT_PRESET_REFUSALS: readonly PermissionPreset[] = ["manual", "auto"];
+
 /**
  * The CLI a chat provider rides. The desktop names each CLI's chat provider
  * `<cli>-agent`, with one exception kept here rather than guessed: Claude's is
@@ -272,7 +276,9 @@ export function offeredPermissionPresets(input: {
   cli?: string | null;
   current?: PermissionPreset;
 }): (typeof PERMISSION_PRESET_OPTIONS)[number][] {
-  const refused = (input.cli && CHAT_PRESET_REFUSALS[input.cli]) || [];
+  const refused = isCustomAgentCli(input.cli)
+    ? CUSTOM_AGENT_PRESET_REFUSALS
+    : (input.cli && CHAT_PRESET_REFUSALS[input.cli]) || [];
   const allowed = new Set<PermissionPreset>(
     !input.fourPresets
       ? ["bypass", "none"]
