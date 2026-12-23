@@ -562,6 +562,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
     Pick<
       ConversationTransport,
       | 'setModel'
+      | 'switchAgent'
       | 'attachment'
       | 'rewind'
       | 'handoff'
@@ -797,6 +798,16 @@ export function createStudioConversationParts(
           commandId: input.commandId ?? commandId(),
         }),
       ),
+    switchAgent: (input) =>
+      outcome(async () => {
+        const { notice } = await ask(client, 'conversation.setModel', {
+          key: refOf(input.key),
+          commandId: commandId(),
+          cli: input.cli,
+          modelId: input.modelId,
+        })
+        return { ok: true as const, ...(notice ? { notice } : {}) }
+      }),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>
       outcome(() =>

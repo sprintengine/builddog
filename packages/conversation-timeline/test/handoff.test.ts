@@ -174,5 +174,9 @@ test('a move to another agent names it, and drops what the one before it reporte
   expect(projection.entries[2]).toEqual({ kind: 'handoff', id: 'event-6', path: FILE, movedTo: 'Codex', createdAt: 6 })
   expect(projection.usage).toBeNull()
   expect(projection.promptCache ?? null).toBeNull()
-  expect(deriveConversationRows(projection).rows).toContainEqual({ kind: 'handoff', id: 'event-6', movedTo: 'Codex' })
+  expect(deriveConversationRows(projection).rows.find((row) => row.kind === 'handoff')).toEqual({
+    kind: 'handoff',
+    id: 'event-6',
+    movedTo: 'Codex',
+  })
 })

@@ -766,10 +766,12 @@ test('the composer offers one engine chip — no plan toggle, no separate permis
       ).toBe(false)
     }
     expect(chat.host.textContent).not.toMatch(/\$\d/)
-    // The chip opens the terminal agent's picker, locked to this chat's CLI.
+    // The chip opens the terminal agent's picker on this chat's own agent,
+    // with the others beside it, which the chat can move to.
     await chat.act(async () => chips[0].click())
     const rail = chat.dom.window.document.querySelector('[role="radiogroup"][aria-label="Provider"]')
-    expect(rail?.querySelectorAll('[role="radio"]')).toHaveLength(1)
+    expect(rail?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label')).toBe('Claude Code')
+    expect(rail?.querySelectorAll('[role="radio"]').length).toBeGreaterThan(1)
     expect(chat.dom.window.document.querySelector('[role="listbox"][aria-label="Agent runtime"]')).not.toBeNull()
     // The chat's own permissions, on the picker's trailing row.
     expect(buttons().filter(permissionChip)).toHaveLength(1)

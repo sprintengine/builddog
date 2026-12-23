@@ -585,6 +585,27 @@ Claude Code deletes the file of a session that has gone unused for a while,
 gone starts a new session, which is pointed at a file of the chat's messages as
 a handoff does it, and one line in the chat says so.
 
+A chat can move to another agent. Its model picker lists the other agents that
+its machine runs chats with, and says that the one on screen gets the
+conversation with the next message. A pick starts nothing and sends nothing: the
+old agent's session ends, one line in the chat says where it moved, and the
+person's next message starts the new agent (`ConversationRuntime.switchAgent`).
+That message carries the latest of the conversation, up to about 48,000
+characters with the older messages shortened, and names a file with all of its
+words. Pictures are not carried, only the words around them. Picking the old
+agent again before a message has gone takes the move back, and that agent goes on
+in the session it had. After a message, it starts a new session and is told what
+the other one did. Edit from here and Fork work on both sides of the line, and
+always leave the chat with the agent that it has now.
+
+The chat keeps its permission setting where the new agent has it. Elsewhere it
+gets the nearest stricter one, and the chat says so
+(`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
+an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
+has that mode. The managed policy decides which agents are offered. A chat does
+not move while a turn, a question, an agent, a shell or a monitor is open in it,
+and a sub-agent's chat never does.
+
 Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
 task. Claude Code runs those only while its process does, so BuildDog keeps an
 idle chat's process for one that is due within two hours, for up to a day after
@@ -1573,6 +1594,10 @@ each is reached only from the desktop that holds it.
   the next message from either machine starts the new session there. A repeat
   of the same command after a dropped connection is the same handoff. A
   machine without the capability offers Compact alone.
+- **A chat over there can move to another agent there.** Where the machine
+  advertises `conversation-agent-switch`, the picker lists that machine's other
+  agents (`cliRuntimes.list`), and a pick is that machine's to check and carry
+  out. A machine without it offers the chat's own agent alone.
 - **Edit from here and Revert work over there too** (owner report
   2026-10-25). Where the machine advertises `conversation-rewind` and lists
   the chat's provider as able (`capabilities.rewind`), each message offers

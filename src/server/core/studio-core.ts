@@ -1656,6 +1656,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         workspaceOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
         cliRuntimes: () => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides,
         agentClis: studioCliRuntimes,
+        agentInstalled: (cli) =>
+          knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
         // What chats sent, the pictures their steps returned, and pasted images.
         imageRoots: () => [
           join(dataDir, CONVERSATION_ATTACHMENTS_DIRECTORY),

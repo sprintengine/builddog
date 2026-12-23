@@ -303,6 +303,7 @@ export function createPairedChatTransport(input: {
         ...(change.permissionMode ? { permissionMode: change.permissionMode } : {}),
       }),
     setModel: (change) => command('conversation.setModel', { modelId: change.modelId }),
+    switchAgent: ({ cli, modelId }) => command('conversation.setModel', { modelId, cli }),
     // That machine keeps the chat's effort and runs each turn at it.
     setReasoningEffort: (change) =>
       command('conversation.setReasoningEffort', change.effort ? { effort: change.effort } : {}),

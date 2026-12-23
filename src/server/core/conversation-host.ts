@@ -726,6 +726,8 @@ export type ConversationRegistryLink = {
    * Absent, no chat moves.
    */
   agentClis?: StudioCliRuntimes
+  /** Whether a CLI is on this machine, as last detected; undefined where nobody has looked. */
+  agentInstalled?: (cli: string) => boolean | undefined
   /** A person sent one of the workspace's chats a message from a paired device. */
   noteUserMessage?: (workspaceId: string, at: number) => void
   /**
@@ -1622,7 +1624,8 @@ export function createConversationGatewayHost(
     const providerId = conversationProviderForCli(cli)
     const listed = await registry.agentClis?.list(cli)
     const row = listed?.ok ? listed.clis[0] : undefined
-    if (!providerId || !row) return { ok: false, message: words.thisMachineCannotRunThatAgent }
+    if (!providerId || !row || registry.agentInstalled?.(cli) === false)
+      return { ok: false, message: words.thisMachineCannotRunThatAgent }
     const label = row.displayName ?? cli
     const picker = row.catalog?.models as Array<{ id?: unknown }> | undefined
     if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)) {

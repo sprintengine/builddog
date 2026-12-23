@@ -96,6 +96,8 @@ export type ChatBinding = {
    * catalog for the chat's CLI.
    */
   engine?: CliRuntimeOption
+  /** The other agents that machine runs chats with, which this one can move to (`capabilities.agentSwitch`). */
+  otherEngines?: readonly CliRuntimeOption[]
   /**
    * The messages the chat's server holds for its turn to end, as it last
    * said (`capabilities.hostQueue`).

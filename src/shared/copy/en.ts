@@ -8086,6 +8086,8 @@ export const en = {
       couldNotDoThat: (serverName: unknown, reason: unknown) => `${serverName} couldn’t do that: ${reason}.`,
       didNotAnswer: (serverName: unknown) => `${serverName} didn’t answer.`,
       modelIsSetOnceThe: '· you can’t change the model once the chat starts',
+      getsTheConversation: '· gets this conversation with your next message',
+      couldNotChangeTheAgent: 'Couldn’t change the agent.',
       couldNotCutToThe: 'Couldn’t cut to the clipboard.',
       couldNotCopyToThe: 'Couldn’t copy to the clipboard.',
       permissions: (label: string) => `Permissions: ${label}`,
@@ -9667,6 +9669,7 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
         viewChangedFiles: 'View changed files',

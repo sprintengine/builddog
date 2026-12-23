@@ -1,5 +1,6 @@
 import {
   CONVERSATION_AGENT_MESSAGE_CAPABILITY,
+  CONVERSATION_AGENT_SWITCH_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_MESSAGE_FILES_CAPABILITY,
@@ -57,6 +58,8 @@ export type ChatCapabilities = {
   commandList: boolean
   /** The chat takes all four permission presets, Manual and Auto among them. */
   permissionModes: boolean
+  /** Move the chat to another of the server's agents, keeping its transcript. */
+  agentSwitch: boolean
   /** Hand a message to a turn that is running (a steer), where the provider takes one. */
   steer: boolean
   /** The server holds a message queued mid-turn and sends it when the turn ends. */
@@ -146,6 +149,7 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
       sends && serves(CONVERSATION_QUOTE_TOKENS_CAPABILITY) && serves(CONVERSATION_BROWSER_QUOTES_CAPABILITY),
     checkpointRevert: offers('conversation.revert'),
     modelSwitch: offers('session.setModel') && serves(CONVERSATION_MODELS_CAPABILITY),
+    agentSwitch: offers('conversation.setModel') && serves(CONVERSATION_AGENT_SWITCH_CAPABILITY),
     // An @ is a search of the chat's folder and a name the send carries: a
     // search of the folder by path where the grant reads files there
     // (`files.search`), else of the chat's own folder by its key
