@@ -668,8 +668,15 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       // not-copy: a turn sent to the focused agent as its input, which the agent reads rather than a person.
       const words = `Look at the screenshot at ${result.path}`
       // A terminal's prompt, or else the composer of the chat beside the page.
+      // A pane out in a window of its own has no composer beside it: the words
+      // go to the window that holds the chat, as a quote's do.
+      const toComposer = async (): Promise<boolean> => {
+        if (paneHost !== 'pop-out') return deliverQuoteToWorkspaceChat(workspaceId, words) !== null
+        const handed = await window.api.sendDiffToChat({ workspaceId, text: words }).catch(() => null)
+        return handed?.accepted === true && !handed.refused
+      }
       const sent = await sendTextToFocusedAgent(workspaceId, words)
-      if (sent.ok || deliverQuoteToWorkspaceChat(workspaceId, words))
+      if (sent.ok || (await toComposer()))
         showToast({
           tone: 'good',
           title: appCopy.workspace.pane.browser.browserTab.screenshotSentToTheAgent,
@@ -684,7 +691,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         })
       }
     },
-    [tab.id, workspaceId, folderPath, saveCapture],
+    [tab.id, workspaceId, folderPath, saveCapture, paneHost],
   )
 
   const hasPage = Boolean(state ? state.url && state.url !== 'about:blank' : initialSrcRef.current !== 'about:blank')

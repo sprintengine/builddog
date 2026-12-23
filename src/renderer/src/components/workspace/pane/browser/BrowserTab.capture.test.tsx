@@ -18,6 +18,9 @@ const seen = vi.hoisted(() => ({
   saved: [] as unknown[],
   answer: '',
   quoted: [] as string[],
+  handedOver: [] as unknown[],
+  taken: null as { accepted: boolean; refused?: boolean } | null,
+  copied: [] as string[],
 }))
 vi.mock('../../../panels/agentChat/paneFolder', () => ({
   usePaneFolder: () => ({ found: true, folderPath: seen.folder }),
@@ -61,6 +64,12 @@ beforeAll(() => {
         wroteHere += 1
         return { ok: true, path: '/Users/dev/shot.png', width: 1, height: 1 }
       },
+      sendDiffToChat: async (input: unknown) => {
+        seen.handedOver.push(input)
+        if (!seen.taken) throw new Error('The other window has closed.')
+        return seen.taken
+      },
+      clipboardWriteText: async (text: string) => void seen.copied.push(text),
       browserCaptureImage: async () => ({ ok: true, name: 'screenshot-localhost', dataBase64: 'iVBORw0KGgo=' }),
     } as Record<string, unknown>,
     {
@@ -75,10 +84,12 @@ afterEach(() => {
   cleanup?.()
   seen.saved.length = 0
   seen.quoted.length = 0
+  seen.handedOver.length = 0
+  seen.copied.length = 0
   wroteHere = 0
 })
 
-async function choose(route: string, item: string): Promise<void> {
+async function choose(route: string, item: string, paneHost: 'pop-out' | null = null): Promise<string> {
   const { useWorkspaceStore } = await import('../../../../store/workspaceStore')
   const { BrowserTab } = await import('./BrowserTab')
   const view = farViewOf(route, 'c-1')
@@ -92,7 +103,11 @@ async function choose(route: string, item: string): Promise<void> {
     host.remove()
   }
   const tab = { id: 'tab-1', kind: 'browser', url: 'http://localhost:5173/' } as WorkspacePaneTab
-  await act(async () => root.render(React.createElement(BrowserTab, { workspaceId: view.key, tab, active: true })))
+  const { PaneHostContext } = await import('../paneHost')
+  const drawn = React.createElement(BrowserTab, { workspaceId: view.key, tab, active: true })
+  await act(async () =>
+    root.render(paneHost ? React.createElement(PaneHostContext.Provider, { value: paneHost }, drawn) : drawn),
+  )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Screenshot"]')!.click())
   const row = Array.from(dom.window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
@@ -105,6 +120,7 @@ async function choose(route: string, item: string): Promise<void> {
     row.click()
     await new Promise((resolve) => setTimeout(resolve, 5))
   })
+  return view.key
 }
 
 test.each([
@@ -131,4 +147,29 @@ test('Save beside another machine’s chat saves the picture there', async () =>
   await choose('ssh:box', 'Save to workspace')
   assert.equal(seen.saved.length, 1)
   assert.deepEqual(seen.quoted, [])
+})
+
+test('Send to agent from a browser in a window of its own goes to the window that holds the chat', async () => {
+  const { useToastStore } = await import('../../../../store/toastStore')
+  const titles = () => useToastStore.getState().toasts.map((toast) => toast.title)
+  Object.assign(seen, { folder: 'ssh://box/home/dev/app', answer: 'ssh://box/home/dev/.builddog/shot.png' })
+
+  seen.taken = { accepted: true }
+  useToastStore.setState({ toasts: [] })
+  const workspaceId = await choose('ssh:box', 'Send to agent', 'pop-out')
+  assert.deepEqual(seen.handedOver, [{ workspaceId, text: 'Look at the screenshot at /home/dev/.builddog/shot.png' }])
+  assert.deepEqual(seen.quoted, [], 'nothing is put in a composer that this window does not draw')
+  assert.deepEqual(seen.copied, [])
+  assert.deepEqual(titles(), ['Screenshot sent to the agent'])
+
+  // No chat took it, the chat refused it, or the hand-off failed: the path is copied, and the toast says so.
+  for (const taken of [{ accepted: false }, { accepted: true, refused: true }, null]) {
+    cleanup?.()
+    seen.taken = taken
+    seen.copied.length = 0
+    useToastStore.setState({ toasts: [] })
+    await choose('ssh:box', 'Send to agent', 'pop-out')
+    assert.deepEqual(seen.copied, ['/home/dev/.builddog/shot.png'])
+    assert.ok(!titles().includes('Screenshot sent to the agent'))
+  }
 })
