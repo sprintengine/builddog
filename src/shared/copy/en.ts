@@ -48,6 +48,13 @@ function andList(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
+/** The first few names out of `count`: "Dictation, Branch prefix and 4 more", or "6 changes" with none named. */
+function namesOf(names: readonly string[], count: number): string {
+  const shown = names.slice(0, 3)
+  if (shown.length === 0) return count === 1 ? '1 change' : `${count} changes`
+  return andList(count > shown.length ? [...shown, `${count - shown.length} more`] : shown)
+}
+
 export const en = {
   appUpdate: {
     check: 'Check for updates',
@@ -11350,28 +11357,9 @@ export const en = {
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
-      inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
-      notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
-      updatingFrom: (machine: string) => `Updating from ${machine}`,
-      onlyHere: 'Only on this machine',
-      onlyOn: (machine: string) => `Only on ${machine}`,
-      nothingYet: 'Nothing set up yet',
-      tooLarge: 'Too large to sync',
       skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
       plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
       mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
-      // A setup that waits on the person: two machines that first met with different setups, or one changed on both.
-      chooseSource: (machine: string) => `Different here and on ${machine}. Choose which one to keep.`,
-      chooseSourceThere: (there: string, machine: string) =>
-        `Different on ${there} and on ${machine}. Choose which one to keep.`,
-      inConflict: (machine: string) => `Changed here and on ${machine}. Choose which one to keep.`,
-      inConflictThere: (there: string, machine: string) =>
-        `Changed on ${there} and on ${machine}. Choose which one to keep.`,
-      // The phone has no answers to offer, so it says where the choice is made.
-      chooseSourceOnDesktop: (there: string, machine: string) =>
-        `Different on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
-      inConflictOnDesktop: (there: string, machine: string) =>
-        `Changed on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
