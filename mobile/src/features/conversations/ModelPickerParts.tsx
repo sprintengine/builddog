@@ -219,17 +219,28 @@ function useMarkedRows(): boolean {
   return !useInPopout();
 }
 
-/** The model's faster speed, and what it costs. */
+/** The model's faster speed, and what it costs. A pop-out is short of room, so there the cost is drawn only while it is on. */
 export function FastRow({ on, onChange }: PickerFast) {
   const styles = useThemedStyles(createStyles);
   const inPopout = useInPopout();
-  return (
-    <View style={[styles.kv, inPopout ? styles.kvInPopout : null]}>
-      <View style={styles.rowText}>
-        <Text style={styles.kvKey}>{copy.ui.cliModelPicker.fast}</Text>
-        <Text style={styles.fastCosts}>{copy.ui.cliModelPicker.fastCosts}</Text>
+  const { fast, fastCosts } = copy.ui.cliModelPicker;
+  if (inPopout)
+    return (
+      <View>
+        <View style={[styles.kv, styles.kvInPopout, styles.fastInPopout]}>
+          <Text style={styles.kvKey}>{fast}</Text>
+          <Toggle hint={fastCosts} label={fast} onValueChange={onChange} value={on} />
+        </View>
+        {on ? <Text style={[styles.fastCosts, styles.fastCostsInPopout]}>{fastCosts}</Text> : null}
       </View>
-      <Toggle label={copy.ui.cliModelPicker.fast} onValueChange={onChange} value={on} />
+    );
+  return (
+    <View style={styles.kv}>
+      <View style={styles.rowText}>
+        <Text style={styles.kvKey}>{fast}</Text>
+        <Text style={styles.fastCosts}>{fastCosts}</Text>
+      </View>
+      <Toggle label={fast} onValueChange={onChange} value={on} />
     </View>
   );
 }
@@ -376,10 +387,13 @@ export function EffortRamp({ levels, value, defaultLevel, onChange }: PickerEffo
           </Pressable>
         ))}
       </View>
-      <View style={styles.trackEnds}>
-        <Text style={styles.trackEnd}>{stops[0]?.label}</Text>
-        <Text style={styles.trackEnd}>{stops[stops.length - 1]?.label}</Text>
-      </View>
+      {/* The pop-out is short of room, and the value is named over the track. */}
+      {inPopout ? null : (
+        <View style={styles.trackEnds}>
+          <Text style={styles.trackEnd}>{stops[0]?.label}</Text>
+          <Text style={styles.trackEnd}>{stops[stops.length - 1]?.label}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -646,6 +660,14 @@ const createStyles = (theme: Theme) => {
     fastCosts: {
       ...typography.meta,
       color: colors.textMuted,
+    },
+    // The switch is as tall as the row already.
+    fastInPopout: {
+      paddingVertical: 0,
+    },
+    fastCostsInPopout: {
+      paddingHorizontal: space.sm,
+      paddingBottom: space.sm,
     },
     kvValue: {
       ...typography.body,

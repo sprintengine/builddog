@@ -180,7 +180,8 @@ above the button (`src/components/Popout.tsx`, placed by
 `PopoutHost` and never in a `Modal`, which would take the focus from the
 message box and close the keyboard. So the keyboard stays open if it was, with
 the words and the cursor as they were. A pop-out is never taller than the room
-above its button. Its rows scroll while its top and its foot stay put. A tap
+above its button. Its rows scroll while its top and its foot stay put, and
+a foot that would leave them less room than three rows scrolls with them. A tap
 outside closes it and presses nothing else, and the system back closes it too,
 or goes back a page first. A field in a pop-out takes the focus while it is
 used, and the message box gets it back. A deeper page slides in from the right
@@ -273,7 +274,8 @@ default is in use, Access is at the foot of this step.
 The second step is one CLI's models, with Reasoning, Fast and Access at the
 foot, and a search where the list is long. Access is a page of it. Fast is there
 only where the model has a faster speed, and never while New is a schedule,
-which does not carry it. On the page of a CLI that New is not using, the foot is
+which does not carry it. What it costs is said under it while it is on. On the
+page of a CLI that New is not using, the foot is
 about that CLI's default model. Looking at a CLI changes nothing, and a choice
 leaves the pop-out open. Moving to another CLI drops the effort and turns Fast
 off. With one CLI and nothing recent, the pop-out opens on that CLI's page.

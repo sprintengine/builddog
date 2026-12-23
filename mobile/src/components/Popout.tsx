@@ -279,11 +279,6 @@ function Panel({
     });
   };
 
-  const parts = popoutParts(placement.maxHeight);
-  const headStays = parts.headStays || headHasField;
-  const { footStays } = parts;
-  const top = head ? <View style={styles.head}>{head}</View> : null;
-  const end = foot ? <View style={styles.foot}>{foot}</View> : null;
   const { maxHeight, ...at } = placement;
   return (
     <InPopout.Provider value={true}>
@@ -308,19 +303,16 @@ function Panel({
         >
           <Animated.View style={[styles.clip, turn.easing ? { height } : null]}>
             {/* A new page starts at its top. */}
-            <Page from={turn.from} key={page} maxHeight={maxHeight - 2} onHeight={measured}>
-              {headStays ? top : null}
-              <ScrollView
-                alwaysBounceVertical={false}
-                contentContainerStyle={styles.rows}
-                keyboardShouldPersistTaps="always"
-                style={styles.scroll}
-              >
-                {headStays ? null : top}
-                {children}
-                {footStays ? null : end}
-              </ScrollView>
-              {footStays ? end : null}
+            <Page
+              foot={foot}
+              from={turn.from}
+              head={head}
+              headHasField={headHasField}
+              key={page}
+              maxHeight={maxHeight - 2}
+              onHeight={measured}
+            >
+              {children}
             </Page>
           </Animated.View>
         </Animated.View>
@@ -334,13 +326,20 @@ function Page({
   from,
   maxHeight,
   onHeight,
+  head,
+  headHasField,
+  foot,
   children,
 }: {
   from: number;
   maxHeight: number;
   onHeight: (height: number) => void;
+  head?: ReactNode;
+  headHasField: boolean;
+  foot?: ReactNode;
   children: ReactNode;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [side] = useState(from);
   const [arrived] = useState(() => new Animated.Value(from === 0 ? 1 : 0));
   useEffect(() => {
@@ -354,6 +353,23 @@ function Page({
     sliding.start();
     return () => sliding.stop();
   }, [arrived, side]);
+
+  // Both are measured while the page is still arriving, so a foot that has to scroll is not seen to move.
+  const [headHeight, setHeadHeight] = useState(0);
+  const [footHeight, setFootHeight] = useState(0);
+  const [footStayed, setFootStayed] = useState(false);
+  const { headStays, footStays } = popoutParts({ maxHeight, headHeight, footHeight, headHasField, footStayed });
+  if (footHeight > 0 && (!head || headHeight > 0) && footStays !== footStayed) setFootStayed(footStays);
+  const top = head ? (
+    <View onLayout={({ nativeEvent }) => setHeadHeight(nativeEvent.layout.height)} style={styles.head}>
+      {head}
+    </View>
+  ) : null;
+  const end = foot ? (
+    <View onLayout={({ nativeEvent }) => setFootHeight(nativeEvent.layout.height)} style={styles.foot}>
+      {foot}
+    </View>
+  ) : null;
   return (
     <Animated.View
       onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
@@ -363,7 +379,18 @@ function Page({
         transform: [{ translateX: arrived.interpolate({ inputRange: [0, 1], outputRange: [side * SLIDE, 0] }) }],
       }}
     >
-      {children}
+      {headStays ? top : null}
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.rows}
+        keyboardShouldPersistTaps="always"
+        style={styles.scroll}
+      >
+        {headStays ? null : top}
+        {children}
+        {footStays ? null : end}
+      </ScrollView>
+      {footStays ? end : null}
     </Animated.View>
   );
 }
@@ -419,6 +446,7 @@ const createStyles = ({ colors, depth }: Theme) =>
       overflow: "hidden",
     },
     head: {
+      flexShrink: 0,
       gap: space.sm,
       padding: space.sm,
       paddingBottom: space["3xs"],
@@ -431,6 +459,7 @@ const createStyles = ({ colors, depth }: Theme) =>
       padding: space.xs,
     },
     foot: {
+      flexShrink: 0,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderDefault,
       padding: space.xs,
