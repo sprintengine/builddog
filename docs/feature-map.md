@@ -1039,7 +1039,21 @@ that they share; design in `docs/design/long-lived-agents.md`; `residents` in co
 chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
 `studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
 `src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. Tests: `src/shared/residents.test.ts`,
-`packages/studio-protocol/test/residents.test.ts`.
+`packages/studio-protocol/test/residents.test.ts`. What the desktop's server does is in `src/server/residents/`:
+`residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
+`computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
+`src/server/residents/residents-service.test.ts`.
+The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
+browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
+`src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
+`ResidentRoutines.tsx`, and `ResidentFigure.tsx` (the face, moved by Dog's clips through
+`src/renderer/src/components/dog/useDogClip.ts`). Their
+styles are `src/renderer/src/assets/residents.css`, and Settings' page is `src/renderer/src/components/settings/ResidentsSettingsTab.tsx`. Tests:
+`src/renderer/src/components/residents/residents.test.tsx`,
+`src/renderer/src/components/settings/ResidentsSettingsTab.test.tsx` and `src/renderer/src/studio/computerInput.test.ts`.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this

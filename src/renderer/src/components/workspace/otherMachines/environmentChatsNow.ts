@@ -16,6 +16,7 @@ import {
   type EnvironmentChatsSnapshot,
 } from '../../../studio/environmentChats'
 import { chatSourcesAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import { isResidentsEnvironment } from '../../../studio/residents'
 import { publishRemoteConversationList } from './remoteConversationFacts'
 import {
   chatManageOf,
@@ -170,7 +171,8 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
     }
     return view
   })
-  return views
+  // The long-lived agents' chats are on their own page and in no other list.
+  return views.filter((view) => !isResidentsEnvironment(view.environmentId))
 }
 
 /**
