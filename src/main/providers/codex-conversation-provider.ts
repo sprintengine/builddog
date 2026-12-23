@@ -2,7 +2,7 @@ import type { AgentFailure } from '../../../packages/conversation-protocol/src/f
 import { withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
-import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
+import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
 import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
@@ -1911,10 +1911,11 @@ export function createCodexConversationProvider(
       // on top of the person's own `config.toml`, for this process only.
       // The gateway's override is merged into an entry a terminal launch
       // pinned into the workspace's `.codex/config.toml` under the same
-      // name, so the app-server starts one gateway, the launch's. Their env
-      // and header values go in the app-server's environment, which the
-      // overrides name.
-      // The person's own servers ride with the extensions', and theirs may hold a key.
+      // name, so the app-server starts one gateway, the launch's. The
+      // gateway's own env goes in the app-server's environment, which the
+      // override names. Every other server's values go with the thread, over
+      // the app-server's input: neither the command line nor what the agent's
+      // commands inherit holds them. An extension's are public.
       const publicEnv = extensionServers.filter((server) => !server.addedByPerson).map((server) => server.id)
       const mcp = codexMcpServerArgs(mcpServers, env, new Set(publicEnv))
       const transport = (options.createTransport ?? createCodexRpcTransport)({
@@ -1952,6 +1953,7 @@ export function createCodexConversationProvider(
         state.ownReasoningSummary = Boolean(config?.model_reasoning_summary)
         const threadParams = {
           cwd: state.input.workspaceRoot,
+          ...(Object.keys(mcp.config).length > 0 ? { config: mcp.config } : {}),
           ...(state.input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.input.modelId } : {}),
           ...(policy.approvalPolicy
             ? {
@@ -2889,23 +2891,42 @@ function handedToCodexSession(
   return servers.filter((server) => !(state.input.mcpServers ?? []).some((own) => own.id === server.id))
 }
 
+/**
+ * The servers as `-c` overrides, and what does not belong on a command line:
+ * `env` for the app-server's environment, and `config`, the values of the
+ * servers for `thread/start`, `thread/resume` and `thread/fork`, which merge it
+ * over the overrides (codex-cli 0.179.0).
+ */
 export function codexMcpServerArgs(
   servers: readonly ConversationMcpServer[],
   base: Readonly<Record<string, string | undefined>>,
   /** Servers whose env stays in their table: an installed extension's (codex-mcp-overrides.ts). */
   inlineEnvIds: ReadonlySet<string> = new Set(),
-): { args: string[]; env: Record<string, string> } {
+): { args: string[]; env: Record<string, string>; config: Record<string, Record<string, string>> } {
   const carrier = codexMcpEnv(base)
+  const config: Record<string, Record<string, string>> = {}
   const args = servers.flatMap((server) => {
     if (server.id.includes('.') || !server.id.trim()) {
       throw new Error(
         copy.main.providers.codexConversationProvider.codexCannotBeGivenThe(server.name || server.id, server.id),
       )
     }
-    const fields = codexMcpServerFields(server, carrier, { inlineEnv: inlineEnvIds.has(server.id) })
-    return ['-c', `mcp_servers.${server.id}=${tomlInlineTable(fields)}`]
+    const inlineEnv = inlineEnvIds.has(server.id)
+    let shown = server
+    if (server.id !== STUDIO_MCP_SERVER_ID && !inlineEnv) {
+      const { env = {}, headers = {}, ...rest } = server
+      shown = rest
+      // A named bearer token stands in for an Authorization header, as in the override's own fields.
+      const sent = Object.entries(headers).filter(
+        ([name]) => !(server.envVarNames?.length && name.toLowerCase() === 'authorization'),
+      )
+      if (server.transport === 'stdio' && Object.keys(env).length > 0) config[`mcp_servers.${server.id}.env`] = env
+      if (server.transport !== 'stdio' && sent.length > 0)
+        config[`mcp_servers.${server.id}.http_headers`] = Object.fromEntries(sent)
+    }
+    return ['-c', `mcp_servers.${server.id}=${tomlInlineTable(codexMcpServerFields(shown, carrier, { inlineEnv }))}`]
   })
-  return { args, env: carrier.env }
+  return { args, env: carrier.env, config }
 }
 
 /**

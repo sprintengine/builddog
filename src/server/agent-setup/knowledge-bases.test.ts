@@ -29,7 +29,7 @@ function harness(options: { folders?: string[]; settings?: Partial<AgentLaunchSe
     dataDir: () => '/Users/dev/.data',
     projectRootOf: (folder) => (folder.startsWith('/Users/dev/.worktrees/studio-') ? '/Users/dev/studio' : null),
     projectRootOfChat: (workspaceId) => (workspaceId === 'ws-studio' ? '/Users/dev/studio' : null),
-    mcpServer: (config) => ({ id: config.id, name: config.name, transport: config.transport }),
+    mcpServer: async (config) => ({ id: config.id, name: config.name, transport: config.transport }),
     ghClone: vi.fn(async (_repository: string, into: string) => {
       folders.add(into)
       folders.add(`${into}/.git`)

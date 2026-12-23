@@ -31,6 +31,7 @@ export * from './terminals.js'
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 export * from './agent-settings.js'
 export * from './custom-agents.js'
+export * from './mcp-servers.js'
 // What a Studio's agents are set up with beyond their CLIs.
 export * from './agent-setup.js'
 // Keeping each machine's agent setup the same as its paired machines'.

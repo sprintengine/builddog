@@ -1681,6 +1681,14 @@ chats get the servers for every project with the extensions' servers (`userWideC
 that is already open adds one at its next turn and a Codex chat at its next start. Tests:
 `src/main/user-wide-mcp-servers.test.ts`.
 
+**Adding and changing an MCP server** (Extensions ▸ MCP servers: one form for a new server and for one that is there, with
+variables and headers that can be secrets): `src/renderer/src/components/extensions/McpServerForm.tsx`, saved by
+`mcpServers.save` in `src/server/mcp-servers/mcp-server-form.ts`. The settings keep the names of the secrets. Their values
+are sealed in `mcp-server-values.json` (`mcp-server-values.ts` beside it), filled in for each chat as its agent starts, and
+reach a terminal through its environment (`terminal-server-values.ts`). Codex chats get every server's values with the
+thread (`codexMcpServerArgs`). Arguments are read and shown by `src/shared/mcp/argument-line.ts`. Tests:
+`src/server/mcp-servers/mcp-server-form.test.ts`, `src/shared/mcp/argument-line.test.ts`, `ExtensionsPage.test.tsx`.
+
 **Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
 a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,
 shared by every client; the desktop's `src/renderer/src/components/ui/SkillMark.tsx` and the phone's

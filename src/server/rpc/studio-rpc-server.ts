@@ -60,6 +60,7 @@ import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
+  STUDIO_MCP_SERVER_FORM_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
@@ -424,6 +425,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_SETTINGS_CAPABILITY || options.agentSettings !== undefined) &&
         ((capability !== STUDIO_CUSTOM_AGENTS_CAPABILITY && capability !== STUDIO_AGENT_REGISTRY_CAPABILITY) ||
           Boolean(options.agentSettings?.customAgents)) &&
+        (capability !== STUDIO_MCP_SERVER_FORM_CAPABILITY || options.agentSettings?.mcpServerForm !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_CAPABILITY || options.agentSetup !== undefined) &&
         (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_NEW_CHAT_MEMORY_CAPABILITY || options.agentSetup?.newChatMemory !== undefined) &&

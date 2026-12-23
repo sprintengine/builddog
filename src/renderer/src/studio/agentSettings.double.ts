@@ -48,6 +48,7 @@ function blank(): Api {
     customAgentsList: async () => null,
     customAgentsSave: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
     customAgentsRemove: async () => undefined,
+    mcpServersSave: async (server) => ({ ok: true, id: server.id ?? 'server' }),
     customAgentsRegistry: async () => ({ agents: null }),
     customAgentsInstall: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
     launchSettingsGet: async () => {

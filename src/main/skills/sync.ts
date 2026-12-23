@@ -227,6 +227,9 @@ export function refreshSourceMcpServers(input: {
       required: server.required,
       scope: server.scope,
       env: refreshedEnv(fresh, server),
+      // The values that the person saved are theirs, whatever the source gives.
+      savedEnvNames: server.savedEnvNames,
+      savedHeaderNames: server.savedHeaderNames,
     }
     if (declarationChanged(server, next)) changed.push(server.id)
     updated.push(next)
