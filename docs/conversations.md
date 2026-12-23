@@ -812,7 +812,9 @@ this machine's own windows do; nothing in it is specific to a phone.
 - **Web links in a chat.** A link wears the mark of its site, or a globe. The
   marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
   host name earns one. BuildDog asks no site for its icon, since that would be
-  a request that an agent's words made.
+  a request that an agent's words made. Words that are not the address show
+  it before the click: when the pointer rests on them, and on the phone when
+  the link is held.
 - **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
   `<sup>` and `<mark>` are drawn when they have no attributes and each has its
   partner. All other HTML shows as the text it is, as does any HTML in a

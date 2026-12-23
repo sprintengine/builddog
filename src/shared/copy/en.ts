@@ -8995,6 +8995,8 @@ export const en = {
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
           imageNotLoaded: 'Image not loaded — ',
+          open: 'Open',
+          cancel: 'Cancel',
         },
         rich: {
           // mobile/src/components/document/rich/ReplyBlocks.tsx

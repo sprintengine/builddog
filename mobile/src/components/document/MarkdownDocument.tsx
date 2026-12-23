@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
-import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
@@ -20,6 +20,7 @@ import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
 import type { MarkdownAlertKind } from "../../../../src/shared/conversation/markdownAlerts";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
+import { siteHost } from "../../../../src/shared/links/siteMark";
 
 interface MarkdownDocumentProps {
   body: string;
@@ -594,13 +595,24 @@ const createChatMarkdown = (theme: Theme) => {
     // words are underlined on their own, so the line does not run under it.
     link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
       const href = readAttribute(node, "href");
+      const open = () => {
+        if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
+      };
       return (
         <Text
           key={node.key}
           accessibilityRole="link"
-          onPress={() => {
-            if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
-          }}
+          onPress={open}
+          // A phone has no pointer to rest on a link, so holding it says where it goes.
+          onLongPress={
+            siteHost(href)
+              ? () =>
+                  Alert.alert(siteHost(href), href, [
+                    { text: copy.phone.components.document.markdownDocument.cancel, style: "cancel" },
+                    { text: copy.phone.components.document.markdownDocument.open, onPress: open },
+                  ])
+              : undefined
+          }
         >
           <SiteMark href={href} color={String((StyleSheet.flatten(styles.link) as TextStyle).color)} />
           <Text style={styles.link}>{children}</Text>

@@ -71,6 +71,11 @@ const HOSTS: Readonly<Record<string, SiteMarkSlug>> = {
   'youtu.be': 'youtube',
 }
 
+/** The host that a web address is on, without its port, or an empty string for any other address. */
+export function siteHost(href: string): string {
+  return /^https?:\/\/(?:[^/?#\\]*@)?(\[[^\]]+\]|[^/?#\\:]+)/iu.exec(href.trim())?.[1]?.toLowerCase() ?? ''
+}
+
 /**
  * The mark of the site that a link goes to: a brand's path (24 by 24), `web`
  * for any other site, or null for a link that is not on the web. It is read
@@ -78,7 +83,7 @@ const HOSTS: Readonly<Record<string, SiteMarkSlug>> = {
  * for one, since that would tell it which links a reply named.
  */
 export function siteMark(href: string): { path: string } | 'web' | null {
-  const host = /^https?:\/\/(?:[^/?#\\]*@)?([^/?#\\:]+)/iu.exec(href.trim())?.[1]?.toLowerCase()
+  const host = siteHost(href)
   if (!host) return null
   const bare = host.replace(/^www\./u, '')
   const slug = Object.hasOwn(HOSTS, bare) ? HOSTS[bare] : /^[a-z-]+\.wikipedia\.org$/u.test(bare) ? 'wikipedia' : null

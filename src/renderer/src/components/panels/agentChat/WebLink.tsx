@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
 
-import { siteMark } from '../../../../../shared/links/siteMark'
+import { saysItsAddress, siteMark } from '../../../../../shared/links/siteMark'
+import { Tooltip } from '../../ui'
 import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { ToolKindGlyph } from '../../ui/ToolKindGlyph'
 
@@ -16,9 +17,22 @@ export function SiteMark({ href, className = '' }: { href: string; className?: s
   )
 }
 
-/** A web address in a chat: the site's mark, then the words. */
+function words(node: ReactNode): string {
+  return Children.toArray(node)
+    .map((child) => {
+      if (typeof child === 'string' || typeof child === 'number') return String(child)
+      return isValidElement<{ children?: ReactNode }>(child) ? words(child.props.children) : ''
+    })
+    .join('')
+}
+
+/**
+ * A web address in a chat: the site's mark, then the words. Words that are not
+ * the address say it when the pointer rests on them, since the words are the
+ * agent's and may name another place.
+ */
 export function WebLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
+  const link = (
     <a
       href={href}
       target="_blank"
@@ -28,5 +42,11 @@ export function WebLink({ href, children }: { href: string; children: ReactNode 
       <SiteMark href={href} className="mr-1 inline icon-xs align-[-0.125em]" />
       {children}
     </a>
+  )
+  if (saysItsAddress(words(children), href)) return link
+  return (
+    <Tooltip content={href} multiline wrapperClassName="inline">
+      {link}
+    </Tooltip>
   )
 }
