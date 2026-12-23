@@ -25,6 +25,7 @@ export function SettingsRow({
   icon,
   title,
   meta,
+  metaWraps = false,
   value,
   chevron = false,
   control,
@@ -37,6 +38,8 @@ export function SettingsRow({
   title: string;
   /** A second line under the title, for text too long to sit on the right. */
   meta?: string;
+  /** The second line says what to do about something, so it is shown whole rather than cut at one line. */
+  metaWraps?: boolean;
   /** SHORT right-hand display value — a count, "System". Never a URL or a sentence. */
   value?: string;
   chevron?: boolean;
@@ -61,7 +64,7 @@ export function SettingsRow({
           {title}
         </Text>
         {meta ? (
-          <Text numberOfLines={1} style={styles.meta}>
+          <Text numberOfLines={metaWraps ? undefined : 1} style={styles.meta}>
             {meta}
           </Text>
         ) : null}

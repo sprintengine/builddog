@@ -606,6 +606,13 @@ the machine switches from the existing setup to BuildDog's own while it is still
 `src/server/agent-setup-import/session-copy.test.ts`,
 `src/server/agent-setup-import/agent-setup-import-service.test.ts`.
 
+**The home machine on the phone** (under a paired desktop in Settings: which machine is home, choosing another, what
+waits on that desktop and why, and keeping its own settings): the card in
+`mobile/src/features/settings/DesktopHomeMachine.tsx`, its words in `mobile/src/features/settings/homeMachineLogic.ts`,
+and its reads and changes over `homeMachine.*` in `mobile/src/api/desktopReads.ts`. Doc: `docs/design/home-machine.md`.
+Tests: `mobile/src/features/settings/desktopHomeMachine.regression.test.js`,
+`mobile/src/api/desktopReads.regression.test.js`.
+
 **Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
 off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions, takes
 updates and settles a setup that waits on the person in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
@@ -614,7 +621,7 @@ BuildDog's own entries, `replaced-files.ts` for the copy of what a conflict over
 folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
 `packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; the Settings rows in
 `src/renderer/src/components/settings/AgentSyncSection.tsx`, which also sit under a paired machine in Settings ▸
-Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
+Machines. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
 When a sync takes a newer setup and that changes files here, the desktop's primary window shows one toast that names

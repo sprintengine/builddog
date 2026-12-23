@@ -25,6 +25,7 @@
   "include": [
     "src/api/tailnetControlClient.ts",
     "src/features/settings/browserTabsLogic.ts",
+    "src/features/settings/DesktopHomeMachine.tsx",
     "src/features/conversations/chatActivity.ts",
     "src/features/conversations/folderPickLogic.ts",
     "src/features/conversations/projectChoiceLogic.ts",
