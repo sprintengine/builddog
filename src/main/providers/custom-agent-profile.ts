@@ -4,10 +4,19 @@
 // The profile is read afresh at each use, so an edit is what the next process
 // is started with, and a process that runs now is left as it is.
 
+import { delimiter } from 'node:path'
+
 import { conversationPermissionPresetRefusals } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
-import { customAgentNameFromId, customAgentProviderId, type CustomAgent } from '../../shared/custom-agents'
+import {
+  customAgentNameFromId,
+  customAgentProviderId,
+  type CustomAgent,
+  type CustomAgentSource,
+} from '../../shared/custom-agents'
 import { customAgentStore } from '../../server/custom-agents/custom-agent-store'
+import { ensureManagedRuntimeShims } from '../managed-runtime'
+import { customSignInCommandLine } from '../sign-in-command-line'
 import { acpEnvironment, type AcpProfile } from './acp-conversation-provider'
 import type { CleanText } from './acp-failures'
 
@@ -40,15 +49,23 @@ export function readOfferedSignIn(
   agent: CustomAgent,
   methods: readonly OfferedSignIn[],
   clean: CleanText,
+  platform?: NodeJS.Platform,
+  nodeFolder?: () => string | undefined,
 ): SignIn | null {
   const words = (method: OfferedSignIn) => clean(method.description?.trim() || method.name.trim())
   const terminal = methods.find((method) => method.type === 'terminal')
   if (terminal) {
-    const args = terminal.args ?? []
-    const command = [agent.command, ...agent.args, ...args.map(clean)].join(' ')
+    const { args = [], env = {} } = terminal
+    const cleanEnv = Object.fromEntries(Object.entries(env).map(([name, value]) => [name, clean(value)]))
+    const command = customSignInCommandLine(
+      agent,
+      { program: agent.command, args: args.map(clean), env: cleanEnv },
+      platform,
+      nodeFolder,
+    )
     return {
       hint: copy.server.customAgents.signInWithCommand(words(terminal), command),
-      terminal: agent.envNames.length === 0 ? { args, env: terminal.env ?? {} } : null,
+      terminal: agent.envNames.length === 0 ? { args, env } : null,
     }
   }
   const said = methods.map(words).filter(Boolean)
@@ -111,5 +128,23 @@ export function customAgentProfile(cli: string, draft?: CustomAgent): AcpProfile
 
 /** The environment of the agent's process: the person's own, with the variables saved for it on top. */
 export async function customAgentEnvironment(cli: string): Promise<NodeJS.ProcessEnv> {
-  return { ...(await acpEnvironment()), ...(await customAgentStore().values(cli)) }
+  const store = customAgentStore()
+  return customAgentEnvironmentWith(store.get(cli)?.source, await store.values(cli))
+}
+
+/** The same, for an agent that is being tried and is not saved. */
+export async function customAgentEnvironmentWith(
+  source: CustomAgentSource | undefined,
+  values: Record<string, string>,
+): Promise<NodeJS.ProcessEnv> {
+  const env = await acpEnvironment()
+  if (source?.kind === 'registry') {
+    // An npm package starts with `node`. BuildDog's own comes last on the
+    // PATH, for a computer that has none.
+    const node = ensureManagedRuntimeShims()?.shimDir
+    const path = Object.keys(env).find((name) => name.toUpperCase() === 'PATH')
+    if (node && path) env[path] = `${env[path]}${delimiter}${node}`
+    Object.assign(env, source.env)
+  }
+  return { ...env, ...values }
 }

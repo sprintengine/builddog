@@ -633,6 +633,20 @@ agent it starts it once in an empty folder and waits up to 30 seconds for the
 protocol's handshake. A program that does not answer is not saved, and the last
 lines that it printed are shown.
 
+They can also install one from the protocol's public registry. The list is
+fetched when the person opens it, and leaves out the agents that BuildDog has
+already. An agent from it is started and saved in the same way.
+
+- **What is installed.** A binary, only with the SHA-256 that the registry gives
+  for this computer, or an npm package at its exact version, without running any
+  install script. An agent with neither opens its own page, and the person adds
+  its command. A hash says that the download is the one that was published. It
+  does not say that the program is safe, and nothing holds the program in a
+  sandbox.
+- **Updates.** Nothing updates by itself. When the list that was last read has
+  another version, the agent's row says so, and the person installs it. The old
+  version is deleted once no chat runs the agent. A version that does not answer
+  changes nothing.
 - **Who may.** Only an owner's connection lists, adds, edits or removes one
   (`customAgents.*`). An agent has no tool for it, and a paired device is
   refused.

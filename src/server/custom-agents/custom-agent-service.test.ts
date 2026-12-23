@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'vitest'
@@ -17,6 +18,8 @@ import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import type { SecretCipher } from '../platform/secret-cipher'
 import { openStudioDatabase, type StudioDatabase } from '../db/database'
+import { createAgentInstaller } from './agent-installer'
+import { createAgentRegistry } from './agent-registry'
 import { createCustomAgentService, type CustomAgentService } from './custom-agent-service'
 import { __setCustomAgentStoreForTest, customAgentStore } from './custom-agent-store'
 
@@ -90,9 +93,60 @@ let service: CustomAgentService
 let database: StudioDatabase
 const events: ConversationEvent[] = []
 
-function build() {
+// The registry, in the shape of its public file (version 1.0.0, read 2026-12-23), with a build for this test's computer.
+let published = { version: '1.0.0', program: '' }
+let asked: string[] = []
+const registryFile = () => ({
+  version: '1.0.0',
+  agents: [
+    {
+      id: 'tiny',
+      name: 'Tiny Agent',
+      version: published.version,
+      description: 'A small agent.',
+      authors: ['Tiny Labs <hello@example.com>'],
+      website: 'https://tiny.example.com/',
+      distribution: {
+        binary: {
+          'test-box': {
+            archive: 'https://downloads.example.com/tiny',
+            cmd: './tiny.cjs',
+            args: ['--loud'],
+            env: { TINY_SWITCH: 'on' },
+            sha256: createHash('sha256').update(published.program).digest('hex'),
+          },
+        },
+      },
+    },
+  ],
+  extensions: [],
+})
+const publish = (version: string, before = '') => {
+  published = { version, program: `#!${process.execPath}\n${before}\n${AGENT}` }
+}
+
+function build(timeoutMs = 5_000) {
   __setCustomAgentStoreForTest(null)
-  service = createCustomAgentService({ chats: runtime, timeoutMs: 5_000 })
+  service = createCustomAgentService({
+    chats: runtime,
+    timeoutMs,
+    registry: createAgentRegistry({
+      dataDir: root,
+      platform: 'test-box',
+      now: () => (asked.length + 1) * 3_600_000,
+      readFile: async (url) => {
+        asked.push(url)
+        return Buffer.from(JSON.stringify(registryFile()))
+      },
+    }),
+    installer: createAgentInstaller({
+      dataDir: root,
+      fetch: async (url) => {
+        asked.push(String(url))
+        return new Response(published.program)
+      },
+    }),
+  })
 }
 
 beforeEach(async () => {
@@ -104,6 +158,7 @@ beforeEach(async () => {
   database = openStudioDatabase(root)
   runtime = new ConversationRuntime({ database })
   events.length = 0
+  asked = []
   runtime.onEvent((event) => void events.push(event))
   build()
 })
@@ -160,8 +215,8 @@ test('an agent that answers is saved, listed as a chat agent and never with its 
   })
   assert.doesNotMatch(await readFile(join(root, 'custom-agents.json'), 'utf8'), /sesame/)
   build()
-  assert.equal(service.list()[0]?.name, 'Tiny Agent')
-  assert.doesNotMatch(JSON.stringify(service.list()), /sesame/)
+  assert.equal((await service.list())[0]?.name, 'Tiny Agent')
+  assert.doesNotMatch(JSON.stringify(await service.list()), /sesame/)
 
   const listed = listPluginRegistryEntries().find((entry) => entry.id === 'acp-tiny')
   assert.deepEqual(listed?.permissionPresets, ['none', 'bypass'])
@@ -177,7 +232,7 @@ test('a chat runs it with its arguments and variables, and answers what it asks 
   await service.save(tiny(['--loud']))
   const started = await chat('none')
   assert.ok(started.ok, JSON.stringify(started))
-  assert.equal(service.list()[0]?.runningChats, 1)
+  assert.equal((await service.list())[0]?.runningChats, 1)
   assert.match(await reply(started.session.sessionId, 'hello'), /token sesame-1234 args --loud/)
 
   const bypass = await chat('bypass', 'a2')
@@ -206,13 +261,13 @@ test('a program that does not answer is not saved, and its last lines are shown 
   assert.match(newer.ok ? '' : newer.message, /protocol version/i)
   assert.equal(newer.ok ? '' : newer.output, 'ready with •••')
 
-  service = createCustomAgentService({ chats: runtime, timeoutMs: 400 })
+  build(400)
   const silent = await service.save(tiny(['--silent']))
   assert.match(silent.ok ? '' : silent.message, /Tiny Agent did not answer/)
 
   const missing = await service.save(tiny([], { command: 'no-such-program-here' }))
   assert.match(missing.ok ? '' : missing.message, /no-such-program-here/)
-  assert.deepEqual(service.list(), [])
+  assert.deepEqual(await service.list(), [])
   assert.equal(existsSync(join(root, 'custom-agents.json')), false)
 })
 
@@ -382,7 +437,7 @@ test('removing one stops its chats, keeps them to be read, and says what happene
   assert.ok(started.ok)
   assert.match(await reply(started.session.sessionId, 'hello'), /token/)
   assert.deepEqual(await service.remove('acp-tiny'), { removed: true })
-  assert.deepEqual(service.list(), [])
+  assert.deepEqual(await service.list(), [])
   assert.equal(runtime.runningChatsOf('acp-tiny-agent'), 0)
   assert.doesNotMatch(await readFile(join(root, 'custom-agents.json'), 'utf8'), /sealedEnv/)
 
@@ -444,4 +499,112 @@ test('a managed policy refuses them all, one by one, or under a cap that they ca
   assert.match(await under({ maxPermissionMode: 'auto' }), /Acme.*ask before they act/)
   assert.equal(await under({ allow: ['acp-tiny'], maxPermissionMode: 'bypass' }), 'started')
   assert.equal(customAgentStore().list().length, 1)
+})
+
+const versions = () => readdir(join(root, 'acp-agents', 'tiny')).catch(() => [])
+/** Waits for the deletes that go on after an answer. */
+const until = async (done: () => Promise<boolean>) => {
+  for (let tries = 0; tries < 100 && !(await done()); tries += 1) await new Promise((next) => setTimeout(next, 20))
+  assert.ok(await done())
+}
+
+test.skipIf(process.platform === 'win32')(
+  'an agent of the registry is installed, runs in a chat, and is brought to a new version',
+  async () => {
+    publish('1.0.0')
+    const listed = await service.registry()
+    assert.deepEqual(listed.agents, [
+      {
+        id: 'tiny',
+        name: 'Tiny Agent',
+        version: '1.0.0',
+        description: 'A small agent.',
+        publisher: 'Tiny Labs',
+        page: 'https://tiny.example.com/',
+        installs: true,
+      },
+    ])
+    const saved = await service.install('tiny', '1.0.0')
+    assert.ok(saved.ok, JSON.stringify(saved))
+    assert.equal(saved.agent.id, 'acp-tiny')
+    const first = join(root, 'acp-agents', 'tiny', '1.0.0', 'tiny.cjs')
+    assert.equal(saved.agent.command, first)
+    // It is installed once: asking again answers with what is there.
+    const reads = asked.length
+    assert.ok((await service.install('tiny', '1.0.0')).ok)
+    assert.equal(asked.slice(reads).filter((url) => url.includes('downloads')).length, 1)
+
+    // The person names it and gives it a variable. What starts it stays the registry's.
+    const edited = await service.save({
+      ...tiny(),
+      id: 'acp-tiny',
+      name: 'Mine',
+      command: '/bin/sh',
+      args: ['-c', 'x'],
+    })
+    assert.ok(edited.ok)
+    assert.equal(edited.agent.command, first)
+    assert.deepEqual(edited.agent.args, ['--loud'])
+    const started = await chat('none')
+    assert.ok(started.ok, JSON.stringify(started))
+    assert.match(await reply(started.session.sessionId, 'hello'), /token sesame-1234 args --loud/)
+
+    publish('1.1.0', "if (process.env.TINY_SWITCH !== 'on') process.exit(4)")
+    await service.registry()
+    assert.equal((await service.list())[0]?.update, '1.1.0')
+    const stale = await service.install('tiny', '1.0.5')
+    assert.match(stale.ok ? '' : stale.message, /1\.1\.0/)
+    const updated = await service.install('tiny', '1.1.0')
+    assert.ok(updated.ok, JSON.stringify(updated))
+    assert.equal(updated.agent.name, 'Mine')
+    assert.deepEqual(updated.agent.envNames, ['TOKEN'])
+    const [now] = await service.list()
+    assert.equal(now?.update, undefined)
+    // A chat may still be on the old version, so it stays until none is.
+    assert.deepEqual((await versions()).sort(), ['1.0.0', '1.1.0'])
+    await runtime.stopSession({ sessionId: started.session.sessionId })
+    await service.list()
+    await until(async () => (await versions()).join() === '1.1.0')
+
+    // Read again as after a restart.
+    build()
+    assert.deepEqual((await service.list())[0]?.source, {
+      kind: 'registry',
+      agentId: 'tiny',
+      version: '1.1.0',
+      env: { TINY_SWITCH: 'on' },
+    })
+    await service.remove('acp-tiny')
+    await until(async () => !existsSync(join(root, 'acp-agents', 'tiny')))
+  },
+)
+
+test.skipIf(process.platform === 'win32')(
+  'a new version that does not answer leaves the installed one as it was',
+  async () => {
+    publish('1.0.0')
+    await service.registry()
+    assert.ok((await service.install('tiny', '1.0.0')).ok)
+    publish('2.0.0', "console.error('needs a newer system'); process.exit(1)")
+    await service.registry()
+    const failed = await service.install('tiny', '2.0.0')
+    assert.equal(failed.ok ? '' : failed.output, 'needs a newer system')
+    const [agent] = await service.list()
+    assert.equal(agent?.command, join(root, 'acp-agents', 'tiny', '1.0.0', 'tiny.cjs'))
+    await until(async () => (await versions()).join() === '1.0.0')
+    assert.ok((await chat('none')).ok)
+  },
+)
+
+test('a policy that refuses added agents also stops the registry, with no request made', async () => {
+  publish('1.0.0')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allowCustom: false } } },
+    source: 'test',
+  } as never)
+  assert.deepEqual(await service.registry(), { agents: null })
+  const refused = await service.install('tiny', '1.0.0')
+  assert.match(refused.ok ? '' : refused.message, /Acme/)
+  assert.deepEqual(asked, [])
 })

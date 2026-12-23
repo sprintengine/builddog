@@ -18,7 +18,7 @@ test('the command to sign in with stays whole, and what the agent said has no va
     [{ id: 'login', name: 'Log in', description: 'Use account 1', type: 'terminal', args: ['--login', '--as=1'] }],
     (text) => withoutValues(text, ['1']),
   )
-  expect(read?.hint).toContain('/opt/tiny --port 8181 --login --as=•••')
+  expect(read?.hint).toContain("/opt/tiny --port 8181 --login '--as=•••'")
   expect(read?.hint).not.toContain('account 1')
   // An agent with saved variables is not opened in a terminal.
   expect(read?.terminal).toBeNull()

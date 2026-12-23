@@ -95,6 +95,9 @@ import { startedDependencyInstall } from '../../main/worktree-pool/dependency-in
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
 import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-registry'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import { createAgentInstaller } from '../custom-agents/agent-installer'
+import { createAgentRegistry } from '../custom-agents/agent-registry'
+import type { PublicFileReader } from '../extensions/catalogue/catalogue-fetch'
 import { createCustomAgentService } from '../custom-agents/custom-agent-service'
 import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
 import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
@@ -245,6 +248,8 @@ const DOG_CLIENT_ID = 'studio-dog'
 // routes (src/server/tools/).
 
 export type StudioCoreOptions = {
+  /** How a small public file is read: through the desktop's shell, or with Node's own `fetch` when absent. */
+  readPublicFile?: PublicFileReader
   /** Which kind of process this core runs in; decides the lock and secret rules below. */
   role: StudioRole
   /**
@@ -2468,7 +2473,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     database,
     agentLaunchSettings,
     // The agents that the person added on this machine, changed by the owner's clients alone.
-    customAgents: createCustomAgentService({ chats: conversationRuntime }),
+    customAgents: createCustomAgentService({
+      chats: conversationRuntime,
+      registry: createAgentRegistry({ dataDir, readFile: options.readPublicFile }),
+      installer: createAgentInstaller({ dataDir }),
+    }),
     hosts,
     workspaceRegistry,
     workspaceSyncService,

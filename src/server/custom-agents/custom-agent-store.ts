@@ -13,7 +13,16 @@ import { join } from 'node:path'
 import type { LoadedConversationProvider, LoadedPlugin } from '../../shared/plugin-manifest'
 import { CONVERSATION_DEFAULT_MODEL_ID } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
-import { customAgentCli, customAgentProviderId, isCustomAgentCli, type CustomAgent } from '../../shared/custom-agents'
+import {
+  customAgentCli,
+  customAgentProviderId,
+  isCustomAgentCli,
+  isRegistryAgentId,
+  isRegistryAgentVersion,
+  type CustomAgent,
+  type CustomAgentSource,
+} from '../../shared/custom-agents'
+import { isRecord } from '../../shared/records'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { installedStudioPlatform } from '../platform/platform'
 import { openSecret, sealSecret, type SecretCipher } from '../platform/secret-cipher'
@@ -36,8 +45,15 @@ export type CustomAgentStore = {
 const strings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 
+function storedSource(value: unknown): CustomAgentSource {
+  const { kind, agentId, version, env } = isRecord(value) ? value : {}
+  if (kind !== 'registry' || !isRegistryAgentId(agentId) || !isRegistryAgentVersion(version)) return { kind: 'local' }
+  const variables = isRecord(env) && strings(Object.values(env)) ? { env: env as Record<string, string> } : {}
+  return { kind, agentId, version, ...variables }
+}
+
 function storedAgent(value: unknown): StoredAgent | null {
-  const { id, name, command, args, envNames, version, sealedEnv } = (value ?? {}) as Record<string, unknown>
+  const { id, name, command, args, envNames, version, sealedEnv, source } = (value ?? {}) as Record<string, unknown>
   if (typeof id !== 'string' || !isCustomAgentCli(id)) return null
   if (typeof name !== 'string' || !name || typeof command !== 'string' || !command) return null
   if (!strings(args) || !strings(envNames)) return null
@@ -47,7 +63,7 @@ function storedAgent(value: unknown): StoredAgent | null {
     command,
     args,
     envNames,
-    source: { kind: 'local' },
+    source: storedSource(source),
     ...(typeof version === 'string' ? { version } : {}),
     ...(typeof sealedEnv === 'string' ? { sealedEnv } : {}),
   }

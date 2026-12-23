@@ -11165,6 +11165,24 @@ export const en = {
       removeStops: (running: number) =>
         `${running === 0 ? '' : running === 1 ? 'One chat is running on it and will stop. ' : `${running} chats are running on it and will stop. `}You can still read its chats. The values of its variables are deleted.`,
       notAllowed: (organization: string) => `${organization} doesn’t allow agents that you add yourself.`,
+      registry: {
+        agents: 'Agents that you can install',
+        search: 'Search for an agent',
+        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        noneFound: 'No agent matches your search.',
+        byHand: (description: string) =>
+          `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
+        ownCommand: 'Add an agent by its command',
+        fromTheRegistry: 'From the public list of agents',
+        installIt: (name: string) => `Install ${name}?`,
+        runsCodeFrom: (publisher: string) =>
+          `This runs code from ${publisher} on this computer, with access to your files and the network.`,
+        install: 'Install',
+        installing: (name: string) => `Installing ${name}…`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        updateAvailable: (version: string) => `Update available · ${version}`,
+        update: 'Update now',
+      },
     },
     agentClisSection: {
       machine: 'Machine',
@@ -13199,6 +13217,8 @@ export const en = {
         feedMarketplace: 'The marketplace of agent plugins.',
         feedExtensionCatalogue:
           'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        feedAgentRegistry:
+          'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
@@ -14923,6 +14943,22 @@ export const en = {
           : `Couldn’t find a program called “${command}” on this computer.`,
       couldNotBeSaved: (reason: string) => `The agent works, but it couldn’t be saved: ${reason}`,
       agentIsGone: 'This agent was removed. Add it again.',
+      install: {
+        notListed: 'The registry has no such agent now. Open the list again.',
+        anotherVersion: (name: string, version: string) =>
+          `The registry has a newer ${name} now, ${version}. Try again to install that one.`,
+        byHand: (name: string) => `Install ${name} yourself, then add its command.`,
+        downloadStalled: 'The download stopped. Check your connection, then try again.',
+        downloadAnswered: (status: number) => `The download failed: the server answered with status ${status}.`,
+        downloadIsTooLarge: 'The download is larger than BuildDog accepts for an agent.',
+        hashIsDifferent:
+          'The download isn’t the file that the registry describes, because its SHA-256 is different. Nothing was installed.',
+        archiveIsUnsafe: 'The download has a path or a link that leads out of its own folder. Nothing was installed.',
+        stepFailed: (said: string) =>
+          said ? `The agent couldn’t be installed: ${said}` : 'The agent couldn’t be installed.',
+        packageHasNoProgram: (name: string) => `The npm package ${name} doesn’t say which program starts it.`,
+        programIsMissing: (program: string) => `The download has no program at ${program}. Nothing was installed.`,
+      },
       signInWithCommand: (description: string, command: string) =>
         `${description.replace(/[.\s]+$/u, '')}. To sign in, run ${command} in a terminal.`,
       signInInItsWords: (methods: readonly string[]) =>

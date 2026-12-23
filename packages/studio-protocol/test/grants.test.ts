@@ -153,6 +153,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'customAgents.list',
   'customAgents.save',
   'customAgents.remove',
+  'customAgents.registry',
+  'customAgents.install',
   'launchSettings.get',
   'launchSettings.update',
   // The layouts that the owner saved as templates, traded between the owner's own desktops.

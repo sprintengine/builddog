@@ -53,6 +53,7 @@ answer "not changed".
 | Agent model list | `raw.githubusercontent.com/sprintengine/builddog/main/src/shared/cli-model-manifest.json` | A plain GET | With each model discovery: 10 seconds after start, and when the person re-checks or installs a CLI. At most hourly. | `limits.feeds.modelManifest` (off or a mirror). Off, the app uses the list that it shipped with. |
 | Plugin marketplace | `raw.githubusercontent.com/sprintengine/studio-releases/main/marketplace.json` | A GET with an ETag | When a person opens the connectors, the skills and MCP picker or the installed extensions, and when an agent uses the marketplace tool | `limits.feeds.marketplace` (off or a mirror). Off, the copy that ships with the app is used. The variable `BUILDDOG_MARKETPLACE_REGISTRY_URL` is ignored under a policy. |
 | Extension catalogue | `raw.githubusercontent.com/sprintengine/extensions/main`: the catalogues, the publishers, the release lock and the list of withdrawn extensions | A plain GET, with credentials left out and redirects refused | When a person browses or installs. Once an extension from a catalogue is installed, the list of withdrawn extensions is read 5 seconds after start and then every 6 hours, and updates are checked 60 seconds after start and then every 6 hours. | `limits.feeds.extensionCatalogue` (off or a mirror), which also stops the withdrawn list and the updates. `limits.extensions.autoUpdate: false` stops only the updates. The variables `BUILDDOG_EXTENSION_CATALOGUE_BASE` and `BUILDDOG_EXTENSION_GIT_FILE_URLS` are ignored under a policy. |
+| Public agent registry | `cdn.agentclientprotocol.com/registry/v1/latest/registry.json`, which the Agent Client Protocol's project publishes | A plain GET, with credentials left out and redirects refused | When a person opens the list of agents that they can add, and when they install or update one from it. Never in the background. | `limits.feeds.agentRegistry` (off or a mirror), and `limits.agents.allowCustom: false`, which turns off every agent that a person adds. |
 
 ## 2. Third parties that the app contacts by itself
 
@@ -70,6 +71,11 @@ the app. Neither is fetched.
 These connections happen because a person, or an agent working for them, asked
 for them. Each goes only where the person pointed it.
 
+- **An agent from the public registry.** When the person installs or updates
+  one, BuildDog downloads its program from the https address in the registry's
+  entry, or runs `npm install` for its package, which asks the npm registry that
+  the person's npm is set to. Nothing about the person or the project is sent.
+  The agent's own traffic is then its own, as for any agent CLI.
 - **The agent CLIs.** Each CLI talks to its own vendor, with the person's own
   sign-in or key, under the organisation's agreement with that vendor. Some CLI
   profiles point Claude Code at another provider's compatible endpoint, such as
