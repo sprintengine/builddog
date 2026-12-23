@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (text search on a machine without ripgrep)
+
+- `files.searchContent` answers `engine: 'git'` when the machine has no ripgrep
+  and `git grep` searched the folder instead (`StudioContentSearchEngine`). The
+  matches have the same members. A BuildDog from before this answered `ok:
+  false` there. No client reads `engine` to show the matches.
+
 ### Added (a capture kept with its project on the chat's machine)
 
 - `files.saveDroppedImage` takes `folderPath` and `name`. With a folder, the

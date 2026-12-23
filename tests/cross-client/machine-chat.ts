@@ -63,9 +63,16 @@ const CAPTURE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPh
 /**
  * What the tabs beside a chat ask of the chat's own machine: its folder
  * listed, and a picture of a page kept with its project's captures there, at a
- * path that the machine reads back. `folder` is spelled as `client` takes it.
+ * path that the machine reads back. Text in the folder is found too, by git on
+ * a machine that has no ripgrep, and one without either says what to install.
+ * `folder` is spelled as `client` takes it.
  */
-export async function panesServedThere(leg: string, client: StudioClient, folder: string): Promise<void> {
+export async function panesServedThere(
+  leg: string,
+  client: StudioClient,
+  folder: string,
+  { git = true }: { git?: boolean } = {},
+): Promise<void> {
   await client.request('files.listDirectory', { path: folder })
   const saved = await client.request('files.saveDroppedImage', {
     commandId: `gate-capture-${leg}-${Date.now()}`,
@@ -78,6 +85,22 @@ export async function panesServedThere(leg: string, client: StudioClient, folder
     throw new Error(`${leg}: the picture was kept at ${saved.path}, not with the project's captures`)
   const read = await client.request('files.readImage', { path: saved.path })
   if (!read.dataUrl.endsWith(CAPTURE)) throw new Error(`${leg}: the picture did not read back as it was sent`)
+
+  const path = `${folder.replace(/[\\/]+$/u, '')}/gate-search.txt`
+  await client.request('files.writeText', {
+    commandId: `gate-search-${leg}-${Date.now()}`,
+    path,
+    text: 'one\nthe gate looks for this\n',
+  })
+  const found = await client.request('files.searchContent', { rootPath: folder, query: 'gate looks' })
+  if (!git) {
+    if (found.ok || !/Install ripgrep or Git/u.test(found.message))
+      throw new Error(`${leg}: a machine with neither ripgrep nor Git did not say so: ${JSON.stringify(found)}`)
+    return
+  }
+  if (!found.ok) throw new Error(`${leg}: the folder's text could not be searched: ${found.message}`)
+  const at = found.results.map((entry) => `${entry.name}:${entry.lineNumber}:${entry.column}`)
+  if (at.join() !== 'gate-search.txt:2:5') throw new Error(`${leg}: text search found ${at.join() || 'nothing'}`)
 }
 
 /**

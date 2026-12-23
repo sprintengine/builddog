@@ -269,7 +269,7 @@ export async function runSshLeg(input: {
     await matrix.run('ssh', 'create', async () => {
       // New chat finds the folder on build-box by walking its folders.
       await foldersWalkedThere('ssh', await windowStudio(), '/home/dev/repo')
-      await panesServedThere('ssh', await windowStudio(), key.workspaceRoot)
+      await panesServedThere('ssh', await windowStudio(), key.workspaceRoot, { git: false })
       sessionId = await newChatThere({ leg: 'ssh', label: 'build-box', client: await windowStudio(), parts, key })
       follow()
       await feed.until((each) => each.syncs > 0, 'the chat followed', 30_000)

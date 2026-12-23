@@ -75,19 +75,22 @@ export type ContentSearchEntry = {
   matchText: string
 }
 
+/** What searched the text: ripgrep, or `git grep` on a machine that has no ripgrep. */
+export type StudioContentSearchEngine = 'ripgrep' | 'git'
+
 export type ContentSearchResult =
   | {
       ok: true
       results: ContentSearchEntry[]
       truncated: boolean
-      engine: 'ripgrep'
+      engine: StudioContentSearchEngine
       elapsedMs: number
       resultCount: number
     }
   | {
       ok: false
       message: string
-      engine: 'ripgrep' | null
+      engine: StudioContentSearchEngine | null
     }
 
 /** One burst of changes under a watched folder. */

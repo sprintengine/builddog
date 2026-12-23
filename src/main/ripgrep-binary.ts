@@ -1,6 +1,9 @@
 import { existsSync } from 'fs'
+import { delimiter, isAbsolute } from 'path'
 import { errorMessage } from '../shared/errors'
 import { copy } from '../shared/copy'
+import { resolveWindowsProgramOnPath } from './command-on-path'
+import { findExecutable } from './login-shell-path'
 
 // Where the search panels' ripgrep lives, and what to say when it cannot run.
 //
@@ -13,6 +16,11 @@ import { copy } from '../shared/copy'
 // app.asar.unpacked (`asarUnpack` in package.json names the platform packages
 // so that does not rest on its own detection), so the path is rewritten to
 // point there. In dev nothing is packed and the path is left alone.
+//
+// The server tree that a WSL distribution, an SSH machine and a container run
+// carries no ripgrep: one for each kind of machine would add about 20 MB to
+// every installer. There the machine's own `rg` is used when it has one, and
+// without it text search runs on git instead (filesystem-search.ts).
 
 export type RipgrepBinary = { ok: true; path: string } | { ok: false; message: string }
 
@@ -24,6 +32,18 @@ export function unpackedAsarPath(path: string): string {
 }
 
 export async function locateRipgrep(deps: {
+  load: () => Promise<{ rgPath: string }>
+  exists: (path: string) => boolean
+  /** The machine's own ripgrep, for a BuildDog that carries none. */
+  installed: () => Promise<string | null>
+}): Promise<RipgrepBinary> {
+  const carried = await locateCarriedRipgrep(deps)
+  if (carried.ok) return carried
+  const installed = await deps.installed()
+  return installed ? { ok: true, path: installed } : carried
+}
+
+async function locateCarriedRipgrep(deps: {
   load: () => Promise<{ rgPath: string }>
   exists: (path: string) => boolean
 }): Promise<RipgrepBinary> {
@@ -48,12 +68,26 @@ export async function locateRipgrep(deps: {
 let located: Promise<RipgrepBinary> | null = null
 
 /**
- * The packaged or dev ripgrep, located once per process — an install does not
- * gain or lose its binary while it runs. Loaded lazily, so a missing platform
+ * Where a program is on this process's PATH, as an absolute path, or null. A
+ * search runs in the person's project, so a bare name is never spawned: Windows
+ * would look for it in that folder first.
+ */
+export function programOnPath(name: string): Promise<string | null> {
+  if (process.platform === 'win32') return resolveWindowsProgramOnPath(name)
+  return findExecutable(name, (process.env.PATH ?? '').split(delimiter).filter(isAbsolute))
+}
+
+/**
+ * The packaged or dev ripgrep, or the machine's own, located once per process:
+ * an install does not gain or lose its binary while it runs. Loaded lazily, so a missing platform
  * package costs search rather than main's startup.
  */
 export function ripgrepBinary(): Promise<RipgrepBinary> {
-  located ??= locateRipgrep({ load: () => import('@vscode/ripgrep'), exists: existsSync })
+  located ??= locateRipgrep({
+    load: () => import('@vscode/ripgrep'),
+    exists: existsSync,
+    installed: () => programOnPath('rg'),
+  })
   return located
 }
 

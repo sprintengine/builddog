@@ -824,7 +824,10 @@ of that machine's own server over the connection its chats use (`src/renderer/sr
 `followMachinePush`). A save is conditional on the text the editor last read (`ifTextHash`, the hash in
 `src/shared/text-hash.ts`), checked by the server that holds the file. Go to file and Search in files
 (`src/renderer/src/components/ui/CommandPalette.tsx`) look in the folder of the chat in front, on that chat's machine
-(`usePaneFolder` in `src/renderer/src/components/panels/agentChat/paneFolder.ts`). Tests:
+(`usePaneFolder` in `src/renderer/src/components/panels/agentChat/paneFolder.ts`). The server there searches text
+(`src/main/filesystem-search.ts`) with the ripgrep that BuildDog carries, else the machine's own `rg`, else `git grep`:
+the server tree that WSL, SSH machines and containers run carries no ripgrep (`src/main/ripgrep-binary.ts`). Tests:
+`src/main/filesystem-search.test.ts`, `src/main/ripgrep-binary.test.ts`,
 `src/renderer/src/components/ui/CommandPalette.machineChat.test.tsx`,
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
