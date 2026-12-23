@@ -417,7 +417,8 @@ sidebar row (`shellLinesThere` in `src/renderer/src/components/workspace/termina
 (`terminal.focus` on Cmd+J, `terminal.newFromTerminal`, `terminal.stop`) focus, open and stop them as a local chat's.
 A paired chat's layer that is not in front has its shells' output held on that server, as a local layer's is
 (`pairedShellPaints` in `src/renderer/src/components/workspace/manager/terminalPaintVisibility.ts`). The same holds
-for an SSH machine's chat, whose shells its own server lists. A CLI agent's
+for an SSH machine's chat, whose shells its own server lists, and for a chat on a machine that a paired desktop
+carries this window to (`relay:`), over the carried connection. A CLI agent's
 terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
 `src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
 `src/renderer/src/components/panels/agentChat/paneChat.test.ts`,

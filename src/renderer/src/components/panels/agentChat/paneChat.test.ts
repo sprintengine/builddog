@@ -52,7 +52,7 @@ test("a view at a paired desktop's address is that machine's chat, read off its 
   })
 })
 
-test('what opens beside a chat is read off its address, for all four kinds', () => {
+test('what opens beside a chat is read off its address, for every kind', () => {
   expect(paneReachOf({ environment: null, chatId: 'chat-1' })).toEqual({ machine: null, files: true, terminal: {} })
   // An SSH machine's Files, Git and terminals are asked there, its terminals of its own server.
   const ssh = { route: 'ssh:build-box', name: 'dev@build-box' }
@@ -73,6 +73,13 @@ test('what opens beside a chat is read off its address, for all four kinds', () 
     machine: 'mac-mini',
     files: true,
     terminal: { server: { target: paired, chatId: 'chat-1' } },
+  })
+  // So are those of a server that a paired desktop carries this window to.
+  const carried = { route: 'relay:connection.env-1', name: 'Ubuntu on mac-mini' }
+  expect(paneReachOf({ environment: carried, chatId: 'chat-1' })).toEqual({
+    machine: 'Ubuntu on mac-mini',
+    files: true,
+    terminal: { server: { target: carried, chatId: 'chat-1' } },
   })
 })
 

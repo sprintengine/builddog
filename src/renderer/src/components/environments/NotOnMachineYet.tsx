@@ -4,8 +4,8 @@ import { EmptyState } from '../ui/EmptyState'
 import { copy } from '../../../../shared/copy'
 
 // What a pane says beside a chat whose machine this window cannot open it on
-// (`paneReachOf`): the files and shells of a machine that a paired desktop
-// carries this window to. Never this computer's files or shell in its place.
+// (`paneReachOf`), and what a terminal agent's pane says beside a chat of
+// another machine. Never this computer's files or shell in its place.
 
 /**
  * What Files says in a chat on another machine: its folder is that machine's,

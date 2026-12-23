@@ -94,6 +94,26 @@ test("a paired desktop's folder is asked of that desktop's server, as it spells 
   ).toEqual({ repoRoot: 'paired://tnc_abc/C:/code/repo' })
 })
 
+test('a folder on a machine that a paired desktop carries this window to is asked of that machine', async () => {
+  const carried = { route: 'relay:tnc_abc.env-1', name: 'Ubuntu on mac-mini' }
+  followed.targets = [{ route: 'tailnet:tnc_abc', name: 'mac-mini' }, carried]
+  const path = 'paired://tnc_abc.env-1/home/dev/repo'
+  const client = pairedClient(true, { repoRoot: '/home/dev/repo' })
+  asked.client = client
+  expect(await askStudioOfPaths('files.repoRoot', { folderPath: path }, 'files-mention', 'unserved')).toEqual({
+    repoRoot: path,
+  })
+  expect(asked.targets).toEqual([carried])
+  expect(client.request).toHaveBeenCalledWith('files.repoRoot', { folderPath: '/home/dev/repo' })
+  // The desktop and the machine it carries to are two machines.
+  expect(machineOfAsk({ path, toFolder: 'paired://tnc_abc/Users/dev' })).toEqual({ mixed: true })
+  // A device that is not the owner's own is told so in words, and nothing is asked.
+  const guest = pairedClient(false, {})
+  asked.client = guest
+  await expect(askStudioOfPaths('files.readText', { path }, 'file-system', 'unserved')).rejects.toThrow(/Ubuntu on/)
+  expect(guest.request).not.toHaveBeenCalled()
+})
+
 test('a pairing that does not reach the desktop’s files is told so in words, and nothing is asked', async () => {
   followed.targets = [{ route: 'tailnet:tnc_abc', name: 'mac-mini' }]
   const client = pairedClient(false, {})
