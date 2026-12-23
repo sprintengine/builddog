@@ -254,6 +254,42 @@ test('clearing the selection moves neither the view nor the keyboard', () => {
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
 })
 
+test('with follow, a fold that leaves the end in view goes on following, and one that puts it out of view does not', async () => {
+  // jsdom lays nothing out: a view of 650 onto rows of 100 each.
+  const size = (name: 'clientHeight' | 'scrollHeight', get: () => number) =>
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get })
+  size('clientHeight', () => 650)
+  size('scrollHeight', () => rows().length * 100)
+  const frames = () =>
+    act(async () => {
+      for (let frame = 0; frame < 3; frame++) await new Promise((done) => requestAnimationFrame(done))
+    })
+  const chevron = () => row('Side line').querySelector('[data-timeline-fold]')!
+  try {
+    const more = (count: number) => [
+      ...items,
+      ...Array.from({ length: count }, (_, index) => ({ key: `x${index}`, title: `X ${index}` })),
+    ]
+    render({ follow: true, maxHeight: 650, items: items.slice(0, 6) })
+    // Everything fits before the fold and after it, so nothing scrolls.
+    click(chevron())
+    await frames()
+    expect(tree().scrollTop).toBe(0)
+    render({ follow: true, maxHeight: 650, items: more(3) })
+    expect(tree().scrollTop, 'nine rows, with one of them folded away').toBe(250)
+
+    // Opened again, its row puts the end out of view. The header stays where it is, and new items do not move it.
+    click(chevron())
+    await frames()
+    expect(tree().scrollTop).toBe(250)
+    render({ follow: true, maxHeight: 650, items: more(5) })
+    expect(tree().scrollTop).toBe(250)
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
+  }
+})
+
 test('with follow it opens at its newest item, and stays there until the person scrolls up', () => {
   // jsdom lays nothing out: a view of 200 onto rows of 100 each.
   const size = (name: 'clientHeight' | 'scrollHeight', get: () => number) =>

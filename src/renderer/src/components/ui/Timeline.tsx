@@ -65,6 +65,8 @@ const LINE = 1.5
 const BEND = 8
 /** Within this many pixels of the end, the person is reading the end. */
 const END_REACH = 24
+/** An end that is less than this far below the view is in it: a scroll's place is rounded. */
+const IN_VIEW = 1
 
 const graphWidth = (columns: number, column: number): number => columns * column + (columns - 1) * COLUMN_GAP
 
@@ -260,7 +262,9 @@ function belowView(element: HTMLElement, scroller: HTMLElement): number {
  * end. Someone who has scrolled up stays where they are: items arrive below,
  * and the browser holds the view still when a branch grows above it. With
  * `follow` the timeline opens as if the person had gone to the end. Returns
- * what lets go of the end, for a change that the person made.
+ * what lets go of the end, for a change that the person made. Once that change
+ * is drawn, an end that is still in view is kept again: a view that did not
+ * scroll says nothing of itself.
  */
 function useKeepEnd(
   container: RefObject<HTMLElement | null>,
@@ -270,6 +274,8 @@ function useKeepEnd(
 ): () => void {
   const atEnd = useRef(false)
   const keep = useRef<() => void>(() => {})
+  const inView = useRef<() => boolean>(() => false)
+  const frame = useRef(0)
   useLayoutEffect(() => {
     const element = container.current
     const scroller = element && scrollerOf(element, own)
@@ -286,13 +292,14 @@ function useKeepEnd(
     }
     keep.current = () => {
       const below = belowView(element, scroller)
-      if (!atEnd.current || below <= 0) return
+      if (!atEnd.current || below < IN_VIEW) return
       const last = scroller.scrollHeight - scroller.clientHeight
       const to = scroller.scrollTop + below
       // The padding under the last item comes into view with it.
       scroller.scrollTop = last - to <= END_REACH ? last : to
       top = scroller.scrollTop
     }
+    inView.current = () => scroller.clientHeight > 0 && belowView(element, scroller) < IN_VIEW
     read()
     scroller.addEventListener('scroll', read, { passive: true })
     // A row changes height after it is drawn: a title takes a second line, or the panel is made narrower.
@@ -302,6 +309,7 @@ function useKeepEnd(
     return () => {
       scroller.removeEventListener('scroll', read)
       observer?.disconnect()
+      cancelAnimationFrame(frame.current)
       keep.current = () => {}
     }
   }, [container, own])
@@ -311,6 +319,13 @@ function useKeepEnd(
   useLayoutEffect(() => keep.current(), [items, follow])
   return useCallback(() => {
     atEnd.current = false
+    cancelAnimationFrame(frame.current)
+    // The rows that a fold brings have their real height once a frame has drawn them.
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => {
+        if (inView.current()) atEnd.current = true
+      })
+    })
   }, [])
 }
 
