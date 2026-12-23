@@ -954,3 +954,71 @@ test('reopening a viewer starts its view again from the new argument, and a new 
   await panel.settled()
   assert.equal(panel.viewers().length, 0)
 })
+
+test('leave is called once for each viewer that went, after it left the list, and for no other', async () => {
+  const left: string[] = []
+  let fail = false
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    const panel = definePanel<Model>({
+      id: 'tasks',
+      layout,
+      load: () => ({ title: 'Tasks', tasks: [] }),
+      actions: quiet,
+      leave: async ({ id, workspaceId }) => {
+        left.push(`${id} of ${workspaceId}, ${panel.viewers('ws-1').length} left`)
+        if (fail) throw new Error('No')
+      },
+    })
+    const [one, two, three] = [viewer('v1'), viewer('v2'), viewer('v3')]
+    await panel.server.subscribe(one.info)
+    await panel.server.subscribe(two.info)
+    panel.server.unsubscribe('v1')
+    panel.server.unsubscribe('v1')
+    await panel.settled()
+    assert.deepEqual(left, ['v1 of ws-1, 1 left'])
+
+    // One that goes while it subscribes, and one whose snapshot could not be sent, were never viewers.
+    const joining = panel.server.subscribe({ ...three.info, workspaceId: 'ws-2' })
+    panel.server.unsubscribe('v3')
+    await joining
+    const broken = { ...viewer('v4').info, send: () => assert.fail('gone') }
+    await assert.rejects(panel.server.subscribe(broken))
+    await panel.settled()
+    assert.equal(left.length, 1)
+
+    // One that the panel lets go, since its connection throws, is told of as well; a leave that throws harms no one.
+    fail = true
+    two.info.send = () => assert.fail('gone')
+    panel.setLayout(Text({ text: 'New' }))
+    await panel.settled()
+    assert.deepEqual(left.slice(1), ['v2 of ws-1, 0 left'])
+    assert.equal(two.closed.count, 1)
+    assert.ok(errors.mock.calls.some(([line]) => String(line).includes('leave failed')))
+  } finally {
+    errors.mockRestore()
+  }
+})
+
+test('a panel is told the agent whose chat it was opened beside, each time that it makes the view and when the viewer leaves', async () => {
+  const told: Array<string | undefined> = []
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    actions: quiet,
+    view: (opening) => {
+      told.push(opening.agentId)
+      return {}
+    },
+    leave: ({ agentId }) => void told.push(agentId),
+  })
+  await panel.server.subscribe({ ...viewer('v1').info, agentId: 'agent-1' })
+  await panel.server.reopen('v1', 't-2')
+  assert.equal(panel.viewers()[0]!.agentId, 'agent-1')
+  panel.server.unsubscribe('v1')
+  await panel.settled()
+  assert.deepEqual(told, ['agent-1', 'agent-1', 'agent-1'])
+  // An app that does not say leaves the key out.
+  await panel.server.subscribe(viewer('v2').info)
+  assert.equal('agentId' in panel.viewers()[0]!, false)
+})

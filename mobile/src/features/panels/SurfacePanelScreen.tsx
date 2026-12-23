@@ -51,6 +51,8 @@ export type SurfacePanelScreenProps = {
   deviceId: string;
   /** The chat's workspace on the desktop, which the panel keeps its data for. */
   workspaceId: string;
+  /** The agent whose chat the panel was opened from. */
+  agentId: string;
   extensionId: string;
   panelId: string;
   title: string;
@@ -59,7 +61,7 @@ export type SurfacePanelScreenProps = {
   onOpenChat: (target: PressedChat) => void;
 };
 
-export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
+export function SurfacePanelScreen({ deviceId, workspaceId, agentId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
   return (
     <ScreenFrame title={title} onBack={onBack} backLabel={copy.phone.panels.back}>
       <SurfacePanelBody
@@ -69,6 +71,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
         onOpenChat={onOpenChat}
         panelId={panelId}
         workspaceId={workspaceId}
+        agentId={agentId}
       />
     </ScreenFrame>
   );
@@ -81,6 +84,8 @@ export type SurfacePanelBodyProps = {
   deviceId: string;
   /** The chat's workspace on the desktop. */
   workspaceId: string;
+  /** The agent whose chat the panel was opened from. */
+  agentId: string;
   extensionId: string;
   panelId: string;
   /** What the question before opening a link calls the extension. */
@@ -90,7 +95,7 @@ export type SurfacePanelBodyProps = {
 };
 
 /** A surface panel of the desktop's own Studio, drawn in the phone's own controls. */
-export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, extensionName, onOpenChat }: SurfacePanelBodyProps) {
+export function SurfacePanelBody({ deviceId, workspaceId, agentId, extensionId, panelId, extensionName, onOpenChat }: SurfacePanelBodyProps) {
   const { sessions } = useSessionData();
   const { apiFor } = useChats();
   const session = sessions.find((entry) => entry.deviceId === deviceId);
@@ -133,6 +138,7 @@ export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, 
           extensionId,
           panelId,
           workspaceId,
+          agentId,
           commandId: () => Crypto.randomUUID(),
           openUrl,
           openChat: (chat) => latestOpenChat.current(chat),
@@ -149,7 +155,7 @@ export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, 
       opened?.close();
       setPanel(null);
     };
-  }, [target, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
+  }, [target, extensionId, panelId, workspaceId, agentId, attempt, openUrl, locale]);
 
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {

@@ -680,8 +680,12 @@ capability `surface-panels`, which a server advertises when it hosts
 extensions:
 
 - The push topic `surfaces.panel`, with the params
-  `{ extensionId, panelId, workspaceId: string | null, args? }`, is the
-  subscription. Each payload is either
+  `{ extensionId, panelId, workspaceId: string | null, agentId?, args? }`, is
+  the subscription. `agentId` is the agent whose chat was in front when the
+  person opened the panel: the window and the browser tab read it from the
+  chat's layout, and the phone from the chat's page that opened the panel. It
+  only tells the panel what the person was looking at, and grants nothing.
+  Each payload is either
   `{ type: 'down', viewer, down: SurfaceDown }` or
   `{ type: 'unavailable', message }`, the one sentence that says why the panel
   cannot be drawn now.
@@ -954,9 +958,12 @@ Nobody uses extensions yet, so there is no transition.
   would refuse of an overlay: an `open` that is not bound under `/view`, an
   `onClose` or `onOpenChange` that is a client function rather than an event
   or nothing, and an overlay with a bound `open` inside a template's item.
-- **The panel.** `definePanel({ id, layout, load, view, actions })` answers
+- **The panel.** `definePanel({ id, layout, load, view, leave, actions })` answers
   `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
 views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
+  `leave(viewer)` is called once for each viewer that went, after it left
+  `viewers()`. A subscribe that was cancelled or whose snapshot failed was
+  never a viewer, so it is not told of.
   `forget` drops the model of a workspace that nobody views, and the panel
   never drops one by itself. A model has `read`,
   `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`
@@ -979,6 +986,7 @@ views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
 type SurfaceViewer = {
   id: string
   workspaceId: string | null
+  agentId?: string // the agent whose chat was in front when the panel was opened
   args?: JsonValue
   invoker: SurfaceInvoker
   send(down: SurfaceDown): void

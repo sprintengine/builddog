@@ -138,7 +138,7 @@ export type HomeStackParamList = {
    * One surface panel of an extension on a paired desktop, opened from a
    * chat's page: its data is kept for the chat's workspace there.
    */
-  SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
+  SurfacePanel: { deviceId: string; workspaceId: string; agentId: string; extensionId: string; panelId: string; title: string };
   /**
    * One door of an extension, full screen, opened from Settings or by another
    * door. A surface door of the owner's own machines names only its extension

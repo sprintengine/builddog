@@ -34,6 +34,7 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }): J
         if (!view.inert && !selection.readOnly) selection.change(key)
       }}
       layout={(node.props.layout as TimelineLayout | undefined) ?? 'auto'}
+      follow={node.props.follow === true}
       {...(max === undefined ? {} : { maxHeight: max })}
       renderIcon={renderIcon}
     />

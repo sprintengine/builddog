@@ -12,6 +12,7 @@ import { Button, call, definePanel, Stack } from '../../../../../../packages/ext
 import type { SurfaceDown } from '../../../../../../packages/extension-sdk/src/surfaces/envelope'
 import { offerPanelOpenArgs } from '../../../modules/extension-panel-args'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { SurfacePanelPane } from './SurfacePanelPane'
 
 const subscriptions = vi.hoisted(() => [] as unknown[])
@@ -176,4 +177,20 @@ test('beside a paired machine’s chat, a press reaches that chat’s own view, 
   ])
   // The same panel is still there: no press made its session again.
   expect(subscriptions).toHaveLength(1)
+})
+
+test('the panel is told the agent whose chat was in front, and going to another chat does not open it afresh', async () => {
+  const front = (agentId: string) =>
+    act(() => useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { ws: agentId, other: 'agent-9' } }))
+  front('agent-1')
+  const element = document.createElement('div')
+  const root = createRoot(element)
+  cleanup = () => act(() => root.unmount())
+  act(() => root.render(<SurfacePanelPane extensionKey="local.tasks" panelId="tasks" workspaceId="ws" />))
+  await settle()
+  front('agent-2')
+  await settle()
+  expect(subscriptions).toEqual([
+    { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: 'ws', agentId: 'agent-1' },
+  ])
 })

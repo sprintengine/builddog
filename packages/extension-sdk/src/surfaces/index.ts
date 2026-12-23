@@ -182,6 +182,7 @@ export {
   type SurfaceModel,
   type SurfaceModelReader,
   type SurfaceOpening,
+  type SurfacePanelViewer,
   type SurfacePanel,
   type SurfacePanelDefinition,
   type SurfacePanelServer,

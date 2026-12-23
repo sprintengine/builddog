@@ -155,13 +155,14 @@ const laneCards = (tree, laneId) =>
     .children.filter((child) => child.type === "BoardCard")
     .map((card) => card.props.id);
 
-function open(studio, { workspaceId = "ws-chat", openChat = () => undefined } = {}) {
+function open(studio, { workspaceId = "ws-chat", agentId, openChat = () => undefined } = {}) {
   let commands = 0;
   return openSurfacePanel({
     client: studio.client,
     extensionId: "local.tasks",
     panelId: "tasks",
     workspaceId,
+    agentId,
     commandId: () => `cmd-${(commands += 1)}`,
     openUrl: () => undefined,
     openChat,
@@ -173,10 +174,10 @@ test("a card moved on the phone goes up numbered under a command id, and is draw
   const heard = [];
   const panel = tasksPanel(heard);
   const studio = studioOver(panel, ["extension:read", "extension:operate"]);
-  const session = open(studio);
+  const session = open(studio, { agentId: "agent-1" });
   try {
     await settle(panel);
-    assert.deepEqual(studio.subscriptions[0], { extensionId: "local.tasks", panelId: "tasks", workspaceId: "ws-chat" });
+    assert.deepEqual(studio.subscriptions[0], { extensionId: "local.tasks", panelId: "tasks", workspaceId: "ws-chat", agentId: "agent-1" });
     const drawn = session.state().view;
     assert.ok(drawn.ok);
     assert.deepEqual(laneCards(drawn.tree, "todo"), ["a"]);

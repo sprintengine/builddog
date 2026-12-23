@@ -95,6 +95,8 @@ export type OpenSurfacePanel = {
   panelId: string;
   /** The chat's workspace on the desktop, which the panel keeps its data for, as a window's pane does; null for a door. */
   workspaceId: string | null;
+  /** The agent whose chat the panel was opened from. */
+  agentId?: string;
   /** The sentences that the session says itself; a panel's when absent. */
   words?: SurfacePanelWords;
   /** A fresh id for each action, which names it in the desktop's audit. */
@@ -116,7 +118,7 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
   const words = options.words ?? copy.phone.panels;
   return createSurfacePanelSession({
     client: options.client,
-    panel: { extensionId: options.extensionId, panelId: options.panelId, workspaceId: options.workspaceId },
+    panel: { extensionId: options.extensionId, panelId: options.panelId, workspaceId: options.workspaceId, ...(options.agentId ? { agentId: options.agentId } : {}) },
     words: {
       actionTooLarge: words.actionTooLarge,
       tooLarge: words.tooLarge,

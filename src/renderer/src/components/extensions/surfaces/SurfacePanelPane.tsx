@@ -9,6 +9,7 @@ import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
 import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
@@ -106,6 +107,9 @@ export function SurfacePanelPane({
         const taken = paneTabId ? takePanelOpenArgs(paneTabId) : undefined
         if (paneTabId && taken !== undefined) openArgs.current = { tab: paneTabId, args: taken }
         const args = paneTabId && openArgs.current?.tab === paneTabId ? openArgs.current.args : undefined
+        // The chat in front now, on whichever machine it runs. It is read once, so that going to another chat of
+        // the workspace does not open the panel afresh.
+        const agentId = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
         made = createSurfacePanelSession({
           client: studio,
           panel: {
@@ -113,6 +117,7 @@ export function SurfacePanelPane({
             panelId,
             // The chat's own id on its machine, which is the workspace that its panels are kept for.
             workspaceId: route === null ? workspaceId : chat.chatId,
+            ...(agentId ? { agentId } : {}),
             ...(args === undefined ? {} : { args }),
           },
           openUrl,

@@ -33,7 +33,15 @@ let root: Root
 const onSelect = vi.fn<(key: string) => void>()
 const renderIcon = (name: string) => <i data-icon={name} />
 
-function render(props: { items?: TimelineItemData[]; selected?: string; layout?: TimelineLayout } = {}) {
+function render(
+  props: {
+    items?: TimelineItemData[]
+    selected?: string
+    layout?: TimelineLayout
+    follow?: boolean
+    maxHeight?: number
+  } = {},
+) {
   act(() =>
     root.render(
       <Timeline
@@ -42,6 +50,8 @@ function render(props: { items?: TimelineItemData[]; selected?: string; layout?:
         selected={props.selected ?? ''}
         onSelect={onSelect}
         layout={props.layout ?? 'auto'}
+        follow={props.follow}
+        maxHeight={props.maxHeight}
         renderIcon={renderIcon}
       />,
     ),
@@ -206,4 +216,73 @@ test('at two thousand items, one more draws its own row and leaves the others al
   draw(2000)
   expect(rows()).toHaveLength(2000)
   expect(icons).toHaveBeenCalledTimes(1)
+})
+
+test('a time stands on the title’s line, unless a card has something to say under it', () => {
+  const times = { startedAt: 0, endedAt: 11_000 }
+  render({
+    items: [
+      { key: 'read', title: 'Read 2 files', icon: 'file', state: 'done', ...times },
+      { key: 'ran', title: 'Ran it', icon: 'terminal', description: 'Ran 1 command', ...times },
+      { key: 'side', kind: 'branch', title: 'Side line', state: 'failed', description: 'No answer', ...times },
+    ],
+  })
+  /** What stands beside the title, and what stands under it. */
+  const lines = (title: string) => {
+    const head = [...row(title).querySelectorAll('span')].findLast((each) => each.textContent === title)!.parentElement!
+    return [head.textContent, head.nextElementSibling?.textContent]
+  }
+  expect(lines('Read 2 files')).toEqual(['Read 2 files, Done11s', undefined])
+  expect(row('Read 2 files').querySelector('[data-icon="file"]')).not.toBeNull()
+  expect(lines('Ran it')).toEqual(['Ran it', 'Ran 1 command11s'])
+  expect(lines('Side line')).toEqual(['Side line11s', 'FailedNo answer'])
+})
+
+test('clearing the selection moves neither the view nor the keyboard', () => {
+  const reveal = vi.fn()
+  HTMLElement.prototype.scrollIntoView = reveal
+  render()
+  render({ selected: 'now' })
+  expect(reveal).toHaveBeenCalledTimes(1)
+  render({ selected: '' })
+  expect(reveal).toHaveBeenCalledTimes(1)
+  expect(active()).toContain('Run again')
+  render({ selected: 'no such item' })
+  expect(reveal, 'an item that is not there cannot be shown').toHaveBeenCalledTimes(1)
+  render({ selected: 'build' })
+  expect(reveal).toHaveBeenCalledTimes(2)
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+})
+
+test('with follow it opens at its newest item, and stays there until the person scrolls up', () => {
+  // jsdom lays nothing out: a view of 200 onto rows of 100 each.
+  const size = (name: 'clientHeight' | 'scrollHeight', get: () => number) =>
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get })
+  size('clientHeight', () => 200)
+  size('scrollHeight', () => rows().length * 100)
+  try {
+    const scrollTo = (top: number) => {
+      tree().scrollTop = top
+      tree().dispatchEvent(new Event('scroll'))
+    }
+    render({ maxHeight: 200 })
+    expect(tree().scrollTop, 'without follow it opens at its first item').toBe(0)
+    act(() => root.unmount())
+    root = createRoot(host)
+
+    render({ maxHeight: 200, follow: true })
+    expect(tree().scrollTop).toBe(500)
+    const more = [...items, { key: 'x', title: 'X' }]
+    render({ maxHeight: 200, follow: true, items: more })
+    expect(tree().scrollTop).toBe(600)
+    scrollTo(300)
+    render({ maxHeight: 200, follow: true, items: [...more, { key: 'y', title: 'Y' }] })
+    expect(tree().scrollTop).toBe(300)
+    scrollTo(700)
+    render({ maxHeight: 200, follow: true, items: [...more, { key: 'y', title: 'Y' }, { key: 'z', title: 'Z' }] })
+    expect(tree().scrollTop).toBe(800)
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
+  }
 })

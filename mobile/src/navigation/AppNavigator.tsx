@@ -287,6 +287,7 @@ export function AppNavigator() {
                 navigation.push("SurfacePanel", {
                   deviceId: chat.deviceId,
                   workspaceId: chat.workspaceId,
+                  agentId: chat.agentId,
                   extensionId: panel.extensionId,
                   panelId: panel.panelId,
                   title: panel.title,
@@ -428,6 +429,7 @@ export function AppNavigator() {
               navigation.push("SurfacePanel", {
                 deviceId: route.params.deviceId,
                 workspaceId: route.params.workspaceId,
+                agentId: route.params.agentId,
                 extensionId: panel.extensionId,
                 panelId: panel.panelId,
                 title: panel.title,
