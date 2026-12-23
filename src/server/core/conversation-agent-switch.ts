@@ -1,6 +1,8 @@
 import type { StudioCliRuntime } from '../../../packages/studio-protocol/src/public'
 import { conversationPermissionModes } from '../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { policyAllowsPermissionLevel } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../policy/machine-policy'
 import type { ConversationSwitchUndo } from '../../shared/conversation-runtime'
 
 // What a chat may do once another agent has it (`setModel` with a `cli`): the
@@ -57,12 +59,14 @@ export function switchPermission(
   return preset ? { preset } : null
 }
 
+/** Whether a chat with the agent runs at a preset: as its adapter says, else the CLI's row, under the managed policy. */
 function hasPreset(
   row: StudioCliRuntime,
   offered: readonly CliPermissionPreset[] | undefined,
   preset: CliPermissionPreset,
 ): boolean {
-  return (!row.permissionPresets || row.permissionPresets.includes(preset)) && (!offered || offered.includes(preset))
+  const runs = offered ?? row.permissionPresets
+  return (!runs || runs.includes(preset)) && policyAllowsPermissionLevel(machinePolicy(), preset)
 }
 
 /** The modes that a chat with the agent can run: the row lists a terminal's as well. */

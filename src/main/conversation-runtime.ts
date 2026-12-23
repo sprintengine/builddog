@@ -5760,17 +5760,20 @@ export class ConversationRuntime {
       const visible = withoutRewound(stored)
       const current = live ?? stored.at(-1)
       // The newest move, when no message has gone since.
-      const unsent = visible.findLast((event) => event.type === 'user_message' || movedFrom(event) !== undefined)
-      const left = unsent && movedFrom(unsent)
-      const from = left ?? (current && { providerId: current.providerId, modelId: current.modelId })
+      const unsent = visible.findLast((event) => event.type === 'user_message' || switchedFrom(event) !== undefined)
+      const left = unsent && switchedFrom(unsent)
+      const from = left ?? (current ? { providerId: current.providerId, modelId: current.modelId } : input.from)
       if (current?.providerId === providerId)
         return { ok: false, message: copy.main.conversationRuntime.thisChatIsWithThatAgent }
       const undo = unsent && switchUndo(unsent)
+      const returns = undo !== undefined && left?.providerId === providerId
+      // With nothing said yet there is no session to go on in, only the chat's settings to put back.
+      const unspoken = returns && unsent?.type === 'session_updated'
       const resume =
-        undo && left?.providerId === providerId
+        returns && !unspoken
           ? await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
           : undefined
-      const back = resume?.sessionId !== undefined
+      const back = unspoken || resume?.sessionId !== undefined
       const permitted = permit?.(undo, back) ?? {}
       if (typeof permitted === 'string') return { ok: false, message: permitted }
       const file = back
@@ -5802,6 +5805,8 @@ export class ConversationRuntime {
             ...(left ? { rewoundFromSeq: unsent?.seq } : {}),
             providerSessionId: resume?.sessionId ?? null,
             ...(resume?.at ? { providerResumeAt: resume.at } : {}),
+            // No line shows a move of a chat with no messages, so this mark holds what takes it back.
+            ...(!file && !back && from && (!left || undo) ? { from, undo: permitted } : {}),
           },
         })
       if (file)
@@ -6819,7 +6824,12 @@ function movePayload(
 /** What a move to another agent that nothing has been sent to yet puts back, when the event is one that can be undone. */
 function switchUndo(event: ConversationEvent): ConversationSwitchUndo | undefined {
   const undo = event.payload?.undo
-  return movedFrom(event) && typeof undo === 'object' && undo !== null ? undo : undefined
+  return switchedFrom(event) && typeof undo === 'object' && undo !== null ? undo : undefined
+}
+
+/** `movedFrom`, or the agent that a chat with no messages left, which no line shows. */
+function switchedFrom(event: ConversationEvent): ConversationAgent | undefined {
+  return movedFrom(event) ?? (event.type === 'session_updated' ? agentLeft(event) : undefined)
 }
 
 /** A stop's events, with the close marked as one that the chat goes on after, in a new session. */
@@ -6893,7 +6903,10 @@ function handoffMarkPath(event: ConversationEvent, providerId: string): string |
 
 /** The agent that a chat left, when the event is its move to another one (`switchAgent`). */
 function movedFrom(event: ConversationEvent): ConversationAgent | undefined {
-  if (event.type !== 'context_handed_off') return undefined
+  return event.type === 'context_handed_off' ? agentLeft(event) : undefined
+}
+
+function agentLeft(event: ConversationEvent): ConversationAgent | undefined {
   const from = event.payload?.from as Partial<ConversationAgent> | undefined
   return typeof from?.providerId === 'string' && typeof from.modelId === 'string'
     ? { providerId: from.providerId, modelId: from.modelId }

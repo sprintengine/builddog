@@ -597,8 +597,10 @@ characters with the older messages shortened, and names a file with all of its
 words. Pictures are not carried, only the words around them. Picking the old
 agent again before a message has gone takes the move back: that agent goes on in
 the session it had, with the permission setting and effort that the chat had. A
-setting that the person changed since the move stays, and so does one that is
-looser than the device asking may use. After a message, or after an edit or a fork
+chat with no messages yet has no session to go on in, and gets the setting and
+effort back. A setting that the person changed since the move stays as it is, and
+one that is looser than the managed policy or the calling device allows is not put
+back. After a message, or after an edit or a fork
 in the old agent's part, it starts a new session and is told what stands. Edit
 from here and Fork work on both sides of the line, and always leave the chat with
 the agent that it has now.

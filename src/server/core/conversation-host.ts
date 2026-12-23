@@ -1653,7 +1653,13 @@ export function createConversationGatewayHost(
     const effort = registry.reasoningEffortOf?.(key) ?? undefined
     const decided: { move?: SwitchDecision } = {}
     const moved = await runtime.switchAgent(
-      { key, providerId, modelId, ...(record?.conversationMode ? { mode: record.conversationMode } : {}) },
+      {
+        key,
+        providerId,
+        modelId,
+        ...(record?.conversationMode ? { mode: record.conversationMode } : {}),
+        ...(record?.conversation ? { from: record.conversation } : {}),
+      },
       (undo, back) => {
         const move = decideSwitch({
           now: {

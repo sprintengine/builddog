@@ -9,6 +9,7 @@ import { ConversationRuntime } from '../../main/conversation-runtime'
 import { createMockConversationProvider } from '../../main/providers/mock-conversation-provider'
 import type { ConversationProviderAdapter } from '../../main/providers/conversation-provider-adapter'
 import type { ConversationCapabilities, ConversationPermissionPreset } from '../../shared/conversation-runtime'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { switchPermission } from './conversation-agent-switch'
 import { createConversationGatewayHost, type AgentChoicePatch } from './conversation-host'
 
@@ -35,6 +36,9 @@ async function fixture(
     codex?: Partial<StudioCliRuntime> | null
     codexCan?: Partial<ConversationCapabilities>
     claude?: Partial<StudioCliRuntime>
+    claudeCan?: Partial<ConversationCapabilities>
+    /** A chat that has said nothing: its session is open, or could not start at all. */
+    unspoken?: 'open' | 'never started'
     /** The models that Codex names for its chats, where it names its own. */
     named?: string[]
     agent?: Record<string, unknown>
@@ -60,7 +64,10 @@ async function fixture(
   })
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
-    adapters: [agent('claude-agent', 'claude-code-model'), agent('codex-agent', 'codex-model', options.codexCan)],
+    adapters: [
+      agent('claude-agent', 'claude-code-model', options.claudeCan),
+      agent('codex-agent', 'codex-model', options.codexCan),
+    ],
     getProviderById: () => undefined,
   })
   if (options.named) {
@@ -81,7 +88,7 @@ async function fixture(
     (id) => (id === key.workspaceId ? workspaceRoot : null),
     () => [{ workspaceRoot, workspaceId: key.workspaceId }],
     // As the chat's record holds it.
-    () => choices.at(-1)?.cliPermissionPreset ?? 'bypass',
+    () => choices.at(-1)?.cliPermissionPreset ?? options.preset ?? 'bypass',
     () => null,
     async () => null,
     {},
@@ -107,15 +114,17 @@ async function fixture(
     await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
   })
-  const started = await runtime.startSession({
-    ...key,
-    providerId: 'claude-agent',
-    modelId: 'claude-code-model',
-    permissionPreset: options.preset ?? 'auto',
-    ...(options.mode ? { permissionMode: options.mode } : {}),
-  })
-  if (!started.ok) throw new Error(started.message)
-  await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'check the tag' })
+  if (options.unspoken !== 'never started') {
+    const started = await runtime.startSession({
+      ...key,
+      providerId: 'claude-agent',
+      modelId: 'claude-code-model',
+      permissionPreset: options.preset ?? 'auto',
+      ...(options.mode ? { permissionMode: options.mode } : {}),
+    })
+    if (!started.ok) throw new Error(started.message)
+    if (!options.unspoken) await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'check the tag' })
+  }
   let moves = 0
   const move = (modelId = 'codex-model', cli = 'codex', limit?: ConversationPermissionPreset) =>
     host.command(key, 'phone', `switch-${++moves}`, { kind: 'setModel', modelId, cli }, undefined, { limit })
@@ -227,6 +236,54 @@ test.each([
     expect(await f.agentOf()).toBe('claude-agent')
   },
 )
+
+test.each(['open', 'never started'] as const)(
+  'a chat with no messages (%s) goes back to the permission it had, under the same limits',
+  async (unspoken) => {
+    const only: ConversationPermissionPreset[] = ['none', 'bypass']
+    const options = {
+      preset: 'none' as const,
+      unspoken,
+      claudeCan: { permissionPresets: only },
+      agent: { conversation: { providerId: 'claude-agent', modelId: 'claude-code-model' } },
+    }
+    const f = await fixture(options)
+    expect(await f.move()).toMatchObject({ ok: true, notice: expect.stringContaining('Manual') })
+    expect(await f.move('claude-code-model', 'claude-code', 'manual')).toMatchObject({ ok: false })
+    expect(await f.move('claude-code-model', 'claude-code')).toEqual({ ok: true })
+    expect(f.choices.at(-1)).toMatchObject({ cliPermissionPreset: 'none' })
+
+    // A message to the new agent ends that: nothing is left to take back.
+    const spoken = await fixture(options)
+    await spoken.move()
+    await spoken.host.command(spoken.key, 'phone', 'send', { kind: 'send', message: 'go on' })
+    expect(await spoken.move('claude-code-model', 'claude-code')).toMatchObject({ ok: false })
+  },
+)
+
+test('a preset that only a chat with the agent has is put back, unless the managed policy takes it away', async () => {
+  const f = await fixture({
+    claude: { permissionPresets: ['none', 'bypass'] },
+    claudeCan: { permissionPresets: ['none', 'auto', 'bypass'] },
+  })
+  const capAt = (maxPermissionMode: 'manual' | 'auto') =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode } } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+  try {
+    expect(await f.move()).toEqual({ ok: true })
+    capAt('manual')
+    expect(await f.move('claude-code-model', 'claude-code')).toMatchObject({ ok: false })
+    capAt('auto')
+    expect(await f.move('claude-code-model', 'claude-code')).toEqual({ ok: true })
+    expect(f.choices.at(-1)).toMatchObject({ cliPermissionPreset: 'auto' })
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
 
 test('a permission that the person set since the move is not loosened by taking it back', async () => {
   const f = await fixture({ preset: 'bypass' })
