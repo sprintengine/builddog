@@ -55,8 +55,24 @@ so an extension that is built with this SDK and draws a surface asks for
   branches of work that leave the main line and come back. It is drawn as a
   list or, where there is room, as a graph with its branches in columns, and as
   a list on a phone. It holds up to 2000 items, and reports the selected item
-  as `{ key }`.
+  as `{ key }`. With `follow` it opens at its newest item and stays there as
+  items arrive, until the viewer scrolls away.
 - The type of its items is `TimelineItem`, exported beside `TreeItem`.
+
+### A panel hears of a viewer that leaves
+
+- `definePanel` takes `leave(viewer)`, called once when a viewer closes the
+  panel or its connection ends, after `panel.viewers()` stopped listing it. A
+  worker that polled `viewers()` to learn this can stop.
+- `SurfacePanelViewer` is the type of a viewer that `viewers()` lists.
+
+### A panel knows which chat it was opened beside
+
+- `view(opening)` is handed `agentId`, the agent whose chat was in front when
+  the viewer opened the panel, in the window, a browser tab and the phone. The
+  viewers that `viewers()` and `leave` give have it as well. It is absent when
+  no chat was in front, and from an older BuildDog.
+- In the testing kit, `openSurface` takes an `agentId`.
 
 ### The layout that a scheduled agent's runs open with
 

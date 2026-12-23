@@ -18,7 +18,7 @@ known before the work starts.
 | Line | `.ds-timeline-rail`, `.ds-timeline-bend` | the lines that pass a row, or that leave another for it |
 | Item | `.ds-timeline-item` and a kind | yes |
 | Title | `.ds-timeline-title` | yes, at most two lines |
-| Quiet line | `.ds-timeline-quiet` | what was done, the diff count, and the time that it took |
+| Quiet line | `.ds-timeline-quiet` | what was done, the diff count, and the time that it took. An item with only a glyph and a time has none |
 
 ## Kinds
 
@@ -27,6 +27,8 @@ known before the work starts.
   request. It is flat and filled, and needs no quiet line.
 - **Branch** (`--branch`) is the head of a side line: its name in
   `timeline.branch`, with a chevron that folds the line's items, and no card.
+  Its time stands at the right of its title, and what is under the title starts
+  where the title does, clear of the line that runs down from the chevron.
 
 ## Layouts
 
@@ -57,6 +59,8 @@ known before the work starts.
 - **The title is what was done, in a person's words.** The quiet line says how:
   "Ran 3 commands", "Edited 2 files". A title that needs a third line is two
   steps.
+- **A glyph and a time do not make a line.** With no words and no diff count to
+  go under the title, the glyph stands before it and the time at its right.
 - **One mark for each item.** How an item stands takes the place of its glyph.
 - **Pressing an item is its action.** An item has no button of its own for
   opening it.
@@ -64,7 +68,10 @@ known before the work starts.
   and the time take a line of their own.
 - **The branch ink names a side line** and says nothing about how it is doing.
 - **New items arrive at the end.** Someone who is at the end stays at the end,
-  and someone who has scrolled up is not moved.
+  and someone who has scrolled up is not moved. A timeline of work that is still
+  going on can open at its end (`follow`); any other opens at its first item.
+- **Clearing the selection moves nothing.** Selecting an item brings it into
+  view.
 
 ## Accessibility
 

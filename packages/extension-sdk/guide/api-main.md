@@ -392,7 +392,8 @@ export function activate(studio: MainHost) {
   answers false while someone does. A model is never dropped by itself.
 - The definition's `load(workspaceId)` reads a workspace's model when its
   first viewer opens the panel, `view(opening)` makes a viewer's own data
-  from what `openPanel` handed it, and `actions` handles each named action.
+  from what `openPanel` handed it, `leave(viewer)` hears of a viewer that
+  went, and `actions` handles each named action.
 - A panel with a `load` refuses a write to a model that has not loaded yet,
   since the load would overwrite it. A handler's model is always loaded.
   Anywhere else, await `ready()` first, which loads it once:

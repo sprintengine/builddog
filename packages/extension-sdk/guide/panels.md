@@ -298,6 +298,18 @@ same cards and keep their own drawers, drafts and selections.
   that `studio.openPanel` or an agent's `extension.open` handed the panel.
   Without it, a view starts as `{}`. Opening a panel that a viewer already
   shows with new `args` makes its view again.
+- **`opening.agentId`** is the agent whose chat was in front when the viewer
+  opened the panel, since a workspace can hold several. With `workspaceId` it
+  names that chat for the services that read one. It does not change while the
+  panel stays open, so offer a choice of chat in the panel where that matters.
+  It is absent when no chat was in front, and from an app that is too old to
+  say. `panel.viewers()` and `leave` give it too.
+- **`leave(viewer)`** in the definition is called when a viewer goes: it closed
+  the panel, or its connection ended. `viewer` holds the `id`, `workspaceId`
+  and `invoker` that `panel.viewers()` listed. Stop there what the worker does
+  only while someone looks, such as a subscription for that workspace, once
+  `panel.viewers(viewer.workspaceId)` is empty. A viewer whose connection comes
+  back opens the panel again under a new id, so `view` runs again for it.
 - **Keep drafts in paths that the worker does not write.** A write of the
   worker's replaces what the viewer had at that path, what the person typed
   included. The viewer keeps its own value at every other path, through every

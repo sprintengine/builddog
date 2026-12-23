@@ -1113,6 +1113,7 @@ export const COMPONENT_CATALOG = {
       selected: opt(label),
       defaultSelected: opt(label),
       layout: opt(oneOf(TIMELINE_LAYOUTS)),
+      follow: flag,
       maxHeight,
       onSelect: callback,
       ...editAck,

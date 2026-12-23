@@ -203,6 +203,7 @@ export function createSurfacePanelHub(options: {
     const viewer = {
       id,
       workspaceId: sub.workspaceId,
+      ...(sub.subscriber.params.agentId === undefined ? {} : { agentId: sub.subscriber.params.agentId }),
       ...(sub.args === undefined ? {} : { args: sub.args }),
       invoker: invokers.surface,
     }

@@ -142,7 +142,7 @@ component writes itself as the person opens and closes it.
 | `Stat` | 8 | nothing | `label: string` · `value: string \| number` · `unit?: string` · `change?: number \| string` · `tone?: Tone` · `caption?: string` |
 | `Sparkline` | 8 | nothing | `label: string` · `values: (number \| null)[]` · `area?: boolean` · `tone?: Tone` |
 | `Steps` | 8 | nothing | `label: string` · `steps: Step[]` · `orientation?: 'vertical' \| 'horizontal'` |
-| `Timeline` | 10 | nothing | `label: string` · `items: TimelineItem[]` · `selected?: string` · `defaultSelected?: string` · `layout?: 'auto' \| 'list' \| 'graph'` · `maxHeight?: MaxHeight` · `onSelect?: action` |
+| `Timeline` | 10 | nothing | `label: string` · `items: TimelineItem[]` · `selected?: string` · `defaultSelected?: string` · `layout?: 'auto' \| 'list' \| 'graph'` · `follow?: boolean` · `maxHeight?: MaxHeight` · `onSelect?: action` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -473,8 +473,9 @@ its model: `items: bind('/release')`.
   the work, such as a request, and is drawn flat. A `branch` is the header of
   a side line, and every item whose `branch` is its key belongs to it. A
   branch may belong to another branch.
-- `description` is one quiet line that says what was done. `added` and
-  `removed` are lines, drawn as a diff count.
+- `description` is one quiet line under the title that says what was done.
+  `added` and `removed` are lines, drawn as a diff count. An item with none of
+  them takes no second line.
 - `startedAt` and `endedAt` give how long an item took. An item that is
   `running` and has only a start counts up by itself, so send nothing while it
   runs. In the graph the times also decide which items stand side by side.
@@ -486,7 +487,10 @@ its model: `items: bind('/release')`.
   every column has room, and the list otherwise. A phone always draws the list.
 - Add new items at the end. A viewer who is at the end stays at the end, and
   one who has scrolled up stays where they are. When `selected` changes, the
-  item comes into view.
+  item comes into view, and clearing it moves nothing.
+- With `follow` the timeline opens at its newest item, for work that is still
+  going on. It stays at the end as items arrive, until the viewer scrolls away.
+  Without it a timeline opens at its first item.
 - Which branches are folded is each viewer's own, and is not reported.
 
 An item whose `branch` names no branch is drawn on the main line, and so is a

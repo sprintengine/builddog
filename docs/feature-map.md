@@ -1238,7 +1238,9 @@ A `Board` drawn as a list is in `componentsBoard.tsx`, and a `Drawer` beside the
 `componentsOverlays.tsx`, with the room for it measured in
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx`.
 The Timeline is in `componentsTimeline.tsx`, drawn with `src/renderer/src/components/ui/Timeline.tsx`. Where each item
-goes, in the list and in the graph, is worked out in `src/shared/timeline-layout.ts`, which the phone reads too. Tests:
+goes, in the list and in the graph, and whether anything stands under its title, is worked out in
+`src/shared/timeline-layout.ts`, which the phone reads too. Opening at the newest item and staying there (`follow`) is
+`useKeepEnd` in `Timeline.tsx`, and `staysAtEnd` in `mobile/src/features/panels/timelineLogic.ts` on the phone. Tests:
 `src/shared/timeline-layout.test.ts`, `src/renderer/src/components/ui/Timeline.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsTimeline.test.tsx`,
 `packages/extension-sdk/test/surface-timeline.test.ts`.
@@ -1279,7 +1281,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
-`SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
+`SurfacePanelPane.tsx`, which also says which agent's chat was in front), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
 to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
