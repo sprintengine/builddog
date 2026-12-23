@@ -38,6 +38,7 @@ test('a round its parent just sent reads as starting until the session takes it,
   const resumed = { subagentRound: { n: 2, startedAt: 100 } }
   // The session the last round left at rest, or none listed after a restart.
   expect(subagentStatusOf(resumed, session({ status: 'stopped', lastTurnEndedAt: 50 }))).toBe('starting')
+  expect(subagentStatusOf(resumed, session({ status: 'stopped', lastTurnEndedAt: 100 }))).toBe('starting')
   expect(subagentStatusOf(resumed, undefined)).toBe('starting')
   expect(subagentStatusOf(resumed, session({ status: 'active', phase: 'running', turnStartedAt: 120 } as never))).toBe(
     'working',

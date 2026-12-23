@@ -39,6 +39,12 @@ export type ComponentsContextValue = {
    */
   overlayRoot: HTMLElement | null
   /**
+   * Where a Drawer whose `placement` is "beside" is drawn: a column beside the
+   * panel's content. Null while the panel is too narrow for both, and the
+   * drawer then slides over the panel as any other does.
+   */
+  besideRoot: HTMLElement | null
+  /**
    * Whether the person pressed or typed in the panel a moment ago. A contained
    * overlay that opens then was opened by the person, so it may take focus.
    */

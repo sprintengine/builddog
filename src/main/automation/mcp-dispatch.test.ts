@@ -3,13 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { createMcpDispatcher, JSONRPC_INVALID_REQUEST } from './mcp-dispatch'
 import { createMcpSocketServer } from './mcp-socket-server'
 import { issueGatewayLaunchToken, revokeGatewayLaunchToken } from '../../server/core/gateway-launch-tokens'
-import { gatewayConversation } from '../../server/tools/client-tool-gateway'
+import { beginGatewayWait, gatewayConversation } from '../../server/tools/client-tool-gateway'
 
 const CONNECT = 'builddog/connect'
 
@@ -351,4 +351,127 @@ test('a tool call keeps the metadata it was dispatched under while its connectio
   release()
   await running
   assert.deepEqual(seen, [true, true])
+})
+
+test('a call that runs on tells a caller that asked for its progress, until it answers', async () => {
+  vi.useFakeTimers()
+  try {
+    let answer!: () => void
+    const slow: McpToolRegistration = {
+      name: 'slow',
+      description: '',
+      inputSchema: { type: 'object' },
+      handler: () => new Promise((resolve) => (answer = () => resolve({ content: [] }))),
+    }
+    const gateway = createMcpDispatcher({ serverName: 't', serverVersion: '0', resolveTools: () => [slow] })
+    const sent: Record<string, unknown>[] = []
+    const call = (params: Record<string, unknown>) =>
+      gateway.dispatch('tools/call', { name: 'slow', ...params }, freshContext(), undefined, {
+        requestId: 1,
+        notify: (message) => sent.push(message),
+      })
+    const asked = call({ _meta: { progressToken: 'p' } })
+    await vi.advanceTimersByTimeAsync(46_000)
+    assert.deepEqual(
+      sent.map((message) => message.params),
+      [1, 2, 3].map((progress) => ({ progressToken: 'p', progress })),
+    )
+    answer()
+    await asked
+    await vi.advanceTimersByTimeAsync(60_000)
+    assert.equal(sent.length, 3, 'nothing after the answer')
+    const unasked = call({})
+    await vi.advanceTimersByTimeAsync(60_000)
+    answer()
+    await unasked
+    assert.equal(sent.length, 3, 'a caller that named no token is told nothing')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a wait is cut to what the caller is known to hold a call open for', async () => {
+  let waitMs = 0
+  const waits: McpToolRegistration = {
+    name: 'waits',
+    description: '',
+    inputSchema: { type: 'object' },
+    handler: async () => {
+      waitMs = beginGatewayWait(600_000).waitMs
+      return { content: [] }
+    },
+  }
+  const gateway = createMcpDispatcher({ serverName: 't', serverVersion: '0', resolveTools: () => [waits] })
+  const waitOf = async (connect: Record<string, unknown>, params: Record<string, unknown>) => {
+    const context = freshContext()
+    await gateway.dispatch(CONNECT, connect, context)
+    await gateway.dispatch('tools/call', { name: 'waits', ...params }, context, undefined, { notify: () => {} })
+    return Math.round(waitMs / 1000)
+  }
+  assert.equal(await waitOf({}, {}), 45, 'nothing is known of it')
+  assert.equal(await waitOf({}, { _meta: { progressToken: 1 } }), 285, 'it asks for progress')
+  assert.equal(await waitOf({ toolTimeoutMs: 660_000 }, { _meta: { progressToken: 1 } }), 600, 'its limit is declared')
+})
+
+test('a call beside one that only waits starts at once, and an agent that goes ends the wait', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-waits-'))
+  const socketPath = join(dir, 's.sock')
+  let gaveUp!: () => void
+  const ended = new Promise<void>((resolve) => (gaveUp = resolve))
+  const waits: McpToolRegistration = {
+    name: 'waits',
+    description: '',
+    inputSchema: { type: 'object' },
+    handler: () => {
+      const { signal } = beginGatewayWait(600_000)
+      return new Promise((resolve) =>
+        signal!.addEventListener('abort', () => {
+          gaveUp()
+          resolve({ content: [] })
+        }),
+      )
+    },
+  }
+  const quick: McpToolRegistration = { ...waits, name: 'quick', handler: async () => ({ content: [] }) }
+  const server = createMcpSocketServer({
+    socketPath,
+    serverName: 't',
+    serverVersion: '0',
+    resolveTools: () => [waits, quick],
+  })
+  await server.start()
+  try {
+    const socket = connect(socketPath)
+    const answered = new Promise<string>((resolve) => socket.once('data', (chunk) => resolve(String(chunk))))
+    for (const [id, name] of [
+      [1, 'waits'],
+      [2, 'quick'],
+    ])
+      socket.write(`${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name } })}\n`)
+    assert.equal(JSON.parse(await answered).id, 2)
+    socket.destroy()
+    await ended
+  } finally {
+    await server.stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a call given up on before it started does nothing', async () => {
+  let ran = 0
+  const tool: McpToolRegistration = {
+    name: 'starts',
+    description: '',
+    inputSchema: { type: 'object' },
+    handler: async () => {
+      ran += 1
+      return { content: [] }
+    },
+  }
+  const gateway = createMcpDispatcher({ serverName: 't', serverVersion: '0', resolveTools: () => [tool] })
+  const context = freshContext()
+  await gateway.dispatch('notifications/cancelled', { requestId: 9 }, context)
+  const outcome = await gateway.dispatch('tools/call', { name: 'starts' }, context, undefined, { requestId: 9 })
+  assert.equal(ran, 0)
+  assert.match(JSON.stringify(outcome), /cancelled/u)
 })

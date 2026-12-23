@@ -12,6 +12,12 @@
 
 ### Added
 
+- **`sign-in` among the MCP server actions, and `callbackUrl`.** A desktop that
+  can sign in to a chat's MCP server from a device lists `sign-in` in
+  `capabilities.mcpServerActions`. The command answers `authUrl`, and
+  `takesCallbackUrl` where the address that the device's browser ended on can
+  be sent back as `callbackUrl` to finish it. A reader built before it drops
+  `sign-in` from the list, and a desktop built before it never lists it.
 - **One queued message can be sent now or moved.** `sendQueuedNow` with a
   `queuedId` sends a message that the desktop holds ahead of the others: into
   the running turn where the provider takes one, else in place of it.

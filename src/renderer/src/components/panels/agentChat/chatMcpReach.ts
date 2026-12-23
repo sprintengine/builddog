@@ -1,9 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-import type {
-  ConversationMcpServerAction,
-  ConversationMcpServerActionResult,
-} from '../../../../../shared/conversation-runtime'
+import type { ConversationMcpServerAction } from '../../../../../shared/conversation-runtime'
+import type { ChatMcpActionResult } from './mcpSignIn'
 
 // What a chat lends the Extensions page about its MCP servers: the folder and
 // CLI whose servers it reads, and, while its session is live, its hand on
@@ -24,7 +22,7 @@ export type ChatMcpReach = {
   /** Present while the chat's session can act on its servers. */
   actions?: {
     available: readonly ConversationMcpServerAction[]
-    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ConversationMcpServerActionResult>
+    run: (serverId: string, action: ConversationMcpServerAction) => Promise<ChatMcpActionResult>
   }
 }
 

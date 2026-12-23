@@ -492,6 +492,7 @@ export const Box: SurfaceBuilder<BoxProps> = component('Box')
 
 export type BoardProps = SurfaceCommonProps & {
   label: Dynamic<string>
+  layout?: Dynamic<'lanes' | 'list'>
   onMove?: SurfaceActionInput
   children?: SurfaceChildren
 }
@@ -505,6 +506,7 @@ export type LaneProps = SurfaceCommonProps & {
   icon?: Dynamic<string>
   emptyText?: Dynamic<string>
   acceptsDrop?: Dynamic<boolean>
+  defaultOpen?: Dynamic<boolean>
   children?: SurfaceChildren
 }
 /** Since catalogue 5. */
@@ -603,6 +605,7 @@ export const Dialog: SurfaceBuilder<DialogProps> = component('Dialog')
 export type DrawerProps = SurfaceCommonProps & {
   title: Dynamic<string>
   open: SurfaceDataBinding
+  placement?: Dynamic<'over' | 'beside'>
   onClose?: SurfaceActionInput
   children?: SurfaceChildren
 }

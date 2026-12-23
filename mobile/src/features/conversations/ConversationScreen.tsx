@@ -214,7 +214,7 @@ import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
-import { phoneMcpPill } from "./chatMcpLogic";
+import { phoneMcpPill, readMcpSignInAnswer, type McpSignIn } from "./chatMcpLogic";
 import {
   chatActionCommands,
   commandIntoDraft,
@@ -1441,6 +1441,19 @@ export function ConversationScreen({
     chatCli ?? null,
     chat.pills.activeTurn,
   );
+  const { chatAction } = chat;
+  const signInToMcpServer = useCallback<McpSignIn>(
+    async (serverId, callbackUrl) => {
+      const done = await chatAction({
+        kind: "mcpServerAction",
+        serverId,
+        action: "sign-in",
+        ...(callbackUrl === undefined ? {} : { callbackUrl }),
+      });
+      return done.ok ? readMcpSignInAnswer(done.answer) : done;
+    },
+    [chatAction],
+  );
   const mcpPillFacts = phoneMcpPill(mcpServers.read, mcpServersReportedBy(chatCli));
   const mcpPill = mcpPillFacts
     ? {
@@ -2615,6 +2628,9 @@ export function ConversationScreen({
         reported={mcpServersReportedBy(chatCli)}
         skills={skillsRead.state === "ready" ? skillsRead.skills : []}
         onClose={() => setMcpOpen(false)}
+        actions={chat.effectiveThread.capabilities?.mcpServerActions}
+        onSignedIn={mcpServers.reread}
+        {...(canOperate ? { signIn: signInToMcpServer } : {})}
         {...(skillsReadable
           ? {
               onPickSkill: (skill: { name: string; description?: string; insertText?: string }) => {
@@ -3395,7 +3411,7 @@ function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <Text style={styles.text}>{label}</Text>
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);

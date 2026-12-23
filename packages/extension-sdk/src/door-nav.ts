@@ -17,6 +17,18 @@ export type ExtensionDoorNavMenuItem = {
   danger?: boolean
 }
 
+/**
+ * How far along the work behind a row is: whole counts, none of them below
+ * zero. The window draws them as a bar under the label, and says how many are
+ * done, such as "5/9", at the end of the row.
+ */
+export type ExtensionDoorNavProgress = {
+  done: number
+  inReview?: number
+  inProgress?: number
+  remaining?: number
+}
+
 /** One row of a door's navigation. */
 export type ExtensionDoorNavItem = {
   /** What `nav.select` and `nav.menu` name, unique in the list. */
@@ -24,6 +36,12 @@ export type ExtensionDoorNavItem = {
   label: string
   /** A second, quieter line under the label. */
   detail?: string
+  /**
+   * Drawn in place of `detail` while it counts anything. Keep `detail` beside
+   * it for a BuildDog that does not read progress, and for a row with nothing
+   * to count yet.
+   */
+  progress?: ExtensionDoorNavProgress
   /** Rows that share a section are drawn together, under the section's name, in the order that each section first appears. */
   section?: string
   /** The row's right-click menu. */
@@ -90,6 +108,41 @@ function textProblem(value: unknown, where: string, max: number, optional = fals
   return null
 }
 
+const PROGRESS_COUNTS = ['done', 'inReview', 'inProgress', 'remaining'] as const
+
+function progressProblem(value: unknown, where: string): string | null {
+  if (value === undefined) return null
+  const counts = value as Record<string, unknown> | null
+  if (counts === null || typeof counts !== 'object' || Array.isArray(counts))
+    return `${where} is { done, inReview?, inProgress?, remaining? }.`
+  for (const name of PROGRESS_COUNTS) {
+    const count = counts[name]
+    if (count === undefined && name !== 'done') continue
+    if (!Number.isSafeInteger(count) || (count as number) < 0)
+      return `${where}.${name} is a whole number that is not below zero.`
+  }
+  return null
+}
+
+/** The counts that the contract names, and no others. */
+function progressOf(progress: ExtensionDoorNavProgress): ExtensionDoorNavProgress {
+  const kept: ExtensionDoorNavProgress = { done: progress.done }
+  for (const name of ['inReview', 'inProgress', 'remaining'] as const)
+    if (progress[name] !== undefined) kept[name] = progress[name]
+  return kept
+}
+
+/** How many things a row's progress counts, done or not. */
+export function doorNavProgressTotal(progress: ExtensionDoorNavProgress): number {
+  return PROGRESS_COUNTS.reduce((total, name) => total + (progress[name] ?? 0), 0)
+}
+
+/** Several rows' progress as one. */
+export function addDoorNavProgress(all: readonly ExtensionDoorNavProgress[]): ExtensionDoorNavProgress {
+  const sum = (name: (typeof PROGRESS_COUNTS)[number]) => all.reduce((total, each) => total + (each[name] ?? 0), 0)
+  return { done: sum('done'), inReview: sum('inReview'), inProgress: sum('inProgress'), remaining: sum('remaining') }
+}
+
 /**
  * Why `nav` is not a door's navigation, or null when it is. `studio.nav.set`
  * is refused with this, as `invalid_params`.
@@ -104,13 +157,14 @@ export function doorNavProblem(nav: unknown): string | null {
   for (const [index, item] of items.entries()) {
     const where = `items[${index}]`
     if (item === null || typeof item !== 'object' || Array.isArray(item))
-      return `${where} is a row: { id, label, detail?, section?, menu? }.`
+      return `${where} is a row: { id, label, detail?, progress?, section?, menu? }.`
     const row = item as Record<string, unknown>
     const problem =
       textProblem(row.id, `${where}.id`, DOOR_NAV_MAX_ID_CHARS) ??
       textProblem(row.label, `${where}.label`, DOOR_NAV_MAX_TEXT_CHARS) ??
       textProblem(row.detail, `${where}.detail`, DOOR_NAV_MAX_TEXT_CHARS, true) ??
-      textProblem(row.section, `${where}.section`, DOOR_NAV_MAX_TEXT_CHARS, true)
+      textProblem(row.section, `${where}.section`, DOOR_NAV_MAX_TEXT_CHARS, true) ??
+      progressProblem(row.progress, `${where}.progress`)
     if (problem) return problem
     if (ids.has(row.id as string)) return `${where}.id "${row.id as string}" is used by another row.`
     ids.add(row.id as string)
@@ -161,6 +215,7 @@ export function normalizeDoorNav(nav: ExtensionDoorNav): ExtensionDoorNav {
       id: item.id,
       label: item.label,
       ...(item.detail === undefined ? {} : { detail: item.detail }),
+      ...(item.progress === undefined ? {} : { progress: progressOf(item.progress) }),
       ...(item.section === undefined ? {} : { section: item.section }),
       ...(item.menu === undefined
         ? {}

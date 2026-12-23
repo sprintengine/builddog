@@ -125,8 +125,8 @@ component writes itself as the person opens and closes it.
 | `Skeleton` | 2 | nothing | `shape?: 'text' \| 'block' \| 'circle'` · `lines?: number` · `label?: string` |
 | `RelativeTime` | 3 | nothing | `at: number` · `format?: RelativeTimeFormat` · `tone?: Tone` · `muted?: boolean` |
 | `Box` | 4 | any component | `direction?: 'row' \| 'column'` · `gap?: Gap` · `padding?: Gap` · `paddingX?: Gap` · `paddingY?: Gap` · `margin?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` · `grow?: boolean` · `shrink?: boolean` · `width?: BoxLength` · `height?: BoxLength` · `minWidth?: BoxLength` · `minHeight?: BoxLength` · `maxWidth?: BoxLength` · `maxHeight?: BoxLength` · `columns?: number` · `scroll?: 'x' \| 'y' \| 'both'` · `border?: boolean \| Tone` · `radius?: 'none' \| 'sm' \| 'md' \| 'lg' \| 'full'` · `background?: 'none' \| 'muted' \| 'card' \| Tone` |
-| `Board` | 5 | Lane only | `label: string` · `onMove?: action` |
-| `Lane` | 5 | BoardCard and LaneFoot only | `laneId: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` |
+| `Board` | 5 | Lane only | `label: string` · `layout?: 'lanes' \| 'list'` · `onMove?: action` |
+| `Lane` | 5 | BoardCard and LaneFoot only | `laneId: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` · `defaultOpen?: boolean` |
 | `LaneFoot` | 5 | any component | none |
 | `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon, and from catalogue 6 one Menu | `cardId: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: action` |
 | `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
@@ -134,7 +134,7 @@ component writes itself as the person opens and closes it.
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: action` |
 | `Dialog` | 6 | any component | `title: string` · `open: binding under /view` · `onClose?: action` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: action` · `cancelLabel?: string` |
-| `Drawer` | 6 | any component | `title: string` · `open: binding under /view` · `onClose?: action` |
+| `Drawer` | 6 | any component | `title: string` · `open: binding under /view` · `placement?: 'over' \| 'beside'` · `onClose?: action` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: action` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: binding under /view` · `onOpenChange?: action` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: action` |
@@ -479,6 +479,15 @@ its title (the lifecycle glyphs suit a lane that is a stage of work). A
 `LaneFoot` is drawn under a lane's cards, outside their scroll, for one
 control such as a field that adds a card.
 
+From catalogue 9, `layout: 'list'` draws the same lanes one under the other, as
+the groups of one list: a card is a row with its lane's icon before its title
+and its footer at the end of the line. Each group folds, and starts folded when
+its lane has `defaultOpen` false, which suits the work that is done. An empty
+group is its heading alone. Cards keep their ids, menus and moves, so bind
+`layout` to a path under `/view` to let each viewer switch between the two
+without drawing the cards twice. On a phone a row moves by its menu, and is
+not dragged.
+
 A card is one press target. Its `title` clamps to two lines and its
 `description` to two more. Its text and children are its footer, a single line
 that never wraps: the first `Text` takes the room that the marks leave and
@@ -523,7 +532,10 @@ of a list.
 
 A `Dialog` is drawn over the panel and bounded by it. A `Drawer` slides in from
 the panel's right, for something to read or work on beside what the person was
-doing. Each binds `open` to a path under `/view`, which the component writes
+doing. From catalogue 9, `placement: 'beside'` puts it in a column beside the
+panel's content instead, with no scrim, so that the person can go on using the
+content while it is open. A panel that is too narrow for both, and a phone,
+draw it over the panel as before. Each binds `open` to a path under `/view`, which the component writes
 itself as the person closes it (Escape, the close button, the scrim, a
 Dialog's cancel button), so closing sends nothing unless you give `onClose` an
 action.

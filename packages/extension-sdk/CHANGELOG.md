@@ -2,12 +2,31 @@
 
 ## 0.15.0
 
-### A box for a password or an API key (catalogue 9)
+### Progress on a row of a door's sidebar list
 
-The catalogue's id is now `builddog/catalog/9`. A surface written for an older
-catalogue is still drawn, since each only adds to the one before it. A client
-that knows only catalogue 8 refuses a surface written for 9 with a sentence.
+- A row of a door's list may have a `progress`, `{ done, inReview?,
+  inProgress?, remaining? }`. The window and the phone draw it as a bar, with
+  the share that is done, in place of the row's `detail`. In a door that is
+  joined across machines, a row of the whole door shows every machine's counts
+  together. An older BuildDog ignores `progress` and draws `detail`, so keep
+  both. The new type is `ExtensionDoorNavProgress`.
 
+### Boards as lists, drawers beside the panel, and a box for a password (catalogue 9)
+
+The catalogue's id is now `builddog/catalog/9`. A surface written for
+`builddog/catalog/8` is still drawn, since catalogue 9 only adds to it. A
+client that knows only catalogue 8 refuses a surface written for 9 with a
+sentence, so an extension that is built with this SDK and draws a surface asks
+for `engines.studio` `>=0.15.0`.
+
+- `Board` takes a `layout`, `lanes` (the default) or `list`. A list draws the
+  lanes as groups that fold, one under the other, with each card as a row. The
+  cards, their menus and `onMove` are the same in both, and `layout` may be
+  bound, so a viewer can switch.
+- `Lane` takes `defaultOpen`: whether its group starts open in a list.
+- `Drawer` takes a `placement`, `over` (the default) or `beside`. A drawer
+  placed beside is a column next to the panel's content, which stays in use. It
+  is drawn over the panel where there is no room for both, and on a phone.
 - `SecretField` takes a password or an API key and saves it into the
   extension's own secrets, for the sites that it names. BuildDog draws the line
   that says where the value goes and sends the value apart from every action.
@@ -17,6 +36,12 @@ that knows only catalogue 8 refuses a surface written for 9 with a sentence.
 - An `Input` of type `password` and `getSecretsService(studio).set` work as
   they did. The guide's `brokers` topic no longer shows a key that passes
   through the extension's code.
+
+### How long an agent waits for a tool
+
+- `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling
+  agent holds a tool call open, where BuildDog set that limit. A tool that
+  waits can answer inside it.
 
 ### The layout that a scheduled agent's runs open with
 

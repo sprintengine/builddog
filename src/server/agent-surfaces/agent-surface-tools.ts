@@ -11,6 +11,7 @@ import {
   type McpToolResult,
 } from '../../shared/modules/mcp-tools'
 import { launchingAgentOf } from '../../main/agent-launch-notices'
+import { beginGatewayWait } from '../tools/client-tool-gateway'
 import { describeSurfaceComponent, surfaceComponentNames } from './agent-surface-catalog'
 import { checkAgentSurface } from './agent-surface-check'
 import {
@@ -127,7 +128,8 @@ export function createAgentSurfaceTools(deps: AgentSurfaceToolsDeps): McpToolReg
   const { surfaces } = deps
 
   async function waitOn(chat: AgentSurfaceChat, surfaceId: string, seconds: number): Promise<McpToolResult> {
-    const waited = await surfaces.wait(chat, surfaceId, seconds * 1000)
+    const { waitMs, signal } = beginGatewayWait(seconds * 1000)
+    const waited = await surfaces.wait(chat, surfaceId, waitMs, signal)
     if ('ok' in waited) return failed(waited)
     if (waited.kind === 'answered')
       return toolSuccess({
@@ -186,7 +188,8 @@ export function createAgentSurfaceTools(deps: AgentSurfaceToolsDeps): McpToolReg
         'with the values that it names, and the pressed control’s text; the surface then keeps the choice and takes ' +
         'no more presses. Give `components` to draw a new surface; give only `surfaceId` to wait again on one that ' +
         `you asked with. It waits up to \`waitSeconds\` (${SURFACE_ASK_WAIT_DEFAULT_S} by default, at most ` +
-        `${SURFACE_ASK_WAIT_MAX_S}) and then answers \`answered: false\`; an answer that comes after you stopped ` +
+        `${SURFACE_ASK_WAIT_MAX_S}), or less where your CLI would give the call up sooner, and then answers ` +
+        '`answered: false`: ask again with only `surfaceId` to go on waiting. An answer that comes after you stopped ' +
         'waiting reaches you as your next message. ' +
         FORMAT,
       inputSchema: {

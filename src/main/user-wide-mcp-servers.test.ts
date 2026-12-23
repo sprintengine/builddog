@@ -45,6 +45,25 @@ test('a server for every project reaches the chats of the CLIs it names, when it
   assert.deepEqual(userWideChatMcpServers(undefined, 'codex'), [])
 })
 
+test('a server that the person described by hand reaches their chats, and one that lives in a project does not', () => {
+  // As the form and the import from a CLI's own settings save one, and have saved it before.
+  const byHand = server({ id: 'by-hand', scope: 'workspace', source: 'custom' })
+  // As a plugin whose files were copied into one project saves one.
+  const inOneProject = server({
+    id: 'in-one-project',
+    scope: 'workspace',
+    source: 'source',
+    sourceRef: { sourceId: 'src', itemId: 'item', commitSha: '', pluginRoot: '/Users/dev/app/.plugins/item' },
+  })
+  const servers = { 'by-hand': byHand, 'in-one-project': inOneProject }
+  for (const client of ['claude-code', 'codex'] as const)
+    assert.deepEqual(
+      userWideChatMcpServers(servers, client).map((s) => s.id),
+      ['by-hand'],
+    )
+  assert.deepEqual(userWideChatMcpServers({ 'by-hand': { ...byHand, enabled: false } }, 'claude-code'), [])
+})
+
 test("an extension's server keeps its name over the person's own", () => {
   const extension = { id: 'stripe', name: 'stripe', transport: 'stdio' as const, command: 'ext' }
   const merged = withUserMcpServers(

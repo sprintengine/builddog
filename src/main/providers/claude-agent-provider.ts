@@ -153,6 +153,7 @@ import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { countEditLines } from '../../../packages/conversation-timeline/src/editLineCounts'
 import { AgentFailureError, failurePayload } from './agent-failure-error'
+import { answerMcpElicitation } from './mcp-elicitation'
 import type {
   ConversationProviderAdapter,
   ConversationProviderForkResult,
@@ -1291,18 +1292,21 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // A sign-in finishes in the browser and the child reconnects the server
   // itself; its state is read again every few seconds until it has, for as
   // long as a person takes to sign in, so the picker shows it connected.
-  function watchSignIn(state: SessionState, serverId: string): void {
+  function watchSignIn(state: SessionState, serverId: string): Promise<void> {
     const startedAt = now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       const q = state.query
       if (!q || now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       const listed = await q.mcpServerStatus().catch(() => null)
       await refreshMcpServers(state)
       const server = listed?.find((entry) => entry.name === serverId)
-      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return
+      if (server && server.status !== 'needs-auth' && server.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   function ensureQuery(state: SessionState): Promise<void> {
@@ -1532,6 +1536,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       abortController: abort,
       canUseTool: (toolName, toolInput, callbackOptions) =>
         handleCanUseTool(state, toolName, toolInput, callbackOptions?.signal, callbackOptions),
+      // An MCP server's own question. Without this the CLI declines each one,
+      // and nobody is told that the server asked.
+      onElicitation: (request, { signal }) =>
+        answerMcpElicitation(request, (questions) => askOnCard(state, questions, signal)),
       hooks: {
         PreToolUse: [
           {
@@ -1954,6 +1962,70 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     ])
   }
 
+  // Asks the person questions that no tool call of the model's carries (an MCP
+  // server's): on the turn that is open, or on one opened for an agent that
+  // still works in the background. With neither there is no one at work to ask
+  // for, such as a server that asks as it starts, and it is dismissed.
+  async function askOnCard(
+    state: SessionState,
+    questions: ConversationQuestion[],
+    signal: AbortSignal,
+  ): Promise<Record<string, string> | null> {
+    const turn = openTurn(state) ?? (backgroundWorkList(state).length > 0 ? ensureContinuationTurn(state) : null)
+    if (!turn || signal.aborted) return null
+    turn.approvalSequence += 1
+    const requestId = `${turn.requestId}_${turn.approvalSequence}`
+    const decided = waitForDecision(state, turn.turnId, requestId, false, signal)
+    turn.queue.push(
+      eventFor(state, 'approval_requested', {
+        turnId: turn.turnId,
+        requestId,
+        // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+        action: 'AskUserQuestion',
+        input: { questions },
+        toolKind: 'mcp',
+        cwd: state.workspaceRoot,
+        mustAsk: true,
+        summary: questions[0]?.question,
+        kind: 'question',
+        questions,
+      }),
+    )
+    const decision = await decided
+    const answers = decision.approved ? (decision.answers ?? {}) : null
+    turn.queue.push(
+      eventFor(state, 'approval_resolved', {
+        turnId: turn.turnId,
+        requestId,
+        approved: decision.approved,
+        ...(answers ? { answers } : {}),
+      }),
+    )
+    return answers
+  }
+
+  /** The person's answer to a card, or a refusal once whoever asked has gone. */
+  async function waitForDecision(
+    state: SessionState,
+    turnId: string,
+    requestId: string,
+    bypassable: boolean,
+    signal?: AbortSignal,
+  ): Promise<PermissionDecision> {
+    const decision = await new Promise<PermissionDecision>((resolve) => {
+      state.pendingPermissions.set(requestId, { turnId, resolve, bypassable })
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (state.pendingPermissions.delete(requestId)) resolve({ approved: false })
+        },
+        { once: true },
+      )
+    })
+    state.pendingPermissions.delete(requestId)
+    return decision
+  }
+
   async function handleCanUseTool(
     state: SessionState,
     toolName: string,
@@ -2037,17 +2109,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
     turn.queue.push(eventFor(state, 'approval_requested', requestPayload))
 
-    const decision = await new Promise<PermissionDecision>((resolve) => {
-      state.pendingPermissions.set(requestId, { turnId: turn.turnId, resolve, bypassable })
-      signal?.addEventListener(
-        'abort',
-        () => {
-          if (state.pendingPermissions.delete(requestId)) resolve({ approved: false })
-        },
-        { once: true },
-      )
-    })
-    state.pendingPermissions.delete(requestId)
+    const decision = await waitForDecision(state, turn.turnId, requestId, bypassable, signal)
     let planTransitionError: string | undefined
     // A plan Claude entered on its own (EnterPlanMode) leaves plan mode on
     // approval too: the chat never chose it, so nothing else would.
@@ -2591,10 +2653,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
               message: copy.main.providers.claudeAgentProvider.thisClaudeCodeCannotSign,
             }
           const answer = (await authenticate.call(q, input.serverId)) as { authUrl?: unknown } | null
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl =
             typeof answer?.authUrl === 'string' && /^https?:\/\//u.test(answer.authUrl) ? answer.authUrl : null
-          return { ok: true, ...(authUrl ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(authUrl ? { authUrl } : {}) }
         }
       } catch (error) {
         return {

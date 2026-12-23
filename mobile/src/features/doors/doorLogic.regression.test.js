@@ -15,6 +15,7 @@ const {
   doorTheme,
   doorThemeId,
   doorsOf,
+  doorNavSpoken,
   readDoorNav,
   readRailIcon,
 } = require(path.join(buildRoot, "mobile/src/features/doors/doorLogic.js"));
@@ -163,6 +164,13 @@ test("a door's navigation is read row by row, and a row without an id or a label
   assert.equal(readDoorNav(null), null);
 });
 
+test("a row keeps its progress when it counts something", () => {
+  const read = (progress) => readDoorNav({ items: [{ id: "a", label: "A", progress }] }).items[0].progress;
+  assert.deepEqual(read({ done: 5, inReview: 1, remaining: 3 }), { done: 5, inReview: 1, inProgress: 0, remaining: 3 });
+  assert.equal(read({ done: 0 }), undefined);
+  assert.equal(read("half"), undefined);
+});
+
 test("rows with no section come first, then each heading in the order it first comes", () => {
   const groups = doorNavGroups([
     { id: "1", label: "One", section: "b" },
@@ -210,4 +218,12 @@ test("the page loads once, its frame loads only the document it writes in, and n
   assert.equal(gate.allowRequest({ url: "https://example.com/" }), false);
   assert.equal(gate.noteLoadStart(), "initial");
   assert.equal(gate.noteLoadStart(), "unauthorized");
+});
+
+test("a joined row is spoken with every machine's count, not one machine's words", () => {
+  assert.equal(
+    doorNavSpoken({ id: "*", label: "All tasks", detail: "1 of 2 done", progress: { done: 2, remaining: 2 } }),
+    "All tasks, 2 of 4 done",
+  );
+  assert.equal(doorNavSpoken({ id: "a", label: "A", detail: "No tasks yet", progress: { done: 0 } }), undefined);
 });

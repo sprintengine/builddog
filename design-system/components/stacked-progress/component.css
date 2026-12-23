@@ -21,9 +21,10 @@
   border-radius: var(--sem-radius-pill);
 }
 
-/* The four stages take the lifecycle's tones, so the bar agrees with the
- * glyphs on the lanes it summarises: done is good, in review waits on a
- * person, in progress is live, and what remains is the bare track. */
+/* Each stage has a status tone of its own: done is good, in review waits on a
+ * person, in progress is info, and what remains is the bare track. In progress
+ * is not the accent, because the accent is the same green as done, and in a
+ * 4px bar the two would read as one stage. */
 .ds-stacked-progress-segment--done {
   background: var(--sem-color-status-good);
 }
@@ -33,7 +34,7 @@
 }
 
 .ds-stacked-progress-segment--progress {
-  background: var(--sem-color-accent-primary);
+  background: var(--sem-color-status-info);
 }
 
 .ds-stacked-progress-segment--remaining {

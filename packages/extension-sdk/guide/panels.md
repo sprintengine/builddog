@@ -783,7 +783,8 @@ a panel.
 A door with `"sidebar": true` lists its navigation in the sidebar while it is
 open, where the chats are listed. A surface door keeps that list in its shared
 model at `/nav`, in the shape that a frame door hands to `studio.nav.set`:
-`{ items, create? }`, each row `{ id, label, detail?, section?, menu? }`. The
+`{ items, create? }`, each row
+`{ id, label, detail?, progress?, section?, menu? }`. The
 window and the phone check it as they check a frame's list. A list that they
 refuse is not drawn, and the headless viewer reports why in `errors`.
 

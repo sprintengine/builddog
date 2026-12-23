@@ -30,7 +30,6 @@ import {
   type ConversationWirePullRequest,
   type ConversationWireLocalServer,
   type ConversationWireModels,
-  type ConversationWireMcpServerAction,
   type ConversationLaneSend,
   type ConversationWireMention,
   isStaleConversationSend,
@@ -162,11 +161,10 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         // control only where there are some.
         reasoningEfforts: [...(capabilities.reasoningEfforts ?? [])],
         // What a device may do to the chat's servers while it runs
-        // (`conversation-mcp-server-actions`). Not a sign-in: the CLI waits
-        // for its callback on this machine, where no device could finish it.
-        mcpServerActions: (capabilities.mcpServerActions ?? []).filter(
-          (action): action is ConversationWireMcpServerAction => action !== 'sign-in',
-        ),
+        // (`conversation-mcp-server-actions`), a sign-in among it: the CLI
+        // waits for its callback on this machine, which requests the address
+        // that the device's browser ended on (`callbackUrl`).
+        mcpServerActions: [...(capabilities.mcpServerActions ?? [])],
       }
     : undefined
 
@@ -2526,12 +2524,21 @@ export function createConversationGatewayHost(
           // action its provider does not take. Sent twice, a reconnect
           // reconnects again and a switch finds the server where it left it.
           case 'mcpServerAction': {
-            const done = await runtime.mcpServerAction({
-              sessionId: session.sessionId,
-              serverId: command.serverId,
-              action: command.action,
-            })
-            return done.ok ? { ok: true } : { ok: false, message: done.message }
+            const { sessionId } = session
+            const act = async (): Promise<ConversationGatewayCommandResult> => {
+              const done = await runtime.mcpServerAction({
+                sessionId,
+                serverId: command.serverId,
+                action: command.action,
+                ...(command.callbackUrl === undefined ? {} : { callbackUrl: command.callbackUrl }),
+              })
+              if (!done.ok) return { ok: false, message: done.message }
+              const { ok: _ok, ...answer } = done
+              return { ok: true, ...(answer.authUrl ? { data: answer } : {}) }
+            }
+            // A sign-in sent twice is the same sign-in: finished once, its
+            // address is spent, and a second one would replace the first.
+            return command.action === 'sign-in' ? receipted(key, deviceId, commandId, act) : act()
           }
           case 'resolveApproval':
             return api.resolveApproval({

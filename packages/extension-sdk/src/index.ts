@@ -269,6 +269,12 @@ export type McpConnectionMetadata = {
   agentId?: string
   agentName?: string
   cliId?: string
+  /**
+   * How long the agent's CLI holds a tool call open before it gives up, in
+   * milliseconds, when BuildDog set that limit. A tool that waits answers
+   * inside it. Absent where the limit is not known, and on an older host.
+   */
+  toolTimeoutMs?: number
   deviceId?: string
   deviceName?: string
   peerNode?: string
@@ -1740,7 +1746,9 @@ export {
   DOOR_NAV_MAX_MENU_ITEMS,
   DOOR_NAV_MAX_TEXT_CHARS,
   EXTENSION_DOOR_NAV_EVENTS,
+  addDoorNavProgress,
   doorNavProblem,
+  doorNavProgressTotal,
   doorNavSelectProblem,
   isExtensionDoorNavEventName,
   normalizeDoorNav,
@@ -1752,6 +1760,7 @@ export {
   type ExtensionDoorNavItem,
   type ExtensionDoorNavMenu,
   type ExtensionDoorNavMenuItem,
+  type ExtensionDoorNavProgress,
   type ExtensionDoorNavSelect,
 } from './door-nav.js'
 

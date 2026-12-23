@@ -1,7 +1,6 @@
 import React, { createContext, memo, useCallback, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { ConversationMcpServerActionResult } from '../../../../../../shared/conversation-runtime'
 import type { InstalledPluginRecord } from '../../../../../../shared/ipc/skills'
 import { scanPlugins, type AgentMcpServer, type ScannedPlugin, type SkillSource } from '../../../../../../shared/skills'
 
@@ -14,6 +13,7 @@ import { dispatchExtensionsSurfaceTarget } from '../../../workspace/globalSurfac
 import { useConversationLinkContext } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { useConversationTransport } from '../conversationTransport'
+import { McpSignInFinish, type ChatMcpActionResult } from '../mcpSignIn'
 import { useShellReach } from '../shellReach'
 import { OfferFrame, OfferText } from './offerFrame'
 import { PluginInstallDialog } from './PluginInstallDialog'
@@ -42,7 +42,7 @@ export type PluginOfferChat = {
   /** The chat's CLI, whose servers' state the card reads. */
   cli: string | null
   /** Signs this chat in to one of its servers; null where it cannot. */
-  signIn: ((serverId: string) => Promise<ConversationMcpServerActionResult>) | null
+  signIn: ((serverId: string) => Promise<ChatMcpActionResult>) | null
 }
 
 const PluginOfferChatContext = createContext<PluginOfferChat>({ cli: null, signIn: null })
@@ -108,6 +108,7 @@ export const PluginOfferCard = memo(function PluginOfferCard({
   const [reads, setReads] = useState(0)
   const [installing, setInstalling] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
+  const [finish, setFinish] = useState<ChatMcpActionResult['finish']>(undefined)
   const reread = useCallback(() => setReads((count) => count + 1), [])
 
   useEffect(() => {
@@ -173,6 +174,7 @@ export const PluginOfferCard = memo(function PluginOfferCard({
         return
       }
       if (result.authUrl) void window.api.openExternal(result.authUrl)
+      setFinish(() => result.finish)
       reread()
     } finally {
       setSigningIn(false)
@@ -215,6 +217,15 @@ export const PluginOfferCard = memo(function PluginOfferCard({
           </OutlineButton>
         )}
       </OfferFrame>
+      {finish && signInServerId ? (
+        <McpSignInFinish
+          finish={finish}
+          onFinished={() => {
+            setFinish(undefined)
+            reread()
+          }}
+        />
+      ) : null}
       {/* Portalled to the body: the card sits in the transcript's virtual
           list, whose rows contain their paint, so a dialog opened in the row
           is clipped to it rather than drawn over the window. Keys and pastes

@@ -1606,10 +1606,11 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // One of the chat's own actions from the "+" sheet, answered when the
-  // desktop has carried it out: the answer's members for a fork (where it is).
+  // One of the chat's own actions from the "+" sheet, or one on its MCP
+  // servers, answered when the desktop has carried it out: the answer's
+  // members for a fork (where it is) and a sign-in (its page).
   const chatAction = useCallback(
-    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" }>): Promise<ChatActionResult> =>
+    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" | "mcpServerAction" }>): Promise<ChatActionResult> =>
       new Promise<ChatActionResult>((resolve) => {
         if (!stream.current) {
           resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
