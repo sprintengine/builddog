@@ -69,13 +69,13 @@ dots (owner ruling 2026-09-28). A toast that survives greyscale is the test.
 
 Five tones, each deciding color, politeness, and persistence:
 
-| Tone        | Mark                                 | Role / live           | Auto-dismiss |
-| ----------- | ------------------------------------ | --------------------- | ------------ |
-| `--neutral` | ring with a bar, `status.neutral`    | `status` / `polite`   | 5 s          |
-| `--good`    | check disc, `status.good`            | `status` / `polite`   | 5 s          |
-| `--accent`  | held quarter arc, `accent.primary`   | `status` / `polite`   | 5 s          |
-| `--warn`    | ring with "!", `status.warn`         | `alert` / `assertive` | 10 s         |
-| `--danger`  | ring with "×", `status.danger`       | `alert` / `assertive` | 10 s         |
+| Tone        | Mark                               | Role / live           | Auto-dismiss |
+| ----------- | ---------------------------------- | --------------------- | ------------ |
+| `--neutral` | ring with a bar, `status.neutral`  | `status` / `polite`   | 5 s          |
+| `--good`    | check disc, `status.good`          | `status` / `polite`   | 5 s          |
+| `--accent`  | held quarter arc, `accent.primary` | `status` / `polite`   | 5 s          |
+| `--warn`    | ring with "!", `status.warn`       | `alert` / `assertive` | 10 s         |
+| `--danger`  | ring with "×", `status.danger`     | `alert` / `assertive` | 10 s         |
 
 **Every tone leaves on its own** (owner ruling 2026-09-28, amending the
 earlier never-for-warn-and-danger). A toast is not the state: Settings ▸ Log
@@ -87,7 +87,7 @@ producer that needs a toast to stay says so with `autoDismissMs: false` (the
 app-update steps). (The shipped kit names the danger tone `error`; the class
 here follows the token grammar, `status.danger`.)
 
-**The action row, eight consumers.** Owner ruling 2026-09-04: the CLI-update
+**The action row, nine consumers.** Owner ruling 2026-09-04: the CLI-update
 toast ("Update available: Codex 0.153.3")
 carries `.ds-toast-actions` with **Settings** (ghost) and **Update** (primary),
 and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. It
@@ -104,13 +104,13 @@ the action row is a design decision to record here, not a styling choice.
 2026-09-24).** The app-update toast is one toast, shown again in place at each
 step of the update, so the corner always says where the update is:
 
-| Step        | Title                                                                      | Actions                                            |
-| ----------- | -------------------------------------------------------------------------- | -------------------------------------------------- |
+| Step        | Title                                                           | Actions                                            |
+| ----------- | --------------------------------------------------------------- | -------------------------------------------------- |
 | Found       | "BuildDog 0.7.0 is available" (accent mark)                     | **Later** (ghost), **Download** (primary)          |
 | Downloading | "Downloading BuildDog 0.7.0", the percentage as its description | none                                               |
 | Ready       | "BuildDog 0.7.0 is ready" (good mark)                           | **Later** (ghost), **Restart to update** (primary) |
-| Installing  | "Installing update"                                                        | **Restarting…**, busy                              |
-| Refused     | "Update not installed", and why (warn mark)                                | **Later** (ghost), **Restart to update** (primary) |
+| Installing  | "Installing update"                                             | **Restarting…**, busy                              |
+| Refused     | "Update not installed", and why (warn mark)                     | **Later** (ghost), **Restart to update** (primary) |
 
 Nothing downloads until the person presses Download (2026-09-24), unless they
 turned automatic download on in Settings; then the Found and Downloading steps
@@ -174,27 +174,18 @@ where the person just chose to put it. Pressing the button takes the toast
 down and shows the file in its folder. Its copying rows report "Chat copied"
 without a button, as every copy does.
 
-**The action row's seventh consumer (2026-12-19): a setup that waits on the
-person.** When agent sync cannot settle a setup with a paired machine on its
-own, the primary window asks. Two machines that first meet with different
-setups get "Claude Code's setup is different here and on build-box", and two
-that both changed it apart get "Claude Code's setup was changed here and on
-build-box" (warn mark). The description is "Choose which one to keep. Nothing
-syncs until you do, and the other copy is saved." Under it is one link,
-**Compare the two setups**, which opens both texts in the app's diff window
-(the body's third consumer, below). The action row holds the two answers,
-**Keep this machine's** (ghost) and **Take build-box's** (ghost). Neither is
-primary, because neither side is the safe default, and a filled button would
-nudge the person towards replacing this machine's setup. Compare is a look
-before the choice, not an answer, so it is not a button beside them. A
-machine's name can be 40 characters long, so when the two answers do not fit
-on one line, the second goes onto the next rather than either label breaking
-inside its button. It stays until answered, like the app-update toast, because sync
-of that setup is stopped until it is. The first answer from either machine
-settles it for both, and the toast goes by itself on each. A pressed answer
-is busy until the machine replies. Missing it loses nothing: Settings, under
-Agents, shows the same wait on that agent's row with Compare and the same two answers,
-and a dismissed toast is not shown again in that window for the same wait.
+**The action row's seventh consumer (2026-12-23): what the home machine
+replaced.** When a sync writes the home machine's copy over something that was
+changed on this desktop, the primary window says so: "mac-mini's copy replaced
+claude/CLAUDE.md", or "mac-mini's copy replaced 3 settings" (neutral mark),
+with "What was there is kept as a backup." as its description. When it happened
+on a paired desktop, the title ends with that desktop's name. It has one
+**Reveal in Finder** (ghost, named for the system as Export chat's is), which
+takes the toast down and shows the folder that holds the backup. A browser tab
+cannot open that folder, and neither can this window when the folder is on a
+paired desktop, so there the button is **Copy backup path**. It stays for one
+minute, as the CLI-update toast does: long enough to reach for the backup, and
+missing it loses nothing, because the backup stays where it is.
 
 **The action row's eighth consumer (2026-12-20): Settle and Snooze from the
 sidebar, the keyboard or the palette.** The toast reports what was done,
@@ -209,7 +200,16 @@ settled chat is one Un-settle away in Settled chats, and every snoozed chat
 one Wake away on its row, so a toast that times out unpressed loses nothing.
 It is a toast and not a notice in the sidebar, because a transient
 confirmation is a toast's job and the inline notice has no tone for one.
-These eight, and error toasts (below), are the only toasts in the system with
+
+**The action row's ninth consumer (2026-12-23): choose a home machine.** A
+person who has paired desktops and has not chosen a home machine is told once,
+and never again on that desktop: "Choose a home machine" (neutral mark), "Until
+you do, machine names and saved layouts don't sync between your computers.",
+and one **Choose** (primary), which opens Settings ▸ Machines. It stays until
+answered, because it is shown only once, and it goes by itself when a home
+machine is chosen. A browser tab does not show it, because the desktop's own
+window does. Dismissing it loses nothing: the setting is where it leads.
+These nine, and error toasts (below), are the only toasts in the system with
 buttons.
 
 **Error toasts (owner ruling 2026-11-29).** Every error toast carries
@@ -277,44 +277,13 @@ answerable on its own persistent card, so a toast that left loses nothing. Every
 this variant grants the request's DEFAULT authority and nothing a checkbox
 would have chosen. A second consumer, or a second field, is a modal.
 
-**The body's second consumer (2026-12-14): files that sync took.** When agent
-sync takes a newer setup from a paired machine and that changes files in
-BuildDog's agent folders here, the primary window says so once for that sync:
-"Your CLAUDE.md was updated from mac-mini", or "3 agent files were updated
-from mac-mini" (neutral mark), with the files under the title as a column of
-[link buttons](../link-button/component.md) (`layout="row"`), each named by
-its path from the agents' folder, up to five and then "and 2 more files".
-It holds no field and asks nothing. A link opens its file in the app's
-editor and leaves the toast, so the person can open the next one. The list
-is the one place where a toast names the files it reports, because which
-files changed under the person's agents is the news itself. It runs on the
-tone's own timer, and missing it loses nothing: the server's log says the
-same, and the files are where they always are.
-
-When a machine joins a network that already shares a setup, it takes that
-setup and keeps its own copy aside (2026-12-19). The same toast then says so:
-"Took the agent setup from mac-mini" as the title, and "Your own copy is kept
-in BuildDog's data folder, in agent-sync-replaced." as the description, above
-the same list. It shows only when sync
-did this on its own. When the person chose the other machine's setup
-themselves, nothing is said.
-
-**The body's third consumer (2026-12-19): Compare in the waiting sync toast.**
-The toast that asks which setup to keep (the action row's seventh consumer,
-above) holds one [link button](../link-button/component.md) under its
-description, **Compare the two setups**. It opens both texts in the app's
-diff window and leaves the toast where it is, so the person can look and then
-answer. It is in the body rather than the action row because it answers
-nothing, and the row is for the answers. A browser tab cannot open the diff window, so
-there the toast has no link, and Settings has no Compare beside the answers.
-
 ## States
 
 | State       | Treatment                                                                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
-| Busy action | The app-update toast and the waiting sync toast: the pressed button disabled with a spinner while the work it started runs (above)                              |
+| Busy action | The app-update toast: the pressed button disabled with a spinner while the work it started runs (above)                                                         |
 | Dismissed   | Removed. No exit animation: leaving quietly is the whole job                                                                                                    |
 
 ## Usage

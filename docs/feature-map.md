@@ -564,6 +564,16 @@ launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/provi
 `scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
 keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
+**The home machine** (which one of the owner's desktops the others copy their settings from, and how each one stands
+with it): the wire is `packages/studio-protocol/src/home-machine.ts`, under `home-machine`, and the server's side is
+`src/server/home-machine/`. The window reads and sets it, for its own desktop and for a paired one over its connection
+to it, through `src/renderer/src/studio/homeMachine.ts`. The card in Settings ▸ Machines and the lines on a paired
+desktop's row are `src/renderer/src/components/settings/HomeMachineSection.tsx`. The toast for what a sync replaced, and
+the one suggestion to choose a home machine, are `src/renderer/src/components/workspace/useHomeMachineToasts.ts`. The
+words are `settings.homeMachineSection` and `workspace.useHomeMachineToasts` in `src/shared/copy/en.ts`. Doc:
+`docs/design/home-machine.md`. Tests: `src/renderer/src/components/settings/HomeMachineSection.test.tsx`,
+`src/renderer/src/components/workspace/useHomeMachineToasts.test.tsx`.
+
 **Which setup a machine's agents use** (BuildDog's own, the default, or the person's existing global setup, which
 does not sync): the setting in `src/server/platform/agent-setup-mode.ts`, kept in the data folder and read by every
 launch through the context that `agent-config-dirs.ts` takes; the service and the gate that keeps sync out of global
