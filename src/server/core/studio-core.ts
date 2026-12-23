@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
@@ -765,6 +765,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     planStore: new ConversationPlanStore(dataDir),
     outbox: new ConversationOutbox(database),
     personAwaitedSince: (chat) => secretAwaitedSince(chat),
+    hasOpenSubagents: ({ workspaceId, agentId }) =>
+      Object.values(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}).some(
+        (agent) => agent?.subagentOf?.agentId === agentId && !agent.subagentEnd,
+      ),
     heldChatMode: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
@@ -1074,6 +1078,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
     removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
     manifest: () => sharedModelManifest().current(),
+  })
+
+  // The agent CLIs this Studio runs, with what its own model picker offers for
+  // each: `cliRuntimes.list`, and what a chat can move to.
+  const studioCliRuntimes = createStudioCliRuntimes({
+    listPlugins: () => getPluginRegistry().loaded(),
+    // The model picker's sources, read where the picker's are: the
+    // discovery cache under this Studio's data, and the person's own ids.
+    readCliModelSources: async () => ({
+      discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
+      userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
+      removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+      manifest: sharedModelManifest().current(),
+    }),
+    namesOwnModels: (cli) =>
+      conversationRuntime.getProviderCapabilities(conversationProviderForCli(cli) ?? '')?.models !== undefined,
   })
 
   // Starting a chat for a caller with no window to start it in (a paired
@@ -1658,6 +1678,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       {
         workspaceOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
         cliRuntimes: () => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides,
+        agentClis: studioCliRuntimes,
+        agentInstalled: (cli) =>
+          knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed,
         // What chats sent, the pictures their steps returned, and pasted images.
         imageRoots: () => [
           join(dataDir, CONVERSATION_ATTACHMENTS_DIRECTORY),
@@ -2509,17 +2532,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
      * `cli.runtime.list` answer them: its plugins, with what its own model
      * picker offers for each, in every mode.
      */
-    cliRuntimes: createStudioCliRuntimes({
-      listPlugins: () => getPluginRegistry().loaded(),
-      // The model picker's sources, read where the picker's are: the
-      // discovery cache under this Studio's data, and the person's own ids.
-      readCliModelSources: async () => ({
-        discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
-        userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
-        removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
-        manifest: sharedModelManifest().current(),
-      }),
-    }),
+    cliRuntimes: studioCliRuntimes,
     conversations,
     conversationOwner,
     subagents,

@@ -237,6 +237,27 @@ function farMethods(
       modelId: asked.modelId,
       notice: 'The new model starts with your next message.',
     })),
+    // The agents that machine runs: the chat's own, another, and a CLI with no chats.
+    'cliRuntimes.list': typed('cliRuntimes.list', () => ({
+      clis: [
+        { id: 'claude-code', displayName: 'Claude Code', catalog: { conversational: true, models: [] } },
+        {
+          id: 'codex',
+          displayName: 'Codex',
+          catalog: { conversational: true, models: [{ id: 'gpt-6', label: 'GPT-6' }] },
+        },
+        {
+          id: 'cursor',
+          displayName: 'Cursor',
+          catalog: {
+            conversational: true,
+            chatNamesModels: true,
+            models: [{ id: 'terminal-id', label: 'Terminal model' }],
+          },
+        },
+        { id: 'plain', displayName: 'Plain', catalog: { conversational: false, models: [] } },
+      ],
+    })),
     // The composer's reads of the chat's folder over there, by the chat's key.
     'conversation.searchFiles': typed('conversation.searchFiles', () => ({
       entries: [{ path: 'docs/release-notes.md', kind: 'file' }],
@@ -291,6 +312,7 @@ async function mountRemote({
   permissionPreset,
   models,
   modelSwitch = false,
+  agentSwitch = false,
   permissionModes = false,
   cliPermissionModes = false,
   queuedSends = false,
@@ -341,6 +363,8 @@ async function mountRemote({
   permissionPreset?: MeshConversation['permissionPreset']
   models?: MeshConversation['models']
   modelSwitch?: boolean
+  /** The machine moves a chat to another of its agents (`conversation-agent-switch`). */
+  agentSwitch?: boolean
   permissionModes?: boolean
   /** The machine runs chats on their CLI's own modes (`conversation-cli-permission-modes`). */
   cliPermissionModes?: boolean
@@ -556,6 +580,7 @@ async function mountRemote({
       }),
       conversationCapabilities: served({
         'conversation-models': modelSwitch,
+        'conversation-agent-switch': agentSwitch,
         'conversation-permission-modes': permissionModes,
         'conversation-cli-permission-modes': cliPermissionModes,
         'conversation-queued-sends': queuedSends,
@@ -3073,6 +3098,51 @@ test("a chat on a machine that offers model switching lists that machine's model
     expect(engineChip(chat.host)?.textContent).toContain('Sonnet')
     expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
     expect(chat.host.textContent).toContain('The new model starts with your next message.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+const railAgents = (document: Document) =>
+  ['Claude Code', 'Codex', 'Plain'].filter((name) => document.querySelector(`button[aria-label="${name}"]`))
+
+test("the picker offers that machine's other agents, says that one gets the conversation, and moves the chat to it", async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true, agentSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code', 'Codex'])
+    const says = () => chat.document.body.textContent?.includes('gets this conversation with your next message')
+    expect(says()).toBe(false)
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    expect(says()).toBe(true)
+    // One that names its own models is offered at its default, not at its terminal's ids.
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(chat.document.querySelectorAll('[data-model-row="true"]')).toHaveLength(1)
+    expect(chat.document.body.textContent).not.toContain('Terminal model')
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
+    const row = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')).find((item) =>
+      item.textContent?.includes('GPT-6'),
+    )!
+    const listReads = chat.far['conversation.list'].mock.calls.length
+    await chat.act(async () => row.click())
+    expect(chat.far['conversation.setModel']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      modelId: 'gpt-6',
+      cli: 'codex',
+    })
+    expect(chat.far['conversation.list'].mock.calls.length).toBeGreaterThan(listReads)
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that does not move chats offers the chat its own agent alone', async () => {
+  const chat = await mountRemote({ access: 'operate', models: remoteModels, modelSwitch: true })
+  try {
+    await chat.act(async () => engineChip(chat.host)!.click())
+    expect(railAgents(chat.document)).toEqual(['Claude Code'])
+    expect(chat.far['cliRuntimes.list']).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
   }

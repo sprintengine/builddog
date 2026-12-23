@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (agents that name their own models)
+
+- `cliRuntimes.list` marks a row's `catalog` with `chatNamesModels: true` where
+  the agent names its own models in a chat. The catalog's `models` are then its
+  terminal's, and a chat that moves to the agent takes its default.
+
 ### Added (video and sound in a chat)
 
 - `files.readImage` takes `purpose: "play"`, which reads a video or a sound of

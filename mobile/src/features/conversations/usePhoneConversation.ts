@@ -1343,11 +1343,12 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // Switch the chat to another model of its CLI.
+  // Switch the chat to another model of its CLI, or of the agent `cli` names,
+  // which the chat then moves to. The list read that follows says the rest.
   const setModel = useCallback(
-    (modelId: string) =>
+    (modelId: string, cli?: string) =>
       changeThread(
-        { kind: "setModel", modelId },
+        { kind: "setModel", modelId, ...(cli ? { cli } : {}) },
         {
           patch: { modelId },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedTheModel,

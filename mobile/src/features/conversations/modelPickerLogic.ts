@@ -265,6 +265,21 @@ export function newChatProviders(runtimes: readonly CliRuntime[]): PickerProvide
 }
 
 /**
+ * The other agents that an open chat can move to. One that names its own models
+ * is offered at its default alone: the ids that the desktop lists for it are its
+ * terminal's, which a chat refuses.
+ */
+export function otherChatProviders(runtimes: readonly CliRuntime[], current: string): PickerProvider[] {
+  return newChatProviders(
+    runtimes
+      .filter((runtime) => runtime.id !== current)
+      .map((runtime) =>
+        runtime.catalog?.chatNamesModels ? { ...runtime, catalog: { ...runtime.catalog, models: [] } } : runtime,
+      ),
+  );
+}
+
+/**
  * An open chat's rail: its own CLI alone, as the desktop's chat offers it,
  * with the models the desktop lists for the chat (`thread.models`), which are
  * the ones it can switch to. Where the desktop also lists its picker's rows

@@ -81,7 +81,11 @@ import {
   TruncatedText,
 } from '../ui'
 import type { WorkspaceSkill } from '../../../../shared/electron-api'
-import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../../shared/conversation-harness'
+import {
+  CONVERSATION_DEFAULT_MODEL_ID,
+  cliForConversationProvider,
+  conversationProviderForCli,
+} from '../../../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
@@ -110,7 +114,12 @@ import {
   agentPermissionChipLabel,
   selectedPermissionOption,
 } from '../workspace/agentComposer/agentSpawnShared'
-import { useAgentCliCatalogOptions } from '../workspace/agentComposer/useAgentComposer'
+import {
+  localAgentModelScope,
+  useAgentReportedModels,
+  withAgentReportedModels,
+} from '../workspace/agentComposer/agentReportedModels'
+import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
   parseStoredAttachments,
@@ -1792,6 +1801,7 @@ function ConversationChatBodyAt({
   // it is renamed the way an unnamed terminal agent is on load. A chat on
   // another machine is named there.
   const cliCatalogOptions = useAgentCliCatalogOptions()
+  const { chats: chatClis } = useLaunchableCliOptions()
   const derivedNameLabels = useMemo(() => {
     const labels = new Set<string>()
     for (const provider of providers)
@@ -3578,8 +3588,22 @@ function ConversationChatBodyAt({
         capabilities?.reasoningEfforts,
       )
     : null
+  // The other agents that the chat's machine runs chats with, which the chat can
+  // move to. Their efforts are left out: one is picked once the chat is there.
+  const movesAgents =
+    transport.capabilities.agentSwitch && transport.switchAgent && !binding.subagent && !dogThread && chatCli
+  const otherAgentsHere = movesAgents && !hostEngine ? chatClis.filter((option) => option.value !== chatCli) : []
+  // Those that name their own models are asked as the picker opens, as New chat asks them.
+  const otherAgentModels = useAgentReportedModels(otherAgentsHere, modelMenuOpen, localAgentModelScope(workspaceRoot))
+  const otherEngines: readonly CliRuntimeOption[] =
+    movesAgents && hostEngine
+      ? (binding.otherEngines ?? []).filter((option) => option.value !== chatCli)
+      : withAgentReportedModels(otherAgentsHere, otherAgentModels)
   const chatPickerOptions = chatCliOption
-    ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
+    ? [
+        modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption,
+        ...otherEngines.map(({ reasoningSelection: _efforts, ...option }): CliRuntimeOption => option),
+      ]
     : []
   // An agent that names its own models, with no session here and nothing
   // said in the chat's folder yet: opening its picker asks the agent, on a
@@ -4091,6 +4115,36 @@ function ConversationChatBodyAt({
       )
       .finally(() => setModelChanging(false))
   }
+  // The chat moves to another agent, which has it from the next message on.
+  // The machine that runs the chat checks and records it (the permission too),
+  // and the session here is over with the agent that had it.
+  const switchAgent = (cli: string, modelId: string) => {
+    setModelMenuOpen(false)
+    const root = binding.sessionRoot ?? workspaceRoot
+    if (modelChanging || !transport.switchAgent || !root) return
+    setActionError(null)
+    setPermissionNotice(null)
+    setModelChanging(true)
+    void transport
+      .switchAgent({ key: { workspaceRoot: root, workspaceId, agentId }, cli, modelId })
+      .then((result) => {
+        if (!result.ok) {
+          setActionError(result.message)
+          return
+        }
+        // A chat on another machine is listed with the session it has there.
+        if (!hostSession) dropLostSession()
+        const providerId = conversationProviderForCli(cli)
+        if (providerId) updateBinding({ conversation: { providerId, modelId } })
+        setPermissionNotice(result.notice ?? null)
+      })
+      .catch((error: unknown) =>
+        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheAgent),
+      )
+      .finally(() => setModelChanging(false))
+  }
+  const pickModel = (cli: string, modelId: string) =>
+    cli === chatCli ? selectModel(conversation.providerId, modelId) : switchAgent(cli, modelId)
   runAppCommandRef.current = (text, attachmentCount) => {
     const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands, chatCli)
     const efforts = capabilities?.reasoningEfforts ?? []
@@ -6659,18 +6713,22 @@ function ConversationChatBodyAt({
                       placement="top-start"
                       shortcutLabel={modelPickerShortcutLabel}
                       warn={composerPermissionWarn}
-                      onSelectCli={() => selectModel(conversation.providerId, CONVERSATION_DEFAULT_MODEL_ID)}
-                      onSelectModel={(_cli, next) =>
-                        selectModel(conversation.providerId, next ?? CONVERSATION_DEFAULT_MODEL_ID)
-                      }
+                      onSelectCli={(cli) => pickModel(cli, CONVERSATION_DEFAULT_MODEL_ID)}
+                      onSelectModel={(cli, next) => pickModel(cli, next ?? CONVERSATION_DEFAULT_MODEL_ID)}
                       onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
-                      {...(modelLocked && modelSwitch
-                        ? { groupNote: { cli: chatCli, note: appCopy.panels.agentChatView.modelIsSetOnceThe } }
-                        : {})}
+                      groupNote={(cli) =>
+                        cli === chatCli
+                          ? modelLocked && modelSwitch
+                            ? appCopy.panels.agentChatView.modelIsSetOnceThe
+                            : null
+                          : otherEngines.some((option) => option.value === cli)
+                            ? appCopy.panels.agentChatView.getsTheConversation
+                            : null
+                      }
                       // Permissions on the picker's trailing row beside effort, as
                       // a launch picks them: one place for how the agent runs.
                       // Where this chat cannot change them, the row has none.
-                      permissions={composerPermissions ?? (() => null)}
+                      permissions={(cli) => (cli === chatCli ? (composerPermissions?.() ?? null) : null)}
                     />
                   ) : (
                     // A provider that is not a CLI (an API-key provider) has no

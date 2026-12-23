@@ -587,6 +587,37 @@ Claude Code deletes the file of a session that has gone unused for a while,
 gone starts a new session, which is pointed at a file of the chat's messages as
 a handoff does it, and one line in the chat says so.
 
+A chat can move to another agent. Its model picker lists the other agents that
+its machine runs chats with, and says that the one on screen gets the
+conversation with the next message. A pick starts nothing and sends nothing: the
+old agent's session ends, one line in the chat says where it moved, and the
+person's next message starts the new agent (`ConversationRuntime.switchAgent`).
+That message carries the latest of the conversation, up to about 48,000
+characters with the older messages shortened, and names a file with all of its
+words. Pictures are not carried, only the words around them. Picking the old
+agent again before a message has gone takes the move back: that agent goes on in
+the session it had, with the permission setting and effort that the chat had. A
+chat with no messages yet has no session to go on in, and gets the setting and
+effort back. A setting that the person changed since the move stays as it is, and
+one that is looser than the managed policy or the calling device allows is not put
+back. After a message, or after an edit or a fork
+in the old agent's part, it starts a new session and is told what stands. Edit
+from here and Fork work on both sides of the line, and always leave the chat with
+the agent that it has now.
+
+An agent that names its own models is asked for them when the picker opens. A
+chat on another machine, and the phone, offer such an agent at its default alone.
+
+The chat keeps its permission setting where the new agent has it. Elsewhere it
+gets the nearest stricter one, and the chat says so. Accept edits, for one,
+becomes Manual with an agent that has no such mode
+(`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
+an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
+has that mode. The managed policy decides which agents are offered. A chat does
+not move while a turn, a question, an agent, a shell or a monitor is open in it,
+or while a sub-agent that it started has not ended, and a sub-agent's chat never
+does. The agents that it launched still report to it after the move.
+
 Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
 task. Claude Code runs those only while its process does, so BuildDog keeps an
 idle chat's process for one that is due within two hours, for up to a day after
@@ -1675,6 +1706,10 @@ each is reached only from the desktop that holds it.
   the next message from either machine starts the new session there. A repeat
   of the same command after a dropped connection is the same handoff. A
   machine without the capability offers Compact alone.
+- **A chat over there can move to another agent there.** Where the machine
+  advertises `conversation-agent-switch`, the picker lists that machine's other
+  agents (`cliRuntimes.list`), and a pick is that machine's to check and carry
+  out. A machine without it offers the chat's own agent alone.
 - **Edit from here and Revert work over there too** (owner report
   2026-10-25). Where the machine advertises `conversation-rewind` and lists
   the chat's provider as able (`capabilities.rewind`), each message offers

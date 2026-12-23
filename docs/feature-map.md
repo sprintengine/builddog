@@ -213,6 +213,13 @@ that is pointed at the chat's messages, with one line where that happened): foun
 `src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
 `packages/conversation-timeline/test/handoff.test.ts`.
 
+**Moving a chat to another agent** (the chat's model picker lists the other agents, and one line shows where the chat
+moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new agent is told in
+`src/main/conversation-handoff-recap.ts`; the checks and the permission in `src/server/core/conversation-host.ts` and
+`conversation-agent-switch.ts`; the pickers in `AgentChatView.tsx` and, on the phone, `ConversationScreen.tsx`. Tests:
+`src/main/conversation-runtime-switch.test.ts`, `src/server/core/conversation-host.agent-switch.test.ts`,
+`AgentChatView.paired.test.tsx`.
+
 **What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
 the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
 on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`

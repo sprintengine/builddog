@@ -449,6 +449,25 @@ export type ConversationRewindInput = { key: ConversationKey; turnSeq: number }
  */
 export type ConversationHandoffInput = { key: ConversationKey }
 /**
+ * Move a chat to another agent, which its next message starts and tells what
+ * was said (ConversationRuntime.switchAgent). `mode` is the one that the
+ * chat's record keeps it in, which the new agent must be able to run. `from`
+ * is the agent that the record names, for a chat that has never started.
+ */
+export type ConversationSwitchAgentInput = {
+  key: ConversationKey
+  providerId: string
+  modelId: string
+  mode?: ConversationSendTurnInput['mode']
+  from?: { providerId: string; modelId: string }
+}
+/** How a chat ran before a move, which picking the old agent again puts back, and what the move `gave` it. */
+export type ConversationSwitchUndo = {
+  had?: { preset: ConversationPermissionPreset; mode?: string; effort?: string }
+  gave?: { preset: ConversationPermissionPreset; mode?: string }
+}
+export type ConversationSwitchAgentResult = { ok: true } | { ok: false; message: string }
+/**
  * Start a new chat, `newAgentId`, holding this one up to a point: through the
  * reply of the turn `turnId` names, or up to (not including) the user message
  * at `turnSeq`. The new chat carries on by itself; this one is not touched.
