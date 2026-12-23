@@ -384,6 +384,9 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   // carries it out only after their press inside the frame while it holds the
   // keyboard.
   'tabs.focus': inFrame(null, 'workspace:read', 'client'),
+  // A quote in a chat's message box brings the chat to the front, so it needs
+  // the same press. The person reads it there and sends it, or does not.
+  'chat.quote': inFrame(null, 'workspace:read', 'client'),
   // Opening a web address takes the person out of BuildDog, so it too needs
   // their press inside the frame, and a desktop window asks them first. It
   // reaches nothing of the extension's or the machine's.

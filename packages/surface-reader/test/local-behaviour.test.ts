@@ -25,6 +25,7 @@ function open(
     openUrl: (url) => opened.push({ url }),
     openChat: (chat) => opened.push({ chat }),
     openFile: (file: SurfaceFileTarget) => opened.push(file),
+    quoteInChat: (quote) => opened.push({ quote }),
   })
   const created = reader.receive({
     surface: 'panel',
@@ -550,4 +551,31 @@ test('a value control whose bound path holds nothing shows the default that it g
   assert.equal(props('Switch').checked, true)
   assert.equal(props('Collapsible').open, true)
   assert.equal(props('Input').value, 'Ada')
+})
+
+test('openChat names an item, and quoteInChat its text, from a granted press alone', () => {
+  const press = (id: string, name: string, args: Record<string, unknown>) => ({
+    id,
+    component: 'Button',
+    text: id,
+    onPress: { functionCall: { '@call': name, args } },
+  })
+  const { reader, sent, opened } = open({ step: 'toolu_1', words: 'What it said' }, [
+    { id: 'root', component: 'Stack', children: ['at', 'long', 'quote', 'blank'] },
+    press('at', 'openChat', { id: 'agent-1', item: { '@path': '/step' } }),
+    press('long', 'openChat', { id: 'agent-1', item: 'x'.repeat(257) }),
+    press('quote', 'quoteInChat', { id: 'agent-1', workspaceId: 'ws-2', text: { '@path': '/words' } }),
+    press('blank', 'quoteInChat', { id: 'agent-1', text: '  ' }),
+  ])
+  const buttons = tree(reader).children as ComponentNode[]
+  const run = (index: number, gesture: boolean) =>
+    reader.dispatch((buttons[index]!.props!.onPress as { $callback: string }).$callback, [], { gesture })
+  for (const index of [0, 1, 2, 3]) run(index, false)
+  assert.deepEqual(opened, [])
+  for (const index of [0, 1, 2, 3]) run(index, true)
+  assert.deepEqual(opened, [
+    { chat: { id: 'agent-1', item: 'toolu_1' } },
+    { quote: { id: 'agent-1', workspaceId: 'ws-2', text: 'What it said' } },
+  ])
+  assert.deepEqual(sent, [])
 })

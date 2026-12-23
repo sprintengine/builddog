@@ -23,6 +23,7 @@
 // refuses the move.
 
 import { SURFACE_VIEW_STATE } from './components/surface-catalog.js'
+import { CHAT_QUOTE_MAX_CHARS } from './chat-quote.js'
 import { readSurfaceDoorNav, SURFACE_DOOR_NAV_SELECTED_PATH, type ExtensionDoorNav } from './door-nav.js'
 import type { ComponentNode } from './components/tree.js'
 import type { JsonValue } from './json-value.js'
@@ -60,8 +61,9 @@ export type HeadlessSurfaceReaderModule = {
   createSurfaceReader(options: {
     send(up: SurfaceUp): void
     openUrl?(url: string): void
-    openChat?(chat: { id: string; workspaceId?: string }): void
+    openChat?(chat: { id: string; workspaceId?: string; item?: string }): void
     openFile?(file: { path: string; line?: number; column?: number; workspaceId?: string }): void
+    quoteInChat?(quote: { id: string; workspaceId?: string; text: string }): void
     locale?: string
     timeZone?: string
   }): HeadlessSurfaceReader
@@ -147,8 +149,14 @@ export type OpenedSurface = PanelControls & {
   readonly warnings: readonly string[]
   /** Addresses that `openUrl` opened. */
   readonly openedUrls: readonly string[]
-  /** Chats that `openChat` brought to the front: the agent's id, and the workspace when the press named one. */
-  readonly openedChats: readonly { id: string; workspaceId?: string }[]
+  /** Chats that `openChat` brought to the front: the agent's id, with the workspace and the item when the press named them. */
+  readonly openedChats: readonly { id: string; workspaceId?: string; item?: string }[]
+  /**
+   * Quotes that `quoteInChat` put in a chat's message box, with the workspace
+   * when the press named one. A text of more than 8,000 characters is not
+   * among them: BuildDog refuses it, so it is in `errors`.
+   */
+  readonly chatQuotes: readonly { id: string; workspaceId?: string; text: string }[]
   /** Files that `openFile` brought to the front, with the workspace when the press named one. */
   readonly openedFiles: readonly { path: string; line?: number; column?: number; workspaceId?: string }[]
   /** The viewer's edits that the worker has not answered yet, oldest first. */
@@ -229,7 +237,8 @@ export async function openSurface(
   const errors: string[] = []
   const warnings = new Set<string>()
   const openedUrls: string[] = []
-  const openedChats: { id: string; workspaceId?: string }[] = []
+  const openedChats: { id: string; workspaceId?: string; item?: string }[] = []
+  const chatQuotes: { id: string; workspaceId?: string; text: string }[] = []
   const openedFiles: { path: string; line?: number; column?: number; workspaceId?: string }[] = []
   const held: SurfaceDown[] = []
   const inFlight = new Set<Promise<unknown>>()
@@ -249,6 +258,13 @@ export async function openSurface(
     openUrl: (url) => openedUrls.push(url),
     openChat: (chat) => openedChats.push(structuredClone(chat)),
     openFile: (file) => openedFiles.push(structuredClone(file)),
+    quoteInChat(quote) {
+      if (quote.text.length > CHAT_QUOTE_MAX_CHARS)
+        errors.push(
+          `quoteInChat takes a text of at most ${CHAT_QUOTE_MAX_CHARS} characters, and this one has ${quote.text.length}.`,
+        )
+      else chatQuotes.push(structuredClone(quote))
+    },
     send(up) {
       sent.push(up)
       // The action runs as the viewer until it has answered, as BuildDog runs it.
@@ -446,6 +462,7 @@ export async function openSurface(
     },
     openedUrls,
     openedChats,
+    chatQuotes,
     openedFiles,
     get pendingEdits() {
       return [...reader.pendingEdits]

@@ -1617,6 +1617,20 @@ describe('createFakeFrameHost', () => {
     assert.deepEqual(await studio.host.call('links.open', { url: pr }), { opened: true })
     await assert.rejects(studio.host.call('links.open', { url: pr }), { code: 'not_permitted' })
     assert.deepEqual(frame.openedLinks, [pr])
+    // A chat opens at an item, and takes a quote, each from a press of its own.
+    const quote = { workspaceId: 'ws-app', id: 'agent-1', text: 'Three files changed.' }
+    await assert.rejects(studio.host.call('chat.quote', quote), { code: 'not_permitted' })
+    frame.grantGesture()
+    assert.deepEqual(await studio.host.call('chat.quote', quote), { quoted: true })
+    frame.grantGesture()
+    await assert.rejects(studio.host.call('chat.quote', { ...quote, text: 'x'.repeat(8001) }), {
+      code: 'invalid_params',
+    })
+    assert.deepEqual(frame.chatQuotes, [quote])
+    const step = { workspaceId: 'ws-app', kind: 'chat' as const, id: 'agent-1', item: 'toolu_1' }
+    frame.grantGesture()
+    assert.deepEqual(await studio.host.call('tabs.focus', step), { focused: true, found: true })
+    assert.deepEqual(frame.focusedTabs, [step])
     const themes: unknown[] = []
     studio.on('theme', (theme) => themes.push(theme))
     frame.setColorScheme('dark')

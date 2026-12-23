@@ -215,3 +215,34 @@ test('a press in a door opens a chat or a file in the workspace that it names', 
   assert.deepEqual(view.errors, [])
   await view.close()
 })
+
+test('a press opens a chat at an item and puts a quote in a chat, and a quote that is too long is an error', async () => {
+  const fake = createFakeMainHost({ manifest: MANIFEST } as never)
+  const door = definePanel({
+    id: 'tasks',
+    layout: Stack({
+      children: [
+        Button({ text: 'Show', onPress: call('openChat', { id: 'agent-2', workspaceId: 'ws-1', item: 'toolu_1' }) }),
+        Button({
+          text: 'Quote',
+          onPress: call('quoteInChat', { id: 'agent-2', workspaceId: 'ws-1', text: 'Three files changed.' }),
+        }),
+        Button({
+          text: 'Long',
+          onPress: call('quoteInChat', { id: 'agent-2', workspaceId: 'ws-1', text: 'x'.repeat(8001) }),
+        }),
+      ],
+    }),
+  })
+  fake.host.registerPanels([door])
+  const view = await openSurface(fake, { panelId: 'tasks' })
+  await view.press({ text: 'Show' })
+  await view.press({ text: 'Quote' })
+  assert.deepEqual(view.openedChats, [{ id: 'agent-2', workspaceId: 'ws-1', item: 'toolu_1' }])
+  assert.deepEqual(view.chatQuotes, [{ id: 'agent-2', workspaceId: 'ws-1', text: 'Three files changed.' }])
+  assert.deepEqual(view.errors, [])
+  await view.press({ text: 'Long' })
+  assert.equal(view.chatQuotes.length, 1)
+  assert.match(view.errors.join(), /at most 8000 characters/)
+  await view.close()
+})
