@@ -101,6 +101,7 @@ import {
 } from '../../../../shared/workspace'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { environmentRouteOf } from '../../../../shared/environments'
+import type { ExecutionHostId } from '../../../../shared/execution-host'
 import { usePendingEditorReveal } from '../../utils/agentEditorReveal'
 import { hasHighlightOverride, isStarred } from '../../utils/highlight'
 import { projectColorKey, projectHue, resolveProjectColor, type ProjectColor } from '../../utils/projectColor'
@@ -375,7 +376,8 @@ type WorkspaceSidebarProps = {
   newChatOpen?: boolean
   // Scope a new chat to a specific project folder (workspace-row context menu).
   // The panel owns the agent/engine choice — the sidebar only opens it.
-  onNewChatInFolder: (folderPath: string) => void
+  /** `hostId`: the WSL distribution it starts on, for a folder that does not name one. */
+  onNewChatInFolder: (folderPath: string, hostId?: ExecutionHostId) => void
   /**
    * Open New chat on a paired machine's project: the project the chat
    * `workspaceId` there stands in. Absent, a paired machine's chats and
@@ -1925,7 +1927,7 @@ function WorkspaceSidebar({
     )
   const startRemoteNewChat = (target: RemoteNewChat) => {
     if ('machine' in target) onNewChatOnMachine?.(target.machine)
-    else onNewChatInFolder(target.folder)
+    else onNewChatInFolder(target.folder, target.hostId)
   }
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>

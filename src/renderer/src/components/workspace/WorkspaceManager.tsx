@@ -859,7 +859,7 @@ export default function WorkspaceManager() {
     // or header): the panel starts on that machine and project. A chat that
     // machine refused reopens it on the folder or on no project it was sent to.
     remoteProject?: RemoteSeed | null
-    // Opened over a chat in a WSL distribution: the distribution it starts on.
+    // Opened over a chat in a WSL distribution, or from its row: the distribution it starts on.
     hostId?: ExecutionHostId
     // Opened by `chat.newWithoutWorktree`: the worktree chip starts off.
     worktreeOff?: boolean
@@ -4983,7 +4983,10 @@ export default function WorkspaceManager() {
   const openNewChatDraftId = useSyncExternalStore(subscribeNewChatDrafts, () =>
     currentNewChatDraftId(workspaceWindowId),
   )
-  const sidebarNewChatInFolder = useStableCallback((folderPath: string) => openNewChatPanel(folderPath))
+  const sidebarNewChatInFolder = useStableCallback((folderPath: string, hostId?: ExecutionHostId) => {
+    openNewChatPanel(folderPath)
+    if (hostId) setNewChatPanelState((prev) => (prev ? { ...prev, hostId } : prev))
+  })
   // A paired machine's project: the panel opens as for any project, then
   // picks that machine and project itself (`NewAgentPanel.remoteProject`).
   const sidebarNewChatOnMachine = useStableCallback((remoteProject: { route: string; workspaceId: string }) => {
