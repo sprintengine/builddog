@@ -205,3 +205,21 @@ test("a paired desktop's chat folder is that desktop's own spelling, and a list 
   } as never
   expect(JSON.parse(chatFolderThereOf(unread, 'c'))).toEqual([false, null, true])
 })
+
+test("a shell beside another machine's chat waits for its folder, whichever server runs it", async () => {
+  const { shellWaitsForFolder } = await import('./paneFolder')
+  const { paneReachOf } = await import('./paneChat')
+  const at = (route: string | null) =>
+    paneReachOf({ environment: route ? { route, name: 'build-box' } : null, chatId: 'chat-1' })
+  const waits = (route: string | null, found: boolean, known: boolean, override: string | null = null) =>
+    shellWaitsForFolder(at(route), { found }, { known }, override)
+  // A WSL distribution's shell is run by this computer, and still starts in the chat's folder there.
+  expect(waits('wsl:Ubuntu', false, false)).toBe(true)
+  expect(waits('wsl:Ubuntu', true, false)).toBe(false)
+  expect(waits('wsl:Ubuntu', false, false, '/home/dev/repo')).toBe(false)
+  for (const route of ['ssh:ssh-1', 'tailnet:c1']) {
+    expect(waits(route, true, false)).toBe(true)
+    expect(waits(route, true, true)).toBe(false)
+  }
+  expect(waits(null, false, false)).toBe(false)
+})
