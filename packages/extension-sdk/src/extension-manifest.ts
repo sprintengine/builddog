@@ -438,7 +438,7 @@ const doorObject = (): ObjectNode => {
       },
       railIcon: {
         node: pathNode(['.svg']),
-        doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
+        doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. An image in one colour, with a \`fill\` on its \`<svg>\`, takes the ink of BuildDog’s own glyphs, and one with more colours keeps them. BuildDog draws it as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
         since: V1,
         example: 'assets/rail.svg',
       },
