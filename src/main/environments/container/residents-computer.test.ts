@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import type { SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
@@ -15,6 +15,7 @@ type Machine = SavedSshEnvironment & { state: string; container: SavedContainer 
 function setup() {
   const calls: string[] = []
   let saved: Machine | null = null
+  let held = false
   const heard = { changed: () => {}, connected: (_: { id: string }) => {}, used: (_: string) => {} }
   const world = {
     calls,
@@ -61,12 +62,14 @@ function setup() {
     list: () => (saved ? [saved] : []),
     addContainer: (entry) => {
       saved = { ...entry, state: 'idle' }
+      held = false
       heard.changed()
     },
     updateContainer: (_id, patch) => set(patch),
     docker: () => docker,
     startResidentsContainer: async (id) => {
       if (!world.inDocker) return { ok: false, message: 'no such container' }
+      if (held) return { ok: false, message: 'not connected' }
       calls.push('start')
       set({ stopped: false }, 'connected')
       heard.connected({ id })
@@ -77,7 +80,12 @@ function setup() {
       set({ stopped: true }, 'idle')
       return { ok: true }
     },
-    disconnect: () => set({}, 'idle'),
+    // As the person's own Disconnect: nothing connects it again in the background.
+    disconnect: () => {
+      held = true
+      set({}, 'idle')
+    },
+    rest: () => set({}, 'idle'),
     forget: async () => {
       saved = null
       heard.changed()
@@ -271,4 +279,26 @@ test('deleting it takes its home and its logins, and can be tried again when the
   expect(calls.slice(0, 2)).toEqual(['remove with its home', 'remove builddog-logins-residents'])
   expect(world.saved()).toBeNull()
   expect(computer.state()).toEqual({ state: 'none', steps: [], problem: null })
+})
+
+test('it is looked at again only once the look before has finished, and never after the end', async () => {
+  const { computer } = setup()
+  vi.useFakeTimers()
+  try {
+    let finish = () => {}
+    const looks = vi.spyOn(computer, 'check').mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    computer.begin()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(looks).toHaveBeenCalledTimes(1)
+    finish()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(looks).toHaveBeenCalledTimes(2)
+    // The app quits while it is being looked at.
+    computer.end()
+    finish()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(looks).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
 })

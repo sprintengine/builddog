@@ -15,6 +15,13 @@ place: this computer, or an SSH machine that has Docker (Colima on a Mac is
 just a Docker host). Everything that a chat on an SSH machine has, a chat in a
 container has, because the container runs BuildDog's server as a machine does.
 
+One container belongs to no chat: the one that the long-lived agents share
+(`SavedContainer.residents`, `docs/design/long-lived-agents.md`). It is made
+from an image, and on a logins volume, of its own, without the repository
+cache, and only the class that owns its life (`container/residents-computer.ts`)
+stops, updates or deletes it. What this file says of a chat's container is true
+of it only where that document says so.
+
 ## Always on
 
 Containers are always on (owner, 2026-12-10), on Windows too (Docker on
@@ -159,7 +166,8 @@ sessions.
 
 One Docker volume per Docker host, `builddog-logins` (labelled
 `builddog.logins=1`), is mounted at `/studio-logins` in every
-container BuildDog makes on that host. It holds every agent's login and the git
+container BuildDog makes on that host, except the long-lived agents', which has
+`builddog-logins-residents`. It holds every agent's login and the git
 and GitHub credentials, so signing in once on a host serves every container
 there, and a container that is deleted keeps them. Each CLI is
 pointed there by its own variable, set on the container, read from where that
@@ -760,7 +768,8 @@ while it is connected. The socket counts against the device's 32 sockets,
 keeps a chat container from resting while it is open, and closes when the
 device is removed or its grant changes (becoming the owner's own or no longer
 being it included), or when the desktop's owner connection to that server
-ends.
+ends. The long-lived agents' container is carried only for the owner's own
+devices, and is started first when it is stopped.
 
 **A stale grant is refused.** A container that was made again has a server
 with another id, so a ticket for the old id is refused, both by the desktop

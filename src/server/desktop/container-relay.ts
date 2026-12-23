@@ -23,7 +23,9 @@ import { copy } from '../../shared/copy'
 // them from the shared list of places: they hold no chat of this desktop's,
 // so a guest here has nothing there that it may do here (owner rulings
 // 2026-12-13 for containers made by hand, and 2026-12-18 for WSL
-// distributions and SSH machines). None of those is started from afar: a
+// distributions and SSH machines). The container that the long-lived agents
+// share carries only the owner's own device too, but it holds this desktop's
+// own agents, so it is started for that device as a chat's container is. None of those is started from afar: a
 // stopped container made by hand is refused, and so is a distribution or an
 // SSH machine whose server is not running now.
 //
@@ -71,7 +73,7 @@ export type ContainerRelayDeps = {
   machineOf?(environmentId: string): Promise<CarriedMachine | null>
   /** That machine's server if it runs now, else null. It never starts one. */
   running?(machine: CarriedMachine): Promise<CarriedServer | null>
-  /** Start a stopped chat container (main's), answered once its server answers. */
+  /** Start a stopped chat container, or the long-lived agents' (main's), answered once its server answers. */
   start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
   /** This desktop's owner client of a container's server. */
   owner(route: string): Promise<{ client: StudioClient }>
@@ -127,7 +129,7 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
         const entry = carried.entry
         if (entry.chat === false && !device.owner)
           return { ok: false, code: 'unknown_route', message: words.notCarriedHere }
-        if (entry.chat === false && entry.stopped)
+        if (entry.chat === false && !entry.residents && entry.stopped)
           return { ok: false, code: 'unavailable', message: words.handMadeStopped }
         if (entry.stopped) {
           const started = await deps.start(entry.machine)
@@ -181,7 +183,7 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
       const entry = carried.entry
       const stream = await deps.openWindowStream(routeOf(entry.machine))
       // A container made by hand is not stopped for being idle, so its use is not told.
-      if (entry.chat === false) return stream
+      if (entry.chat === false && !entry.residents) return stream
       // Told now, and again each minute until the socket closes.
       let timer: ReturnType<typeof setTimeout> | null = null
       const tell = (): void => {

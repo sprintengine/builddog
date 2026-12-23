@@ -97,6 +97,7 @@ import type {
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import { createMachineChatAttention } from './machine-chat-attention'
 import type { EnvironmentEntry } from '../../shared/environments'
+import { createShellComputerPort } from '../residents/shell-computer-port'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import { residentsAvailability } from '../../shared/residents'
 import type { ResidentsComputerPort } from '../residents/computer-port'
@@ -327,6 +328,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           error instanceof Error ? error.message : String(error),
         ),
       }))
+  // The container that the person's long-lived agents share, which the shell makes, starts and stops.
+  const residentsComputer = createShellComputerPort({
+    rpc,
+    environments: shellEnvironments,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'agents', title: 'Long-lived agents', message })
+    },
+  })
   // A chat's own container is the shell's to make. A window's and the
   // phone's create and the agents' tools all go through this.
   const chatContainerRequests = createChatContainerRequests({
@@ -482,10 +491,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ? terminals.launchService.launch(request)
       : Promise.resolve({ ok: false, code: 'terminals_unavailable', message: TERMINALS_UNAVAILABLE })
 
-  // The person's long-lived agents (server/residents). RESIDENTS' COMPUTER GOES
-  // HERE: `residentsComputer` is the port to their container. While it is null
-  // this server does not serve `residents.*`.
-  const residentsComputer: ResidentsComputerPort | null = null
+  // The person's long-lived agents (server/residents), on the container that the shell holds.
   const residents = await openDesktopResidents(residentsComputer, {
     storePath: join(envelope.dataDir, 'residents.json'),
     settings: agentLaunchSettings,
@@ -550,7 +556,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // The long-lived agents' container is no machine of the person's.
       return entries.filter(
         (entry) =>
-          (entry.environmentId === null || entry.environmentId !== residents?.environmentId()) &&
+          (entry.environmentId === null || entry.environmentId !== residents.environmentId()) &&
           !entry.descriptor?.capabilities.includes(STUDIO_RESIDENT_COMPUTER_CAPABILITY),
       )
     },
@@ -665,7 +671,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       containerOf,
       machineOf: carriedMachineOf,
       running: runningServer,
-      start: startChatContainer,
+      start: (machine) =>
+        handMadeContainers.some((entry) => entry.machine === machine && entry.residents)
+          ? residentsComputer.startForDevice()
+          : startChatContainer(machine),
       owner: (route) => shellEnvironments.owner(route),
       openWindowStream: (route) => shellEnvironments.openWindowStream(route),
       used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
@@ -748,7 +757,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
     containerChats: { list: (options) => containerChatRows.list(options) },
-    ...(residents ? { residents } : {}),
+    residents,
     // A chat's own container is the shell's to make.
     chatContainers: chatContainerRequests,
     // The peek card and a pull request refresh, where the sessions run: here.
@@ -918,7 +927,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     .catch(() => undefined)
   sendTerminalSessions()
   modules.startup()
-  residents?.start()
+  residents.start()
   // The boot pass of model discovery runs where its cache lives, a little
   // after start, so its probes do not compete with the window's first paint.
   const discoveryTimer = setTimeout(() => {
@@ -957,7 +966,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       signInTable?.stopAll()
       containerChatRows.close()
       machineChatAttention.close()
-      await residents?.close()
+      await residents.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that
@@ -1052,16 +1061,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   return running
 }
 
-/** The long-lived agents, once there is a container for them: on by the switch and the policy as they stand. */
+/** The long-lived agents: on by the switch and the policy as they stand. */
 async function openDesktopResidents(
-  computer: ResidentsComputerPort | null,
+  computer: ResidentsComputerPort,
   input: {
     storePath: string
     settings: ReturnType<typeof createStudioCore>['agentLaunchSettings']
     onPhase: (event: AgentPhaseEvent) => void
   },
-): Promise<ResidentsService | null> {
-  if (!computer) return null
+): Promise<ResidentsService> {
   const { settings } = input
   const service = await createResidentsService({
     computer,

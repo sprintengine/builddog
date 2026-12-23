@@ -10,7 +10,7 @@ import { containerImage, imageTag, withServerLayer, type ContainerImage, type Im
 // It is built at the place and never published or pulled, since Chrome is not
 // BuildDog's to redistribute.
 
-/** Where Chrome is in the image. The server there is told by `BUILDDOG_RESIDENTS_CHROME`. */
+/** Where Chrome is in the image, which tells the server in it by `BUILDDOG_RESIDENTS_CHROME`. */
 export const RESIDENTS_CHROME = '/opt/chrome/chrome'
 /** Where `agent-browser` is unpacked, with the guides that it reads from beside its program. */
 const AGENT_BROWSER_ROOT = '/opt/agent-browser'
@@ -64,6 +64,7 @@ export function residentsImage(server?: ImageServer | null): ContainerImage {
     ' && echo "$sum  /tmp/chrome.zip" | sha256sum -c - \\',
     ' && unzip -q /tmp/chrome.zip -d /tmp && mv "/tmp/chrome-$on" /opt/chrome && rm /tmp/chrome.zip \\',
     ` && ${RESIDENTS_CHROME} --version`,
+    `ENV BUILDDOG_RESIDENTS_CHROME=${RESIDENTS_CHROME}`,
     '',
     '# The real agent-browser. The server puts its own command of that name earlier on the PATH of an',
     '# agent, in the home, and that one runs this one.',

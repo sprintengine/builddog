@@ -658,6 +658,11 @@ export class SshEnvironments {
     return { ok: true }
   }
 
+  /** Let a machine's session go, as `disconnect` does, but leave it free to be connected again in the background. */
+  rest(id: string): void {
+    this.machines.get(id)?.rest()
+  }
+
   async stopServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
