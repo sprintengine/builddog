@@ -2,10 +2,12 @@ import React, { useState, type JSX, type ReactNode } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
+import { doorNavProgressTotal } from '../../../../../packages/extension-sdk/src/door-nav'
 import type { JoinedDoorNavItem } from '../../../../../packages/surface-reader/src/door-nav-join'
 import { ChevronLeftIcon, NewChatIcon } from '../AppIcons'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { RowButton } from '../ui/RowButton'
+import { StackedProgress } from '../ui/StackedProgress'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSidebarHidden } from '../workspace/globalSurface/contextRail'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
@@ -59,6 +61,45 @@ export function ExtensionDoorPage({
     >
       {children ?? <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />}
     </GlobalSurfaceShell>
+  )
+}
+
+/**
+ * A row's words: its label, over its progress when it counts anything (the
+ * share that is done at the end of the line, and the bar under it), or else
+ * over its quieter second line.
+ */
+function DoorNavRowText({ item }: { item: JoinedDoorNavItem }): JSX.Element {
+  const { progress } = item
+  const total = progress ? doorNavProgressTotal(progress) : 0
+  if (!progress || total === 0)
+    return (
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{item.label}</span>
+        {item.detail ? <span className="truncate text-meta text-[color:var(--text-subtle)]">{item.detail}</span> : null}
+      </span>
+    )
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-1.5 py-1">
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        <span
+          aria-hidden="true"
+          className="shrink-0 text-meta font-normal tabular-nums text-[color:var(--text-subtle)]"
+        >
+          {`${progress.done}/${total}`}
+        </span>
+      </span>
+      <StackedProgress
+        label={item.label}
+        counts={{
+          done: progress.done,
+          review: progress.inReview,
+          progress: progress.inProgress,
+          remaining: progress.remaining,
+        }}
+      />
+    </span>
   )
 }
 
@@ -156,12 +197,7 @@ export function DoorNavRail({
                     {/* The rail's icon slot, kept empty, so the labels stand on the
                         line that the Chats row and the chat list put theirs. */}
                     <span aria-hidden="true" className="size-icon-sm shrink-0" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{item.label}</span>
-                      {item.detail ? (
-                        <span className="truncate text-meta text-[color:var(--text-subtle)]">{item.detail}</span>
-                      ) : null}
-                    </span>
+                    <DoorNavRowText item={item} />
                   </RowButton>
                 </li>
               ))}

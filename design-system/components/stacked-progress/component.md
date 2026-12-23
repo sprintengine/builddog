@@ -27,10 +27,9 @@ them too.
 ## Variants
 
 - **Stages** (default) — one segment per stage, each as wide as its count.
-  The stages take the lifecycle's tones, so the bar agrees with the lane
-  glyphs it summarises: `--done` in `status.good`, `--review` in
-  `status.warn`, `--progress` in `accent.primary`, `--remaining` the bare
-  track in `border.default`.
+  Each stage has a status tone of its own: `--done` in `status.good`,
+  `--review` in `status.warn`, `--progress` in `status.info`, `--remaining`
+  the bare track in `border.default`.
 - **`--cells`** — one segment per item, every cell the same width, for a
   handful of things a person counts: the agents of a workflow. The order
   still runs done, in review, in progress, remaining.
@@ -56,8 +55,8 @@ them too.
 - **Four stages at most.** A board with more lanes folds them into these four
   (a blocked lane counts as remaining, a lane of work waiting on a person as
   in review). A bar of seven colours is a legend nobody reads.
-- **Not an accent field.** The in-progress share is the accent as ink marking
-  a live process, inside the accent budget because the bar is a 4px rule.
+- **Never the accent.** The accent is the same green as done, so in a 4px bar
+  work in progress would read as finished.
 
 ## Accessibility
 
