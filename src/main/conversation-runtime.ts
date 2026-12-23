@@ -339,7 +339,9 @@ type RuntimeSession = ConversationSessionSummary & {
   // history from then on, so a skill that stays attached is run once, not on
   // every message.
   invokedSkills?: Set<string>
-  approvalRequests: Map<string, PermissionModeRequest>
+  // Every request that waits on an answer, with the turn that its card is in:
+  // a steer can have moved the chat on to a later one.
+  approvalRequests: Map<string, PermissionModeRequest & { turnId?: string }>
   // Never among the pending requests, which a turn waits on.
   openQuestions: Map<string, OpenQuestion>
   // The mode and the effort that the last turn ran in.
@@ -3822,6 +3824,25 @@ export class ConversationRuntime {
     // A preview still waiting when its turn ends is the newest output of a
     // tool that never sent a final one: it goes out ahead of the turn's end.
     if (ends) await this.flushToolPreviews(session)
+    // Nor can a request outlive the turn: nobody can answer one that is still
+    // open once its agent has stopped. A failed turn takes the cards of its own
+    // with it in every reader, so those go unsaid.
+    if (ends) {
+      const failedTurnId = event.type === 'turn_failed' ? (eventTurnId ?? session.activeTurnId) : null
+      for (const [requestId, request] of [...session.approvalRequests])
+        if (failedTurnId === null || request.turnId !== failedTurnId)
+          await this.emitNow(
+            session,
+            this.eventForSession(session, 'approval_resolved', {
+              requestId,
+              approved: false,
+              cancelled: true,
+              ...(eventTurnId ? { turnId: eventTurnId } : {}),
+            }),
+            { turnId: options.turnId, allowCanceledTurnId: options.allowCanceledTurnId },
+          )
+      session.approvalRequests.clear()
+    }
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     // Preparing stores the output in the tool's detail file, so it happens for
     // every event, including a preview that is then held back.
@@ -3860,7 +3881,8 @@ export class ConversationRuntime {
     let automaticRequestId: string | undefined
     if (isOpenQuestion(stamped)) stamped.payload = { ...stamped.payload, ...session.lastTurnRan }
     else if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
-      const request: PermissionModeRequest = {
+      const request: PermissionModeRequest & { turnId?: string } = {
+        turnId: eventTurnId,
         action: String(stamped.payload.action ?? ''),
         input: stamped.payload.input,
         toolKind: stamped.payload.toolKind as PermissionModeRequest['toolKind'],

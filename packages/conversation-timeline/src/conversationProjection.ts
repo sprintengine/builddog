@@ -993,9 +993,15 @@ export function projectConversation(
       tool.completedAt = at
       tool.outputStatus ??= 'stopped'
     }
+    // A question that no turn waits on is answered with a message, which
+    // starts the session again.
+    cancelOpenRequests()
+  }
+
+  // A turn that ended takes every request with it, one from an earlier turn that
+  // a steer moved on included: nobody can answer it once the agent has stopped.
+  const cancelOpenRequests = (): void => {
     for (const approval of approvals.values())
-      // A question that no turn waits on is answered with a message, which
-      // starts the session again.
       if (approval.status === 'pending' && approval.blocking !== false) approval.status = 'cancelled'
   }
 
@@ -1379,7 +1385,7 @@ export function projectConversation(
         const approval = requestId ? approvals.get(requestId) : undefined
         if (approval) {
           const approved = event.payload?.approved === true
-          approval.status = approved ? 'approved' : 'denied'
+          approval.status = approved ? 'approved' : event.payload?.cancelled === true ? 'cancelled' : 'denied'
           approval.answers = readAnswers(event.payload)
           approval.autoApproved = readBoolean(event.payload, 'autoApproved')
           approval.ruleLabel = readString(event.payload, 'ruleLabel')
@@ -1517,6 +1523,7 @@ export function projectConversation(
         break
       }
       case 'turn_completed': {
+        if (event.payload?.steered !== true) cancelOpenRequests()
         if (turnId) {
           const turn = ensureTurn(turnId)
           closeReasoning(turn, event.createdAt)
@@ -1571,6 +1578,7 @@ export function projectConversation(
             if (approval?.status === 'pending') approval.status = 'cancelled'
           }
         }
+        cancelOpenRequests()
         if (!interrupted) {
           lastError = reason ?? 'The turn failed.'
           lastErrorDetail = readString(event.payload, 'message') ?? null

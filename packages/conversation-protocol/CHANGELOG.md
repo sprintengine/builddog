@@ -27,6 +27,9 @@
   desktop declines it and gives the agent the words: with the refusal where the
   agent takes a reason, else in the turn, else as the next message. A desktop
   built before it drops the member and holds the message.
+- **`cancelled` on an `approval_resolved`.** It is `true` where the request's
+  turn, or a turn that went on from it, ended with nobody having answered.
+  `approved` is `false` beside it, which is what a reader built before it reads.
 - **One queued message can be sent now or moved.** `sendQueuedNow` with a
   `queuedId` sends a message that the desktop holds ahead of the others: into
   the running turn where the provider takes one, else in place of it.
