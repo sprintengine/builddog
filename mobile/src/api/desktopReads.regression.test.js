@@ -7,7 +7,7 @@ const test = require("node:test");
 // protocol: the shares, read only where the grant reaches them.
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
-const { readDesktopSnapshot } = require(path.join(buildRoot, "src/api/desktopReads.js"));
+const { chooseHomeMachine, readDesktopHomeMachine, readDesktopSnapshot, setDesktopTakesPart } = require(path.join(buildRoot, "src/api/desktopReads.js"));
 const { closeDesktopStudios } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "src/__verify__/fakeDesktopStudio.js"));
 
@@ -47,5 +47,41 @@ test("a desktop past this app's protocol is said as this app to update, not the 
   assert.equal(refused.ok, false);
   assert.equal(refused.errorCode, "command_not_supported");
   assert.match(refused.message, /needs BuildDog protocol 98 or newer.*Update this app\./);
+  closeDesktopStudios();
+});
+
+const homeState = { home: null, takesPart: true, upToDate: false, waiting: [], lastSyncedAt: null, candidates: [] };
+const homeDesktop = (over = {}) =>
+  fakeDesktopStudio({ scopes: ["files:read", "settings:write"], owner: true, answer: () => homeState, ...over });
+const over = (desktop) => ({ fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
+
+test("the owner's phone reads how a desktop stands with the home machine, and may change it", async () => {
+  const desktop = homeDesktop();
+  const at = target();
+  assert.deepEqual((await readDesktopHomeMachine(at, over(desktop))).data, { state: homeState, canChange: true });
+  await chooseHomeMachine(at, "env-mac-mini", over(desktop));
+  await setDesktopTakesPart(at, false, over(desktop));
+  const [, choose, takesPart] = desktop.requests;
+  assert.equal(choose.method, "homeMachine.choose");
+  assert.equal(choose.params.environmentId, "env-mac-mini");
+  assert.equal(takesPart.method, "homeMachine.setTakesPart");
+  assert.equal(takesPart.params.takesPart, false);
+  closeDesktopStudios();
+});
+
+test("a pairing that is not the owner's own is told nothing of the home machine, and asks nothing", async () => {
+  const desktop = homeDesktop({ scopes: ["workspaces:read", "files:read", "settings:write"], owner: false });
+  const read = await readDesktopHomeMachine(target(), over(desktop));
+  assert.ok(read.ok);
+  assert.equal(read.data, null);
+  assert.equal(desktop.requests.length, 0);
+  closeDesktopStudios();
+});
+
+test("a desktop that does not serve the home machine is said to need an update", async () => {
+  const desktop = homeDesktop({ withoutCapabilities: ["home-machine"] });
+  const read = await readDesktopHomeMachine(target(), over(desktop));
+  assert.deepEqual(read.data, { needsUpdate: true });
+  assert.equal(desktop.requests.length, 0);
   closeDesktopStudios();
 });
