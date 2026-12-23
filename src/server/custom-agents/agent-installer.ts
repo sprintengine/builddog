@@ -9,7 +9,20 @@
 
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { chmod, lstat, mkdir, mkdtemp, open, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -121,15 +134,24 @@ async function checkUnpacked(folder: string): Promise<void> {
   if ([...linked.values()].some((left) => left > 0)) throw new Error(words.archiveIsUnsafe)
 }
 
-/** The program that a package runs as, chosen as `npx` chooses it. */
+/**
+ * The file that a package runs as, chosen as `npx` chooses it. It is read from
+ * the package and not from npm's `.bin` folder: npm 10 makes no link there for
+ * a package with an install script when it runs none, and two packages can want
+ * the same name there.
+ */
 function packageProgram(name: string, manifest: unknown): string | null {
   const bin = isRecord(manifest) ? manifest.bin : null
-  const own = basename(name)
-  const names = typeof bin === 'string' ? [own] : isRecord(bin) ? Object.keys(bin) : []
-  const same = isRecord(bin) && new Set(Object.values(bin)).size === 1
-  const chosen = names.includes(own) ? own : names.length === 1 || same ? names[0] : null
-  return chosen && /^[\w.-]+$/.test(chosen) ? chosen : null
+  const programs: Record<string, unknown> = isRecord(bin) ? bin : { [basename(name)]: bin }
+  const different = new Set(Object.values(programs))
+  const chosen = programs[basename(name)] ?? (different.size === 1 ? [...different][0] : null)
+  return typeof chosen === 'string' && staysInside(chosen) ? chosen.replace(/^\.\//, '') : null
 }
+
+/** Windows cannot start a script, so it gets a launcher like the one that npm writes (cli-child-process.ts reads it). */
+const windowsLauncher = (script: string): string =>
+  // not-copy: a batch file.
+  ['@ECHO off', 'SETLOCAL', 'SET "dp0=%~dp0"', 'SET "_prog=node"', `"%_prog%"  "%dp0%\\${script}" %*`, ''].join('\r\n')
 
 export function createAgentInstaller(deps: AgentInstallerDeps): AgentInstaller {
   const root = join(deps.dataDir, INSTALLS_FOLDER)
@@ -190,7 +212,10 @@ export function createAgentInstaller(deps: AgentInstallerDeps): AgentInstaller {
     )
     const program = packageProgram(build.name, manifest)
     if (!program) throw new Error(words.packageHasNoProgram(build.name))
-    return `node_modules/.bin/${program}${process.platform === 'win32' ? '.cmd' : ''}`
+    const path = `node_modules/${build.name}/${program}`
+    if (process.platform !== 'win32' || path.endsWith('.exe')) return path
+    await writeFile(join(files, 'agent.cmd'), windowsLauncher(path.replaceAll('/', '\\')))
+    return 'agent.cmd'
   }
 
   const discard = async ({ folder }: StagedAgent): Promise<void> => {
@@ -211,7 +236,7 @@ export function createAgentInstaller(deps: AgentInstallerDeps): AgentInstaller {
           build.kind === 'binary' ? await stageBinary(build, folder, files) : await stagePackage(build, files)
         const path = join(files, staged.program)
         if (!(await stat(path).catch(() => null))?.isFile()) throw new Error(words.programIsMissing(staged.program))
-        if (build.kind === 'binary') await chmod(path, 0o755)
+        await chmod(path, 0o755)
         return staged
       } catch (error) {
         await discard(staged)
