@@ -20,7 +20,9 @@ import { DesktopDetailScreen } from "../features/settings/DesktopDetailScreen";
 import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { useChats } from "../features/conversations/ChatsContext";
 import { ChooseFolderScreen } from "../features/conversations/ChooseFolderScreen";
-import { ChooseProjectScreen, type ProjectChoice } from "../features/conversations/ChooseProjectScreen";
+import { ChooseProjectScreen } from "../features/conversations/ChooseProjectScreen";
+import type { ProjectPlaceRoutes } from "../features/conversations/ProjectPlaceButtons";
+import type { ProjectChoice } from "../features/conversations/useProjectChoices";
 import { useLastProject } from "../features/conversations/useLastProject";
 import { NewProjectScreen } from "../features/conversations/NewProjectScreen";
 import { GitImportScreen } from "../features/conversations/GitImportScreen";
@@ -161,6 +163,16 @@ function newChatParams(choice: ProjectChoice): HomeStackParamList["NewChat"] {
   if (choice.start.kind === "folder")
     return { ...place, workspaceId: "", folder: choice.start.folder, repository: choice.start.repository };
   return { ...place, workspaceId: "", noProject: true };
+}
+
+/** The screens that bring in a place that no list has, for Choose project and for New's project pill. */
+function placeRoutes(navigation: NativeStackNavigationProp<HomeStackParamList>, scheduled: boolean): ProjectPlaceRoutes {
+  const kept = scheduled ? { scheduled: true } : {};
+  return {
+    onOpenFolder: (desktop) => navigation.navigate("ChooseFolder", { ...desktop, path: "~", purpose: "start", ...kept }),
+    onImportFromGit: (desktop) => navigation.navigate("GitImport", { ...desktop, ...kept }),
+    onNewProject: (desktop) => navigation.navigate("NewProject", { ...desktop, ...kept }),
+  };
 }
 
 const inPlaceOfTop = (target: HomeStackParamList["Conversation"]) => (state: NavigationState) => {
@@ -462,20 +474,7 @@ export function AppNavigator() {
             onChoose={(choice) =>
               openNewChat(navigation, { ...newChatParams(choice), ...(route.params?.scheduled ? { scheduled: true } : {}) })
             }
-            onNewProject={(desktop) =>
-              navigation.navigate("NewProject", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
-            }
-            onImportFromGit={(desktop) =>
-              navigation.navigate("GitImport", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
-            }
-            onOpenFolder={(desktop) =>
-              navigation.navigate("ChooseFolder", {
-                ...desktop,
-                path: "~",
-                purpose: "start",
-                ...(route.params?.scheduled ? { scheduled: true } : {}),
-              })
-            }
+            {...placeRoutes(navigation, route.params?.scheduled === true)}
           />
         )}
       </HomeStack.Screen>
@@ -572,8 +571,8 @@ export function AppNavigator() {
             initialSheet={route.params.sheet === "model" ? "model" : undefined}
             choice={route.params}
             onCancel={() => navigation.goBack()}
-            // Pushed over New, which keeps its words for the project chosen there.
-            onChooseProject={(scheduled) => navigation.push("ChooseProject", scheduled ? { scheduled: true } : undefined)}
+            // Over New, which keeps its words and its schedule for the place that comes back.
+            {...placeRoutes(navigation, false)}
             onStarted={(deviceId, thread, opening) =>
               // One reset, not a replace: the picker under the composer leaves
               // too, so Back from the new chat lands on the list.

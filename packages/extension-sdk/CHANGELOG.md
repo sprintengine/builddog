@@ -89,6 +89,13 @@ so an extension that is built with this SDK and draws a surface asks for
   no chat was in front, and from an older BuildDog.
 - In the testing kit, `openSurface` takes an `agentId`.
 
+### A rail icon in the app's own ink
+
+- A door's `railIcon` that is drawn in one colour, with a `fill` on its
+  `<svg>`, is shown in the ink of BuildDog's own rail glyphs, so it fits every
+  theme. An icon with more colours is shown in the colours that it holds, as
+  before.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

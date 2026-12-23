@@ -5,13 +5,16 @@ import { extensionsApi } from '../studio/extensions'
 import type { SurfaceIconComponent } from './renderer-host'
 
 // A door's glyph on the app rail: the SVG image that the extension ships
-// (`railIcon` in extension.json), in the colours that it holds.
+// (`railIcon` in extension.json). One drawn in a single colour takes the ink
+// that Home and the rail's other glyphs have, so it is as bright as they are
+// on every theme. One with more colours keeps them.
 //
 // An SVG can carry scripts, event handlers and links, so its markup never
 // enters the page. The Studio that the window draws reads the file, holds it
 // to the bytes the extension was verified with, and sends it as a data URL
 // (`extension.content`, kind `railIcon`). The window only ever puts that URL in
-// an `<img>`, which draws an SVG as a still picture and runs none of it. The
+// an `<img>` or in a CSS mask, which both draw an SVG as a still picture and
+// run none of it. The
 // same request reaches whichever machine the window belongs to, so a paired
 // window and a browser tab draw the glyph as the desktop's own window does. A
 // door of a WSL distribution's or an SSH machine's server is read from that
@@ -26,6 +29,29 @@ const settled = new Map<string, string>()
 
 function sourceKey(moduleId: string, doorId: string, revision: string): string {
   return JSON.stringify([moduleId, doorId, revision])
+}
+
+/**
+ * Whether a glyph is drawn in one colour: its root names a fill, and every
+ * fill and stroke in it is that one colour or none. Anything that could bring
+ * another colour (a style, a gradient, an image) makes it a picture.
+ */
+export function isOneColourGlyph(src: string): boolean {
+  let svg: string
+  try {
+    svg = atob(src.slice(SVG_DATA_URL_PREFIX.length))
+  } catch {
+    return false
+  }
+  if (/<style|\sstyle\s*=|url\(|<image|<foreignObject|<use/i.test(svg)) return false
+  // Without a fill on the root, a shape that names none is drawn black.
+  if (!/<svg\b[^>]*\sfill\s*=/i.test(svg)) return false
+  const colours = new Set<string>()
+  for (const match of svg.matchAll(/\s(?:fill|stroke)\s*=\s*["']([^"']*)["']/gi)) {
+    const colour = match[1]!.trim().toLowerCase()
+    if (colour !== 'none' && colour !== 'transparent') colours.add(colour)
+  }
+  return colours.size === 1
 }
 
 /** Where a glyph is read from: the window's own Studio, unless the door is another server's. */
@@ -99,6 +125,14 @@ export function extensionRailIcon(options: {
       }
     }, [src])
     if (src === null) return <Fallback className={className} />
+    if (isOneColourGlyph(src))
+      return (
+        <span
+          aria-hidden="true"
+          className={`inline-block bg-current ${className ?? ''}`}
+          style={{ mask: `url("${src}") center / contain no-repeat` }}
+        />
+      )
     return <img src={src} alt="" aria-hidden="true" draggable={false} className={className} />
   }
 }

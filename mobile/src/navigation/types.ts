@@ -22,8 +22,9 @@ export type GateStackParamList = {
 export type HomeStackParamList = {
   HomeOverview: undefined;
   /**
-   * Step one of a new chat: the projects each desktop has open. `scheduled`:
-   * New from the Scheduled list, which opens as a scheduled agent.
+   * The projects each desktop has open, where there is no New to show them in:
+   * no project is remembered yet, or New is opened from the Scheduled list
+   * (`scheduled`), as a scheduled agent.
    */
   ChooseProject: { scheduled?: boolean } | undefined;
   /**
@@ -59,7 +60,7 @@ export type HomeStackParamList = {
     noProject?: boolean;
     projectName: string;
     desktopName: string;
-    /** Opens with the model sheet up: a deep link's, so the picker can be reached in one step. */
+    /** Opens with the model picker open: a deep link's, so the picker can be reached in one step. */
     sheet?: "model";
     /** Opens as a scheduled agent: New from the Scheduled list. */
     scheduled?: boolean;

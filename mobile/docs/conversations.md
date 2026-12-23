@@ -172,14 +172,41 @@ project, Worktree, and the branch (`ComposerStrip.tsx`). It is one line. What
 does not fit goes into a "⋮" at its end: the branch first, then the machine,
 then Worktree, and the project last (`composerStripLogic.ts`).
 
-The chat list's + opens New on the project that this phone last picked from
-Choose project or started a chat in, by whichever way New came to it, while its
-desktop still offers it (`useLastProject.ts`, read ahead so that the tap
-waits on nothing), and otherwise opens Choose project. The project pill opens
-Choose project over New, and a place chosen there comes back to the same New
-with its words kept.
+The "+", the project, the "⋮" and the model each open a small pop-out just
+above the button (`src/components/Popout.tsx`, placed by
+`popoutPlacement.ts`). It is drawn in the screen's own window by the screen's
+`PopoutHost` and never in a `Modal`, which would take the focus from the
+message box and close the keyboard. So the keyboard stays open if it was, with
+the words and the cursor as they were. A pop-out is never taller than the room
+above its button. Its rows scroll while its top and its foot stay put. A tap
+outside closes it and presses nothing else, and the system back closes it too,
+or goes back a page first. A field in a pop-out takes the focus while it is
+used, and the message box gets it back.
 
-The "+" ends with **Schedule** where the pairing may operate the desktop
+The "⋮" lists what has left the row: the desktops with the current one ticked,
+the project, a Worktree switch, and the branch, which only says what it is. A
+desktop pill that is still in the row opens the same desktops
+(`DesktopRows.tsx`). Choosing a desktop moves New to the project of the same
+name there, or says why it cannot.
+
+The project pill opens a desktop's projects with the current one ticked
+(`ProjectPopout.tsx`). At the top is a switch between desktops, when more than
+one can start a chat, and then Open folder, From Git and New, each where the
+desktop allows it. No project comes last, and is not offered to a schedule.
+Those three open screens of their own, and the place that comes back goes to
+the same New with its words kept. The Choose project screen shows the same
+list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
+open on.
+
+The chat list's + opens New on the project that this phone last picked or
+started a chat in, by whichever way New came to it, while its desktop still
+offers it (`useLastProject.ts`, read ahead so that the tap waits on nothing),
+and otherwise opens Choose project.
+
+The "+" holds the pictures and files, and under a line **Schedule**, Container
+and Knowledge base, each where the desktop offers it
+(`ComposerOptionsPopout.tsx`). Container is a switch. **Schedule** is there
+where the pairing may operate the desktop
 (`workspace:operate`), as the desktop's "+" offers it: a switch that makes New
 a scheduled agent rather than a chat. The schedule is a tag beside the "+"
 (tap it for the picker, × to start a chat now instead) and the send wears the
@@ -221,9 +248,13 @@ is offered; if the desktop then cannot make the worktree
 without a worktree" starts the same chat in the folder. `worktree` is never sent to a desktop that did not advertise it, and New
 there shows no Worktree.
 
-The model picker is the desktop's (`ModelPickerSheet`,
-`modelPickerLogic.ts`), on New and in a chat alike. The desktop's provider
-rail is a row of chips across the top of the sheet, each a CLI's mark and
+The model picker is the desktop's (`ModelPickerParts.tsx`,
+`modelPickerLogic.ts`), on New and in a chat alike. New has it in a pop-out
+(`ModelPickerPopout.tsx`), with the providers and the search at the top and
+Reasoning and Access at the foot; Access is a page of it, and a choice leaves
+it open. An open chat has it in a sheet (`ModelPickerSheet.tsx`), because it is
+opened from the chat's page and has no button in the composer. The desktop's
+provider rail is a row across the top, each a CLI's mark and
 name, with the provider line under it ("Kimi K3 · via Claude Code"). A
 search field searches every provider's models at once. Each row is one
 model: the CLI's own default first, under the CLI's name, then one row per
@@ -631,7 +662,7 @@ usual working line.
 The chat's composer is New's: one box with the "+" (pictures, where the chat
 takes them), the model picker and send, or stop while a reply runs. The access
 preset is no longer a chip beside the model; it is the Access row in the model
-picker's sheet, as on New and the desktop. The chat and New stand on the
+picker, as on New and the desktop. The chat and New stand on the
 conversation's ground (`agentSurface`, which is the app's own ground); the
 composer is a raised card on it (`composerSurface`), and the person's bubble,
 the step cards, the pills and the controls are raised too. Words that scroll

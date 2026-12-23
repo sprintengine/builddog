@@ -91,6 +91,24 @@ test('ConversationPeekCard', async () => {
     assert.equal(markup.includes('border-t'), false, 'no prompt-cache footer under a divider')
   })
 
+  run('each kind of changed file is said in words, under whose changes they are', () => {
+    const branch = card({ identity: { changes: { files: { added: 118, updated: 1, removed: 14 }, scope: 'branch' } } })
+    assert.match(branch, /Changed on this branch/)
+    assert.match(branch, /118 files added/)
+    assert.match(branch, /1 file updated/)
+    assert.match(branch, /14 files removed/)
+
+    const reviewing = card({
+      identity: { changes: { files: { added: 0, updated: 47, removed: 0 }, scope: 'reviewing' } },
+    })
+    assert.match(reviewing, /Not committed yet/)
+    assert.match(reviewing, /47 files updated/)
+    assert.equal(/files (added|removed)/.test(reviewing), false, 'a kind there are none of draws no line')
+
+    const clean = card({ identity: { changes: { files: { added: 0, updated: 0, removed: 0 }, scope: 'folder' } } })
+    assert.equal(clean.includes('Not committed yet'), false, 'a clean checkout draws no section')
+  })
+
   run('a fact nobody knows draws no line, rather than an empty one', () => {
     const markup = card({ identity: { place: { machine: null, branch: 'main' } } })
     assert.match(markup, /Branch: main/)
