@@ -290,9 +290,10 @@ export class ContainerMachines {
     name: string,
     context: string | null,
     engine: DockerEngine | null,
+    cli: string | undefined,
   ): Promise<string | null> {
     const docker = await this.docker(host, { engine })
-    const prepared = await docker.prepareLogins(name, context, { timeoutMs: this.timing.runMs })
+    const prepared = await docker.prepareLogins(name, context, { timeoutMs: this.timing.runMs, chat: { cli } })
     if (prepared.ok) return null
     const why = whyNot(prepared)
     this.log(`The logins were not readied in ${name} on ${this.deps.hostLabel(host)}: ${why}`)
@@ -666,6 +667,7 @@ export class ContainerMachines {
         agents: [],
         createdAt: this.deps.now?.() ?? Date.now(),
         provisioning: true,
+        loginFiles: true,
         ...(image.server ? { serverInImage: true } : {}),
         ...(request.forChat ? { chat: { workspaceId: null } } : {}),
       }
@@ -710,6 +712,7 @@ export class ContainerMachines {
           machineId: id,
           context,
           loginsVolume: this.deps.loginsVolume,
+          loginFiles: true,
           reposVolume: this.deps.reposVolume,
           agentsVolume: this.deps.agentsVolume,
         },
@@ -733,7 +736,7 @@ export class ContainerMachines {
         }
       }
       // The host's logins volume ready for every CLI: its folders, its first files, the home's links.
-      const unprepared = await this.prepareLogins(request.host, name, context, engine)
+      const unprepared = await this.prepareLogins(request.host, name, context, engine, needed.agent?.cli)
       if (unprepared) {
         await this.deps.machines.forget(id)
         recorded = false
@@ -824,6 +827,15 @@ export class ContainerMachines {
       engineOf(container),
     )
     if (failed) return { ok: false, message: failed }
+    // Kimi Code's models are written into this home too, now that it can run here.
+    if (container.loginFiles)
+      await this.prepareLogins(
+        container.host,
+        container.name,
+        container.context ?? null,
+        engineOf(container),
+        needed.agent.cli,
+      )
     const agents = container.agents ?? []
     if (!agents.includes(needed.agent.cli))
       this.deps.machines.updateContainer(id, { agents: [...agents, needed.agent.cli] })
@@ -863,6 +875,7 @@ export class ContainerMachines {
           ? {
               volume: this.deps.reposVolume,
               loginsVolume: this.deps.loginsVolume,
+              loginFiles: container.loginFiles,
               image: container.image,
               mirror: mirrorName(address, folder),
             }
@@ -910,7 +923,7 @@ export class ContainerMachines {
           ok: false,
           message: copy.main.environments.container.containerMachines.buildDogCouldNotLookInside(where, result.said),
         }
-      return { ok: true, ...work, chats: await this.chats(id) }
+      return { ok: true, ...work, chats: await this.chats(id), ...(container.loginFiles ? { loginFiles: true } : {}) }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     }

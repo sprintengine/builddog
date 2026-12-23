@@ -1,11 +1,14 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readdir, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
+import { codexSignInFolder } from '../../main/environments/container/container-logins'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
@@ -173,6 +176,17 @@ export function signInFailureReason(output: string): string {
   return reasons.at(-1) ?? ''
 }
 
+/**
+ * Leave only the login in the folder that the containers on a host share for
+ * Codex. Codex reads settings from the folder that it signs in from, and any
+ * container there can write to this one.
+ */
+export async function keepOnlyLogin(folder: string): Promise<void> {
+  const names = await readdir(folder).catch(() => [])
+  for (const name of names)
+    if (!name.startsWith('auth.')) await rm(join(folder, name), { recursive: true, force: true })
+}
+
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
 
 export type SignInDeps = {
@@ -234,10 +248,13 @@ export function createSignIns(deps: SignInDeps) {
     const binary = await deps.resolve(flow.binary, cli)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const base = deps.env?.() ?? process.env
+    const codexFolder = cli === 'codex' ? codexSignInFolder(base) : null
+    if (codexFolder) await keepOnlyLogin(codexFolder)
     const env = {
       ...base,
       ...flow.env,
       ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
+      ...(codexFolder ? { CODEX_HOME: codexFolder } : {}),
     }
     // On Windows a CLI is often the launcher that its package manager wrote
     // (`codex.cmd`), which is started as a chat starts it.

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 
-import { LOGINS_ENV } from '../../main/environments/container/container-logins'
+import { CONTAINER_MARKER, LOGINS_ENV } from '../../main/environments/container/container-logins'
 import {
   AGENT_CONFIG_RUNTIMES,
   agentConfigRuntimeOfCli,
@@ -170,13 +170,16 @@ export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: Age
 }
 
 /**
- * Whether this is one of the containers that BuildDog makes. Each is started
- * with its runtimes' variables pointing into the volume of sign-ins that every
- * container on its Docker host shares (`LOGINS_ENV`), so they are read off the
- * environment, in a container made before this check as much as in a new one.
+ * Whether this is one of the containers that BuildDog makes. A chat's own is
+ * started with a variable that says so. The long-lived agents' container, and
+ * a chat's made before that variable, are told by their runtimes' variables,
+ * which point into a volume of sign-ins (`LOGINS_ENV`).
  */
 export function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
-  return env.CLAUDE_CONFIG_DIR === LOGINS_ENV.CLAUDE_CONFIG_DIR && env.CODEX_HOME === LOGINS_ENV.CODEX_HOME
+  return (
+    env[CONTAINER_MARKER] === '1' ||
+    (env.CLAUDE_CONFIG_DIR === LOGINS_ENV.CLAUDE_CONFIG_DIR && env.CODEX_HOME === LOGINS_ENV.CODEX_HOME)
+  )
 }
 
 /**
@@ -187,9 +190,9 @@ export function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
  * Two kinds of folder stay where they are, because the launch does not move
  * them. A runtime whose variable is not known (Gemini and Antigravity) keeps
  * its global folder. In a container that BuildDog made, every runtime keeps
- * the folder that the container points it at: those folders are in the
- * volume of sign-ins, which belongs to BuildDog and to nobody's own agents,
- * and moving them would sign every container out.
+ * the folder that the container points it at or, where it points it nowhere,
+ * its usual one: the container belongs to BuildDog and holds nobody's own
+ * agents, and moving the folder would sign the container out.
  */
 export function agentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
   if (usesGlobalSetup(context) || !FOLDERS[runtime].variable || inBuilddogContainer(context.env))

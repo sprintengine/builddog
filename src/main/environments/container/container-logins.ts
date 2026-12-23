@@ -1,4 +1,10 @@
-// Logins in containers (docs/design/container-chats.md): one Docker volume per
+// Logins in containers (docs/design/container-chats.md), in two layouts. A
+// chat's container keeps each CLI's folder in its own home and shares only
+// the login files (`CHAT_LOGINS_VOLUME`, at the end of this file). The
+// long-lived agents' container, and a chat container made before that layout,
+// keep every CLI's whole folder in one volume, which is what comes first.
+//
+// That older layout is one Docker volume per
 // Docker host, mounted in every container Studio makes there, holding every
 // agent's login and the git and GitHub credentials. A person signs in once on
 // a host, inside a container, with each CLI's own login; every other container
@@ -65,4 +71,73 @@ export const LOGINS_SEEDS: Readonly<Record<string, string>> = {
     '\thelper = !/usr/local/bin/gh auth git-credential',
     '',
   ].join('\n'),
+}
+
+/**
+ * The volume that the chat containers on a host share: the login files and
+ * the locks that the CLIs take to renew them, and none of their settings,
+ * history, sessions or hooks. It is mounted at `LOGINS_ROOT`, where the older
+ * layout has its own volume.
+ */
+export const CHAT_LOGINS_VOLUME = `${LOGINS_VOLUME}-shared`
+
+/** Set in every chat container, so that BuildDog's server knows where it runs (`inBuilddogContainer`). */
+export const CONTAINER_MARKER = 'BUILDDOG_CONTAINER'
+
+/**
+ * The variables that a chat container is started with. Claude Code's and
+ * Grok's move the login file alone, because each of them replaces a link to
+ * it with a private copy when it renews. Every CLI keeps the rest in its usual
+ * folder in the container's own home. Claude's is named so that its state file
+ * is inside it, as BuildDog writes it.
+ */
+export const CHAT_LOGINS_ENV: Readonly<Record<string, string>> = {
+  [CONTAINER_MARKER]: '1',
+  CLAUDE_CONFIG_DIR: '/home/node/.claude', // agent-config-dir-allow: Claude's folder in a container's own home.
+  CLAUDE_SECURESTORAGE_CONFIG_DIR: `${LOGINS_ROOT}/claude`,
+  GROK_AUTH_PATH: `${LOGINS_ROOT}/grok/auth.json`,
+}
+
+/** The folders of the shared volume, one for each CLI's login. */
+export const CHAT_LOGINS_FOLDERS: readonly string[] = [
+  'claude',
+  'codex',
+  'cursor',
+  'gh',
+  'grok',
+  'kimi-code/credentials',
+  'kimi-code/oauth',
+  'muse',
+  'opencode',
+]
+
+/**
+ * What each home links into the shared volume. Codex, Muse, OpenCode and the
+ * GitHub CLI write through a link to the file. Cursor and Kimi Code replace
+ * one, so the folder that holds only the login is the link: with no
+ * `XDG_CONFIG_HOME`, Cursor's settings are in `~/.cursor`.
+ */
+export const CHAT_LOGINS_LINKS: Readonly<Record<string, string>> = {
+  '.codex/auth.json': 'codex/auth.json', // agent-config-dir-allow: Codex's login in a container's own home.
+  '.config/cursor': 'cursor',
+  '.config/gh/hosts.yml': 'gh/hosts.yml',
+  '.config/muse/auth.json': 'muse/auth.json',
+  '.kimi-code/credentials': 'kimi-code/credentials', // agent-config-dir-allow: Kimi's logins in a container's own home.
+  '.kimi-code/oauth': 'kimi-code/oauth', // agent-config-dir-allow: Kimi's renewal lock in a container's own home.
+  '.local/share/opencode/auth.json': 'opencode/auth.json',
+}
+
+/** The files that a chat container's home starts with, from the older layout's own. */
+export const CHAT_HOME_SEEDS: Readonly<Record<string, string>> = {
+  '.claude/.claude.json': LOGINS_SEEDS['claude/.claude.json']!, // agent-config-dir-allow: in a container's own home.
+  '.config/git/config': LOGINS_SEEDS['config/git/config']!,
+}
+
+/**
+ * Codex's folder while BuildDog signs it in inside a chat container, or null
+ * anywhere else. `codex login` starts by deleting the login in its folder,
+ * which in the home is the link, so it signs in where the link leads.
+ */
+export function codexSignInFolder(env: Readonly<Record<string, string | undefined>>): string | null {
+  return env[CONTAINER_MARKER] === '1' ? `${LOGINS_ROOT}/codex` : null
 }
