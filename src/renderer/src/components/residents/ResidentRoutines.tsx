@@ -8,6 +8,7 @@ import {
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
+import { showToast } from '../../store/toastStore'
 import { residentsApi } from '../../studio/residents'
 import {
   InlineNotice,
@@ -44,7 +45,7 @@ export function ResidentRoutines({
   routines: readonly ResidentRoutine[]
 }): JSX.Element {
   const [editing, setEditing] = useState<ResidentRoutine | 'new' | null>(null)
-  const { confirm } = useConfirmDialog()
+  const dialog = useConfirmDialog()
 
   if (editing)
     return (
@@ -60,7 +61,7 @@ export function ResidentRoutines({
     work.catch((error: unknown) => residentProblem(title, error))
   }
   const remove = async (routine: ResidentRoutine): Promise<void> => {
-    const sure = await confirm({
+    const sure = await dialog.confirm({
       title: words.deleteRoutineTitle(routine.title),
       body: words.deleteRoutineBody(resident.name),
       confirmLabel: words.delete,
@@ -76,13 +77,15 @@ export function ResidentRoutines({
       {routines.map((routine) => (
         <div key={routine.id} className="flex items-center gap-1">
           <RowButton onClick={() => setEditing(routine)} className="min-w-0 flex-1">
-            <span className="block truncate text-body font-semibold text-[color:var(--text-strong)]">
-              {routine.title}
+            <span className="block min-w-0 flex-1">
+              <span className="block truncate text-body font-semibold text-[color:var(--text-strong)]">
+                {routine.title}
+              </span>
+              <span className="block truncate text-meta text-[color:var(--text-muted)]">
+                {scheduleWords(routine.schedule)}
+              </span>
+              <RoutineNote routine={routine} />
             </span>
-            <span className="block truncate text-meta text-[color:var(--text-muted)]">
-              {scheduleWords(routine.schedule)}
-            </span>
-            <RoutineNote routine={routine} />
           </RowButton>
           <OverflowMenu
             ariaLabel={words.actionsFor(routine.title)}
@@ -90,7 +93,14 @@ export function ResidentRoutines({
               {
                 id: 'run',
                 label: words.runNow,
-                onSelect: () => attempt(words.routineNotRun, residentsApi.runRoutine(desktop, routine.id)),
+                // The answer says only that it is starting. How it went comes later, as its last run.
+                onSelect: () =>
+                  attempt(
+                    words.routineNotRun,
+                    residentsApi
+                      .runRoutine(desktop, routine.id)
+                      .then(() => showToast({ tone: 'neutral', title: words.routineStarted(routine.title) })),
+                  ),
               },
               {
                 id: 'pause',

@@ -53,6 +53,19 @@
   background-color: transparent;
 }
 
+/* What the chat writes with no ground of its own gets one here: the line that
+ * says what the agent is doing, a message's time, and an empty chat's words. */
+[data-resident-ground] [data-chat-pane] :is([data-conversation-row-kind='working'], time, [data-chat-empty] > p) {
+  width: fit-content;
+  padding: var(--sem-space-2xs) var(--sem-space-sm);
+  border-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+}
+/* A notice is tinted glass anywhere else, which a painting shows through. */
+[data-resident-ground] [role='alert'] {
+  background-color: var(--bg-surface-raised);
+}
+
 /* ── The maker ── */
 
 .resident-maker {
@@ -102,11 +115,9 @@
   flex: 1;
   width: 100%;
   min-height: 0;
-  container-type: size;
+  contain: size;
 }
-/* As wide as fits with the page's own shape under its 40px address bar. */
 .resident-frame {
-  width: min(100cqw, calc((100cqh - 40px) * var(--page-ratio)));
   overflow: hidden;
   border-radius: var(--sem-radius-shell-lg);
   background-color: var(--bg-surface-raised);

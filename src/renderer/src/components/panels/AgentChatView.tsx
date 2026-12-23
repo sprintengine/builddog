@@ -5657,6 +5657,7 @@ function ConversationChatBodyAt({
                   // A new chat starts from the New chat panel, which sends its
                   // first message; a chat with none yet only says so.
                   <div
+                    data-chat-empty=""
                     className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
                   >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">

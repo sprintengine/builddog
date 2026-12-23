@@ -10,10 +10,14 @@ import {
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import { resetEnvironmentsForTests } from '../../hooks/useEnvironments'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
+import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui'
-import { useResidentChat } from './residentChat'
-import { CONTAINER, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
+import { isResidentsEnvironment } from '../../studio/residents'
+import { ResidentChatContext, useResidentChat } from './residentChat'
+import { ResidentFigure } from './ResidentFigure'
+import { DogThreadRow } from '../panels/agentChat/dogThreadRow'
+import { CONTAINER, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
 import { goToResidentsPlace } from './residentsPlace'
@@ -23,6 +27,8 @@ import { goToResidentsPlace } from './residentsPlace'
 // view itself has tests of its own, so here it only says which chat it was
 // given and draws what the page puts at its foot.
 
+const lessMotion = vi.hoisted(() => ({ asked: false }))
+vi.mock('../panels/agentChat/reducedMotion', () => ({ prefersReducedMotion: () => lessMotion.asked }))
 vi.mock('../panels/AgentChatView', () => ({
   default: function Chat({
     chat,
@@ -348,6 +354,13 @@ test('a routine is added on a schedule, paused and run', async () => {
   await press('Actions for Download new invoices')
   await press('Run now')
   expect(asked('residents.routine.run')).toMatchObject([{ params: { id: 'rt-1' } }])
+  // Starting is all that the answer says. How it went is the routine's last run.
+  expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['Starting Download new invoices'])
+  await push(
+    'residents.changed',
+    snapshotOf({ routines: [{ ...routine, lastRun: { at: 1, ok: false, message: 'Docker is not running.' } }] }),
+  )
+  expect(document.body.textContent).toContain("The last run didn't work: Docker is not running.")
   await press('Add a routine')
   expect(named('Once')).toEqual([])
   await type('Title', 'Check the sites')
@@ -359,4 +372,39 @@ test('a routine is added on a schedule, paused and run', async () => {
     prompt: 'See that all four are up.',
     schedule: { cron: '0 8 * * *' },
   })
+})
+
+test('a routine’s message is a line with its name, not the person’s bubble', async () => {
+  const text = '[Routine: Check the sites]\n\nSee that all four are up.'
+  const row = { kind: 'user', id: 'u', entry: { kind: 'user', id: 'u', text } } as never
+  await show(
+    <ResidentChatContext.Provider value={{ face: null, foot: null }}>
+      <DogThreadRow row={row} chrome={{} as never} />
+    </ResidentChatContext.Provider>,
+  )
+  const line = host.querySelector('[data-routine-message]')!
+  expect(line.textContent).toContain('Check the sites')
+  expect(line.textContent).not.toContain('See that all four are up.')
+})
+
+test('the chats of the agents’ computer stay theirs after the agents are turned off', async () => {
+  await show(rail)
+  expect(isResidentsEnvironment('env-agents')).toBe(true)
+  expect(isResidentsEnvironment('env-mini')).toBe(false)
+  await push('residents.changed', snapshotOf({ availability: 'off', residents: [] }))
+  expect(isResidentsEnvironment('env-agents')).toBe(true)
+})
+
+test('a face plays its clip, and holds still for a person who asks for less motion', async () => {
+  const animate = vi.fn(() => ({ cancel: () => undefined }))
+  Object.assign(HTMLElement.prototype, { animate })
+  await show(<ResidentFigure look={LOOK} clip="working" size={36} />)
+  expect(animate).toHaveBeenCalled()
+  animate.mockClear()
+  lessMotion.asked = true
+  await show(<ResidentFigure key="still" look={LOOK} clip="working" size={36} />)
+  expect(animate).not.toHaveBeenCalled()
+  expect(host.querySelectorAll('svg path').length).toBeGreaterThan(3)
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+  lessMotion.asked = false
 })

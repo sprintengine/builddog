@@ -14,11 +14,13 @@ import { computerApi } from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
 import { useWindowPageVisible } from '../../utils/windowActivity'
 import { ChevronLeftIcon } from '../AppIcons'
-import { IconButton, Input, OutlineButton, PrimaryButton, RefreshIcon, Tooltip } from '../ui'
+import { IconButton, Input, OutlineButton, PrimaryButton, RefreshIcon, Textarea, Tooltip } from '../ui'
 import { ComputerScreen, frameWidthFor, type PageSize } from './ComputerScreen'
 import { ResidentFigure, residentClip } from './ResidentFigure'
 
 const words = copy.residents
+/** The address bar's row, which is `h-10`. */
+const ADDRESS_BAR_HEIGHT = 40
 
 export function residentProblem(title: string, error: unknown): void {
   showToast({ tone: 'error', title, description: error instanceof Error ? error.message : String(error) })
@@ -43,14 +45,15 @@ export function ResidentBrowser({
   const mine = view?.control === 'you'
   const [size, setSize] = useState<PageSize>({ width: 1280, height: 800 })
   const [busy, setBusy] = useState(false)
-  const frame = useRef<HTMLDivElement>(null)
-  const [maxWidth, setMaxWidth] = useState(1280)
+  const stage = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState<PageSize | null>(null)
 
   useLayoutEffect(() => {
-    const element = frame.current
+    const element = stage.current
     if (!element) return
     const measure = (): void => {
-      if (element.clientWidth > 0) setMaxWidth(frameWidthFor(element.clientWidth, window.devicePixelRatio || 1))
+      const { clientWidth: width, clientHeight: height } = element
+      if (width > 0 && height > 0) setRoom({ width, height })
     }
     measure()
     if (typeof ResizeObserver !== 'function') return
@@ -58,6 +61,10 @@ export function ResidentBrowser({
     observer.observe(element)
     return () => observer.disconnect()
   }, [view?.open])
+  // As wide as fits with the page's own shape under its address bar.
+  const width = room
+    ? Math.floor(Math.min(room.width, Math.max(0, room.height - ADDRESS_BAR_HEIGHT) * (size.width / size.height)))
+    : null
 
   const held = useRef(false)
   held.current = mine
@@ -95,20 +102,15 @@ export function ResidentBrowser({
       : (view.help?.reason ?? words.browsing(name))
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-4 px-5 pb-5 pt-1">
-      <div className="resident-stage">
-        <div
-          ref={frame}
-          data-mine={mine || undefined}
-          className="resident-frame"
-          style={{ '--page-ratio': size.width / size.height } as React.CSSProperties}
-        >
+      <div ref={stage} className="resident-stage">
+        <div data-mine={mine || undefined} className="resident-frame" style={{ width: width ?? '100%' }}>
           <AddressBar url={view.url} mine={mine} busy={busy} onGo={go} />
           <div className="relative w-full" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
             <ComputerScreen
               target={visible ? target : null}
               resident={id}
               name={name}
-              maxWidth={maxWidth}
+              maxWidth={frameWidthFor(width ?? 1280, window.devicePixelRatio || 1)}
               onSize={setSize}
             />
             {mine ? <Hands target={target} resident={id} page={size} /> : null}
@@ -285,14 +287,16 @@ function Hands({
     if (value) sender.current?.send({ kind: 'text', text: value })
   }
   return (
-    <textarea
+    <Textarea
       ref={field}
+      variant="seamless"
+      resize="none"
       aria-label={words.typeOnThePage}
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
       spellCheck={false}
-      className="absolute inset-0 size-full cursor-default resize-none overflow-hidden border-0 bg-transparent text-transparent caret-transparent outline-none"
+      className="absolute inset-0 h-full cursor-default overflow-hidden opacity-0"
       onPointerDown={(event) => event.currentTarget.setPointerCapture?.(event.pointerId)}
       onPointerMove={(event) => sender.current?.send({ kind: 'pointer', type: 'move', ...at(event) })}
       onMouseDown={(event) => press('down', event)}

@@ -37,14 +37,14 @@ export function ResidentsList({
   onPick: () => void
 }): JSX.Element {
   const [menu, setMenu] = useState<{ x: number; y: number; desktop: ResidentDesktop; resident: Resident } | null>(null)
-  const { confirm } = useConfirmDialog()
+  const dialog = useConfirmDialog()
   const go = (next: ResidentsPlace): void => {
     goToResidentsPlace(next)
     onPick()
   }
 
   const remove = async (desktop: ResidentDesktop, resident: Resident): Promise<void> => {
-    const sure = await confirm({
+    const sure = await dialog.confirm({
       title: words.deleteTitle(resident.name),
       body: words.deleteBody(resident.name),
       confirmLabel: words.delete,

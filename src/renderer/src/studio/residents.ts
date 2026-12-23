@@ -53,11 +53,16 @@ const followed = new Map<string, Followed>()
 const listeners = new Set<() => void>()
 let desktops: readonly ResidentDesktop[] = []
 let unwatchList: (() => void) | null = null
+// The agents' computers that this window has heard of. A desktop whose agents
+// are turned off names none, and their chats are still theirs.
+const computers = new Set<string>()
 
 function publish(): void {
   desktops = [...followed.values()].flatMap(({ target, name, snapshot }) =>
     snapshot ? [{ target, name, snapshot }] : [],
   )
+  for (const { snapshot } of desktops)
+    for (const { chat } of snapshot.residents) if (chat) computers.add(chat.environmentId)
   for (const listener of [...listeners]) listener()
 }
 
@@ -192,8 +197,7 @@ export function shownResidentDesktops(all: readonly ResidentDesktop[]): readonly
  * chats are theirs, so they are listed with the agents and nowhere else.
  */
 export function isResidentsEnvironment(environmentId: string | null): boolean {
-  if (environmentId === null) return false
-  return desktops.some(({ snapshot }) => snapshot.residents.some((each) => each.chat?.environmentId === environmentId))
+  return environmentId !== null && computers.has(environmentId)
 }
 
 type Unsent<M extends StudioMethod> = Omit<StudioMethodParams<M>, 'commandId'>

@@ -27,7 +27,7 @@ export function ResidentsSettingsTab(): JSX.Element {
   const [deleting, setDeleting] = useState(false)
   const own = useResidentDesktops().find((desktop) => desktop.name === null)
   const managed = useManagedPolicy()
-  const { confirm } = useConfirmDialog()
+  const dialog = useConfirmDialog()
 
   useEffect(() => {
     let live = true
@@ -60,7 +60,7 @@ export function ResidentsSettingsTab(): JSX.Element {
   }
   const deleteComputer = async (): Promise<void> => {
     if (!own) return
-    const sure = await confirm({
+    const sure = await dialog.confirm({
       title: words.deleteComputerTitle,
       body: words.deleteComputerBody,
       confirmLabel: words.deleteIt,

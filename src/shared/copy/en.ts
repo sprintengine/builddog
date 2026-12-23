@@ -733,6 +733,8 @@ export const en = {
     lastRunFailed: (why: string) => `The last run didn't work: ${why}`,
     lastRunFailedPlain: "The last run didn't work.",
     runNow: 'Run now',
+    routineStarted: (title: string) => `Starting ${title}`,
+    routineRan: 'Routine:',
     pause: 'Pause',
     resume: 'Resume',
     deleteRoutineTitle: (title: string) => `Delete ${title}?`,
