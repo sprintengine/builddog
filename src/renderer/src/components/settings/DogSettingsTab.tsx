@@ -103,9 +103,11 @@ function effectiveNulls(settings: DogSettings | undefined): DogSettings {
 /** The CLI and model that a chat of the app's own runs on: Dog's, and the long-lived agents'. */
 export function ChatModelRow({
   model,
+  help,
   onChange,
 }: {
   model: { cli: string; model: string }
+  help?: string
   onChange: (model: { cli: string; model: string }) => void
 }): JSX.Element {
   const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
@@ -127,7 +129,7 @@ export function ChatModelRow({
     [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
   )
   return (
-    <SettingsRow label={words.model}>
+    <SettingsRow label={words.model} help={help}>
       <CliModelPickerButton
         ariaLabel={words.model}
         options={options}

@@ -10,7 +10,6 @@ import type { ResidentsSettings } from '../../../../shared/residents'
 import { residentsAvailability } from '../../../../shared/residents'
 import { dogDefaultModel } from '../../../../shared/dog'
 import { agentSettingsApi } from '../../studio/agentSettings'
-import { windowInstalledClis } from '../../studio/dogChat'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import { residentsApi, useResidentDesktops } from '../../studio/residents'
 import { showToast } from '../../store/toastStore'
@@ -23,7 +22,6 @@ const words = copy.settings.residentsSettingsTab
 
 export function ResidentsSettingsTab(): JSX.Element {
   const [stored, setStored] = useState<ResidentsSettings | undefined>(undefined)
-  const [installedClis, setInstalledClis] = useState<Record<string, boolean>>({})
   const [deleting, setDeleting] = useState(false)
   const own = useResidentDesktops().find((desktop) => desktop.name === null)
   const managed = useManagedPolicy()
@@ -33,9 +31,6 @@ export function ResidentsSettingsTab(): JSX.Element {
     let live = true
     void agentSettingsApi.launchSettingsGet().then((snapshot) => {
       if (live) setStored(snapshot.settings.residents)
-    })
-    void windowInstalledClis().then((installed) => {
-      if (live) setInstalledClis(installed)
     })
     const stop = agentSettingsApi.onLaunchSettingsChanged((record) => setStored(record.settings.residents))
     return () => {
@@ -103,7 +98,9 @@ export function ResidentsSettingsTab(): JSX.Element {
         />
         {on ? (
           <ChatModelRow
-            model={stored?.model ?? dogDefaultModel(installedClis)}
+            // Their computer has CLIs of its own, so what is installed on this one does not matter.
+            model={stored?.model ?? dogDefaultModel({})}
+            help={words.modelHelp}
             onChange={(model) => update({ model })}
           />
         ) : null}

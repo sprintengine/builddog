@@ -60,6 +60,7 @@ async function main(): Promise<Record<string, unknown>> {
       launch: () => Promise.reject(new Error('No chat is made here.')),
       permissionPreset: () => 'bypass',
       installedClis: async () => ({}),
+      setModel: async () => true,
       setAutoCompact: () => undefined,
       unsettle: () => undefined,
       deleteChat: async () => ({ ok: true }),

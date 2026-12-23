@@ -572,6 +572,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     const found = await detectAgentCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })
     return Object.fromEntries(Object.entries(found).map(([cli, entry]) => [cli, entry?.installed]))
   }
+  // As a chat's own model picker switches it (`conversation.setModel`). Read
+  // when a setting changes, long after the host below exists.
+  const setChatModel = async (chat: { workspaceId: string; agentId: string }, modelId: string): Promise<boolean> => {
+    const host = createConversationHost()
+    const key = host.resolveKey(chat.workspaceId, chat.agentId)
+    if (!key) return false
+    const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
+    if (!switched.ok)
+      void writeDiagnosticLog({
+        level: 'warning',
+        source: 'workspace',
+        title: 'Chat model',
+        message: switched.message ?? modelId,
+      })
+    return switched.ok
+  }
   // Dog, the app's orchestrator: his chat on this Studio, found by its
   // record's mark and made the first time a window or an agent asks.
   const dog = createStudioDog({
@@ -583,21 +599,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // The CLIs installed here, as the pickers detect them: one looked at
     // lately is answered from the cache, and any other is looked for now.
     installedClis,
-    // As a chat's own model picker switches it (`conversation.setModel`).
-    // Read when his setting changes, long after the host below exists.
-    setModel: async (chat, modelId) => {
-      const host = createConversationHost()
-      const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return
-      const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
-      if (!switched.ok)
-        void writeDiagnosticLog({
-          level: 'warning',
-          source: 'workspace',
-          title: "Dog's model",
-          message: switched.message ?? modelId,
-        })
-    },
+    setModel: async (chat, modelId) => void (await setChatModel(chat, modelId)),
     release: (chat) => {
       workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
       // Without his mark the old chat is no longer hidden, and the sidebar would
@@ -637,6 +639,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           launch: (request) => conversationLaunchService.launch(request),
           permissionPreset: () => capPermissionPreset(policyInForce()?.document ?? null, 'bypass'),
           installedClis,
+          setModel: (chat, modelId) => setChatModel(chat, modelId),
           setAutoCompact: (workspaceId) => {
             conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
           },

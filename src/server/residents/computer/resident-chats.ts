@@ -5,6 +5,7 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../../
 import type { AgentState } from '../../../shared/agent-state'
 import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
 import { copy } from '../../../shared/copy'
+import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../shared/conversation-harness'
 import { dogDefaultModel } from '../../../shared/dog'
 import {
   RESIDENT_FOLDERS,
@@ -31,7 +32,7 @@ type ChatRecord = {
   id: string
   createdAt?: number
   settledAt?: number | null
-  agents?: Record<string, Pick<AgentState, 'resident'> | undefined>
+  agents?: Record<string, Pick<AgentState, 'resident' | 'conversation' | 'cli'> | undefined>
 }
 
 export type ResidentChatsDeps = {
@@ -45,6 +46,8 @@ export type ResidentChatsDeps = {
   permissionPreset(): CliPermissionPreset
   /** The agent CLIs that are installed here, by id. One that could not be checked is absent. */
   installedClis(): Promise<Readonly<Record<string, boolean | undefined>>>
+  /** Switch a chat to another model of its own CLI, as its model picker does. Whether it was switched. */
+  setModel(chat: Chat, modelId: string): Promise<boolean>
   /** Turn on the chat's own Auto compact switch. */
   setAutoCompact(workspaceId: string): void
   /** Bring a settled chat back. */
@@ -71,32 +74,60 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
   }
   const chatsOf = (id: string) => deps.records().filter((record) => markOf(record)?.id === id)
 
-  const readKept = async (id: string): Promise<{ name: string; job: string | null } | null> => {
+  type Kept = { name: string; job: string | null; model: string | null }
+  const readKept = async (id: string): Promise<Kept | null> => {
     try {
       const kept = JSON.parse(await readFile(join(folderOf(id), RESIDENT_FILE), 'utf8')) as Record<string, unknown>
       return typeof kept.name === 'string'
-        ? { name: kept.name, job: typeof kept.job === 'string' ? kept.job : null }
+        ? {
+            name: kept.name,
+            job: typeof kept.job === 'string' ? kept.job : null,
+            model: typeof kept.model === 'string' ? kept.model : null,
+          }
         : null
     } catch {
       return null
     }
   }
-  const keep = async (id: string, said: { name: string; job?: string }): Promise<void> => {
+  const keep = async (id: string, said: { name?: string; job?: string; model?: string }): Promise<void> => {
     const folder = folderOf(id)
     await mkdir(folder, { recursive: true })
     const before = await readKept(id)
-    const next = { name: said.name, job: said.job ?? before?.job ?? null }
-    if (before && before.name === next.name && before.job === next.job) return
+    const next: Kept = {
+      name: said.name ?? before?.name ?? words.anAgent,
+      job: said.job ?? before?.job ?? null,
+      model: said.model ?? before?.model ?? null,
+    }
+    if (before && before.name === next.name && before.job === next.job && before.model === next.model) return
     const file = join(folder, RESIDENT_FILE)
     await writeFile(`${file}.new`, `${JSON.stringify(next, null, 2)}\n`)
     await rename(`${file}.new`, file)
   }
 
   type Said = Parameters<StudioResidentComputer['chat']>[0]
+  const settingOf = (model: NonNullable<Said['model']>): string => `${model.cli}/${model.model}`
+
+  /**
+   * Take the model that the person chose in Settings, once for each choice, so
+   * that one picked in the chat since then stays. A chat cannot move to
+   * another CLI, and one that never ends is not made again for it.
+   */
+  const followModel = async (id: string, record: ChatRecord, model: NonNullable<Said['model']>): Promise<void> => {
+    const { agentId } = markOf(record)!
+    const agent = record.agents![agentId]
+    const cli = cliForConversationProvider(agent?.conversation?.providerId) ?? agent?.cli ?? null
+    const setting = settingOf(model)
+    if (cli !== model.cli || (await readKept(id))?.model === setting) return
+    // An empty model is the CLI's own default.
+    const modelId = model.model || CONVERSATION_DEFAULT_MODEL_ID
+    if (agent?.conversation?.modelId === modelId || (await deps.setModel({ workspaceId: record.id, agentId }, modelId)))
+      await keep(id, { model: setting })
+  }
+
   type Made = Awaited<ReturnType<StudioResidentComputer['chat']>>
   const open = async (said: Said): Promise<Made> => {
     try {
-      await keep(said.id, said)
+      await keep(said.id, { name: said.name, job: said.job })
     } catch (error) {
       return {
         ok: false,
@@ -109,6 +140,8 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
     const existing = chatsOf(said.id)[0]
     if (existing) {
       if (existing.settledAt) deps.unsettle(existing.id)
+      // The chat opens on the model that it has when it cannot be switched.
+      if (said.model) await followModel(said.id, existing, said.model).catch(() => undefined)
       return {
         ok: true,
         result: { workspaceId: existing.id, agentId: markOf(existing)!.agentId, created: false },
@@ -129,6 +162,7 @@ export function createResidentChats(deps: ResidentChatsDeps): ResidentChats {
       startedBy: { kind: 'person' },
     })
     if (!launched.ok) return { ok: false, error: { code: 'unavailable', message: launched.message } }
+    if (said.model) await keep(said.id, { model: settingOf(said.model) }).catch(() => undefined)
     deps.setAutoCompact(launched.workspaceId)
     return { ok: true, result: { workspaceId: launched.workspaceId, agentId: launched.agentId, created: true } }
   }

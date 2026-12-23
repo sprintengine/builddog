@@ -11222,6 +11222,8 @@ export const en = {
       heldByPolicy: (organization: string) => `${organization} doesn't allow these agents.`,
       heldByPolicyPlain: "Your organization doesn't allow these agents.",
       model: 'Model',
+      modelHelp:
+        'An agent you already have changes the next time you open it. It keeps its model if you pick a different provider here.',
       deleteComputer: "Delete the agents' computer",
       deleteComputerHelp: 'Frees its disk space. Your agents stay, and start again on a new one.',
       deleteComputerTitle: "Delete the agents' computer?",
