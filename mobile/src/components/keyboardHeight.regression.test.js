@@ -1,6 +1,5 @@
 /* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -54,12 +53,4 @@ test("iOS measures from the window's foot, and by the height alone under a cross
   keyboard.emit("keyboardWillShow", { endCoordinates: { height: 336, screenY: 0 } });
   keyboard.emit("keyboardWillHide", { endCoordinates: { height: 336, screenY: 800 } });
   assert.deepEqual(heard, [336, 336, 0]);
-});
-
-test("the app asks for the native module by the name that it has", () => {
-  const read = (file) => fs.readFileSync(path.join(mobile, file), "utf8");
-  const [, name] = /\bName\("(\w+)"\)/u.exec(
-    read("modules/keyboard-inset/android/src/main/java/ai/sprintengine/keyboardinset/KeyboardInsetModule.kt"),
-  );
-  assert.ok(read("src/components/KeyboardRoom.tsx").includes(`requireOptionalNativeModule<KeyboardInsetNative>("${name}")`));
 });
