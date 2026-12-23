@@ -78,13 +78,13 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   away: 'cut off from its desktop with a panel open, it says so; once the desktop answers again, a press there is answered',
   refusal:
     'a press that the worker refuses, a panel written for a newer catalogue and a press by a pairing that may only read are each refused in a sentence, a panel written for an older catalogue is drawn, and the client goes on',
-  sync: 'two paired desktops turn agent sync on: Claude Code’s instructions, a skill, its settings and its MCP servers reach the other, its login stays behind, and each Settings says that the two are in sync (each leg of agent sync also checks that the global ~/.claude is unchanged and what Settings says on both)',
+  sync: 'one of two paired desktops is chosen as the home machine: Claude Code’s instructions, a skill, its settings and its MCP servers reach the other, which keeps what they replaced in its backup folder, what only the other has reaches the home machine, and no login moves (each of these legs also checks that the global ~/.claude is unchanged and that both desktops say nothing waits)',
   conflict:
-    'an edit on each desktop, made apart, changes neither until the person keeps one side, and then both desktops hold it',
-  deletion: 'a skill deleted on one desktop is deleted on the other, and a later sync does not bring it back',
-  global:
-    'a desktop whose agents use the global setup takes nothing and offers nothing, and catches up once it is back on its BuildDog setup',
-  pickup: 'an edit is read when a chat starts on that desktop, with Settings closed there, and reaches the other one',
+    'of two edits made apart, the home machine’s stands, and the other desktop keeps its own in its backup folder',
+  deletion: 'a skill deleted on one desktop is deleted on the home machine, and a later sync does not bring it back',
+  global: 'a desktop whose agents use the global setup takes no setup files, and catches up once it is back',
+  pickup:
+    'an edit is read when a chat starts on that desktop, with Settings closed there, and reaches the home machine',
 }
 
 /** Which rows each client is held to. A read-only embed is not asked to write. */

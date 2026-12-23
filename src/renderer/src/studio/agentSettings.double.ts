@@ -63,6 +63,8 @@ function blank(): Api {
       code: 'unavailable',
       message: copy.studio.agentSettingsDouble.noTitlesHere,
     }),
+    heldSettings: async () => ({ textGeneration: null, settledChats: null }),
+    onHeldSettingsChanged: () => () => undefined,
     setTextGenerationSettings: async () => undefined,
     draftCommitMessage: async () => ({
       ok: false,

@@ -169,12 +169,9 @@ test('installing keeps the machine, reading what can run is providers:read, and 
     'customAgents.save',
     'launchSettings.get',
     'launchSettings.update',
-    'layoutTemplates.list',
-    'layoutTemplates.offer',
-    'machineMarks.list',
-    'machineMarks.offer',
     'mcpServers.save',
     'personSettings.apply',
+    'personSettings.held',
     'textGeneration.chatTitle',
   ])
 })

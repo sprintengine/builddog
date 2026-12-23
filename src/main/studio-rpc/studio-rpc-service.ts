@@ -7,9 +7,7 @@ import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSecrets } from '../../server/agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
-import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
-import type { MachineMarkSync } from '../../server/machine/machine-mark-sync'
-import type { LayoutTemplateSync } from '../../server/settings-sync/layout-template-sync'
+import type { HomeMachineService } from '../../server/home-machine/home-machine-service'
 import type { AgentSetupImportService } from '../../server/agent-setup-import/agent-setup-import-service'
 import type { AgentSetupModeService } from '../../server/machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../../server/places/shared-places-service'
@@ -299,18 +297,14 @@ export type StudioRpcServiceOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for (`agent-secrets`). */
   agentSecrets?: Pick<AgentSecrets, 'follow' | 'answer' | 'dismiss'>
-  /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
-  agentSync?: AgentSyncService
   /** Which setup the agents here read (`agent-sync-setup`): a desktop's. */
   agentSetupMode?: AgentSetupModeService
   /** The one-time import of the person's existing setup (`agent-setup-import`). */
   agentSetupImport?: AgentSetupImportService
   /** The shared list of places (`shared-places`): a desktop's. */
   sharedPlaces?: SharedPlacesService
-  /** The machine marks kept the same on the owner's desktops (`machine-marks-sync`): a desktop's. */
-  machineMarkSync?: MachineMarkSync
-  /** The saved layout templates kept the same on the owner's desktops (`layout-templates-sync`): a desktop's. */
-  layoutTemplateSync?: LayoutTemplateSync
+  /** The home machine (`home-machine`): a desktop's. */
+  homeMachine?: HomeMachineService
   /** How this Studio is updated (`update.*`); by hand when not given. */
   updates?: StudioUpdates
   /** What the modules beside this Studio say to clients: `extension.events` and `extension.notifications`. */
@@ -627,12 +621,10 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
-      ...(options.agentSync ? { agentSync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
-      ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
-      ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
+      ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
       ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
@@ -670,10 +662,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     async stop() {
       await starting
       // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
-      options.agentSync?.stop()
+      options.homeMachine?.stop()
       options.sharedPlaces?.stop()
-      options.machineMarkSync?.stop()
-      options.layoutTemplateSync?.stop()
       await server?.stop()
       await windows?.stop()
     },

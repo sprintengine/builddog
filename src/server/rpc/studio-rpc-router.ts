@@ -102,11 +102,10 @@ import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
 import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
-import { createStudioAgentSyncHandlers } from './studio-agent-sync'
+import { createStudioAgentSyncHandlers, type TakeStudioUpload } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
-import type { AgentSyncService } from '../agent-sync/agent-sync-service'
-import type { MachineMarkSync } from '../machine/machine-mark-sync'
-import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
+import type { HomeMachineService } from '../home-machine/home-machine-service'
+import { createStudioHomeMachineHandlers } from './studio-home-machine'
 import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
@@ -343,12 +342,8 @@ export type StudioRpcRouterOptions = {
   residents?: StudioResidents
   /** In those agents' container, their chats and browser; without it, `resident.*` and `computer.*` are answered `unavailable`. */
   residentComputer?: StudioResidentComputer
-  /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
-  agentSync?: AgentSyncService
-  /** The machine marks kept the same on the owner's desktops; without it, `machineMarks.*` is answered `unavailable`. */
-  machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
-  /** The saved layout templates kept the same on the owner's desktops; without it, `layoutTemplates.*` is answered `unavailable`. */
-  layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
+  /** The home machine; without it, `homeMachine.*` is answered `unavailable`. */
+  homeMachine?: HomeMachineService
   /** Which setup the agents here read; without it, `agentSync.setup` and `agentSync.setSetup` are answered `unavailable`. */
   agentSetupMode?: AgentSetupModeService
   /** The one-time import; without it, `agentSync.importOffer` and `agentSync.import` are answered `unavailable`. */
@@ -1161,6 +1156,22 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     runtimeId,
   })
   const keptId = (method: StudioMethod, grant: StudioGrant, id: string) => `${method}:${runtimeId(grant, id)}`
+  /** The bytes of an upload that the asking connection staged as a file, spent once by the command. */
+  const takeUpload: TakeStudioUpload<Asking> = ({ grant }, uploadId, commandId) => {
+    const id = runtimeId(grant, commandId)
+    const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
+    if (!spent.ok)
+      return {
+        ok: false,
+        error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
+      }
+    return {
+      ok: true,
+      bytes: spent.pictures[0]!.bytes,
+      settle: () => uploads.settle(grant.clientId, id, true),
+    }
+  }
+
   /**
    * Whether the person who asks is known to be at another machine: on a paired
    * device, or at the desktop that manages this SSH machine. A browser may be
@@ -1771,8 +1782,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return { ok: true, result: voice.redact(sent) }
     },
     'uploads.begin': (input, asking) => {
-      // A file's bytes are only ever spent by `agentSync.receiveSetups`: staged
-      // only by a client that may send them.
+      // A file's bytes are only ever spent by `agentSync.receiveSetups` and
+      // `homeMachine.send`, which ask the same of a grant: staged only by a
+      // client that may send them.
       if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'agentSync.receiveSetups'))
         return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot2)
       // An extension's archive is only ever spent by `extension.install`, which is an owner's.
@@ -2331,8 +2343,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioAgentSettingsHandlers({
       ...(options.runtimes ? { runtimes: options.runtimes } : {}),
       ...(options.agentSettings ? { settings: options.agentSettings } : {}),
-      ...(options.machineMarkSync ? { machineMarks: options.machineMarkSync } : {}),
-      ...(options.layoutTemplateSync ? { layoutTemplates: options.layoutTemplateSync } : {}),
       mayName,
     }),
     ...createStudioAgentSetupHandlers({ ...(options.agentSetup ? { setup: options.agentSetup } : {}), mayName }),
@@ -2828,25 +2838,24 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
-    // ── The agents' instructions, kept the same across paired machines ─────
-    // A paired machine reads; only an owner turns it on and applies, once per command id.
+    // ── The home machine of the person's settings ──────────────────────────
+    // The owner's own connections', each command once per command id.
+
+    ...createStudioHomeMachineHandlers({
+      ...(options.homeMachine ? { home: options.homeMachine } : {}),
+      takeUpload,
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+
+    // ── The setup that the agents here read ────────────────────────────────
+    // Anyone who reads the workspaces reads which one it is; only an owner changes it, once per command id.
 
     ...createStudioAgentSyncHandlers({
-      ...(options.agentSync ? { sync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { importer: options.agentSetupImport } : {}),
       ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
       // A container's setups arrive as a file's bytes, staged by the desktop's owner connection.
-      takeUpload: ({ grant }, uploadId, commandId) => {
-        const id = runtimeId(grant, commandId)
-        const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
-        if (!spent.ok)
-          return {
-            ok: false,
-            error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
-          }
-        return { ok: true, bytes: spent.pictures[0]!.bytes, settle: () => uploads.settle(grant.clientId, id, true) }
-      },
+      takeUpload,
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

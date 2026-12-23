@@ -1,26 +1,19 @@
 /**
- * Main-owned mirror of the model-written chat titles setting.
+ * The server's store for the model-written chat titles setting and the writing
+ * style, which it owns.
  *
- * Same one-way push contract as background mode: the
- * renderer owns the preference (`appSettings.textGeneration`) and pushes it on
- * change and when a window mounts; main persists a copy under its data
- * directory and reads it synchronously. Main titles a chat itself
+ * A window follows it (`personSettings.held`) and sends what the person
+ * chooses. The window's own stored copy is used only to fill a store that was
+ * never set (`known`), so an old copy cannot undo what the home machine sent.
+ * It is persisted under the data directory. The server titles a chat itself
  * (`chat-titler.ts`), and the chats that most need it are the ones started
  * with no window watching: from a phone, a paired machine, a schedule, or
  * while the app runs in the background with every window closed.
  *
  * ABSENT READS AS ON, with the engine left to the first supported CLI that is
  * installed, which is exactly the renderer's own default
- * (`normalizeTextGenerationSettings`, shared so the two cannot drift). The
- * mirror only stands in for a window that has not spoken yet, and a window
- * that never pushed is one still showing that default: a fresh profile, or
- * one whose first chat came from a phone before any window here opened. Off
- * is a choice the person makes in Settings, it is pushed, and it survives a
- * restart. A file that cannot be parsed has told us nothing, so it reads as
- * absent too.
- *
- * Deliberately carries no revision counter: main never writes this value and
- * never broadcasts it back, so there is no echo to order.
+ * (`normalizeTextGenerationSettings`, shared so the two cannot drift). A file
+ * that cannot be parsed has told us nothing, so it reads as absent too.
  */
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -39,6 +32,8 @@ export type TextGenerationSettingsStore = ReturnType<typeof createTextGeneration
 
 export function createTextGenerationSettingsStore(deps: TextGenerationSettingsStoreDeps) {
   let cached: TextGenerationSettings | null = null
+  // A file that was read, or a setting that was made this run.
+  let known = false
   const listeners = new Set<() => void>()
 
   function filePath(): string {
@@ -57,18 +52,27 @@ export function createTextGenerationSettingsStore(deps: TextGenerationSettingsSt
       if (cached !== null) return cached
       try {
         cached = read(JSON.parse(readFileSync(filePath(), 'utf8')))
+        known = true
       } catch {
         cached = read(undefined)
       }
       return cached
     },
 
-    /** Adopt a renderer push. Idempotent: an unchanged value never rewrites the file. */
+    /** Whether the setting was ever made: read from the file, or set this run. */
+    known(): boolean {
+      this.get()
+      return known
+    },
+
+    /** Take a setting. An unchanged value never rewrites the file, but the first one is always written. */
     set(value: unknown): void {
       const next = read(value)
       // `get()` first so the compare is against the persisted value on the
       // very first push of a session, not against an unread cache.
-      if (JSON.stringify(this.get()) === JSON.stringify(next)) return
+      const current = this.get()
+      if (known && JSON.stringify(current) === JSON.stringify(next)) return
+      known = true
       cached = next
       const target = filePath()
       const tmp = `${target}.tmp-${process.pid}`

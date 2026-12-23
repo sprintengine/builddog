@@ -509,6 +509,51 @@ export function holdEnvironmentStudio(
   }
 }
 
+/** How long to wait before an environment that did not answer is asked again. */
+const FOLLOW_RETRY_MS = 15_000
+
+/**
+ * Follow a push topic on a route for as long as it is wanted, and again after
+ * its connection was lost for good. `follow` subscribes on the client and
+ * answers what ends it. The hold tells it each time that the connection moves.
+ */
+export function followEnvironmentStudio(
+  target: EnvironmentTarget,
+  follow: (client: StudioClient, hold: EnvironmentHold) => () => void,
+): () => void {
+  let live = true
+  let stop: (() => void) | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  const start = (): void => {
+    const hold = holdEnvironmentStudio(target)
+    let unfollow: (() => void) | null = null
+    let over = false
+    const end = (): void => {
+      if (over) return
+      over = true
+      unfollow?.()
+      hold.release()
+    }
+    stop = end
+    const lost = (): void => {
+      if (over) return
+      end()
+      if (live) retry = setTimeout(start, FOLLOW_RETRY_MS)
+    }
+    hold.client.then((client) => {
+      if (over) return
+      unfollow = follow(client, hold)
+      void client.closed.then(lost, lost)
+    }, lost)
+  }
+  start()
+  return () => {
+    live = false
+    clearTimeout(retry)
+    stop?.()
+  }
+}
+
 /** Words for a machine whose Studio is from before the protocol. */
 export function environmentStudioOutdated(name: string): string {
   return copy.studio.environmentStudio.updateBuildDogOnToUse(name)

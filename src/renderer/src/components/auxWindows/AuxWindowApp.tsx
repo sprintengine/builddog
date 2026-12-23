@@ -17,9 +17,6 @@ import { TabDropOutline } from '../workspace/TabDropOutline'
 // window's first paint (utils/monacoLoader.ts), and an editor holds its place
 // until it is there.
 const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
-const SetupCompareDiffWindow = lazy(() =>
-  import('./SourceDiffWindows').then((module) => ({ default: module.SetupCompareDiffWindow })),
-)
 const EditDiffWindow = lazy(() => import('./SourceDiffWindows').then((module) => ({ default: module.EditDiffWindow })))
 const ExternalEditorWindow = lazy(() => import('./ExternalEditorWindow'))
 const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutWindow'))
@@ -139,12 +136,6 @@ export default function AuxWindowApp() {
   }
 
   if (descriptor.kind === 'diff') {
-    if (params.setupCompare)
-      return (
-        <Suspense fallback={<AuxLoading />}>
-          <SetupCompareDiffWindow request={params.setupCompare} nonce={retargetNonce} />
-        </Suspense>
-      )
     if (params.editDiff)
       return (
         <Suspense fallback={<AuxLoading />}>

@@ -19,11 +19,10 @@ import type {
 import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_MCP_SERVER_FORM_CAPABILITY,
-  STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
-  STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
 } from './handshake.js'
 import type { AgentFailure } from './conversation.js'
 import {
@@ -396,7 +395,7 @@ export const MACHINE_NAME_MAX_LENGTH = 40
 /**
  * A person's override for one machine. Absent fields read as the default.
  * `name` is what the owner calls the machine in place of its host name. The
- * owner's desktops keep their overrides the same (`machineMarks.*`), and a
+ * owner's desktops keep their overrides the same (`homeMachine.*`), and a
  * desktop tells a paired phone its own name in its identity.
  */
 export type MachineMarkSetting = { kind?: MachineKind; colour?: MachineColour; name?: string }
@@ -404,34 +403,13 @@ export type MachineMarkSetting = { kind?: MachineKind; colour?: MachineColour; n
 export type MachineMarkSettings = Record<string, MachineMarkSetting>
 
 /**
- * One machine's mark as the owner's desktops trade it: the machine's id as
- * the sender keys it (the sender itself as `tailnet:<its short host name>`),
- * the mark (null for one returned to its defaults), and when it last changed,
- * in epoch milliseconds. The later change wins.
- */
-export type MachineMarkSyncEntry = { id: string; mark: MachineMarkSetting | null; at: number }
-
-/** The most entries that one list or offer carries. */
-export const MACHINE_MARK_SYNC_MAX_ENTRIES = 512
-
-/**
  * A chat layout that the owner saved as a template, as the owner's desktops
- * keep it (`layoutTemplates.*`): its name and its layout. It is kept by an id
+ * keep it (`homeMachine.*`): its name and its layout. It is kept by an id
  * that the desktop which saved it made.
  */
 export type LayoutTemplateSetting = { name: string; layout: StudioChatLayoutRow }
 /** Saved layout templates, keyed by the template's id. */
 export type LayoutTemplateSettings = Record<string, LayoutTemplateSetting>
-
-/**
- * One saved layout template as the owner's desktops trade it: its id, the
- * template (null once it is deleted), and when it last changed, in epoch
- * milliseconds. The later change wins, and a delete is kept as a change too.
- */
-export type LayoutTemplateSyncEntry = { id: string; template: LayoutTemplateSetting | null; at: number }
-
-/** The most entries that one list or offer of templates carries. */
-export const LAYOUT_TEMPLATE_SYNC_MAX_ENTRIES = 512
 
 /** One machine's settings other than this one's: its commands, environment and shell. */
 export type ExecutionHostSettings = {
@@ -687,6 +665,16 @@ export type PersonSettledChatsSettings = {
 }
 
 /**
+ * The person's settings that the Studio keeps beside the launch settings, as
+ * a window follows them. Each is null until one was chosen, and then the
+ * window hands the Studio its own.
+ */
+export type HeldPersonSettings = {
+  textGeneration: TextGenerationSettings | null
+  settledChats: PersonSettledChatsSettings | null
+}
+
+/**
  * A WSL distribution's own entry in its desktop's settings: the command that
  * runs each CLI there, and the environment that every launch there exports.
  */
@@ -751,20 +739,6 @@ export type StudioAgentSettingsMethodMap = {
     params: Commanded<{ patch: AgentLaunchSettingsPatch }>
     result: AgentLaunchSettingsWriteAck
   }
-  /** Every machine mark that this desktop keeps the same as the owner's other desktops, with when each changed. */
-  'machineMarks.list': { params: Record<string, never>; result: { entries: MachineMarkSyncEntry[] } }
-  /** Marks that another of the owner's desktops changed: each is taken where it is later than the one held here. */
-  'machineMarks.offer': {
-    params: Commanded<{ entries: MachineMarkSyncEntry[] }>
-    result: { taken: number }
-  }
-  /** Every saved layout template that this desktop keeps the same as the owner's other desktops, deletes included, with when each changed. */
-  'layoutTemplates.list': { params: Record<string, never>; result: { entries: LayoutTemplateSyncEntry[] } }
-  /** Templates that another of the owner's desktops changed: each is taken where it is later than the one held here. */
-  'layoutTemplates.offer': {
-    params: Commanded<{ entries: LayoutTemplateSyncEntry[] }>
-    result: { taken: number }
-  }
   /**
    * The person's settings, from the desktop that owns this server, taken in
    * place of what this server held. A desktop's own server refuses it
@@ -774,6 +748,8 @@ export type StudioAgentSettingsMethodMap = {
     params: Commanded<{ settings: PersonSettings }>
     result: Record<string, never>
   }
+  /** The titles setting, the writing style and Settled chats, as this Studio keeps them. */
+  'personSettings.held': { params: Record<string, never>; result: HeldPersonSettings }
   /** The agents that the person added on this machine, without the values of their variables. */
   'customAgents.list': { params: Record<string, never>; result: { agents: CustomAgentListing[] } }
   /**
@@ -834,6 +810,8 @@ export type StudioAgentSettingsTopicMap = {
   'cliModels.changed': { params: Record<string, never>; payload: CliModelDiscoveryResult; stream: 'push' }
   /** The record after each write that changed it, whoever made it. */
   'launchSettings.changed': { params: Record<string, never>; payload: AgentLaunchSettingsRecord; stream: 'push' }
+  /** `personSettings.held`, whole, after each change to any of them, whoever made it. */
+  'personSettings.changed': { params: Record<string, never>; payload: HeldPersonSettings; stream: 'push' }
 }
 
 // ── Validation ──────────────────────────────────────────────────────────────
@@ -1016,49 +994,6 @@ const LAUNCH_SETTINGS_OWNER =
 
 const runtimes = (scope: 'providers:read' | 'environment:maintain', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_AGENT_RUNTIMES_CAPABILITY }) as const
-// The marks that a desktop keeps are the owner's names for their machines,
-// and an offer rewrites them: only the owner's own connections reach either.
-const MACHINE_MARKS_OWNER =
-  "The machine marks are the names, kinds and colours that the owner gave their machines, and only the owner's own machines read or change them."
-
-const MARK_ENTRIES = `"entries" is a list of at most ${MACHINE_MARK_SYNC_MAX_ENTRIES} { id, mark, at }.`
-
-/** Entries as another desktop sent them: each read with care, and one that is not in shape is dropped. */
-function markEntries(value: unknown): MachineMarkSyncEntry[] | null {
-  if (!Array.isArray(value) || value.length > MACHINE_MARK_SYNC_MAX_ENTRIES) return null
-  const entries: MachineMarkSyncEntry[] = []
-  for (const entry of value) {
-    if (!record(entry) || !id(entry.id) || typeof entry.at !== 'number' || !Number.isFinite(entry.at)) continue
-    if (entry.mark !== null && !record(entry.mark)) continue
-    entries.push({ id: entry.id, mark: (entry.mark as MachineMarkSetting | null) ?? null, at: entry.at })
-  }
-  return entries
-}
-
-// The templates that a desktop keeps are the owner's saved layouts, and an
-// offer rewrites them: only the owner's own connections reach either, as for
-// the machine marks.
-const LAYOUT_TEMPLATES_OWNER =
-  "The saved layout templates are the owner's own, and only the owner's own machines read or change them."
-
-const TEMPLATE_ENTRIES = `"entries" is a list of at most ${LAYOUT_TEMPLATE_SYNC_MAX_ENTRIES} { id, template, at }.`
-
-/** Template entries as another desktop sent them: each read with care, and one that is not in shape is dropped. */
-function templateEntries(value: unknown): LayoutTemplateSyncEntry[] | null {
-  if (!Array.isArray(value) || value.length > LAYOUT_TEMPLATE_SYNC_MAX_ENTRIES) return null
-  const entries: LayoutTemplateSyncEntry[] = []
-  for (const entry of value) {
-    if (!record(entry) || !id(entry.id) || typeof entry.at !== 'number' || !Number.isFinite(entry.at)) continue
-    if (entry.template !== null && !record(entry.template)) continue
-    entries.push({
-      id: entry.id,
-      template: (entry.template as LayoutTemplateSetting | null) ?? null,
-      at: entry.at,
-    })
-  }
-  return entries
-}
-
 const settings = (scope: 'providers:read' | 'settings:write' | 'workspaces:read', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_AGENT_SETTINGS_CAPABILITY }) as const
 
@@ -1204,42 +1139,6 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
         : refuse('"patch" is an object of the members to change.'),
     ),
   },
-  'machineMarks.list': {
-    scope: 'workspaces:read',
-    mutation: false,
-    capability: STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
-    owner: MACHINE_MARKS_OWNER,
-    params: studioNoParams,
-  },
-  'machineMarks.offer': {
-    scope: 'settings:write',
-    mutation: true,
-    capability: STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
-    owner: MACHINE_MARKS_OWNER,
-    params: commanded((value) => {
-      const entries = markEntries(value.entries)
-      return entries ? studioParams({ entries }) : refuse(MARK_ENTRIES)
-    }),
-  },
-  'layoutTemplates.list': {
-    scope: 'workspaces:read',
-    mutation: false,
-    capability: STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
-    owner: LAYOUT_TEMPLATES_OWNER,
-    params: studioNoParams,
-  },
-  'layoutTemplates.offer': {
-    scope: 'settings:write',
-    mutation: true,
-    capability: STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
-    owner: LAYOUT_TEMPLATES_OWNER,
-    params: commanded((value) => {
-      const entries = templateEntries(value.entries)
-      return entries ? studioParams({ entries }) : refuse(TEMPLATE_ENTRIES)
-    }),
-  },
-  // Each part is read by the server's own normalizers, as a launch settings
-  // patch is: what is not in shape is dropped rather than refusing the rest.
   'personSettings.apply': {
     ...settings('settings:write', true),
     owner: PERSON_SETTINGS_OWNER,
@@ -1250,6 +1149,13 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
             '"settings" is { launch, cliModels, textGeneration, usageLimitAutoResume, settledChats?, agentSetup?, machine? }.',
           ),
     ),
+  },
+  'personSettings.held': {
+    scope: 'workspaces:read',
+    mutation: false,
+    owner: LAUNCH_SETTINGS_OWNER,
+    capability: STUDIO_HELD_SETTINGS_CAPABILITY,
+    params: studioNoParams,
   },
   'customAgents.list': { ...customAgents('providers:read', false), params: studioNoParams },
   'customAgents.save': {
@@ -1333,6 +1239,13 @@ export const STUDIO_AGENT_SETTINGS_TOPICS: StudioTopicTable<StudioAgentSettingsT
   'cliModels.changed': {
     scope: 'providers:read',
     capability: STUDIO_AGENT_SETTINGS_CAPABILITY,
+    push: true,
+    params: studioNoParams,
+  },
+  'personSettings.changed': {
+    scope: 'workspaces:read',
+    owner: LAUNCH_SETTINGS_OWNER,
+    capability: STUDIO_HELD_SETTINGS_CAPABILITY,
     push: true,
     params: studioNoParams,
   },

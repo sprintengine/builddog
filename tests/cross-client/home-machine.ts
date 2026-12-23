@@ -2,26 +2,24 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { AgentSyncState } from '../../packages/studio-protocol/src/agent-sync'
+import type { HomeMachineReplaced, HomeMachineState } from '../../packages/studio-protocol/src/home-machine'
 import { pairingUrl } from '../../src/main/automation/tailnet/tailnet-service'
-import { agentSyncRowLine } from '../../src/shared/agent-sync-words'
-import { copy } from '../../src/shared/copy'
 import { TAILNET_SCOPES } from '../../src/shared/tailnet'
 import { desktopClient } from './clients/desktop'
 import { startCutter, type Cutter } from './cutter'
 import type { HostConfig, HostReady } from './host'
 import type { Matrix } from './matrix'
 
-// Agent-setup sync between two desktops that are paired with each other. Each
+// The home machine, between two desktops that are paired with each other. Each
 // one is a real server process from the same build (host.ts), with its own
 // home, data folder and tailnet listener, so that `~/.builddog/agents/...`
 // and the global `~/.claude` of each are under the gate's scratch folder.
 // Each is driven by its own window client (clients/desktop.ts), which pairs
-// it with the other machine by a code, turns sync on and reads its state, as
-// Settings does. Where a machine has to ask the other one again, the gate
-// presses Retry on its paired machine's row: the shell's ask of the mesh,
-// which checks the machine now, and sync asks it what it has as it does
-// after every check that reaches a machine. No one waits for the five-minute
+// it with the other machine by a code, chooses the home machine and reads how
+// it stands over the wire. A is the home machine and B follows it. Where B has
+// to ask A again, the gate presses Retry on the row of its paired machine: the
+// shell's ask of the mesh, which checks the machine now, and B syncs after
+// every check that reaches its home machine. No one waits for the five-minute
 // check.
 
 /** The gate's server host process, as main.ts starts it. */
@@ -39,7 +37,6 @@ type Machine = {
   home: string
   /** The checksum of the global `~/.claude` and `~/.claude.json` there, before its server started. */
   global: string
-  dataDir: string
   host: SyncHost
   desktop: ReturnType<typeof desktopClient>
   workspace: { workspaceId: string; workspaceRoot: string }
@@ -48,8 +45,6 @@ type Machine = {
   claude: string
 }
 
-const words = copy.settings.agentSyncSection
-const CLAUDE = 'setup:claude-code'
 const DEADLINE_MS = 30_000
 
 /** The variables that would point an agent's global folder somewhere other than the gate's home. */
@@ -109,7 +104,7 @@ function treeChecksum(path: string): string {
   return hash.digest('hex')
 }
 
-/** The global setup of Claude Code in a home: what a person's own agents read, which sync never touches. */
+/** The global setup of Claude Code in a home: what a person's own agents read, which the home machine never touches. */
 function globalChecksum(home: string): string {
   return `${treeChecksum(join(home, '.claude'))} ${treeChecksum(join(home, '.claude.json'))}`
 }
@@ -123,7 +118,7 @@ function writeText(path: string, text: string): void {
   writeFileSync(path, text)
 }
 
-export async function runAgentSyncLeg(input: {
+export async function runHomeMachineLeg(input: {
   matrix: Matrix
   scratch: string
   serverBundle: string
@@ -140,10 +135,10 @@ export async function runAgentSyncLeg(input: {
   const cutters: Cutter[] = []
 
   async function startMachine(name: 'A' | 'B'): Promise<Machine> {
-    const root = join(input.scratch, `sync-${name.toLowerCase()}`)
+    const root = join(input.scratch, `home-${name.toLowerCase()}`)
     const home = join(root, 'home')
     const repository = join(root, 'repo')
-    // The person's own global setup on this machine, which sync never reads or writes.
+    // The person's own global setup on this machine, which the home machine never reads or writes.
     writeText(join(home, '.claude', 'CLAUDE.md'), `The global instructions on ${name}.\n`)
     writeText(join(home, '.claude', 'settings.json'), '{ "env": { "GLOBAL_ONLY": "1" } }\n')
     writeText(
@@ -175,7 +170,13 @@ export async function runAgentSyncLeg(input: {
       },
       env,
     )
-    const machine: Partial<Machine> & { host: SyncHost } = { name, home, dataDir, host, global: globalChecksum(home) }
+    const machine: Partial<Machine> & { host: SyncHost } = {
+      name,
+      home,
+      host,
+      global: globalChecksum(home),
+      claude: join(home, '.builddog', 'agents', 'claude'),
+    }
     machines.push(machine as Machine)
     const ready = await host.start(true)
     if (!ready.tailnet.running) throw new Error(`${name}: the tailnet listener did not start: ${ready.tailnet.detail}`)
@@ -186,16 +187,11 @@ export async function runAgentSyncLeg(input: {
     })
     machine.workspace = { workspaceId: ready.workspaceId, workspaceRoot: repository }
     machine.tailnetPort = Number(ready.tailnet.detail.split(':').at(-1))
-    // Where Claude Code's setup is kept there, as the row in Settings writes it.
-    const state = await stateOf(machine as Machine)
-    const folder = state.items.find((item) => item.item === CLAUDE)?.folder
-    if (!folder?.startsWith('~/')) throw new Error(`${name}: sync lists no folder in the home for Claude Code`)
-    machine.claude = join(home, folder.slice(2))
     return machine as Machine
   }
 
-  async function stateOf(machine: Machine): Promise<AgentSyncState> {
-    return (await machine.desktop.studio()).request('agentSync.state', {})
+  async function stateOf(machine: Machine): Promise<HomeMachineState> {
+    return (await machine.desktop.studio()).request('homeMachine.state', {})
   }
 
   async function command<T>(machine: Machine, method: string, params: Record<string, unknown>): Promise<T> {
@@ -208,27 +204,6 @@ export async function runAgentSyncLeg(input: {
 
   /** Press Retry on the paired machine's row there. */
   const retry = (machine: Machine) => machine.host.request({ op: 'retryMachines' })
-
-  /**
-   * Press Retry there, and wait until the check of the paired machine that it
-   * set off has ended, which tells Settings at its last step
-   * (`agentSync.changed`). Nothing else there tells Settings meanwhile: its
-   * folder is not edited, and no paired machine takes from it.
-   */
-  async function retryChecked(machine: Machine): Promise<AgentSyncState> {
-    const studio = await machine.desktop.studio()
-    let heard: AgentSyncState | null = null
-    const stop = studio.subscribe('agentSync.changed', {}, { onPayload: (state) => void (heard ??= state) })
-    try {
-      // Asked after the subscription, on the same connection, so the subscription is in place before the check.
-      await studio.request('agentSync.setup', {})
-      await retry(machine)
-      await until(`the check on ${machine.name}`, () => (heard ? null : 'sync has not said that it ended'))
-      return heard!
-    } finally {
-      stop()
-    }
-  }
 
   const file = (machine: Machine, path: string) => join(machine.claude, path)
 
@@ -250,7 +225,6 @@ export async function runAgentSyncLeg(input: {
     const b = await startMachine('B')
 
     // Each pairs with the other by a code that the other offers, as a person does from Settings.
-    const names = new Map<Machine, string>()
     for (const [from, to] of [
       [a, b],
       [b, a],
@@ -263,31 +237,45 @@ export async function runAgentSyncLeg(input: {
       )
       if (!paired.ok || !paired.connection)
         throw new Error(`${from.name} could not pair with ${to.name}: ${paired.message ?? 'no connection'}`)
-      names.set(from, paired.connection.machineName)
     }
 
-    /**
-     * Wait until Settings on both machines says that Claude Code is in sync
-     * with the other, and that every other agent has nothing set up.
-     */
+    /** Wait until both machines say that A is the home machine and that nothing waits. */
     const statusTrue = () =>
       Promise.all(
         machines.map((machine) =>
-          until(`what Settings on ${machine.name} says`, async () => {
+          until(`what ${machine.name} says`, async () => {
             const state = await stateOf(machine)
-            const wrong = state.items.flatMap((item) => {
-              const line = agentSyncRowLine(item, state.enabled)
-              const want = item.item === CLAUDE ? words.inSyncWith([names.get(machine)!]) : words.nothingYet
-              return line === want ? [] : [`${item.runtime} says "${line}", not "${want}"`]
-            })
-            return wrong.length ? wrong.join('; ') : null
+            if (!state.home) return 'no home machine is chosen'
+            if (state.home.here !== (machine === a)) return `its home machine is ${state.home.name}, not A`
+            return state.upToDate && state.waiting.length === 0 ? null : JSON.stringify(state.waiting)
           }),
         ),
       )
 
-    // 1. A's setup reaches B once both turn sync on. Its login does not.
+    // 1. The person chooses A as the home machine. A's setup reaches B and replaces what B has under the same name,
+    // which B keeps in its backup folder and tells its window about. What only B has reaches A. No login moves.
     const instructions = (text: string) => `# Gate\n\n${text}\n`
     const skill = 'skills/gate-skill/SKILL.md'
+    const onlyOnB = 'commands/only-on-b.md'
+    const replaced: HomeMachineReplaced[] = []
+    const stop = (await b.desktop.studio()).subscribe(
+      'homeMachine.replaced',
+      {},
+      { onPayload: (payload) => void replaced.push(payload) },
+    )
+    /** Wait until B has said that a sync replaced its `CLAUDE.md`, and hold the copy that it kept to `text`. */
+    const keptBefore = async (text: string) => {
+      const id = 'setup/claude-code/CLAUDE.md'
+      await until('what B says that it replaced', () =>
+        replaced.some((push) => push.items.some((item) => item.id === id)) ? null : 'nothing yet',
+      )
+      const push = replaced.find((each) => each.items.some((item) => item.id === id))!
+      const files = readdirSync(push.backupFolder, { recursive: true, encoding: 'utf8' })
+      const copy = files.find((name) => name.endsWith('CLAUDE.md'))
+      const held = copy ? readText(join(push.backupFolder, copy)) : null
+      if (held !== text) throw new Error(`the backup on B holds ${JSON.stringify(held)}`)
+      replaced.length = 0
+    }
     await matrix.run('peer', 'sync', async () => {
       writeText(file(a, 'CLAUDE.md'), instructions('Written on A.'))
       writeText(file(a, skill), '---\nname: gate-skill\ndescription: The gate’s skill.\n---\n\nSay hello.\n')
@@ -297,12 +285,16 @@ export async function runAgentSyncLeg(input: {
         file(a, '.claude.json'),
         `${JSON.stringify({ oauthAccount: { accountUuid: 'gate-account' }, userID: 'gate-user', mcpServers: { gate: { command: 'gate-mcp' } } }, null, 2)}\n`,
       )
-      for (const machine of [a, b]) {
-        const state = await command<AgentSyncState>(machine, 'agentSync.setSettings', { enabled: true })
-        if (!state.enabled) throw new Error(`sync did not turn on on ${machine.name}`)
-      }
+      writeText(file(b, 'CLAUDE.md'), instructions('Written on B.'))
+      writeText(file(b, onlyOnB), 'A command that only B has.\n')
+      const here = (await stateOf(a)).candidates.find((candidate) => candidate.here)
+      if (!here) throw new Error('A does not offer itself as the home machine')
+      await command(a, 'homeMachine.choose', { environmentId: here.environmentId })
       await arrives(b, 'CLAUDE.md', instructions('Written on A.'))
       await arrives(b, skill, readText(file(a, skill)))
+      await arrives(a, onlyOnB, 'A command that only B has.\n')
+      await statusTrue()
+      await keptBefore(instructions('Written on B.'))
       const settings = JSON.parse(readText(file(b, 'settings.json')) ?? '{}') as { env?: Record<string, string> }
       if (settings.env?.GATE_SYNC !== 'from A') throw new Error('settings.json did not arrive on B')
       if (existsSync(file(b, '.credentials.json'))) throw new Error('the login file went to B')
@@ -311,106 +303,68 @@ export async function runAgentSyncLeg(input: {
         throw new Error('the MCP servers in .claude.json did not arrive on B')
       for (const login of ['oauthAccount', 'userID'])
         if (login in state) throw new Error(`${login} in .claude.json went to B`)
-      await statusTrue()
       globalsUnchanged()
     })
 
-    // 3. Two edits made on the two machines before either asks are a conflict. Neither machine changes until the
-    // person keeps one side, and then both hold it.
+    // 2. Of two edits to one file that were made apart, the home machine's stands, and B keeps its own in the backup.
     await matrix.run('peer', 'conflict', async () => {
-      const onB = instructions('An edit on B.')
       const onA = instructions('An edit on A, made apart from the one on B.')
-      writeText(file(b, 'CLAUDE.md'), onB)
-      // Each machine records its edit as it does when Settings is open there.
-      await stateOf(b)
+      const onB = instructions('An edit on B.')
       writeText(file(a, 'CLAUDE.md'), onA)
-      await stateOf(a)
-      await retryChecked(a)
-      await retryChecked(b)
-      for (const [machine, text] of [
-        [a, onA],
-        [b, onB],
-      ] as const) {
-        if (readText(file(machine, 'CLAUDE.md')) !== text) throw new Error(`${machine.name} changed before an answer`)
-        const peer = (await stateOf(machine)).items.find((item) => item.item === CLAUDE)?.peers[0]
-        if (peer?.waiting !== 'conflict') throw new Error(`${machine.name} does not say that the setup is in conflict`)
-      }
-      // The person, at A, keeps B's.
-      await command(a, 'agentSync.settle', { item: CLAUDE, machineName: names.get(a)!, keep: 'theirs' })
-      await arrives(a, 'CLAUDE.md', onB)
-      await retryChecked(b)
-      if (readText(file(b, 'CLAUDE.md')) !== onB) throw new Error('B changed its kept side')
+      writeText(file(b, 'CLAUDE.md'), onB)
+      await retry(b)
+      await arrives(b, 'CLAUDE.md', onA)
+      await keptBefore(onB)
       await statusTrue()
+      if (readText(file(a, 'CLAUDE.md')) !== onA) throw new Error('A changed the file that stood')
       globalsUnchanged()
     })
 
-    // 4. A skill deleted on A is deleted on B, and a later sync does not bring it back.
+    // 3. A skill deleted on B is deleted on A, and a later sync does not bring it back.
     await matrix.run('peer', 'deletion', async () => {
-      rmSync(join(a.claude, 'skills', 'gate-skill'), { recursive: true })
+      rmSync(join(b.claude, 'skills', 'gate-skill'), { recursive: true })
       await retry(b)
-      await arrives(b, skill, null)
-      await statusTrue()
-      writeText(file(b, 'CLAUDE.md'), instructions('Edited on B after the deletion.'))
-      await retry(a)
-      await arrives(a, 'CLAUDE.md', instructions('Edited on B after the deletion.'))
+      await arrives(a, skill, null)
+      writeText(file(a, 'CLAUDE.md'), instructions('Edited on A after the deletion.'))
+      await retry(b)
+      await arrives(b, 'CLAUDE.md', instructions('Edited on A after the deletion.'))
       await statusTrue()
       for (const machine of [a, b])
         if (existsSync(file(machine, skill))) throw new Error(`the deleted skill came back on ${machine.name}`)
       globalsUnchanged()
     })
 
-    // 5. A machine whose agents use the global setup takes nothing, and catches up once it is back.
+    // 4. A machine whose agents use the global setup takes no setup files, and catches up once it is back.
     await matrix.run('peer', 'global', async () => {
-      const kept = readText(file(a, 'CLAUDE.md'))
-      await command(a, 'agentSync.setSetup', { setup: 'global' })
+      const kept = readText(file(b, 'CLAUDE.md'))
+      await command(b, 'agentSync.setSetup', { setup: 'global' })
       try {
-        const away = await stateOf(a)
-        if (away.available) throw new Error('Settings on A still offers sync in the global setup')
-        writeText(file(b, 'CLAUDE.md'), instructions('Edited on B while A used the global setup.'))
-        // B hears that A offers nothing now.
+        writeText(file(a, 'CLAUDE.md'), instructions('Edited on A while B used the global setup.'))
         await retry(b)
-        await until('what Settings on B says', async () => {
-          const state = await stateOf(b)
-          const item = state.items.find((each) => each.item === CLAUDE)
-          const line = item ? agentSyncRowLine(item, state.enabled) : 'no row'
-          return line === words.onlyHere ? null : `it says "${line}"`
-        })
-        // A's check runs while A uses the global setup, and takes nothing. It
-        // says nothing either, so A's folder is watched for longer than a take
+        // B says nothing about a file that it does not take, so its folder is watched for longer than a take
         // between these two machines takes (well under a second).
-        await retry(a)
-        await holds('A while it used the global setup', 3_000, () =>
-          readText(file(a, 'CLAUDE.md')) !== kept ? 'it took the edit from B' : null,
+        await holds('B while it used the global setup', 3_000, () =>
+          readText(file(b, 'CLAUDE.md')) !== kept ? 'it took the edit from A' : null,
         )
         globalsUnchanged()
       } finally {
         // Back on its BuildDog setup, whatever happened above, so that the next leg starts from there.
-        await command(a, 'agentSync.setSetup', { setup: 'builddog' })
+        await command(b, 'agentSync.setSetup', { setup: 'builddog' })
       }
-      await arrives(a, 'CLAUDE.md', instructions('Edited on B while A used the global setup.'))
+      await arrives(b, 'CLAUDE.md', instructions('Edited on A while B used the global setup.'))
       await statusTrue()
       globalsUnchanged()
     })
 
-    // 6. An edit on A is read when a chat starts there, without Settings open on A, and reaches B.
+    // 5. An edit on B is read when a chat starts there, without Settings open on B, and reaches A.
     await matrix.run('peer', 'pickup', async () => {
-      const recorded = () => {
-        const record = JSON.parse(readFileSync(join(a.dataDir, 'agent-sync.json'), 'utf8')) as {
-          versions?: Record<string, { checksum?: string }>
-        }
-        return record.versions?.[CLAUDE]?.checksum ?? null
-      }
-      const before = recorded()
-      writeText(file(a, 'CLAUDE.md'), instructions('Edited on A, then a chat started.'))
-      await a.desktop.createChat!(a.workspace, 'sync-pickup-chat')
-      await until('the edit recorded on A after the chat started', () =>
-        recorded() !== before ? null : 'A still records the version from before the edit',
-      )
-      await retry(b)
-      await arrives(b, 'CLAUDE.md', instructions('Edited on A, then a chat started.'))
+      writeText(file(b, 'CLAUDE.md'), instructions('Edited on B, then a chat started.'))
+      await b.desktop.createChat!(b.workspace, 'home-pickup-chat')
+      await arrives(a, 'CLAUDE.md', instructions('Edited on B, then a chat started.'))
       await statusTrue()
       globalsUnchanged()
     })
+    stop()
   } catch (error) {
     for (const machine of machines)
       if (machine.host.stderr)
@@ -420,6 +374,6 @@ export async function runAgentSyncLeg(input: {
     for (const machine of machines) await machine.desktop?.close().catch(() => undefined)
     for (const machine of machines) await machine.host.stop()
     for (const cutter of cutters) await cutter.close()
-    console.log(`  (agent sync between two desktops: ${Math.round((Date.now() - started) / 1000)} s)`)
+    console.log(`  (the home machine between two desktops: ${Math.round((Date.now() - started) / 1000)} s)`)
   }
 }

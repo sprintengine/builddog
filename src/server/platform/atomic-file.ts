@@ -91,6 +91,14 @@ function stagingPath(path: string): string {
   return join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`)
 }
 
+/** The names that {@link stagingPath} makes, and no other `.tmp` file. */
+const STAGING_NAME = /^\..+\.\d+\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/u
+
+/** Whether a file's name is that of a temporary file from here, which a process that is killed during a write leaves behind. */
+export function isStagingName(name: string): boolean {
+  return STAGING_NAME.test(name)
+}
+
 /**
  * Windows refuses a rename over a file another process has open without
  * FILE_SHARE_DELETE (an editor, a scanner, a CLI reading its config) for the

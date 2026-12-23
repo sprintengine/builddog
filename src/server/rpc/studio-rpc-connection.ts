@@ -73,7 +73,7 @@ import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
-import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
@@ -223,8 +223,8 @@ export type StudioRpcConnectionOptions = {
   /** What the Studio keeps beside its chats: the `usageLimits.changed` and `usageLimitResumes.changed` streams. */
   chatStores?: StudioChatStores
   agentSkills?: StudioAgentSkills
-  /** Sync of the agents' setups: the `agentSync.changed` and `agentSync.taken` streams. */
-  agentSync?: Pick<AgentSyncService, 'onChanged' | 'onTaken'>
+  /** The home machine: the `homeMachine.changed` and `homeMachine.replaced` streams. */
+  homeMachine?: Pick<HomeMachineService, 'onChanged' | 'onReplaced'>
   /** Which setup the agents here read: the `agentSync.setupChanged` stream. */
   agentSetupMode?: Pick<AgentSetupModeService, 'onChanged'>
   /** The shared list of places: the `places.changed` stream. */
@@ -1789,11 +1789,13 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'cliVersions.changed': (id) =>
       subscribeFeed(id, 'cliVersions.changed', options.runtimes?.onAdvisoriesChanged ?? null),
     'cliModels.changed': (id) => subscribeFeed(id, 'cliModels.changed', options.agentSettings?.onModelsChanged ?? null),
-    'agentSync.changed': (id) => subscribeFeed(id, 'agentSync.changed', options.agentSync?.onChanged ?? null),
-    'agentSync.taken': (id) => subscribeFeed(id, 'agentSync.taken', options.agentSync?.onTaken ?? null),
     'agentSync.setupChanged': (id) =>
       subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
+    'homeMachine.changed': (id) => subscribeFeed(id, 'homeMachine.changed', options.homeMachine?.onChanged ?? null),
+    'homeMachine.replaced': (id) => subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
+    'personSettings.changed': (id) =>
+      subscribeFeed(id, 'personSettings.changed', options.agentSettings?.onHeldSettingsChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),
     'usageLimits.changed': (id) =>

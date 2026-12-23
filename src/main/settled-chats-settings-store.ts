@@ -1,12 +1,11 @@
 /**
- * Main-owned mirror of Settings ▸ Settled chats: whether a merge settles a
- * chat, whether an open pull request keeps one from the idle rule, and how
+ * The server's store for Settings ▸ Settled chats, which it owns: whether a
+ * merge settles a chat, whether an open pull request keeps one from the idle rule, and how
  * many quiet days settle one.
  *
- * Same one-way push contract as the model-written titles setting: the
- * renderer owns the preference (`appSettings`) and pushes it on change and
- * when a window mounts; main persists a copy under its data directory and
- * reads it synchronously. Main's rest sweep reads it
+ * A window follows it (`personSettings.held`) and sends what the person
+ * chooses, as for the titles setting. It is persisted under the data
+ * directory and read synchronously. The rest sweep reads it
  * (`automation/workspace-settlement-sweep.ts`), with or without a window open.
  *
  * Absent or unreadable reads as the renderer's own defaults
@@ -15,9 +14,6 @@
  * read is not the person's choice, and the sweep acts on the choice: until a
  * file was read or a window pushed this run (`known`), the sweep waits rather
  * than settle chats on settings the person may have changed.
- *
- * Deliberately carries no revision counter: main never writes this value and
- * never broadcasts it back, so there is no echo to order.
  */
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

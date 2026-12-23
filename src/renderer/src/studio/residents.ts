@@ -16,7 +16,6 @@ import {
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
-import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments, useEnvironments, watchEnvironments } from '../hooks/useEnvironments'
 import {
@@ -24,7 +23,7 @@ import {
   environmentCommandId,
   environmentRouteAvailable,
   environmentStudioAvailable,
-  holdEnvironmentStudio,
+  followEnvironmentStudio,
   withEnvironmentStudio,
   WINDOW_STUDIO_ROUTE,
   type EnvironmentTarget,
@@ -41,8 +40,6 @@ import {
 /** One desktop's agents. `name` is null for this window's own. */
 export type ResidentDesktop = { target: EnvironmentTarget; name: string | null; snapshot: ResidentsSnapshot }
 
-/** How long to wait before a desktop that did not answer is asked again. */
-const RETRY_MS = 15_000
 /** The first agent on a desktop builds the image of their computer, which takes minutes. */
 const OPEN_TIMEOUT_MS = 50 * 60_000
 
@@ -67,48 +64,13 @@ function publish(): void {
   for (const listener of [...listeners]) listener()
 }
 
-/** Follow a push topic on a route for as long as it is wanted, and again after its connection was lost for good. */
-function followRoute(target: EnvironmentTarget, follow: (client: StudioClient) => () => void): () => void {
-  let live = true
-  let stop: (() => void) | null = null
-  let retry: ReturnType<typeof setTimeout> | undefined
-  const start = (): void => {
-    const hold = holdEnvironmentStudio(target)
-    let unfollow: (() => void) | null = null
-    let over = false
-    const end = (): void => {
-      if (over) return
-      over = true
-      unfollow?.()
-      hold.release()
-    }
-    stop = end
-    const lost = (): void => {
-      if (over) return
-      end()
-      if (live) retry = setTimeout(start, RETRY_MS)
-    }
-    hold.client.then((client) => {
-      if (over) return
-      unfollow = follow(client)
-      void client.closed.then(lost, lost)
-    }, lost)
-  }
-  start()
-  return () => {
-    live = false
-    clearTimeout(retry)
-    stop?.()
-  }
-}
-
 function followDesktop(target: EnvironmentTarget, name: string | null): Followed {
   const entry: Followed = { target, name, snapshot: null, stop: () => undefined }
   const take = (snapshot: ResidentsSnapshot): void => {
     entry.snapshot = snapshot
     if (followed.get(target.route) === entry) publish()
   }
-  entry.stop = followRoute(target, (client) => {
+  entry.stop = followEnvironmentStudio(target, (client) => {
     // Another person's desktop refuses its agents, so it is not asked.
     if (!client.supports(STUDIO_RESIDENTS_CAPABILITY) || client.grant.owner === false) return () => undefined
     let pushed = false
@@ -354,7 +316,7 @@ export function useComputerView(
   useEffect(() => {
     setView(null)
     if (!target || !awake) return
-    return followRoute(target, (client) => {
+    return followEnvironmentStudio(target, (client) => {
       if (!client.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) return () => undefined
       return client.subscribe('computer.changed', { resident }, { onPayload: setView })
     })
@@ -377,7 +339,7 @@ export function useComputerFrames(
   heard.current = onFrame
   useEffect(() => {
     if (!target) return
-    return followRoute(target, (client) => {
+    return followEnvironmentStudio(target, (client) => {
       if (!client.supports(STUDIO_RESIDENT_COMPUTER_CAPABILITY)) return () => undefined
       return client.subscribe(
         'computer.frames',

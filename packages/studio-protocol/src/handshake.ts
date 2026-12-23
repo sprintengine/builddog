@@ -650,52 +650,19 @@ export const STUDIO_KNOWLEDGE_BASE_CAPABILITY = 'knowledge-base' as const
 export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 
 /**
- * Keeping what the agents on a person's machines are set up with the same on
- * each of them (`agentSync.*`). It began with each runtime's instructions file
- * (`CLAUDE.md`, `AGENTS.md`) as one item; an item names its kind, and a reader
- * skips a kind it does not know. A paired machine reads another's versions and
- * instructions files on `workspaces:read`; only an owner turns it on, and every
- * machine writes only its own files. Offered by a desktop's BuildDog. A
- * BuildDog before it does not list it, and a machine that does skips it when
- * it asks its paired machines what they have.
+ * One of the person's desktops holds the copy of their settings that counts,
+ * and the others keep theirs the same as it (`homeMachine.*`, 2026-12-23):
+ * the agents' setups, the machines' names, the saved layouts and the person's
+ * preferences. Offered by a desktop's BuildDog alone. The owner's.
  */
-export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
+export const STUDIO_HOME_MACHINE_CAPABILITY = 'home-machine' as const
 
 /**
- * Agent sync carries each runtime's whole setup as one item (`setup:<runtime>`,
- * 2026-12-13): its version is taken over the files in the runtime's BuildDog
- * folder, and `agentSync.readSetup` reads all of them in one step, each in
- * base64, so a skill's files need not be text. Only an owner's connection
- * reads a setup, since it holds the keys of MCP servers and hooks that run
- * commands. Offered beside `agent-sync`. A machine syncs setups only with a
- * machine that says it, and with one that does not it keeps the single
- * instructions files (`instructions:<runtime>`) as before, with that machine
- * alone.
+ * The Studio is the one that keeps the titles setting, the writing style and
+ * Settled chats, and a window follows them (`personSettings.held`,
+ * `personSettings.changed`).
  */
-export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
-
-/**
- * The push `agentSync.taken` (2026-12-14): each time that sync takes a newer
- * setup or instructions file from a paired machine and that changes files
- * here, it names the machine and the files, so that this machine's window can
- * say so and open them. The owner's, as the rest of sync's state is. Offered
- * beside `agent-sync`. A BuildDog before it does not list it, and a window
- * says nothing when a take changes files there.
- */
-export const STUDIO_AGENT_SYNC_TAKEN_CAPABILITY = 'agent-sync-taken' as const
-
-/**
- * The person settles a setup that sync will not settle alone
- * (`agentSync.settle`, `agentSync.compare` and `AgentSyncPeerState.waiting`,
- * 2026-12-19): two
- * machines that first meet with different setups, or a setup that both
- * changed apart. Each machine keeps its own until the person keeps one side,
- * and the side that loses is kept in `agent-sync-replaced`. Offered beside
- * `agent-sync`. A BuildDog before it does not list it, settles such a setup
- * by time as it did, and keeps what it loses in the same way; a window shows
- * no choice for it.
- */
-export const STUDIO_AGENT_SYNC_SETTLE_CAPABILITY = 'agent-sync-settle' as const
+export const STUDIO_HELD_SETTINGS_CAPABILITY = 'held-settings' as const
 
 /**
  * Which setup the agents that a machine's BuildDog starts read
@@ -704,7 +671,7 @@ export const STUDIO_AGENT_SYNC_SETTLE_CAPABILITY = 'agent-sync-settle' as const
  * person's global folders, which their terminal uses too. It is a setting of
  * the machine, so a window or a phone can read and change a paired machine's
  * choice. Anyone who reads the workspaces there reads it, and only the owner's
- * connections change it. A machine in global mode is not part of sync.
+ * connections change it. A machine in global mode shares no setup files.
  * Offered by a desktop's BuildDog. A BuildDog before it does not list it, and
  * a client shows that machine as using BuildDog's own setup, which is all
  * that it can use.
@@ -771,29 +738,6 @@ export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as cons
  * that does skips it when it asks its paired machines what they know.
  */
 export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
-
-/**
- * The name, kind and colour that the owner gave each machine, kept the same
- * on all of the owner's desktops (`machineMarks.list`, `machineMarks.offer`,
- * 2026-12-14). Each desktop keeps the time of the last change to each
- * machine's mark, and the later change wins. A desktop names itself by its
- * short host name on the wire (`tailnet:<name>`), and reads that id as
- * itself. Only the owner's own connections are answered. Offered by a
- * desktop's BuildDog. A BuildDog before it does not list it, and a desktop
- * that does skips it when it asks its paired machines.
- */
-export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as const
-
-/**
- * The chat layouts that the owner saved as templates, kept the same on all of
- * the owner's desktops (`layoutTemplates.list`, `layoutTemplates.offer`,
- * 2026-12-21). Each desktop keeps the time of the last change to each
- * template, a delete included, and the later change wins. Only the owner's
- * own connections are answered. Offered by a desktop's BuildDog. A BuildDog
- * before it does not list it, and a desktop that does skips it when it asks
- * its paired machines.
- */
-export const STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY = 'layout-templates-sync' as const
 
 /**
  * The agents that the person added themselves on this machine
@@ -913,7 +857,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
-  STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
@@ -925,15 +868,12 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
-  STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
-  STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
-  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_SPEECH_CAPABILITY,
-  STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
-  STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
+  STUDIO_HOME_MACHINE_CAPABILITY,
+  STUDIO_HELD_SETTINGS_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_MCP_SERVER_FORM_CAPABILITY,

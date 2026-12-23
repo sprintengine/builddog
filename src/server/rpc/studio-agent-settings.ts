@@ -6,8 +6,6 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
-import type { MachineMarkSync } from '../machine/machine-mark-sync'
-import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
 
@@ -30,10 +28,6 @@ export type StudioAgentSettingsHandlerOptions = {
   runtimes?: CliRuntimes
   /** The launch settings and the CLIs' texts; without them, the rest are answered `unavailable`. */
   settings?: StudioAgentSettings
-  /** The machine marks kept the same on the owner's desktops; without them, `machineMarks.*` is answered `unavailable`. */
-  machineMarks?: Pick<MachineMarkSync, 'list' | 'take'>
-  /** The saved layout templates kept the same on the owner's desktops; without them, `layoutTemplates.*` is answered `unavailable`. */
-  layoutTemplates?: Pick<LayoutTemplateSync, 'list' | 'take'>
   /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
   mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
@@ -53,7 +47,7 @@ function ok<T>(result: T): { ok: true; result: T } {
 export function createStudioAgentSettingsHandlers(
   options: StudioAgentSettingsHandlerOptions,
 ): StudioAgentSettingsHandlers {
-  const { runtimes, settings, machineMarks, layoutTemplates } = options
+  const { runtimes, settings } = options
   const draftKey = (grant: StudioGrant, draftId: string) => `${grant.clientId}:${draftId}`
   return {
     'cliRuntimes.detect': async ({ cli, runtime }) =>
@@ -76,21 +70,12 @@ export function createStudioAgentSettingsHandlers(
     'launchSettings.get': async () => (settings ? ok(await settings.launchSettings()) : unserved('launchSettings.get')),
     'launchSettings.update': async ({ patch }) =>
       settings ? ok(await settings.updateLaunchSettings(patch)) : unserved('launchSettings.update'),
-    'machineMarks.list': async () =>
-      machineMarks ? ok({ entries: await machineMarks.list() }) : unserved('machineMarks.list'),
-    // Taking an offer twice takes nothing the second time, so a retried command needs no record of its first answer.
-    'machineMarks.offer': async ({ entries }) =>
-      machineMarks ? ok({ taken: await machineMarks.take(entries) }) : unserved('machineMarks.offer'),
-    'layoutTemplates.list': async () =>
-      layoutTemplates ? ok({ entries: await layoutTemplates.list() }) : unserved('layoutTemplates.list'),
-    // As for the marks: an offer taken twice takes nothing the second time.
-    'layoutTemplates.offer': async ({ entries }) =>
-      layoutTemplates ? ok({ taken: await layoutTemplates.take(entries) }) : unserved('layoutTemplates.offer'),
     'personSettings.apply': ({ settings: chosen }) => {
       if (!settings?.applyPersonSettings) return unserved('personSettings.apply')
       settings.applyPersonSettings(chosen)
       return ok({})
     },
+    'personSettings.held': () => (settings ? ok(settings.heldSettings()) : unserved('personSettings.held')),
     'customAgents.list': async () =>
       settings?.customAgents ? ok({ agents: await settings.customAgents.list() }) : unserved('customAgents.list'),
     'customAgents.save': async ({ agent }) =>

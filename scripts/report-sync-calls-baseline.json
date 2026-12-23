@@ -317,12 +317,6 @@
   "src/main/worktree-pool/worktree-pool-service.ts": {
     "setInterval": 1
   },
-  "src/server/agent-sync/agent-sync-service.ts": {
-    "setInterval": 1
-  },
-  "src/server/agent-sync/sync-store.ts": {
-    "fs": 2
-  },
   "src/server/bootstrap/detached-start.ts": {
     "fs": 17,
     "setInterval": 1
@@ -414,6 +408,9 @@
   },
   "src/server/files/studio-file-system.ts": {
     "fs": 1
+  },
+  "src/server/home-machine/home-machine-service.ts": {
+    "setInterval": 1
   },
   "src/server/main.ts": {
     "fs": 2

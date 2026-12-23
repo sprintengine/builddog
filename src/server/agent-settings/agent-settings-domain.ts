@@ -5,6 +5,7 @@ import type {
   AgentLaunchSettingsSnapshot,
   AgentLaunchSettingsWriteAck,
   CommitMessageDraftRequest,
+  HeldPersonSettings,
   PersonSettings,
 } from '../../../packages/studio-protocol/src/public'
 import type { DiagnosticLogInput } from '../../shared/electron-api'
@@ -23,6 +24,7 @@ import type { AgentLaunchSettingsStore, AgentLaunchSettingsWriteResult } from '.
 import { discoverAndBroadcastCliModels, onCliModelsChanged } from '../../main/model-discovery/discovery-pass'
 import { generateChatTitle, generateCommitMessage } from '../../main/text-generation/text-generation-service'
 import type { TextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
+import type { SettledChatsSettings } from '../../shared/workspace-settlement'
 import type { PersonSettingsReceiver } from '../core/person-settings-receiver'
 import { copy } from '../../shared/copy'
 
@@ -46,8 +48,10 @@ import { copy } from '../../shared/copy'
 //   diagnostics log, at `info`, because a missing title is nothing the person
 //   has to act on, and without the line a refused model looks exactly like a
 //   feature that never ran.
-// - The titles setting. The window owns it in its settings and pushes it here,
-//   where the chats are titled.
+// - The titles setting, the writing style and Settled chats. This Studio keeps
+//   them, because the home machine changes them with no window open. A window
+//   follows them (`personSettings.held`, `personSettings.changed`) and sends
+//   what the person chooses in it.
 // - The person's settings. A server that a desktop owns takes them from that
 //   desktop (`personSettings.apply`); a desktop's own server has none to take.
 
@@ -57,6 +61,9 @@ export type StudioAgentSettings = {
   onLaunchSettingsChanged(listener: (record: AgentLaunchSettingsRecord) => void): () => void
   discoverModels(input: CliModelDiscoveryInput): Promise<CliModelDiscoveryResult>
   onModelsChanged(listener: (result: CliModelDiscoveryResult) => void): () => void
+  /** The titles setting, the writing style and Settled chats, each null until one was chosen. */
+  heldSettings(): HeldPersonSettings
+  onHeldSettingsChanged(listener: (held: HeldPersonSettings) => void): () => void
   setTextGenerationSettings(settings: unknown): void
   /** Take the person's settings from the desktop that owns this server; null where none is taken. */
   applyPersonSettings: ((settings: PersonSettings) => void) | null
@@ -76,7 +83,8 @@ export type StudioAgentSettings = {
 
 export type StudioAgentSettingsDeps = {
   launchSettings: Pick<AgentLaunchSettingsStore, 'getSnapshot' | 'update' | 'subscribe'>
-  textGenerationSettings: Pick<TextGenerationSettingsStore, 'set'>
+  textGenerationSettings: Pick<TextGenerationSettingsStore, 'get' | 'known' | 'set' | 'subscribe'>
+  settledChatsSettings: { get(): SettledChatsSettings; known(): boolean; subscribe(listener: () => void): () => void }
   /** Where the person's settings from a desktop are taken; absent on a desktop. */
   personSettings?: PersonSettingsReceiver | null
   customAgents?: CustomAgentService
@@ -100,6 +108,13 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
   const log = deps.log ?? writeDiagnosticLog
   const note = (entry: DiagnosticLogInput) => log(entry).catch(() => undefined)
   const drafts = createDraftRuns()
+  const heldSettings = (): HeldPersonSettings => {
+    const { textGenerationSettings: titles, settledChatsSettings: settled } = deps
+    return {
+      textGeneration: titles.known() ? titles.get() : null,
+      settledChats: settled.known() ? settled.get() : null,
+    }
+  }
 
   return {
     launchSettings: () => deps.launchSettings.getSnapshot(),
@@ -107,6 +122,13 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
     onLaunchSettingsChanged: (listener) => deps.launchSettings.subscribe(listener),
     discoverModels: (input) => (deps.discover ?? discoverAndBroadcastCliModels)(input),
     onModelsChanged: (listener) => (deps.onModelsChanged ?? onCliModelsChanged)(listener),
+    heldSettings,
+    onHeldSettingsChanged(listener) {
+      const stops = [deps.textGenerationSettings, deps.settledChatsSettings].map((store) =>
+        store.subscribe(() => listener(heldSettings())),
+      )
+      return () => stops.forEach((stop) => stop())
+    },
     setTextGenerationSettings: (settings) => deps.textGenerationSettings.set(settings),
     ...(deps.customAgents ? { customAgents: deps.customAgents } : {}),
     ...(deps.mcpServerForm ? { mcpServerForm: deps.mcpServerForm } : {}),

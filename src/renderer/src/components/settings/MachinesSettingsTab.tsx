@@ -47,11 +47,12 @@ import {
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
+import { HomeMachineCard, KeepOwnSettings, PairedDesktopSettings, useHomeMachine } from './HomeMachineSection'
+import { OWN_DESKTOP, pairedDesktopTarget } from '../../studio/homeMachine'
 import { withAddedBy } from '../../../../shared/place-states'
 import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
-import { AgentSyncSection } from './AgentSyncSection'
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
 
@@ -152,6 +153,8 @@ export function MachinesSettingsTab({
   // A container is a machine, listed with the rest (docs/design/container-chats.md).
   const environments = useListedMachines()
   const nameMachine = useMachineNamer()
+  // Which machine is home, as this window's own desktop knows it.
+  const home = useHomeMachine(OWN_DESKTOP)?.state ?? null
   // The places that the owner's other machines share, and the one that is being opened.
   const { views: places, addedByOf } = usePlaceViews(environments)
   const opener = useOpenLearnedPlace()
@@ -192,6 +195,8 @@ export function MachinesSettingsTab({
         <InlineNotice tone="warn" title={copy.settings.machinesSettingsTab.wSLDidNotAnswer} hint={listing.wsl.reason} />
       ) : null}
 
+      <HomeMachineCard state={home} onPair={onOpenRemoteSettings} />
+
       <section className="space-y-2">
         {/* Reads the list again, on the list's own band (owner, 2026-12-17: a
             page's controls sit in the page, not in the bar). */}
@@ -223,6 +228,7 @@ export function MachinesSettingsTab({
             const best = entry.routes[0]!
             const { hostId, host, ssh } = routeParts(best)
             const status = environmentStatus(entry, now)
+            const desktop = pairedDesktopTarget(entry)
             const details = entry.routes.flatMap((route) => {
               const parts = routeParts(route)
               const detail = (
@@ -304,6 +310,9 @@ export function MachinesSettingsTab({
                 stateLine={
                   <SshAddressLine machine={ssh} name={shownName}>
                     {withAddedBy(status.words, addedByOf(entry.environmentId))}
+                    {desktop && home?.home && status.kind === 'ready' ? (
+                      <PairedDesktopSettings target={desktop} name={shownName} own={home} />
+                    ) : null}
                   </SshAddressLine>
                 }
                 {...(best.kind === 'wsl' && hostId
@@ -494,9 +503,7 @@ function RouteDetail({
             </OutlineButton>
           ) : null}
         </div>
-        {/* That machine's agent sync, read and changed over this window's
-            connection to it, as its own Settings shows it. */}
-        <AgentSyncSection target={{ route: formatEnvironmentRoute(route), name: machineName }} />
+        <KeepOwnSettings target={{ route: formatEnvironmentRoute(route), name: machineName }} />
       </div>
     )
   return null

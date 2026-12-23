@@ -230,12 +230,6 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'browserTabs.list': WORKSPACE,
   'browserTabs.close': WORKSPACE_OPERATE,
 
-  // Another desktop's sync of the agents' setups: what this machine has of
-  // each one, and an older machine's instructions file, on a workspace read, the read that
-  // already lists this machine's CLIs and a project's skills. Nothing a device
-  // holds writes them here.
-  'agentSync.versions': WORKSPACE,
-  'agentSync.read': WORKSPACE,
   // Which setup the agents there read, which a paired machine's row and the phone show.
   'agentSync.setup': WORKSPACE,
 
@@ -325,26 +319,24 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',
   'commitMessage.draft': 'the same, over a checkout on this disk',
   'commitMessage.cancel': 'the same',
-  'agentSync.state': 'sync on this machine, with what each agent’s setup holds here: the person’s own Settings',
-  'agentSync.setSettings': 'turns sync on or off here: only the person at this machine decides that',
-  'agentSync.settle': 'keeps one machine’s setup over another’s: only the person at this machine decides that',
-  'agentSync.compare': 'both machines’ text of a setup, with the keys of MCP servers: the owner’s own machines only',
-  'agentSync.readSetup':
-    'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
-  'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
-  'agentSync.taken': 'the files that sync wrote here, for this machine’s own window to open',
   'agentSync.receiveSetups':
     'writes the setup that every agent in a container reads: the desktop that owns the container sends it',
+  'homeMachine.state': 'which machine is home and how sync stands here: the person’s own Settings and phone',
+  'homeMachine.choose': 'chooses whose settings count on every desktop: only the owner decides that',
+  'homeMachine.setTakesPart': 'whether this desktop shares its settings: only the owner decides that',
+  'homeMachine.trade': 'another of the owner’s desktops tells which machine is home',
+  'homeMachine.poke': 'the home machine tells another of the owner’s desktops to sync',
+  'homeMachine.list': 'what the person’s settings and setups hold, for the owner’s other desktops only',
+  'homeMachine.read': 'the setups with the keys of MCP servers: the owner’s own desktops only',
+  'homeMachine.send': 'writes hooks that run commands here: the owner’s own desktops only',
+  'homeMachine.changed': 'the push of the same state, for the owner’s own devices only',
+  'homeMachine.replaced': 'what a sync wrote over here, for this machine’s own window to open',
   'places.list': 'every place that the owner’s machines know, for the owner’s own devices only',
   'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
   'places.introduce': 'lets one of the owner’s own devices into another machine: the owner’s own device asks',
   'places.admit': 'mints a device here for one that another machine introduces: that machine’s own device asks',
   'places.record': 'revokes the owner’s devices or forgets the owner’s places on every machine: the owner’s own only',
   'places.revokes': 'where the owner’s revokes have reached, for the owner’s own devices only',
-  'machineMarks.list': 'the names that the owner gave their machines, for the owner’s own machines only',
-  'machineMarks.offer': 'renames the owner’s machines on this desktop: the owner’s own machines only',
-  'layoutTemplates.list': 'the layouts that the owner saved as templates, for the owner’s own machines only',
-  'layoutTemplates.offer': 'changes the owner’s saved layout templates on this desktop: the owner’s own machines only',
 }
 
 /**
@@ -476,6 +468,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'launchSettings.update',
           'launchSettings.changed',
           'personSettings.apply',
+          'personSettings.held',
+          'personSettings.changed',
           'textGeneration.setSettings',
           'usageLimitResumes.setAuto',
           'mcp.sync',
@@ -937,7 +931,7 @@ test('a device paired the standard way is the owner’s own: it reaches everythi
       'terminal.open',
       'terminal.write',
       'files.listDirectory',
-      'agentSync.readSetup',
+      'homeMachine.read',
       'processes.list',
       'worktrees.create',
     ])

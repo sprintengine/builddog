@@ -54,12 +54,13 @@ import { createTailnetFileUploads, TAILNET_UPLOADS_DIRNAME } from '../../main/au
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
-import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { withAgentSetup } from './person-settings-receiver'
-import { createMachineMarkSync } from '../machine/machine-mark-sync'
-import { createLayoutTemplateSync } from '../settings-sync/layout-template-sync'
+import { createHomeMachineService, type HomeMachineService } from '../home-machine/home-machine-service'
+import { createMachineItems } from '../home-machine/items'
+import { localAgentConfigContext } from '../platform/agent-config-dirs'
+import { shortHostName } from '../../shared/machine-identity'
 import { readSelfDnsName } from '../../main/automation/tailnet/tailscale-serve'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
@@ -133,100 +134,35 @@ export function createStudioRpc(
   // The dev servers this machine publishes on the tailnet: Settings and the
   // browser pane share them (`tailnet.share*`), the phone opens them.
   const shares = createTailnetShareService()
-  // Each agent runtime's instructions file, kept the same as on the paired
-  // machines: a desktop's, since only a desktop drives other machines. A WSL
-  // distribution's or an SSH machine's BuildDog leaves it out.
-  //
-  // Beside it, which setup the agents here read: BuildDog's own, which can
-  // sync, or the person's global one, which does not. A machine in global
-  // mode asks no paired machine, and offers and takes nothing: the sync
-  // service's `available()` says so. A server that a desktop owns (a WSL
+  // Which setup the agents here read: BuildDog's own, which can sync, or the
+  // person's global one, which does not. A server that a desktop owns (a WSL
   // distribution's, an SSH machine's or a chat container's) keeps one too,
   // which its desktop sets to the desktop's own with the person's other
-  // settings (`personSettings.apply`). None of them syncs.
+  // settings (`personSettings.apply`).
   const agentSetupMode = createAgentSetupModeService({
     dataDir: () => core.platform.paths.dataDir(),
     onChosen: (setup, previous) => {
       options.agentSetupChosen?.(setup, previous)
       options.agentSetupsChanged?.()
-      // Back in BuildDog's own setup, this machine is brought in line
-      // with what its paired machines have now.
-      if (setup === 'builddog') void agentSync?.checkPeers()
+      // Back in BuildDog's own setup, this machine is brought in line with the home machine.
+      void homeMachine?.look()
     },
   })
-  const agentSync =
+  // The home machine of the person's settings (home-machine-service.ts): a
+  // desktop's, since only a desktop pairs with other desktops. A server that a
+  // desktop owns is sent the person's settings by that desktop, which hands on
+  // what it takes from the home machine like any other change
+  // (`personSettingsPush`).
+  const homeMachine =
     options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
-      ? createAgentSyncService({
-          dataDir: () => core.platform.paths.dataDir(),
-          setup: agentSetupMode.get,
-          peers: () => {
-            const mesh = gateway.mesh()
-            return {
-              list: () =>
-                mesh.listConnections().map((connection) => ({
-                  id: connection.id,
-                  machineName: connection.machineName,
-                  scopes: connection.scopes,
-                })),
-              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
-              onReached: (listener) => mesh.onMachineReached(listener),
-            }
-          },
-          log: (message) =>
-            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent sync', message }),
-        })
+      ? createDesktopHomeMachine(core, gateway, options.agentSetupsChanged)
       : undefined
-  if (agentSync) {
-    core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
-    const changed = options.agentSetupsChanged
-    if (changed) agentSync.onChanged(() => changed())
-    agentSync.start()
-  }
-  // The names, kinds and colours that the owner gave their machines, kept the
-  // same on the owner's desktops (machine-mark-sync.ts): a desktop's, since
-  // only a desktop pairs with other desktops.
-  const machineMarkSync =
-    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
-      ? createMachineMarkSync({
-          dataDir: () => core.platform.paths.dataDir(),
-          settings: core.agentLaunchSettings,
-          // The name that the other desktops paired with this one under.
-          selfName: () => readSelfDnsName(),
-          peers: () => {
-            const mesh = gateway.mesh()
-            return {
-              list: () =>
-                mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
-              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
-              onReached: (listener) => mesh.onMachineReached(listener),
-            }
-          },
-          log: (message) =>
-            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Machine names', message }),
-        })
-      : undefined
-  machineMarkSync?.start()
-  // The chat layouts that the owner saved as templates, kept the same on the
-  // owner's desktops in the same way (layout-template-sync.ts).
-  const layoutTemplateSync =
-    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
-      ? createLayoutTemplateSync({
-          dataDir: () => core.platform.paths.dataDir(),
-          settings: core.agentLaunchSettings,
-          peers: () => {
-            const mesh = gateway.mesh()
-            return {
-              list: () =>
-                mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
-              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
-              onReached: (listener) => mesh.onMachineReached(listener),
-            }
-          },
-          log: (message) =>
-            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Layout templates', message }),
-        })
-      : undefined
-  layoutTemplateSync?.start()
+  core.onAgentLaunch(() => {
+    // The person may have edited a setup in an editor. Neither step holds the launch up.
+    options.agentSetupsChanged?.()
+    void homeMachine?.look()
+  })
+  homeMachine?.start()
   // In a chat's container that BuildDog made, the setups of the desktop that
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
@@ -337,9 +273,7 @@ export function createStudioRpc(
     })
   const signIns = options.signIns
   const service = createStudioRpcService({
-    ...(agentSync ? { agentSync } : {}),
-    ...(machineMarkSync ? { machineMarkSync } : {}),
-    ...(layoutTemplateSync ? { layoutTemplateSync } : {}),
+    ...(homeMachine ? { homeMachine } : {}),
     agentSetupMode,
     agentSetupImport: core.agentSetupImport,
     ...(containerSetups ? { containerSetups } : {}),
@@ -498,6 +432,7 @@ export function createStudioRpc(
     agentSettings: createStudioAgentSettings({
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
+      settledChatsSettings: core.settledChatsSettings,
       customAgents: core.customAgents,
       mcpServerForm: core.mcpServerForm,
       personSettings: core.personSettings && withAgentSetup(core.personSettings, agentSetupMode),
@@ -603,6 +538,66 @@ export function createStudioRpc(
   // A Studio server this desktop displaced has gone before the core was
   // built (`take-data-dir.ts`), so its listener no longer answers.
   return service
+}
+
+/** The home machine over a desktop's stores, its agents' folders and the machines that it is paired with. */
+function createDesktopHomeMachine(
+  core: StudioCore,
+  gateway: StudioGateway,
+  onSetupsWritten: (() => void) | undefined,
+): HomeMachineService {
+  const dataDir = () => core.platform.paths.dataDir()
+  // Asked of Tailscale until it answers, and kept from then on.
+  let known: string | null = null
+  const tailnetName = async (): Promise<string | null> => {
+    known ??= shortHostName((await readSelfDnsName().catch(() => null)) ?? '') || null
+    return known
+  }
+  const resumes = core.usageLimitResumes
+  return createHomeMachineService({
+    dataDir,
+    self: {
+      environmentId: () => readStudioEnvironmentId(dataDir()),
+      name: async () => (await tailnetName()) ?? hostname(),
+    },
+    home: () => localAgentConfigContext().home,
+    items: createMachineItems({
+      stores: {
+        launch: core.agentLaunchSettings,
+        textGeneration: core.textGenerationSettings,
+        settledChats: core.settledChatsSettings,
+        usageLimitResumes: {
+          ready: core.usageLimitResumesRead,
+          getAuto: () => resumes.state().autoResume,
+          setAuto: (enabled) => void resumes.update({ kind: 'auto', enabled }),
+        },
+      },
+      context: () => localAgentConfigContext(),
+      tailnetName,
+    }),
+    peers: () => {
+      const mesh = gateway.mesh()
+      return {
+        list: () => mesh.listConnections(),
+        ask: (connectionId, work, timeoutMs) => mesh.askStudio(connectionId, work, timeoutMs),
+        onReached: (listener) => mesh.onMachineReached(listener),
+      }
+    },
+    onSettingsChanged: (listener) => {
+      const stops = [
+        core.agentLaunchSettings.subscribe(() => listener()),
+        core.textGenerationSettings.subscribe(listener),
+        core.settledChatsSettings.subscribe(listener),
+        resumes.onChanged(() => listener()),
+      ]
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
+    ...(onSetupsWritten ? { onSetupsWritten } : {}),
+    log: (message) =>
+      void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Home machine', message }),
+  })
 }
 
 /** The tailnet family's domain over the gateway's listener and mesh, and this machine's shared dev servers. */

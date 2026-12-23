@@ -30,7 +30,7 @@ import { writeFileAtomic } from '../platform/atomic-file'
 import { onDisk, partOf, type SetupFileShape, type SetupPart, type SyncRuntime } from './runtime-setups'
 
 // A runtime's setup as files: read from its folder in BuildDog's setup,
-// offered to another machine, checked by its checksum, and written back.
+// offered to another machine or to a chat's container, and written back.
 //
 // Offering takes BuildDog's own entries out, because each machine writes its
 // own: the hooks and status line that report an agent's state, the MCP server
@@ -57,7 +57,11 @@ export type SetupRead =
       files: SetupFile[]
       holds: AgentSyncHolds
       ownSkills: Set<string>
-      /** The paths in the setup that are symbolic links here, which are not followed. */
+      /**
+       * The paths in the setup that say nothing about what is there: symbolic
+       * links, which are not followed, and what could not be read just now. A
+       * file that is only unreadable must never pass for a deleted one.
+       */
       links: string[]
     }
   | { ok: false; tooLarge: true }
@@ -145,8 +149,9 @@ export function rewriteHome(bytes: Buffer, from: string, to: string): Buffer {
 
 /**
  * The checksum of a setup: over its files in order of path, each with its
- * path, whether it may be run, and its bytes, where text reads this machine's
- * home folder as one token.
+ * path and its bytes, where text reads this machine's home folder as one
+ * token. Whether a file may be run is left out, so a change of that alone does
+ * not sync.
  */
 export function setupChecksum(files: readonly SetupFile[], home: string): string {
   const hash = createHash('sha256')
@@ -499,6 +504,15 @@ export function createSetupFileCache(now: () => number = Date.now): SetupFileCac
 type CacheRound = { cache: SetupFileCache; kept: Map<string, CachedFile> }
 
 /**
+ * Whether a file may be run. Windows keeps no such bit, so there a file that
+ * starts with `#!` is taken for a script that may, and a script that goes
+ * through a Windows desktop can still be run on a Mac.
+ */
+function mayRun(info: Stats, bytes: Buffer): boolean {
+  return process.platform === 'win32' ? bytes.subarray(0, 2).toString('latin1') === '#!' : (info.mode & 0o111) !== 0
+}
+
+/**
  * A regular file's bytes. For sync a symbolic link is never followed, so sync
  * never reads outside the folder. `follow` reads what a link leads to. With a
  * cache, the bytes that the last read kept are used while the file is the same.
@@ -509,12 +523,16 @@ async function readIfFile(
   round?: CacheRound,
   /** What a stat of the path (or of what its link leads to, with `follow`) just found, so it is not asked twice. */
   found?: Stats,
+  /** Told when something is there and could not be read. */
+  unreadable?: () => void,
 ): Promise<{ bytes: Buffer; executable: boolean } | null> {
   try {
     const info = found ?? (await (follow ? stat(path) : lstat(path)))
     if (!info.isFile()) return null
-    const executable = process.platform !== 'win32' && (info.mode & 0o111) !== 0
-    if (!round) return { bytes: await readFile(path), executable }
+    if (!round) {
+      const bytes = await readFile(path)
+      return { bytes, executable: mayRun(info, bytes) }
+    }
     const known = round.cache.files.get(path)
     if (
       known &&
@@ -524,7 +542,7 @@ async function readIfFile(
       known.ino === info.ino
     ) {
       round.kept.set(path, known)
-      return { bytes: known.bytes, executable }
+      return { bytes: known.bytes, executable: mayRun(info, known.bytes) }
     }
     const bytes = await readFile(path)
     const settled = round.cache.now() - Math.max(info.mtimeMs, info.ctimeMs) > UNSETTLED_MS
@@ -536,10 +554,17 @@ async function readIfFile(
         ino: info.ino,
         bytes,
       })
-    return { bytes, executable }
-  } catch {
+    return { bytes, executable: mayRun(info, bytes) }
+  } catch (error) {
+    if (!isMissing(error)) unreadable?.()
     return null
   }
+}
+
+/** Whether a read failed because nothing is there. */
+function isMissing(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code
+  return code === 'ENOENT' || code === 'ENOTDIR'
 }
 
 /** Whether a skill's folder is one that BuildDog copied in: a launch's copy, or one of BuildDog's own skills. */
@@ -602,7 +627,10 @@ export async function readSetup(
     const real = await realpath(path).catch(() => null)
     if (!real || seen.has(real)) return
     const inner = new Set(seen).add(real)
-    const names = await readdir(path).catch(() => [] as string[])
+    const names = await readdir(path).catch((error: unknown) => {
+      if (!isMissing(error)) links.push(relative)
+      return [] as string[]
+    })
     for (const name of names.sort()) {
       if (SKIPPED_NAMES.has(name) || name.includes('.staging-')) continue
       const child = onDisk(path, name, platform)
@@ -625,7 +653,7 @@ export async function readSetup(
         }
         await walk(child, rel, depth + 1, inner)
       } else if (info.isFile()) {
-        const read = await readIfFile(child, follow, round, info)
+        const read = await readIfFile(child, follow, round, info, () => links.push(rel))
         if (read) add({ path: rel, ...read })
       }
     }
@@ -638,7 +666,7 @@ export async function readSetup(
         await walk(path, part.path, 0, new Set())
         continue
       }
-      const read = await readIfFile(path, follow, round)
+      const read = await readIfFile(path, follow, round, undefined, () => links.push(part.path))
       if (!read) {
         if ((await lstat(path).catch(() => null))?.isSymbolicLink()) links.push(part.path)
         continue
@@ -648,7 +676,12 @@ export async function readSetup(
         continue
       }
       const text = textOf(read.bytes)
-      const offered = text === null ? null : offeredText(part.shape, text)
+      // A file that does not read, as one that is half written, says nothing about what is in it.
+      if (text === null || (part.shape === 'claude-state' && text.trim() && !parseObject(text))) {
+        links.push(part.path)
+        continue
+      }
+      const offered = offeredText(part.shape, text)
       if (offered !== null) add({ path: part.path, bytes: Buffer.from(offered, 'utf8'), executable: read.executable })
     }
   } catch (error) {
@@ -669,7 +702,7 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
       .filter((file) => file.path.startsWith('skills/') && file.path.split('/').length > 2)
       .map((file) => file.path.split('/')[1]),
   )
-  const instructions = has(entry.instructions.fileName) ? entry.instructions.fileName : null
+  const instructions = has(entry.instructions) ? entry.instructions : null
   // The plugins that `settings.json` turns on, BuildDog's own already left out.
   const enabled = parseObject(textOf(has('settings.json')?.bytes ?? Buffer.alloc(0)))?.enabledPlugins
   const plugins = isRecord(enabled) ? Object.values(enabled).filter((on) => on === true).length : 0
@@ -714,8 +747,8 @@ async function mustStayInside(root: string, path: string): Promise<void> {
 
 /**
  * Write a file. The executable bit is set when it arrives set, and a bit that
- * the file here already has is kept, since a machine without the bit (Windows)
- * says nothing about it.
+ * the file here already has is kept, since a Windows desktop knows only of the
+ * scripts that start with `#!`.
  */
 async function writeBytes(path: string, bytes: Buffer | string, executable: boolean): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
@@ -742,6 +775,87 @@ async function pruneUp(root: string, real: string, path: string, platform: NodeJ
   }
 }
 
+/** Where a file of a setup is written: the runtime's folder, and that folder as a real path. */
+type SetupTarget = { entry: SyncRuntime; root: string; real: string; context: AgentConfigContext }
+
+/** A file as it arrived, its paths already written for this machine. Null removes the file here. */
+type ArrivedFile = { bytes: Buffer; executable: boolean } | null
+
+/**
+ * Write or remove one file of a setup. A shaped file keeps this machine's own
+ * parts, so removing one leaves those. Answers whether the file here was
+ * written and changed.
+ */
+async function applyFile(to: SetupTarget, path: string, arrived: ArrivedFile): Promise<boolean> {
+  const { entry, root, real, context } = to
+  const part = partOf(entry, path)
+  if (!part || !isAgentSyncSetupPath(path)) return false
+  const target = onDisk(root, path, context.platform)
+  await mustStayInside(real, target)
+  const before = await readIfFile(target)
+  if (part.kind === 'file' && part.shape) {
+    const localText = before ? textOf(before.bytes) : null
+    const next = appliedText(part.shape, arrived ? textOf(arrived.bytes) : null, localText)
+    if (next === null) {
+      if (localText !== null && (arrived !== null || offeredText(part.shape, localText) !== null))
+        await rm(target, { force: true })
+      return false
+    }
+    if (next === localText) return false
+    await writeBytes(target, next, false)
+    return true
+  }
+  if (arrived) {
+    await writeBytes(target, arrived.bytes, arrived.executable)
+    return !before?.bytes.equals(arrived.bytes)
+  }
+  await rm(target, { force: true })
+  await pruneUp(root, real, path, context.platform)
+  return false
+}
+
+async function setupTarget(entry: SyncRuntime, root: string, context: AgentConfigContext): Promise<SetupTarget> {
+  await mkdir(root, { recursive: true })
+  return { entry, root, real: await realpath(root), context }
+}
+
+/** Whether a path is one that a setup lists as a link, or is under one. */
+export function isUnder(path: string, folders: readonly string[]): boolean {
+  return folders.some((folder) => path === folder || path.startsWith(`${folder}/`))
+}
+
+/**
+ * Write or remove some files of a runtime's setup, each on its own: a file
+ * that cannot be written stops none of the others. Removals go first, so that
+ * a folder can take the place of a file. Answers why each file that failed did.
+ */
+export async function applySetupFiles(input: {
+  entry: SyncRuntime
+  root: string
+  context: AgentConfigContext
+  /** The home folder of the machine that sent the files. */
+  from: string
+  files: ReadonlyMap<string, Omit<AgentSyncSetupFile, 'path'> | null>
+}): Promise<Map<string, string>> {
+  const failed = new Map<string, string>()
+  const target = await setupTarget(input.entry, input.root, input.context)
+  const removalsFirst = [...input.files].sort(([, a], [, b]) => Number(a !== null) - Number(b !== null))
+  for (const [path, file] of removalsFirst)
+    try {
+      await applyFile(
+        target,
+        path,
+        file && {
+          bytes: rewriteHome(Buffer.from(file.data, 'base64'), input.from, input.context.home),
+          executable: file.executable === true,
+        },
+      )
+    } catch (error) {
+      failed.set(path, error instanceof Error ? error.message : String(error))
+    }
+  return failed
+}
+
 /**
  * Make this machine's setup of a runtime the one that arrived: write each of
  * its files, with the sending machine's home folder written as this
@@ -763,13 +877,11 @@ export async function applySetup(input: {
 }): Promise<string[]> {
   const { entry, root, context } = input
   const written: string[] = []
-  await mkdir(root, { recursive: true })
-  const real = await realpath(root)
+  const target = await setupTarget(entry, root, context)
   const linked = input.links ?? []
-  const underLink = (path: string) => linked.some((link) => path === link || path.startsWith(`${link}/`))
   const local = await readSetup(entry, root, context.platform)
   const ownSkills = local.ok ? local.ownSkills : new Set<string>()
-  const arrived = new Map<string, { bytes: Buffer; executable: boolean }>()
+  const arrived = new Map<string, NonNullable<ArrivedFile>>()
   for (const file of input.files) {
     const part = partOf(entry, file.path)
     if (!part || !isAgentSyncSetupPath(file.path)) continue
@@ -782,41 +894,20 @@ export async function applySetup(input: {
   }
 
   for (const part of entry.parts)
-    if (part.kind === 'file' && part.shape && !underLink(part.path)) {
-      const path = onDisk(root, part.path, context.platform)
-      const incoming = arrived.get(part.path)
-      await mustStayInside(real, path)
-      const localRead = await readIfFile(path)
-      const localText = localRead ? textOf(localRead.bytes) : null
-      const next = appliedText(part.shape, incoming ? textOf(incoming.bytes) : null, localText)
-      if (next === null) {
-        if (localText !== null && (incoming !== undefined || offeredText(part.shape, localText) !== null))
-          await rm(path, { force: true })
-      } else if (next !== localText) {
-        await writeBytes(path, next, false)
-        written.push(part.path)
-      }
+    if (part.kind === 'file' && part.shape && !isUnder(part.path, linked)) {
+      if (await applyFile(target, part.path, arrived.get(part.path) ?? null)) written.push(part.path)
       arrived.delete(part.path)
     }
 
-  for (const [path, file] of arrived) {
-    const target = onDisk(root, path, context.platform)
-    await mustStayInside(real, target)
-    const before = await readIfFile(target)
-    await writeBytes(target, file.bytes, file.executable)
-    if (!before || !before.bytes.equals(file.bytes)) written.push(path)
-  }
+  for (const [path, file] of arrived) if (await applyFile(target, path, file)) written.push(path)
 
   if (!local.ok) return written
   for (const file of local.files) {
     const part = partOf(entry, file.path)
     if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
     // The sender sent nothing under a link of its own, which says nothing about the files here.
-    if (underLink(file.path)) continue
-    const target = onDisk(root, file.path, context.platform)
-    await mustStayInside(real, target)
-    await rm(target, { force: true })
-    await pruneUp(root, real, file.path, context.platform)
+    if (isUnder(file.path, linked)) continue
+    await applyFile(target, file.path, null)
   }
   return written
 }

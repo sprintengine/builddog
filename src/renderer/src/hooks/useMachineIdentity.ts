@@ -76,7 +76,8 @@ export function usePairedMachineName(hostName: string | null, ownName: string): 
 
 /**
  * Give a machine a name, or take it back with an empty one. The owner's other
- * desktops take the name on (server/machine/machine-mark-sync.ts). The kind and the colour the person chose for it are kept as they are.
+ * desktops take the name on (server/home-machine/home-machine-service.ts). The kind
+ * and the colour that the person chose for it are kept as they are.
  */
 export function renameMachine(machine: MachineRef, name: string): void {
   const id = machineNameIdOf(machine)

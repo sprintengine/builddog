@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Added (the home machine of the person's settings)
+
+- One of the owner's desktops is the home machine, whose copy of the person's
+  settings counts. Every synced thing is an item with an id and a checksum. The
+  methods are the owner's own, under the new capability `home-machine`.
+- Between two desktops: `homeMachine.list`, `homeMachine.read` and
+  `homeMachine.send` ask the home machine for what it has, for the content of
+  the items named, and to take items that each name the checksum last known
+  there. `homeMachine.trade` gives and answers the later choice of home
+  machine. `homeMachine.poke` says that something changed, with no content.
+- For Settings and the phone: `homeMachine.state`, `homeMachine.choose` and
+  `homeMachine.setTakesPart`, with the topics `homeMachine.changed` (the state,
+  whole) and `homeMachine.replaced` (what a sync wrote over, and the folder that
+  holds the backup).
+
+- `HomeMachineWaiting.reason` is `needs_update` when the home machine's BuildDog
+  has no `home-machine`, and `away`, without a message, when it did not answer.
+
+### Added (the settings that a Studio keeps for its windows)
+
+- `personSettings.held` (`{}` → `{ textGeneration, settledChats }`, each null
+  until the Studio is told) and the push `personSettings.changed`, the owner's,
+  under the new capability `held-settings`. A window shows what the Studio
+  holds, and sends its own copy only for one that is null.
+
+### Removed (what the home machine replaces)
+
+- Agent sync between paired machines: `agentSync.versions`, `agentSync.read`,
+  `agentSync.readSetup`, `agentSync.state`, `agentSync.setSettings`,
+  `agentSync.settle` and `agentSync.compare`, the topics `agentSync.changed` and
+  `agentSync.taken`, their types, and the capabilities `agent-sync`,
+  `agent-sync-setups`, `agent-sync-taken` and `agent-sync-settle`. The rest of
+  `agentSync.*` stays: the choice of setup, the one-time import and the setups
+  of a chat's container.
+- `machineMarks.list`, `machineMarks.offer` and `machine-marks-sync`, and
+  `layoutTemplates.list`, `layoutTemplates.offer` and `layout-templates-sync`.
+  The marks and the templates stay in the launch settings.
+- An older Studio finds none of these capabilities, so it skips this one.
+
 ### Added (a capture larger than one frame)
 
 - `files.saveDroppedImage` takes `uploadId` in place of `dataBase64`, with a

@@ -48,6 +48,13 @@ function andList(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
+/** The first few names out of `count`: "Dictation, Branch prefix and 4 more", or "6 changes" with none named. */
+function namesOf(names: readonly string[], count: number): string {
+  const shown = names.slice(0, 3)
+  if (shown.length === 0) return count === 1 ? '1 change' : `${count} changes`
+  return andList(count > shown.length ? [...shown, `${count - shown.length} more`] : shown)
+}
+
 export const en = {
   appUpdate: {
     check: 'Check for updates',
@@ -110,11 +117,6 @@ export const en = {
       turnsAndCommits: 'Turns and commits',
       chatIsInAnotherRepository: 'This chat works in another repository.',
     },
-    // src/renderer/src/components/auxWindows/setupCompareSource.ts
-    setupCompareSource: {
-      thisMachine: 'This machine',
-      title: (runtime: string) => `${runtime} setup`,
-    },
     // src/renderer/src/components/auxWindows/editDiffSource.ts
     editDiffSource: {
       title: (fileName: string) => `Edit to ${fileName}`,
@@ -146,8 +148,6 @@ export const en = {
     },
     // src/renderer/src/components/auxWindows/DiffViewer.tsx
     diffViewer: {
-      acceptLeft: 'Accept Left',
-      acceptRight: 'Accept Right',
       thisFileCannotBeRead: 'This file can’t be read from here.',
       showInTheApp: 'Show in the app',
       diffSettings: 'Diff settings',
@@ -11118,10 +11118,42 @@ export const en = {
         close: (name: unknown) => `Close ${name}`,
         couldNotClose: 'The desktop couldn’t close that tab.',
       },
-      // mobile/src/features/settings/DesktopAgentSync.tsx
-      desktopAgentSync: {
-        syncSetup: "Keep this desktop's agents' setup the same on your paired machines",
-        couldNotChange: 'The desktop couldn’t change the setting.',
+      // mobile/src/features/settings/DesktopHomeMachine.tsx and homeMachineLogic.ts
+      desktopHomeMachine: {
+        isHome: (machine: string) => `${machine} is your home machine`,
+        noneYet: 'No home machine yet',
+        choose: 'Choose a home machine',
+        whatChoosingDoes: 'Your other computers copy its settings. Nothing syncs until you choose one.',
+        upToDate: (desktop: string) => `${desktop} is up to date`,
+        notYet: (desktop: string) => `${desktop} isn’t up to date yet`,
+        makeHome: (machine: string) => `Make ${machine} your home machine?`,
+        makeHomeWhat: (machine: string) =>
+          `Your other computers will copy ${machine}’s settings. Anything that gets replaced is kept as a backup.`,
+        makeHomeYes: 'Make it the home machine',
+        cancel: 'Cancel',
+        keepOwn: 'Keep this computer’s own settings',
+        couldNotChoose: (why: string) => `Your home machine didn’t change. ${why}`.trim(),
+        couldNotKeepOwn: (why: string) => `Couldn’t change the setting. ${why}`.trim(),
+        updateFirst: (desktop: string) => `Update BuildDog on ${desktop}`,
+        updateFirstWhy: 'Then it can share settings with your other computers.',
+        // What waits, and what to do about it. `names` are the first of `count` settings or files.
+        waiting: (names: string[], count: number) =>
+          names.length > 0
+            ? `Changes to ${namesOf(names, count)} are waiting.`
+            : `${namesOf(names, count)} ${count === 1 ? 'is' : 'are'} waiting.`,
+        named: (names: string[], count: number) => `${namesOf(names, count)}.`,
+        away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
+        awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,
+        homeTooOld: (home: string) => `BuildDog on ${home} is too old to share settings`,
+        homeTooOldNext: 'Update it there.',
+        notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
+        notPairedNext: (desktop: string, home: string) =>
+          `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,
+        tooLarge: (place: string) => `Too large to copy from ${place}`,
+        tooLargeNext: (place: string) => `Remove files that you don’t need from it on ${place}.`,
+        cannotWrite: (place: string) => `Couldn’t save on ${place}`,
+        cannotWriteNext: (place: string) =>
+          `Check that ${place} has free space and that BuildDog can change its files there.`,
       },
       // mobile/src/features/settings/DesktopDetailScreen.tsx
       desktopDetailScreen: {
@@ -11606,7 +11638,7 @@ export const en = {
         `${latest} is out. BuildDog can't update this copy of ${displayName}. Run this yourself:`,
       orRunItYourself: 'Or run this yourself:',
     },
-    // src/renderer/src/components/settings/AgentSyncSection.tsx
+    // src/renderer/src/components/settings/AgentSetupChoice.tsx
     agentSetupChoice: {
       whichSetup: 'Which setup your agents use',
       own: "Use BuildDog's own setup",
@@ -11620,8 +11652,49 @@ export const en = {
       importSetup: 'Import',
       couldNotImport: (why: string) => `BuildDog couldn't import your setup. ${why}`,
     },
+    // src/renderer/src/components/settings/HomeMachineSection.tsx. The phone says the same in `desktopHomeMachine`.
+    homeMachineSection: {
+      homeMachine: 'Home machine',
+      choose: 'Choose',
+      thisComputer: 'this computer',
+      thisComputerFirst: 'This computer',
+      whatItDoes: 'Your other computers copy its settings.',
+      whatChoosingDoes: 'Your other computers copy its settings. Nothing syncs until you choose one.',
+      upToDate: (desktop: string) => `${desktop} is up to date`,
+      notYet: (desktop: string) => `${desktop} isn’t up to date yet`,
+      settingsUpToDate: 'Settings are up to date',
+      settingsNotYet: 'Settings aren’t up to date yet',
+      keepsOwn: 'Keeps its own settings',
+      makeHome: (machine: string) => `Make ${machine} your home machine?`,
+      makeHomeWhat: (machine: string) =>
+        `Your other computers will copy ${machine}’s settings. Anything that gets replaced is kept as a backup.`,
+      makeHomeYes: 'Make it the home machine',
+      keepOwn: 'Keep this computer’s own settings',
+      keepOwnOf: (machine: string) => `Keep ${machine}’s own settings`,
+      couldNotChoose: (why: string) => `Your home machine didn’t change. ${why}`.trim(),
+      couldNotKeepOwn: (why: string) => `Couldn’t change the setting. ${why}`.trim(),
+      updateFirst: (desktop: string) =>
+        `Update BuildDog on ${desktop}. Then it can share settings with your other computers.`,
+      // What waits, and what to do about it. `names` are the first of `count` settings or files.
+      waiting: (names: string[], count: number) => `Changes to ${namesOf(names, count)} are waiting.`,
+      named: (names: string[], count: number) => `${namesOf(names, count)}.`,
+      away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
+      awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,
+      notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
+      notPairedNext: (desktop: string, home: string) =>
+        `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,
+      tooOld: (home: string) => `BuildDog on ${home} is too old to share settings`,
+      tooOldNext: 'Update it there.',
+      notPairedNextHere: (home: string) => `Pair it with ${home} as your own computer.`,
+      pair: 'Pair',
+      tooLarge: (place: string) => `Too large to copy from ${place}`,
+      tooLargeNext: (place: string) => `Remove files that you don’t need from it on ${place}.`,
+      cannotWrite: (place: string) => `Couldn’t save on ${place}`,
+      cannotWriteNext: (place: string) =>
+        `Check that ${place} has free space and that BuildDog can change its files there.`,
+    },
+    // src/shared/agent-sync-words.ts
     agentSyncSection: {
-      syncSetup: "Keep your agents' setup the same on your paired machines",
       runtimeNames: {
         'claude-code': 'Claude Code',
         codex: 'Codex',
@@ -11630,35 +11703,9 @@ export const en = {
         cursor: 'Cursor',
         'kimi-code': 'Kimi Code',
       } as Record<string, string>,
-      agents: 'Agents',
-      inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
-      notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
-      updatingFrom: (machine: string) => `Updating from ${machine}`,
-      onlyHere: 'Only on this machine',
-      onlyOn: (machine: string) => `Only on ${machine}`,
-      nothingYet: 'Nothing set up yet',
-      tooLarge: 'Too large to sync',
       skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
       plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
       mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
-      couldNotChange: (why: string) => `Couldn't change the setting. ${why}`,
-      // A setup that waits on the person: two machines that first met with different setups, or one changed on both.
-      chooseSource: (machine: string) => `Different here and on ${machine}. Choose which one to keep.`,
-      chooseSourceThere: (there: string, machine: string) =>
-        `Different on ${there} and on ${machine}. Choose which one to keep.`,
-      inConflict: (machine: string) => `Changed here and on ${machine}. Choose which one to keep.`,
-      inConflictThere: (there: string, machine: string) =>
-        `Changed on ${there} and on ${machine}. Choose which one to keep.`,
-      // The phone has no answers to offer, so it says where the choice is made.
-      chooseSourceOnDesktop: (there: string, machine: string) =>
-        `Different on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
-      inConflictOnDesktop: (there: string, machine: string) =>
-        `Changed on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
-      keepThisMachines: "Keep this machine's",
-      keepMachines: (machine: string) => `Keep ${machine}'s`,
-      takeMachines: (machine: string) => `Take ${machine}'s`,
-      compare: 'Compare',
-      couldNotSettle: (why: string) => `Nothing changed. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -15175,28 +15222,41 @@ export const en = {
     usageLimits: {
       buildDogReadingYourUsageLimits: 'BuildDog, reading your usage limits',
     },
-    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
+    // src/server/agent-sync/ and src/server/rpc/studio-agent-sync.ts: why an agent's setup was not written.
     agentSync: {
-      syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
-      notAvailable: "Agents on this machine use your own folders, so their setup doesn't sync.",
       unknownItem: 'BuildDog can’t sync that.',
-      unknownMachine: (machine: string) => `This machine isn’t syncing with ${machine} now.`,
-      changedSinceCompared: (machine: string) =>
-        `The setup on ${machine} changed after you compared them, so nothing was copied.`,
-      takeStoppedPartWay:
-        "Only part of the other machine's setup was copied here. Fix what stopped it, then copy that setup again.",
-      noFile: 'That file isn’t on this machine.',
-      tooLarge: 'That file is over 1 MB, so BuildDog can’t sync it.',
-      notText: 'That file isn’t plain text, so BuildDog can’t sync it.',
-      setupTooLarge: 'That setup is too large to sync.',
       leadsOutside: (path: string) =>
         `${path} is really outside the agent's folder, because of a link, so BuildDog didn't sync it.`,
-      machineChanged: (machine: string) => `The setup on ${machine} changed while it was being read.`,
-      cannotRead: (machine: string, why: string) => `BuildDog couldn’t read the setup from ${machine}. ${why}`,
-      cannotWrite: (why: string) => `BuildDog couldn’t save the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
-      globalSetup: "This machine uses its existing setup, so it doesn't sync.",
       notSetups: 'That upload does not hold the agents’ setups.',
+    },
+    // src/server/home-machine/: why the home machine, or a desktop that syncs with it, could not do something.
+    homeMachine: {
+      notServed: 'This copy of BuildDog can’t sync settings with your other machines.',
+      notHome: 'This machine isn’t your home machine now.',
+      notACandidate: 'That machine can’t be your home machine. Pair it with this one as your own first.',
+      homeAlwaysTakesPart: 'This is your home machine, so it always shares its settings.',
+      notItems: 'That upload doesn’t hold settings.',
+      setupName: (runtime: string) => `${runtime} setup`,
+      notUnderstood: 'This version of BuildDog can’t read this setting. Update BuildDog on this machine.',
+      notSaved: 'The setting couldn’t be saved to disk.',
+      sameNameInOtherCase: (file: string, other: string) =>
+        `${file} and ${other} differ only in capital letters, and many computers can’t keep both. Rename one of them.`,
+      machineName: (machine: string) => `Name of ${machine}`,
+      layoutName: (name: string) => `Layout “${name}”`,
+      savedLayout: 'A saved layout',
+      preferences: {
+        lastAgentSpawnPermissionPreset: 'Default permission level',
+        cliPermissionPresets: 'Permission level for each agent',
+        cliPermissionModes: 'Permission mode for each agent',
+        worktreeBranchPrefix: 'Branch prefix',
+        autoCompactChats: 'Compact idle chats',
+        speech: 'Dictation',
+        cliRuntimes: 'Added and hidden models',
+        textGeneration: 'Chat titles and writing style',
+        settledChats: 'Settled chats',
+        usageLimitAutoResume: 'Resume after a usage limit',
+      } as Readonly<Record<string, string>>,
     },
     // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
     agentSetupImport: {
@@ -20532,23 +20592,18 @@ export const en = {
         inFolder: (cwd: unknown) => `In ${cwd}`,
       },
     },
-    // src/renderer/src/components/workspace/useAgentSyncWaitingToast.tsx
-    useAgentSyncWaitingToast: {
-      sourceTitle: (runtime: string, machine: string) => `${runtime}'s setup is different here and on ${machine}`,
-      conflictTitle: (runtime: string, machine: string) => `${runtime}'s setup was changed here and on ${machine}`,
-      description: 'Choose which one to keep. Nothing syncs until you do, and the other copy is saved.',
-      keepThisMachines: "Keep this machine's",
-      takeMachines: (machine: string) => `Take ${machine}'s`,
-      compare: 'Compare the two setups',
-      couldNotSettle: 'Your choice didn’t go through',
-    },
-    // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx
-    useAgentSyncTakenToast: {
-      tookSetupFrom: (machine: string) => `Took the agent setup from ${machine}`,
-      keptYourCopy: "Your own copy is kept in BuildDog's data folder, in agent-sync-replaced.",
-      oneFileUpdated: (file: string, machine: string) => `Your ${file} was updated from ${machine}`,
-      filesUpdated: (count: number, machine: string) => `${count} agent files were updated from ${machine}`,
-      andMore: (count: number) => (count === 1 ? 'and 1 more file' : `and ${count} more files`),
+    // src/renderer/src/components/workspace/useHomeMachineToasts.ts
+    useHomeMachineToasts: {
+      replacedOne: (home: string, name: string) => `${home}’s copy replaced ${name}`,
+      replacedMany: (home: string, count: number) => `${home}’s copy replaced ${count} settings`,
+      replacedOneOn: (home: string, name: string, desktop: string) => `${home}’s copy replaced ${name} on ${desktop}`,
+      replacedManyOn: (home: string, count: number, desktop: string) =>
+        `${home}’s copy replaced ${count} settings on ${desktop}`,
+      kept: 'What was there is kept as a backup.',
+      copyPath: 'Copy backup path',
+      chooseHome: 'Choose a home machine',
+      chooseHomeWhy: 'Until you do, machine names and saved layouts don’t sync between your computers.',
+      choose: 'Choose',
     },
     // src/renderer/src/components/workspace/useConversationPullRequests.ts
     useConversationPullRequests: {

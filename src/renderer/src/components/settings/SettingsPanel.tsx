@@ -59,7 +59,6 @@ import { LogSection } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { CustomAgentsSection, useCustomAgentInstall } from './CustomAgentsSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
-import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
 import { AutoCompactChatsSetting } from './AutoCompactChatsSetting'
@@ -1590,15 +1589,9 @@ export default function SettingsPanel({
             <UpdateEverythingCard />
             <ConversationImportSettings />
           </SettingCard>
-          {/* Which setup this machine's agents read, and under it, while that
-              is BuildDog's own, each agent's setup kept the same on the
-              paired machines. Both are this machine's, so neither is drawn
-              under a WSL machine's list. */}
-          {agentsOnWsl ? null : (
-            <AgentSetupChoice>
-              <AgentSyncSection />
-            </AgentSetupChoice>
-          )}
+          {/* Which setup this machine's agents read, so it is not drawn under a
+              WSL machine's list. */}
+          {agentsOnWsl ? null : <AgentSetupChoice />}
           <TextGenerationSettingsSection />
           <ConversationApprovalSettings />
         </div>

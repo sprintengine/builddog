@@ -4,7 +4,7 @@
  * a phone started while nothing here was open.
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -71,9 +71,14 @@ test('a push is normalized as the window normalizes it', async () => {
 test('an unchanged push rewrites nothing and leaves no temp file', async () => {
   await withUserData(async (dir) => {
     const store = createTextGenerationSettingsStore({ resolveUserDataDir: () => dir })
-    // The default pushed onto an empty directory is not a change either.
+    // The first choice is kept even at the default, so that no window's old copy is asked for again.
+    assert.equal(store.known(), false)
     store.set(DEFAULT)
-    assert.deepEqual(await readdir(dir), [])
+    assert.equal(store.known(), true)
+    assert.deepEqual(await readdir(dir), [FILE_NAME])
+    const before = await stat(join(dir, FILE_NAME))
+    store.set(DEFAULT)
+    assert.equal((await stat(join(dir, FILE_NAME))).ino, before.ino)
     store.set({ enabled: false, engine: null })
     store.set({ enabled: false, engine: null })
     assert.deepEqual(await readdir(dir), [FILE_NAME])
