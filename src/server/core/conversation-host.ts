@@ -70,7 +70,9 @@ import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'no
 import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
+import type { StudioCliRuntimes } from './studio-cli-runtimes'
+import { decideSwitch, rowModes, type SwitchDecision } from './conversation-agent-switch'
 import { leadingCommandFor } from '../../main/conversation-commands/leading-command'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { FileSearchResult } from '../../shared/ipc/filesystem'
@@ -699,7 +701,7 @@ export type ConversationListWorkspace = {
     Record<
       string,
       | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
-          Partial<Pick<AgentState, 'name' | 'conversation'>>)
+          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode'>>)
       | undefined
     >
   >
@@ -720,6 +722,14 @@ export type ConversationRegistryLink = {
    * CLI on the PATH.
    */
   cliRuntimes?: () => ConversationCliRuntimeOverrides | undefined
+  /**
+   * The agent CLIs this machine runs, as `cliRuntimes.list` answers them under
+   * the managed policy: what a chat can move to (`conversation-agent-switch`).
+   * Absent, no chat moves.
+   */
+  agentClis?: StudioCliRuntimes
+  /** Whether a CLI is on this machine, as last detected; undefined where nobody has looked. */
+  agentInstalled?: (cli: string) => boolean | undefined
   /** A person sent one of the workspace's chats a message from a paired device. */
   noteUserMessage?: (workspaceId: string, at: number) => void
   /**
@@ -1599,6 +1609,93 @@ export function createConversationGatewayHost(
     registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
+  // A switch to another of this machine's agents, which takes the chat over
+  // with the person's next message (ConversationRuntime.switchAgent). Asked of
+  // the agents and models that this machine's own picker offers under its
+  // policy, and never at a looser permission than the chat has. The chat's
+  // record then names the new agent. Nothing is started or resumed for it,
+  // and a resume that a usage limit left is let go: it was the old agent's.
+  const switchAgent = async (
+    key: ConversationKey,
+    cli: string,
+    modelId: string,
+    limit?: ConversationPermissionPreset,
+  ): Promise<ConversationGatewayCommandResult> => {
+    const words = copy.server.core.conversationHost
+    const record = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+    if (isSubagentRecord(record)) return { ok: false, message: words.aSubagentStaysWithItsAgent }
+    const providerId = conversationProviderForCli(cli)
+    const listed = await registry.agentClis?.list(cli)
+    const row = listed?.ok ? listed.clis[0] : undefined
+    if (!providerId || !row || registry.agentInstalled?.(cli) === false)
+      return { ok: false, message: words.thisMachineCannotRunThatAgent }
+    const label = row.displayName ?? cli
+    const capabilities = runtime.getProviderCapabilities(providerId)
+    // An agent that names its own models takes no other: the row's are its terminal's.
+    const picker = capabilities?.models ? undefined : (row.catalog?.models as Array<{ id?: unknown }> | undefined)
+    if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)) {
+      const models = await modelsFor(providerId, undefined, undefined, key.workspaceRoot)
+      if (!models?.options.some((option) => option.id === modelId))
+        return { ok: false, code: 'unsupported_model', message: words.doesNotOfferThatModel(label) }
+    }
+    const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId ?? record?.conversation?.providerId
+    const sessions = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
+    const running = {
+      // A chat that no session is listed for keeps its mode on its record.
+      permissionMode: record?.cliPermissionMode,
+      ...permissionFor(key, sessions.ok ? sessions.sessions : []),
+    }
+    const fromCli = from ? cliForConversationProvider(from) : null
+    const old = running.permissionMode && fromCli ? await registry.agentClis?.list(fromCli) : undefined
+    const readOnly = rowModes(old?.ok ? old.clis[0] : undefined).some(
+      (mode) => mode.id === running.permissionMode && mode.readOnly,
+    )
+    const effort = registry.reasoningEffortOf?.(key) ?? undefined
+    const decided: { move?: SwitchDecision } = {}
+    const moved = await runtime.switchAgent(
+      {
+        key,
+        providerId,
+        modelId,
+        ...(record?.conversationMode ? { mode: record.conversationMode } : {}),
+        ...(record?.conversation ? { from: record.conversation } : {}),
+      },
+      (undo, back) => {
+        const move = decideSwitch({
+          now: {
+            preset: running.permissionPreset,
+            ...(running.permissionMode ? { mode: running.permissionMode } : {}),
+            ...(effort ? { effort } : {}),
+          },
+          readOnly,
+          undo,
+          back,
+          row,
+          offered: capabilities?.permissionPresets,
+          efforts: capabilities?.reasoningEfforts,
+          limit,
+        })
+        if (!move) return words.thatAgentHasNoPermissionAsStrict(label)
+        decided.move = move
+        return move.undo
+      },
+    )
+    if (!moved.ok) return moved
+    const { permission, restored, effort: nextEffort } = decided.move!
+    registry.writeAgentChoice?.(key, {
+      conversation: { providerId, modelId },
+      cliPermissionPreset: permission.preset,
+      cliPermissionMode: permission.mode?.id,
+      ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
+    })
+    registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
+    return restored || permission.preset === running.permissionPreset
+      ? { ok: true }
+      : {
+          ok: true,
+          notice: words.thatAgentRunsAt(label, permission.mode?.label ?? words.presetNames[permission.preset]),
+        }
+  }
   // The effort a chat runs at, as its record keeps it and a send applies it:
   // only a level its provider runs, as the chat view reads it.
   const effortOf = (
@@ -2161,7 +2258,17 @@ export function createConversationGatewayHost(
           })
       }
       const bound = limit ? { limit } : {}
-      if (command.kind === 'setModel') return setModel(key, commandId, command.modelId, fingerprint, limit)
+      if (command.kind === 'setModel') {
+        const { cli, modelId } = command
+        return cli === undefined
+          ? setModel(key, commandId, modelId, fingerprint, limit)
+          : receipted(key, deviceId, commandId, async () => {
+              const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId
+              return from !== undefined && cliForConversationProvider(from) === cli
+                ? setModel(key, commandId, modelId, fingerprint, limit)
+                : switchAgent(key, cli, modelId, limit)
+            })
+      }
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
       if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)

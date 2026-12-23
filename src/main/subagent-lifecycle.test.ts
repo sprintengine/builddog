@@ -139,6 +139,28 @@ test('interrupting the parent stops its running sub-agents, and leaves finished 
   assert.deepEqual(h.calls, ['interrupt conv-agent-child', 'rest conv-agent-child'])
 })
 
+test('a parent that goes on in a new session leaves the background work of an ended sub-agent running', async () => {
+  const h = harness(
+    {
+      [parent.agentId]: chat(),
+      [child.agentId]: chat({
+        subagentOf: { agentId: parent.agentId, startedAt: 1 },
+        subagentEnd: { at: 50, status: 'completed' },
+      }),
+    },
+    {
+      session: ({ agentId }) =>
+        ({ sessionId: `conv-${agentId}`, status: 'ready', backgroundAgents: 1 }) as ConversationSessionSummary,
+    },
+  )
+  h.lifecycle.onConversationEvent(event('session_closed', parent, { chatGoesOn: true }))
+  await tick()
+  assert.deepEqual(h.calls, [])
+  h.lifecycle.onConversationEvent(event('session_closed', parent))
+  await tick()
+  assert.deepEqual(h.calls, ['rest conv-agent-child'])
+})
+
 test('stopping the parent ends the background work of a sub-agent whose task has ended, and keeps its outcome', async () => {
   const h = harness(
     {

@@ -19,6 +19,7 @@ import type {
   ConversationKnowledgeStep,
 } from './protocol.js'
 import {
+  movesToAnotherAgent,
   readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
@@ -305,6 +306,9 @@ export type HandoffEntry = {
   preTokens?: number
   // Nobody asked for it: the old session was gone from the machine.
   sessionLost?: true
+  // The chat moved to another agent here: what that agent is called, or empty
+  // where the event does not say.
+  movedTo?: string
   createdAt: number
 }
 
@@ -1455,13 +1459,23 @@ export function projectConversation(
         const path = readString(event.payload, 'path')
         if (!path) break
         const preTokens = readNumber(event.payload, 'preTokens')
+        const moved = movesToAnotherAgent(event)
         const handoff: HandoffEntry = {
           kind: 'handoff',
           id: event.id,
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
           ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
+          ...(moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
           createdAt: event.createdAt,
+        }
+        // Another agent has a window of its own, and none of what the one
+        // before it said of itself.
+        if (moved) {
+          usage = null
+          goal = null
+          apiKeySource = null
+          for (const name of Object.keys(agentTypes)) delete agentTypes[name]
         }
         // The new session holds nothing yet, so the window keeps its size
         // and reads empty until the next request says what fills it. Left

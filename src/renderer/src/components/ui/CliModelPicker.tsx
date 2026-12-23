@@ -207,7 +207,7 @@ export function CliModelPopoverSurface({
    * while that runtime's own group is the one on screen: under a search the
    * results span every provider and each row names its own.
    */
-  groupNote?: { cli: AgentCli; note: string }
+  groupNote?: (cli: AgentCli) => string | null
   /**
    * The permission control, seated at the TRAILING end immediately right of the
    * effort control: the two dropdowns belong side by side in that order, and
@@ -472,6 +472,7 @@ export function CliModelPopoverSurface({
     })),
   ]
   const activeRail = searching ? null : activeFilter
+  const railNote = activeRail === null ? null : groupNote?.(activeRail as AgentCli)
   const chordModifier = quickSelectModifier()
 
   return (
@@ -543,10 +544,10 @@ export function CliModelPopoverSurface({
         {/* The group heading, when a host has something to say about the group
             below it. Outside the listbox rather than in it: a `role="listbox"`
             takes options and groups of options, and this is a caption. */}
-        {groupNote && !searching && activeRail === groupNote.cli ? (
+        {railNote && !searching ? (
           <p className="m-0 px-3 pt-2 text-micro text-[color:var(--text-muted)]">
-            {options.find((option) => option.value === groupNote.cli)?.label ?? groupNote.cli}
-            <span className="ml-1.5 text-[color:var(--text-subtle)]">{groupNote.note}</span>
+            {options.find((option) => option.value === activeRail)?.label ?? activeRail}
+            <span className="ml-1.5 text-[color:var(--text-subtle)]">{railNote}</span>
           </p>
         ) : null}
         <ScrollArea id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[300px] flex-1 p-1">

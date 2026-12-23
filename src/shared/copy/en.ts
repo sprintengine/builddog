@@ -4907,6 +4907,16 @@ export const en = {
       aShellOrMonitorThis:
         'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then hand off the chat.',
       aSideQuestionAboutThis: 'A side question about this chat is still open.',
+      thisChatIsWithThatAgent: 'This chat is already with that agent.',
+      answerBeforeYouChangeAgent: 'Answer the agent before you change to another one.',
+      stopBeforeYouChangeAgent: 'Stop the agent before you change to another one.',
+      thisChatStaysWithItsAgent: 'This chat was started with tools of its own, so it stays with its agent.',
+      anAgentOfThisChatStillWorks:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then change the agent.',
+      anAgentOfThisChatStillWorksBeforeEdit:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then edit the message.',
+      aShellOfThisChatStillRuns:
+        'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then change the agent.',
     },
     // src/main/studio-mcp-sync.ts
     studioMcpSync: {
@@ -7828,6 +7838,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
@@ -8172,6 +8183,8 @@ export const en = {
       couldNotDoThat: (serverName: unknown, reason: unknown) => `${serverName} couldn’t do that: ${reason}.`,
       didNotAnswer: (serverName: unknown) => `${serverName} didn’t answer.`,
       modelIsSetOnceThe: '· you can’t change the model once the chat starts',
+      getsTheConversation: '· gets this conversation with your next message',
+      couldNotChangeTheAgent: 'Couldn’t change the agent.',
       couldNotCutToThe: 'Couldn’t cut to the clipboard.',
       couldNotCopyToThe: 'Couldn’t copy to the clipboard.',
       permissions: (label: string) => `Permissions: ${label}`,
@@ -9697,6 +9710,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
@@ -9741,6 +9755,7 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
         viewChangedFiles: 'View changed files',
@@ -16239,6 +16254,13 @@ export const en = {
         thisDesktopDoesNotSchedule: 'You can’t schedule messages on this desktop from another device.',
         thisChatsModelCannotBe: "You can't change this chat's model from here.",
         doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} doesn't have that model.`,
+        aSubagentStaysWithItsAgent: 'A sub-agent stays with the agent that it was started on.',
+        thisMachineCannotRunThatAgent: 'This computer can’t run a chat with that agent.',
+        thatAgentHasNoPermissionAsStrict: (agent: string) =>
+          `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
+        thatAgentRunsAt: (agent: string, permission: string) =>
+          `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
+        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
         thisDesktopKeepsNoReasoning: 'You can’t set the reasoning effort for chats on this desktop.',
         thisChatsAgentHasNo: "You can't set the reasoning effort for this chat's agent.",

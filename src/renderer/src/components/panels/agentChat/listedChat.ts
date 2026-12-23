@@ -18,6 +18,7 @@ import {
   CONVERSATION_SIDE_QUESTIONS_CAPABILITY,
   CONVERSATION_STOP_SUBAGENT_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
+  type StudioCliRuntime,
   type StudioLocalServer,
   type StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -39,7 +40,13 @@ import {
   type EnvironmentChatSource,
   type EnvironmentChatsSnapshot,
 } from '../../../studio/environmentChats'
-import { pairedConnectionOf, type EnvironmentRefusal } from '../../../studio/environmentStudio'
+import {
+  pairedConnectionOf,
+  withEnvironmentStudio,
+  type EnvironmentRefusal,
+  type EnvironmentTarget,
+} from '../../../studio/environmentStudio'
+import type { CliPickerModel } from '../../../../../shared/cli-model-families'
 import { listEnvironmentChats } from '../../../studio/environmentChatRecords'
 import { recordChatUserMessage } from '../../../studio/pendingChatChanges'
 import { useStudioChatHeld } from './chatServerHeld'
@@ -199,6 +206,46 @@ function remoteConversationEngine(thread: MeshConversation | null, modelSwitch: 
     label: models.cliLabel,
     modelSelection: { options: models.options, allowCustomId: false },
   }
+}
+
+const NO_ENGINES: readonly CliRuntimeOption[] = []
+
+/** The other agents that a machine runs chats with, as its own picker offers them. */
+export function otherEnginesOf(clis: readonly StudioCliRuntime[], current: string): readonly CliRuntimeOption[] {
+  return clis.flatMap((cli): CliRuntimeOption[] => {
+    if (cli.id === current || cli.catalog?.conversational !== true) return []
+    const listed = Array.isArray(cli.catalog.models) && cli.catalog.chatNamesModels !== true
+    const models = listed ? (cli.catalog.models as CliPickerModel[]) : []
+    return [
+      {
+        value: cli.id,
+        label: cli.displayName ?? cli.id,
+        modelSelection: { options: models.map(({ id, label }) => ({ id, label })), allowCustomId: false },
+      },
+    ]
+  })
+}
+
+/** `otherEnginesOf` a chat's machine, read as the chat opens; none where it cannot be read. */
+function useOtherEngines(
+  target: EnvironmentTarget,
+  current: string | undefined,
+  offered: boolean,
+): readonly CliRuntimeOption[] {
+  const [clis, setClis] = useState<readonly StudioCliRuntime[]>([])
+  useEffect(() => {
+    if (!offered) return
+    let cancelled = false
+    withEnvironmentStudio(target, (client) => client.request('cliRuntimes.list', {}))
+      .then((listed) => {
+        if (!cancelled) setClis(listed.clis)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [target, offered])
+  return useMemo(() => (offered && current ? otherEnginesOf(clis, current) : NO_ENGINES), [clis, current, offered])
 }
 
 /** What the machine says it does for its chats beyond the turn: forks, side questions, the window's breakdown. */
@@ -420,6 +467,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       onPullRequestRecorded: () => setListVersion((version) => version + 1),
     })
     const setModel = base.setModel
+    const switchAgent = base.switchAgent
     const setEffort = base.setReasoningEffort
     const send = base.send
     const unwatchPullRequest = base.unwatchPullRequest
@@ -451,6 +499,15 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
           ? {
               setModel: async (change: Parameters<typeof setModel>[0]) => {
                 const result = await setModel(change)
+                if (result.ok) setListVersion((version) => version + 1)
+                return result
+              },
+            }
+          : {}),
+        ...(switchAgent
+          ? {
+              switchAgent: async (change: Parameters<typeof switchAgent>[0]) => {
+                const result = await switchAgent(change)
                 if (result.ok) setListVersion((version) => version + 1)
                 return result
               },
@@ -605,6 +662,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     [liveSession, thread, key, features, modelSwitch],
   )
   const engine = useMemo(() => remoteConversationEngine(thread, modelSwitch), [thread, modelSwitch])
+  const otherEngines = useOtherEngines(target, engine?.value, capabilities.agentSwitch && !subagent && !dog)
   // A message sent from here moves the chat's row at once, as one sent to a
   // chat this window keeps a record of moves that record: its machine stamps
   // the chat's clock only once its agent has the message.
@@ -640,6 +698,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       // wears the machine's mark, and the strip under the composer marks the
       // machine again; a third line saying both was the same fact once more.
       ...(engine ? { engine } : {}),
+      ...(otherEngines.length ? { otherEngines } : {}),
       // A fork is made over there and opens as a pane onto that machine.
       openFork: pairedForkOpener({ route, machineName }),
       hostQueue: held.hostQueue,
@@ -679,6 +738,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       readiness,
       session,
       engine,
+      otherEngines,
       machineName,
       route,
       held,

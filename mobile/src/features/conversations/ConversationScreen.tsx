@@ -206,7 +206,7 @@ import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
-import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
+import { chatProvider, MODEL_SET_ONCE_NOTE, otherChatProviders, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
@@ -685,7 +685,7 @@ export function ConversationScreen({
   // The desktop picker's own rows for the chat's CLI, where the desktop lists
   // them: they name the chat's models' families, windows and New marks. The
   // chat's own list still decides what it can switch to.
-  const [catalogRuntime, setCatalogRuntime] = useState<CliRuntime | null>(null);
+  const [cliRuntimes, setCliRuntimes] = useState<readonly CliRuntime[]>([]);
   const catalogCli = session ? (activeThread.models?.cli ?? null) : null;
   useEffect(() => {
     if (!catalogCli || !workspacesApi) return;
@@ -693,7 +693,7 @@ export function ConversationScreen({
     void workspacesApi
       .listCliRuntimes()
       .then((result) => {
-        if (current && result.ok) setCatalogRuntime((result.data ?? []).find((runtime) => runtime.id === catalogCli) ?? null);
+        if (current && result.ok) setCliRuntimes(result.data ?? []);
       })
       .catch(() => {
         /* The chat's own list is enough to pick from. */
@@ -762,12 +762,13 @@ export function ConversationScreen({
   }, [chat.busy]);
   // "Not now" on the cache row holds for the reading it was said about.
   const [cacheDismissed, setCacheDismissed] = useState<string | null>(null);
-  const chooseModel = async (modelId: string) => {
+  // A model of another agent moves the chat to it (`cli`).
+  const chooseModel = async (modelId: string, cli?: string) => {
     setSheet(null);
-    if (changing || modelId === (activeThread.modelId || "default")) return;
+    if (changing || (!cli && modelId === (activeThread.modelId || "default"))) return;
     setChanging("model");
     setControlNote(null);
-    const result = await chat.setModel(modelId);
+    const result = await chat.setModel(modelId, cli);
     if (!mounted.current) return;
     setChanging(null);
     if (!result.ok) setControlNote({ text: result.message, alert: true });
@@ -1284,12 +1285,20 @@ export function ConversationScreen({
   // Model row of its page, not from a pill in the composer: the page already
   // says what the chat runs, and the box keeps to what the next message needs.
   const accessOffered = !!preset && presetChoices.length > 0;
-  // The desktop's picker, held to the chat's own CLI as its chat holds it.
+  // The desktop's other agents, where it moves a chat from one to another.
+  const otherAgents = useMemo(
+    () =>
+      chat.offers.agentSwitch && catalogCli && !parent
+        ? otherChatProviders(cliRuntimes, catalogCli)
+        : [],
+    [chat.offers.agentSwitch, catalogCli, parent, cliRuntimes],
+  );
+  // The desktop's picker, opened on the chat's own CLI as its chat opens it.
   // Where the desktop lists no models for the chat, the sheet (opened for its
   // Access row) shows the chat's model alone, read-only.
   const pickerProvider =
-    model && activeThread.models
-      ? chatProvider(activeThread.models, catalogRuntime, activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null)
+    model && activeThread.models && (model.editable || !otherAgents.length)
+      ? chatProvider(activeThread.models, cliRuntimes.find((runtime) => runtime.id === catalogCli) ?? null, activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null)
       : readOnlyProvider({
           cli: chatCli ?? activeThread.providerId,
           label: activeThread.models?.cliLabel || chatCli || appCopy.phone.conversations.conversationScreen.chat,
@@ -1300,7 +1309,7 @@ export function ConversationScreen({
   // where either can change.
   const modelSheetOffered = !!(model || preset);
   const openModelSheet =
-    modelSheetOffered && (model?.editable || accessOffered) && canAct && !changing
+    modelSheetOffered && (model?.editable || otherAgents.length > 0 || accessOffered) && canAct && !changing
       ? () => sheetHandoff.after(() => setSheet("model"))
       : undefined;
 
@@ -2504,12 +2513,18 @@ export function ConversationScreen({
           }
           // A chat whose CLI cannot switch mid-conversation shows its list
           // as the record of what it runs, with the desktop's note.
-          locked={!model?.editable}
-          note={model && !model.editable ? MODEL_SET_ONCE_NOTE : null}
+          locked={!model?.editable && !otherAgents.length}
+          note={(cli) =>
+            cli !== pickerProvider.cli
+              ? appCopy.phone.conversations.conversationScreen.getsTheConversation
+              : model && !model.editable
+                ? MODEL_SET_ONCE_NOTE
+                : null
+          }
           onClose={() => setSheet(null)}
           onDismiss={sheetHandoff.onDismiss}
-          onSelect={(next) => void chooseModel(next.model ?? DEFAULT_MODEL_ID)}
-          providers={[pickerProvider]}
+          onSelect={(next) => void chooseModel(next.model ?? DEFAULT_MODEL_ID, !next.cli || next.cli === pickerProvider.cli ? undefined : next.cli)}
+          providers={[pickerProvider, ...otherAgents]}
           selection={{
             cli: pickerProvider.cli,
             model: model && activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null,

@@ -377,6 +377,12 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
           }
         : null
     }
+    if (command.kind === 'setModel' && command.cli !== undefined) {
+      if (!id(command.cli)) return null
+      const frame = parseConversationClientFrame(value)
+      if (!frame || frame.type !== 'command' || frame.command.kind !== 'setModel') return null
+      return { ...frame, command: { ...frame.command, cli: command.cli } }
+    }
     if (command.kind === 'setPermissionPreset' && command.permissionMode !== undefined) {
       if (!isConversationPermissionModeId(command.permissionMode)) return null
       const frame = parseConversationClientFrame(value)
