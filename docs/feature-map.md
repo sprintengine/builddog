@@ -452,7 +452,9 @@ Tests: `src/main/automation/cli-tool-offer.test.ts`.
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
-`src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
+`src/main/module-host/module-usage-limits.ts`. A reading older than five minutes is read again when a window's list of
+limits opens or a paired device opens a chat (`src/main/usage-limits/refresh.ts`): the CLI is asked, and no message is
+sent. A resume covers the chat, a sub-agent that the app runs, and the
 sub-agents of an agent CLI that the limit stopped, which its parent's resume names. The same ledger sends on the
 chats and sub-agents that a restart, an update or a crash cut short: written down as the server stops
 (`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after

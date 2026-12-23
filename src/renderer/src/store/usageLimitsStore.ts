@@ -75,6 +75,14 @@ export function retainUsageLimits(api: UsageLimitsApi | null = windowChatStores(
   }
 }
 
+/**
+ * Ask main for the limits again, for a list of them that a person just opened:
+ * main reads an old reading again when it is asked, and pushes what it finds.
+ */
+export function askUsageLimits(api: UsageLimitsApi | null = windowChatStores()): void {
+  void api?.usageLimits?.().then(useUsageLimitsStore.getState().setState, () => {})
+}
+
 /** The usage-limit provider a conversation provider reports as, or null for one with no plan limits here. */
 export const usageLimitProviderOf = usageLimitProviderOfConversation
 

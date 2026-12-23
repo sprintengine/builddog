@@ -503,6 +503,7 @@ export function createStudioRpc(
     // limits and the resumes after them, the usage dashboard's report and the import of a CLI's saved sessions.
     chatStores: createStudioChatStores({
       resumes: core.usageLimitResumes,
+      refreshLimits: core.refreshUsageLimits,
       imports: core.conversationImport,
       dataDir: () => core.platform.paths.dataDir(),
       getWorkspaces: () => core.workspaceSyncService.getSnapshot().state.workspaces,

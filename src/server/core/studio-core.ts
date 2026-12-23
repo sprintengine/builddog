@@ -172,6 +172,8 @@ import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog
 import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
+import { createUsageLimitsRefresher, usageLimitReads } from '../../main/usage-limits/refresh'
+import { usageLimitsStore } from '../../main/usage-limits/store'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
@@ -1608,6 +1610,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
+  // The usage limits, read again when somebody looks at them and the last
+  // reading is old: a window's list, or a paired device that opens a chat.
+  const refreshUsageLimits = createUsageLimitsRefresher({
+    store: usageLimitsStore(),
+    read: usageLimitReads(() => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides),
+  })
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -1745,7 +1753,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         // What this machine's agents reported of their plans' limits, and the
         // resume it sends a chat a limit stopped, for a paired machine's strip
         // and tray.
-        usageLimits: studioConversationUsageLimits(() => usageLimitResumes),
+        usageLimits: studioConversationUsageLimits(() => usageLimitResumes, undefined, refreshUsageLimits),
         // What moves a paired machine's panel for a chat here.
         subagentChanges: subagentChangesOf({
           onEvent: (listener) => conversations.onEvent(listener),
@@ -2559,6 +2567,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     localServers,
     processes,
     usageLimitResumes,
+    refreshUsageLimits,
     /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
     autoCompact,
     scheduledMessages,

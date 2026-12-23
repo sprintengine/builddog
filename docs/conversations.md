@@ -1726,6 +1726,9 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   resume (the `conversation.usageLimits` topic, `conversation.usageLimitResume`). A
   pairing that may only follow sees the notice without its buttons; a machine
   without the capability draws neither, as before.
+  Opening the chat makes that machine read its limits again when its last
+  reading is older than five minutes, with no turn run. Opening the list later
+  shows what that machine said last.
 - **Its sub-agents are the other machine's** (2026-11-07). Where the machine
   advertises `conversation-subagents`, the agent's card lists a
   chat's sub-agents as that machine's own card does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).

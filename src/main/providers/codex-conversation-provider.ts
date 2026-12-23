@@ -2653,13 +2653,29 @@ export function codexChildEnv(env: NodeJS.ProcessEnv, input: Pick<MockAdapterSes
  * and costs no model call.
  */
 export async function probeCodexConversationCommands(
-  input: { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides },
-  options: {
-    resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
-    buildEnv?: () => Promise<NodeJS.ProcessEnv>
-    createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
-  } = {},
+  input: CodexQuestion,
+  options: CodexQuestionOptions = {},
 ): Promise<ConversationCommand[]> {
+  return askCodex(input, options, async (transport) => {
+    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
+    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
+    return commands
+  })
+}
+
+type CodexQuestion = { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides }
+type CodexQuestionOptions = {
+  resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
+  buildEnv?: () => Promise<NodeJS.ProcessEnv>
+  createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
+}
+
+/** One question to an app-server started for it and then closed. It opens no thread, so no turn can run. */
+export async function askCodex<T>(
+  input: CodexQuestion,
+  options: CodexQuestionOptions,
+  ask: (transport: CodexRpcTransport) => Promise<T>,
+): Promise<T> {
   const command = await (options.resolveExecutable ?? resolveExecutable)(input)
   const env =
     (await options.buildEnv?.()) ??
@@ -2681,9 +2697,7 @@ export async function probeCodexConversationCommands(
   try {
     await transport.request('initialize', CODEX_INITIALIZE)
     transport.notify('initialized', {})
-    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
-    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
-    return commands
+    return await ask(transport)
   } finally {
     transport.close()
   }
