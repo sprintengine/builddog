@@ -12,7 +12,7 @@ import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types
 import { copy } from '../../shared/copy'
 
 // The router's answers to `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
-// `launchSettings.*`, `personSettings.apply`, `textGeneration.*` and `commitMessage.*`: each method's
+// `launchSettings.*`, `customAgents.*`, `personSettings.apply`, `textGeneration.*` and `commitMessage.*`: each method's
 // domain call, once the router has held the grant to the method's scope and a
 // CLI's `command` to an owner. What is left here is the one rule of their
 // own: a commit message is drafted from a checkout a client that is not an
@@ -91,6 +91,13 @@ export function createStudioAgentSettingsHandlers(
       settings.applyPersonSettings(chosen)
       return ok({})
     },
+    'customAgents.list': () =>
+      settings?.customAgents ? ok({ agents: settings.customAgents.list() }) : unserved('customAgents.list'),
+    'customAgents.save': async ({ agent }) =>
+      settings?.customAgents ? ok(await settings.customAgents.save(agent)) : unserved('customAgents.save'),
+    // Removing one that is gone removes nothing, so a retried command needs no record of its first answer.
+    'customAgents.remove': async ({ id }) =>
+      settings?.customAgents ? ok(await settings.customAgents.remove(id)) : unserved('customAgents.remove'),
     'textGeneration.setSettings': ({ settings: chosen }) => {
       if (!settings) return unserved('textGeneration.setSettings')
       settings.setTextGenerationSettings(chosen)

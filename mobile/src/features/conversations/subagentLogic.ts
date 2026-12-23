@@ -11,6 +11,7 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
 import type { AgentLane, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
+import { customAgentNameFromId, isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
 import { placeSubagentSignIns, type SubagentMention } from "../../../../src/shared/subagent-sign-in-place";
@@ -264,7 +265,7 @@ const HARNESS_NAMES: Readonly<Record<string, string>> = {
 
 /** A harness as a person reads its name, as the desktop names it (`subagentIcon.tsx`). */
 export function harnessName(cli: string): string {
-  return HARNESS_NAMES[cli] ?? cli;
+  return HARNESS_NAMES[cli] ?? (isCustomAgentCli(cli) ? customAgentNameFromId(cli) : cli);
 }
 
 /** Whether a step is Studio's `subagent.start`, which the transcript draws as the subagent it started. */

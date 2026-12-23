@@ -135,6 +135,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
           doc: words.agents,
           fields: {
             allow: { kind: 'list', doc: words.agentsAllow },
+            allowCustom: { kind: 'boolean', doc: words.agentsAllowCustom },
             env: { kind: 'record', doc: words.agentsEnv, of: { kind: 'map', doc: words.agentsEnvVariables } },
             maxPermissionMode: { kind: 'enum', doc: words.agentsMaxPermissionMode, values: POLICY_PERMISSION_CAPS },
           },
@@ -179,6 +180,7 @@ export type ManagedPolicy = {
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }
     agents?: {
       allow?: string[]
+      allowCustom?: boolean
       env?: Record<string, Record<string, string>>
       maxPermissionMode?: PolicyPermissionCap
     }

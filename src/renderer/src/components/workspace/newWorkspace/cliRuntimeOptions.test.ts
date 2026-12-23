@@ -9,6 +9,7 @@ import {
   installableCliSummary,
   isAgentCliAvailable,
   isAgentCliMissing,
+  optionsOnMachine,
   orderInstalledPlugins,
   pluginRegistryIdForCli,
   resolveAvailableAgentCli,
@@ -795,4 +796,48 @@ test('the shipped model manifest reaches the picker for a CLI whose probe has no
   )
   const ids = catalog[0]?.modelSelection?.options.map((option) => option.id) ?? []
   assert.ok(ids.includes('claude-fable-5-2'), ids.join(', '))
+})
+
+test('an agent that the person added is a chat option here, and has no place in the list of CLIs to install', () => {
+  const entry = (id: string, displayName: string, source: PluginCatalogEntry['source']): PluginCatalogEntry => ({
+    id,
+    displayName,
+    source,
+    version: 1,
+    binary: id,
+    resumeSession: false,
+    sessionIdFromCaller: false,
+    agentStateCapable: source !== 'custom',
+  })
+  const plugins = [entry('codex', 'Codex', 'bundled'), entry('acp-tiny', 'Tiny', 'custom')]
+  assert.deepEqual(
+    orderInstalledPlugins(plugins).map(({ id }) => id),
+    ['codex'],
+  )
+  const options = buildAgentCliCatalog(plugins)
+  assert.deepEqual(
+    options.map(({ value, label, chatOnly }) => [value, label, chatOnly]),
+    [
+      ['codex', 'Codex', undefined],
+      ['acp-tiny', 'Tiny', true],
+    ],
+  )
+
+  // Another machine has the agents that were added there, not the ones of this computer.
+  const there = (cli: string, name?: string) => ({
+    cli,
+    installed: true,
+    resolvedPath: `/bin/${cli}`,
+    version: '1',
+    ...(name ? { name } : {}),
+  })
+  assert.deepEqual(
+    optionsOnMachine(options, { codex: there('codex'), 'acp-far': there('acp-far', 'Far tool') }).map(
+      ({ value, label }) => [value, label],
+    ),
+    [
+      ['codex', 'Codex'],
+      ['acp-far', 'Far tool'],
+    ],
+  )
 })

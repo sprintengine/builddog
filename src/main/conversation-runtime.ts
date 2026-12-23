@@ -182,6 +182,10 @@ import { createMockConversationProvider } from './providers/mock-conversation-pr
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
+import { createAcpModelMemory } from './providers/acp-model-memory'
+import { customAgentEnvironment, customAgentProfile } from './providers/custom-agent-profile'
+import { customAgentCli, customAgentNameFromId } from '../shared/custom-agents'
+import { customAgentOfProvider } from '../server/custom-agents/custom-agent-store'
 import { leadingCommandFor } from './conversation-commands/leading-command'
 import { extensionHookRefusal, type ExtensionHooks } from '../server/extensions/hooks/extension-hooks'
 import { EXTENSION_HOOK_TOOL_BUDGET_MS } from '../../packages/extension-sdk/src/hooks'
@@ -682,6 +686,9 @@ type HeldToLimit = {
 
 export class ConversationRuntime {
   private readonly adapters = new Map<string, ConversationProviderAdapter>()
+  // The adapter of an agent that the person added, made when a chat first asks for it.
+  private readonly createCustomAdapter: (cli: string) => ConversationProviderAdapter
+  private readonly agentModelListeners = new Set<() => void>()
   private readonly secretStore: Pick<ProviderSecretStore, 'getStatus'>
   private readonly getProviderById: typeof getConversationProviderById
   private readonly stat: typeof stat
@@ -809,6 +816,11 @@ export class ConversationRuntime {
     for (const adapter of options.adapters ?? defaultAdapters) {
       this.adapters.set(adapter.id, adapter)
     }
+    this.createCustomAdapter = (cli) =>
+      createAcpConversationProvider(customAgentProfile(cli), {
+        ...studioGateway,
+        buildEnv: () => customAgentEnvironment(cli),
+      })
     this.stat = options.stat ?? stat
     this.history = createChatLogs({ database: options.database })
     this.eventLog = new ConversationEventLog({
@@ -976,8 +988,10 @@ export class ConversationRuntime {
   /** Hear that an agent's model list was learned by asking it (`listAgentModels` with `probe`). */
   onAgentModelsChanged(listener: () => void): () => void {
     const stops = Array.from(this.adapters.values(), (adapter) => adapter.onAgentModelsChanged?.(listener))
+    this.agentModelListeners.add(listener)
     return () => {
       for (const stop of stops) stop?.()
+      this.agentModelListeners.delete(listener)
     }
   }
   getNativeProviderModels(providerId: string) {
@@ -1337,7 +1351,9 @@ export class ConversationRuntime {
       // `isPermissionSettingRefusal`) is started again with no
       // permission setting rather than leaving the person with no chat, and
       // the chat says so. Only when that start works: a runtime that fails
-      // either way reports its first failure, and keeps the mode it was given.
+      // either way keeps the mode it was given. It reports the refusal when
+      // both starts were refused so, and else what stopped the second one: a
+      // sign-in that is missing, say, which choosing another mode cannot help.
       let fellBack: string | null = null
       try {
         await start()
@@ -1359,10 +1375,10 @@ export class ConversationRuntime {
         delete session.permissionMode
         try {
           await start()
-        } catch {
+        } catch (second) {
           session.permissionPreset = preset
           if (mode) session.permissionMode = mode
-          throw error
+          throw isPermissionSettingRefusal(second) ? error : second
         }
         fellBack = permissionFallbackNotice(
           session.displayName ?? session.providerId,
@@ -3509,6 +3525,10 @@ export class ConversationRuntime {
     const providerId = input.providerId.trim()
     const registryProvider = this.getProviderById(providerId)
     const adapter = this.getAdapterForProviderId(providerId)
+    // Read off its id: an agent that was removed, or a chat brought from another computer.
+    const customCli = customAgentCli(providerId)
+    if (customCli && !customAgentOfProvider(providerId))
+      return { ok: false, message: copy.main.conversationRuntime.addedAgentIsNotHere(customAgentNameFromId(customCli)) }
     if (!adapter && !registryProvider)
       return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsNotInstalled }
 
@@ -3594,7 +3614,48 @@ export class ConversationRuntime {
   }
 
   private getAdapterForProviderId(providerId: string): ConversationProviderAdapter | undefined {
-    return this.adapters.get(providerId)
+    const known = this.adapters.get(providerId)
+    const agent = known ? null : customAgentOfProvider(providerId)
+    if (!agent) return known
+    const adapter = this.createCustomAdapter(agent.id)
+    adapter.onAgentModelsChanged?.(() => {
+      for (const listener of this.agentModelListeners) listener()
+    })
+    this.adapters.set(providerId, adapter)
+    return adapter
+  }
+
+  /** The person changed an agent that they added: its next process starts from what is saved now. */
+  customAgentChanged(providerId: string): void {
+    this.adapters.get(providerId)?.launchChanged?.()
+    // Kept in a file as well, which outlives the adapter and the app's run.
+    void createAcpModelMemory().write(providerId, null)
+  }
+
+  /**
+   * The person removed an agent that they added: its running chats stop, and
+   * stay to be read. Their sessions are forgotten, as an app restart forgets
+   * them, so the next message starts one, which says that the agent is gone or
+   * runs it once it has been added again.
+   */
+  async customAgentRemoved(providerId: string): Promise<void> {
+    const running = this.sessionsOf(providerId)
+    await Promise.allSettled(running.map((session) => this.stopSessionNow({ sessionId: session.sessionId })))
+    for (const session of running) this.sessions.delete(session.sessionId)
+    await this.adapters.get(providerId)?.disposeAll?.()
+    this.adapters.delete(providerId)
+    await createAcpModelMemory().write(providerId, null)
+  }
+
+  /** How many chats have a session with a provider now. */
+  runningChatsOf(providerId: string): number {
+    return this.sessionsOf(providerId).length
+  }
+
+  private sessionsOf(providerId: string): RuntimeSession[] {
+    return [...this.sessions.values()].filter(
+      (session) => session.providerId === providerId && session.status !== 'stopped',
+    )
   }
 
   private cancelActiveTurn(session: RuntimeSession): void {

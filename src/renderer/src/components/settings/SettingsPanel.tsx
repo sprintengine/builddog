@@ -57,6 +57,7 @@ import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSes
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { LogSection } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
+import { CustomAgentsSection } from './CustomAgentsSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
 import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
@@ -1571,6 +1572,8 @@ export default function SettingsPanel({
               />
             }
           />
+          {/* The agents that the person added are this computer's alone. */}
+          {agentsOnWsl ? null : <CustomAgentsSection />}
           {/* A WSL machine's own `gh`, beside its agent CLIs: its chats open
               pull requests with it. This machine's is under Git and issues. */}
           {agentsOnWsl ? (

@@ -5,6 +5,7 @@ import type { MeshWorkspace, MeshWorkspaceCheckout } from '../../../../../shared
 import type { EnvironmentBrowse } from '../../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { AgentReportedModels } from './agentReportedModels'
+import { rememberCustomAgentNames } from '../../../utils/customAgentNames'
 
 // The last answer that each machine gave New chat, kept for the life of the
 // window and in the window's storage, so that New chat opens complete in its
@@ -164,11 +165,18 @@ export function rememberCheckout(route: string, workspaceId: string, checkout: M
   save()
 }
 
+// The agents that the person added on another machine are known by name from its answer alone.
+const nameAdded = (map: AgentCliAvailabilityMap): void =>
+  rememberCustomAgentNames(Object.values(map).flatMap(({ cli, name }) => (name ? [{ id: cli, name }] : [])))
+
 export function savedClis(machine: string): AgentCliAvailabilityMap | null {
-  return cache().clis[machine] ?? null
+  const saved = cache().clis[machine] ?? null
+  if (saved) nameAdded(saved)
+  return saved
 }
 
 export function rememberClis(machine: string, map: AgentCliAvailabilityMap): void {
+  nameAdded(map)
   put(cache().clis, machine, map)
   save()
 }
