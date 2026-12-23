@@ -5,9 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
-import { IconButton } from "./IconButton";
 import { BuildDogMark, FIGURE_SIZE } from "./BuildDogMark";
+import { CircleButton } from "./CircleButton";
+import type { PaintingKind } from "./Painting";
 import { copy as appCopy } from "../../../src/shared/copy";
+
+/** What a screen stands on: the page, the conversation's ground, or a painting. */
+export type ScreenGround = "app" | "agent" | PaintingKind;
 
 interface ScreenHeaderProps {
   title?: string;
@@ -38,10 +42,11 @@ interface ScreenHeaderProps {
   flush?: boolean;
   /**
    * The ground the bar stands on: the app's canvas, or the conversation's
-   * (`agentSurface`) on the chat and New, so the screen is one ground from
-   * the status bar to the composer.
+   * (`agentSurface`) on the chat, so the screen is one ground from the status
+   * bar to the composer. Over a painting the bar has no ground of its own and
+   * no hairline, so the picture runs on under it.
    */
-  ground?: "app" | "agent";
+  ground?: ScreenGround;
   /**
    * Drawn over the bar's row, the whole width of it: a search that grows out
    * of a trailing button (`ExpandingSearch`) and covers the bar while open.
@@ -71,6 +76,7 @@ export function ScreenHeader({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
+  const painted = ground !== "app" && ground !== "agent";
   const hasContent = Boolean(title || eyebrow || onBack || trailing || monogram || subtitle);
 
   return (
@@ -78,7 +84,8 @@ export function ScreenHeader({
       style={[
         styles.header,
         ground === "agent" ? styles.agentGround : null,
-        hasContent && !flush ? styles.headerBar : null,
+        painted ? styles.painted : null,
+        hasContent && !flush && !painted ? styles.headerBar : null,
         { paddingTop: insets.top },
       ]}
     >
@@ -86,7 +93,7 @@ export function ScreenHeader({
         <View style={styles.row}>
           {onBack ? (
             <View style={styles.back}>
-              <IconButton
+              <CircleButton
                 icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
                 label={backLabel ?? appCopy.phone.components.screenHeader.goBack}
                 onPress={onBack}
@@ -133,8 +140,11 @@ const createStyles = ({ colors }: Theme) =>
     agentGround: {
       backgroundColor: colors.agentSurface,
     },
-    // The site's 56px bar: a hairline under a canvas-coloured strip, the
-    // monogram or title left and at most two icon actions right.
+    painted: {
+      backgroundColor: "transparent",
+    },
+    // A hairline under a canvas-coloured strip, the mark or title left and
+    // the round buttons right.
     headerBar: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
@@ -148,9 +158,9 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.xs,
     },
     back: {
-      // Pull the 44 pt target back to the content edge; the glyph, not the box,
-      // is what should line up with the title below it.
-      marginLeft: -space.lg,
+      // Pull the 44 pt target back so that the 40 pt disc inside it starts at
+      // the content's edge.
+      marginLeft: -space["3xs"],
     },
     copy: {
       flex: 1,

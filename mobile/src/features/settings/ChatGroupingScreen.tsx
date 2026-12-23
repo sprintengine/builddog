@@ -1,7 +1,7 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
-import { SettingsChoice } from "../../components/SettingsRow";
+import { SettingsCard, SettingsChoice } from "../../components/SettingsRow";
 import { space } from "../../theme/tokens";
 import {
   CHAT_GROUPING_LABEL,
@@ -38,8 +38,8 @@ const lineDetailAccessibilityLabel: Record<ChatLineDetail, string> = {
 /**
  * How Home lists its chats, as rows with a check, as Appearance has: how the
  * chats are grouped, then whether each row takes two lines or one, then, only
- * while it takes one, what that line shows before the title. Space alone
- * separates the three runs, since each choice names itself. The desktop
+ * while it takes one, what that line shows before the title. Each run is a
+ * card of its own with no heading, since each choice names itself. The desktop
  * sidebar offers the same views; the choice is this phone's own.
  */
 export function ChatGroupingScreen({
@@ -59,32 +59,34 @@ export function ChatGroupingScreen({
   onLineDetailChange: (detail: ChatLineDetail) => void;
   onBack: () => void;
 }) {
-  const contentStyle = useListContentStyle(space["3xs"]);
+  const contentStyle = useListContentStyle(space.lg);
   return (
     <ScreenFrame backLabel={copy.phone.settings.chatGroupingScreen.backToSettings} onBack={onBack} title={copy.phone.settings.chatGroupingScreen.chatList}>
       <ScrollView contentContainerStyle={contentStyle}>
-        {CHAT_GROUPINGS.map((option) => (
-          <SettingsChoice
-            accessibilityLabel={groupingAccessibilityLabel[option]}
-            key={option}
-            label={CHAT_GROUPING_LABEL[option]}
-            onPress={() => onChange(option)}
-            selected={option === grouping}
-          />
-        ))}
-        <View style={styles.gap} />
-        {CHAT_ROW_STYLES.map((option) => (
-          <SettingsChoice
-            accessibilityLabel={rowStyleAccessibilityLabel[option]}
-            key={option}
-            label={CHAT_ROW_STYLE_LABEL[option]}
-            onPress={() => onRowStyleChange(option)}
-            selected={option === rowStyle}
-          />
-        ))}
+        <SettingsCard>
+          {CHAT_GROUPINGS.map((option) => (
+            <SettingsChoice
+              accessibilityLabel={groupingAccessibilityLabel[option]}
+              key={option}
+              label={CHAT_GROUPING_LABEL[option]}
+              onPress={() => onChange(option)}
+              selected={option === grouping}
+            />
+          ))}
+        </SettingsCard>
+        <SettingsCard>
+          {CHAT_ROW_STYLES.map((option) => (
+            <SettingsChoice
+              accessibilityLabel={rowStyleAccessibilityLabel[option]}
+              key={option}
+              label={CHAT_ROW_STYLE_LABEL[option]}
+              onPress={() => onRowStyleChange(option)}
+              selected={option === rowStyle}
+            />
+          ))}
+        </SettingsCard>
         {rowStyle === "line" ? (
-          <>
-            <View style={styles.gap} />
+          <SettingsCard>
             {CHAT_LINE_DETAILS.map((option) => (
               <SettingsChoice
                 accessibilityLabel={lineDetailAccessibilityLabel[option]}
@@ -94,15 +96,9 @@ export function ChatGroupingScreen({
                 selected={option === lineDetail}
               />
             ))}
-          </>
+          </SettingsCard>
         ) : null}
       </ScrollView>
     </ScreenFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  gap: {
-    height: space.xl,
-  },
-});

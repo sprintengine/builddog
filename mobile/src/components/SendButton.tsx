@@ -15,7 +15,7 @@ export const SEND_BUTTON_SIZE = 36;
  *
  * `stop` is the same disc in the inverse ink, for stopping a running turn: it
  * is not a send, so it does not wear the send's colour. Off, the disc drops to
- * the selected grey and the arrow to subtle ink.
+ * the selected grey and the arrow to subtle ink, and it lies flat.
  */
 export function SendButton({
   label,
@@ -35,12 +35,12 @@ export function SendButton({
   disabled?: boolean;
   variant?: "send" | "stop";
   /** The glyph, given the ink it sits on. */
-  renderIcon: (ink: "textOnAccent" | "buttonInk" | "textSubtle") => ReactNode;
+  renderIcon: (ink: "textOnAccent" | "inverseInk" | "textSubtle") => ReactNode;
 }) {
   const styles = useThemedStyles(createStyles);
   const { focused, focusProps } = useFocusRing();
   const pad = Math.max(0, (hitTargetMin - SEND_BUTTON_SIZE) / 2);
-  const ink = disabled ? "textSubtle" : variant === "stop" ? "buttonInk" : "textOnAccent";
+  const ink = disabled ? "textSubtle" : variant === "stop" ? "inverseInk" : "textOnAccent";
   return (
     <Pressable
       accessibilityHint={hint}
@@ -70,7 +70,7 @@ export function SendButton({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = ({ colors, depth }: Theme) =>
   StyleSheet.create({
     disc: {
       position: "relative",
@@ -80,13 +80,15 @@ const createStyles = ({ colors }: Theme) =>
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,
-      backgroundColor: colors.accentPrimary,
+      backgroundColor: colors.accentFill,
+      boxShadow: depth.primary,
     },
     stop: {
-      backgroundColor: colors.buttonBg,
+      backgroundColor: colors.inverseBg,
     },
     off: {
       backgroundColor: colors.bgSelected,
+      boxShadow: "none",
     },
     pressed: {
       opacity: 0.85,

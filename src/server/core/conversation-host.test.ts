@@ -333,6 +333,10 @@ function memoryHeld() {
       cancels.push(id)
       return id === 'sm-1' ? { ok: true } : { ok: false, message: 'That message is already being sent.' }
     },
+    sendNow: () => ({ ok: true }),
+    move: () => ({ ok: true }),
+    holdBack: () => undefined,
+    resume: () => ({ ok: true }),
     list: (chat) => lists.get(chatOf(chat)) ?? [],
     onChanged: (listener) => {
       listeners.add(listener)

@@ -82,7 +82,7 @@ export function mathNote(error: string): string {
 export function diagramTheme(colors: ThemeColors, isDark: boolean): Record<string, string | boolean> {
   return {
     darkMode: isDark,
-    background: colors.agentSurface,
+    background: colors.controlFill,
     mainBkg: colors.bgActive,
     primaryColor: colors.bgActive,
     primaryBorderColor: colors.borderStrong,
@@ -94,11 +94,11 @@ export function diagramTheme(colors: ThemeColors, isDark: boolean): Record<strin
     lineColor: colors.textMuted,
     secondaryColor: colors.accentPrimarySoft,
     tertiaryColor: colors.bgHover,
-    clusterBkg: colors.agentInset,
+    clusterBkg: colors.bgHover,
     clusterBorder: colors.borderDefault,
     // An edge label's box breaks its line: the colour of the well a diagram
     // is drawn in (`ReplyBlocks.tsx`), so the box reads as a gap.
-    edgeLabelBackground: colors.bgHover,
+    edgeLabelBackground: colors.controlFill,
     noteBkgColor: colors.toneWarnSoft,
     noteBorderColor: colors.borderDefault,
     noteTextColor: colors.textDefault,

@@ -49,25 +49,25 @@ test("below the floor the branch does not shrink further: it leaves the line", (
 });
 
 // A strip at phone scale: an 8pt monospace advance, a 22pt machine glyph, a
-// 70pt item in the diff slot and a 32pt "⋮", 4pt apart.
+// 70pt project and a 32pt "⋮", 4pt apart.
 const CHAR = 8;
 const entries = (branch = "fix/cli-update-output") => [
   { kind: "item", id: "machine", width: 22, drop: STRIP_DROP_ORDER.machine },
   { kind: "branch", id: "branch", text: branch, charWidth: CHAR, chromeWidth: 16, drop: STRIP_DROP_ORDER.branch },
-  { kind: "item", id: "diff", width: 70, drop: STRIP_DROP_ORDER.diff },
+  { kind: "item", id: "project", width: 70, drop: STRIP_DROP_ORDER.project },
 ];
 const layout = (width, extra = {}) =>
   layoutComposerStrip({ width, gap: 4, entries: entries(), overflowWidth: 32, ...extra });
 // Everything whole: 22 + (16 + 21·8) + 70 + 2 gaps of 4.
 const FULL = 22 + 16 + 21 * CHAR + 70 + 2 * 4;
 
-test("the drop order is branch, then diff, then the machine glyph, then Worktree", () => {
-  assert.deepEqual(STRIP_DROP_ORDER, { branch: 1, diff: 2, machine: 3, worktree: 4 });
+test("the drop order is branch, then the machine, then Worktree, then the project", () => {
+  assert.deepEqual(STRIP_DROP_ORDER, { branch: 1, machine: 2, worktree: 3, project: 4 });
 });
 
 test("with room, everything is on the line, the branch whole, and no ⋮", () => {
   assert.deepEqual(layout(FULL), {
-    visible: ["machine", "branch", "diff"],
+    visible: ["machine", "branch", "project"],
     hidden: [],
     branchLabel: "fix/cli-update-output",
     overflow: false,
@@ -86,22 +86,22 @@ test("as the line narrows the branch shrinks from the front first, nothing leave
   assert.deepEqual(cut.hidden, []);
 });
 
-test("then the branch leaves, then the diff, then the machine", () => {
+test("then the branch leaves, then the machine, then the project", () => {
   // The branch at its floor: anything narrower moves it to the ⋮.
   const floor = FULL - (21 - MIN_BRANCH_CHARS) * CHAR;
   assert.equal(layout(floor).branchLabel?.length, MIN_BRANCH_CHARS);
   const noBranch = layout(floor - 1);
-  assert.deepEqual(noBranch, { visible: ["machine", "diff"], hidden: ["branch"], branchLabel: null, overflow: true });
-  // machine + diff + ⋮ + 2 gaps = 22 + 70 + 32 + 8 = 132.
-  assert.deepEqual(layout(132).visible, ["machine", "diff"]);
-  const noDiff = layout(131);
-  assert.deepEqual(noDiff.visible, ["machine"]);
-  assert.deepEqual(noDiff.hidden, ["branch", "diff"]);
-  // machine + ⋮ + 1 gap = 58.
-  assert.deepEqual(layout(58).visible, ["machine"]);
-  const bare = layout(57);
+  assert.deepEqual(noBranch, { visible: ["machine", "project"], hidden: ["branch"], branchLabel: null, overflow: true });
+  // machine + project + ⋮ + 2 gaps = 22 + 70 + 32 + 8 = 132.
+  assert.deepEqual(layout(132).visible, ["machine", "project"]);
+  const noMachine = layout(131);
+  assert.deepEqual(noMachine.visible, ["project"]);
+  assert.deepEqual(noMachine.hidden, ["machine", "branch"]);
+  // project + ⋮ + 1 gap = 106.
+  assert.deepEqual(layout(106).visible, ["project"]);
+  const bare = layout(105);
   assert.deepEqual(bare.visible, []);
-  assert.deepEqual(bare.hidden, ["machine", "branch", "diff"], "hidden in the line's own order");
+  assert.deepEqual(bare.hidden, ["machine", "branch", "project"], "hidden in the line's own order");
   assert.equal(bare.overflow, true, "everything hidden is still reachable");
 });
 
@@ -115,9 +115,9 @@ test("the strip never wraps: whatever the width, what is shown fits on one line"
       Math.max(0, shown.length + (result.overflow ? 1 : 0) - 1) * 4;
     if (result.visible.length) assert.ok(used <= width, `${width}: ${used} drawn`);
     assert.equal(result.overflow, result.hidden.length > 0, "the ⋮ only when something is hidden");
-    // Items leave in order: once the diff is gone the branch is gone too, and so on.
-    if (result.hidden.includes("diff")) assert.ok(result.hidden.includes("branch"));
-    if (result.hidden.includes("machine")) assert.ok(result.hidden.includes("diff"));
+    // Items leave in order: once the machine is gone the branch is gone too, and so on.
+    if (result.hidden.includes("machine")) assert.ok(result.hidden.includes("branch"));
+    if (result.hidden.includes("project")) assert.ok(result.hidden.includes("machine"));
   }
 });
 
@@ -126,9 +126,9 @@ test("a strip with only some items still drops in order", () => {
     width: 60,
     gap: 4,
     overflowWidth: 32,
-    entries: [{ kind: "item", id: "diff", width: 70, drop: STRIP_DROP_ORDER.diff }],
+    entries: [{ kind: "item", id: "project", width: 70, drop: STRIP_DROP_ORDER.project }],
   });
-  assert.deepEqual(result, { visible: [], hidden: ["diff"], branchLabel: null, overflow: true });
+  assert.deepEqual(result, { visible: [], hidden: ["project"], branchLabel: null, overflow: true });
   assert.deepEqual(
     layoutComposerStrip({ width: 300, gap: 4, overflowWidth: 32, entries: [] }),
     { visible: [], hidden: [], branchLabel: null, overflow: false },

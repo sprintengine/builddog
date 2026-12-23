@@ -8,7 +8,7 @@ import { SheetOption } from "../../../components/SheetOption";
 import { Toggle } from "../../../components/Toggle";
 import { CheckIcon, ChevronIcon } from "../../../components/glyphs";
 import { useTheme } from "../../../theme/ThemeProvider";
-import { controlSize, fontWeight, iconSize, radius, space, touchSlop, typography, type ThemeColors } from "../../../theme/tokens";
+import { controlSize, fontWeight, iconSize, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../../theme/tokens";
 import { callbackOf, sliderIndex, sliderStops, sliderValue } from "../panelLogic";
 import { ColumnContext, editAckOf, textOf, useHostValue, usePanelView, usePress } from "./context";
 import { useGestureRef } from "./gestures";
@@ -30,21 +30,22 @@ const BUTTON_HEIGHT: Record<string, number> = { xs: controlSize.xs, sm: controlS
 
 /**
  * A button's look for a variant and tone, in the phone's own inks. No variant
- * is the outline; `solid` is the neutral fill, the inverse-ink primary with
+ * is the raised control; `solid` is the neutral fill, the primary with
  * `tone="accent"`, and the danger wash with `tone="danger"`; `ghost` is bare.
  */
-function buttonLook(variant: unknown, tone: unknown, colors: ThemeColors): { box: ViewStyle; ink: string } {
+function buttonLook(variant: unknown, tone: unknown, theme: Theme): { box: ViewStyle; ink: string } {
+  const { colors, depth } = theme;
   const danger = tone === "danger";
   if (variant === "ghost") {
     return { box: {}, ink: danger ? colors.toneError : tone === "accent" ? colors.toneAccent : colors.textPrimary };
   }
   if (variant === "solid") {
     if (danger) return { box: { backgroundColor: colors.toneErrorSoft }, ink: colors.toneError };
-    if (tone === "accent") return { box: { backgroundColor: colors.buttonBg }, ink: colors.buttonInk };
+    if (tone === "accent") return { box: { backgroundColor: colors.buttonBg, boxShadow: depth.primary }, ink: colors.buttonInk };
     return { box: { backgroundColor: colors.bgSelected }, ink: colors.textPrimary };
   }
   return {
-    box: { borderWidth: 1, borderColor: danger ? colors.toneError : colors.buttonOutline },
+    box: { ...raisedControl(theme), ...(danger ? { borderColor: colors.toneError } : {}) },
     ink: danger ? colors.toneError : colors.textPrimary,
   };
 }
@@ -58,12 +59,12 @@ function usePressOrTrigger(node: ComponentNode): { onPress: (() => void) | undef
 }
 
 export function ButtonView({ node }: Props) {
-  const { colors } = useTheme();
+  const theme = useTheme();
   const inColumn = useContext(ColumnContext);
   const ref = useGestureRef(gestureIdOf(node));
   const { onPress, disabled, expanded } = usePressOrTrigger(node);
   const { variant, tone, size, icon, tooltip } = node.props;
-  const look = buttonLook(variant, tone, colors);
+  const look = buttonLook(variant, tone, theme);
   const height = BUTTON_HEIGHT[String(size)] ?? controlSize.sm;
   const label = textOf(node.children);
   return (
@@ -92,7 +93,8 @@ export function ButtonView({ node }: Props) {
 }
 
 export function IconButtonView({ node }: Props) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const ref = useGestureRef(gestureIdOf(node));
   const { onPress, disabled, expanded } = usePressOrTrigger(node);
   const { variant, tone } = node.props;
@@ -100,7 +102,7 @@ export function IconButtonView({ node }: Props) {
   const bare = variant !== "outline" && variant !== "solid";
   const look = bare
     ? { box: {}, ink: tone === "danger" ? colors.toneError : tone === "accent" ? colors.toneAccent : colors.textMuted }
-    : buttonLook(variant, tone, colors);
+    : buttonLook(variant, tone, theme);
   const box = BUTTON_HEIGHT[String(node.props.size)] ?? controlSize.sm;
   return (
     <View ref={ref as never} collapsable={false}>
@@ -218,12 +220,13 @@ function useValueSend(node: ComponentNode, change = "onChange") {
 }
 
 export function useInputLook(invalid: boolean, disabled: boolean): TextStyle {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   return {
     ...typography.body,
     color: disabled ? colors.textDisabled : colors.textPrimary,
-    backgroundColor: colors.bgSurface,
-    borderColor: invalid ? colors.toneError : colors.borderDefault,
+    ...raisedControl(theme),
+    ...(invalid ? { borderColor: colors.toneError } : {}),
   };
 }
 
@@ -387,7 +390,7 @@ export function SelectView({ node }: Props) {
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={[styles.input, styles.select, { backgroundColor: look.backgroundColor, borderColor: look.borderColor }]}
+        style={[styles.input, styles.select, { backgroundColor: look.backgroundColor, borderColor: look.borderColor, boxShadow: look.boxShadow }]}
       >
         <Text numberOfLines={1} style={[typography.body, styles.grow, { color: chosen ? look.color : colors.textSubtle }]}>
           {chosen ? chosen.label : placeholder}

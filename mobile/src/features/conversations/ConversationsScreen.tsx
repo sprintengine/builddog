@@ -23,7 +23,7 @@ import {
   WorktreeGlyph,
 } from "../../components/glyphs";
 import { motionDurations, useReducedMotion } from "../../components/motion";
-import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
+import { ScreenFrame, useListContentStyle, useRefreshControl, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonBlock, SkeletonRows } from "../../components/Skeleton";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
@@ -32,7 +32,7 @@ import { REAL_BACKGROUND_MS, watchForeground } from "../../components/appForegro
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, hitTargetMin, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
+import { fontWeight, hitTargetMin, radius, raisedControl, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
 import { DogButton } from "../dog/DogButton";
@@ -175,6 +175,7 @@ export function ConversationsScreen({
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
+  const footInset = useScreenBottomInset();
   const [query, setQuery] = useState("");
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
@@ -474,6 +475,7 @@ export function ConversationsScreen({
   const trimmed = deferredQuery.trim();
   return (
     <ScreenFrame
+      ground="quiet"
       overlay={
         <ExpandingSearch
           accessibilityLabel={appCopy.phone.conversations.conversationsScreen.searchChatsByTitleProject}
@@ -635,13 +637,13 @@ export function ConversationsScreen({
         style={styles.list}
       />
       {canStart ? (
-        <View pointerEvents="box-none" style={styles.fab}>
+        <View pointerEvents="box-none" style={[styles.fab, { bottom: footInset + space["2xl"] }]}>
           <CircleButton
             icon={<PlusIcon size={iconSize.lg} tone="buttonInk" />}
             label={appCopy.phone.conversations.conversationsScreen.new}
             onPress={onNew}
             size={60}
-            variant="inverse"
+            variant="primary"
           />
         </View>
       ) : null}
@@ -833,7 +835,7 @@ function HighlightSwatches({
   onPick: (color: ConversationHighlightColor | null) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { name } = useTheme();
+  const { isDark } = useTheme();
   const words = appCopy.phone.conversations.conversationsScreen;
   return (
     <View style={styles.swatches}>
@@ -851,7 +853,7 @@ function HighlightSwatches({
             <View
               style={[
                 styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[name][color] } : styles.swatchNone,
+                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
               ]}
             />
           </Pressable>
@@ -1384,8 +1386,9 @@ const ACCESSIBILITY_HINT: Record<ChatRowState, string> = {
   idle: appCopy.phone.conversations.conversationsScreen.opensTheChat,
 };
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, painting } = theme;
+  return StyleSheet.create({
     list: {
       flex: 1,
     },
@@ -1417,12 +1420,12 @@ const createStyles = ({ colors }: Theme) =>
     },
     // The attention surface, ring and all.
     needsInput: {
-      backgroundColor: colors.toneWarnSoft,
+      backgroundColor: painting?.needsInput ?? colors.toneWarnSoft,
       borderColor: colors.toneWarn,
     },
     // The finished surface: one notch under the gold by construction.
     finished: {
-      backgroundColor: withAlpha(colors.toneGood, 0.1),
+      backgroundColor: painting?.finished ?? withAlpha(colors.toneGood, 0.1),
       borderColor: withAlpha(colors.toneGood, 0.55),
     },
     line: {
@@ -1464,7 +1467,7 @@ const createStyles = ({ colors }: Theme) =>
       borderRadius: radius.chip,
       borderWidth: 1,
       borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
       justifyContent: "center",
       flexShrink: 1,
       minWidth: 0,
@@ -1479,7 +1482,7 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textSubtle,
     },
     activityWorking: {
-      color: colors.accentPrimary,
+      color: colors.toneGood,
     },
     activityWarn: {
       color: colors.toneWarn,
@@ -1517,7 +1520,7 @@ const createStyles = ({ colors }: Theme) =>
       width: 20,
       height: 20,
       borderRadius: radius.chip,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
       borderWidth: 1,
       borderColor: colors.cardRing,
       alignItems: "center",
@@ -1584,9 +1587,8 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.body,
       fontSize: 16,
       color: colors.textPrimary,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
-      borderRadius: radius.overlay,
+      ...raisedControl(theme),
+      borderRadius: radius.control,
       paddingHorizontal: space.lg,
       paddingVertical: space.md,
       marginBottom: space.md,
@@ -1657,6 +1659,6 @@ const createStyles = ({ colors }: Theme) =>
     fab: {
       position: "absolute",
       right: space.xl,
-      bottom: space["2xl"],
     },
   });
+};

@@ -6,10 +6,18 @@ import { copy } from "../../../src/shared/copy";
 
 export type ThemePreference = "system" | ThemeName;
 
-export const themePreferences: readonly ThemePreference[] = ["system", "light", "dark"];
+export const themePreferences: readonly ThemePreference[] = [
+  "system",
+  "builddog-light",
+  "builddog-dark",
+  "light",
+  "dark",
+];
 
 export const themePreferenceLabel: Record<ThemePreference, string> = {
   system: copy.phone.theme.themeProvider.system,
+  "builddog-light": copy.phone.theme.themeProvider.buildDogLight,
+  "builddog-dark": copy.phone.theme.themeProvider.buildDogDark,
   light: copy.phone.theme.themeProvider.light,
   dark: copy.phone.theme.themeProvider.dark,
 };
@@ -37,14 +45,14 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-// Two themes, the site's: Light follows the phone's light appearance and Dark
-// its dark one. An unknown or unspecified scheme resolves to Dark, matching the
-// desktop's bare `:root` default.
+// System is the BuildDog pair: BuildDog Light in the phone's light appearance
+// and BuildDog Dark in its dark one. An unknown or unspecified scheme resolves
+// to BuildDog Dark, matching the desktop's dark default.
 export function resolveTheme(preference: ThemePreference, colorScheme: ColorSchemeName): Theme {
   if (preference !== "system") {
     return themes[preference];
   }
-  return colorScheme === "light" ? themes.light : themes.dark;
+  return themes[colorScheme === "light" ? "builddog-light" : "builddog-dark"];
 }
 
 export function ThemeProvider({ store, children }: { store: ThemePreferenceStore; children: ReactNode }) {

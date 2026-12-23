@@ -9,7 +9,16 @@ import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import type { ReplyFiles } from "../../components/document/replyFiles";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
+import {
+  fontWeight,
+  iconSize,
+  radius,
+  raisedCard,
+  raisedControl,
+  space,
+  typography,
+  type Theme,
+} from "../../theme/tokens";
 import type {
   AgentLane,
   LineCounts,
@@ -188,7 +197,7 @@ export const ToolStepRow = memo(function ToolStepRow({
         {search ? (
           <KnowledgeStepGlyph live={search.live} failed={search.failed} />
         ) : (
-          <ToolKindGlyph kind={step.kind} color={step.live ? colors.accentPrimary : colors.textSubtle} />
+          <ToolKindGlyph kind={step.kind} color={step.live ? colors.toneGood : colors.textSubtle} />
         )}
         <Text numberOfLines={search ? 1 : undefined} style={[styles.stepLabel, search ? styles.knowledgeLabel : null, step.live ? styles.stepLabelLive : null]}>
           {step.label}
@@ -374,7 +383,7 @@ export const ThinkingRow = memo(function ThinkingRow({
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
       >
-        <ThoughtGlyph color={live ? colors.accentPrimary : colors.textSubtle} />
+        <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
         <Text style={styles.groupHead}>{label}</Text>
         {preview ? (
           <Text numberOfLines={1} style={styles.thoughtPreview}>
@@ -435,7 +444,7 @@ export const ReasoningBox = memo(function ReasoningBox({
         }}
         style={({ pressed }) => [styles.step, styles.reasoningHead, pressed ? styles.pressed : null]}
       >
-        <ThoughtGlyph color={live ? colors.accentPrimary : colors.textSubtle} />
+        <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
         <Text style={styles.groupHead}>{live ? `${label}\u2026` : label}</Text>
         {preview ? (
           <Text numberOfLines={1} style={styles.thoughtPreview}>
@@ -852,8 +861,9 @@ export function SubagentChatRow({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     pressed: { opacity: 0.6 },
     steps: { gap: 0 },
     step: {
@@ -877,10 +887,7 @@ const createStyles = ({ colors }: Theme) =>
     failedCard: {
       gap: space.xs,
       padding: space.md,
-      borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
     },
     failedTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     failedSentence: { ...typography.body, color: colors.textMuted },
@@ -894,9 +901,8 @@ const createStyles = ({ colors }: Theme) =>
       minWidth: 180,
       paddingHorizontal: space.sm,
       paddingVertical: space.xs,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderSubtle,
       color: colors.textPrimary,
     },
     signInShownCode: { ...typography.body, fontFamily: monoFontFamily, color: colors.textPrimary },
@@ -927,10 +933,7 @@ const createStyles = ({ colors }: Theme) =>
     thought: { paddingTop: space["2xs"] },
     reasoningBox: {
       marginVertical: space.xs,
-      borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurface,
+      ...raisedCard(theme),
     },
     reasoningHead: { paddingHorizontal: space.sm },
     reasoningBody: { maxHeight: 240, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
@@ -949,10 +952,7 @@ const createStyles = ({ colors }: Theme) =>
       gap: space.md,
       paddingVertical: space.md,
       paddingHorizontal: space.lg,
-      borderRadius: radius.overlay,
-      backgroundColor: colors.bgSurfaceRaised,
-      borderWidth: 1,
-      borderColor: colors.cardRing,
+      ...raisedCard(theme),
     },
     laneBody: { flex: 1, minWidth: 0, gap: space["3xs"] },
     laneTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
@@ -970,7 +970,7 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textSubtle,
       fontVariant: ["tabular-nums"],
     },
-    statusWorking: { color: colors.accentPrimary, fontWeight: fontWeight.medium },
+    statusWorking: { color: colors.toneGood, fontWeight: fontWeight.medium },
     // A subagent's status is never cut for its name: the name gives way.
     statusKept: { flexShrink: 0 },
     what: { ...typography.meta, fontSize: 13.5, color: colors.textMuted },
@@ -986,6 +986,7 @@ const createStyles = ({ colors }: Theme) =>
     rowWho: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary, flexShrink: 1 },
     rowWhat: { ...typography.body, fontSize: 14, color: colors.textDefault },
   });
+};
 
 /**
  * A turn that failed, as the desktop's card says it: what went wrong as a

@@ -5,7 +5,7 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { FileTypeGlyph } from "../../components/glyphs";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
+import { iconSize, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { attachedFileType } from "./attachedFiles";
 import { PictureViewer, useLoadedPicture, type PictureSource, type SentImages } from "./ConversationImage";
 import {
@@ -132,22 +132,22 @@ function NamedPhoto({ label }: { label: string }) {
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     // On the person's side, as their words are.
     squares: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: space.xs },
     square: {
       width: SQUARE,
       height: SQUARE,
+      ...raisedControl(theme),
       borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.bgSurfaceRaised,
       overflow: "hidden",
     },
     pressed: { opacity: 0.8 },
     hidden: { opacity: 0 },
     named: { alignItems: "center", justifyContent: "center", gap: space["2xs"], paddingHorizontal: space["2xs"] },
-    namedPressed: { backgroundColor: colors.bgHover },
+    namedPressed: { backgroundColor: colors.controlFillPressed },
     name: { ...typography.micro, color: colors.textSubtle, maxWidth: "100%" },
   });
+};

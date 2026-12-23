@@ -46,10 +46,16 @@ function harness(options: { storage?: ScheduledMessagesStorage; now?: number; id
   const eventListeners = new Set<(event: ConversationEvent) => void>()
   const sessions: ConversationSessionSummary[] = []
   const chats = new Set<string>([`${CHAT.workspaceId}/${CHAT.agentId}`, `${OTHER.workspaceId}/${OTHER.agentId}`])
-  const sent: Array<{ chat: typeof CHAT; text: string; commandId: string; carried?: ScheduledMessageCarried }> = []
+  const sent: Array<{
+    chat: typeof CHAT
+    text: string
+    commandId: string
+    carried?: ScheduledMessageCarried
+    steer?: true
+  }> = []
   const released: Array<{ carried: ScheduledMessageCarried; sent: boolean }> = []
   const storage = options.storage ?? memoryStorage()
-  let sendAnswer: () => ScheduledMessageSendResult = () => ({ ok: true })
+  let sendAnswer: () => ScheduledMessageSendResult | Promise<ScheduledMessageSendResult> = () => ({ ok: true })
   let limit: { limited: boolean; resetsAt: number | null } = { limited: false, resetsAt: null }
   const limitAsks: string[] = []
   let ids = 0
@@ -66,8 +72,8 @@ function harness(options: { storage?: ScheduledMessagesStorage; now?: number; id
       limitAsks.push(provider)
       return limit
     },
-    send: async (chat, text, commandId, carried) => {
-      sent.push({ chat, text, commandId, ...(carried ? { carried } : {}) })
+    send: async (chat, text, commandId, carried, options) => {
+      sent.push({ chat, text, commandId, ...(carried ? { carried } : {}), ...options })
       return sendAnswer()
     },
     release: (carried, sent) => released.push({ carried, sent }),
@@ -419,32 +425,138 @@ test('a message queued during a compaction goes once it ends, though a monitor t
   assert.deepEqual(h.scheduled.state().messages, [])
 })
 
-test('several queued in one turn go as one message, and the same command twice is held once', async () => {
+/** Each chat's held messages, as the list shows them. */
+const texts = (h: ReturnType<typeof harness>) => h.scheduled.state().messages.map((message) => message.text)
+const sentTexts = (h: ReturnType<typeof harness>) => h.sent.map((entry) => entry.text)
+
+/** The chat's turn ends and the message that waited goes; its own turn then runs. */
+async function turnEnds(h: ReturnType<typeof harness>) {
+  h.idle()
+  h.emit({ type: 'turn_completed' })
+  await h.advance(5_000)
+}
+
+test('each message queued in one turn goes as a turn of its own, in order, and a command keeps its own', async () => {
   const h = harness()
   await started(h)
   h.working()
   h.scheduled.hold(CHAT, 'First this.', 'device-1:cmd-1')
   h.scheduled.hold(CHAT, 'First this.', 'device-1:cmd-1')
-  h.scheduled.hold(CHAT, 'Then that.', 'device-1:cmd-2')
+  h.scheduled.hold(CHAT, '/compact', 'device-1:cmd-2')
+  h.scheduled.hold(CHAT, 'Then that.', 'device-1:cmd-3')
+  assert.deepEqual(texts(h), ['First this.', '/compact', 'Then that.'])
+  // Held for another chat that is not working, it goes at once.
+  h.scheduled.hold(OTHER, 'Elsewhere.', 'device-1:cmd-4')
+  await h.advance(0)
+  assert.deepEqual(sentTexts(h), ['Elsewhere.'])
+  // Each send is answered when its turn ends, so the next waits for that.
+  let answer: (result: ScheduledMessageSendResult) => void = () => undefined
+  const slow = () => h.answerSends(() => new Promise((resolve) => (answer = resolve)))
+  slow()
+  await turnEnds(h)
+  assert.deepEqual(sentTexts(h), ['Elsewhere.', 'First this.'])
+  await h.advance(HOUR)
+  assert.deepEqual(sentTexts(h), ['Elsewhere.', 'First this.'], 'the next one waits while this one is on its way')
+  answer({ ok: true })
+  await settle()
+  await turnEnds(h)
+  assert.deepEqual(sentTexts(h), ['Elsewhere.', 'First this.', '/compact'])
+  answer({ ok: true })
+  await settle()
+  await turnEnds(h)
+  assert.deepEqual(sentTexts(h), ['Elsewhere.', 'First this.', '/compact', 'Then that.'])
+})
+
+test('one turned away busy keeps its place, and one the chat refuses holds back none of the others', async () => {
+  const h = harness()
+  await started(h)
+  h.working()
+  h.scheduled.hold(CHAT, 'First.', 'device-1:cmd-1')
+  h.scheduled.hold(CHAT, 'Second.', 'device-1:cmd-2')
+  h.answerSends(() => ({ ok: false, code: 'busy', retryAfterMs: 60_000 }))
+  await turnEnds(h)
+  await h.advance(20_000)
+  assert.deepEqual(sentTexts(h), ['First.'], 'the second never goes ahead of it')
+  h.answerSends(() => (h.sent.at(-1)?.text === 'First.' ? { ok: false, message: 'No.' } : { ok: true }))
+  await turnEnds(h)
+  assert.deepEqual(sentTexts(h), ['First.', 'First.', 'Second.'])
+  assert.deepEqual(texts(h), ['First.'], 'the refused one waits on the person')
+})
+
+test('a held message moves in the order, and the order outlives a restart', async () => {
+  const storage = memoryStorage()
+  const h = harness({ storage })
+  await started(h)
+  h.working()
+  for (const text of ['A', 'B', 'C']) h.scheduled.hold(CHAT, text, `device-1:${text}`)
+  h.scheduled.hold(OTHER, 'Elsewhere', 'device-1:other')
+  const id = (text: string) => h.scheduled.state().messages.find((message) => message.text === text)!.id
+  assert.equal(h.scheduled.moveHeld(id('C'), id('A')), true)
+  assert.equal(h.scheduled.moveHeld(id('A')), true)
   assert.deepEqual(
-    h.scheduled.state().messages.map((message) => [message.agentId, message.text]),
-    [[CHAT.agentId, 'First this.\nThen that.']],
+    texts(h).filter((text) => text !== 'Elsewhere'),
+    ['C', 'B', 'A'],
   )
-  // Held for another chat, it is a message of its own; that chat is not
-  // working, so it goes at once.
-  h.scheduled.hold(OTHER, 'Elsewhere.', 'device-1:cmd-3')
+  assert.equal(h.scheduled.moveHeld(id('B'), 'sm-gone'), false)
+  assert.equal(h.scheduled.moveHeld(id('B'), id('Elsewhere')), false, 'only among its own chat’s')
+  await h.scheduled.dispose()
+  const second = harness({ storage, now: h.now() })
+  await started(second)
+  await turnEnds(second)
+  await second.advance(HOUR)
+  assert.deepEqual(
+    sentTexts(second).filter((text) => text !== 'Elsewhere'),
+    ['C', 'B', 'A'],
+  )
+})
+
+test('a held message sent now goes ahead of the others: into the running turn, or as the next one', async () => {
+  const h = harness()
+  await started(h)
+  h.working()
+  for (const text of ['A', 'B', 'C']) h.scheduled.hold(CHAT, text, `device-1:${text}`)
+  const id = (text: string) => h.scheduled.state().messages.find((message) => message.text === text)!.id
+  assert.equal(h.scheduled.sendHeldNow(id('C'), true), true)
   await h.advance(0)
   assert.deepEqual(
-    h.sent.map((entry) => entry.text),
-    ['Elsewhere.'],
+    h.sent.map((entry) => [entry.text, entry.steer]),
+    [['C', true]],
   )
-  h.idle()
-  h.emit({ type: 'turn_completed' })
-  await h.advance(5_000)
-  assert.deepEqual(
-    h.sent.map((entry) => entry.text),
-    ['Elsewhere.', 'First this.\nThen that.'],
+  // Not a steer: it waits for the turn to be stopped, at the head.
+  h.scheduled.sendHeldNow(id('B'), false)
+  assert.deepEqual(texts(h), ['B', 'A'])
+  await turnEnds(h)
+  assert.deepEqual(sentTexts(h).slice(0, 2), ['C', 'B'])
+  // A steer that the turn could not take after all keeps its place.
+  h.working()
+  h.scheduled.hold(CHAT, 'D', 'device-1:D')
+  h.answerSends(() => ({ ok: false, code: 'busy' }))
+  h.scheduled.sendHeldNow(id('D'), true)
+  await h.advance(0)
+  assert.equal(texts(h)[0], 'D')
+})
+
+test('what an older version kept is sent as it was kept, once each and in order', async () => {
+  const storage = memoryStorage(
+    JSON.stringify({
+      version: 1,
+      messages: [
+        // Two that the older version joined into one: nothing says where the second began.
+        { id: 'sm-1', ...CHAT, text: 'One.\nTwo.', sendAt: T0, createdAt: T0, queued: true, sources: ['a', 'b'] },
+        { id: 'sm-2', ...CHAT, text: 'Three.', sendAt: T0 + 1, createdAt: T0 + 1, queued: true, sources: ['c'] },
+      ],
+      heldSources: [['z', 'sm-0']],
+    }),
   )
+  const h = harness({ storage, idPrefix: 'new' })
+  h.working()
+  await started(h)
+  // The device offers each again, never having heard the answer.
+  for (const source of ['z', 'a', 'b', 'c']) h.scheduled.hold(CHAT, 'Again.', source)
+  h.scheduled.hold(CHAT, 'Four.', 'd')
+  assert.deepEqual(texts(h), ['One.\nTwo.', 'Three.', 'Four.'])
+  for (let turn = 0; turn < 3; turn += 1) await turnEnds(h)
+  assert.deepEqual(sentTexts(h), ['One.\nTwo.', 'Three.', 'Four.'])
 })
 
 test('a held message for a chat that is gone, or with no words, is refused rather than kept', async () => {
@@ -507,7 +619,7 @@ test('the same held command after a restart is not held or sent a second time', 
   await first.advance(5_000)
   assert.deepEqual(
     first.sent.map((entry) => entry.text),
-    ['First this.\nThen that.'],
+    ['First this.', 'Then that.'],
   )
   first.working()
   first.scheduled.hold(CHAT, 'Still waiting.', 'device-1:cmd-3')
@@ -661,32 +773,30 @@ test('a held message keeps what it carries across a restart, says it by name, an
   assert.deepEqual(second.released, [{ carried, sent: true }])
 })
 
-test('held messages join with what they carry only while it fits one message, and a deleted one lets it go', async () => {
+test('each held message keeps what it carries, and a deleted one lets it go', async () => {
   const h = harness()
   await started(h)
   h.working()
   const pictures = (count: number) =>
     Array.from({ length: count }, (_, index) => ({ ...PICTURE, path: `${PICTURE.path}-${index}` }))
   h.scheduled.hold(CHAT, 'First.', 'device-1:cmd-1', { images: pictures(10) })
-  h.scheduled.hold(CHAT, 'Second.', 'device-1:cmd-2', { images: pictures(4), skills: ['review'] })
-  // Sixteen pictures is one message's most: the third is a message of its own.
-  h.scheduled.hold(CHAT, 'Third.', 'device-1:cmd-3', { images: pictures(3) })
+  h.scheduled.hold(CHAT, 'Second.', 'device-1:cmd-2', { images: pictures(3), skills: ['review'] })
   const messages = h.scheduled.state().messages
   assert.deepEqual(
     messages.map((message) => [message.text, message.carries?.images?.length, message.carries?.skills]),
     [
-      ['First.\nSecond.', 14, ['review']],
-      ['Third.', 3, undefined],
+      ['First.', 10, undefined],
+      ['Second.', 3, ['review']],
     ],
   )
   // Repeated, a command keeps nothing new.
-  assert.deepEqual(h.scheduled.hold(CHAT, 'Third.', 'device-1:cmd-3', { images: pictures(1) }), {
+  assert.deepEqual(h.scheduled.hold(CHAT, 'Second.', 'device-1:cmd-2', { images: pictures(1) }), {
     ok: true,
     id: messages[1]!.id,
     repeat: true,
   })
   h.scheduled.update({ kind: 'delete', id: messages[1]!.id })
-  assert.deepEqual(h.released, [{ carried: { images: pictures(3) }, sent: false }])
+  assert.deepEqual(h.released, [{ carried: { images: pictures(3), skills: ['review'] }, sent: false }])
 })
 
 test('a record from before held messages carried anything still loads, and one without words needs a carry', async () => {

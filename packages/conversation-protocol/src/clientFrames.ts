@@ -145,6 +145,33 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
         ? { type: 'command', commandId: value.commandId, command: { kind: 'cancelQueued', queuedId: command.queuedId } }
         : null
     }
+    if (command.kind === 'sendQueuedNow') {
+      return id(value.commandId) && id(command.queuedId)
+        ? {
+            type: 'command',
+            commandId: value.commandId,
+            command: { kind: 'sendQueuedNow', queuedId: command.queuedId },
+          }
+        : null
+    }
+    if (command.kind === 'moveQueued') {
+      return id(value.commandId) && id(command.queuedId) && (command.beforeId === undefined || id(command.beforeId))
+        ? {
+            type: 'command',
+            commandId: value.commandId,
+            command: {
+              kind: 'moveQueued',
+              queuedId: command.queuedId,
+              ...(command.beforeId === undefined ? {} : { beforeId: command.beforeId }),
+            },
+          }
+        : null
+    }
+    if (command.kind === 'resumeQueued') {
+      return id(value.commandId)
+        ? { type: 'command', commandId: value.commandId, command: { kind: 'resumeQueued' } }
+        : null
+    }
     if (command.kind === 'stopSubagent') {
       return id(value.commandId) && id(command.toolUseId)
         ? {
@@ -373,6 +400,9 @@ export function explainRejectedConversationMessage(value: unknown): Conversation
   return rejection.code === 'unsupported_command' &&
     (rejection.commandKind === 'resolvePlan' ||
       rejection.commandKind === 'cancelQueued' ||
+      rejection.commandKind === 'sendQueuedNow' ||
+      rejection.commandKind === 'moveQueued' ||
+      rejection.commandKind === 'resumeQueued' ||
       rejection.commandKind === 'stopSubagent' ||
       rejection.commandKind === 'messageSubagent' ||
       rejection.commandKind === 'handoff' ||

@@ -1362,7 +1362,13 @@ export const fakeConversationsApi: ConversationApi = {
             );
             if (--chat.pending === 0) endTurn("turn_completed");
           } else if (command.kind === "interrupt") {
+            // As the desktop's: a Stop holds back what waits.
+            chat.desktopHeld = chat.desktopHeld.map((message) => ({ ...message, onHold: true as const }));
             if (chat.turnOpen) endTurn("turn_failed");
+            tellHeld();
+          } else if (command.kind === "resumeQueued") {
+            chat.desktopHeld = chat.desktopHeld.map(({ onHold: _onHold, ...message }) => message);
+            tellHeld();
           } else if (command.kind === "stopSubagent") {
             publish(event("subagent_status", { toolUseId: command.toolUseId, status: "stopped" }, 0, owner));
           } else if (command.kind === "messageSubagent") {
@@ -1391,16 +1397,32 @@ export const fakeConversationsApi: ConversationApi = {
               return;
             }
             tellHeld();
+          } else if (command.kind === "moveQueued") {
+            const moved = chat.desktopHeld.find((message) => message.id === command.queuedId);
+            const others = chat.desktopHeld.filter((message) => message !== moved);
+            const at = others.findIndex((message) => message.id === command.beforeId);
+            if (moved) others.splice(at === -1 ? others.length : at, 0, moved);
+            chat.desktopHeld = others;
+            tellHeld();
+          } else if (command.kind === "sendQueuedNow") {
+            const sent = chat.desktopHeld.find((message) => message.id === command.queuedId);
+            chat.desktopHeld = chat.desktopHeld.filter((message) => message !== sent);
+            tellHeld();
+            if (sent)
+              publish(event("user_message", { turnId: "turn-one", text: sent.text, commandId }, 0, owner));
           } else if (command.kind === "send" && command.steer && chat.turnOpen) {
             publish(event("user_message", { turnId: "turn-one", text: command.message, commandId }, 0, owner));
           } else if (command.kind === "send" && command.queue) {
             if (!chat.turnOpen) reply(commandId, command.message);
             else {
-              // Joined with what else this turn has queued, as the desktop does.
+              // Each waits for a turn of its own, as on the desktop.
               const words = command.message.trim();
-              const joined = chat.desktopHeld.find((message) => message.failure === undefined);
-              if (joined) joined.text = `${joined.text}\n${words}`;
-              else chat.desktopHeld.push({ id: `held-${++counter}`, text: words, createdAt: Date.now() });
+              chat.desktopHeld.push({
+                id: `held-${++counter}`,
+                text: words,
+                createdAt: Date.now(),
+                ...(words.startsWith("/") ? { command: true as const } : {}),
+              });
               tellHeld();
             }
           } else if (command.kind === "send") {

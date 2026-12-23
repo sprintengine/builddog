@@ -33,17 +33,19 @@ export type LifecycleState =
   | "failed";
 
 // Token name per state, not a resolved color: the glyph re-inks with the theme
-// because it reads `colors[LIFECYCLE_TONE[state]]` at render, and the map stays a
-// 1:1 trace of the desktop's `TONE` record.
+// because it reads `colors[LIFECYCLE_TONE[state]]` at render, and the map follows
+// the desktop's `TONE` record.
 export const LIFECYCLE_TONE: Record<LifecycleState, keyof ThemeColors> = {
   todo: "textSubtle",
   idea: "textDisabled",
-  ready: "accentPrimary",
-  in_progress: "accentPrimary",
-  // Paused is a held run, not a live one: neutral ink, never the accent that
+  // Green, not the accent: the accent is orange or red in the BuildDog themes,
+  // and a red mark reads as a failure.
+  ready: "toneGood",
+  in_progress: "toneGood",
+  // Paused is a held run, not a live one: neutral ink, never the green that
   // signals "happening right now".
   paused: "textSubtle",
-  review: "accentPrimary",
+  review: "toneGood",
   needs_input: "toneWarn",
   // Recorded evidence is neutral, not a status the user must act on.
   recorded: "textSubtle",

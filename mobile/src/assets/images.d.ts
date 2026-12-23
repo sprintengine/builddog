@@ -6,3 +6,11 @@ declare module "*.png" {
   const source: ImageSourcePropType;
   export default source;
 }
+
+// The paintings, which BuildDog's own two themes stand on. Both platforms decode WebP themselves.
+declare module "*.webp" {
+  import type { ImageSourcePropType } from "react-native";
+
+  const source: ImageSourcePropType;
+  export default source;
+}
