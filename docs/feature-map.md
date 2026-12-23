@@ -1067,7 +1067,8 @@ On the phone:
 fingers on the page's picture mean and `ResidentFigure.tsx` for the face, which moves through
 `mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through
 `mobile/src/features/notices/noticesLogic.ts`. Tests: `mobile/src/api/residents.regression.test.js`,
-`mobile/src/features/residents/touch.regression.test.js` and `residentLines.regression.test.js` beside it.
+`mobile/src/features/residents/touch.regression.test.js`, and beside it `residentLines.regression.test.js` and
+`control.regression.test.js`.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this

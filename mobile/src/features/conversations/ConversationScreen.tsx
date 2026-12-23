@@ -3604,7 +3604,8 @@ const createStyles = (theme: Theme) => {
       borderColor: colors.cardRing,
       backgroundColor: colors.bgSurfaceRaised,
     },
-    floatActions: { flex: 1, flexDirection: "row", justifyContent: "flex-end" },
+    // It keeps its own width, so that a long name is cut short and does not run under it.
+    floatActions: { flexGrow: 1, flexShrink: 0, flexDirection: "row", justifyContent: "flex-end" },
     dockPaper: { backgroundColor: colors.bgSurfaceRaised },
     dock: {
       paddingHorizontal: space.lg,

@@ -15,6 +15,7 @@ import {
   studioGrantAllows,
   studioGrantAllowsTopic,
 } from "../../../packages/studio-protocol/src/public";
+import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import { createDesktopConversationsApi, type ConversationThread } from "./desktopConversations";
 import {
   desktopStudio,
@@ -261,7 +262,9 @@ export function watchComputer(
   options: DesktopStudioOptions = {},
 ): { seen(seq: number): void; stop(): void } {
   let stopped = false;
-  const stops: (() => void)[] = [];
+  // The client that this watch is subscribed on, while it lasts.
+  let attached: StudioClient | null = null;
+  let stops: (() => void)[] = [];
   let pushes = 0;
   const readView = () => {
     const before = pushes;
@@ -272,30 +275,42 @@ export function watchComputer(
       })
       .catch(() => undefined);
   };
-  void desktopStudio(container, options)
-    .then((client) => {
-      if (stopped) return;
-      stops.push(
-        client.subscribe("computer.changed", { resident }, {
-          onPayload: (view) => {
-            pushes += 1;
-            if (!stopped) handlers.onView(view);
-          },
-        }),
-      );
-      const { onFrame, maxWidth } = handlers;
-      if (onFrame && maxWidth !== undefined)
-        stops.push(
-          client.subscribe("computer.frames", { resident, maxWidth }, {
-            onPayload: (frame) => {
-              if (!stopped) onFrame(frame);
+  const attach = () =>
+    void desktopStudio(container, options)
+      .then((client) => {
+        if (stopped || attached === client) return;
+        attached = client;
+        const forget = () => {
+          if (attached === client) attached = null;
+        };
+        client.closed.then(forget, forget);
+        stops = [
+          client.subscribe("computer.changed", { resident }, {
+            onPayload: (view) => {
+              pushes += 1;
+              if (!stopped) handlers.onView(view);
             },
           }),
-        );
-      readView();
-    })
-    .catch(() => undefined);
-  stops.push(onDesktopStudioBack(container, readView));
+        ];
+        const { onFrame, maxWidth } = handlers;
+        if (onFrame && maxWidth !== undefined)
+          stops.push(
+            client.subscribe("computer.frames", { resident, maxWidth }, {
+              onPayload: (frame) => {
+                if (!stopped) onFrame(frame);
+              },
+            }),
+          );
+        readView();
+      })
+      .catch(() => undefined);
+  attach();
+  // A first connection that failed is not tried again by itself, and a client that closed for good does not come
+  // back. The chat under the browser asks again until one opens, and its welcome is heard here.
+  const stopWelcome = onDesktopWelcome(container, () => {
+    if (!stopped && !attached) attach();
+  });
+  const stopBack = onDesktopStudioBack(container, readView);
   return {
     seen: (seq) => {
       if (stopped) return;
@@ -305,7 +320,9 @@ export function watchComputer(
     },
     stop: () => {
       stopped = true;
-      for (const stop of stops.splice(0)) stop();
+      stopWelcome();
+      stopBack();
+      for (const stop of stops) stop();
     },
   };
 }
