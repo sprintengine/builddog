@@ -79,6 +79,10 @@ export function coversComposer(entry: ApprovalEntry): boolean {
   return entry.requestKind === 'question' && Boolean(entry.questions?.length)
 }
 
+// The shell that an agent wraps a command in, `/bin/zsh -lc '…'`: how the
+// command is run, not a file that it uses.
+const SHELL_WRAPPER = /^(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/(?:ba|z|da|k|fi)?sh(?=\s+-[a-z]*c\s)/u
+
 export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: string): boolean {
   if (!workspaceRoot) return false
   if (entry.cwd && !isPathWithinApprovalRoot(entry.cwd.replaceAll('\\', '/'), workspaceRoot)) return true
@@ -97,7 +101,10 @@ export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: s
       return Boolean(candidate && !isPathWithinApprovalRoot(candidate, workspaceRoot))
     })
   }
-  return check(entry.input)
+  const { input } = entry
+  if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.command !== 'string')
+    return check(input)
+  return check({ ...input, command: input.command.replace(SHELL_WRAPPER, '') })
 }
 
 // The CLI convention marks a suggested answer with a "(Recommended)" suffix in

@@ -43,7 +43,7 @@ import type { ConversationProviderListEntry, ConversationProviderModel } from '.
 import type { CliPermissionPreset } from '../../../../shared/workspace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { workspaceSyncClient } from '../../store/workspaceSyncClient'
-import { ChevronDownIcon, ScheduleGlyph } from '../AppIcons'
+import { ScheduleGlyph } from '../AppIcons'
 import { copySelectionAsMarkdown } from '../../utils/selectionToMarkdown'
 import { getEffectiveKeybindings, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { keydownMatchesKeybindings } from '../../commands/commandDispatcher'
@@ -72,7 +72,6 @@ import {
   SendButton,
   FOCUS_RING_INSET_CLASS,
   FOCUS_RING_WITHIN_EDITOR_CLASS,
-  FloatingButton,
   HiddenFileInput,
   InlineNotice,
   OutlineButton,
@@ -227,6 +226,7 @@ import {
 import { useConversationSearchJump } from './agentChat/conversationSearchJump'
 import { useTurnNavigation } from './agentChat/turnNavigation'
 import { TimelineMinimap } from './agentChat/TimelineMinimap'
+import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
 import {
   QUOTE_SELECTION_COMMAND,
   QuoteSelectionToolbar,
@@ -1105,7 +1105,7 @@ function ConversationChatBodyAt({
     setMenuCaret(caret)
   }, [])
   // The newest completed reply the reader has seen: the latest one whenever
-  // they are at the end, and the latest the chat opened with until then. The
+  // they are at the end or its end is on screen (TranscriptJumpToLatest), and the latest the chat opened with until then. The
   // jump pill counts the replies completed after it while scrolled up — after
   // it in the transcript, so a page of older replies loaded above is not news.
   const replySeenRef = useRef<{ turnId: string | null } | null>(null)
@@ -4839,8 +4839,10 @@ function ConversationChatBodyAt({
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
   if (hydrated && (atBottom || !replySeenRef.current) && replySeenRef.current?.turnId !== latestCompletedTurnId)
     replySeenRef.current = { turnId: latestCompletedTurnId }
-  const newReplies =
-    atBottom || !replySeenRef.current ? 0 : repliesCompletedAfter(shapeEntries, replySeenRef.current.turnId)
+  const newReplies = () => (replySeenRef.current ? repliesCompletedAfter(shapeEntries, replySeenRef.current.turnId) : 0)
+  const markLatestSeen = () => {
+    if (hydrated) replySeenRef.current = { turnId: latestCompletedTurnId }
+  }
   // Install trailing space in the same render as the optimistic prompt, before
   // the scroll effect runs. Otherwise a send from scrollback is clamped to the
   // old scroll range and leaves the new prompt at the bottom.
@@ -6079,22 +6081,13 @@ function ConversationChatBodyAt({
               down to the composer (transcriptEnds.tsx). */}
               <div ref={floatOverFootRef} data-float-over-foot="" className={FLOAT_OVER_FOOT_CLASS}>
                 {!atBottom && rowsWithStatus.length > 0 ? (
-                  // Solid at rest, not the outline's transparent ground: it floats
-                  // over the transcript, and a see-through pill let the text run
-                  // through its label (see FloatingButton in ui/Buttons). It
-                  // stands above the pills, where it stood when they were in the
-                  // composer area's flow.
-                  <FloatingButton
-                    size="xs"
-                    onClick={jumpToLatest}
-                    data-float-control=""
-                    className="absolute bottom-full left-[calc((100%-var(--chat-card-reserve,0px))/2)] z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
-                  >
-                    <ChevronDownIcon className="icon-xs shrink-0" />
-                    {newReplies > 0
-                      ? appCopy.panels.agentChatView.newReplies(newReplies)
-                      : appCopy.panels.agentChatView.jumpToLatest}
-                  </FloatingButton>
+                  <TranscriptJumpToLatest
+                    transcriptRef={transcriptRef}
+                    dogShown={dogShown}
+                    newReplies={newReplies}
+                    onSeen={markLatestSeen}
+                    onJump={jumpToLatest}
+                  />
                 ) : null}
                 {/* What the chat has going on, one pill each, above the tray and
                 the box: hidden by the round button at the row's end, shown

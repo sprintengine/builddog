@@ -8,6 +8,12 @@
   the chat moved to, or an empty string where the event names none. The context
   reading and the prompt cache of the agent before it are dropped there.
 
+### Fixed (a chat that moved to another agent and straight back)
+
+- `projectConversation` leaves out a handoff that a rewind covers, and brings
+  back the context reading, the prompt cache, the goal, the key source and the
+  agent types that the move had dropped.
+
 ### Fixed (a request that a steer left in an earlier turn)
 
 - `deriveConversationRows` keeps it in `pending` while the work goes on in the
