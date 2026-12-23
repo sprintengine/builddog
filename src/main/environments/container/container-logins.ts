@@ -127,10 +127,17 @@ export const CHAT_LOGINS_LINKS: Readonly<Record<string, string>> = {
   '.local/share/opencode/auth.json': 'opencode/auth.json',
 }
 
+/**
+ * The GitHub CLI's own settings, which say only their version. Without them it
+ * rewrites `hosts.yml` when it first runs, and fails where that is read-only.
+ */
+export const GH_CONFIG = 'version: "1"'
+
 /** The files that a chat container's home starts with, from the older layout's own. */
 export const CHAT_HOME_SEEDS: Readonly<Record<string, string>> = {
   '.claude/.claude.json': LOGINS_SEEDS['claude/.claude.json']!, // agent-config-dir-allow: in a container's own home.
   '.config/git/config': LOGINS_SEEDS['config/git/config']!,
+  '.config/gh/config.yml': GH_CONFIG,
 }
 
 /**

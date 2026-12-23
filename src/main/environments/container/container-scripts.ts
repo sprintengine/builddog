@@ -13,6 +13,7 @@ import {
   CHAT_LOGINS_FOLDERS,
   CHAT_LOGINS_LINKS,
   CHAT_LOGINS_VOLUME,
+  GH_CONFIG,
   LOGINS_ENV,
   LOGINS_HOME_LINKS,
   LOGINS_LABEL,
@@ -710,12 +711,15 @@ export function checkMirror(mirror: string): string {
  * in it may steer the helper: git reads no global or system configuration
  * (a container could have put a command there, which would then run with the
  * cache writable), and the one setting it needs, the GitHub CLI as its
- * credential helper for GitHub, is given on the command line. An address it
+ * credential helper for GitHub, is given on the command line. Where the volume
+ * holds the logins alone, the GitHub CLI has settings of the helper's own and
+ * a link to its login. An address it
  * cannot reach without a prompt (an SSH key in a container's own home, say)
  * fails here, and the clone goes on directly.
  */
 export function mirrorFetchLines(mirror: string): string {
   const path = `${REPOS_ROOT}/${checkMirror(mirror)}`
+  const ghLogin = `${LOGINS_ROOT}/gh/hosts.yml`
   // A transfer that stalls gives up after a minute below a kilobyte a second.
   const options =
     "-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 -c credential.helper= -c 'credential.https://github.com.helper=!/usr/local/bin/gh auth git-credential'"
@@ -723,6 +727,7 @@ export function mirrorFetchLines(mirror: string): string {
   return [
     'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
     "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
+    `if [ -f ${ghLogin} ]; then mkdir -p "$HOME/.config/gh" && ln -s ${ghLogin} "$HOME/.config/gh/hosts.yml" && printf '%s' ${shellQuote(GH_CONFIG)} > "$HOME/.config/gh/config.yml"; fi`,
     `g() { git ${options} "$@"; }`,
     // The whole cache shared, so Clear waits for this fetch; then two clones of one repository take turns on its mirror.
     `exec 8>${REPOS_LOCK} && flock -s -w 600 8 || { echo "the cache is being cleared" >&2; exit 3; }`,
@@ -764,7 +769,7 @@ export function mirrorFetchArgs(cache: CloneCache): { volume: string[]; helper: 
     volume: ['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos],
     helper: helperRunArgs({
       mounts: [`${logins}:${LOGINS_ROOT}:ro`, `${repos}:${REPOS_ROOT}`],
-      env: cache.loginFiles ? { GH_CONFIG_DIR: `${LOGINS_ROOT}/gh` } : LOGINS_ENV,
+      env: cache.loginFiles ? {} : LOGINS_ENV,
       image: cache.image,
     }),
   }

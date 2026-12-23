@@ -602,7 +602,11 @@ test("a clone through the host's cache: a helper fetches into the mirror, and th
   // A container that shares only the login files: the helper reads GitHub's from their volume.
   const shared = mirrorFetchArgs({ ...CACHE, loginFiles: true }).helper
   assert.ok(shared.includes('builddog-logins-shared:/studio-logins:ro'))
-  assert.ok(shared.includes('GH_CONFIG_DIR=/studio-logins/gh'))
+  assert.equal(shared.filter((each) => each === '-e').length, 1, 'only the home: no folder is pointed into the volume')
+  assert.match(
+    mirrorFetchLines(CACHE.mirror),
+    /ln -s \/studio-logins\/gh\/hosts\.yml "\$HOME\/\.config\/gh\/hosts\.yml"/u,
+  )
   // The address is one quoted word wherever it goes.
   assert.equal(script.split(`'https://example.com/it'\\''s $(here).git'`).length - 1, 2)
   // Nothing a container could have written to the shared sign-ins steers the helper's git.

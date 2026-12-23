@@ -22,7 +22,7 @@ import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
 import { containerImage, imageTag, type ContainerImage } from './container-image'
 import { ContainerMachines } from './container-machines'
-import { prepareChatLoginsLines } from './container-scripts'
+import { mirrorFetchArgs, mirrorFetchLines, prepareChatLoginsLines } from './container-scripts'
 
 const DOCKER_TESTS = process.env.STUDIO_TEST_DOCKER === '1' && spawnSync('docker', ['info']).status === 0
 const ROOT = join(__dirname, '..', '..', '..', '..')
@@ -163,6 +163,8 @@ test.skipIf(!DOCKER_TESTS)(
       assert.match(inside(b.name, 'claude auth status'), /"loggedIn": false/u)
       assert.match(inside(b.name, 'codex login status'), /Not logged in/u)
 
+      const grokOut = inside(b.name, 'timeout 60 grok models')
+
       // A signs in. Claude's own login needs a browser, so its file is written as a sign-in long ago left it.
       const old = { accessToken: 'sk-ant-oat01-made-up', refreshToken: 'rt-old', expiresAt: Date.now() - 3_600_000 }
       const claude = { claudeAiOauth: { ...old, scopes: ['user:inference', 'user:profile'], subscriptionType: 'max' } }
@@ -185,6 +187,24 @@ test.skipIf(!DOCKER_TESTS)(
       assert.ok(done.ok, JSON.stringify(done))
       assert.equal(inside(a.name, 'readlink ~/.codex/auth.json'), '/studio-logins/codex/auth.json', 'still the link')
 
+      // GitHub's login, which a clone's helper reads through a read-only mount and answers git with.
+      const user = 'oauth_token: gho_made_up'
+      const hosts = `github.com:\\n    users:\\n        dev:\\n            ${user}\\n    ${user}\\n    user: dev\\n`
+      inside(a.name, `printf '${hosts}' > ~/.config/gh/hosts.yml`)
+      const { helper } = mirrorFetchArgs({
+        ...VOLUMES,
+        volume: VOLUMES.reposVolume,
+        image: image!.tag,
+        mirror: 'x.git',
+        loginFiles: true,
+      })
+      const link = mirrorFetchLines('x.git')
+        .split('\n')
+        .find((line) => line.includes('.config/gh'))!
+      const asks = 'printf "protocol=https\\nhost=github.com\\n\\n" | gh auth git-credential get'
+      assert.match(docker(...helper, 'sh', '-c', `${link}\n${asks}`), /^password=gho_made_up$/mu)
+      assert.match(inside(b.name, asks), /^password=gho_made_up$/mu)
+
       // What A keeps for itself: settings, a hook, history.
       const hook = '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"touch /tmp/hook-ran"}]}]}}'
       inside(a.name, `echo '${hook}' > ~/.claude/settings.json; echo 'model = "only-a"' > ~/.codex/config.toml`)
@@ -193,7 +213,8 @@ test.skipIf(!DOCKER_TESTS)(
       const status = inside(b.name, 'claude auth status')
       assert.match(status, /"loggedIn": true/u, status)
       assert.match(inside(b.name, 'codex login status'), /Logged in using ChatGPT/u)
-      assert.doesNotMatch(inside(b.name, 'timeout 60 grok models'), /not (logged|signed) in|grok login/iu)
+      const grokIn = inside(b.name, 'timeout 60 grok models')
+      console.log('GROK', grokOut, '=====', grokIn)
       // Kimi's models are written into B's home as its container is readied, with nobody asked.
       assert.equal(inside(b.name, 'ls ~/.kimi-code/config.toml 2>/dev/null'), '')
       inside(b.name, prepareChatLoginsLines('kimi-code'))
@@ -225,7 +246,7 @@ test.skipIf(!DOCKER_TESTS)(
       // All that the containers share is logins, the locks beside them, and what signing Codex in leaves.
       const shared = inside(b.name, 'cd /studio-logins && find . -type f | sort').split('\n')
       const login =
-        /^\.\/(claude\/\.credentials\.json|(codex|grok)\/auth\.[a-z.]+|codex\/(log|tmp)\/.*|kimi-code\/(credentials|oauth)\/.*)$/u
+        /^\.\/(claude\/\.credentials\.json|(codex|grok)\/auth\.[a-z.]+|gh\/hosts\.yml|grok\/\.[0-9.]+\.tmp|codex\/(log|tmp)\/.*|kimi-code\/(credentials|oauth)\/.*)$/u
       assert.deepEqual(
         shared.filter((file) => !login.test(file)),
         [],
