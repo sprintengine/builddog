@@ -29,6 +29,7 @@
     "src/features/conversations/chatActivity.ts",
     "src/features/conversations/folderPickLogic.ts",
     "src/features/conversations/projectChoiceLogic.ts",
+    "src/features/conversations/recentSetupLogic.ts",
     "src/features/conversations/gitImportLogic.ts",
     "src/features/conversations/chatSignInLogic.ts",
     "src/features/conversations/subagentLogic.ts",

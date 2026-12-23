@@ -41,6 +41,10 @@ interface SheetOptionProps {
   danger?: boolean;
   /** The row leads to a page or a list of its own, and ends in a chevron. */
   opens?: boolean;
+  /** One of the rows that open: the place that is in use now. It has the chosen one's fill, and keeps its chevron. */
+  current?: boolean;
+  /** Drawn as a row that is off, though it can still be pressed: a desktop that is not answering. */
+  muted?: boolean;
 }
 
 /**
@@ -61,32 +65,36 @@ export function SheetOption({
   switchedOn,
   danger = false,
   opens = false,
+  current = false,
+  muted = false,
 }: SheetOptionProps) {
   const isSwitch = switchedOn !== undefined;
   const styles = useThemedStyles(createStyles);
   const inPopout = useInPopout();
+  const filled = selected || current;
+  const off = disabled || muted;
   return (
     <Pressable
       accessibilityLabel={readAs ?? label}
       accessibilityRole={isSwitch ? "switch" : "button"}
-      accessibilityState={isSwitch ? { checked: switchedOn, disabled } : { selected, disabled }}
+      accessibilityState={isSwitch ? { checked: switchedOn, disabled } : { selected: filled, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,
         inPopout ? styles.optionInPopout : null,
-        selected ? styles.optionOn : null,
-        pressed && !selected && !disabled ? styles.optionPressed : null,
+        filled ? styles.optionOn : null,
+        pressed && !filled && !disabled ? styles.optionPressed : null,
       ]}
     >
-      {icon ? <View style={[inPopout ? null : styles.iconTile, disabled ? styles.iconOff : null]}>{icon}</View> : null}
+      {icon ? <View style={[inPopout ? null : styles.iconTile, off ? styles.iconOff : null]}>{icon}</View> : null}
       <View style={styles.optionText}>
         <Text
           numberOfLines={labelLines}
           style={[
             styles.optionLabel,
             danger ? styles.optionLabelDanger : null,
-            disabled ? styles.optionLabelOff : null,
+            off ? styles.optionLabelOff : null,
           ]}
         >
           {label}
@@ -94,7 +102,7 @@ export function SheetOption({
         {sub ? <Text style={styles.optionSub}>{sub}</Text> : null}
       </View>
       {aside ? (
-        <Text style={[styles.optionAside, disabled ? styles.optionLabelOff : null]}>
+        <Text style={[styles.optionAside, off ? styles.optionLabelOff : null]}>
           {aside}
         </Text>
       ) : null}

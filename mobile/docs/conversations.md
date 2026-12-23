@@ -167,10 +167,12 @@ so nothing jumps when the chat starts, and the screen of a chat that is
 starting stands on the same painting. The keyboard opens when the box is
 tapped, not on arrival.
 
-Over the box, a row of raised pills says where the chat runs: the machine, the
-project, Worktree, and the branch (`ComposerStrip.tsx`). It is one line. What
-does not fit goes into a "⋮" at its end: the branch first, then the machine,
-then Worktree, and the project last (`composerStripLogic.ts`).
+Over the box, a row of raised pills says where the chat runs: the project,
+Worktree, and the branch (`ComposerStrip.tsx`). The project's pill leads with
+the desktop's mark when there is more than one desktop, and with the
+container's mark while a fresh container is picked. The row is one line. What
+does not fit goes into a "⋮" at its end: the branch first, then Worktree, and
+the project last (`composerStripLogic.ts`).
 
 The "+", the project, the "⋮" and the model each open a small pop-out just
 above the button (`src/components/Popout.tsx`, placed by
@@ -178,21 +180,27 @@ above the button (`src/components/Popout.tsx`, placed by
 `PopoutHost` and never in a `Modal`, which would take the focus from the
 message box and close the keyboard. So the keyboard stays open if it was, with
 the words and the cursor as they were. A pop-out is never taller than the room
-above its button. Its rows scroll while its top and its foot stay put. A tap
+above its button. Its rows scroll while its top and its foot stay put, and
+a foot that would leave them less room than three rows scrolls with them. A tap
 outside closes it and presses nothing else, and the system back closes it too,
 or goes back a page first. A field in a pop-out takes the focus while it is
-used, and the message box gets it back.
+used, and the message box gets it back. A deeper page slides in from the right
+and an earlier one from the left, while the height eases between the two. With
+reduced motion the page changes at once.
 
-The "⋮" lists what has left the row: the desktops with the current one ticked,
-the project, a Worktree switch, and the branch, which only says what it is. A
-desktop pill that is still in the row opens the same desktops
-(`DesktopRows.tsx`). Choosing a desktop moves New to the project of the same
-name there, or says why it cannot.
+The "⋮" lists what has left the row: the project, a Worktree switch, and the
+branch, which only says what it is.
 
-The project pill opens a desktop's projects with the current one ticked
-(`ProjectPopout.tsx`). At the top is a switch between desktops, when more than
-one can start a chat, and then Open folder, From Git and New, each where the
-desktop allows it. No project comes last, and is not offered to a schedule.
+The project pill opens the projects of the desktop that New is on, with the
+current one ticked (`ProjectPopout.tsx`). With more than one desktop, the top
+row names the one that is shown, and tapping it goes back to the list of
+desktops. One that is not answering is listed there as Offline, and can be
+opened only where this phone already knows that it may start a chat on it.
+Looking at another desktop moves nothing until a place on it is chosen. The
+system back closes the pop-out on the page that it opened on, and goes to the
+list of desktops only from a page that was reached through it.
+Under the top row are Open folder, From Git and New, each where the desktop
+allows it. No project comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
 the same New with its words kept. The Choose project screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
@@ -248,15 +256,37 @@ is offered; if the desktop then cannot make the worktree
 without a worktree" starts the same chat in the folder. `worktree` is never sent to a desktop that did not advertise it, and New
 there shows no Worktree.
 
-The model picker is the desktop's (`ModelPickerParts.tsx`,
-`modelPickerLogic.ts`), on New and in a chat alike. New has it in a pop-out
-(`ModelPickerPopout.tsx`), with the providers and the search at the top and
-Reasoning and Access at the foot; Access is a page of it, and a choice leaves
-it open. An open chat has it in a sheet (`ModelPickerSheet.tsx`), because it is
-opened from the chat's page and has no button in the composer. The desktop's
-provider rail is a row across the top, each a CLI's mark and
-name, with the provider line under it ("Kimi K3 · via Claude Code"). A
-search field searches every provider's models at once. Each row is one
+The model picker's rules and rows are shared by New and an open chat
+(`modelPickerLogic.ts`, `ModelPickerParts.tsx`).
+
+New has it in a pop-out of two steps (`ModelPickerPopout.tsx`). The first step
+leads with up to three recent setups (`recentSetupLogic.ts`). Each is a CLI,
+model, effort, speed and access that this phone started a chat with, and one tap
+applies all of it, so a setup without Fast turns Fast off. The phone keeps them
+in one small file (`storage/recentSetups.ts`), and the chats that it lists fill
+the rows that are left, with the effort and access at their defaults and Fast
+off. A setup is left out where the desktop does not offer its CLI, its model or
+its access. Where the model has no Fast any more, the setup is offered without
+it. A row always says its access, and says Fast when it is on. Under the setups
+are the CLIs, the ones used last first, and then Desktop default. While Desktop
+default is in use, Access is at the foot of this step.
+
+The second step is one CLI's models, with Reasoning, Fast and Access at the
+foot, and a search where the list is long. Access is a page of it. Fast is there
+only where the model has a faster speed, and never while New is a schedule,
+which does not carry it. What it costs is said under it while it is on. On the
+page of a CLI that New is not using, the foot is
+about that CLI's default model. Looking at a CLI changes nothing, and a choice
+leaves the pop-out open. Moving to another CLI drops the effort and turns Fast
+off. With one CLI and nothing recent, the pop-out opens on that CLI's page.
+
+An open chat has the picker in a sheet (`ModelPickerSheet.tsx`), because it is
+opened from the chat's page and has no button in the composer. There the
+desktop's provider rail is a row across the top, each a CLI's mark and name,
+and a search field searches every provider's models at once.
+
+In both, a line over the models says who runs them where that is not the CLI
+itself ("Kimi K3 · via Claude Code"). Each row is one
 model: the CLI's own default first, under the CLI's name, then one row per
 model family, named by the id the desktop's picker names it by, with "New"
 where the desktop marks it and the raw id under the name only where it says
@@ -265,8 +295,8 @@ context window is one row, and once it is picked the window is a second
 choice under it ("Standard | 1M"); picking the row again keeps the window.
 Below the list is the effort ramp, "Reasoning", from Auto (no level sent,
 the CLI's own default) to the CLI's costliest level, which reads in the warn
-tone, with the CLI's own default level marked "Default". Under it is the
-Access row. New keeps one choice the desktop's picker has no row for:
+tone, with the CLI's own default level marked "Default". Under it is
+Fast, where the model has a faster speed, and then the Access row. New keeps one choice the desktop's picker has no row for:
 Desktop default, which sends no CLI and leaves it to the desktop's last-used
 one.
 

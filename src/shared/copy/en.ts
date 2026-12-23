@@ -9533,7 +9533,8 @@ export const en = {
         fromGit: 'From Git',
         new: 'New',
         noProject: 'No project',
-        desktop: 'Desktop',
+        changeDesktop: (name: string) => `${name}. Choose another desktop`,
+        offline: 'Offline',
         noProjectsOpenOn: (name: string) => `No projects open on ${name}.`,
         openAFolderOn: (name: string) => `Open a folder on ${name}`,
         newProjectOn: (name: string) => `New project on ${name}`,
@@ -10162,6 +10163,11 @@ export const en = {
         noFlagTheCLIS: "Uses the CLI's own settings.",
         bypass: 'Bypass',
       },
+      // mobile/src/features/conversations/recentSetupLogic.ts
+      recentSetups: {
+        autoAccess: 'Auto access',
+        defaultAccess: 'Desktop default',
+      },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
         standard: 'Standard',
@@ -10194,12 +10200,9 @@ export const en = {
         theChatDidNotStart: 'The chat didn’t start.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
-        isnTOpenOnOpen: (projectName: unknown, name: unknown) =>
-          `${projectName} isn't open on ${name}. Open it there, or pick another machine.`,
         didnTAnswerIsTailscale: (name: unknown) => `${name} didn't answer. Is Tailscale on for both devices?`,
-        runsOn: (desktopName: unknown) => `Runs on ${desktopName}`,
-        chooseTheMachineItRuns: 'Choose the machine it runs on.',
         project: (projectName: unknown) => `Project ${projectName}`,
+        projectOn: (projectName: unknown, desktopName: unknown) => `Project ${projectName}, on ${desktopName}`,
         worktree: 'Worktree',
         noWorktree: 'No worktree',
         runsInItsOwnWorktree: 'Runs in its own worktree. Turn off to use the project folder.',
@@ -10225,7 +10228,6 @@ export const en = {
         desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
         agentAndModel: 'Agent and model',
         access2: 'Access',
-        lookingFor: (project: string) => `Looking for ${project} there…`,
         scheduledOn: (desktop: string, schedule: string | undefined) =>
           `Scheduled on ${desktop} · ${schedule ?? 'on its schedule'}`,
         fromLabel: 'from',

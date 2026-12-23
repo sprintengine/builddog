@@ -9,8 +9,7 @@
 // output" → "…cli-update-output") because the end of a branch's name is the
 // part that tells two branches apart. When even that is not enough, items
 // leave the line in a fixed order for the "⋮" at its end, which lists them,
-// each still actionable: the branch, then the machine, then Worktree, and
-// the project last, since it is the one that says what the chat is about.
+// each still actionable: the branch, then Worktree, and the project last, since it is the one that says what the chat is about.
 //
 // Widths are measured on screen (onLayout); this file only decides.
 
@@ -114,9 +113,9 @@ export function layoutComposerStrip(input: {
 
 /**
  * The order items leave the line in: lowest first. The project leaves last;
- * the "⋮" still toggles Worktree and still opens the machines.
+ * the "⋮" still toggles Worktree.
  */
-export const STRIP_DROP_ORDER = { branch: 1, machine: 2, worktree: 3, project: 4 } as const;
+export const STRIP_DROP_ORDER = { branch: 1, worktree: 2, project: 3 } as const;
 
 /** What the chat's turns changed, added up for its page. */
 export type ConversationChanges = {

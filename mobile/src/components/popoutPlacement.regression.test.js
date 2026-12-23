@@ -48,8 +48,26 @@ test("a pop-out is never taller than the room above its button", () => {
   assert.equal(place({ x: 24, y: 40 }).maxHeight, 0);
 });
 
-test("the foot joins the scroll first in a low pop-out, and then the top", () => {
-  assert.deepEqual(popoutParts(440), { headStays: true, footStays: true });
-  assert.deepEqual(popoutParts(300), { headStays: true, footStays: false });
-  assert.deepEqual(popoutParts(200), { headStays: false, footStays: false });
+const parts = (extra) =>
+  popoutParts({ maxHeight: 387, headHeight: 54, footHeight: 170, headHasField: false, footStayed: false, ...extra });
+
+test("the foot stays put while three rows have room over it, and scrolls with them otherwise", () => {
+  assert.equal(parts({}).footStays, true);
+  assert.equal(parts({ footHeight: 177 }).footStays, true);
+  assert.equal(parts({ footHeight: 178 }).footStays, false);
+  assert.equal(parts({ headHeight: 106 }).footStays, false, "a taller top leaves less room too");
+  assert.equal(parts({ maxHeight: 300 }).footStays, false);
+});
+
+test("a foot that stays put may grow until two rows are left", () => {
+  assert.equal(parts({ footStayed: true, footHeight: 225 }).footStays, true);
+  assert.equal(parts({ footStayed: true, footHeight: 226 }).footStays, false);
+});
+
+test("the top joins the scroll in a low pop-out, unless it has a field", () => {
+  assert.equal(parts({ maxHeight: 240 }).headStays, true);
+  assert.equal(parts({ maxHeight: 239 }).headStays, false);
+  assert.equal(parts({ maxHeight: 200, headHasField: true }).headStays, true);
+  // A top that scrolls takes no room from the rows.
+  assert.equal(parts({ maxHeight: 200, footHeight: 40 }).footStays, true);
 });
