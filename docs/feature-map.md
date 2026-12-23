@@ -139,6 +139,14 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**The person's own MCP servers in every chat** (each one that is switched on and added for every project reaches a chat of
+any agent that takes MCP servers; one that the agent cannot connect to is left out, and the card says why): which servers
+is `userWideChatMcpServers` in `src/main/conversation-launch-service.ts`, handed out by `src/main/conversation-runtime.ts`.
+Claude and Codex chats take them with the extensions' servers. An ACP agent takes them as its session opens
+(`addedServers` and `acpMcpServers` in `src/main/providers/acp-conversation-provider.ts`), is started once more without them
+when it does not open a session with them, and reopens its session when they change. Tests:
+`src/main/providers/acp-added-mcp-servers.test.ts`, `src/main/user-wide-mcp-servers.test.ts`.
+
 **Signing in to an MCP server of a chat on another machine** (the page opens in this device's browser, which ends on an
 address that does not load here, and the person pastes that address back): the check and the request on the machine that
 runs the chat are `src/main/mcp-sign-in-return.ts`, called from `mcpServerAction` in `src/main/conversation-runtime.ts`. The

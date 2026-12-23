@@ -778,7 +778,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
-    userMcpServers: (client) => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, client),
+    userMcpServers: () => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.

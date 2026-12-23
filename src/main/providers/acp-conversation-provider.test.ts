@@ -2003,7 +2003,7 @@ test("Antigravity's commands, folders, files and results are read under the name
   }
 })
 
-test('an Antigravity chat starts with an HTTP connector that its handshake says nothing about, and still refuses SSE', async () => {
+test('an Antigravity chat starts with an HTTP connector that its handshake says nothing about, and without an SSE one', async () => {
   // Antigravity's own ACP page and another client both say that 1.5.22 takes HTTP servers without advertising them.
   const antigravity = ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')!
   const start = async (transport: 'http' | 'sse') => {
@@ -2030,7 +2030,8 @@ test('an Antigravity chat starts with an HTTP connector that its handshake says 
   expect(await start('http')).toEqual([
     { type: 'http', name: 'linear', url: 'https://mcp.example.com/mcp', headers: [] },
   ])
-  await expect(start('sse')).rejects.toThrow("Antigravity can't connect to SSE MCP servers")
+  // The stand-in writes the file only when it is handed a server.
+  await expect(start('sse')).rejects.toThrow('ENOENT')
 })
 
 test("an Antigravity chat lists the models its session's model option names, not its thinking levels, and switches through that option", async () => {
@@ -2884,7 +2885,7 @@ for (const id of ['cursor-agent', 'opencode-agent', 'kimi-code-agent']) {
   })
 }
 
-test("ACP opens the session with the chat's own MCP servers, and refuses one the agent cannot reach", async () => {
+test("ACP opens the session with the chat's own MCP servers, and without one that the agent cannot reach", async () => {
   const start = async (env: Record<string, string>, mcpServers: ConversationMcpServer[]) => {
     const root = await mkdtemp(join(tmpdir(), 'acp-mcp-'))
     const provider = createAcpConversationProvider(
@@ -2944,16 +2945,15 @@ test("ACP opens the session with the chat's own MCP servers, and refuses one the
     await rm(plain.root, { recursive: true, force: true })
   }
 
-  // An agent that says nothing about HTTP servers is not handed one; the start fails with why.
-  const refused = await start({}, [http])
+  // An agent that says nothing about HTTP servers is not handed one, and the chat starts.
+  const without = await start({}, [http, stdio])
   try {
-    await expect(refused.started).rejects.toThrow(
-      `Test agent can't connect to HTTP MCP servers, so it can't run with "Linear".`,
-    )
-    await expect(refused.started).rejects.not.toThrow('Configure test agent')
+    await without.started
+    const told = JSON.parse(await readFile(join(without.root, 'mcp-servers.json'), 'utf8')) as Array<{ name: string }>
+    expect(told.map((server) => server.name)).toEqual(['railway'])
   } finally {
-    refused.provider.disposeAll?.()
-    await rm(refused.root, { recursive: true, force: true })
+    without.provider.disposeAll?.()
+    await rm(without.root, { recursive: true, force: true })
   }
 
   const capable = await start({ MCP_HTTP: '1' }, [http])
@@ -2977,8 +2977,8 @@ test("ACP opens the session with the chat's own MCP servers, and refuses one the
           { ...http, headers: undefined, envVarNames: ['ACP_MCP_TEST_TOKEN'] },
         ],
         { http: true },
-        'Test agent',
-      ),
+        {},
+      ).servers,
     ).toEqual([
       {
         name: 'railway',

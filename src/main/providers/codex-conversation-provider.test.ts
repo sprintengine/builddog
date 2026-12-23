@@ -2169,6 +2169,27 @@ test('an installed extension’s server keeps its env in its own table, out of t
   })
 })
 
+test("the key of a server that the person added for every project is not on the app-server's command line", async () => {
+  const server = { name: 'Server', transport: 'stdio' as const, command: 'x' }
+  const servers: ConversationMcpServer[] = [
+    { ...server, id: 'local_tools_search', env: { DEBUG: 'on' } },
+    { ...server, id: 'mine', env: { MY_TOKEN: 'written-down' }, addedByPerson: true },
+  ]
+  const f = fixture({ extensionServers: () => servers })
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  const line = (f.connection.args ?? []).join(' ')
+  expect(line).toContain('mcp_servers.mine={ "command" = "x", "env_vars" = ["MY_TOKEN"] }')
+  expect(line).not.toContain('written-down')
+  expect(f.connection.env).toMatchObject({ MY_TOKEN: 'written-down' })
+  // An extension's values are public, and stay where only its server reads them.
+  expect(line).toContain('"DEBUG" = "on"')
+  expect(f.connection.env).not.toHaveProperty('DEBUG')
+})
+
 test("no MCP server's env value or header value is on the Codex app-server's command line", () => {
   const secret = 'sk-test-0123456789abcdef'
   const rendered = codexMcpServerArgs(
