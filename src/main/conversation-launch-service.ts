@@ -351,6 +351,8 @@ export type ConversationLaunchServiceDeps = {
   getWorkspace: (workspaceId: string) => ConversationLaunchWorkspace | null
   /** Read at launch time, never cached, as the terminal launch reads it. */
   getLaunchSettings: () => AgentLaunchSettings
+  /** An installed server as a chat's session takes it, with the values that the person saved for it. */
+  mcpServer?: (server: McpServerConfig) => Promise<ConversationMcpServer>
   /** Write (or, with null, remove) an agent record through the sequenced workspace bus. */
   writeAgent: (workspaceId: string, agentId: string, agent: AgentState | null) => { ok: boolean; message?: string }
   /** Every workspace, for the name a `newChat` takes beside the others in its folder. */
@@ -677,7 +679,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     for (const connectorId of connectorIds) {
       const connector = resolveConnectorLaunchFrom({ connectorId, installedServers: settings.mcp?.servers })
       if (!connector.ok) return { ok: false, code: 'connector_unavailable', message: connector.message }
-      mcpServers.push(...Object.values(connector.resolved.mcpSettings.servers).map(conversationMcpServer))
+      for (const server of Object.values(connector.resolved.mcpSettings.servers))
+        mcpServers.push(await (deps.mcpServer ?? conversationMcpServer)(server))
     }
     // The levels the CLI declares are the ones its picker offers. A CLI that
     // declares none has no effort to set, and the request is not taken.
@@ -1192,10 +1195,11 @@ function forEveryProject(server: McpServerConfig): boolean {
  */
 export function userWideChatMcpServers(
   servers: Readonly<Record<string, McpServerConfig>> | undefined,
+  asChatServer: (server: McpServerConfig) => ConversationMcpServer = conversationMcpServer,
 ): ConversationMcpServer[] {
   return Object.values(servers ?? {})
     .filter((server) => server.enabled && forEveryProject(server))
-    .map((server) => ({ ...conversationMcpServer(server), addedByPerson: true as const }))
+    .map((server) => ({ ...asChatServer(server), addedByPerson: true as const }))
 }
 
 // An installed server as a session takes it: what the CLI needs to start or

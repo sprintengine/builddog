@@ -389,6 +389,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'marketplace-plugin-installs.json',
   'marketplace-registry-cache.json',
   'mcp-http.json',
+  // The sealed values of the person's MCP servers (mcp-servers/mcp-server-values.ts).
+  'mcp-server-values.json',
   'mobile-bridge.json',
   'model-discovery-cache.json',
   'model-feed-cache.json',

@@ -42,6 +42,7 @@ import {
 import { useSkillSources } from '../workspace/globalSurface/extensions/skills/useSkillSources'
 import { useExtensionsBadges } from '../workspace/useExtensionsBadges'
 import { openBuildExtension } from './buildExtensionHost'
+import { McpServerForm } from './McpServerForm'
 import {
   EXTENSIONS_FILTERS,
   extensionsPageView,
@@ -87,6 +88,9 @@ const EMPTY_LINE: Record<ExtensionsKind, string> = {
 
 const ROW_ICON_SIZE = 30
 
+/** The open form is one for a new server. No server's id is empty. */
+const NEW_SERVER = ''
+
 type PageRow = ExtensionsPageEntry & { node: React.ReactNode }
 
 /** Open the catalogue at one place in it, the way every deep link does: latch first, open second. */
@@ -107,7 +111,6 @@ export default function ExtensionsPage(): JSX.Element {
   const setFilter = useWorkspaceStore((s) => s.setExtensionsPageFilter)
   const setQuery = useWorkspaceStore((s) => s.setExtensionsPageQuery)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
-  const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
   // The project on this machine that the plugins and skills are read in: the
   // chat beside the page, when it has a folder here.
   const hasProject = useWorkspaceStore((s) => Boolean(selectActiveWorkspace(s)?.folderPath))
@@ -115,7 +118,9 @@ export default function ExtensionsPage(): JSX.Element {
 
   const extensions = useExtensionRows(badges)
   const plugins = usePluginRows(openGlobalSurface)
-  const mcp = useMcpRows()
+  // The MCP server whose form is open.
+  const [openServer, setOpenServer] = useState<string | null>(null)
+  const mcp = useMcpRows(openServer, setOpenServer)
   const skills = useSkillRows(openGlobalSurface)
 
   const view = useMemo(
@@ -147,13 +152,9 @@ export default function ExtensionsPage(): JSX.Element {
     }
     if (kind === 'mcp') {
       // Every other "Add a server" (the chat's MCP card, the knowledge base's
-      // MCP page in the "+") lands here, on the MCP servers filter. This one
-      // goes on to the form for a server of your own, which lives on the
-      // catalogue's Installed tab.
-      return (
-        <LinkButton onClick={() => openExtensionsSurface({ view: CATALOGUE_VIEWS.plugins, installed: true })}>
-          {copy.addAServer}
-        </LinkButton>
+      // MCP page in the "+") lands here, on the MCP servers filter.
+      return openServer === NEW_SERVER ? null : (
+        <LinkButton onClick={() => setOpenServer(NEW_SERVER)}>{copy.addAServer}</LinkButton>
       )
     }
     return null
@@ -225,8 +226,13 @@ export default function ExtensionsPage(): JSX.Element {
                   </div>
                   {sectionAction(section.kind)}
                 </div>
-                {section.shown.length > 0 ? (
+                {section.shown.length > 0 || (section.kind === 'mcp' && openServer === NEW_SERVER) ? (
                   <SettingCard as="ul" ariaLabel={FILTER_LABEL[section.kind]}>
+                    {section.kind === 'mcp' && openServer === NEW_SERVER ? (
+                      <li className="px-4 py-3">
+                        <McpServerForm onClose={() => setOpenServer(null)} />
+                      </li>
+                    ) : null}
                     {section.shown.map((row) => (
                       <li key={row.key} className="min-w-0">
                         {row.node}
@@ -333,9 +339,10 @@ function usePluginRows(openGlobalSurface: (id: string) => void): PageRow[] {
  * This machine's MCP servers, each with its switch, and how each is doing as
  * the chat beside the page last saw it, in the words the chat's own picker
  * uses. A server that needs signing in, or that failed, offers Sign in or
- * Retry through that chat's session, where its CLI allows it.
+ * Retry through that chat's session, where its CLI allows it. Clicking a server
+ * of the app's settings opens its form under it.
  */
-function useMcpRows(): PageRow[] {
+function useMcpRows(openServer: string | null, setOpenServer: (id: string | null) => void): PageRow[] {
   const installed = useWorkspaceStore((s) => s.appSettings.mcp?.servers)
   const setMcpServerEnabled = useWorkspaceStore((s) => s.setMcpServerEnabled)
   const chatId = useWorkspaceStore(selectActiveWorkspaceId)
@@ -404,6 +411,8 @@ function useMcpRows(): PageRow[] {
         const offered = action === 'enable' && row.state === 'installed' ? null : action
         const state = row.status ? STATUS_WORD[row.status] : undefined
         const failure = row.status === 'failed' && row.error ? `${state}: ${row.error}` : undefined
+        const config = row.state === 'installed' ? row.config : undefined
+        const open = openServer === row.id
         const note = notes[row.id]
         const finish = finishing[row.id]
         const line = note?.text ?? failure ?? state ?? row.description
@@ -429,6 +438,8 @@ function useMcpRows(): PageRow[] {
                 surface="card"
                 icon={icon}
                 name={row.name}
+                selected={open}
+                onOpen={config ? () => setOpenServer(open ? null : row.id) : undefined}
                 status={line ? <span className={`truncate ${toned}`}>{line}</span> : undefined}
                 actions={
                   <>
@@ -438,9 +449,9 @@ function useMcpRows(): PageRow[] {
                         {offered === 'sign-in' ? copy.signIn : offered === 'enable' ? copy.turnOn : copy.retry}
                       </OutlineButton>
                     ) : null}
-                    {row.state === 'installed' && row.config ? (
+                    {config ? (
                       <Switch
-                        checked={row.config.enabled}
+                        checked={config.enabled}
                         onChange={(next) => setMcpServerEnabled(row.id, next)}
                         ariaLabel={copy.useServer(row.name)}
                       />
@@ -448,6 +459,11 @@ function useMcpRows(): PageRow[] {
                   </>
                 }
               />
+              {config && open ? (
+                <div className="px-4 pb-4 pt-2">
+                  <McpServerForm server={config} onClose={() => setOpenServer(null)} />
+                </div>
+              ) : null}
               {finish && row.status !== 'connected' ? (
                 <McpSignInFinish
                   finish={finish}
@@ -461,7 +477,18 @@ function useMcpRows(): PageRow[] {
           ),
         }
       }),
-    [busy, finishing, installed, notes, reach?.actions?.available, reported, run, setMcpServerEnabled],
+    [
+      busy,
+      finishing,
+      installed,
+      notes,
+      openServer,
+      reach?.actions?.available,
+      reported,
+      run,
+      setMcpServerEnabled,
+      setOpenServer,
+    ],
   )
 }
 

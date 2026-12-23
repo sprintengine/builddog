@@ -1,3 +1,4 @@
+import { terminalMcpSecrets } from '../shared/mcp/terminal-secrets'
 import { readFile, readdir, stat } from 'fs/promises'
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { createHash } from 'crypto'
@@ -276,6 +277,7 @@ function manifestToListEntry(plugin: LoadedPlugin): PluginRegistryListEntry {
   const skillIntegration = plugin.manifest.skillIntegration
   const auth = plugin.manifest.auth
   const hostedVia = pluginHostedVia(plugin.manifest)
+  const mcpSecrets = terminalMcpSecrets(plugin.manifest)
   return {
     id: plugin.manifest.id,
     displayName: plugin.manifest.displayName,
@@ -296,6 +298,7 @@ function manifestToListEntry(plugin: LoadedPlugin): PluginRegistryListEntry {
     // Only the label crosses to the renderer; the secret value never does.
     ...(auth ? { auth: { label: auth.label } } : {}),
     ...(hostedVia ? { hostedVia } : {}),
+    ...(mcpSecrets ? { terminalMcpSecrets: mcpSecrets } : {}),
     // Renderer pickers need whether a model can be chosen, not the arg templates.
     ...(modelSelection ? { modelSelection: { allowCustomId: modelSelection.allowCustomId ?? false } } : {}),
     // Renderer pickers need the levels + default, not the arg templates.

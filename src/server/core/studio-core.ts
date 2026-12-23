@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { McpServerConfig } from '../../shared/electron-api'
 import { hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
@@ -192,6 +193,8 @@ import { createFileViews } from '../file-views/file-views'
 import { createEditorStates } from '../editor-state/editor-state'
 import { createAgentSecrets, type AgentSecrets } from '../agent-secrets/agent-secrets'
 import { createSecretMask } from '../agent-secrets/secret-mask'
+import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
+import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
@@ -386,6 +389,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     resolveUserDataDir: () => platform.paths.dataDir(),
     logDiagnostic: logDiagnostic('agents'),
   })
+  const secretMask = createSecretMask()
+  // The values that the person saved as secrets for their MCP servers. Every
+  // chat's servers are filled from here, and the settings never hold one.
+  const mcpServerValues = createMcpServerValueStore({
+    path: join(platform.paths.dataDir(), MCP_SERVER_VALUES_FILE),
+    cipher: platform.secrets,
+    mask: secretMask,
+  })
+  agentLaunchSettings.subscribe((record) => {
+    void mcpServerValues.keepOnly(record.settings.mcp.servers).catch((error: NodeJS.ErrnoException) =>
+      // not-copy: this only goes to the log, which no window shows.
+      console.warn('[mcp-servers] The values of a removed server could not be deleted.', error.code),
+    )
+  })
+  const chatMcpServer = async (server: McpServerConfig) =>
+    conversationMcpServer(await mcpServerValues.openedAndFilled(server))
   // The prefix every worktree branch this process names starts with, and the
   // ones its cleanup recognises: read from the record on each use, so a
   // change in Settings ▸ Worktrees names the next one.
@@ -680,7 +699,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const record = workspaceRegistry.getRecord(workspaceId)
       return record ? workspaceProjectRootOf(record) : null
     },
-    mcpServer: conversationMcpServer,
+    mcpServer: chatMcpServer,
     ghClone: ghCloneRepository,
     gitClone: gitCloneRepository,
     gitPull: gitPullRepository,
@@ -749,7 +768,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     return found
   }
   // The values that people gave this server's agents, which no chat's record may hold.
-  const secretMask = createSecretMask()
   // Since when a chat has waited for the person to answer a secret its agent
   // asked for. The asks (`agentSecrets`, below) say, once they are made.
   let secretAwaitedSince: AgentSecrets['waitingSince'] = () => undefined
@@ -764,7 +782,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     secretMask,
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
-      beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
+      beforeAgentStart: async (input) => {
+        await mcpServerValues.open()
+        await agentSetupImport.beforeAgentStart(input)
+      },
     }),
     extensionHooks,
     chatInvoker,
@@ -817,7 +838,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
-    userMcpServers: () => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers),
+    // Asked only by a session that has started, so `beforeAgentStart` has opened the values.
+    userMcpServers: () =>
+      userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, (server) =>
+        conversationMcpServer(mcpServerValues.filled(server)),
+      ),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
@@ -985,6 +1010,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // machine's that has no build of it).
   agentTerminals = createStudioAgentTerminals({
     platform,
+    mcpServerValues,
     // A desktop that could not take the directory carries on as builds
     // before the lock did, its reporter included; any other process listens
     // only with the lock, so two never share the socket.
@@ -1142,6 +1168,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     hookInvoker: (startedBy) => activeInvoker() ?? hookInvokers.ofAgent({ startedBy }),
     getWorkspace: (workspaceId) => workspaceRegistry.getRecord(workspaceId) ?? null,
     getLaunchSettings: () => agentLaunchSettings.get(),
+    mcpServer: chatMcpServer,
     writeAgent: (workspaceId, agentId, agent) =>
       workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system'),
     listWorkspaces: () => workspaceRegistry.getRecords(),
@@ -2552,6 +2579,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     /** The data folder's database (`server/db/`): the stores that moved out of files keep their records in it. */
     database,
     agentLaunchSettings,
+    mcpServerForm: createMcpServerForm({ settings: agentLaunchSettings, values: mcpServerValues }),
     // The agents that the person added on this machine, changed by the owner's clients alone.
     customAgents: createCustomAgentService({
       chats: conversationRuntime,

@@ -15,6 +15,21 @@
   cheapest first. Codex's `reasoningLevels` gain `persistent`. A create at a
   level that the CLI has and the model lacks runs at the nearest cheaper one.
 
+### Added (adding and changing an MCP server, with secret values)
+
+- `mcpServers.save` (`{ commandId, server }` → `{ ok: true, id }` or
+  `{ ok: false, message }`), the owner's, under the new capability
+  `mcp-server-form`, adds an MCP server to the launch settings or changes one,
+  which keeps its id, whether it is on and where it is used. A variable or a
+  header with `secret` is sealed where the server runs, and is never sent back.
+- `McpServerConfig.savedEnvNames` and `savedHeaderNames` name the values that
+  are kept so, and `McpServerConfig.argsLine` is the arguments as they were
+  typed. A client that does not know them can write a server back without them:
+  the names stay while the server runs the same thing.
+- `PluginRegistryListEntry.terminalMcpSecrets` says how a terminal of a CLI
+  takes a secret value of an MCP server, so that a client can say which
+  terminals start a server without it.
+
 ### Added (agents that name their own models)
 
 - `cliRuntimes.list` marks a row's `catalog` with `chatNamesModels: true` where

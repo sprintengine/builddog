@@ -71,7 +71,7 @@ export type StudioKnowledgeBasesDeps = {
   /** The project a chat belongs to, by its workspace record. */
   projectRootOfChat: (workspaceId: string) => string | null
   /** An installed MCP server, as a chat starts it. */
-  mcpServer: (config: McpServerConfig) => ConversationMcpServer
+  mcpServer: (config: McpServerConfig) => Promise<ConversationMcpServer>
   /** `gh repo clone`; `missing` when there is no `gh` here. */
   ghClone: (repository: string, into: string) => Promise<GitOutcome>
   /** `git clone https://github.com/<repository>.git`, for a machine with no `gh`. */
@@ -181,7 +181,7 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
     if (knowledge.kind === 'mcp') {
       const config = deps.settings.get().mcp?.servers?.[knowledge.serverId]
       if (!config) return { notice: copy.server.knowledgeBases.serverNotInstalled(knowledge.name) }
-      return { instruction: knowledgeBaseInstruction(knowledge), mcpServer: deps.mcpServer(config) }
+      return { instruction: knowledgeBaseInstruction(knowledge), mcpServer: await deps.mcpServer(config) }
     }
     if (knowledge.kind === 'repository') {
       // Always the copy under this Studio's data folder, never a path a

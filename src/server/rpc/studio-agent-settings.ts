@@ -95,6 +95,8 @@ export function createStudioAgentSettingsHandlers(
       settings?.customAgents ? ok({ agents: await settings.customAgents.list() }) : unserved('customAgents.list'),
     'customAgents.save': async ({ agent }) =>
       settings?.customAgents ? ok(await settings.customAgents.save(agent)) : unserved('customAgents.save'),
+    'mcpServers.save': async ({ server }) =>
+      settings?.mcpServerForm ? ok(await settings.mcpServerForm.save(server)) : unserved('mcpServers.save'),
     'customAgents.registry': async () =>
       settings?.customAgents ? ok(await settings.customAgents.registry()) : unserved('customAgents.registry'),
     // Installing what is installed at that version already changes nothing, so a retried command needs no record.

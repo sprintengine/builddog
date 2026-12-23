@@ -489,6 +489,7 @@ export function createStudioRpc(
       launchSettings: core.agentLaunchSettings,
       textGenerationSettings: core.textGenerationSettings,
       customAgents: core.customAgents,
+      mcpServerForm: core.mcpServerForm,
       personSettings: core.personSettings && withAgentSetup(core.personSettings, agentSetupMode),
     }),
     // What a client reads before it starts a chat: this Studio's own list of

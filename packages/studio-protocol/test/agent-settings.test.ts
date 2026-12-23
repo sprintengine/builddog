@@ -173,6 +173,7 @@ test('installing keeps the machine, reading what can run is providers:read, and 
     'layoutTemplates.offer',
     'machineMarks.list',
     'machineMarks.offer',
+    'mcpServers.save',
     'personSettings.apply',
     'textGeneration.chatTitle',
   ])

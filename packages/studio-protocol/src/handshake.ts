@@ -782,6 +782,13 @@ export const STUDIO_CUSTOM_AGENTS_CAPABILITY = 'custom-agents' as const
 export const STUDIO_AGENT_REGISTRY_CAPABILITY = 'agent-registry' as const
 
 /**
+ * The person's MCP servers can be added and changed here with values that are
+ * kept sealed (`mcpServers.save`, 2026-12-23). Only an owner's connection is
+ * answered. A client that does not find it offers no form.
+ */
+export const STUDIO_MCP_SERVER_FORM_CAPABILITY = 'mcp-server-form' as const
+
+/**
  * This Studio turns a recording into text with a speech provider that one of
  * its extensions contributes (`speech.ts`): `speech.status`, the
  * `speech.changed` push and `speech.transcribe`, and `uploads.begin` takes
@@ -897,6 +904,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
+  STUDIO_MCP_SERVER_FORM_CAPABILITY,
 ] as const
 
 /**

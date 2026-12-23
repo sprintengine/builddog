@@ -995,6 +995,13 @@ export type PluginRegistryListEntry = {
   auth?: { label: string }
   permissionPresets?: CliPermissionPreset[]
   permissionModes?: CliPermissionModeSpec[]
+  /**
+   * How a terminal of this CLI takes a secret value of an MCP server: by a
+   * reference in what it reads, by variables that its launch names (a launch
+   * with connectors cannot), or not at all. Absent when it reads no servers,
+   * and from a Studio from before this.
+   */
+  terminalMcpSecrets?: 'reference' | 'named-variables' | 'none'
 }
 
 export type PluginRegistryListResult = { ok: true; plugins: PluginRegistryListEntry[] } | { ok: false; message: string }

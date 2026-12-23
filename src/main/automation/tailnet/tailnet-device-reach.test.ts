@@ -318,6 +318,7 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'customAgents.list': 'names the programs that the person added, for Settings on this machine',
   'customAgents.save': 'names a program that this machine then runs',
   'customAgents.remove': 'takes away a program that this machine runs',
+  'mcpServers.save': 'names a program that this machine then runs, with its keys',
   'customAgents.registry': 'lists what the owner can install, for Settings on this machine',
   'customAgents.install': 'installs a program that this machine then runs',
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',

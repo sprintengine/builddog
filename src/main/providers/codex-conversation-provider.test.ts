@@ -2115,13 +2115,12 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
     'features.code_mode_host=false',
     ...GRACE,
     '-c',
-    'mcp_servers.railway={ "command" = "npx", "args" = ["-y", "@railway/mcp"], "env_vars" = ["RAILWAY_TOKEN", "RAILWAY_ENV"] }',
+    'mcp_servers.railway={ "command" = "npx", "args" = ["-y", "@railway/mcp"], "env_vars" = ["RAILWAY_TOKEN"] }',
   ])
-  // The server's own values ride the app-server's environment, which the entry names.
-  expect(f.connection.env.RAILWAY_ENV).toBe('prod')
+  // The server's own values go with the thread, over the app-server's input.
+  expect(f.connection.env).not.toHaveProperty('RAILWAY_ENV')
 
-  // HTTP: the bearer token by the variable that holds it, other headers by the
-  // variables the app-server is given for them.
+  // HTTP: the bearer token by the variable that holds it, other headers with the thread.
   expect(
     codexMcpServerArgs(
       [
@@ -2139,15 +2138,16 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
   ).toEqual({
     args: [
       '-c',
-      'mcp_servers.linear={ "url" = "https://mcp.linear.app/mcp", "bearer_token_env_var" = "LINEAR_TOKEN", "env_http_headers" = { "X-Team" = "BUILDDOG_MCP_SECRET_1" } }',
+      'mcp_servers.linear={ "url" = "https://mcp.linear.app/mcp", "bearer_token_env_var" = "LINEAR_TOKEN" }',
     ],
-    env: { BUILDDOG_MCP_SECRET_1: 'acme' },
+    env: {},
+    config: { 'mcp_servers.linear.http_headers': { 'X-Team': 'acme' } },
   })
   // A dotted id would be read as a deeper config path: refused, never mis-set.
   expect(() => codexMcpServerArgs([{ id: 'acme.tools', name: 'Acme', transport: 'stdio', command: 'x' }], {})).toThrow(
     /its id "acme\.tools" is empty or has a dot in it/,
   )
-  expect(codexMcpServerArgs([], {})).toEqual({ args: [], env: {} })
+  expect(codexMcpServerArgs([], {})).toEqual({ args: [], env: {}, config: {} })
 })
 
 test('an installed extension’s server keeps its env in its own table, out of the app-server’s environment', () => {
@@ -2164,13 +2164,14 @@ test('an installed extension’s server keeps its env in its own table, out of t
       '-c',
       'mcp_servers.local_tools_search={ "command" = "node", "env" = { "PYTHONPATH" = "/Users/dev/ext/py" } }',
       '-c',
-      'mcp_servers.mine={ "command" = "x", "env_vars" = ["MY_TOKEN"] }',
+      'mcp_servers.mine={ "command" = "x" }',
     ],
-    env: { MY_TOKEN: 't' },
+    env: {},
+    config: { 'mcp_servers.mine.env': { MY_TOKEN: 't' } },
   })
 })
 
-test("an env value of a server that the person added for every project goes in the app-server's environment, not on its command line", async () => {
+test('an env value of a server that the person added for every project goes with the thread, not on the command line or in the environment', async () => {
   const server = { name: 'Server', transport: 'stdio' as const, command: 'x' }
   const servers: ConversationMcpServer[] = [
     { ...server, id: 'local_tools_search', env: { DEBUG: 'on' } },
@@ -2183,9 +2184,12 @@ test("an env value of a server that the person added for every project goes in t
   await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
   await done
   const line = (f.connection.args ?? []).join(' ')
-  expect(line).toContain('mcp_servers.mine={ "command" = "x", "env_vars" = ["MY_TOKEN"] }')
+  expect(line).toContain('mcp_servers.mine={ "command" = "x" }')
   expect(line).not.toContain('written-down')
-  expect(f.connection.env).toMatchObject({ MY_TOKEN: 'written-down' })
+  expect(JSON.stringify(f.connection.env)).not.toContain('written-down')
+  expect(f.calls.find(({ method }) => method === 'thread/start')?.params).toMatchObject({
+    config: { 'mcp_servers.mine.env': { MY_TOKEN: 'written-down' } },
+  })
   // An extension's values are public, and stay where only its server reads them.
   expect(line).toContain('"DEBUG" = "on"')
   expect(f.connection.env).not.toHaveProperty('DEBUG')
@@ -2207,34 +2211,23 @@ test("no MCP server's env value or header value is on the Codex app-server's com
     { PATH: '/usr/bin' },
   )
   expect(rendered.args.join(' ')).not.toContain(secret)
-  expect(rendered.env).toEqual({
-    STRIPE_SECRET_KEY: secret,
-    BUILDDOG_MCP_SECRET_1: `Bearer ${secret}`,
-    BUILDDOG_MCP_SECRET_2: secret,
+  expect(rendered.env).toEqual({})
+  expect(rendered.config).toEqual({
+    'mcp_servers.stripe.env': { STRIPE_SECRET_KEY: secret },
+    'mcp_servers.acme.http_headers': { Authorization: `Bearer ${secret}`, 'X-Api-Key': secret },
   })
-  expect(rendered.args[1]).toContain('"env_vars" = ["STRIPE_SECRET_KEY"]')
-  expect(rendered.args[3]).toContain(
-    '"env_http_headers" = { "Authorization" = "BUILDDOG_MCP_SECRET_1", "X-Api-Key" = "BUILDDOG_MCP_SECRET_2" }',
-  )
 })
 
-test('a server value that would change a variable the app-server already has stays in its entry', () => {
-  const rendered = codexMcpServerArgs(
-    [
-      {
-        id: 'tool',
-        name: 'Tool',
-        transport: 'stdio',
-        command: 'tool',
-        env: { PATH: '/opt/tool/bin', SHARED: 'mine', SAME: 'v', NOTE: 'two\nlines' },
-      },
-    ],
-    { PATH: '/usr/bin', SHARED: 'theirs', SAME: 'v' },
-  )
-  expect(rendered.env).toEqual({ SAME: 'v' })
-  expect(rendered.args[1]).toBe(
-    'mcp_servers.tool={ "command" = "tool", "env_vars" = ["SAME"], "env" = { "PATH" = "/opt/tool/bin", "SHARED" = "mine", "NOTE" = "two\\nlines" } }',
-  )
+test('a value under a name that Codex reads itself, or of two lines, goes with the thread too', () => {
+  const env = { PATH: '/opt/tool/bin', OPENAI_API_KEY: 'made-up', NOTE: 'two\nlines' }
+  const rendered = codexMcpServerArgs([{ id: 'tool', name: 'Tool', transport: 'stdio', command: 'tool', env }], {
+    PATH: '/usr/bin',
+  })
+  expect(rendered).toEqual({
+    args: ['-c', 'mcp_servers.tool={ "command" = "tool" }'],
+    env: {},
+    config: { 'mcp_servers.tool.env': env },
+  })
 })
 
 const GATEWAY: ConversationMcpServer = {

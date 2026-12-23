@@ -127,6 +127,12 @@ function stubs() {
         return { ok: false, message: 'It did not start.' }
       },
     },
+    mcpServerForm: {
+      save: async (server) => {
+        asked.push(['mcpServers', server])
+        return { ok: true, id: 'docs' }
+      },
+    },
     chatTitle: async () => ({ ok: true, value: 'A title', ms: 1 }),
     draftCommitMessage: async (request, key) => {
       asked.push(['draft', { repoRoot: request.repoRoot, key }])
@@ -206,6 +212,10 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
     agent: { name: 'Tiny', command: '/opt/tiny', args: ['acp'], env: [{ name: 'TOKEN', value: 'secret' }] },
   },
   'customAgents.remove': { commandId: 'c-agent-remove', id: 'acp-tiny' },
+  'mcpServers.save': {
+    commandId: 'c-server',
+    server: { name: 'Docs', command: 'npx', env: [{ name: 'TOKEN', value: 'secret', secret: true }], headers: [] },
+  },
   'customAgents.registry': {},
   'customAgents.install': { commandId: 'c-agent-install', agentId: 'tiny', version: '1.0.0' },
   'launchSettings.get': {},
