@@ -65,7 +65,7 @@ There is one catalogue, the components catalogue in
 `packages/extension-sdk/src/components/catalog.ts`. Its data form is written
 from the same table by `packages/extension-sdk/src/components/surface-catalog.ts`.
 
-- **Its id is `builddog/catalog/9`** (`COMPONENT_CATALOG_ID`). A2UI matches a
+- **Its id is `builddog/catalog/10`** (`COMPONENT_CATALOG_ID`). A2UI matches a
   catalogue by its id alone, so the id carries the version
   (`COMPONENT_CATALOG_VERSION`). A new version of the catalogue is a new id.
   There is one id at any time and no negotiation: a client that is asked to
@@ -226,7 +226,7 @@ What it does:
   so the reader checks first.
 - **It draws its catalogue and the older ones.** Each catalogue only adds
   to the one before it, so a `createSurface` written for an older
-  `builddog/catalog/N` is drawn as `builddog/catalog/9`. One that names a
+  `builddog/catalog/N` is drawn as `builddog/catalog/10`. One that names a
   newer catalogue, or one that is not BuildDog's, is refused with a
   sentence.
 - **One reader holds one surface.** A message for another surface is refused.
@@ -259,8 +259,8 @@ What it does:
   reaches that item. A callback that is no longer drawn does nothing.
 - **A two-way write is local and immediate.** When a value control's value prop
   is bound (an Input's or a Select's `value`, a Switch's or a Checkbox's
-  `checked`, a Collapsible's `open`, a Table's or a Tree's `selected`, an
-  AgentPicker's `cli`, `model` and `effort`, and no other prop of it, and an
+  `checked`, a Collapsible's `open`, a Table's, a Tree's or a Timeline's
+  `selected`, an AgentPicker's `cli`, `model` and `effort`, and no other prop of it, and an
   overlay's `open`), the reader gives the control a change callback that
   writes the new value into its data model at once and sends nothing. If the
   author also gave the change prop an action, it runs after the write, so its
@@ -277,7 +277,7 @@ What it does:
   the data at the item where it was pressed, sent as a `SurfaceUp` with the
   revision that the viewer had and the action's number.
   What a control itself reports (a Board's move, a Table's sort, a Tree's
-  item) is put in the context as `$event`.
+  or a Timeline's item) is put in the context as `$event`.
 - **Drawing only reads.** Building the tree evaluates bindings, checks and
   formats, and never calls the host or writes the data model. A function that
   changes something runs only while an action runs, and a message that calls

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "catalogId": "builddog/catalog/9",
+  "catalogId": "builddog/catalog/10",
   "protocolVersion": "1.0",
   "title": "BuildDog components",
   "description": "BuildDog's components catalogue in A2UI form: the components that every BuildDog client draws with its own controls.",
@@ -5259,6 +5259,129 @@
         }
       ],
       "unevaluatedProperties": false
+    },
+    "Timeline": {
+      "type": "object",
+      "description": "Since catalogue 10.",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Timeline"
+            },
+            "visible": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "label": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "items": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/TimelineItem"
+                  }
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "selected": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "defaultSelected": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "layout": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "auto",
+                    "list",
+                    "graph"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "maxHeight": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "sm",
+                    "md",
+                    "lg",
+                    "none"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "onSelect": {
+              "$ref": "common_types.json#/$defs/Action"
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "items"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
     }
   },
   "functions": {
@@ -6130,6 +6253,9 @@
         },
         {
           "$ref": "#/components/Steps"
+        },
+        {
+          "$ref": "#/components/Timeline"
         }
       ]
     },
@@ -6271,6 +6397,76 @@
       "required": [
         "key",
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "TimelineItem": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]{1,64}$"
+        },
+        "kind": {
+          "enum": [
+            "step",
+            "note",
+            "branch"
+          ]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "running",
+            "done",
+            "failed",
+            "abandoned"
+          ]
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "startedAt": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        },
+        "endedAt": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        }
+      },
+      "required": [
+        "key",
+        "title"
       ],
       "additionalProperties": false
     }

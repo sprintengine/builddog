@@ -71,6 +71,7 @@ import { DateTimeInputView } from './componentsDateTime'
 import { DialogView, DrawerView } from './componentsOverlays'
 import { ChartView, SparklineView, StatView, StepsView } from './componentsCharts'
 import { TableView } from './componentsTable'
+import { TimelineView } from './componentsTimeline'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
@@ -130,6 +131,7 @@ const VIEWS: Record<string, NodeView> = {
   Stat: StatView,
   Sparkline: SparklineView,
   Steps: StepsView,
+  Timeline: TimelineView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

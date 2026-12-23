@@ -137,6 +137,7 @@
   --sem-color-quote-on-badge: #2e1f00;
   --sem-color-quote-tint: rgba(252, 192, 48, 0.3);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.14);
+  --sem-color-timeline-branch: var(--ref-color-violet-600);
   --sem-color-agent-trail-ink: var(--ref-color-violet-600);
   --sem-color-agent-trail-soft: rgba(137, 87, 229, 0.12);
   --sem-color-agent-trail-soft-strong: rgba(137, 87, 229, 0.22);
@@ -294,6 +295,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-400);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.16);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.08);
+  --sem-color-timeline-branch: var(--ref-color-violet-300);
   --sem-color-agent-trail-ink: var(--ref-color-violet-300);
   --sem-color-pill-agents: #69b88a;
   --sem-color-pill-tasks: #5aa2e6;
@@ -380,6 +382,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-400);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.16);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.08);
+  --sem-color-timeline-branch: var(--ref-color-violet-300);
   --sem-color-agent-trail-ink: var(--ref-color-violet-300);
   --sem-color-pill-agents: #69b88a;
   --sem-color-pill-tasks: #5aa2e6;
@@ -463,6 +466,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-800);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.3);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.14);
+  --sem-color-timeline-branch: var(--ref-color-violet-600);
   --sem-color-agent-trail-ink: var(--ref-color-violet-600);
   --sem-color-pill-agents: #2f8a5b;
   --sem-color-pill-tasks: #2b6cd4;
@@ -1169,6 +1173,8 @@ code {
 #ds-view-surface-sparkline:checked ~ .ds-catalog #surface-sparkline { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surfaces { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surface-steps { display: block; }
+#ds-view-surface-timeline:checked ~ .ds-catalog #surfaces { display: block; }
+#ds-view-surface-timeline:checked ~ .ds-catalog #surface-timeline { display: block; }
 #ds-view-surfaces:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surfaces:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-stack:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-stack"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -1283,6 +1289,8 @@ code {
 #ds-view-surface-sparkline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-sparkline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-steps:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surface-steps:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-surface-timeline:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-timeline"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-surface-timeline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-timeline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns { display: block; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns .catalog-view { display: block; }
 #ds-view-pattern-context-rail:checked ~ .ds-catalog #patterns { display: block; }
@@ -12560,6 +12568,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 @layer utilities {
+.ds-surface-stage .pointer-events-none {
+    pointer-events: none;
+  }
 .ds-surface-stage .invisible {
     visibility: hidden;
   }
@@ -12619,6 +12630,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .-mx-1\.5 {
     margin-inline: calc(var(--spacing) * -1.5);
   }
+.ds-surface-stage .-my-0\.5 {
+    margin-block: calc(var(--spacing) * -0.5);
+  }
 .ds-surface-stage .-my-1 {
     margin-block: calc(var(--spacing) * -1);
   }
@@ -12645,6 +12659,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .ml-1 {
     margin-left: var(--spacing);
+  }
+.ds-surface-stage .ml-auto {
+    margin-left: auto;
   }
 .ds-surface-stage .line-clamp-2 {
     overflow: hidden;
@@ -12776,6 +12793,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .max-w-\[220px\] {
     max-width: 220px;
+  }
+.ds-surface-stage .max-w-\[640px\] {
+    max-width: 640px;
   }
 .ds-surface-stage .max-w-full {
     max-width: 100%;
@@ -12958,6 +12978,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .rounded-xs {
     border-radius: var(--radius-xs);
   }
+.ds-surface-stage .rounded-bl-\[8px\] {
+    border-bottom-left-radius: 8px;
+  }
 .ds-surface-stage .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -12966,13 +12989,25 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
   }
+.ds-surface-stage .border-b-\[1\.5px\] {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1.5px;
+  }
 .ds-surface-stage .border-l {
     border-left-style: var(--tw-border-style);
     border-left-width: 1px;
   }
+.ds-surface-stage .border-l-\[1\.5px\] {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1.5px;
+  }
 .ds-surface-stage .border-dashed {
     --tw-border-style: dashed;
     border-style: dashed;
+  }
+.ds-surface-stage .border-solid {
+    --tw-border-style: solid;
+    border-style: solid;
   }
 .ds-surface-stage .border-\[color\:var\(--accent-primary\)\] {
     border-color: var(--accent-primary);
@@ -12986,6 +13021,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .border-\[color\:var\(--border-subtle\)\] {
     border-color: var(--border-subtle);
   }
+.ds-surface-stage .border-\[color\:var\(--timeline-branch\)\] {
+    border-color: var(--timeline-branch);
+  }
+.ds-surface-stage .border-transparent {
+    border-color: transparent;
+  }
 .ds-surface-stage .bg-\[color\:var\(--accent-primary\)\] {
     background-color: var(--accent-primary);
   }
@@ -12997,6 +13038,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .bg-\[color\:var\(--bg-hover\)\] {
     background-color: var(--bg-hover);
+  }
+.ds-surface-stage .bg-\[color\:var\(--bg-selected\)\] {
+    background-color: var(--bg-selected);
   }
 .ds-surface-stage .bg-\[color\:var\(--bg-surface\)\] {
     background-color: var(--bg-surface);
@@ -13010,6 +13054,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .bg-\[color\:var\(--composer-surface\)\] {
     background-color: var(--composer-surface);
   }
+.ds-surface-stage .bg-\[color\:var\(--sem-color-bg-well\)\] {
+    background-color: var(--sem-color-bg-well);
+  }
 .ds-surface-stage .bg-\[color\:var\(--task-card-bg\,var\(--bg-surface\)\)\] {
     background-color: var(--task-card-bg,var(--bg-surface));
   }
@@ -13021,6 +13068,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .bg-\[color\:var\(--tone-error\)\] {
     background-color: var(--tone-error);
+  }
+.ds-surface-stage .bg-\[color\:var\(--tone-error-soft\)\] {
+    background-color: var(--tone-error-soft);
+  }
+.ds-surface-stage .bg-\[color\:var\(--tone-good-soft\)\] {
+    background-color: var(--tone-good-soft);
   }
 .ds-surface-stage .bg-\[color\:var\(--tone-warn-soft\)\] {
     background-color: var(--tone-warn-soft);
@@ -13069,6 +13122,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .py-2 {
     padding-block: calc(var(--spacing) * 2);
+  }
+.ds-surface-stage .py-2\.5 {
+    padding-block: calc(var(--spacing) * 2.5);
   }
 .ds-surface-stage .py-3 {
     padding-block: calc(var(--spacing) * 3);
@@ -13175,6 +13231,10 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-leading: inherit;
     line-height: inherit;
   }
+.ds-surface-stage .leading-none {
+    --tw-leading: 1;
+    line-height: 1;
+  }
 .ds-surface-stage .leading-tight {
     --tw-leading: var(--leading-tight);
     line-height: var(--leading-tight);
@@ -13207,6 +13267,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .text-\[color\:var\(--accent-primary\)\] {
     color: var(--accent-primary);
   }
+.ds-surface-stage .text-\[color\:var\(--diff-added\)\] {
+    color: var(--diff-added);
+  }
+.ds-surface-stage .text-\[color\:var\(--diff-removed\)\] {
+    color: var(--diff-removed);
+  }
 .ds-surface-stage .text-\[color\:var\(--markdown-ink\)\] {
     color: var(--markdown-ink);
   }
@@ -13231,6 +13297,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .text-\[color\:var\(--text-subtle\)\] {
     color: var(--text-subtle);
   }
+.ds-surface-stage .text-\[color\:var\(--timeline-branch\)\] {
+    color: var(--timeline-branch);
+  }
 .ds-surface-stage .text-\[color\:var\(--tone-error\)\] {
     color: var(--tone-error);
   }
@@ -13244,6 +13313,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
+.ds-surface-stage .line-through {
+    text-decoration-line: line-through;
+  }
 .ds-surface-stage .no-underline {
     text-decoration-line: none;
   }
@@ -13255,6 +13327,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .opacity-60 {
     opacity: 60%;
+  }
+.ds-surface-stage .opacity-65 {
+    opacity: 65%;
   }
 .ds-surface-stage .shadow-\[inset_0_0_0_1px_transparent\] {
     --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, transparent);
@@ -13275,6 +13350,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .shadow-\[var\(--task-card-shadow\,none\)\] {
     --tw-shadow: var(--task-card-shadow,none);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ds-surface-stage .ring-2 {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ds-surface-stage .ring-\[color\:var\(--selection-edge\)\] {
+    --tw-ring-color: var(--selection-edge);
   }
 .ds-surface-stage .outline-1 {
     outline-style: var(--tw-outline-style);
@@ -13305,9 +13387,29 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-duration: 200ms;
     transition-duration: 200ms;
   }
+.ds-surface-stage .outline-none {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
 .ds-surface-stage .select-none {
     -webkit-user-select: none;
     user-select: none;
+  }
+.ds-surface-stage .\[contain-intrinsic-size\:auto_74px\] {
+    contain-intrinsic-size: auto 74px;
+  }
+.ds-surface-stage .\[content-visibility\:auto\] {
+    content-visibility: auto;
+  }
+.ds-surface-stage .\[overflow-clip-margin\:4px\] {
+    overflow-clip-margin: 4px;
+  }
+.ds-surface-stage .ring-inset {
+    --tw-ring-inset: inset;
+  }
+.ds-surface-stage :is(:where(.group\/timeline):focus-visible .group-focus-visible\/timeline\:focus-ring-inset) {
+    outline: var(--focus-ring);
+    outline-offset: calc(-1 * var(--focus-ring-offset));
   }
 .ds-surface-stage :is(:where(.peer):focus-visible ~ .peer-focus-visible\:focus-ring) {
     outline: var(--focus-ring);
@@ -14141,6 +14243,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   --agent-trail-ink: var(--sem-color-agent-trail-ink);
   --agent-trail-soft: var(--sem-color-agent-trail-soft);
   --agent-trail-soft-strong: var(--sem-color-agent-trail-soft-strong);
+  --timeline-branch: var(--sem-color-timeline-branch);
   --tone-neutral-soft: var(--sem-color-status-neutral-soft);
   --tone-accent-soft: rgba(63, 148, 104, 0.16);
   --tone-good-soft: var(--sem-color-status-good-soft);
@@ -20938,6 +21041,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-stat" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-sparkline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-steps" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-timeline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-patterns" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-context-rail" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-list-surface" />
@@ -21092,6 +21196,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-surface-stat">Stat</label>
 <label class="catalog-nav-item" for="ds-view-surface-sparkline">Sparkline</label>
 <label class="catalog-nav-item" for="ds-view-surface-steps">Steps</label>
+<label class="catalog-nav-item" for="ds-view-surface-timeline">Timeline</label>
 <label class="catalog-nav-group" for="ds-view-patterns">Patterns</label>
 <label class="catalog-nav-item" for="ds-view-pattern-context-rail">Context rail</label>
 <label class="catalog-nav-item" for="ds-view-pattern-list-surface">List surface</label>
@@ -21220,6 +21325,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-quote-on-badge)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.on-badge</code><code class="catalog-token-value">#2e1f00</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">The number on a quote's pill: a near-black brown that clears AA on quote.badge in both modes. Text of a quote's number pill. <strong>Do not:</strong> Text on any other ground.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-quote-tint)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-quote-tint)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.tint</code><code class="catalog-token-value">rgba(252, 192, 48, 0.3)</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">The wash behind a passage quoted in the draft: the luminous amber thinned to a gold tint that reads apart from a find match's opaque highlighter. The tint alone marks the passage — no underline — so the reply's own links and emphasis keep their lines. Background of a quoted passage in a reply (a ::highlight pseudo-element) while the quote is in the draft. <strong>Do not:</strong> Find matches (find.match), selection, row backgrounds, or a fill that is not a quote's.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-quote-tint-sent)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-quote-tint-sent)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.tint-sent</code><code class="catalog-token-value">rgba(252, 192, 48, 0.14)</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">quote.tint at half the strength, for a passage quoted by a message already sent. Background of a passage quoted by a message already sent. <strong>Do not:</strong> A draft quote's passage (quote.tint), or any fill that is not a quote's.</p></div></div>
+<div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-timeline-branch)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-timeline-branch)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.timeline.branch</code><code class="catalog-token-value">{ref.color.violet-600}</code><span class="catalog-badge">identity</span></p><p class="catalog-token-meta">Ink of a side line of work in a timeline: the line that leaves the main one and comes back, and the title at its head (timeline component.md). Deep violet on light, light violet on dark, so the title clears AA on bg.surface. A timeline's branch lines and the titles of its branch headers. It names a side line, whichever one it is, and never says how it is doing. <strong>Do not:</strong> Status (that is status.*), the accent, selection, a step's own title, or anything outside a timeline.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-agent-trail-ink)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-agent-trail-ink)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.ink</code><code class="catalog-token-value">{ref.color.violet-600}</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Ink of the agent trail in the Files tree: the verb, the count and the agent's mark on a row an agent is at work on (file-tree component.md, Agent trail). Deep violet on light, light violet on dark, so it clears AA as 11px text on its own wash. The trailing group of a file-tree row an agent is reading or editing; the outline and pill of a tab whose page, board or file an agent is using, and the edge round that surface (AgentPresence.tsx). <strong>Do not:</strong> Status, selection, the accent, a file's name (that is its git tint), or a file-type glyph (mark.violet).</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-agent-trail-soft)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.soft</code><code class="catalog-token-value">rgba(137, 87, 229, 0.12)</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Wash of a file-tree row an agent is reading, and of a closed folder leading to one: violet at 12%. The row wash of the agent trail's reading state, and the wash of a tab an agent is using. <strong>Do not:</strong> Selection, banners, or any fill that is not the agent trail.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-agent-trail-soft-strong)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.soft-strong</code><code class="catalog-token-value">rgba(137, 87, 229, 0.22)</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Wash of a file-tree row an agent is editing, and the fill of the trail's verb: violet at 22%. The row wash of the agent trail's editing state, and the pill behind its verb or a tab's Agent pill. <strong>Do not:</strong> Selection, banners, or any fill that is not the agent trail.</p></div></div>
@@ -61602,7 +61708,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Stack as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stack&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61651,7 +61757,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Row as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Row&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61699,7 +61805,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Text as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Text&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61750,7 +61856,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Heading as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Heading&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61806,7 +61912,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Button as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Button&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61879,7 +61985,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>IconButton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;IconButton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61945,7 +62051,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Badge as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Badge&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62008,7 +62114,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Card as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Card&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62043,7 +62149,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>List as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;List&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62114,7 +62220,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>ListItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;ListItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62190,7 +62296,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Input as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Input&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62224,7 +62330,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Switch as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Switch&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;checks&quot;: true
@@ -62265,7 +62371,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Select as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Select&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62309,7 +62415,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Separator as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Separator&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62356,7 +62462,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Progress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Progress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62398,7 +62504,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Spinner as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Spinner&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62426,7 +62532,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>EmptyState as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;EmptyState&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62469,7 +62575,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Link as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Link&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62505,7 +62611,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Code as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Code&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62549,7 +62655,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Textarea as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Textarea&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62585,7 +62691,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Checkbox as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Checkbox&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62622,7 +62728,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>RadioGroup as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RadioGroup&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62675,7 +62781,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Slider as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Slider&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;runs&quot;: 3
@@ -62716,7 +62822,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Field as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Field&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62759,7 +62865,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tabs as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tabs&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62824,7 +62930,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tab as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tab&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62891,7 +62997,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Collapsible as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Collapsible&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62928,7 +63034,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Toolbar as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Toolbar&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62983,7 +63089,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Grid as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Grid&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63068,7 +63174,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Table as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Table&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;rows&quot;: [
       {
@@ -63152,7 +63258,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tree as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tree&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63213,7 +63319,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Markdown as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Markdown&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63246,7 +63352,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>CodeView as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;CodeView&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63278,7 +63384,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Image as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Image&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63307,7 +63413,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>KeyValue as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;KeyValue&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63350,7 +63456,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Callout as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Callout&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63388,7 +63494,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Skeleton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Skeleton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63418,7 +63524,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>RelativeTime as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RelativeTime&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63474,7 +63580,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Box as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Box&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63513,7 +63619,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Board as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Board&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63634,7 +63740,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Lane as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Lane&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63692,7 +63798,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </div>
 <details class="catalog-source"><summary>LaneFoot as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;LaneFoot&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63759,7 +63865,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>BoardCard as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;BoardCard&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63875,7 +63981,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentIcon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentIcon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63924,7 +64030,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Icon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Icon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63984,7 +64090,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>StackedProgress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;StackedProgress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64019,7 +64125,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentPicker as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentPicker&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64053,7 +64159,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Menu as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Menu&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64125,7 +64231,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>MenuItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;MenuItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64199,7 +64305,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Dialog as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Dialog&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;confirm&quot;: true
@@ -64252,7 +64358,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Drawer as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Drawer&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;drawer&quot;: true
@@ -64309,7 +64415,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>DateTimeInput as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;DateTimeInput&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;startAt&quot;: 1796895000000
@@ -64350,7 +64456,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Chart as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Chart&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;week&quot;: [
       {
@@ -64425,7 +64531,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Stat as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stat&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64476,7 +64582,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Sparkline as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Sparkline&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64529,7 +64635,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Steps as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Steps&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64559,6 +64665,106 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
           &quot;state&quot;: &quot;pending&quot;
         }
       ]
+    }
+  ]
+}</code></pre></details>
+</div>
+<div id="surface-timeline" class="catalog-view catalog-surface">
+<h3>Timeline</h3>
+<p class="catalog-surface-since">In the catalogue since version 10.</p>
+<div class="catalog-surface-pair">
+<div class="ds-surface-stage" data-mode="light" data-theme="light">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div role="tree" aria-label="Release 2.1" tabindex="0" aria-activedescendant="_r_1s_-5" data-timeline="list" class="group/timeline min-w-0 outline-none "><div role="none" class="max-w-[640px]"><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><div id="_r_1s_-0" role="treeitem" data-timeline-item="0" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-transparent bg-[color:var(--sem-color-bg-well)] hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Ship 2.1 once the upload test passes twice.</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-1" role="treeitem" data-timeline-item="1" data-timeline-state="done" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Build the three installers</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="terminal"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"></rect><path d="M5 6.5 7 8.5 5 10.5M8.5 10.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="min-w-0 truncate">Ran 3 commands</span><span class="ml-auto shrink-0 tabular-nums">4m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 24.75px; width: 15px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 34px; bottom: 0px;"></span><div id="_r_1s_-2" role="treeitem" data-timeline-item="2" data-timeline-state="done" aria-level="1" aria-selected="false" aria-expanded="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-sm px-1.5 py-0.5 hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><button type="button" tabindex="-1" data-timeline-fold="" aria-label="Collapse Windows checks" class="interactive inline-flex items-center justify-center rounded-xs  size-[var(--hit-target-min)] text-meta text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent disabled:hover:text-[color:var(--text-muted)] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45 focus-visible:focus-ring -mx-1.5 -my-0.5 shrink-0"><svg viewBox="0 0 12 12" aria-hidden="true" class="icon-xs transition-transform rotate-90" fill="none"><path d="M4.25 2.5 7.75 6l-3.5 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="flex h-5 shrink-0 items-center "><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="agent"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"></rect><path d="M4.8 6.4 6.6 8l-1.8 1.6M11.2 5.4v2.6M9.9 6.7h2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--timeline-branch)]">Windows checks</span><span class="sr-only">, Done</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-3" role="treeitem" data-timeline-item="3" data-timeline-state="failed" aria-level="2" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test on Windows</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm shrink-0  text-[color:var(--tone-error)] icon-sm shrink-0"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"></circle><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg><span class="shrink-0 text-[color:var(--tone-error)]">Failed</span><span class="min-w-0 truncate">Timed out on a slow disk</span><span class="ml-auto shrink-0 tabular-nums">7m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="dashed" class="pointer-events-none absolute border-[color:var(--border-strong)] border-dashed rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 32.75px; width: 12px;"></span><div id="_r_1s_-4" role="treeitem" data-timeline-item="4" data-timeline-state="abandoned" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-dashed border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-muted)] line-through">Wait longer for the disk</span><span class="sr-only">, Abandoned</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Undone, it still timed out</span><span class="ml-auto shrink-0 tabular-nums">5m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-5" role="treeitem" data-timeline-item="5" data-timeline-state="done" aria-level="1" aria-selected="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-[color:var(--border-strong)] bg-[color:var(--bg-selected)] ring-2 ring-inset ring-[color:var(--selection-edge)]  group-focus-visible/timeline:focus-ring-inset"><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Write the upload in smaller parts</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Edited 2 files</span><span role="img" aria-label="18 lines added, 5 lines removed" data-diff-stat-pill="" class="inline-flex h-control-xs shrink-0 items-stretch overflow-hidden whitespace-nowrap rounded-[var(--sem-radius-pill)] font-mono text-micro font-semibold leading-none tabular-nums "><span class="flex items-center px-1.5 bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]">+18</span><span class="flex items-center px-1.5 bg-[color:var(--tone-error-soft)] text-[color:var(--diff-removed)]">−5</span></span><span class="ml-auto shrink-0 tabular-nums">14m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-6" role="treeitem" data-timeline-item="6" data-timeline-state="running" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test again</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span role="img" aria-label="Running" class="working-mark shrink-0"><svg aria-hidden="true" class="working-mark__strip" viewBox="0 0 168 14" style="animation-delay: 0ms;"><circle cx="3.3" cy="8.9" r="1.35"></circle><circle cx="7" cy="8.9" r="1.35"></circle><circle cx="10.7" cy="8.9" r="1.35"></circle><circle cx="17.3" cy="6.5" r="1.35"></circle><circle cx="21" cy="8.9" r="1.35"></circle><circle cx="24.7" cy="8.9" r="1.35"></circle><circle cx="31.3" cy="5.5" r="1.35"></circle><circle cx="35" cy="6.5" r="1.35"></circle><circle cx="38.7" cy="8.9" r="1.35"></circle><circle cx="45.3" cy="6.5" r="1.35"></circle><circle cx="49" cy="5.5" r="1.35"></circle><circle cx="52.7" cy="6.5" r="1.35"></circle><circle cx="59.3" cy="8.9" r="1.35"></circle><circle cx="63" cy="6.5" r="1.35"></circle><circle cx="66.7" cy="5.5" r="1.35"></circle><circle cx="73.3" cy="8.9" r="1.35"></circle><circle cx="77" cy="8.9" r="1.35"></circle><circle cx="80.7" cy="6.5" r="1.35"></circle><circle cx="87.3" cy="8.9" r="1.35"></circle><circle cx="91" cy="8.9" r="1.35"></circle><circle cx="94.7" cy="8.9" r="1.35"></circle><circle cx="101.3" cy="8.9" r="1.35"></circle><circle cx="105" cy="8.9" r="1.35"></circle><circle cx="108.7" cy="8.9" r="1.35"></circle><circle cx="115.3" cy="8.9" r="1.35"></circle><circle cx="119" cy="8.9" r="1.35"></circle><circle cx="122.7" cy="8.9" r="1.35"></circle><circle cx="129.3" cy="8.9" r="1.35"></circle><circle cx="133" cy="8.9" r="1.35"></circle><circle cx="136.7" cy="8.9" r="1.35"></circle><circle cx="143.3" cy="8.9" r="1.35"></circle><circle cx="147" cy="8.9" r="1.35"></circle><circle cx="150.7" cy="8.9" r="1.35"></circle><circle cx="157.3" cy="8.9" r="1.35"></circle><circle cx="161" cy="8.9" r="1.35"></circle><circle cx="164.7" cy="8.9" r="1.35"></circle></svg></span><span class="min-w-0 truncate">Second of two runs</span><span class="ml-auto shrink-0 tabular-nums"><span>4m 0s</span></span></span></div></div></div></div></div></div><div class="contents"></div></div>
+</div>
+<div class="ds-surface-stage" data-mode="dark" data-theme="dark">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div role="tree" aria-label="Release 2.1" tabindex="0" aria-activedescendant="_r_1s_-5" data-timeline="list" class="group/timeline min-w-0 outline-none "><div role="none" class="max-w-[640px]"><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><div id="_r_1s_-0" role="treeitem" data-timeline-item="0" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-transparent bg-[color:var(--sem-color-bg-well)] hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Ship 2.1 once the upload test passes twice.</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-1" role="treeitem" data-timeline-item="1" data-timeline-state="done" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Build the three installers</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="terminal"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"></rect><path d="M5 6.5 7 8.5 5 10.5M8.5 10.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="min-w-0 truncate">Ran 3 commands</span><span class="ml-auto shrink-0 tabular-nums">4m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 24.75px; width: 15px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 34px; bottom: 0px;"></span><div id="_r_1s_-2" role="treeitem" data-timeline-item="2" data-timeline-state="done" aria-level="1" aria-selected="false" aria-expanded="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-sm px-1.5 py-0.5 hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><button type="button" tabindex="-1" data-timeline-fold="" aria-label="Collapse Windows checks" class="interactive inline-flex items-center justify-center rounded-xs  size-[var(--hit-target-min)] text-meta text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent disabled:hover:text-[color:var(--text-muted)] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45 focus-visible:focus-ring -mx-1.5 -my-0.5 shrink-0"><svg viewBox="0 0 12 12" aria-hidden="true" class="icon-xs transition-transform rotate-90" fill="none"><path d="M4.25 2.5 7.75 6l-3.5 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="flex h-5 shrink-0 items-center "><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="agent"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"></rect><path d="M4.8 6.4 6.6 8l-1.8 1.6M11.2 5.4v2.6M9.9 6.7h2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--timeline-branch)]">Windows checks</span><span class="sr-only">, Done</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-3" role="treeitem" data-timeline-item="3" data-timeline-state="failed" aria-level="2" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test on Windows</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm shrink-0  text-[color:var(--tone-error)] icon-sm shrink-0"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"></circle><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg><span class="shrink-0 text-[color:var(--tone-error)]">Failed</span><span class="min-w-0 truncate">Timed out on a slow disk</span><span class="ml-auto shrink-0 tabular-nums">7m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="dashed" class="pointer-events-none absolute border-[color:var(--border-strong)] border-dashed rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 32.75px; width: 12px;"></span><div id="_r_1s_-4" role="treeitem" data-timeline-item="4" data-timeline-state="abandoned" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-dashed border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-muted)] line-through">Wait longer for the disk</span><span class="sr-only">, Abandoned</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Undone, it still timed out</span><span class="ml-auto shrink-0 tabular-nums">5m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-5" role="treeitem" data-timeline-item="5" data-timeline-state="done" aria-level="1" aria-selected="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-[color:var(--border-strong)] bg-[color:var(--bg-selected)] ring-2 ring-inset ring-[color:var(--selection-edge)]  group-focus-visible/timeline:focus-ring-inset"><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Write the upload in smaller parts</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Edited 2 files</span><span role="img" aria-label="18 lines added, 5 lines removed" data-diff-stat-pill="" class="inline-flex h-control-xs shrink-0 items-stretch overflow-hidden whitespace-nowrap rounded-[var(--sem-radius-pill)] font-mono text-micro font-semibold leading-none tabular-nums "><span class="flex items-center px-1.5 bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]">+18</span><span class="flex items-center px-1.5 bg-[color:var(--tone-error-soft)] text-[color:var(--diff-removed)]">−5</span></span><span class="ml-auto shrink-0 tabular-nums">14m 0s</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-6" role="treeitem" data-timeline-item="6" data-timeline-state="running" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)] "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test again</span></span><span class="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]"><span role="img" aria-label="Running" class="working-mark shrink-0"><svg aria-hidden="true" class="working-mark__strip" viewBox="0 0 168 14" style="animation-delay: 0ms;"><circle cx="3.3" cy="8.9" r="1.35"></circle><circle cx="7" cy="8.9" r="1.35"></circle><circle cx="10.7" cy="8.9" r="1.35"></circle><circle cx="17.3" cy="6.5" r="1.35"></circle><circle cx="21" cy="8.9" r="1.35"></circle><circle cx="24.7" cy="8.9" r="1.35"></circle><circle cx="31.3" cy="5.5" r="1.35"></circle><circle cx="35" cy="6.5" r="1.35"></circle><circle cx="38.7" cy="8.9" r="1.35"></circle><circle cx="45.3" cy="6.5" r="1.35"></circle><circle cx="49" cy="5.5" r="1.35"></circle><circle cx="52.7" cy="6.5" r="1.35"></circle><circle cx="59.3" cy="8.9" r="1.35"></circle><circle cx="63" cy="6.5" r="1.35"></circle><circle cx="66.7" cy="5.5" r="1.35"></circle><circle cx="73.3" cy="8.9" r="1.35"></circle><circle cx="77" cy="8.9" r="1.35"></circle><circle cx="80.7" cy="6.5" r="1.35"></circle><circle cx="87.3" cy="8.9" r="1.35"></circle><circle cx="91" cy="8.9" r="1.35"></circle><circle cx="94.7" cy="8.9" r="1.35"></circle><circle cx="101.3" cy="8.9" r="1.35"></circle><circle cx="105" cy="8.9" r="1.35"></circle><circle cx="108.7" cy="8.9" r="1.35"></circle><circle cx="115.3" cy="8.9" r="1.35"></circle><circle cx="119" cy="8.9" r="1.35"></circle><circle cx="122.7" cy="8.9" r="1.35"></circle><circle cx="129.3" cy="8.9" r="1.35"></circle><circle cx="133" cy="8.9" r="1.35"></circle><circle cx="136.7" cy="8.9" r="1.35"></circle><circle cx="143.3" cy="8.9" r="1.35"></circle><circle cx="147" cy="8.9" r="1.35"></circle><circle cx="150.7" cy="8.9" r="1.35"></circle><circle cx="157.3" cy="8.9" r="1.35"></circle><circle cx="161" cy="8.9" r="1.35"></circle><circle cx="164.7" cy="8.9" r="1.35"></circle></svg></span><span class="min-w-0 truncate">Second of two runs</span><span class="ml-auto shrink-0 tabular-nums"><span>4m 0s</span></span></span></div></div></div></div></div></div><div class="contents"></div></div>
+</div>
+</div>
+<table class="catalog-surface-props"><tbody>
+<tr><td><code>label</code></td><td><code>string</code></td></tr>
+<tr><td><code>items</code></td><td><code>{ key, title, description?, icon?, kind?, branch?, state?, added?, removed?, startedAt?, endedAt? }[]</code></td></tr>
+<tr><td><code>selected?</code></td><td><code>string</code></td></tr>
+<tr><td><code>defaultSelected?</code></td><td><code>string</code></td></tr>
+<tr><td><code>layout?</code></td><td><code>'auto' | 'list' | 'graph'</code></td></tr>
+<tr><td><code>maxHeight?</code></td><td><code>'sm' | 'md' | 'lg' | 'none'</code></td></tr>
+<tr><td><code>onSelect?</code></td><td><code>action</code></td></tr>
+</tbody></table>
+<details class="catalog-source"><summary>Timeline as a surface</summary><pre><code>{
+  &quot;surfaceId&quot;: &quot;Timeline&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;dataModel&quot;: {
+    &quot;release&quot;: [
+      {
+        &quot;key&quot;: &quot;ask&quot;,
+        &quot;kind&quot;: &quot;note&quot;,
+        &quot;title&quot;: &quot;Ship 2.1 once the upload test passes twice.&quot;
+      },
+      {
+        &quot;key&quot;: &quot;build&quot;,
+        &quot;title&quot;: &quot;Build the three installers&quot;,
+        &quot;description&quot;: &quot;Ran 3 commands&quot;,
+        &quot;icon&quot;: &quot;terminal&quot;,
+        &quot;state&quot;: &quot;done&quot;,
+        &quot;startedAt&quot;: 1796807880000,
+        &quot;endedAt&quot;: 1796808120000
+      },
+      {
+        &quot;key&quot;: &quot;windows&quot;,
+        &quot;kind&quot;: &quot;branch&quot;,
+        &quot;title&quot;: &quot;Windows checks&quot;,
+        &quot;icon&quot;: &quot;agent&quot;,
+        &quot;state&quot;: &quot;done&quot;
+      },
+      {
+        &quot;key&quot;: &quot;windows-test&quot;,
+        &quot;branch&quot;: &quot;windows&quot;,
+        &quot;title&quot;: &quot;Run the upload test on Windows&quot;,
+        &quot;description&quot;: &quot;Timed out on a slow disk&quot;,
+        &quot;state&quot;: &quot;failed&quot;,
+        &quot;startedAt&quot;: 1796808120000,
+        &quot;endedAt&quot;: 1796808540000
+      },
+      {
+        &quot;key&quot;: &quot;wait&quot;,
+        &quot;title&quot;: &quot;Wait longer for the disk&quot;,
+        &quot;description&quot;: &quot;Undone, it still timed out&quot;,
+        &quot;icon&quot;: &quot;edit&quot;,
+        &quot;state&quot;: &quot;abandoned&quot;,
+        &quot;startedAt&quot;: 1796808540000,
+        &quot;endedAt&quot;: 1796808840000
+      },
+      {
+        &quot;key&quot;: &quot;fix&quot;,
+        &quot;title&quot;: &quot;Write the upload in smaller parts&quot;,
+        &quot;description&quot;: &quot;Edited 2 files&quot;,
+        &quot;icon&quot;: &quot;edit&quot;,
+        &quot;state&quot;: &quot;done&quot;,
+        &quot;added&quot;: 18,
+        &quot;removed&quot;: 5,
+        &quot;startedAt&quot;: 1796808840000,
+        &quot;endedAt&quot;: 1796809680000
+      },
+      {
+        &quot;key&quot;: &quot;again&quot;,
+        &quot;title&quot;: &quot;Run the upload test again&quot;,
+        &quot;description&quot;: &quot;Second of two runs&quot;,
+        &quot;state&quot;: &quot;running&quot;,
+        &quot;startedAt&quot;: 1796810160000
+      }
+    ]
+  },
+  &quot;components&quot;: [
+    {
+      &quot;id&quot;: &quot;root&quot;,
+      &quot;component&quot;: &quot;Timeline&quot;,
+      &quot;label&quot;: &quot;Release 2.1&quot;,
+      &quot;items&quot;: {
+        &quot;@path&quot;: &quot;/release&quot;
+      },
+      &quot;selected&quot;: {
+        &quot;@path&quot;: &quot;/view/step&quot;
+      },
+      &quot;defaultSelected&quot;: &quot;fix&quot;
     }
   ]
 }</code></pre></details>
