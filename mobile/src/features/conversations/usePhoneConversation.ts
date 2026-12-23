@@ -10,6 +10,7 @@ import {
   type ConversationThread,
 } from "../../api/desktopConversations";
 import {
+  latestConversationTransfer,
   parseConversationWireEvent,
   type ConversationCommand,
   type ConversationWireEvent as ConversationEvent,
@@ -1766,6 +1767,7 @@ export function usePhoneConversation(
     },
     [request],
   );
+  const transfer = useMemo(() => latestConversationTransfer(events), [events]);
   const retry = useCallback(() => {
     setNotice("");
     stream.current?.retry();
@@ -1845,6 +1847,8 @@ export function usePhoneConversation(
     /** What this desktop's chats offer here, from its Studio's welcome and this pairing's grant. */
     offers,
     ...projection,
+    /** Where the chat is, once it went to another machine or is on its way there; null for one that is here. */
+    transfer,
     /** A turn is in flight, or something works in the background. */
     busy: projection.busy || listedBackground,
     /** Nothing is in a turn, but an agent or a monitor still works. */

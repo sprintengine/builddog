@@ -125,6 +125,7 @@ async function machine(dir: string, name: string, origin: string) {
       told.push(message)
       await say(chat, message)
     },
+    name: () => name,
     installed: () => flags.installed,
     log: () => undefined,
   })

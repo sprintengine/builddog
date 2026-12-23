@@ -228,6 +228,21 @@ moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new a
 `src/main/conversation-runtime-switch.test.ts`, `src/server/core/conversation-host.agent-switch.test.ts`,
 `AgentChatView.paired.test.tsx`.
 
+**Continue on another machine** (a chat's menu moves the chat, its branch and its uncommitted work to another machine
+that has the same repository): each machine's half is `src/server/chat-transfer/chat-transfer-domain.ts`, with the
+code in `transfer-git.ts` and the file that travels in `transfer-package.ts`; the transcript's half is `departChat` and
+`receiveTranscript` in `src/main/conversation-runtime.ts`. The client carries it: `carryChat` and `keepChat` in
+`packages/client-runtime/src/chats/chatTransfer.ts`, used by
+`src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` and, on the phone,
+`mobile/src/features/conversations/chatTransfer.ts`. What a chat that left says in the composer's place is
+`src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx` and
+`mobile/src/features/conversations/ChatTransferBar.tsx`. Wire: `chatTransfer.*`
+(`packages/studio-protocol/src/chat-transfer.ts`, capability `chat-transfer`) and the event `chat_transferred`. Tests:
+`src/server/chat-transfer/chat-transfer-domain.test.ts`, `src/server/chat-transfer/transfer-git.test.ts`,
+`packages/client-runtime/test/chatTransfer.test.ts`,
+`src/renderer/src/components/workspace/otherMachines/chatTransfers.test.ts`,
+`mobile/src/features/conversations/chatTransfer.regression.test.js`.
+
 **What Claude scheduled in a chat** (a wakeup, a loop or a cron task, listed in the Running pill with when it runs;
 the chat's process is kept for it and the chat reads as resting): read from Claude Code's Stop hook, with the limits
 on how long a process is kept, in `src/main/providers/claude-schedules.ts`, followed in `claude-agent-provider.ts`

@@ -108,14 +108,19 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
   }
 
   let transferId: string
+  /** What each machine calls itself: one of them may be "this computer" to whoever asks. */
+  let cameFrom = source.place
+  let wentTo = destination.place
   let arrival: StudioChatTransferArrival | null = null
   try {
     const begun = await begin()
     transferId = begun.transferId
+    cameFrom = { ...source.place, name: begun.name }
     const known = await steady(() =>
       destination.ask((client) => client.rpc['chatTransfer.check']({ transferId, cli: begun.cli }), ASK_MS),
     )
     arrival = known.arrived
+    wentTo = { ...destination.place, name: known.name }
     if (!arrival) {
       if (known.refused) throw new StudioError('conflict', known.refused)
       await send(begun.bytes)
@@ -132,16 +137,16 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
     )
     return { ok: false, stayed, cancelled, message: cancelled ? '' : messageOf(error) }
   }
-  await steady(() => finish(options, transferId, arrival!)).catch(() => undefined)
+  await steady(() => finish(options, transferId, wentTo, arrival!)).catch(() => undefined)
   // The chat is on the other machine whatever the first one answered. One that
   // did not hear so stays locked, and hears it when the move is tried again.
   return { ok: true, arrival }
 
   async function begin() {
+    report({ stage: 'packing' })
     for (;;) {
       goOn()
       try {
-        report({ stage: 'packing' })
         return await steady(() => {
           goOn()
           return source.ask(
@@ -188,7 +193,7 @@ export async function carryChat(options: CarryChatOptions): Promise<ChatTransfer
               commandId: commandId(),
               bytes,
               workspaceId: options.project,
-              from: source.place,
+              from: cameFrom,
             }),
           STUDIO_CHAT_TRANSFER_ANSWER_MS,
         ),
@@ -212,15 +217,13 @@ class Unsettled extends Error {}
  */
 export async function keepChat(options: ChatTransferOptions & { transferId: string }): Promise<ChatTransferResult> {
   const { destination, transferId } = options
-  const arrival = await destination
-    .ask((client) => client.rpc['chatTransfer.check']({ transferId }), 15_000)
-    .then(
-      (known) => known.arrived,
-      () => null,
-    )
+  const known = await destination
+    .ask((client) => client.rpc['chatTransfer.check']({ transferId }), STUDIO_CHAT_TRANSFER_ANSWER_MS)
+    .catch(() => null)
+  const arrival = known?.arrived
   try {
-    if (arrival) {
-      await finish(options, transferId, arrival)
+    if (known && arrival) {
+      await finish(options, transferId, { ...destination.place, name: known.name }, arrival)
       return { ok: true, arrival }
     }
     await cancel(options)
@@ -235,10 +238,11 @@ function cancel({ chat, source, commandId }: ChatTransferOptions) {
 }
 
 function finish(
-  { source, destination, commandId }: ChatTransferOptions,
+  { source, commandId }: ChatTransferOptions,
   transferId: string,
+  place: StudioChatTransferPlace,
   arrival: StudioChatTransferArrival,
 ) {
-  const to = { ...destination.place, workspaceId: arrival.workspaceId, agentId: arrival.agentId }
+  const to = { ...place, workspaceId: arrival.workspaceId, agentId: arrival.agentId }
   return source.ask((client) => client.rpc['chatTransfer.finish']({ transferId, commandId: commandId(), to }), ASK_MS)
 }

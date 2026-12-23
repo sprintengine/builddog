@@ -7797,6 +7797,25 @@ export const en = {
           `Couldn’t reach this chat’s machine for ${seconds} seconds, so your message wasn’t sent.`,
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
+      // src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx and workspace/otherMachines/chatTransfers.ts
+      chatTransfer: {
+        continuesOn: (machine: string) => `This chat continues on ${machine}.`,
+        cutShort: (machine: string) => `The move to ${machine} did not finish.`,
+        waiting: (machine: string, why: string) => `Waiting to move to ${machine}. ${why}`,
+        packing: (machine: string) => `Getting the chat ready for ${machine}…`,
+        sending: (machine: string, percent: number) =>
+          `Sending the chat to ${machine}, ${percent}% done. Keep BuildDog open.`,
+        arriving: (machine: string) => `Starting the chat on ${machine}…`,
+        open: 'Open',
+        cancel: 'Cancel',
+        tryAgain: 'Try again',
+        keepItHere: 'Keep it here',
+        moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
+        couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
+        mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
+        machineNotConnected: (machine: string) => `${machine} is not connected.`,
+        noCopyThere: (machine: string) => `${machine} no longer has this project.`,
+      },
       subagentChatHost: {
         backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
         backUpToTheChat: 'Back up to the chat',
@@ -20248,6 +20267,8 @@ export const en = {
         snooze: 'Snooze',
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
+        continueOnAnotherMachine: 'Continue on another machine',
+        noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Find a project',
         noProjectMatches: 'No project matches',
         noOtherProject: 'No other project',
@@ -20410,6 +20431,10 @@ export const en = {
         fileUnderAnotherProjectOn: (machineName: string) =>
           `Move to another project on ${machineName}. Its agent works there from the next turn`,
         fileUnderAnotherProject: 'Move to another project. Its agent works there from the next turn',
+        continueOnAnotherMachine:
+          'Move this chat and its code, with uncommitted changes, to another of your machines. If its agent is working, the move waits',
+        noOtherMachineHasIt: 'None of your connected machines has a chat or project from this Git repository',
+        continueOn: (machineName: string) => `Continue this chat on ${machineName}`,
         moveTo: (project: string) => `Move to ${project}`,
         itIsInThisProject: 'It is in this project',
         worksInAWorktree: 'Works in a worktree of its project, so it can’t move',

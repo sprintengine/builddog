@@ -35,7 +35,7 @@ function machines(over: { source?: Steps; destination?: Steps } = {}) {
   const source = side('laptop', {
     begin: () => {
       locked = true
-      return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code' }
+      return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop' }
     },
     read: ({ offset }: { offset: number }) => ({
       dataBase64: PACKAGE.subarray(offset, offset + 5).toString('base64'),
@@ -52,7 +52,7 @@ function machines(over: { source?: Steps; destination?: Steps } = {}) {
   })
   const make = () => (arrived = ARRIVAL)
   const destination = side('desk', {
-    check: () => ({ arrived }),
+    check: () => ({ arrived, name: 'desk' }),
     receive: ({ offset, dataBase64 }: { offset: number; dataBase64: string }) => {
       if (offset === held.length) held = Buffer.concat([held, Buffer.from(dataBase64, 'base64')])
       return { received: held.length }
@@ -95,7 +95,7 @@ test('a chat is read from one machine, handed to the other, and the first is tol
     source: {
       begin: () => {
         if (busy-- > 0) throw new StudioError('busy', 'The agent is still working.')
-        return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code' }
+        return { transferId: ID, bytes: PACKAGE.length, cli: 'claude-code', name: 'laptop' }
       },
     },
   })
@@ -136,7 +136,7 @@ test('a dropped connection is asked again, and a chat that arrived already is no
 
 test('a refusal gives the chat back, and so does calling the move off', async () => {
   const refusing = machines({
-    destination: { check: () => ({ arrived: null, refused: 'codex is not installed on that machine.' }) },
+    destination: { check: () => ({ arrived: null, name: 'desk', refused: 'codex is not installed on that machine.' }) },
   })
   assert.deepEqual(await carryChat(refusing.options), {
     ok: false,
@@ -169,9 +169,9 @@ test('a chat that may have arrived stays locked until a person settles it', asyn
         throw lost()
       },
       check: () => {
-        if (!away) return { arrived: ARRIVAL }
+        if (!away) return { arrived: ARRIVAL, name: 'desk' }
         away = false
-        return { arrived: null }
+        return { arrived: null, name: 'desk' }
       },
     },
   })

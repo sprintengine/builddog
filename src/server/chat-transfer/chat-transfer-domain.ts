@@ -80,6 +80,8 @@ export type ChatTransferDeps = {
   settle(workspaceId: string, settled: boolean): void
   /** Send the first message of a chat that arrived, as BuildDog's own. */
   send(chat: { workspaceId: string; agentId: string }, message: string, commandId: string): Promise<void>
+  /** What this machine is called. */
+  name(): string
   /** False when the CLI is known not to be installed here. */
   installed(cli: string): boolean
   log(message: string): void
@@ -93,11 +95,14 @@ export type ChatTransferDomain = {
   begin(
     chat: Chat,
     to: StudioChatTransferPlace,
-  ): Answer<{ transferId: string; bytes: number; cli: string }, 'busy' | 'not_found' | 'conflict'>
+  ): Answer<{ transferId: string; bytes: number; cli: string; name: string }, 'busy' | 'not_found' | 'conflict'>
   read(transferId: string, offset: number): Answer<{ dataBase64: string }, 'not_found'>
   finish(transferId: string, to: StudioChatTransferPlace): Answer<Record<string, never>, 'not_found'>
   cancel(chat: Chat): Answer<Record<string, never>, 'not_found' | 'conflict'>
-  check(transferId: string, cli?: string): Promise<{ arrived: StudioChatTransferArrival | null; refused?: string }>
+  check(
+    transferId: string,
+    cli?: string,
+  ): Promise<{ arrived: StudioChatTransferArrival | null; refused?: string; name: string }>
   receive(transferId: string, offset: number, bytes: Buffer): Answer<{ received: number }, 'too_large'>
   arrive(input: {
     transferId: string
@@ -245,7 +250,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         worktree: record.worktree ?? null,
       }
       await write('out', row)
-      return { ok: true, value: { transferId: row.id, bytes, cli } }
+      return { ok: true, value: { transferId: row.id, bytes, cli, name: deps.name() } }
     } catch (error) {
       await stay(row)
       if (error instanceof ChatTransferError) return refused('conflict', error.message)
@@ -405,9 +410,12 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       return { ok: true, value: {} }
     },
     async check(transferId, cli) {
+      // One that is arriving is neither there nor not: whoever asks may give the chat back.
+      await underWay.get(`arrive:${transferId}`)?.catch(() => undefined)
       const arrived = await byId<StudioChatTransferArrival>(transferId, 'in')
       return {
         arrived: arrived?.body ?? null,
+        name: deps.name(),
         ...(cli && !deps.installed(cli) ? { refused: words().cliMissing(cli) } : {}),
       }
     },

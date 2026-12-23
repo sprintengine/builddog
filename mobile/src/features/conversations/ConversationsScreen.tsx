@@ -38,6 +38,7 @@ import { AppUpdateButton } from "../updates/AppUpdateButton";
 import { AgentsButton } from "../residents/AgentsButton";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
+import type { TransferMachine } from "./chatTransfer";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatHostMark, pullRequestMark, type MachineMarkView } from "./chatMarks";
 import type { ChatLineDetail } from "./chatGrouping";
@@ -167,6 +168,8 @@ export function ConversationsScreen({
     snoozeChat,
     markUnreadChat,
     moveChat,
+    transferChat,
+    transferMachines,
     changeChat,
     recentWorkspaces,
     streamingDesktops,
@@ -201,6 +204,10 @@ export function ConversationsScreen({
   const [moveTo, setMoveTo] = useState<
     { projects: PickableProject[]; current: string | null } | { failed: string } | null
   >(null);
+  // The chat whose "Continue on another machine" is choosing one, and the
+  // machines that have its repository: null while they are looked for.
+  const [transferRow, setTransferRow] = useState<ChatListRow | null>(null);
+  const [transferTo, setTransferTo] = useState<TransferMachine[] | null>(null);
   // The chat being renamed, and the name as typed so far.
   const [renameRow, setRenameRow] = useState<ChatListRow | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -430,6 +437,17 @@ export function ConversationsScreen({
         .catch(() => setMoveTo({ failed: appCopy.phone.conversations.chatsContext.theDesktopDidNotAnswer }));
     },
     [recentWorkspaces, sheetHandoff],
+  );
+  const askTransfer = useCallback(
+    (row: ChatListRow) => {
+      setMenuRow(null);
+      setTransferTo(null);
+      sheetHandoff.after(() => setTransferRow(row));
+      void transferMachines({ deviceId: row.deviceId, workspaceId: row.thread.workspaceId })
+        .catch(() => [])
+        .then(setTransferTo);
+    },
+    [sheetHandoff, transferMachines],
   );
   const moveInto = useCallback(
     (row: ChatListRow, project: PickableProject, current: boolean) => {
@@ -678,6 +696,12 @@ export function ConversationsScreen({
             sub={menuRow.worktree ? appCopy.phone.conversations.conversationsScreen.inAWorktree : undefined}
           />
         ) : null}
+        {menuRow?.transferable ? (
+          <SheetOption
+            label={appCopy.workspace.sidebar.contextMenus.continueOnAnotherMachine}
+            onPress={() => askTransfer(menuRow)}
+          />
+        ) : null}
         {menuRow?.settleable ? (
           <SheetOption
             label={
@@ -806,6 +830,40 @@ export function ConversationsScreen({
                   sub={project.key === moveTo.current ? appCopy.phone.conversations.conversationsScreen.current : undefined}
                 />
               ))
+          : null}
+      </BottomSheet>
+      <BottomSheet
+        onClose={() => setTransferRow(null)}
+        title={appCopy.workspace.sidebar.contextMenus.continueOnAnotherMachine}
+        visible={transferRow !== null}
+      >
+        {transferRow && transferTo === null ? (
+          <View style={styles.sheetLoading}><SkeletonRows label={appCopy.phone.conversations.conversationsScreen.readingProjects} /></View>
+        ) : null}
+        {transferRow && transferTo?.length === 0
+          ? [<Text key="none" style={styles.empty}>{appCopy.workspace.sidebar.chatMenuTooltips.noOtherMachineHasIt}</Text>]
+          : null}
+        {transferRow && transferTo
+          ? transferTo.map((machine) => (
+              <SheetOption
+                key={machine.place.environmentId}
+                label={machine.place.name}
+                onPress={() => {
+                  setTransferRow(null);
+                  void transferChat(
+                    {
+                      deviceId: transferRow.deviceId,
+                      workspaceId: transferRow.thread.workspaceId,
+                      agentId: transferRow.thread.agentId,
+                      title: chatRowTitle(transferRow).title,
+                    },
+                    machine,
+                  );
+                  // Its chat says how far the move is.
+                  onOpen({ deviceId: transferRow.deviceId, thread: transferRow.thread });
+                }}
+              />
+            ))
           : null}
       </BottomSheet>
       <BottomSheet

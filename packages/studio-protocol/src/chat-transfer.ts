@@ -45,11 +45,12 @@ export type StudioChatTransferMethodMap = {
    * Let the chat go to `to`: its session ends, it takes no more messages here,
    * and its conversation and work are packed. Refused `busy` while its agent
    * works or asks something, so that a client can ask again until it is done,
-   * and `conflict` for a chat that cannot move, in words.
+   * and `conflict` for a chat that cannot move, in words. `name` is what this
+   * machine is called, for the other one to say where the chat came from.
    */
   'chatTransfer.begin': {
     params: { commandId: string; workspaceId: string; agentId: string; to: StudioChatTransferPlace }
-    result: { transferId: string; bytes: number; cli: string }
+    result: { transferId: string; bytes: number; cli: string; name: string }
     errors: 'not_found' | 'conflict'
   }
   /** The packed bytes from `offset`, at most `STUDIO_CHAT_TRANSFER_CHUNK_BYTES`. */
@@ -73,10 +74,11 @@ export type StudioChatTransferMethodMap = {
   /**
    * What this Studio knows of a transfer on its way here: the chat that it
    * made, when it arrived already, or why it cannot take one that runs `cli`.
+   * One that is arriving is waited for. `name` is what this machine is called.
    */
   'chatTransfer.check': {
     params: { transferId: string; cli?: string }
-    result: { arrived: StudioChatTransferArrival | null; refused?: string }
+    result: { arrived: StudioChatTransferArrival | null; refused?: string; name: string }
   }
   /**
    * Bytes of a transfer. Answers how many are held now, which is where the

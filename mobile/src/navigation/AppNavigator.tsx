@@ -334,6 +334,10 @@ export function AppNavigator() {
                   ? () => backToChat(navigation, { ...chat, agentId: route.params.parent!.agentId })
                   : undefined
               }
+              onOpenLinked={({ environmentId, chatId }) =>
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
+                navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId })
+              }
               {...chatPushes(navigation, chat)}
               onOpenPanel={(panel) =>
                 navigation.push("SurfacePanel", {

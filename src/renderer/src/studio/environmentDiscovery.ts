@@ -7,6 +7,7 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
+  STUDIO_CHAT_TRANSFER_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
@@ -156,9 +157,16 @@ export type EnvironmentBrowse = {
   /**
    * What of its chats' records its Studio keeps for this one, as its welcome
    * says: `lifecycle` (`chat-lifecycle`), `unwatchPullRequest`
-   * (`pull-request-watch`), `move` (`chat-move`). Absent from a browse that did not reach it.
+   * (`pull-request-watch`), `move` (`chat-move`),
+   * `transfer` (`chat-transfer`). Absent from a browse that did not reach it.
    */
-  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean; regenerateTitle?: boolean }
+  chatRecord?: {
+    lifecycle: boolean
+    unwatchPullRequest: boolean
+    move?: boolean
+    regenerateTitle?: boolean
+    transfer?: boolean
+  }
   /** It starts a chat in a folder no workspace there names yet (`new-chat-folder`). */
   takesFolder: boolean
   /**
@@ -256,6 +264,7 @@ function chatRecordOf(client: StudioClient): NonNullable<EnvironmentBrowse['chat
     move: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_MOVE_CAPABILITY),
     regenerateTitle:
       client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY),
+    transfer: client.supports(STUDIO_CHAT_TRANSFER_CAPABILITY) && client.grant.owner !== false,
   }
 }
 

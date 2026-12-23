@@ -339,6 +339,18 @@ export function readConversationTransfer(payload: Record<string, unknown> | unde
   }
 }
 
+/** The same, from a chat's events: a turn that began since says that the chat is here. */
+export function latestConversationTransfer(
+  events: readonly { type: string; payload?: Record<string, unknown> }[],
+): ConversationTransfer | null {
+  for (let index = events.length - 1; index >= 0; index--) {
+    const event = events[index]!
+    if (event.type === 'chat_transferred') return readConversationTransfer(event.payload)
+    if (event.type === 'turn_started') return null
+  }
+  return null
+}
+
 /** Whether an event moves its chat to another agent, whose session knows nothing of the one before it. */
 export function movesToAnotherAgent(event: { type: string; payload?: Record<string, unknown> }): boolean {
   const from = event.type === 'context_handed_off' ? event.payload?.from : undefined

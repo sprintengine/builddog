@@ -1,3 +1,4 @@
+import { LOCAL_MACHINE_MARK_ID, shortHostName } from '../../shared/machine-identity'
 import { randomUUID } from 'node:crypto'
 import type { McpServerConfig } from '../../shared/electron-api'
 import { homedir, hostname } from 'node:os'
@@ -1390,8 +1391,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const host = createConversationHost({ origin: { kind: 'studio', reason: 'chat-transfer' } })
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
       const sent = key && (await host.command(key, 'studio-chat-transfer', commandId, { kind: 'send', message }))
+      // not-copy: it goes to the diagnostics log.
       if (!sent?.ok) throw new Error(sent ? sent.message : 'the chat has no folder')
     },
+    name: () =>
+      agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName()),
     installed: (cli) =>
       knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed !== false,
     log: (message) => {

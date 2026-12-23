@@ -154,6 +154,7 @@ export async function packWork(input: {
   const remote = await baseRemote(root)
   await requireNoUnpushedLfs(root, tip, tree, remote)
   const stagedTree = await git(root, ['write-tree'])
+  // not-copy: the message of two commits that live only while a chat moves, and that no branch keeps.
   const message = `BuildDog transfer ${input.id}`
   const staged = await git(root, ['commit-tree', stagedTree, '-p', tip, '-m', message], IDENTITY)
   const snapshot = await git(root, ['commit-tree', tree, '-p', staged, '-m', message], IDENTITY)
