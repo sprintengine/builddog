@@ -16,6 +16,7 @@ import {
 } from '../../shared/custom-agents'
 import { customAgentStore } from '../../server/custom-agents/custom-agent-store'
 import { ensureManagedRuntimeShims } from '../managed-runtime'
+import { customSignInCommandLine } from '../sign-in-command-line'
 import { acpEnvironment, type AcpProfile } from './acp-conversation-provider'
 import type { CleanText } from './acp-failures'
 
@@ -48,15 +49,23 @@ export function readOfferedSignIn(
   agent: CustomAgent,
   methods: readonly OfferedSignIn[],
   clean: CleanText,
+  platform?: NodeJS.Platform,
+  nodeFolder?: () => string | undefined,
 ): SignIn | null {
   const words = (method: OfferedSignIn) => clean(method.description?.trim() || method.name.trim())
   const terminal = methods.find((method) => method.type === 'terminal')
   if (terminal) {
-    const args = terminal.args ?? []
-    const command = [agent.command, ...agent.args, ...args.map(clean)].join(' ')
+    const { args = [], env = {} } = terminal
+    const cleanEnv = Object.fromEntries(Object.entries(env).map(([name, value]) => [name, clean(value)]))
+    const command = customSignInCommandLine(
+      agent,
+      { program: agent.command, args: args.map(clean), env: cleanEnv },
+      platform,
+      nodeFolder,
+    )
     return {
       hint: copy.server.customAgents.signInWithCommand(words(terminal), command),
-      terminal: agent.envNames.length === 0 ? { args, env: terminal.env ?? {} } : null,
+      terminal: agent.envNames.length === 0 ? { args, env } : null,
     }
   }
   const said = methods.map(words).filter(Boolean)
