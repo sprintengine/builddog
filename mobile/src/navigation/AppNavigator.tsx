@@ -11,6 +11,7 @@
 import { CommonActions, type NavigationState } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackNavigationProp } from "@react-navigation/native-stack";
 
+import { pairingMay } from "../api/pairingGrant";
 import { useReducedMotion } from "../components/motion";
 import { buildNotices, splitNotices, bellCount } from "../features/notices/noticesLogic";
 import { useNotices } from "../features/notices/NoticesContext";
@@ -187,7 +188,7 @@ export function AppNavigator() {
   const viewsPullRequests = (deviceId: string) => {
     const paired = sessions.find((candidate) => candidate.deviceId === deviceId);
     // The desktop reads a pull request in full for a pairing that may operate it.
-    return !!paired && paired.tailnetScopes.includes("workspace:operate");
+    return !!paired && pairingMay(paired, "workspace:operate");
   };
 
   return (

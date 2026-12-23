@@ -126,6 +126,7 @@ test("a read-only pairing is told it may not, and a desktop from before the prot
 test("only a grant that may operate the desktop drives its schedules", () => {
   assert.equal(canOperateSchedules({ tailnetScopes: ["workspace:read"] }), false);
   assert.equal(canOperateSchedules({ tailnetScopes: ["workspace:read", "workspace:operate"] }), true);
+  assert.equal(canOperateSchedules({ tailnetScopes: ["machine:operate"] }), true, "the owner's grant carries it");
 });
 
 test("when it runs next is a time to come", () => {
