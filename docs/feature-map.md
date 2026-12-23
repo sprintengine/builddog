@@ -1238,7 +1238,9 @@ A `Board` drawn as a list is in `componentsBoard.tsx`, and a `Drawer` beside the
 `componentsOverlays.tsx`, with the room for it measured in
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx`.
 The Timeline is in `componentsTimeline.tsx`, drawn with `src/renderer/src/components/ui/Timeline.tsx`. Where each item
-goes, in the list and in the graph, is worked out in `src/shared/timeline-layout.ts`, which the phone reads too. Tests:
+goes, in the list and in the graph, and whether anything stands under its title, is worked out in
+`src/shared/timeline-layout.ts`, which the phone reads too. Opening at the newest item and staying there (`follow`) is
+`useKeepEnd` in `Timeline.tsx`, and `staysAtEnd` in `mobile/src/features/panels/timelineLogic.ts` on the phone. Tests:
 `src/shared/timeline-layout.test.ts`, `src/renderer/src/components/ui/Timeline.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsTimeline.test.tsx`,
 `packages/extension-sdk/test/surface-timeline.test.ts`.
