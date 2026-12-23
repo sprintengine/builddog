@@ -102,6 +102,10 @@ test('⌘← and ⌘→ go back and forward from an empty text field, and move t
     field.innerHTML = '<div>words</div>'
     for (const target of [composer, field, monaco, terminal])
       expect(shellTakesChordFrom(commandId, target, 'darwin', { key, metaKey: true })).toBe(false)
+    // An open dialog keeps them, so the page behind it does not change.
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-modal="true"><button></button></div>')
+    const inDialog = document.querySelector('[role="dialog"] button')
+    expect(shellTakesChordFrom(commandId, inDialog, 'darwin', { key, metaKey: true })).toBe(false)
     // The bracket keys mean nothing to a text field, so they always act.
     expect(shellTakesChordFrom(commandId, composer, 'darwin', { key: '[', metaKey: true })).toBe(true)
   }

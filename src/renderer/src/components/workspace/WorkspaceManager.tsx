@@ -24,7 +24,7 @@ import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { planAgentConfigAdoption } from '../onboarding/agentConfigAdoption'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { Modal } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -4667,9 +4667,11 @@ export default function WorkspaceManager() {
   }, [runPersonCommand, disabledCommandIds])
 
   // A two-finger swipe on a Mac's trackpad goes back and forward, as the mouse
-  // buttons do. In a browser tab the swipe is the browser's own.
+  // buttons do. In a browser tab the swipe is the browser's own. Over an open
+  // dialog it does nothing, since a swipe across a picture in the viewer would
+  // change the chat behind it.
   const onSwipe = useStableCallback((direction: SwipeDirection) => {
-    if (useFirstRunSetup.getState().open) return
+    if (useFirstRunSetup.getState().open || document.querySelector(MODAL_SURFACE_SELECTOR)) return
     const commandId = direction === 'back' ? 'workspace.history.back' : 'workspace.history.forward'
     if (!disabledCommandIds.has(commandId)) runPersonCommand(commandId)
   })

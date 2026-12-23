@@ -71,6 +71,13 @@ function isTextFieldWithText(target: EventTarget | null | undefined): boolean {
   return target.querySelector('.cm-placeholder') === null && target.textContent !== ''
 }
 
+// A dialog over the window, which holds the keys while it is open.
+function isDialogTarget(target: EventTarget | null | undefined): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null | undefined
+  if (!element || typeof element.closest !== 'function') return false
+  return element.closest('[role="dialog"][aria-modal="true"]') != null
+}
+
 /**
  * Whether a shell command's chord is the shell's to take from where it was
  * pressed. Most commands are settled by `allowInEditableTarget` alone; these
@@ -89,7 +96,7 @@ function isTextFieldWithText(target: EventTarget | null | undefined): boolean {
  * - `workspace.history.back` and `.forward` (⌘[ and ⌘]) reach the composer,
  *   but never a terminal, where Ctrl+[ is Escape, nor the code editor, where
  *   they indent and outdent. ⌘← and ⌘→ are left to a text field that has text,
- *   where they move the caret to the ends of the line.
+ *   where they move the caret to the ends of the line, and to an open dialog.
  * - `workspace.switch.next` and `.previous` (⌘⇧], ⌘⇧[ and Ctrl+Tab among
  *   them) reach every text field and the terminal. In the code editor off
  *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
@@ -134,7 +141,10 @@ export function shellTakesChordFrom(
     return isChatTarget(target) || !isGlobalShortcutSuppressedTarget(target)
   }
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
-    return !isCodeSurfaceTarget(target) && !(isSidewaysArrowPress(press) && isTextFieldWithText(target))
+    return (
+      !isCodeSurfaceTarget(target) &&
+      !(isSidewaysArrowPress(press) && (isTextFieldWithText(target) || isDialogTarget(target)))
+    )
   if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
     // On macOS, Option with no Command or Control types a character (’, ” or
     // the grave accent), so a press like that stays with what it types into.

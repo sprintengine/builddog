@@ -295,6 +295,8 @@ function Hands({
       variant="seamless"
       resize="none"
       aria-label={words.typeOnThePage}
+      // What is typed here is the page's, so the window's own keys leave it alone.
+      data-suppress-shortcuts=""
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
