@@ -53,7 +53,6 @@ import {
   type ConversationCliRuntimeOverrides,
   type ConversationEvent,
   type ConversationSessionFrame,
-  type ConversationSubscribeInput,
   type ConversationInterruptInput,
   type ConversationListSessionsInput,
   type ConversationListSessionsResult,
@@ -96,6 +95,7 @@ import { redactEvent } from '../companion-agent-service'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
 import { clampToInvoker } from './extension-invocation'
 import type { UsageLimitResumer } from '../usage-limits/resume'
+import { createChatFollows, type ChatFollowSource } from './chat-follows'
 import { usageLimitCliOf } from './module-usage-limits'
 import { copy } from '../../shared/copy'
 
@@ -122,20 +122,10 @@ export type ModuleConversationRuntime = {
   onEvent(listener: (event: ConversationEvent) => void): () => void
 }
 
-/**
- * Follow one conversation's log from a cursor: snapshot (or only the events
- * after the cursor), a `synchronized` fence, then live events. The session
- * API's `subscribe`, which every other follower uses too.
- */
-export type ModuleConversationFollow = (
-  input: ConversationSubscribeInput,
-  listener: (frame: ConversationSessionFrame) => void,
-) => { dispose(): void; ready: Promise<void> }
-
 export type ModuleConversationDeps = {
   launch: (request: ConversationLaunchRequest) => Promise<ConversationLaunchResult>
   runtime: ModuleConversationRuntime
-  follow: ModuleConversationFollow
+  follow: ChatFollowSource
   /**
    * Patch a chat's agent record through the sequenced workspace bus. A preset
    * or model switch is written there as the chat view writes it, so the next
@@ -216,11 +206,11 @@ function failure(code: ModuleConversationErrorCode, message: string): Failure {
   return { ok: false, code, message }
 }
 
-function refKey(ref: ModuleConversationRef): string {
+export function refKey(ref: ModuleConversationRef): string {
   return `${ref.workspaceId}\u0000${ref.agentId}`
 }
 
-function isRef(value: unknown): value is ModuleConversationRef {
+export function isRef(value: unknown): value is ModuleConversationRef {
   const ref = value as ModuleConversationRef | null
   return (
     typeof ref === 'object' &&
@@ -284,12 +274,12 @@ function badCommandId(): Failure {
 }
 
 /** A follow's cursor as the session API takes it, or why it is not one. */
-function followCursor(
+export function followCursor(
   options: ModuleConversationFollowOptions | undefined,
 ): { afterSeq?: number; generation?: string; turnLimit?: number } | string {
   if (options === undefined) return {}
   if (typeof options !== 'object' || options === null)
-    return copy.main.moduleHost.moduleConversationService.followTakesAnObjectOf
+    return copy.main.moduleHost.moduleConversationService.optionsMustBeAnObject
   if (options.afterSeq !== undefined && !isNonNegativeInteger(options.afterSeq))
     return copy.main.moduleHost.moduleConversationService.afterSeqMustBeASequence
   if (
@@ -708,12 +698,8 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     last: string
   }
   const subscribers = new Map<string, Set<Subscriber>>()
-  // Every open follow's closer, so teardown ends them all.
-  const follows = new Set<() => void>()
-  // Follows of chats the host does not know yet (a workspace not loaded at
-  // startup): each is tried again whenever the workspaces change, and starts
-  // once its chat is known to be the module's.
-  const pendingFollows = new Set<() => void>()
+  // Every open follow, a chat's that the host does not know yet included.
+  const follows = createChatFollows({ follow: deps.follow, onWorkspacesChanged: deps.onWorkspacesChanged })
   const watchers = new Set<Watcher>()
   let unsubscribeRuntime: (() => void) | null = null
   let unsubscribeWorkspaces: (() => void) | null = null
@@ -756,26 +742,19 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     if (owner) refreshWatchers(owner)
   }
 
-  function onWorkspacesChanged(): void {
-    for (const retry of [...pendingFollows]) retry()
-    refreshWatchers()
-  }
-
   function ensureListening(): void {
     unsubscribeRuntime ??= deps.runtime.onEvent(onRuntimeEvent)
-    if ((watchers.size > 0 || pendingFollows.size > 0) && deps.onWorkspacesChanged)
-      unsubscribeWorkspaces ??= deps.onWorkspacesChanged(onWorkspacesChanged)
+    if (watchers.size > 0 && deps.onWorkspacesChanged)
+      unsubscribeWorkspaces ??= deps.onWorkspacesChanged(() => refreshWatchers())
     // A limit stopping a chat, or its resume being scheduled, changes its summary.
     if (watchers.size > 0 && deps.usageLimitResumes)
       unsubscribeResumes ??= deps.usageLimitResumes.onChanged(() => refreshWatchers())
   }
 
   function releaseIfIdle(): void {
-    if (watchers.size === 0 && pendingFollows.size === 0) {
+    if (watchers.size === 0) {
       unsubscribeWorkspaces?.()
       unsubscribeWorkspaces = null
-    }
-    if (watchers.size === 0) {
       unsubscribeResumes?.()
       unsubscribeResumes = null
     }
@@ -1097,74 +1076,13 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         if (owned && !owned.workingRoot)
           throw new Error(copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId))
         const followed = { workspaceId: ref.workspaceId, agentId: ref.agentId }
-        let open = true
-        const deliver = (frame: ModuleConversationStreamFrame) => {
-          try {
-            onFrame(frame)
-          } catch {
-            // A module's callback throwing is its own problem; the stream goes on.
-          }
-        }
-        let handle: { dispose(): void } | null = null
-        const close = () => {
-          if (!open) return
-          open = false
-          handle?.dispose()
-          follows.delete(close)
-          if (pendingFollows.delete(retry)) releaseIfIdle()
-        }
-        const start = (chat: OwnedChat) => {
-          if (!chat.workingRoot) {
-            close()
-            deliver({
-              type: 'error',
-              message: copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId),
-            })
-            return
-          }
-          handle = deps.follow(
-            {
-              key: { workspaceRoot: chat.workingRoot, workspaceId: ref.workspaceId, agentId: ref.agentId },
-              ...cursor,
-            },
-            (frame) => {
-              if (!open) return
-              // Read live, as `subscribe` reads it: a chat's record gone ends
-              // the stream with a sentence.
-              if (!findOwned(moduleId, followed)) {
-                close()
-                deliver({
-                  type: 'error',
-                  message: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
-                })
-                return
-              }
-              deliver(redactFrame(frame))
-            },
-          )
-          // A follow undone before the join answered drops what it set up.
-          if (!open) handle.dispose()
-        }
-        // A chat the host does not know yet (its workspace not loaded at
-        // startup) is followed from the moment it is known to be the module's,
-        // as `subscribe` attaches to it. Until then the follow delivers
-        // nothing, which is also all a ref to another's chat ever gets.
-        function retry(): void {
-          if (!open) return
-          const known = findOwned(moduleId, followed)
-          if (!known) return
-          pendingFollows.delete(retry)
-          releaseIfIdle()
-          start(known)
-        }
-        follows.add(close)
-        if (owned) {
-          start(owned)
-        } else {
-          pendingFollows.add(retry)
-          ensureListening()
-        }
-        return close
+        return follows.open({
+          ref: followed,
+          cursor,
+          find: () => findOwned(moduleId, followed),
+          gone: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
+          deliver: (frame) => onFrame(redactFrame(frame)),
+        })
       },
 
       transcript: (ref) => transcriptFor(moduleId, ref),
@@ -1229,8 +1147,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     forModule: serviceFor,
     registry,
     dispose() {
-      for (const close of [...follows]) close()
-      pendingFollows.clear()
+      follows.dispose()
       subscribers.clear()
       watchers.clear()
       unsubscribeWorkspaces?.()

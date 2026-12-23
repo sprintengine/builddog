@@ -148,7 +148,17 @@ import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagen
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
-import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
+import {
+  recalledConversationScroll,
+  rememberConversationScroll,
+  setConversationDisclosures,
+} from './agentChat/conversationViewState'
+import {
+  popSubagentViewsTo,
+  readSubagentViews,
+  showSubagentView,
+  useSubagentStackScope,
+} from './agentChat/subagentViewStack'
 import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeInTerminal'
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
 import { useListedBackgroundAgents, useListedSession } from './agentChat/useListedSession'
@@ -225,6 +235,7 @@ import {
   type ComposerTrigger,
 } from '../../../../shared/conversation/composerTrigger'
 import { useConversationSearchJump } from './agentChat/conversationSearchJump'
+import { MAX_DRAFT_CHARS } from './agentChat/draftStore'
 import { useTurnNavigation } from './agentChat/turnNavigation'
 import { TimelineMinimap } from './agentChat/TimelineMinimap'
 import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
@@ -236,7 +247,12 @@ import {
   type SelectionAnchor,
   type SelectionCitation,
 } from './agentChat/quoteSelection'
-import { pageQuoteAsMarkdown } from '../../../../shared/chat-quotes'
+import {
+  defangQuoteSyntax,
+  normaliseLineBreaks,
+  pageQuoteAsMarkdown,
+  quoteAsMarkdown,
+} from '../../../../shared/chat-quotes'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
@@ -875,6 +891,7 @@ function ConversationChatBodyAt({
     replayThroughSeq,
     announcement,
     restoreClipped,
+    catchUp,
     lastKnown,
   } = useConversationSession(binding.sessionRoot ?? workspaceRoot, workspaceId, agentId, { active: viewActive })
   // The chat's last-known conversation, drawn while its machine is not
@@ -1541,6 +1558,7 @@ function ConversationChatBodyAt({
     setAtBottom(false)
     return fetchEarlier()
   }, [fetchEarlier, atBottomRef, setAtBottom])
+  const stackScope = useSubagentStackScope()
   const { flashRowId, clearFlash, searching, jumpToRow } = useConversationSearchJump({
     workspaceId,
     agentId,
@@ -1560,6 +1578,37 @@ function ConversationChatBodyAt({
       void listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false })
     },
     reportError: setActionError,
+    items: {
+      caughtUp,
+      catchUp,
+      following: () => atBottomRef.current,
+      resumeFollowing: () => {
+        void listRef.current?.scrollToEnd({ animated: false })
+        atBottomRef.current = true
+        setAtBottom(true)
+      },
+      uncover: () => {
+        if (stackScope && readSubagentViews(stackScope.workspaceId, stackScope.rootAgentId).length > 0)
+          popSubagentViewsTo(stackScope.workspaceId, stackScope.rootAgentId, 0)
+      },
+      openFolds: (ids) => setConversationDisclosures(conversationKey, ids, true),
+      openLane: stackScope
+        ? (laneId, label) =>
+            showSubagentView(stackScope.workspaceId, stackScope.rootAgentId, {
+              kind: 'lane',
+              ownerAgentId: agentId,
+              laneId,
+              label,
+            })
+        : null,
+      scroller: () => {
+        const list = listRef.current
+        const root = list?.getScrollableNode()
+        return list && root
+          ? { root, scrollTo: (offset) => void list.scrollToOffset({ offset, animated: false }) }
+          : null
+      },
+    },
   })
   const turnNavigation = useTurnNavigation({ rows: timelineRows, listRef, jumpToRow })
   const stepTurn = turnNavigation.step
@@ -1687,7 +1736,14 @@ function ConversationChatBodyAt({
     openingRef.current = opening
   }, [opening])
   useEffect(() => {
-    if (!opening || landedOpening === opening || !hydrated || seeksSeenReply) return
+    if (!opening || landedOpening === opening || !hydrated) return
+    // A jump owns the position for this opening. It may be over before the
+    // chat has caught up, so the opening is spent now, ahead of both waits.
+    if (searching) {
+      setLandedOpening(opening)
+      return
+    }
+    if (seeksSeenReply) return
     const index = unreadRowIndex
     // A kept chat opened again draws what it held at once, and what was written
     // since arrives behind this join's fence: the reply nobody has seen may be
@@ -1695,7 +1751,7 @@ function ConversationChatBodyAt({
     // the opening waits for it rather than being spent on the end.
     if (index < 0 && !caughtUp) return
     setLandedOpening(opening)
-    if (index < 0 || searching) return
+    if (index < 0) return
     atBottomRef.current = false
     setAtBottom(false)
     setAnchoredUserId(null)
@@ -1711,10 +1767,10 @@ function ConversationChatBodyAt({
   }, [opening, landedOpening, hydrated, caughtUp, seeksSeenReply, unreadRowIndex, searching, atBottomRef, setAtBottom])
   // The page back the divider waits for, one at a time.
   useEffect(() => {
-    if (!seeksSeenReply || !caughtUp || loadingEarlier) return
+    if (!seeksSeenReply || searching || !caughtUp || loadingEarlier) return
     dividerPagesRef.current.pages += 1
     void fetchEarlier().catch(() => undefined)
-  }, [seeksSeenReply, caughtUp, loadingEarlier, fetchEarlier])
+  }, [seeksSeenReply, searching, caughtUp, loadingEarlier, fetchEarlier])
   const followedInitialSnapshot = useRef(false)
   useEffect(() => {
     if (!hydrated) return
@@ -3849,6 +3905,20 @@ function ConversationChatBodyAt({
       )
     else chatQuotes.cite(citation, { left: 0, right: 0, top: 0, bottom: 0 })
   }
+  // An extension's text (chatDelivery.ts): the same chip, or a blockquote for a
+  // machine that does not read a quote's token.
+  const insertExtensionQuoteRef = useRef<(text: string) => boolean>(() => false)
+  insertExtensionQuoteRef.current = (text) => {
+    if (transport.capabilities.quotes) {
+      if (!chatQuotes.insertFromExtension(text)) return false
+    } else {
+      const quote = quoteAsMarkdown(defangQuoteSyntax(normaliseLineBreaks(text)))
+      if (draft.length + quote.length + 4 > MAX_DRAFT_CHARS) return false
+      quoteIntoComposer(quote)
+    }
+    composerRef.current?.focus()
+    return true
+  }
   const goToQuoteSource = chatQuotes.goToSource
   const quoteActions = useMemo(() => ({ goToSource: goToQuoteSource }), [goToQuoteSource])
   // Replay: the conversation played back from its first message, drawn over
@@ -4056,6 +4126,7 @@ function ConversationChatBodyAt({
           quoteIntoComposerRef.current(text)
           composerRef.current?.focus()
         },
+        insertExtensionQuote: (text) => insertExtensionQuoteRef.current(text),
         insertPageQuote: (citation, anchor) => insertPageQuoteRef.current(citation, anchor),
         quoteMemory: () => quoteMemoryRef.current(),
         restartSession: () => void restartSessionRef.current(),

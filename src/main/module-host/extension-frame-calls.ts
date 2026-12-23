@@ -103,7 +103,15 @@ function frameLogAdmits(moduleId: string, now = Date.now()): boolean {
 
 /** The frame methods the window that drew the frame carries out. */
 type ClientFrameMethod =
-  'toast' | 'chat.draft' | 'doors.open' | 'nav.set' | 'nav.select' | 'tabs.focus' | 'links.open' | 'events.subscribe'
+  | 'toast'
+  | 'chat.draft'
+  | 'chat.quote'
+  | 'doors.open'
+  | 'nav.set'
+  | 'nav.select'
+  | 'tabs.focus'
+  | 'links.open'
+  | 'events.subscribe'
 
 /** The longest Settings key, and the most a Settings value may hold. */
 const MAX_SETTING_KEY_CHARS = 200

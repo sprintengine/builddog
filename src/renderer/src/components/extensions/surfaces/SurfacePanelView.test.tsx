@@ -138,6 +138,7 @@ test('a surface panel is drawn, refused and started again through the code that 
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
     openUrl: () => undefined,
     openChat: () => true,
+    quoteInChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -182,6 +183,7 @@ test('a press is sent with its own command id even where randomUUID is missing, 
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
     openUrl: () => undefined,
     openChat: () => true,
+    quoteInChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -219,6 +221,7 @@ test('a panel that stopped is tried again by subscribing afresh with the newest 
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null, args: 'first' },
     openUrl: () => undefined,
     openChat: () => true,
+    quoteInChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -265,7 +268,7 @@ test('a chat that this window cannot show is said in a sentence where the panel 
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   const studio = studioOver(panel)
   const asked: string[] = []
-  let held = false
+  let held: boolean | 'no-item' = false
   const session = createSurfacePanelSession({
     client: studio.client,
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
@@ -274,6 +277,7 @@ test('a chat that this window cannot show is said in a sentence where the panel 
       asked.push(chat.id)
       return held
     },
+    quoteInChat: () => 'too-long' as const,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -293,9 +297,15 @@ test('a chat that this window cannot show is said in a sentence where the panel 
   expect(asked).toEqual(['agent-9'])
   expect(host.textContent).toContain('That chat isn’t open in this window.')
 
+  // The chat came forward, but does not hold the place that the press named.
+  held = 'no-item'
+  now += 600
+  act(() => click(button()))
+  expect(host.textContent).toContain('That part of the chat isn’t there any more.')
+
   held = true
   now += 600
   act(() => click(button()))
-  expect(asked).toEqual(['agent-9', 'agent-9'])
+  expect(asked).toEqual(['agent-9', 'agent-9', 'agent-9'])
   expect(session.state().refused).toBeNull()
 })

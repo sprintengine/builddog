@@ -737,8 +737,12 @@ Anything else answers `{ focused: false }`. Before any of that, the window
 refuses a call that no press of the person's set off (`not_permitted`): a
 frame needs the person's activation while it holds the keyboard, and is admitted once and
 then not again for a second (`LINK_OPEN_COOLDOWN_MS`), as a sealed visual's
-link is. None of this has a wire capability: a window and its
-BuildDog are one build. The host capabilities `pull-requests`,
+link is. `chat.quote`, and the `item` that `tabs.focus` takes for a chat, find
+the chat in the same way and need the same press. None of this has a wire
+capability: a window and its BuildDog are one build. In a surface, `item` and
+`quoteInChat` belong to catalogue 10. A client that knows only an older
+catalogue refuses the whole surface with a sentence, so it never meets an
+argument that it does not know. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
 ### Skills and MCP servers from extensions

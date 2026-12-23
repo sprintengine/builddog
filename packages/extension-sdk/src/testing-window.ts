@@ -119,7 +119,8 @@ export type PanelControls = {
   loadMore(table: PanelTarget): Promise<void>
   expand(tree: PanelTarget, key: string): Promise<void>
   collapse(tree: PanelTarget, key: string): Promise<void>
-  selectItem(tree: PanelTarget, key: string): Promise<void>
+  /** An item of a Tree or a Timeline. */
+  selectItem(target: PanelTarget, key: string): Promise<void>
   activateItem(tree: PanelTarget, key: string): Promise<void>
   /** What BuildDog shows in a value control now, by the edit protocol. */
   valueOf(target: PanelTarget): unknown
@@ -185,6 +186,7 @@ const ROLES: Record<string, string> = {
   Stat: 'group',
   Sparkline: 'img',
   Steps: 'list',
+  Timeline: 'tree',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -781,8 +783,10 @@ export function createPanelWindow(host: PanelWindowHost): PanelWindow {
     selectItem: (target, key) =>
       host.act(() => {
         const at = resolve(target)
-        need(at, ['Tree'], 'selectItem')
-        treeItem(at, key)
+        need(at, ['Tree', 'Timeline'], 'selectItem')
+        if (at.node.type === 'Tree') treeItem(at, key)
+        else if (!((at.node.props.items ?? []) as Array<{ key: string }>).some((item) => item.key === key))
+          throw new Error(`This Timeline has no item "${key}".`)
         change(at, key, [{ key }])
       }),
     activateItem: (target, key) =>

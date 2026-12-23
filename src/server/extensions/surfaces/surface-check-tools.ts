@@ -398,7 +398,12 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
             hub.act(connectionId, viewer, up)
           },
           openUrl: (url) => opened.push(`url ${url}`),
-          openChat: (chat) => opened.push(`chat ${chat.workspaceId ? `${chat.workspaceId} ` : ''}${chat.id}`),
+          openChat: (chat) =>
+            opened.push(
+              `chat ${chat.workspaceId ? `${chat.workspaceId} ` : ''}${chat.id}${chat.item ? ` at ${chat.item}` : ''}`,
+            ),
+          quoteInChat: (quote) =>
+            opened.push(`quote ${quote.workspaceId ? `${quote.workspaceId} ` : ''}${quote.id}: ${quote.text}`),
           openFile: (file) => opened.push(`file ${file.workspaceId ? `${file.workspaceId} ` : ''}${file.path}`),
         })
       } catch (error) {

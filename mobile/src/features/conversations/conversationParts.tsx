@@ -35,6 +35,7 @@ import { createToolDetailCache, readToolDetail, type ToolDetail } from "./toolOu
 import { ToolOutputPanel, type ToolDetailState } from "./ToolOutputPanel";
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
 import { picturesOfSteps, toolPicture } from "./conversationImageLogic";
+import { PlaceLight, useLitPlace } from "./placeLight";
 import { DisclosureGlyph, SideQuestionGlyph, ThoughtGlyph, ToolKindGlyph } from "./toolGlyphs";
 import {
   type ConversationAgentNotice,
@@ -182,6 +183,7 @@ export const ToolStepRow = memo(function ToolStepRow({
   }, [open, expandsToPicture, detail, running, live, request, tool.id, cacheKey]);
   return (
     <View>
+      <PlaceLight ids={[tool.id]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -251,7 +253,10 @@ export function ToolGroup({ tools, source }: { tools: RowTool[]; source: StepDet
     <>
       {runs.map((run) =>
         run.kind === "reads" ? (
-          <KnowledgeReadsRow key={run.tools[0].id} tools={run.tools} />
+          <View key={run.tools[0].id}>
+            <PlaceLight ids={run.tools.map((tool) => tool.id)} />
+            <KnowledgeReadsRow tools={run.tools} />
+          </View>
         ) : run.kind === "search" ? (
           <ToolStepRow key={run.tools[0].id} tool={run.tools[0]} source={source} knowledge />
         ) : (
@@ -272,6 +277,12 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
   const steps = cards.length ? tools.filter((tool) => !cards.includes(tool)) : tools;
   const settled = steps.filter((tool) => tool.status !== "running");
   const running = steps.filter((tool) => tool.status === "running");
+  // A jump to a step that this fold hides opens it.
+  const lit = useLitPlace();
+  const holdsLit = lit !== null && settled.some((tool) => tool.id === lit);
+  useEffect(() => {
+    if (holdsLit) setOpen(true);
+  }, [holdsLit]);
   const group = describeToolGroup(settled);
   const clauses = [group.head, ...group.rest].join(" · ");
   const lines = group.lines
@@ -326,7 +337,10 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
         <ToolStepRow key={tool.id} tool={tool} source={source} />
       ))}
       {cards.map((tool) => (
-        <ShownStepCard key={tool.id} tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
+        <View key={tool.id}>
+          <PlaceLight ids={[tool.id]} over />
+          <ShownStepCard tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
+        </View>
       ))}
     </View>
   );

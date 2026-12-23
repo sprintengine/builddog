@@ -2,7 +2,8 @@ import type { ThemeRegistrationRaw } from 'shiki/core'
 
 // The one theme every code block and every contributed grammar is tokenized
 // in: each colour a `--sem-syntax-*` role, so a theme change needs no new
-// pass and a token's role can be read back from its colour.
+// pass and a token's role can be read back from its colour. The lines that a
+// diff adds and removes wear the diff colours, which are no code role.
 
 export const CODE_THEME = 'semantic-code'
 
@@ -17,6 +18,8 @@ export const CODE_THEME_REGISTRATION: ThemeRegistrationRaw = {
     { scope: ['constant.numeric', 'constant.language'], settings: { foreground: 'var(--sem-syntax-number)' } },
     { scope: ['entity.name.function', 'support.function'], settings: { foreground: 'var(--sem-syntax-function)' } },
     { scope: ['entity.name.type', 'support.type'], settings: { foreground: 'var(--sem-syntax-type)' } },
+    { scope: 'markup.inserted', settings: { foreground: 'var(--sem-color-diff-added)' } },
+    { scope: 'markup.deleted', settings: { foreground: 'var(--sem-color-diff-removed)' } },
   ],
 }
 

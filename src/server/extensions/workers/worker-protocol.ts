@@ -139,6 +139,7 @@ export type WorkerSurfaceInvoker = { clientId: string; deviceName?: string; gran
 export type WorkerSurfaceViewer = {
   id: string
   workspaceId: string | null
+  agentId?: string
   args?: unknown
   invoker: WorkerSurfaceInvoker
 }

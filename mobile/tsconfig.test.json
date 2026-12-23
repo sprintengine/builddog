@@ -33,6 +33,8 @@
     "src/features/conversations/chatSignInLogic.ts",
     "src/features/conversations/subagentLogic.ts",
     "src/features/conversations/quoteLogic.ts",
+    "src/features/conversations/chatPlaceLogic.ts",
+    "src/features/conversations/chatRequests.ts",
     "src/features/conversations/referenceLogic.ts",
     "src/features/conversations/chatPanelLogic.ts",
     "src/features/conversations/chatPillsLogic.ts",
@@ -117,6 +119,8 @@
     "src/features/conversations/chatLifecycleLogic.ts",
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
+    "src/components/screenFront.ts",
+    "src/features/panels/surface/sheetHolds.ts",
     "src/components/popoutPlacement.ts",
     "src/components/keyboardHeight.ts",
     "src/components/logoPaths.ts",
@@ -157,6 +161,8 @@
     "src/storage/transcriptMemory.ts",
     "src/features/panels/panelLogic.ts",
     "src/features/panels/boardLogic.ts",
+    "src/features/panels/timelineLogic.ts",
+    "../src/shared/timeline-layout.ts",
     "src/api/surfacePanels.ts",
     "../packages/extension-sdk/src/surfaces/index.ts"
   ]

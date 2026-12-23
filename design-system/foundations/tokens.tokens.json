@@ -1443,6 +1443,25 @@
           }
         }
       },
+      "timeline": {
+        "branch": {
+          "$type": "color",
+          "$value": "{ref.color.violet-600}",
+          "$description": "Ink of a side line of work in a timeline: the line that leaves the main one and comes back, and the title at its head (timeline component.md). Deep violet on light, light violet on dark, so the title clears AA on bg.surface.",
+          "$extensions": {
+            "com.builddog": {
+              "role": "identity",
+              "use": "A timeline's branch lines and the titles of its branch headers. It names a side line, whichever one it is, and never says how it is doing.",
+              "doNotUse": "Status (that is status.*), the accent, selection, a step's own title, or anything outside a timeline.",
+              "components": ["timeline"],
+              "modes": {
+                "light": "{ref.color.violet-600}",
+                "dark": "{ref.color.violet-300}"
+              }
+            }
+          }
+        }
+      },
       "agent-trail": {
         "ink": {
           "$type": "color",

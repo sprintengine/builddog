@@ -240,7 +240,7 @@ test('the worker and its panel', async () => {
 
 Every service and host method has a fake you can arrange and read back:
 `main.services.usage.record(...)`,
-`activity.addChat(...)`, `storage.peek(key)` and `storage.changeExternally(...)`
+`activity.addChat(...)` and `changeSteps(ref, items)`, `storage.peek(key)` and `storage.changeExternally(...)`
 (a `git pull` the watch hears), `github.respond(...)`, `respondGraphql(...)`
 and `respondDownload(...)`, `workspaces.close(id)` and `setGitInfo(id, ...)`,
 `main.setAppState(key, value)` (a Settings change the worker hears),

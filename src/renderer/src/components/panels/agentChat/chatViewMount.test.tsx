@@ -1096,7 +1096,11 @@ test('a chat already loaded opens at its New divider on its first frame when it 
   }
 })
 
-test('a kept chat whose unseen reply comes in its catch-up still opens at the New divider', async () => {
+test.each([
+  ['still opens at the New divider', false],
+  ['stays at the item that a jump went to before it', true],
+])('a kept chat whose unseen reply comes in its catch-up %s', async (_what, jumps) => {
+  const { requestConversationItem } = await import('../../../utils/conversationHistoryNavigation')
   const { noteChatLeft } = await import('./unreadDivider')
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const before = [
@@ -1108,7 +1112,7 @@ test('a kept chat whose unseen reply comes in its catch-up still opens at the Ne
   ]
   // Read and left while the agent was still at it: the window keeps what it
   // had then.
-  const folderPath = '/Users/dev/kept-catch-up'
+  const folderPath = `/Users/dev/kept-catch-up-${jumps}`
   const first = await mountChat({ events: before, folderPath })
   await first.act(async () =>
     first.emit({ type: 'synchronized', seq: before.at(-1)!.seq!, generation: 'kept' } as ConversationSessionFrame),
@@ -1127,18 +1131,25 @@ test('a kept chat whose unseen reply comes in its catch-up still opens at the Ne
     useWorkspaceStore.setState((state) => ({
       workspaces: state.workspaces.map((workspace) => ({ ...workspace, lastVisitedAt: 2_500 })),
     }))
+    let jumped: string | undefined
+    if (jumps) void requestConversationItem('workspace', 'agent', 'a').then((how) => (jumped = how))
     await chat.act(async () => useWorkspaceStore.getState().setActiveWorkspace('workspace'))
+    if (jumps) expect(jumped, 'the jump is over before the catch-up').toBe('shown')
     expect(listedKeys.current.indexOf('assistant:b'), 'the held transcript has no reply to b yet').toBe(-1)
     // The catch-up behind this join's fence.
     await chat.act(async () => {
       for (const next of after) chat.emit({ type: 'event', event: next })
       chat.emit({ type: 'synchronized', seq: after.at(-1)!.seq!, generation: 'kept' } as ConversationSessionFrame)
     })
-    for (let turn = 0; turn < 50 && !scrolledToIndex.length; turn++)
+    for (let turn = 0; turn < 50 && (jumps ? turn < 10 : !scrolledToIndex.length); turn++)
       await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
     const divider = listedKeys.current.indexOf('assistant:b')
     expect(divider).toBeGreaterThan(0)
     expect(chat.host.innerHTML).toContain('New since you last looked')
+    if (jumps) {
+      expect(scrolledToIndex.map((target) => target.index)).not.toContain(divider)
+      return
+    }
     expect(scrolledToIndex.at(-1), 'it lands at the divider').toEqual({ index: divider, viewPosition: 0 })
   } finally {
     noteChatLeft('workspace')

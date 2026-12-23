@@ -21,6 +21,11 @@ export type PanelViewValue = {
   /** A Link's or a Markdown link's own address, opened after the person is asked. */
   openLink(href: string): void;
   inert: boolean;
+  /**
+   * Whether a native sheet or dialog may show: not while another screen covers this one. One that
+   * is hidden for that is still open, so the panel hears nothing and it is back with the screen.
+   */
+  sheets: boolean;
   locale: string;
   /** The run that drew the tree: the edit protocol's count starts over with a new one. */
   run: string;

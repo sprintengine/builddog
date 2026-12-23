@@ -1,9 +1,9 @@
 // What the catalogue's functions do (packages/extension-sdk/src/components/
 // surface-catalog.ts says what they take). They run in the client that draws
 // the surface. `set`, `toggle` and `clear` change only this viewer's copy of
-// the data model; nothing here sends anything. `openUrl`, `openChat` and
-// `openFile` only ask the client to open something, which it does only after
-// a press.
+// the data model; nothing here sends anything. `openUrl`, `openChat`,
+// `openFile` and `quoteInChat` only ask the client to do something, which it
+// does only after a press.
 //
 // The functions see the data model through `FunctionScope`, so that this
 // module does not depend on the A2UI reader.
@@ -28,8 +28,15 @@ export type FunctionScope = {
  */
 export type SurfaceFileTarget = { path: string; line?: number; column?: number; workspaceId?: string }
 
-/** A chat to bring to the front: its agent's id, and the chat (`workspaceId`) that holds it; absent, the surface's. */
-export type SurfaceChatTarget = { id: string; workspaceId?: string }
+/**
+ * A chat to bring to the front: its agent's id, and the chat (`workspaceId`)
+ * that holds it; absent, the surface's. `item` is the id of a place in it, as
+ * the activity service names one: a step, a call, a message, a turn or a lane.
+ */
+export type SurfaceChatTarget = { id: string; workspaceId?: string; item?: string }
+
+/** A passage to put in a chat's message box as a quote, for the person to add to and send. */
+export type SurfaceChatQuote = { id: string; workspaceId?: string; text: string }
 
 export type FunctionHost = {
   /** The viewer's language, for numbers, amounts, dates and plurals. */
@@ -42,6 +49,8 @@ export type FunctionHost = {
   openChat(chat: SurfaceChatTarget): void
   /** Asks the client to bring a file to the front, in the workspace named or the surface's. */
   openFile(file: SurfaceFileTarget): void
+  /** Asks the client to put a quote in a chat's message box, in the workspace named or the surface's. */
+  quoteInChat(quote: SurfaceChatQuote): void
 }
 
 import { PATTERN_LIMITS, patternCost, readPattern } from './patterns.js'
@@ -56,6 +65,10 @@ const isPosition = (value: unknown): boolean => typeof value === 'number' && Num
 /** A workspace's id as an open may name it: a text of at most 200 characters. */
 const isWorkspaceId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200
+
+/** An id of something in a chat, as an open may name it: a text of at most 256 characters. */
+const isChatItem = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 256
 
 function isPresent(value: unknown): boolean {
   if (value === undefined || value === null) return false
@@ -294,7 +307,13 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
     openChat: (args) => {
       if (typeof args.id !== 'string' || args.id.length === 0 || args.id.length > 128) return
       if (args.workspaceId !== undefined && !isWorkspaceId(args.workspaceId)) return
-      host.openChat({ id: args.id, ...(args.workspaceId === undefined ? {} : { workspaceId: args.workspaceId }) })
+      const { item } = args
+      if (item !== undefined && !isChatItem(item)) return
+      host.openChat({
+        id: args.id,
+        ...(args.workspaceId === undefined ? {} : { workspaceId: args.workspaceId }),
+        ...(item === undefined ? {} : { item }),
+      })
     },
     openFile: (args) => {
       const { path, line, column, workspaceId } = args
@@ -308,6 +327,14 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
         ...(line === undefined ? {} : { line: line as number }),
         ...(column === undefined ? {} : { column: column as number }),
       })
+    },
+    quoteInChat: (args) => {
+      const { id, workspaceId, text } = args
+      if (typeof id !== 'string' || id.length === 0 || id.length > 128) return
+      if (workspaceId !== undefined && !isWorkspaceId(workspaceId)) return
+      // The client bounds the text, so that the person is told when it is too long.
+      if (typeof text !== 'string' || !text.trim()) return
+      host.quoteInChat({ id, ...(workspaceId === undefined ? {} : { workspaceId }), text })
     },
   }
 }
