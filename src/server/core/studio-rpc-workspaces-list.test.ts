@@ -6,9 +6,13 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { connect } from '../../../packages/client-runtime/src/public'
-import { STUDIO_CHAT_ROWS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
+import {
+  STUDIO_CHAT_ROWS_CAPABILITY,
+  STUDIO_RESIDENTS_CAPABILITY,
+} from '../../../packages/studio-protocol/src/handshake'
 import { defaultAgent } from '../../shared/agent-state'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
+import type { StudioResidents } from '../rpc/studio-residents'
 import { createStudioCore } from './studio-core'
 import { createStudioGateway } from './studio-gateway'
 import { createStudioRpc } from './studio-rpc'
@@ -189,6 +193,30 @@ test('a Studio without the desktop shell answers what a client reads before it s
   } finally {
     client.close()
     await rpc.stop().catch(() => undefined)
+    await core.shutdown?.()
+  }
+})
+
+test('a desktop that is given the long-lived agents serves them, and one that is not says nothing of them', async () => {
+  const core = createStudioCore(
+    createNodeStudioPlatform({ dataDir: join(scratch, 'data-residents'), packaged: false, version: '0.0.0-test' }),
+    { role: 'server' },
+  )
+  const gateway = createStudioGateway(core)
+  const residents = { snapshot: () => ({}), onChanged: () => () => undefined } as unknown as StudioResidents
+  try {
+    for (const given of [{ residents }, {}]) {
+      const rpc = createStudioRpc(core, gateway, given)
+      const client = await connect({
+        transport: rpc.shellTransport(),
+        client: { name: 'Studio desktop', kind: 'desktop' },
+        heartbeat: false,
+      })
+      assert.equal(client.supports(STUDIO_RESIDENTS_CAPABILITY), 'residents' in given)
+      client.close()
+      await rpc.stop().catch(() => undefined)
+    }
+  } finally {
     await core.shutdown?.()
   }
 })
