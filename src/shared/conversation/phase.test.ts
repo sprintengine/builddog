@@ -75,7 +75,10 @@ test('a turn is in progress while a chat starts, runs or waits on the person', (
   assert.equal(conversationTurnInProgress(summary('failed')), false)
   // A turn open, not the background work a finished one left running.
   assert.equal(conversationTurnOpen(summary('active')), true)
-  assert.equal(conversationTurnOpen(summary('ready', { phase: 'waiting_for_input' })), true)
+  assert.equal(conversationTurnOpen(summary('awaiting_approval', { phase: 'waiting_for_input' })), true)
+  assert.equal(conversationTurnOpen(summary('active', { phase: 'waiting_for_input' })), true)
+  // A question that the agent did not wait for stays up after its turn.
+  assert.equal(conversationTurnOpen(summary('ready', { phase: 'waiting_for_input' })), false)
   assert.equal(conversationTurnOpen(summary('ready', { backgroundAgents: 1 })), false)
   assert.equal(conversationTurnOpen(summary('ready', { backgroundTasks: [{ taskId: 'm-1', kind: 'monitor' }] })), false)
   assert.equal(conversationTurnOpen(summary('ready')), false)

@@ -15,6 +15,7 @@ import {
 } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
 import { useReducedMotion } from "../../components/motion";
+import { PrimaryButton } from "../../components/PrimaryButton";
 import { SendButton } from "../../components/SendButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -96,6 +97,7 @@ export function ChatComposer({
   picker,
   dictation,
   action,
+  resume,
   strip,
   stop,
 }: {
@@ -161,6 +163,8 @@ export function ChatComposer({
   };
   /** `followUp`: what a send mid-turn does, drawn on the send; a long press does the other. */
   action: ComposerAction;
+  /** In place of the send while the box is empty: lets the messages that a Stop held back go on. */
+  resume?: Pick<ComposerAction, "label" | "disabled" | "onPress"> | null;
   strip?: ReactNode;
   /** A stop beside the send, while a reply runs and the box holds words. */
   stop?: { label: string; disabled: boolean; onPress: () => void } | null;
@@ -316,15 +320,19 @@ export function ChatComposer({
               <StopGlyph color={colors.textMuted} size={iconSize.sm} />
             </Pressable>
           ) : null}
-          <SendButton
-            disabled={action.disabled}
-            hint={action.hint}
-            label={action.label}
-            onLongPress={action.onLongPress}
-            onPress={action.onPress}
-            renderIcon={(ink) => actionGlyph(action, colors[ink])}
-            variant={action.kind}
-          />
+          {resume ? (
+            <PrimaryButton disabled={resume.disabled} label={resume.label} onPress={resume.onPress} />
+          ) : (
+            <SendButton
+              disabled={action.disabled}
+              hint={action.hint}
+              label={action.label}
+              onLongPress={action.onLongPress}
+              onPress={action.onPress}
+              renderIcon={(ink) => actionGlyph(action, colors[ink])}
+              variant={action.kind}
+            />
+          )}
         </View>
       </View>
       {strip}

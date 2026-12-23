@@ -417,6 +417,15 @@ type StudioConversationMethodMap = {
    */
   'conversation.cancelQueued': Command<'cancelQueued'>
   /**
+   * Sends a message the desktop holds ahead of the others, into the running
+   * turn or in place of it, and moves one in the order they go (the
+   * conversation lane's `sendQueuedNow` and `moveQueued`).
+   */
+  'conversation.sendQueuedNow': Command<'sendQueuedNow'>
+  'conversation.moveQueued': Command<'moveQueued'>
+  /** Lets the messages that a person's Stop held back go on (the conversation lane's `resumeQueued`). */
+  'conversation.resumeQueued': Command<'resumeQueued'>
+  /**
    * Stops one agent the chat spawned, by the call that spawned it (its lane's
    * `toolUseId`; the conversation lane's `stopSubagent`), and leaves the chat,
    * its turn and its other agents running. Refused for an agent that is not
@@ -535,6 +544,9 @@ export const STUDIO_COMMAND_METHODS = {
   'conversation.setPermissionPreset': 'setPermissionPreset',
   'conversation.setModel': 'setModel',
   'conversation.cancelQueued': 'cancelQueued',
+  'conversation.sendQueuedNow': 'sendQueuedNow',
+  'conversation.moveQueued': 'moveQueued',
+  'conversation.resumeQueued': 'resumeQueued',
   'conversation.stopSubagent': 'stopSubagent',
   'conversation.messageSubagent': 'messageSubagent',
   'conversation.setReasoningEffort': 'setReasoningEffort',
@@ -858,6 +870,9 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
   ),
   'conversation.setModel': command('conversation.setModel', 'setModel', operateDurably),
   'conversation.cancelQueued': command('conversation.cancelQueued', 'cancelQueued'),
+  'conversation.sendQueuedNow': command('conversation.sendQueuedNow', 'sendQueuedNow'),
+  'conversation.moveQueued': command('conversation.moveQueued', 'moveQueued'),
+  'conversation.resumeQueued': command('conversation.resumeQueued', 'resumeQueued'),
   'conversation.stopSubagent': command('conversation.stopSubagent', 'stopSubagent'),
   'conversation.messageSubagent': command('conversation.messageSubagent', 'messageSubagent'),
   'conversation.setReasoningEffort': command('conversation.setReasoningEffort', 'setReasoningEffort'),

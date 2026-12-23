@@ -82,7 +82,8 @@ import {
   useClaudeUsageLimitPrefixes,
 } from '../usage-limits/sources'
 import type { PromptCacheTtl } from '../../shared/prompt-cache'
-import { leadingCommandFor, leadingSlashCommand } from '../conversation-commands/leading-command'
+import { leadingCommandFor } from '../conversation-commands/leading-command'
+import { leadingSlashCommand } from '../../shared/conversation/commands'
 import {
   conversationCommandsFor,
   publishConversationCommands,

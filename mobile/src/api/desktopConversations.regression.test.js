@@ -371,6 +371,8 @@ test("reads are the chat's methods, answered with ok beside their result", async
         ? { page: { events: [], hasMore: false, beforeCursor: null } }
         : method === "conversation.toolDetail"
           ? { detail: { input: {}, output: "done", status: "ok", clipped: false } }
+          : method === "conversation.askSideQuestion"
+            ? { ok: false, message: "This agent cannot answer side questions." }
           : { error: { code: "not_found", message: "That turn kept no checkpoint." } },
   });
   const stream = f.open();
@@ -381,6 +383,10 @@ test("reads are the chat's methods, answered with ok beside their result", async
   const detail = await stream.read({ type: "getToolDetail", toolUseId: "tool-1" });
   assert.equal(detail.detail.output, "done");
   await assert.rejects(stream.read({ type: "getTurnDiff", turnSeq: 3 }), /kept no checkpoint/);
+  const told = await stream.read({ type: "askSideQuestion", question: "Which file?" });
+  assert.equal(told.ok, false, "the chat's own refusal is its answer, not a failed read");
+  const [asked] = f.sent("conversation.askSideQuestion");
+  assert.deepEqual(asked.params, { key, commandId: asked.params.commandId, questionId: asked.params.questionId, question: "Which file?" });
   done(stream);
 });
 

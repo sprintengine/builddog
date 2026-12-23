@@ -619,3 +619,25 @@ test('an approval refused where the agent is handed it keeps no rule it saved on
   assert.deepEqual(chat.provider.resolved, [], 'the agent was never handed the answer')
   assert.equal(chat.summary()?.status, 'awaiting_approval', 'the request still waits')
 })
+
+test('a message that opens with a command is never steered: it is busy until the turn is over, then a turn of its own', async () => {
+  const chat = await setup()
+  const first = await chat.sendRunning('investigate')
+  const command = { sessionId: chat.sessionId, message: '/compact keep the plan', commandId: 'phone-1', steer: true }
+  const refused = await chat.runtime.sendTurn(command)
+  assert.equal(refused.ok, false)
+  assert.equal(!refused.ok && refused.code, 'busy')
+  assert.equal(!refused.ok && refused.untilTurnEnds, true, 'so that its sender queues it rather than asking again')
+  assert.deepEqual(chat.provider.steers, [])
+  assert.equal(chat.landed('/compact keep the plan'), undefined)
+  // A path is prose, and goes in as any message does.
+  const prose = chat.runtime.sendTurn({ sessionId: chat.sessionId, message: '/tmp is full', steer: true })
+  await until(() => chat.provider.steers.length === 1, 'the prose to be steered')
+  chat.provider.finish(first.turnId)
+  assert.equal((await prose).ok, true)
+  const sent = chat.runtime.sendTurn(command)
+  await until(() => chat.provider.streams.size === 2, 'the command to start its turn')
+  chat.provider.finish(Array.from(chat.provider.streams.keys()).at(-1)!)
+  assert.equal((await sent).ok, true)
+  assert.ok(chat.landed('/compact keep the plan'))
+})

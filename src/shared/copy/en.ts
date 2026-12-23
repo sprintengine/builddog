@@ -4828,6 +4828,7 @@ export const en = {
       compacting: 'Compacting',
       itsChatIsRevertingFiles: 'its chat is reverting files in it',
       thisAgentCannotTakeA: 'This agent can’t take a message while it’s working.',
+      aCommandGoesInA: 'A command can’t join work that’s already going',
       theAgentHasJustFinished: 'The agent has just finished. Your message goes next.',
       theAgentHasNotStarted: 'The agent has not started on the last message yet.',
       theAgentIsCarryingOn: 'The agent is still working by itself. Your message goes when it stops.',
@@ -7373,7 +7374,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {
         queuedMessage: 'Queued message',
-        edit: 'Edit',
+        editMessage: (message: string) => `Edit: ${message}`,
+        remove: 'Remove',
         sendNow: 'Send now',
         stopAndSend: 'Stop and send',
         answerTheOpenRequestFirst: 'Answer the agent’s request first. It’s waiting on you.',
@@ -7383,8 +7385,6 @@ export const en = {
         giveThisToTheAgent: (shortcutLabel: unknown) => `Give this to the agent while it works (${shortcutLabel})`,
         stopTheReplyAndSend: (shortcutLabel: unknown) => `Stop the reply and send this instead (${shortcutLabel})`,
         takeItBackIntoThe: 'Move back to the message box',
-        queued: 'Queued',
-        sendsWhenThisTurnEnds: 'Sends when this turn ends',
       },
       // src/renderer/src/components/panels/agentChat/quoteHighlights.tsx
       quoteHighlights: {
@@ -7977,6 +7977,11 @@ export const en = {
       yourQueuedMessageWasNot: 'Your queued message wasn’t sent',
       itSBackInThe: (picturesNotKept: number) =>
         `It's back in the message box. Send it again.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'Its picture was' : `${picturesNotKept} of its pictures were`} too big to keep. Attach ${picturesNotKept === 1 ? 'it' : 'them'} again.` : ''}`,
+      yourQueuedMessagesWereNot: 'Your queued messages weren’t sent',
+      theyWaitAboveThe: (picturesNotKept: number) =>
+        `They’ll go after your next message, or press Send now on one.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'One picture was' : `${picturesNotKept} pictures were`} too big to keep.` : ''}`,
+      oneAheadOfItWaits: 'A message ahead of this one is waiting here.',
+      stoppedBeforeItWent: 'The turn was stopped before this message was sent.',
       theMessageDidNotReach: 'Couldn’t deliver your message to the agent. Try again.',
       queuedMessageKeptHere: (serverName: unknown) =>
         `${serverName} couldn’t keep a queued message, so it’s waiting in this window`,
@@ -8006,7 +8011,6 @@ export const en = {
       onItsWayToSends: (machineName: unknown) => `On its way to ${machineName}. Sends after this turn`,
       takeItBackIntoThe: "Move back to the message box (attachments won't be kept)",
       couldnTSendIt: (machineName: unknown) => `${machineName} couldn't send it`,
-      sendsItAfterThisTurn: (machineName: unknown) => `${machineName} sends it after this turn`,
       partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
       retry: 'Retry',
       message: (label: unknown) => `Message ${label}`,
@@ -8018,6 +8022,9 @@ export const en = {
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,
       theOtherMachine: 'the other machine',
       couldNotRemoveQueuedMessage: "Couldn't remove the queued message.",
+      couldNotResumeTheQueue: "Couldn't resume the queued messages.",
+      resume: 'Resume',
+      couldNotMoveQueuedMessage: "Couldn't move the queued message.",
       newReplies: (count: number) => `${count} new ${count === 1 ? 'reply' : 'replies'}`,
       thisChatCouldNotBe: 'Couldn’t read this chat.',
       thisChatHasNoFolder: 'This chat has no folder to hand off from.',
@@ -8064,7 +8071,6 @@ export const en = {
       thisChat: 'this chat',
       queuing: 'Queuing',
       couldntSend: (failure: unknown) => `Couldn't send: ${failure}`,
-      queued: 'Queued',
       yourDraftIsKeptFor: 'Your draft will still be here after you answer',
     },
     // src/renderer/src/components/panels/AgentPanel.tsx
@@ -9700,11 +9706,14 @@ export const en = {
         opensTheFilesThisTurn: 'Opens the files this turn changed.',
         newSinceYouLastLooked: 'New since you last looked',
         new: 'New',
+        resume: 'Resume',
         stopsTheReplyTheQueued: 'Stops the reply; the queued message then sends',
         stopAndSend: 'Stop and send',
         takesItBackFromThe: 'Cancels this queued message without sending it.',
         takesItBackFromThe2: 'Moves this queued message back into the composer.',
         takesItBackIntoThe: 'Moves this message back into the composer.',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
         scrollsToTheEndOf: 'Scrolls to the end of the chat.',
         pLAN: 'PLAN',
         openPlan: 'Open plan',
@@ -10204,12 +10213,17 @@ export const en = {
         titleAndConnection: 'Title and connection',
         titleProjectAndConnection: 'Title, project and connection',
       },
+      // mobile/src/features/conversations/sideQuestion.ts
+      sideQuestion: {
+        thisAgentTakesNone: 'This agent can’t answer side questions.',
+        typeTheQuestion: 'Type your question after /btw.',
+        askingTheAgent: 'Asking the agent…',
+      },
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
         notSent: 'Not sent',
         waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
         pendingDelivery: 'Waiting to send…',
-        queuedOnTheDesktopSends: 'Queued on the desktop · sends when this turn ends',
         queuingOnTheDesktop: 'Queuing on the desktop…',
         queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
         queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
@@ -15947,6 +15961,7 @@ export const en = {
         theAgentIsNotRunning: 'The agent isn’t running in this chat. Send a message to see its context usage.',
         thisDesktopDoesNotResume: 'You can’t resume chats on this desktop from another device.',
         thisDesktopHoldsNoQueued: 'This desktop has no queued messages.',
+        answerTheAgentFirst: 'Answer the agent first, then send this message.',
         thisMessageWasWrittenA:
           'You wrote this message a while ago, so it was not sent. Send it again if you still want to.',
         thisChatHasNoAgent: 'This chat has no agent running. Send it a message, then try again.',

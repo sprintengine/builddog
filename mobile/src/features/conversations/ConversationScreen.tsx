@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Alert,
   AppState,
@@ -196,7 +196,8 @@ import { useChatVisits } from "./useChatVisits";
 import { messageCopyText, replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
-import { pendingLine, queuedBubbles, queuedCarryLine, queuedLine, type QueuedBubble } from "./queuedSends";
+import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
+import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
@@ -825,6 +826,20 @@ export function ConversationScreen({
         setText(message);
       }
       if (!message.trim() && !uploads.length) return;
+      // `/btw` is asked beside the chat, never sent into it.
+      const aside = sideQuestionOf(message, {
+        answers: activeThread.capabilities?.sideQuestion,
+        uploads: uploads.length,
+      });
+      if (aside) {
+        if ("refusal" in aside) {
+          chat.setNotice(aside.refusal);
+          return;
+        }
+        setText("");
+        askAside(aside.question, message);
+        return;
+      }
       if (sendAt !== null) {
         // Scheduled: the desktop keeps the words and sends them at the time,
         // whether or not this phone is awake then. Words alone, as the
@@ -933,12 +948,25 @@ export function ConversationScreen({
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
   };
-  const actOnScheduled = (action: Promise<{ ok: true } | { ok: false; message: string }>) => {
+  const actOnDesktop = (action: Promise<{ ok: true } | { ok: false; message: string }>) => {
     void action.then((result) => {
       if (mounted.current && !result.ok) chat.setNotice(result.message);
     });
   };
-  // A held message the chat refused waits on the person; Remove gives it up.
+  // The answer shows in the transcript, where the desktop keeps it. A question
+  // that got none is back in the composer, ahead of what was typed since.
+  const askAside = (question: string, message: string) => {
+    const asking = { text: appCopy.phone.conversations.sideQuestion.askingTheAgent, alert: false };
+    setControlNote(asking);
+    void chat.askSideQuestion(question).then((result) => {
+      if (!mounted.current) return;
+      setControlNote((note) => (note === asking ? null : note));
+      if (result.ok) return;
+      setText((previous) => (previous.trim() ? `${message}\n${previous}` : message));
+      chat.setNotice(result.message);
+    });
+  };
+  // Remove gives up a message the desktop holds.
   const removeHeld = (queuedId: string) => {
     void chat.cancelHeld(queuedId).then((result) => {
       if (mounted.current && !result.ok) chat.setNotice(result.message);
@@ -1517,6 +1545,7 @@ export function ConversationScreen({
     () => queuedBubbles({ desktop: chat.desktopHeld, handing: chat.handing, phone: chat.queued }),
     [chat.desktopHeld, chat.handing, chat.queued],
   );
+  const canResume = resumeOffered(chat.desktopHeld, chat.turnBusy);
   const queuedShown = bubbles.length > 0 && canOperate && !pending;
   // The pills show wherever the chat can be read; the composer, with the MCP
   // and Skills buttons beside its "+", only while `composerShown`.
@@ -2008,23 +2037,54 @@ export function ConversationScreen({
           onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
         >
           {queuedShown ? (
-            <View pointerEvents="box-none" style={styles.floating}>
+            <QueuedList scrolls={bubbles.length > 3}>
               {bubbles.map((bubble) => (
                 <QueuedEntry
                   key={bubble.key}
                   bubble={bubble}
                   live={chat.state === "live"}
                   canAct={canAct}
-                  stoppable={chat.turnBusy && !!activeThread.capabilities?.interrupt}
-                  onStop={() => command({ kind: "interrupt" })}
+                  sendNow={
+                    bubble.where === "handing"
+                      ? null
+                      : !chat.turnBusy
+                      ? bubble.where === "desktop" && bubble.onHold
+                        ? "steer"
+                        : null
+                      : bubble.where === "desktop" &&
+                          !bubble.command &&
+                          chat.takesSteer &&
+                          activeThread.capabilities?.steer
+                        ? "steer"
+                        : activeThread.capabilities?.interrupt
+                          ? "stop"
+                          : null
+                  }
+                  onSendNow={() =>
+                    bubble.where === "desktop"
+                      ? actOnDesktop(chat.sendHeldNow(bubble.queuedId))
+                      : void command({ kind: "interrupt" })
+                  }
                   onEdit={() => {
                     if (bubble.where === "phone") editQueued(bubble);
                     else if (bubble.where === "desktop") editHeld(bubble.queuedId, bubble.text);
                   }}
-                  onRemove={bubble.where === "desktop" ? () => removeHeld(bubble.queuedId) : undefined}
+                  onRemove={() => {
+                    if (bubble.where === "phone")
+                      void Promise.resolve(chat.cancelQueued(bubble.commandId)).catch((error: Error) =>
+                        chat.setNotice(error.message),
+                      );
+                    else if (bubble.where === "desktop") removeHeld(bubble.queuedId);
+                  }}
+                  moves={(["up", "down"] as const).flatMap((way) => {
+                    const to = bubble.where === "desktop" ? heldMove(chat.desktopHeld, bubble.queuedId, way) : null;
+                    return to && bubble.where === "desktop"
+                      ? [{ way, move: () => actOnDesktop(chat.moveHeld(bubble.queuedId, to)) }]
+                      : [];
+                  })}
                 />
               ))}
-            </View>
+            </QueuedList>
           ) : null}
           {pillsShownHere ? (
             <ChatPills
@@ -2058,7 +2118,7 @@ export function ConversationScreen({
                               <ComposerTrayAction
                                 disabled={!canAct}
                                 label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                                onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                                onPress={() => actOnDesktop(chat.sendScheduledNow(message.id))}
                               />
                               <ComposerTrayAction
                                 disabled={!canAct}
@@ -2068,7 +2128,7 @@ export function ConversationScreen({
                               <ComposerTrayAction
                                 disabled={!canAct}
                                 label={appCopy.phone.conversations.conversationScreen.delete}
-                                onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                                onPress={() => actOnDesktop(chat.cancelScheduled(message.id))}
                               />
                             </>
                           )
@@ -2247,6 +2307,12 @@ export function ConversationScreen({
                 }
                 // Stop stays in reach while words wait in the box: the send
                 // took its place, and emptying the box to find it lost them.
+                // What a Stop held back goes on, where the send would stand idle.
+                resume={
+                  canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                    ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
+                    : null
+                }
                 stop={
                   stoppable && hasText
                     ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
@@ -2911,43 +2977,75 @@ function UnreadDivider() {
   );
 }
 
+/** The queued messages over the transcript's foot. More than a few scroll, so that they never cover the chat. */
+function QueuedList({ scrolls, children }: { scrolls: boolean; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  return scrolls ? (
+    <ScrollView contentContainerStyle={styles.floating} style={styles.floatingScroll}>
+      {children}
+    </ScrollView>
+  ) : (
+    <View pointerEvents="box-none" style={styles.floating}>
+      {children}
+    </View>
+  );
+}
+
 /**
- * One message waiting behind the running turn, in the dashed bubble over the
- * transcript's foot, with where it waits under it and what can be done about
- * it. A message the desktop holds is one entry however many were queued in
- * the turn, a line apiece, as the desktop joins them; one the chat refused
- * when its turn came says why in the error ink and offers Remove beside Edit.
- * A message on its way to the desktop offers nothing until the desktop has
- * it: it can be taken back only by the id the desktop's list gives it.
- * Not memoised: the screen hands it fresh handlers each draw, and there are
- * one or two of them, against a transcript the list already holds still.
+ * One message waiting for a turn of its own, in the dashed bubble over the
+ * transcript's foot. A tap on it takes it back into the composer, and a long
+ * press moves it among the others that the desktop holds. One the chat refused
+ * when its turn came says why in the error ink. A message on its way to the
+ * desktop offers nothing until the desktop has it: it can be acted on only by
+ * the id the desktop's list gives it. Not memoised: the screen hands it fresh
+ * handlers each draw, and there are few of them, against a transcript the list
+ * already holds still.
  */
 function QueuedEntry({
   bubble,
   live,
   canAct,
-  stoppable,
-  onStop,
+  sendNow,
+  onSendNow,
   onEdit,
   onRemove,
+  moves,
 }: {
   bubble: QueuedBubble;
   live: boolean;
   canAct: boolean;
-  /** A turn is running that the chat's agent can be stopped from. */
-  stoppable: boolean;
-  onStop: () => void;
+  /** How the message can go now: into the running turn, or in place of it. */
+  sendNow: "steer" | "stop" | null;
+  onSendNow: () => void;
   onEdit: () => void;
-  onRemove?: () => void;
+  onRemove: () => void;
+  /** The places it can move to, one up or one down. */
+  moves: { way: "up" | "down"; move: () => void }[];
 }) {
   const styles = useThemedStyles(createStyles);
+  const words = appCopy.phone.conversations.conversationScreen;
+  const [moving, setMoving] = useState(false);
   const failed = bubble.where === "desktop" && bubble.failure !== undefined;
   const uploads = bubble.where === "desktop" ? [] : (bubble.uploads ?? []);
   const carries = bubble.where === "desktop" ? queuedCarryLine(bubble.carries) : null;
   const text = bubble.text || (uploads.length ? attachmentsOnlyText(uploads) : (carries ?? ""));
+  const line = queuedLine(bubble, live);
+  const actionable = bubble.where === "phone" || (bubble.where === "desktop" && canAct);
+  const moveLabel = (way: "up" | "down") => (way === "up" ? words.moveUp : words.moveDown);
   return (
     <View pointerEvents="box-none" style={styles.queuedItem}>
-      <View style={styles.queuedBubble}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={bubble.where === "desktop" ? words.takesItBackFromThe2 : words.takesItBackIntoThe}
+        accessibilityActions={actionable ? moves.map(({ way }) => ({ name: way, label: moveLabel(way) })) : []}
+        disabled={!actionable}
+        onAccessibilityAction={(event) =>
+          moves.find(({ way }) => way === event.nativeEvent.actionName)?.move()
+        }
+        onLongPress={moves.length ? () => setMoving(true) : undefined}
+        onPress={onEdit}
+        style={({ pressed }) => [styles.queuedBubble, pressed ? styles.jumpPressed : null]}
+      >
         <Text numberOfLines={6} style={styles.queuedText}>
           {messageInline(text)}
         </Text>
@@ -2956,53 +3054,53 @@ function QueuedEntry({
             {carries}
           </Text>
         ) : null}
-      </View>
-      <View style={styles.queuedLine}>
-        <Text
-          accessibilityRole={failed ? "alert" : undefined}
-          numberOfLines={2}
-          style={[styles.meta, styles.queuedMeta, failed ? styles.queuedFailed : null]}
-        >
-          {queuedLine(bubble, live)}
-        </Text>
-        {stoppable && !failed && bubble.where !== "handing" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={appCopy.phone.conversations.conversationScreen.stopsTheReplyTheQueued}
-            disabled={!canAct}
-            hitSlop={space.md}
-            onPress={onStop}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.stopAndSend}</Text>
-          </Pressable>
-        ) : null}
-        {failed && onRemove ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={appCopy.phone.conversations.conversationScreen.takesItBackFromThe}
-            disabled={!canAct}
-            hitSlop={space.md}
-            onPress={onRemove}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.remove}</Text>
-          </Pressable>
-        ) : null}
-        {bubble.where !== "handing" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={
-              bubble.where === "desktop"
-                ? appCopy.phone.conversations.conversationScreen.takesItBackFromThe2
-                : appCopy.phone.conversations.conversationScreen.takesItBackIntoThe
-            }
-            disabled={bubble.where === "desktop" && !canAct}
-            hitSlop={space.md}
-            onPress={onEdit}
-          >
-            <Text style={styles.queuedAction}>{appCopy.phone.conversations.conversationScreen.edit}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      </Pressable>
+      {line || actionable ? (
+        <View style={styles.queuedLine}>
+          {line ? (
+            <Text
+              accessibilityRole={failed ? "alert" : undefined}
+              numberOfLines={2}
+              style={[styles.meta, styles.queuedMeta, failed ? styles.queuedFailed : null]}
+            >
+              {line}
+            </Text>
+          ) : null}
+          {sendNow && !failed ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={sendNow === "stop" ? words.stopsTheReplyTheQueued : undefined}
+              disabled={!canAct}
+              hitSlop={space.md}
+              onPress={onSendNow}
+            >
+              <Text style={styles.queuedAction}>{sendNow === "stop" ? words.stopAndSend : words.sendNow}</Text>
+            </Pressable>
+          ) : null}
+          {actionable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={words.takesItBackFromThe}
+              hitSlop={space.md}
+              onPress={onRemove}
+            >
+              <Text style={styles.queuedAction}>{words.remove}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <BottomSheet onClose={() => setMoving(false)} title={text} visible={moving}>
+        {moves.map(({ way, move }) => (
+          <SheetOption
+            key={way}
+            label={moveLabel(way)}
+            onPress={() => {
+              setMoving(false);
+              move();
+            }}
+          />
+        ))}
+      </BottomSheet>
     </View>
   );
 }
@@ -3516,6 +3614,7 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       paddingBottom: space.sm,
       gap: space.sm,
     },
+    floatingScroll: { maxHeight: 280, flexGrow: 0 },
     jumpRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
     // The composer's paper and a card's ring and lift, so it reads as a
     // control resting on the transcript rather than a line in it.
