@@ -379,9 +379,8 @@ test('a chat open here reads the same whether in front or not', async () => {
   assert.deepEqual(rowsIn(section()), [chatKey('rw1')], 'open behind another chat, it is in the section')
 
   await show({ view: 'all', workspaces: [], held, activeWorkspaceId: held[0]!.key, conversations })
-  // `ok`, not `equal`: a failing equal would diff a whole DOM element.
-  assert.ok(!section(), 'the chat in front stays where it is')
-  assert.ok(outside().includes(chatKey('rw1')))
+  assert.deepEqual(rowsIn(section()), [chatKey('rw1')], 'opening it does not move the row')
+  assert.ok(!outside().includes(chatKey('rw1')))
 })
 
 test('by status, the switch changes nothing: the shelf at the foot holds them, and no section', async () => {
