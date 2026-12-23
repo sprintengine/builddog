@@ -176,8 +176,8 @@ test.each([
 test('the permission never gets looser, and an agent’s own settings are never relied on', () => {
   const codex = row('codex', {
     permissionModes: [
-      { id: 'read-only', label: 'Read only', preset: 'manual', readOnly: true },
-      { id: 'full', label: 'Full access', preset: 'bypass' },
+      { id: 'terminal-only', label: 'Read only in a terminal', preset: 'manual', readOnly: true },
+      { id: 'workspace', label: 'Read only', preset: 'manual', readOnly: true },
     ],
   })
   const pick = (preset: ConversationPermissionPreset, readOnly = false, offered?: ConversationPermissionPreset[]) =>
@@ -186,5 +186,5 @@ test('the permission never gets looser, and an agent’s own settings are never 
   expect(pick('auto')).toEqual({ preset: 'auto' })
   expect(pick('none')).toEqual({ preset: 'manual' })
   expect(pick('auto', false, ['none', 'bypass'])).toBeNull()
-  expect(pick('manual', true)).toEqual({ preset: 'manual', mode: { id: 'read-only', label: 'Read only' } })
+  expect(pick('manual', true)).toEqual({ preset: 'manual', mode: { id: 'workspace', label: 'Read only' } })
 })

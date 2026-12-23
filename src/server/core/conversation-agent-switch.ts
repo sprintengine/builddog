@@ -1,4 +1,5 @@
 import type { StudioCliRuntime } from '../../../packages/studio-protocol/src/public'
+import { conversationPermissionModes } from '../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 
 // What a chat may do once another agent has it (`setModel` with a `cli`): the
@@ -34,7 +35,9 @@ export function switchPermission(
   const has = (preset: CliPermissionPreset) =>
     (!row.permissionPresets || row.permissionPresets.includes(preset)) && (!offered || offered.includes(preset))
   if (current.readOnly) {
-    const mode = rowModes(row).find((entry) => entry.readOnly && has(entry.preset))
+    // Only a mode that a chat can run: the row lists a terminal's as well.
+    const runs = conversationPermissionModes(row.id)
+    const mode = rowModes(row).find((entry) => entry.readOnly && runs.includes(entry.id) && has(entry.preset))
     return mode ? { preset: mode.preset, mode: { id: mode.id, label: mode.label } } : null
   }
   const strictest: readonly CliPermissionPreset[] = ['bypass', 'auto', 'manual']

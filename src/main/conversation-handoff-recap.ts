@@ -40,5 +40,10 @@ export function recapIntro(path: string): string {
 
 /** The recap as text, for an agent that is not handed the messages themselves. */
 export function recapText(path: string, history: readonly ConversationMessage[]): string {
-  return [recapIntro(path), ...history.map((message) => `${message.role}: ${message.content}`)].join('\n\n')
+  return [
+    recapIntro(path),
+    ...history.map((message) => `${message.role}: ${message.content}`),
+    // not-copy: this ends what the agent is told ahead of the person's message, and no person reads it.
+    'That is the conversation so far. The new message follows.',
+  ].join('\n\n')
 }
