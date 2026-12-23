@@ -24,6 +24,7 @@ import {
   type AgentChoice,
 } from "../panelLogic";
 import { editAckOf, useHostValue, usePanelView } from "./context";
+import { useNestedSheet } from "./nestedSheet";
 
 // A surface panel's AgentPicker and DateTimeInput on the phone, drawn with
 // the phone's own model picker and the schedule editor's time field.
@@ -79,7 +80,9 @@ export function AgentPickerView({ node }: Props) {
   // With no onChange the panel takes no choice, so the person is not offered one.
   const disabled = node.props.disabled === true || view.inert || host.readOnly || !callback;
   if (open && disabled) setOpen(false);
-  if (!choice && providers.length === 0) {
+  const noneHere = !choice && providers.length === 0;
+  const sheet = useNestedSheet(open && !noneHere);
+  if (noneHere) {
     return (
       <View accessibilityLabel={label} style={[styles.trigger, raisedControl(theme), styles.off]}>
         <Text style={[typography.meta, { color: colors.textMuted }]}>{copy.extensions.components.componentsAgentPicker.noneHere}</Text>
@@ -114,8 +117,9 @@ export function AgentPickerView({ node }: Props) {
         <ChevronIcon direction="down" size={iconSize.xs} />
       </Pressable>
       <ModelPickerSheet
-        visible={open}
+        visible={sheet.visible}
         onClose={() => setOpen(false)}
+        onDismiss={sheet.onDismiss}
         title={label}
         providers={providers}
         selection={{ cli: choice?.cli ?? null, model: choice?.model ?? null }}
