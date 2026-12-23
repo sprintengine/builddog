@@ -24,6 +24,7 @@ import {
   acpToolKind,
   createAcpConversationProvider,
   probeAcpConversationCommands,
+  probeAcpModels,
 } from './acp-conversation-provider'
 import { createAcpModelMemory } from './acp-model-memory'
 import { withRequestedAcpDiffs } from './acp-tool-calls'
@@ -2823,6 +2824,29 @@ const shippedAcpProfile = (id: string) => ({
   ...ACP_PROFILES.find((profile) => profile.id === id)!,
   argv: ['-e', agent],
   authenticate: undefined,
+})
+
+test('a program that is gone before the first question is written is said to have stopped, not that the write failed', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'acp-probe-gone-'))
+  // The write hears of the end before the exit does only now and then, so here it always does. The error is the one
+  // that a real program that exited at once was seen to cause.
+  const gone = ((file: string, args: string[], options: SpawnOptions) => {
+    const child = spawn(file, args, options)
+    child.stdin!._write = (_chunk, _encoding, done) =>
+      done(Object.assign(new Error('write EPIPE'), { code: 'EPIPE', syscall: 'write' }))
+    return child
+  }) as unknown as typeof spawn
+  try {
+    await expect(
+      probeAcpModels(
+        { ...shippedAcpProfile('grok-agent'), argv: ['-e', 'setTimeout(() => {}, 1000)'], displayName: 'Tiny' },
+        cwd,
+        { detect: async () => process.execPath, buildEnv: async () => ({ ...process.env }), spawnChild: gone },
+      ),
+    ).rejects.toThrow('Tiny stopped before it answered.')
+  } finally {
+    await rm(cwd, { recursive: true, force: true })
+  }
 })
 
 test("Grok's command-list handshake runs with its self-updater off, and leaves the caller's environment as it was", async () => {
