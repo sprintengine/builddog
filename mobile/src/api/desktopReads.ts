@@ -1,8 +1,9 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   studioGrantAllows,
-  type AgentSyncState,
   type AgentSetupMode,
+  type HomeMachineCandidate,
+  type HomeMachineState,
   type StudioBrowserTab,
   type StudioPullRequestDetail,
   type StudioPullRequestDiffPage,
@@ -14,8 +15,8 @@ import { copy } from "../../../src/shared/copy";
 
 // What the phone reads of a paired desktop beside its chats, on the desktop's
 // Studio protocol (desktopStudio.ts): the pages it shares on the tailnet, the
-// tabs open in its browser, a pull request read in full, and whether it keeps
-// its agents' setup the same as the person's other machines.
+// tabs open in its browser, a pull request read in full, and how it stands
+// with the home machine, whose settings the person's other desktops copy.
 //
 // What the phone may do is the desktop's answer, never a guess: a control is
 // drawn only where the desktop serves the method and this pairing's grant, as
@@ -184,28 +185,52 @@ export function chooseDesktopAgentSetup(
   return ask(target, (client) => client.rpc["agentSync.setSetup"]({ setup, commandId }), options);
 }
 
+/** What a desktop says of the home machine, or that its BuildDog is too old to say. */
+export type DesktopHomeMachineAnswer =
+  | { needsUpdate: true }
+  /** `canChange` says whether this pairing may choose the home machine and keep the desktop's own settings. */
+  | { needsUpdate?: undefined; state: HomeMachineState; canChange: boolean };
+
 /**
- * Whether the desktop keeps its agents' setup the same as the person's other
- * machines, and how each agent's sync stands. Null where the desktop does not
- * serve it or this pairing is not the owner's own, so the phone draws nothing.
+ * Which machine is home, as the desktop knows it, and how the desktop stands
+ * with it. Null where this pairing is not the owner's own, so the phone draws
+ * nothing.
  */
-export function readDesktopAgentSync(
+export function readDesktopHomeMachine(
   target: DesktopTarget,
   options: DesktopStudioOptions = {},
-): Promise<ApiResult<AgentSyncState | null>> {
+): Promise<ApiResult<DesktopHomeMachineAnswer | null>> {
   return ask(
     target,
-    async (client) => (may(client, "agent-sync", "agentSync.state") ? client.rpc["agentSync.state"]({}) : null),
+    async (client) => {
+      const { grant } = client.welcome;
+      if (!studioGrantAllows(grant, "homeMachine.state")) return null;
+      if (!client.supports("home-machine")) return { needsUpdate: true as const };
+      const state = await client.rpc["homeMachine.state"]({});
+      const canChange =
+        studioGrantAllows(grant, "homeMachine.choose") && studioGrantAllows(grant, "homeMachine.setTakesPart");
+      return { state, canChange };
+    },
     options,
   );
 }
 
-/** Turn the desktop's agent sync on or off, as its own Settings switch would. */
-export function setDesktopAgentSync(
+/** Choose the home machine from the ones that the desktop offers. */
+export function chooseHomeMachine(
   target: DesktopTarget,
-  enabled: boolean,
+  environmentId: HomeMachineCandidate["environmentId"],
   options: DesktopStudioOptions = {},
-): Promise<ApiResult<AgentSyncState>> {
-  const commandId = `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  return ask(target, (client) => client.rpc["agentSync.setSettings"]({ commandId, enabled }), options);
+): Promise<ApiResult<HomeMachineState>> {
+  const commandId = `home-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return ask(target, (client) => client.rpc["homeMachine.choose"]({ commandId, environmentId }), options);
+}
+
+/** Whether the desktop shares settings with the home machine, or keeps its own. */
+export function setDesktopTakesPart(
+  target: DesktopTarget,
+  takesPart: boolean,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<HomeMachineState>> {
+  const commandId = `takes-part-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return ask(target, (client) => client.rpc["homeMachine.setTakesPart"]({ commandId, takesPart }), options);
 }

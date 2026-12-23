@@ -48,6 +48,13 @@ function andList(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
+/** The first few names out of `count`: "Dictation, Branch prefix and 4 more", or "6 changes" with none named. */
+function namesOf(names: readonly string[], count: number): string {
+  const shown = names.slice(0, 3)
+  if (shown.length === 0) return count === 1 ? '1 change' : `${count} changes`
+  return andList(count > shown.length ? [...shown, `${count - shown.length} more`] : shown)
+}
+
 export const en = {
   appUpdate: {
     check: 'Check for updates',
@@ -10891,10 +10898,38 @@ export const en = {
         close: (name: unknown) => `Close ${name}`,
         couldNotClose: 'The desktop couldn’t close that tab.',
       },
-      // mobile/src/features/settings/DesktopAgentSync.tsx
-      desktopAgentSync: {
-        syncSetup: "Keep this desktop's agents' setup the same on your paired machines",
-        couldNotChange: 'The desktop couldn’t change the setting.',
+      // mobile/src/features/settings/DesktopHomeMachine.tsx and homeMachineLogic.ts
+      desktopHomeMachine: {
+        isHome: (machine: string) => `${machine} is your home machine`,
+        noneYet: 'No home machine yet',
+        choose: 'Choose a home machine',
+        whatItDoes: 'Your other computers copy its settings.',
+        upToDate: (desktop: string) => `${desktop} is up to date`,
+        notYet: (desktop: string) => `${desktop} isn’t up to date yet`,
+        makeHome: (machine: string) => `Make ${machine} your home machine?`,
+        makeHomeWhat: (machine: string) =>
+          `Your other computers will copy ${machine}’s settings. Anything that gets replaced is kept as a backup.`,
+        makeHomeYes: 'Make it the home machine',
+        cancel: 'Cancel',
+        keepOwn: 'Keep this computer’s own settings',
+        couldNotChoose: (why: string) => `Your home machine didn’t change. ${why}`.trim(),
+        couldNotKeepOwn: (why: string) => `Couldn’t change the setting. ${why}`.trim(),
+        updateFirst: (desktop: string) => `Update BuildDog on ${desktop}`,
+        updateFirstWhy: 'Then it can share settings with your other computers.',
+        // What waits, and what to do about it. `names` are the first of `count` settings or files.
+        waiting: (names: string[], count: number) =>
+          `${namesOf(names, count)} ${count === 1 ? 'is' : 'are'} waiting.`,
+        named: (names: string[], count: number) => `${namesOf(names, count)}.`,
+        away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
+        awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,
+        notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
+        notPairedNext: (desktop: string, home: string) =>
+          `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,
+        tooLarge: (place: string) => `Too large to copy from ${place}`,
+        tooLargeNext: (place: string) => `Remove files that you don’t need from it on ${place}.`,
+        cannotWrite: (place: string) => `Couldn’t save on ${place}`,
+        cannotWriteNext: (place: string) =>
+          `Check that ${place} has free space and that BuildDog can change its files there.`,
       },
       // mobile/src/features/settings/DesktopDetailScreen.tsx
       desktopDetailScreen: {
