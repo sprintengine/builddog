@@ -1564,7 +1564,10 @@ each is reached only from the desktop that holds it.
   Codex gets them in the turn right after it, and an agent that takes nothing
   in a turn gets them as its next message, ahead of the queue. A slash command
   declines nothing and is queued, and so is a message sent with Primary+Enter.
-  A question is answered on its own card.
+  A question is answered on its own card. With several cards up, the words
+  decline the one that the dock shows. A machine that does not advertise
+  `conversation-decline-sends` is offered the ordinary queue, and the phone shows
+  no composer under its cards.
   **`@` finds chats and models beside files, and `#` finds pull requests**
   (2026-12-23). A pick is a Markdown link with a name in the message's own
   words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The

@@ -65,6 +65,13 @@ export const CONVERSATION_SEND_SKILLS_CAPABILITY = 'conversation-send-skills' as
  */
 export const CONVERSATION_STEER_SENDS_CAPABILITY = 'conversation-steer-sends' as const
 /**
+ * A message may decline the permission or the plan that the agent waits on:
+ * `send` takes `declines` beside `steer`. A desktop without it drops the
+ * member, so the request goes on waiting and the message is held behind it;
+ * a client then offers no such send.
+ */
+export const CONVERSATION_DECLINE_SENDS_CAPABILITY = 'conversation-decline-sends' as const
+/**
  * One agent a chat spawned may be stopped by itself, as its card's and its
  * lane's Stop does on the desktop: `stopSubagent` names the agent by the call
  * that spawned it (its lane's `toolUseId`), and the chat, its turn and its
@@ -327,6 +334,7 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
+  CONVERSATION_DECLINE_SENDS_CAPABILITY,
 ] as const
 
 export type ConversationCapability = (typeof CONVERSATION_CAPABILITIES)[number]

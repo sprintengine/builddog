@@ -43,6 +43,8 @@ test("a pairing that may drive its chats is offered what the desktop serves, and
   assert.equal(offers.hostQueue, true);
   assert.equal(offers.hostQueueAttachments, false, "held words only, where the desktop holds no pictures with them");
   assert.equal(offers.steer, true);
+  assert.equal(offers.declineSends, false, "a desktop that steers may still drop the request that words decline");
+  assert.equal(phoneChatOffers(welcome({ chats: ["conversation-decline-sends"] })).declineSends, true);
   assert.equal(offers.subagents, true);
   assert.equal(offers.stopAgents, true);
   assert.equal(offers.stepPictures, true);

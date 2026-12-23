@@ -298,6 +298,7 @@ async function mountRemote({
   permanentApprovals = false,
   quotes = false,
   steerSends = false,
+  declineSends = true,
   stopSubagents = false,
   messageSubagents = false,
   handoff = false,
@@ -350,6 +351,8 @@ async function mountRemote({
   permanentApprovals?: boolean
   quotes?: boolean
   steerSends?: boolean
+  /** The machine takes words that decline a request (`conversation-decline-sends`). */
+  declineSends?: boolean
   /** The machine stops one agent of a chat by itself (`conversation-stop-subagent`). */
   stopSubagents?: boolean
   messageSubagents?: boolean
@@ -560,6 +563,7 @@ async function mountRemote({
         'conversation-permanent-approvals': permanentApprovals,
         'conversation-quote-tokens': quotes,
         'conversation-steer-sends': steerSends,
+        'conversation-decline-sends': declineSends,
         'conversation-stop-subagent': stopSubagents,
         'conversation-agent-message': messageSubagents,
         'conversation-handoff': handoff,
@@ -1183,6 +1187,22 @@ test('with several requests waiting, words decline the one that the dock shows',
     expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: 'Not that one', steer: true, declines: 'approval-2' }),
     )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a machine that knows no such send is offered the ordinary queue while a request waits', async () => {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true, declineSends: false })
+  try {
+    await chat.act(async () => chat.type('Use the dry run first'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: 'Use the dry run first',
+      queue: true,
+    })
   } finally {
     await chat.unmount()
   }

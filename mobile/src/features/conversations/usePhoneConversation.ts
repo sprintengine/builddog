@@ -302,6 +302,7 @@ export function usePhoneConversation(
   // Whether the desktop keeps messages scheduled into a chat.
   const holdsScheduled = offers.hostSchedule;
   const takesSteer = offers.steer;
+  const takesDeclines = offers.declineSends;
   // Whether an agent of this chat can be stopped by itself from here, or told
   // something; whether the chat's own CLI can is its listed capabilities.
   const stopsAgents = offers.stopAgents && offers.operate;
@@ -1404,7 +1405,7 @@ export function usePhoneConversation(
         // after all, the desktop holds it with them, and its `queued` frame
         // draws it there.
         // One that declines a request goes to the desktop the same way, whether or not the agent takes a steer.
-        const declines = takesSteer ? options.declines : undefined;
+        const declines = takesDeclines ? options.declines : undefined;
         const steer = declines !== undefined || (options.steer === true && takesSteer && turnBusyRef.current);
         // Behind a running turn, a desktop that holds messages takes this
         // one now and sends it itself (`queuedSends.ts` says when not).
@@ -1477,7 +1478,7 @@ export function usePhoneConversation(
       };
       return serialize(run);
     },
-    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer],
+    [mutatePending, serialize, holdsQueued, holdsAttachments, takesSteer, takesDeclines],
   );
   // Take back a message the desktop holds, send it ahead of the others, or
   // move it among them, by the id its list names it by, or let the ones that a
@@ -1839,6 +1840,7 @@ export function usePhoneConversation(
     sendNow,
     holdsQueued,
     takesSteer,
+    takesDeclines,
     stopsAgents,
     stopAgent,
     messagesAgents,

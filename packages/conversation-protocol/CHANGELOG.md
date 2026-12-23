@@ -25,8 +25,11 @@
 - **A message can decline the request that the agent waits on.** A `send` with
   `steer` takes `declines`, the `requestId` of a permission or a plan. The
   desktop declines it and gives the agent the words: with the refusal where the
-  agent takes a reason, else in the turn, else as the next message. A desktop
-  built before it drops the member and holds the message.
+  agent takes a reason, else in the turn, else as the next message.
+  `CONVERSATION_DECLINE_SENDS_CAPABILITY` (`conversation-decline-sends`) names a
+  desktop that takes it. A desktop without it drops the member, so the request
+  goes on waiting and the message is held: offer the send only with the
+  capability.
 - **`cancelled` on an `approval_resolved`.** It is `true` where the request's
   turn, or a turn that went on from it, ended with nobody having answered.
   `approved` is `false` beside it, which is what a reader built before it reads.

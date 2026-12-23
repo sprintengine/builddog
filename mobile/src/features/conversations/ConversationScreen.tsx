@@ -800,7 +800,7 @@ export function ConversationScreen({
   // a card with no control to stop it.
   const composerShown =
     canOperate &&
-    (!pending || (chat.takesSteer && declinedWithWords(pending))) &&
+    (!pending || (chat.takesDeclines && declinedWithWords(pending))) &&
     chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
   useEffect(() => {

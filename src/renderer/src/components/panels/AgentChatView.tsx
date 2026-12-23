@@ -4527,7 +4527,9 @@ function ConversationChatBodyAt({
   // that asked. A command does not: it waits for its own turn.
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
   const requestShown = shownPendingRequest(orderedPendingRequests(pendingApprovalEntries), selectedRequestId)
+  const declinesWithWords = transport.capabilities.declineSends
   const declines =
+    declinesWithWords &&
     requestShown &&
     operate &&
     ready &&
@@ -4538,13 +4540,14 @@ function ConversationChatBodyAt({
       ? requestShown.requestId
       : null
   declinesRef.current = declines
-  const composerPlaceholder = requestShown
-    ? requestShown.requestKind === 'plan'
-      ? appCopy.panels.agentChatView.respondToThePlanAbove
-      : appCopy.panels.agentChatView.respondToTheRequestAbove
-    : !ready && !startupHolding
-      ? readinessLabel(readiness)
-      : CHAT_COMPOSER_PLACEHOLDER
+  const composerPlaceholder =
+    requestShown && declinesWithWords
+      ? requestShown.requestKind === 'plan'
+        ? appCopy.panels.agentChatView.respondToThePlanAbove
+        : appCopy.panels.agentChatView.respondToTheRequestAbove
+      : !ready && !startupHolding
+        ? readinessLabel(readiness)
+        : CHAT_COMPOSER_PLACEHOLDER
 
   // Retry lives on the failed turn's error block in the transcript; only the
   // latest failed turn is retryable (retry re-sends the last user message).
