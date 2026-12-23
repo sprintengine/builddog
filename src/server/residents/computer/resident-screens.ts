@@ -24,6 +24,12 @@ const MOVE_TRIES = 10
 const INPUT_LIMIT_MS = 1_000
 /** How long an agent waits for the person it asked, before it goes on without them. */
 export const HELP_LIMIT_MS = 30 * 60_000
+/**
+ * How long an agent's CLI lets a call take, so that asking for help ends here
+ * first and says how. Codex gives up after 5 minutes, and Claude Code after
+ * 30 in which it hears nothing from a server on stdio.
+ */
+export const RESIDENT_TOOL_TIMEOUT_MS = HELP_LIMIT_MS + 60_000
 
 export type HelpOutcome = 'handed-back' | 'timed-out' | 'cancelled' | 'already-asked'
 

@@ -4717,6 +4717,7 @@ export function claudeMcpServers(servers: readonly ConversationMcpServer[]): Non
         command: server.command,
         args: [...(server.args ?? [])],
         ...(server.env ? { env: server.env } : {}),
+        ...(server.toolTimeoutMs ? { timeout: server.toolTimeoutMs } : {}),
       }
       continue
     }
