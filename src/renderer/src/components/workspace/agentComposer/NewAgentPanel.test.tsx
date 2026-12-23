@@ -5577,6 +5577,66 @@ test('NewAgentPanel', async () => {
       door.view.unmount()
     })
 
+    await check('a schedule of This PC stays there when its folder was last opened on a distribution', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      const before = useWorkspaceStore.getState().appSettings
+      useWorkspaceStore.setState({
+        appSettings: { ...before, projectHosts: { 'c:/code/app': 'wsl:Ubuntu' as const } },
+      })
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const updates: Array<Record<string, unknown>> = []
+      api.updateScheduledAgent = async (id: string, draft: Record<string, unknown>) => {
+        updates.push(draft)
+        return { ok: true, agent: { ...draft, id, nextRunAt: null } }
+      }
+      try {
+        const door = await scheduleDoor({
+          folderPath: 'C:\\code\\app',
+          onLaunchRemote: async () => {},
+          editingScheduledAgent: {
+            id: 'sa-9',
+            prompt: 'Refresh the forecast.',
+            schedule: { cron: '0 21 * * 0', timezone: 'UTC' },
+            folderPath: 'C:\\code\\app',
+            hostId: null,
+            cli: 'claude-code',
+            cliModel: null,
+            permissionPreset: null,
+            skills: [],
+            mcpServers: [],
+            worktree: null,
+            ownerModuleId: null,
+            createdAt: 0,
+            updatedAt: 0,
+            lastRun: null,
+            lastFailureSeenAt: null,
+            nextRunAt: null,
+          },
+        })
+        await settle()
+        const shown = machineTrigger(door.view)?.textContent?.trim()
+        await door.enter(composerField(door.view.container))
+        assert.deepEqual(
+          { shown, saved: updates.map((draft) => draft.hostId) },
+          { shown: 'This PC (Windows)', saved: [null] },
+        )
+        door.view.unmount()
+      } finally {
+        useWorkspaceStore.setState({ appSettings: before })
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+      }
+    })
+
     await check(
       'a scheduled agent’s editor lists its runs, each opening its chat, and Run now points there',
       async () => {

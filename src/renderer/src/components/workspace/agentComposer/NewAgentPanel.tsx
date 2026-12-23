@@ -765,9 +765,10 @@ export default function NewAgentPanel({
       hereEnvironments.some((entry) => environmentRouteOf(entry) === id && environmentStatus(entry).kind !== 'offline'))
   const chosenForFolder =
     chosenHost && chosenHost.folder === scopeFolder && stillOffered(chosenHost.hostId) ? chosenHost.hostId : null
-  // Where the folder was last opened, kept over a restart.
+  // Where the folder was last opened, kept over a restart. A schedule being
+  // edited has its own machine, and none saved with it means this one.
   const lastOpenedOn = useWorkspaceStore((s) =>
-    scopeFolder ? (s.appSettings.projectHosts?.[projectFolderKey(scopeFolder)] ?? null) : null,
+    scopeFolder && !editing ? (s.appSettings.projectHosts?.[projectFolderKey(scopeFolder)] ?? null) : null,
   )
   const hostId: ExecutionHostId = hostChoosable
     ? defaultNewChatHostId(
