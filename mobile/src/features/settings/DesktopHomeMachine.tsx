@@ -111,7 +111,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
             />
           );
         })}
-        {canChange && !state.home?.here ? (
+        {canChange && state.home && !state.home.here ? (
           <SettingsRow
             control={<Toggle label={words.keepOwn} onValueChange={keepOwn} value={!state.takesPart} />}
             title={words.keepOwn}
