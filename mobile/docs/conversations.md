@@ -181,7 +181,9 @@ the words and the cursor as they were. A pop-out is never taller than the room
 above its button. Its rows scroll while its top and its foot stay put. A tap
 outside closes it and presses nothing else, and the system back closes it too,
 or goes back a page first. A field in a pop-out takes the focus while it is
-used, and the message box gets it back.
+used, and the message box gets it back. A deeper page slides in from the right
+and an earlier one from the left, while the height eases between the two. With
+reduced motion the page changes at once.
 
 The "⋮" lists what has left the row: the desktops with the current one ticked,
 the project, a Worktree switch, and the branch, which only says what it is. A

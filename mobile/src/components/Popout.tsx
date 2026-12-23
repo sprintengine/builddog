@@ -41,6 +41,8 @@ import { placePopout, popoutParts, type PopoutPlacement, type PopoutRect } from 
 
 /** How far the pop-out rises as it opens. */
 const RISE = 8;
+/** How far a page comes from the side that it slides in from. */
+const SLIDE = 56;
 
 type Host = {
   root: RefObject<View | null>;
@@ -97,6 +99,10 @@ const hostStyles = StyleSheet.create({ fill: { flex: 1 } });
  * does the system back, which goes back a page first where there is one
  * (`onBack`).
  *
+ * A page that is deeper than the one before it (`depth`) slides in from the
+ * right, and one that is less deep from the left, while the height eases from
+ * the one to the other.
+ *
  * The keyboard, the words and the cursor are left as they were. A field inside
  * the pop-out does take the focus, and the message box gets it back when the
  * field's page goes (`page`).
@@ -107,6 +113,7 @@ export function Popout({
   align = "left",
   width,
   page = null,
+  depth = 0,
   onClose,
   onBack,
   head,
@@ -122,6 +129,8 @@ export function Popout({
   width: number;
   /** Names the page on screen, where it has more than one. */
   page?: string | null;
+  /** How many pages in this one is. */
+  depth?: number;
   onClose: () => void;
   onBack?: () => void;
   head?: ReactNode;
@@ -158,6 +167,7 @@ export function Popout({
     show?.(
       placement ? (
         <Panel
+          depth={depth}
           foot={foot}
           head={head}
           headHasField={headHasField}
@@ -213,6 +223,7 @@ function Panel({
   label,
   placement,
   page,
+  depth,
   onClose,
   onBack,
   head,
@@ -223,6 +234,7 @@ function Panel({
   label: string;
   placement: PopoutPlacement;
   page: string | null;
+  depth: number;
   onClose: () => void;
   onBack: () => void;
   head?: ReactNode;
@@ -247,6 +259,26 @@ function Panel({
     opening.start();
     return () => opening.stop();
   }, [entered, reducedMotion]);
+
+  // The panel is as tall as its page, and is given a height only while it eases from one page's to the next.
+  const [height] = useState(() => new Animated.Value(0));
+  const [turn, setTurn] = useState({ page, depth, from: 0, easing: false });
+  if (turn.page !== page || turn.depth !== depth) {
+    const from = reducedMotion || turn.page === page ? 0 : Math.sign(depth - turn.depth);
+    setTurn({ page, depth, from, easing: from !== 0 });
+  }
+  const measured = (to: number) => {
+    if (!turn.easing) return height.setValue(to);
+    Animated.timing(height, {
+      toValue: to,
+      duration: motionDurations.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) setTurn((current) => ({ ...current, easing: false }));
+    });
+  };
+
   const parts = popoutParts(placement.maxHeight);
   const headStays = parts.headStays || headHasField;
   const { footStays } = parts;
@@ -274,39 +306,90 @@ function Panel({
             },
           ]}
         >
-          <View style={[styles.clip, { maxHeight: maxHeight - 2 }]}>
-            {headStays ? top : null}
+          <Animated.View style={[styles.clip, turn.easing ? { height } : null]}>
             {/* A new page starts at its top. */}
-            <ScrollView
-              alwaysBounceVertical={false}
-              contentContainerStyle={styles.rows}
-              key={page}
-              keyboardShouldPersistTaps="always"
-              style={styles.scroll}
-            >
-              {headStays ? null : top}
-              {children}
-              {footStays ? null : end}
-            </ScrollView>
-            {footStays ? end : null}
-          </View>
+            <Page from={turn.from} key={page} maxHeight={maxHeight - 2} onHeight={measured}>
+              {headStays ? top : null}
+              <ScrollView
+                alwaysBounceVertical={false}
+                contentContainerStyle={styles.rows}
+                keyboardShouldPersistTaps="always"
+                style={styles.scroll}
+              >
+                {headStays ? null : top}
+                {children}
+                {footStays ? null : end}
+              </ScrollView>
+              {footStays ? end : null}
+            </Page>
+          </Animated.View>
         </Animated.View>
       </View>
     </InPopout.Provider>
   );
 }
 
-/** The top of a page past the first: its name, and the way back. */
-export function PopoutBack({ label, onPress }: { label: string; onPress: () => void }) {
+/** One page of the pop-out, which slides in once: from the right (1), from the left (-1), or not at all (0). */
+function Page({
+  from,
+  maxHeight,
+  onHeight,
+  children,
+}: {
+  from: number;
+  maxHeight: number;
+  onHeight: (height: number) => void;
+  children: ReactNode;
+}) {
+  const [side] = useState(from);
+  const [arrived] = useState(() => new Animated.Value(from === 0 ? 1 : 0));
+  useEffect(() => {
+    if (side === 0) return;
+    const sliding = Animated.timing(arrived, {
+      toValue: 1,
+      duration: motionDurations.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    sliding.start();
+    return () => sliding.stop();
+  }, [arrived, side]);
+  return (
+    <Animated.View
+      onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
+      style={{
+        maxHeight,
+        opacity: arrived,
+        transform: [{ translateX: arrived.interpolate({ inputRange: [0, 1], outputRange: [side * SLIDE, 0] }) }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** The top of a page that has one before it: its name, its mark where it has one, and the way back. */
+export function PopoutBack({
+  label,
+  icon,
+  readAs = copy.phone.components.popout.backFrom(label),
+  onPress,
+}: {
+  label: string;
+  icon?: ReactNode;
+  readAs?: string;
+  onPress: () => void;
+}) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
-      accessibilityLabel={copy.phone.components.popout.backFrom(label)}
+      accessibilityLabel={readAs}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.back, pressed ? styles.backPressed : null]}
     >
       <ChevronIcon direction="left" size={iconSize.sm} tone="textMuted" />
+      {icon}
       <Text numberOfLines={1} style={styles.backText}>
         {label}
       </Text>
@@ -389,7 +472,6 @@ const createStyles = ({ colors, depth }: Theme) =>
     },
     // The rows are cut at the rounded corners here, so that the panel's shadow is not. It is shorter by the two hairlines.
     clip: {
-      flexShrink: 1,
       borderRadius: radius.shell - 1,
       overflow: "hidden",
     },
