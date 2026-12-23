@@ -362,6 +362,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'conversation-commands-cache.json',
   'conversation-first-messages.json',
   'conversation-outbox.json',
+  // The agents that the person added (custom-agents/custom-agent-store.ts).
+  'custom-agents.json',
   'desktop-identity.json',
   'embeds.json',
   'environment-adoptions.json',

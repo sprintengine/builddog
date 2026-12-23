@@ -6,6 +6,7 @@ import { mergeCliModelCatalog, type DiscoveredCliModelCatalog } from '../../shar
 import type { CliModelManifest } from '../../shared/cli-model-manifest'
 import { cliPickerModels } from '../../shared/cli-model-families'
 import { conversationProviderForCli } from '../../shared/conversation-harness'
+import { isCustomAgentCli } from '../../shared/custom-agents'
 import type { LoadedPlugin } from '../../shared/plugin-manifest'
 import { copy } from '../../shared/copy'
 
@@ -59,10 +60,11 @@ function cliRuntimeProjection(plugin: LoadedPlugin): StudioCliRuntime {
     source: plugin.source,
     binary: manifest.binary,
     // Hooks-only selectability (decision of record 2026-08-31): declared, not
-    // probed — true exactly when the manifest carries an agentStateSpec. Rows
-    // are marked rather than omitted so a remote caller holding a stale id
-    // learns WHY it is refused instead of seeing the CLI vanish.
-    agentSelectable: Boolean(manifest.agentStateSpec),
+    // probed: true when the manifest carries an agentStateSpec, and for an
+    // agent that the person added, which runs in chats and reports its state
+    // there. Rows are marked rather than omitted so a remote caller holding a
+    // stale id learns WHY it is refused instead of seeing the CLI vanish.
+    agentSelectable: Boolean(manifest.agentStateSpec) || isCustomAgentCli(manifest.id),
     supportsModelSelection: Boolean(manifest.modelSelection),
     allowCustomModelId: manifest.modelSelection?.allowCustomId === true,
     reasoningLevels: (manifest.reasoningSelection?.levels ?? []).map((level) => ({

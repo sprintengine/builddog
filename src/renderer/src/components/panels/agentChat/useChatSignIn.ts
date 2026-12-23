@@ -4,7 +4,9 @@ import { parseEnvironmentRoute } from '../../../../../../packages/studio-protoco
 import { cliForConversationProvider, conversationSignIn } from '../../../../../shared/conversation-harness'
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import { isWslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
 import { copy } from '../../../../../shared/copy'
+import { customAgentName } from '../../../utils/customAgentNames'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ChatSignInFlow } from './ChatSignIn'
 import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './cliSignIn'
@@ -112,6 +114,9 @@ export function useChatSignIn(input: {
   return {
     flow: signInFlow,
     open: signInProviderId ? open : undefined,
-    name: conversationSignIn(signInCli)?.name ?? signInFlowName ?? undefined,
+    name:
+      signInCli && isCustomAgentCli(signInCli)
+        ? customAgentName(signInCli)
+        : (conversationSignIn(signInCli)?.name ?? signInFlowName ?? undefined),
   }
 }

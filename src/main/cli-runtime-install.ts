@@ -41,6 +41,8 @@ import { resolveWindowsCommand, windowsPowerShellPath } from './command-on-path'
 import { cliSpawnTarget } from './providers/cli-child-process'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
+import { customAgentStore } from '../server/custom-agents/custom-agent-store'
+import { isCustomAgentCli } from '../shared/custom-agents'
 
 // Exit code our probe scripts use to signal "binary not found on PATH" so we
 // can distinguish a missing CLI from a CLI that exists but whose --version
@@ -197,6 +199,8 @@ function runDescriptor(
 }
 
 function resolveBinary(manifest: PluginManifest, runtime?: Partial<CliRuntimeSettings>): string {
+  // The program of an agent that the person added is the one they saved for it.
+  if (isCustomAgentCli(manifest.id)) return manifest.binary
   const override = typeof runtime?.command === 'string' ? runtime.command.trim() : ''
   return override || manifest.binary
 }
@@ -492,6 +496,15 @@ export async function detectCliBatch(
     }
     const target = resolveInstallPlatform(platform, hostId)
     if (target === 'wsl') {
+      // An agent that the person added is on this computer alone.
+      if (isCustomAgentCli(cli)) {
+        results[index] = detectResult(cli, manifest.binary, hostId, {
+          installed: false,
+          version: null,
+          resolvedPath: null,
+        })
+        return
+      }
       wsl.set(hostId, [...(wsl.get(hostId) ?? []), index])
       return
     }
@@ -611,6 +624,20 @@ async function detectCliHere(
   }
   const binary = resolveBinary(manifest, runtime)
   const target = resolveInstallPlatform(platform, hostId)
+  // An agent that the person added is only looked for. Nothing says what its
+  // program would do with `--version`, and its handshake gives its version.
+  if (isCustomAgentCli(cli)) {
+    const { path, error } = await findProgram(binary, env ?? defaultProbeEnv())
+    return {
+      cli,
+      binary,
+      installed: path !== null,
+      version: customAgentStore().get(cli)?.version ?? null,
+      resolvedPath: path,
+      hostId,
+      error,
+    }
+  }
   const versionArgs = manifest.detect?.versionArgs ?? ['--version']
   try {
     // An explicit caller env still wins over the default probe PATH.
@@ -714,24 +741,26 @@ export function createCliExecutableResolver(deps: {
   }
 }
 
+/** Where a program is on this machine, by the same lookup that the version probe makes, without running it. */
+export async function findProgram(
+  binary: string,
+  env: NodeJS.ProcessEnv = defaultProbeEnv(),
+): Promise<CliExecutableLookup> {
+  if (process.platform === 'win32') return { path: await resolveWindowsCommand(binary, env), error: null }
+  const loginPath = await loginShellPath.resolve(env)
+  const path = await findExecutable(binary, searchDirectories(loginPath, env.PATH))
+  return {
+    path,
+    error: path || loginPath !== null ? null : copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
+  }
+}
+
 const cliExecutables = createCliExecutableResolver({
   async lookup(cli, runtime) {
     const manifest = getPluginManifest(cli)
     if (!manifest) return { path: null, error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli) }
     const target = resolveInstallPlatform(process.platform, runtimeHostId(runtime))
-    if (isHostPosixTarget(target)) {
-      // The same lookup the version probe makes, without running the binary.
-      const env = defaultProbeEnv()
-      const loginPath = await loginShellPath.resolve(env)
-      const path = await findExecutable(resolveBinary(manifest, runtime), searchDirectories(loginPath, env.PATH))
-      return {
-        path,
-        error: path || loginPath !== null ? null : copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
-      }
-    }
-    if (target === 'win32') {
-      return { path: await resolveWindowsCommand(resolveBinary(manifest, runtime), defaultProbeEnv()), error: null }
-    }
+    if (target !== 'wsl') return findProgram(resolveBinary(manifest, runtime), defaultProbeEnv())
     const detection = await detectCli(cli, runtime)
     return { path: detection.installed ? detection.resolvedPath : null, error: detection.error }
   },

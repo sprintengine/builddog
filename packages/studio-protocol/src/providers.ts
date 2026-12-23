@@ -35,8 +35,11 @@ export type StudioProviderListEntry = {
   capabilities?: ConversationCapabilities
   id: string
   displayName: string
-  /** Studio's own, or added by an installed extension (its id then `<publisher>.<id>/<provider id>`). */
-  source: 'bundled' | 'extension'
+  /**
+   * Studio's own, added by an installed extension (its id then `<publisher>.<id>/<provider id>`),
+   * or an agent that the person added (its id then `acp-<name>-agent`, custom-agents.ts).
+   */
+  source: 'bundled' | 'extension' | 'custom'
   version: number
   providerType: StudioProviderType
   models: StudioProviderModel[]

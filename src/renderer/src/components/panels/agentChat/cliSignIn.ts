@@ -9,6 +9,8 @@ import { windowChatServices } from './windowChat'
 import { focusOrAddTerminalTab } from '../../../utils/modelRegistry'
 import { openTerminal, writeTerminal } from '../../../studio/terminals'
 import { cliForConversationProvider, conversationSignIn } from '../../../../../shared/conversation-harness'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import type { AgentFailure } from '../../../../../../packages/conversation-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -21,7 +23,9 @@ import { copy } from '../../../../../shared/copy'
  * terminals; this PC's Studio opens one in the distribution instead, so it
  * signs in where this PC's Studio can (`localSignIn`). This machine's chat
  * signs in only where its transport serves it, for a CLI Studio can open a
- * sign-in for.
+ * sign-in for. An agent that the person added is on this computer alone, and
+ * whether it has a sign-in for a terminal is known from the failed turn
+ * (`failureSignsIn`).
  */
 export function chatSignInProviderId(input: {
   providerId: string | null | undefined
@@ -35,12 +39,23 @@ export function chatSignInProviderId(input: {
   localSignIn?: boolean | undefined
 }): string | undefined {
   const cli = cliForConversationProvider(input.providerId)
-  const offered = input.machineId
-    ? input.machinesOn && Boolean(cli)
-    : input.wslHostId
-      ? Boolean(input.localSignIn) && Boolean(conversationSignIn(cli))
-      : Boolean(input.providerSignIn) && Boolean(conversationSignIn(cli))
+  const offered = isCustomAgentCli(cli)
+    ? !input.machineId && !input.wslHostId && Boolean(input.providerSignIn)
+    : input.machineId
+      ? input.machinesOn && Boolean(cli)
+      : input.wslHostId
+        ? Boolean(input.localSignIn) && Boolean(conversationSignIn(cli))
+        : Boolean(input.providerSignIn) && Boolean(conversationSignIn(cli))
   return offered ? (input.providerId ?? undefined) : undefined
+}
+
+/**
+ * Whether a sign-in button can help with a failure. An agent that the person
+ * added says itself, as it starts, whether it has a sign-in for a terminal;
+ * one that has none is shown by its own words.
+ */
+export function failureSignsIn(cli: string | null | undefined, failure: AgentFailure | undefined): boolean {
+  return !isCustomAgentCli(cli) || failure?.terminalSignIn === true
 }
 
 /**

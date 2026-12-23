@@ -62,6 +62,7 @@ import {
   draftAfterRetried,
   stopDisabledForPending,
 } from './agentChat/composerQueue'
+import { rememberCustomAgentNames } from '../../utils/customAgentNames'
 import { dataTransferHasFiles } from '../../utils/imageFileTransfer'
 import { formatStepDuration } from './agentChat/stepDuration'
 import { isAuthShapedFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
@@ -381,6 +382,16 @@ test('AgentChatView', async () => {
 
   assert.equal(readinessLabel({ kind: 'ready' }), 'Ready')
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
+  assert.match(
+    readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
+    /Tiny was removed from this computer.*Settings, under Agents/,
+  )
+  // One that was renamed takes this chat's id again only under the name that it was first added with.
+  rememberCustomAgentNames([{ id: 'acp-tiny', name: 'Work helper' }])
+  assert.match(
+    readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
+    /^Tiny was removed from this computer/,
+  )
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /isn’t available here/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
 
