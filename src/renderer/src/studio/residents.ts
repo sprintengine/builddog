@@ -15,11 +15,12 @@ import {
   type StudioMethodParams,
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
-import { formatEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments, useEnvironments, watchEnvironments } from '../hooks/useEnvironments'
 import {
+  keepUnlistedRoute,
   environmentCommandId,
   environmentRouteAvailable,
   environmentStudioAvailable,
@@ -264,9 +265,10 @@ export const residentsApi = {
  * it sleeps. Answers whether it was woken.
  */
 export async function wakeResidentsAt(route: string): Promise<boolean> {
-  const environmentId = currentEnvironments().find((entry) =>
-    entry.routes.some((each) => formatEnvironmentRoute(each) === route),
-  )?.environmentId
+  const parsed = parseEnvironmentRoute(route)
+  const environmentId =
+    currentEnvironments().find((entry) => entry.routes.some((each) => formatEnvironmentRoute(each) === route))
+      ?.environmentId ?? (parsed?.kind === 'relay' ? parsed.environment : null)
   if (!environmentId) return false
   for (const { target, snapshot } of desktops) {
     const there = snapshot.residents.find((each) => each.chat?.environmentId === environmentId)
@@ -278,42 +280,68 @@ export async function wakeResidentsAt(route: string): Promise<boolean> {
   return false
 }
 
+/**
+ * The way to the computer of the agent whose chat is open. `through` is the
+ * route of the paired desktop that carries this window there, for a computer
+ * that the environment list leaves out; null for one that the list holds.
+ */
+export type OpenResident = EnvironmentTarget & { through: string | null }
+
 // The chat that is open, for what follows a paired desktop's containers one at
 // a time (`useFollowWindowEnvironments`).
-let openRoute: string | null = null
-const openRouteListeners = new Set<() => void>()
+let openChat: OpenResident | null = null
+const openChatListeners = new Set<() => void>()
 
-function setOpenRoute(route: string | null): void {
-  if (openRoute === route) return
-  openRoute = route
-  for (const listener of [...openRouteListeners]) listener()
+function setOpenResident(next: OpenResident | null): void {
+  openChat = next
+  for (const listener of [...openChatListeners]) listener()
 }
 
-/** The route of the agent's chat that this window shows, or null. */
-export function openResidentRoute(): string | null {
-  return openRoute
+/** The way to the agent's chat that this window shows, or null. */
+export function openResident(): OpenResident | null {
+  return openChat
 }
 
-export function useOpenResidentRoute(): string | null {
+export function useOpenResident(): OpenResident | null {
   return useSyncExternalStore((listener) => {
-    openRouteListeners.add(listener)
-    return () => openRouteListeners.delete(listener)
-  }, openResidentRoute)
+    openChatListeners.add(listener)
+    return () => openChatListeners.delete(listener)
+  }, openResident)
 }
 
-/** How this window reaches the server that holds an agent's chat, or null while it knows no way there. */
-export function useResidentEnvironment(chat: Resident['chat']): EnvironmentTarget | null {
+/**
+ * How this window reaches the server that holds an agent's chat, or null while
+ * it knows no way there. A paired desktop keeps its agents' computer out of
+ * every list of machines, so this window has no entry for it. That desktop
+ * still carries the owner's own devices to it, by its environment id.
+ */
+export function useResidentEnvironment(desktop: ResidentDesktop, chat: Resident['chat']): EnvironmentTarget | null {
   const environments = useEnvironments()
   const environmentId = chat?.environmentId ?? null
   const entry = environmentId ? environments.find((each) => each.environmentId === environmentId) : undefined
-  const route = entry?.routes[0] ? formatEnvironmentRoute(entry.routes[0]) : null
-  const name = entry?.displayName ?? ''
+  const listed = entry?.routes[0] ? formatEnvironmentRoute(entry.routes[0]) : null
+  const carried = listed || !environmentId ? null : relayRoute(desktop.target.route, environmentId)
+  const route = listed ?? carried
+  const through = carried ? desktop.target.route : null
+  const name = entry?.displayName ?? desktop.name ?? ''
   useEffect(() => {
     if (!route) return
-    setOpenRoute(route)
-    return () => setOpenRoute(null)
-  }, [route])
+    const letGo = through ? keepUnlistedRoute(route, through) : null
+    setOpenResident({ route, name, through })
+    return () => {
+      setOpenResident(null)
+      letGo?.()
+    }
+  }, [route, name, through])
   return useMemo(() => (route ? { route, name } : null), [route, name])
+}
+
+/** The route to a server that a paired desktop carries this window to; null for a desktop that is not a paired one. */
+function relayRoute(desktop: string, environmentId: string): string | null {
+  const via = parseEnvironmentRoute(desktop)
+  if (via?.kind !== 'tailnet') return null
+  const route = `relay:${via.connection}.${environmentId}`
+  return parseEnvironmentRoute(route) ? route : null
 }
 
 /** The agent's page as its server last said it, or null before that. `awake` is whether that server runs. */

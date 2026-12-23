@@ -62,7 +62,7 @@ export function ResidentView({
   useEffect(() => open(), [open])
 
   const chat = resident.chat ?? (opening.phase === 'open' ? opening.chat : null)
-  const environment = useResidentEnvironment(chat)
+  const environment = useResidentEnvironment(desktop, chat)
   // Once it shows it stays: a computer that goes to sleep under a chat that is
   // being read leaves the chat there, and the next message wakes it.
   const [shown, setShown] = useState(false)
