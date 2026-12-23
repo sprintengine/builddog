@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (agents that name their own models)
+
+- `cliRuntimes.list` marks a row's `catalog` with `chatNamesModels: true` where
+  the agent names its own models in a chat. The catalog's `models` are then its
+  terminal's, and a chat that moves to the agent takes its default.
+
 ### Added (agents of the public ACP registry)
 
 - `customAgents.registry` (`{}` → `{ agents, message? }`) and
@@ -22,7 +28,7 @@
   it or forgets what was saved. They are offered as `agent-secrets`. No push or
   answer carries a value.
 - `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
-  commandId }`) saves what a person typed in the SecretField of an extension's
+commandId }`) saves what a person typed in the SecretField of an extension's
   panel into that extension's own secrets, under `surface-secrets` with
   `extensions:operate`.
 

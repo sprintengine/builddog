@@ -1306,6 +1306,58 @@ test("an ACP chat's picker lists exactly the models its agent reported, and a pi
   }
 })
 
+test('the other agents that name their own models are asked for them as the picker opens, not before', async () => {
+  const provider = (id: string, capabilities: object) => ({
+    id,
+    displayName: id,
+    providerType: 'agent-harness',
+    models: [],
+    capabilities,
+  })
+  const list = vi.fn(async () => ({
+    ok: true,
+    providers: [provider('claude-agent', { liveModelSwitch: true }), provider('cursor-agent', { models: [] })],
+  }))
+  const models = vi.fn(async (_input: Record<string, unknown>) => ({
+    ok: true,
+    models: [{ id: 'composer-2.5[fast=true]', displayName: 'Composer 2.5' }],
+  }))
+  const plugin = (id: string, displayName: string) => ({
+    id,
+    displayName,
+    source: 'bundled',
+    version: 1,
+    binary: id,
+    modelSelection: { allowCustomId: false },
+  })
+  const chat = await mountChat({
+    providerId: 'claude-agent',
+    modelId: 'default',
+    capabilities: { liveModelSwitch: true },
+    plugins: [plugin('claude-code', 'Claude Code'), plugin('cursor', 'Cursor')],
+    cliModelCatalog: {
+      cursor: { fetchedAt: 1, source: 'argv-probe', models: [{ id: 'terminal-id', label: 'Terminal model' }] },
+    },
+    api: { conversationProvidersList: list, conversationProviderModels: models },
+  })
+  try {
+    const doc = chat.dom.window.document
+    const asked = () => models.mock.calls.filter(([input]) => input.probe).map(([input]) => input.providerId)
+    expect(asked()).toEqual([])
+    const chip = Array.from(doc.querySelectorAll('button')).find((item) =>
+      item.getAttribute('aria-label')?.startsWith('Engine:'),
+    )!
+    await chat.act(async () => chip.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(asked()).toEqual(['cursor-agent'])
+    await chat.act(async () => doc.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(doc.body.textContent).toContain('Composer 2.5')
+    expect(doc.body.textContent).not.toContain('Terminal model')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('an ACP chat with no session asks its agent for its models when the picker opens, and starts no session', async () => {
   const asked: Array<Record<string, unknown>> = []
   const providerModels = vi.fn(async (input: Record<string, unknown>) => {

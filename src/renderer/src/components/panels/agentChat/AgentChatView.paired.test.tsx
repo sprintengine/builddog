@@ -246,6 +246,15 @@ function farMethods(
           displayName: 'Codex',
           catalog: { conversational: true, models: [{ id: 'gpt-6', label: 'GPT-6' }] },
         },
+        {
+          id: 'cursor',
+          displayName: 'Cursor',
+          catalog: {
+            conversational: true,
+            chatNamesModels: true,
+            models: [{ id: 'terminal-id', label: 'Terminal model' }],
+          },
+        },
         { id: 'plain', displayName: 'Plain', catalog: { conversational: false, models: [] } },
       ],
     })),
@@ -3032,6 +3041,11 @@ test("the picker offers that machine's other agents, says that one gets the conv
     expect(says()).toBe(false)
     await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
     expect(says()).toBe(true)
+    // One that names its own models is offered at its default, not at its terminal's ids.
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Cursor"]')!.click())
+    expect(chat.document.querySelectorAll('[data-model-row="true"]')).toHaveLength(1)
+    expect(chat.document.body.textContent).not.toContain('Terminal model')
+    await chat.act(async () => chat.document.querySelector<HTMLElement>('button[aria-label="Codex"]')!.click())
     const row = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')).find((item) =>
       item.textContent?.includes('GPT-6'),
     )!

@@ -158,7 +158,8 @@ and adds, each behind its capability:
   at the file. Refused while anything in the chat is running. A desktop
   without it refuses the kind as `unsupported_command`.
 - `conversation-agent-switch`: `setModel` may name `cli`, another agent of the
-  desktop's `cliRuntimes.list`, with one of its models. The chat moves to that
+  desktop's `cliRuntimes.list`, with one of its models, or `default` alone where
+  its `catalog` says `chatNamesModels`. The chat moves to that
   agent and stays one transcript, a `context_handed_off` with `from` records the
   move, and the person's next message carries the conversation so far to it.
   Refused while anything in the chat is running or waits on the person, and for

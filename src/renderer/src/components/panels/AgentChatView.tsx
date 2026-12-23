@@ -114,6 +114,11 @@ import {
   agentPermissionChipLabel,
   selectedPermissionOption,
 } from '../workspace/agentComposer/agentSpawnShared'
+import {
+  localAgentModelScope,
+  useAgentReportedModels,
+  withAgentReportedModels,
+} from '../workspace/agentComposer/agentReportedModels'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
@@ -3553,10 +3558,15 @@ function ConversationChatBodyAt({
     : null
   // The other agents that the chat's machine runs chats with, which the chat can
   // move to. Their efforts are left out: one is picked once the chat is there.
-  const otherEngines =
+  const movesAgents =
     transport.capabilities.agentSwitch && transport.switchAgent && !binding.subagent && !dogThread && chatCli
-      ? (hostEngine ? (binding.otherEngines ?? []) : chatClis).filter((option) => option.value !== chatCli)
-      : []
+  const otherAgentsHere = movesAgents && !hostEngine ? chatClis.filter((option) => option.value !== chatCli) : []
+  // Those that name their own models are asked as the picker opens, as New chat asks them.
+  const otherAgentModels = useAgentReportedModels(otherAgentsHere, modelMenuOpen, localAgentModelScope(workspaceRoot))
+  const otherEngines: readonly CliRuntimeOption[] =
+    movesAgents && hostEngine
+      ? (binding.otherEngines ?? []).filter((option) => option.value !== chatCli)
+      : withAgentReportedModels(otherAgentsHere, otherAgentModels)
   const chatPickerOptions = chatCliOption
     ? [
         modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption,

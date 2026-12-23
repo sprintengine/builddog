@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
@@ -1088,6 +1088,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
       manifest: sharedModelManifest().current(),
     }),
+    namesOwnModels: (cli) =>
+      conversationRuntime.getProviderCapabilities(conversationProviderForCli(cli) ?? '')?.models !== undefined,
   })
 
   // Starting a chat for a caller with no window to start it in (a paired

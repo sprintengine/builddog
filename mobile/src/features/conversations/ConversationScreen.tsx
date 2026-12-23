@@ -206,7 +206,7 @@ import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
-import { chatProvider, MODEL_SET_ONCE_NOTE, newChatProviders, readOnlyProvider } from "./modelPickerLogic";
+import { chatProvider, MODEL_SET_ONCE_NOTE, otherChatProviders, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
@@ -1245,7 +1245,7 @@ export function ConversationScreen({
   const otherAgents = useMemo(
     () =>
       chat.offers.agentSwitch && catalogCli && !parent
-        ? newChatProviders(cliRuntimes.filter((runtime) => runtime.id !== catalogCli))
+        ? otherChatProviders(cliRuntimes, catalogCli)
         : [],
     [chat.offers.agentSwitch, catalogCli, parent, cliRuntimes],
   );

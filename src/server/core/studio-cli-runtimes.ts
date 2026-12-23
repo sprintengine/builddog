@@ -46,6 +46,8 @@ export type StudioCliRuntimesDeps = {
    * unreadable, the rows go without a `catalog`.
    */
   readCliModelSources?(): Promise<CliModelSources>
+  /** Whether a chat's agent of this CLI names its own models, which are not the ones that its terminal takes. */
+  namesOwnModels?(cli: string): boolean
   now?(): number
 }
 
@@ -101,7 +103,12 @@ function cliRuntimeProjection(plugin: LoadedPlugin): StudioCliRuntime {
 // (`cliPickerModels`), named the way its provider line names them. The row's
 // top-level `models`, which answered a manifest's built-in list, is gone with
 // that list; a phone that reads it finds none and reads this instead.
-function cliRuntimeCatalog(plugin: LoadedPlugin, sources: CliModelSources, now: number): Record<string, unknown> {
+function cliRuntimeCatalog(
+  plugin: LoadedPlugin,
+  sources: CliModelSources,
+  now: number,
+  chatNamesModels: boolean,
+): Record<string, unknown> {
   const { manifest } = plugin
   const merged = mergeCliModelCatalog(
     manifest.modelSelection ? { allowCustomId: manifest.modelSelection.allowCustomId === true } : undefined,
@@ -124,6 +131,8 @@ function cliRuntimeCatalog(plugin: LoadedPlugin, sources: CliModelSources, now: 
         : manifest.displayName,
     allowCustomModelId: merged?.allowCustomId === true,
     models: merged ? cliPickerModels(merged.options) : [],
+    // `models` are its terminal's then, and a chat that moves to it starts on its default.
+    ...(chatNamesModels ? { chatNamesModels } : {}),
   }
 }
 
@@ -150,7 +159,9 @@ export function createStudioCliRuntimes(deps: StudioCliRuntimesDeps): StudioCliR
           .filter((plugin) => !wanted || plugin.manifest.id === wanted)
           .map((plugin) => ({
             ...cliRuntimeProjection(plugin),
-            ...(sources ? { catalog: cliRuntimeCatalog(plugin, sources, now) } : {}),
+            ...(sources
+              ? { catalog: cliRuntimeCatalog(plugin, sources, now, deps.namesOwnModels?.(plugin.manifest.id) === true) }
+              : {}),
           })),
       }
     },

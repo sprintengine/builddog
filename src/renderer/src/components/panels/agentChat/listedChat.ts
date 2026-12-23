@@ -214,7 +214,8 @@ const NO_ENGINES: readonly CliRuntimeOption[] = []
 export function otherEnginesOf(clis: readonly StudioCliRuntime[], current: string): readonly CliRuntimeOption[] {
   return clis.flatMap((cli): CliRuntimeOption[] => {
     if (cli.id === current || cli.catalog?.conversational !== true) return []
-    const models = Array.isArray(cli.catalog.models) ? (cli.catalog.models as CliPickerModel[]) : []
+    const listed = Array.isArray(cli.catalog.models) && cli.catalog.chatNamesModels !== true
+    const models = listed ? (cli.catalog.models as CliPickerModel[]) : []
     return [
       {
         value: cli.id,
