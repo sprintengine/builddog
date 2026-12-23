@@ -14863,6 +14863,7 @@ export const en = {
       setupName: (runtime: string) => `${runtime} setup`,
       notUnderstood: 'This version of BuildDog can’t read this setting. Update BuildDog on this machine.',
       notSaved: 'The setting couldn’t be saved to disk.',
+      tooOld: (machine: string) => `BuildDog on ${machine} is too old to share settings. Update it there.`,
       machineName: (machine: string) => `Name of ${machine}`,
       layoutName: (name: string) => `Layout “${name}”`,
       savedLayout: 'A saved layout',

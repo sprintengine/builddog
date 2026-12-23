@@ -2456,6 +2456,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     localServers,
     processes,
     usageLimitResumes,
+    /** Settles once the resumes and their switch are read from the disk. */
+    usageLimitResumesRead,
     /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
     autoCompact,
     scheduledMessages,

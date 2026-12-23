@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -6,7 +6,7 @@ import {
   readHomeMachineChoice,
   type HomeMachineChoice,
 } from '../../../packages/studio-protocol/src/public'
-import { writeFileAtomicSync } from '../platform/atomic-file'
+import { writeFileAtomic } from '../platform/atomic-file'
 import type { Base, Checksum } from './compare'
 
 // What a desktop keeps about the home machine, in BuildDog's data folder:
@@ -27,40 +27,49 @@ export type HomeMachineRecord = {
 }
 
 export type HomeMachineStore = {
+  /** Read the file, once. Everything that reads the record waits for this first. */
+  load(): Promise<void>
+  /** The record as it is held now. */
   read(): HomeMachineRecord
-  write(patch: Partial<HomeMachineRecord>): void
+  /** Hold the change at once, and answer when it is on disk. Writes land in the order that they were made. */
+  write(patch: Partial<HomeMachineRecord>): Promise<void>
 }
 
 const empty = (): HomeMachineRecord => ({ choice: null, takesPart: true, bases: new Map(), lastSyncedAt: null })
 
 /** The record in `dataDir()`, read once and written whole on each change. A file that cannot be read has no home machine in it. */
 export function createHomeMachineStore(dataDir: () => string, log?: (message: string) => void): HomeMachineStore {
-  let held: HomeMachineRecord | null = null
+  let held = empty()
+  let loading: Promise<void> | null = null
+  let writing: Promise<unknown> = Promise.resolve()
   const file = () => join(dataDir(), HOME_MACHINE_FILE)
-  const read = (): HomeMachineRecord => {
-    if (held) return held
-    try {
-      held = parse(JSON.parse(readFileSync(file(), 'utf8')))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log?.(`Could not read ${file()}: ${String(error)}`)
-      held = empty()
-    }
-    return held
-  }
   return {
-    read,
+    load() {
+      loading ??= readFile(file(), 'utf8').then(
+        (text) => {
+          held = parse(text)
+        },
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') log?.(`Could not read ${file()}: ${error.message}`)
+        },
+      )
+      return loading
+    },
+    read: () => held,
     write(patch) {
-      held = { ...read(), ...patch }
+      held = { ...held, ...patch }
       const { choice, takesPart, lastSyncedAt } = held
       // An item that both read the same way, as nearly all are, is written as its one checksum.
       const bases = Object.fromEntries(
         [...held.bases].map(([id, base]) => [id, base.own === base.home ? base.own : base]),
       )
-      mkdirSync(dataDir(), { recursive: true })
-      writeFileAtomicSync(
-        file(),
-        `${JSON.stringify({ version: 1, choice, takesPart, lastSyncedAt, bases }, null, 2)}\n`,
-      )
+      const text = `${JSON.stringify({ version: 1, choice, takesPart, lastSyncedAt, bases }, null, 2)}\n`
+      const written = writing.then(async () => {
+        await mkdir(dataDir(), { recursive: true })
+        await writeFileAtomic(file(), text)
+      })
+      writing = written.catch(() => undefined)
+      return written
     },
   }
 }
@@ -70,7 +79,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isChecksum = (value: unknown): value is Checksum => value === null || typeof value === 'string'
 
-function parse(value: unknown): HomeMachineRecord {
+function parse(text: string): HomeMachineRecord {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return empty()
+  }
   if (!isRecord(value)) return empty()
   const bases = new Map<string, Base>()
   if (isRecord(value.bases))
