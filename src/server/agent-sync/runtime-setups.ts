@@ -7,6 +7,7 @@ import {
   type AgentConfigContext,
   type AgentConfigRuntime,
 } from '../platform/agent-config-dirs'
+import { isStagingName } from '../platform/atomic-file'
 
 // What each agent runtime's setup is, for sync: the files in the runtime's
 // folder in BuildDog's own setup (`~/.builddog/agents/<runtime>/`) that make
@@ -134,8 +135,13 @@ export function syncedFolder(entry: SyncRuntime, context: AgentConfigContext): s
   return agentConfigDir(entry.folder, context) === own ? own : null
 }
 
-/** The part of a setup that a file's path is in, or null for a path that no part holds. */
+/**
+ * The part of a setup that a file's path is in, or null for a path that no part
+ * holds. No part holds a temporary file that a server killed during a write
+ * left behind, so it is neither offered nor taken.
+ */
 export function partOf(entry: SyncRuntime, path: string): SetupPart | null {
+  if (isStagingName(path.slice(path.lastIndexOf('/') + 1))) return null
   const part = entry.parts.find((each) =>
     each.kind === 'file' ? path === each.path : path.startsWith(`${each.path}/`),
   )

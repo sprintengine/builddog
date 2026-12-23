@@ -19,6 +19,7 @@ import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { HOME_MACHINE_FILE } from './home-store'
+import { isKnownItem } from './items'
 import { HOME_MACHINE_REPLACED_FOLDER } from './replaced-items'
 import { desktops, makeHome, synced, until } from './home-machine.test-helper'
 
@@ -750,6 +751,20 @@ test.skipIf(process.platform === 'win32')(
     assert.equal(mode(), 0o111)
   },
 )
+
+test('a temporary file that a killed server left on either desktop is no item', async () => {
+  const { a, b } = desktops('a', 'b')
+  const leftover = 'claude/commands/.f1165.md.4242.0b8f6c1e-7d2a-4c55-9a43-1f2e3d4c5b6a.tmp'
+  a.write(CLAUDE, 'from home\n')
+  a.write(leftover, 'half')
+  await makeHome(a, b)
+  assert.equal(b.read(CLAUDE), 'from home\n')
+  assert.equal(b.read(leftover), null)
+  b.write(leftover, 'other half')
+  await synced(b)
+  assert.equal(a.read(leftover), 'half')
+  assert.equal(isKnownItem(`setup/claude-code/${leftover.slice('claude/'.length)}`), false)
+})
 
 test('Claude’s download of the account’s skills does not count towards the limit', async () => {
   const { a, b } = desktops('a', 'b')
