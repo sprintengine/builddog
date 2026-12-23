@@ -26,6 +26,8 @@
 @import './ribbonDiff.css';
 /* First-run setup, which wears the brand in every theme. */
 @import './setup.css';
+/* The pages of the long-lived agents. */
+@import './residents.css';
 
 /* The Tailwind mapping layer design-system/USAGE.md asks for: "map the token
  * variables into your Tailwind config instead of restating their values".

@@ -12,6 +12,7 @@ import {
   type FollowedEnvironment,
 } from '../studio/environmentChats'
 import { chatSourcesAvailable, environmentStudioAvailable, type EnvironmentTarget } from '../studio/environmentStudio'
+import { openResidentRoute, useOpenResidentRoute } from '../studio/residents'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import type { Workspace } from '../../../shared/workspace'
 import { currentEnvironments, useEnvironments } from './useEnvironments'
@@ -64,7 +65,10 @@ export function useFollowWindowEnvironments(): void {
       .join('\u0001'),
   )
   const environments = useEnvironments()
-  const awake = useWorkspaceStore(shownRelayRoute)
+  // The page of a long-lived agent shows its chat over whatever chat is behind it.
+  const residentRoute = useOpenResidentRoute()
+  const shown = useWorkspaceStore(shownRelayRoute)
+  const awake = residentRoute ?? shown
   const listed = keyOf(environmentTargetsToFollow(environments, awake))
   useEffect(() => {
     if (!chatSourcesAvailable()) return
@@ -72,7 +76,10 @@ export function useFollowWindowEnvironments(): void {
     followEnvironmentChats(
       environmentStudioAvailable()
         ? withRecordedTargets(
-            environmentTargetsToFollow(currentEnvironments(), shownRelayRoute(useWorkspaceStore.getState())),
+            environmentTargetsToFollow(
+              currentEnvironments(),
+              openResidentRoute() ?? shownRelayRoute(useWorkspaceStore.getState()),
+            ),
             windowEnvironmentTargets(useWorkspaceStore.getState()),
           )
         : [WINDOW_STUDIO_TARGET],

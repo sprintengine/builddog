@@ -1,0 +1,124 @@
+/* The pages of the long-lived agents (components/residents). An agent's page
+ * stands on the painting that the person gave it, the same under every theme.
+ * The words and controls stand on plates of the theme's own ground, so they
+ * keep the theme's inks and read as they do anywhere else. */
+
+[data-resident-painting='dusk'],
+[data-resident-ground='dusk'] {
+  --resident-painting: url('./paintings/setup-dusk.webp');
+}
+[data-resident-painting='field'],
+[data-resident-ground='field'] {
+  --resident-painting: url('./paintings/setup-field.webp');
+}
+[data-resident-painting='lake'],
+[data-resident-ground='lake'] {
+  --resident-painting: url('./paintings/setup-dawn.webp');
+}
+[data-resident-painting='meadow'],
+[data-resident-ground='meadow'] {
+  --resident-painting: url('./paintings/setup-day.webp');
+}
+[data-resident-painting='night'],
+[data-resident-ground='night'] {
+  --resident-painting: url('./paintings/setup-night.webp');
+}
+
+[data-resident-painting] {
+  background: var(--resident-painting) center / cover no-repeat;
+}
+
+/* The page starts below the window's top band (CardCover), and the painting
+ * reaches up behind the band, so that the card is one picture. */
+[data-resident-ground]::before {
+  content: '';
+  position: absolute;
+  inset: -36px 0 0;
+  z-index: -1;
+  background: var(--resident-painting) center / cover no-repeat;
+}
+[data-resident-ground] {
+  isolation: isolate;
+}
+
+.resident-plate {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+}
+
+/* The chat's own ground gives way to the painting. Its bubbles, its message box
+ * and its cards have grounds of their own. */
+[data-resident-ground] [data-chat-pane] {
+  background-color: transparent;
+}
+
+/* ── The maker ── */
+
+.resident-maker {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: center;
+  gap: var(--sem-space-xl);
+  min-height: 0;
+  padding: var(--sem-space-xl);
+}
+.resident-maker > .resident-plate {
+  max-height: 100%;
+}
+.resident-maker .resident-name {
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--sem-space-sm);
+  text-align: center;
+  font-size: var(--text-size-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.resident-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 76px;
+  gap: var(--sem-space-sm);
+  /* As tall as the tallest set, so that the panel holds still. */
+  min-height: calc(76px * 3 + 2 * var(--sem-space-sm));
+  align-content: start;
+}
+.resident-choices[data-choice='painting'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A painting covers the tile's own ground, so the pick is ringed on top of it. */
+.resident-choices [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+/* ── The browser ── */
+
+.resident-stage {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+}
+/* As wide as fits with the page's own shape under its 40px address bar. */
+.resident-frame {
+  width: min(100cqw, calc((100cqh - 40px) * var(--page-ratio)));
+  overflow: hidden;
+  border-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.resident-frame[data-mine] {
+  box-shadow: 0 0 0 3px var(--accent-primary);
+}
+
+@media (max-width: 1000px) {
+  .resident-maker {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+}

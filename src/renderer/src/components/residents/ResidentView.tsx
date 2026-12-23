@@ -1,0 +1,273 @@
+import React, { Suspense, useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+
+import type { Resident, ResidentComputer } from '../../../../../packages/studio-protocol/src/public'
+import { copy } from '../../../../shared/copy'
+import { environmentStudioAvailable, type EnvironmentTarget } from '../../studio/environmentStudio'
+import {
+  computerApi,
+  residentsApi,
+  useComputerView,
+  useResidentEnvironment,
+  type ResidentDesktop,
+} from '../../studio/residents'
+import { useWindowPageVisible } from '../../utils/windowActivity'
+import { BrowserSettingsIcon, ChatGlyph, ScheduleGlyph } from '../AppIcons'
+import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
+import { GhostButton, IconButton, OutlineButton, Popover, Spinner, Tooltip } from '../ui'
+import { ResidentBrowser, residentProblem } from './ResidentBrowser'
+import { ResidentFigure, residentClip } from './ResidentFigure'
+import { ResidentGround } from './ResidentGround'
+import { ResidentPicture } from './ResidentPicture'
+import { ResidentRoutines } from './ResidentRoutines'
+import { ResidentChatContext } from './residentChat'
+
+const AgentChatView = React.lazy(() => import('../panels/AgentChatView'))
+const words = copy.residents
+
+type Opening = { phase: 'opening' } | { phase: 'open'; chat: Resident['chat'] } | { phase: 'failed'; message: string }
+
+// One agent: its chat on its painting, its routines, and its browser. Opening
+// it wakes the computer that the agents share, and makes it the first time, so
+// the steps are said while that runs. The caller keys this by the agent.
+export function ResidentView({
+  desktop,
+  resident,
+  onEdit,
+}: {
+  desktop: ResidentDesktop
+  resident: Resident
+  onEdit: () => void
+}): JSX.Element {
+  const { target, snapshot } = desktop
+  const { computer } = snapshot
+  const { id, name } = resident
+  // A browser tab reaches the BuildDog that served it and no other server.
+  const reaches = environmentStudioAvailable()
+  const [opening, setOpening] = useState<Opening>({ phase: 'opening' })
+  const [watching, setWatching] = useState(false)
+
+  const open = useCallback(() => {
+    if (!reaches) return () => undefined
+    let live = true
+    setOpening({ phase: 'opening' })
+    residentsApi.open(target, id).then(
+      (opened) => live && setOpening({ phase: 'open', chat: opened.chat }),
+      (error: unknown) =>
+        live && setOpening({ phase: 'failed', message: error instanceof Error ? error.message : String(error) }),
+    )
+    return () => {
+      live = false
+    }
+  }, [reaches, target, id])
+  useEffect(() => open(), [open])
+
+  const chat = resident.chat ?? (opening.phase === 'open' ? opening.chat : null)
+  const environment = useResidentEnvironment(chat)
+  // Once it shows it stays: a computer that goes to sleep under a chat that is
+  // being read leaves the chat there, and the next message wakes it.
+  const [shown, setShown] = useState(false)
+  const ready = chat !== null && environment !== null && (opening.phase === 'open' || computer.state === 'running')
+  useEffect(() => {
+    if (ready) setShown(true)
+  }, [ready])
+
+  const [view, setView] = useComputerView(environment, id, computer.state === 'running')
+
+  // Reading the chat is seeing it.
+  const visible = useWindowPageVisible()
+  const sees = shown && visible && resident.unread
+  useEffect(() => {
+    if (sees) residentsApi.seen(target, id).catch(() => undefined)
+  }, [sees, target, id, resident.lastAt])
+
+  const takeControl = useCallback(() => {
+    if (!environment) return
+    setWatching(true)
+    computerApi
+      .take(environment, id)
+      .then(setView, (error: unknown) => residentProblem(words.couldNotTakeControl, error))
+  }, [environment, id, setView])
+
+  const { look } = resident
+  const inChat = useMemo(
+    () => ({
+      face: { name, look },
+      foot:
+        environment && view ? (
+          <ResidentPicture
+            target={environment}
+            resident={id}
+            name={name}
+            view={view}
+            onOpen={() => setWatching(true)}
+            onTake={takeControl}
+          />
+        ) : null,
+    }),
+    [name, look, environment, id, view, takeControl],
+  )
+
+  const showsChat = (ready || shown) && chat !== null && environment !== null
+  return (
+    <ResidentGround painting={resident.painting}>
+      <header className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-1">
+        <GhostButton
+          size="md"
+          aria-label={words.change(name)}
+          onClick={onEdit}
+          className="resident-plate min-w-0 gap-2"
+        >
+          <ResidentFigure look={look} clip={residentClip(resident.state)} size={28} />
+          <span className="truncate font-semibold text-[color:var(--text-strong)]">{name}</span>
+        </GhostButton>
+        <span className="flex-1" />
+        {watching ? (
+          <Tooltip content={words.backToTheChat} placement="bottom">
+            <IconButton
+              size="md"
+              aria-label={words.backToTheChat}
+              onClick={() => setWatching(false)}
+              className="resident-plate"
+            >
+              <ChatGlyph className="icon-md" />
+            </IconButton>
+          </Tooltip>
+        ) : showsChat && view?.available !== false ? (
+          <Tooltip content={words.browser} placement="bottom">
+            <IconButton
+              size="md"
+              aria-label={words.browser}
+              onClick={() => setWatching(true)}
+              className="resident-plate"
+            >
+              <BrowserSettingsIcon className="icon-md" />
+            </IconButton>
+          </Tooltip>
+        ) : null}
+        <RoutinesButton desktop={target} resident={resident} snapshot={snapshot} />
+      </header>
+      {!reaches ? (
+        <Plate>{words.notReachedInABrowser(name)}</Plate>
+      ) : showsChat && watching ? (
+        <ResidentBrowser target={environment} resident={resident} view={view} onView={setView} />
+      ) : showsChat ? (
+        <div className="min-h-0 flex-1">
+          <ResidentChatContext.Provider value={inChat}>
+            <ResidentChatPane environment={environment} chatId={chat.workspaceId} agentId={chat.agentId} title={name} />
+          </ResidentChatContext.Provider>
+        </div>
+      ) : opening.phase === 'failed' ? (
+        <Plate>
+          <span className="font-semibold text-[color:var(--text-strong)]">{words.couldNotOpen(name)}</span>
+          <span>{computer.problem ?? opening.message}</span>
+          <OutlineButton size="md" onClick={open}>
+            {words.tryAgain}
+          </OutlineButton>
+        </Plate>
+      ) : (
+        <GettingReady name={name} computer={computer} />
+      )}
+    </ResidentGround>
+  )
+}
+
+/** The ordinary chat view, by where the chat lives. `environment` is null for the window's own BuildDog. */
+export function ResidentChatPane({
+  environment,
+  chatId,
+  agentId,
+  title,
+}: {
+  environment: EnvironmentTarget | null
+  chatId: string
+  agentId: string
+  title?: string
+}): JSX.Element {
+  const chat = useMemo(
+    () => ({ environment, chatId, ...(environment ? { listed: title ? { title } : {} } : {}) }),
+    [environment, chatId, title],
+  )
+  return (
+    <ChatViewErrorBoundary chatKey={`${environment?.route ?? ''}:${chatId}:${agentId}`}>
+      <Suspense fallback={null}>
+        <AgentChatView workspaceId={chatId} agentId={agentId} chat={chat} />
+      </Suspense>
+    </ChatViewErrorBoundary>
+  )
+}
+
+function Plate({ children }: { children: React.ReactNode }): JSX.Element {
+  return (
+    <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)]">
+      {children}
+    </div>
+  )
+}
+
+/** The steps of making or starting the computer, in words, the one that runs now last. */
+function GettingReady({ name, computer }: { name: string; computer: ResidentComputer }): JSX.Element {
+  const steps = computer.steps
+  return (
+    <Plate>
+      <span role="status" className="flex items-center gap-2 font-semibold text-[color:var(--text-strong)]">
+        <Spinner className="icon-sm" />
+        {words.gettingReady(name)}
+      </span>
+      {computer.state === 'making' ? <span>{words.firstTimeTakesMinutes}</span> : null}
+      {steps.length > 0 ? (
+        <ol className="flex flex-col gap-1">
+          {steps.map((step, index) => (
+            <li
+              key={index}
+              className={
+                index === steps.length - 1 ? 'text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]'
+              }
+            >
+              {step}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </Plate>
+  )
+}
+
+function RoutinesButton({
+  desktop,
+  resident,
+  snapshot,
+}: {
+  desktop: EnvironmentTarget
+  resident: Resident
+  snapshot: ResidentDesktop['snapshot']
+}): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const routines = snapshot.routines.filter((routine) => routine.residentId === resident.id)
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      ariaLabel={words.routines}
+      popupRole="dialog"
+      placement="bottom-end"
+      surfaceClassName="w-[380px] p-2"
+      renderTrigger={({ ref, triggerProps, togglePopover }) => (
+        <Tooltip content={words.routines} placement="bottom" suppressed={open}>
+          <IconButton
+            ref={ref}
+            size="md"
+            aria-label={words.routines}
+            pressed={open}
+            onClick={togglePopover}
+            className="resident-plate"
+            {...triggerProps}
+          >
+            <ScheduleGlyph className="icon-md" />
+          </IconButton>
+        </Tooltip>
+      )}
+    >
+      <ResidentRoutines desktop={desktop} resident={resident} routines={routines} />
+    </Popover>
+  )
+}
