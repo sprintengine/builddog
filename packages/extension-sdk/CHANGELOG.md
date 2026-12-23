@@ -2,6 +2,21 @@
 
 ## 0.15.0
 
+### What the agent did in a chat
+
+- `getActivityService(studio)` reads the steps of any chat on this machine,
+  with the `conversation:read` permission that it already takes. A step is the
+  agent's words and the tool calls that followed them. `steps(ref, options)`
+  reads a page of the chat's history, `followSteps(ref, options, onFrame)`
+  sends a snapshot and then what changes, and `stepDetail(ref, callId)` reads
+  one call's input and output. Beside the steps come the person's messages, the
+  sub-agents as lanes, and how each turn ended. Check
+  `studio.supports('activity-steps')`. The guide's `api-main` topic, section
+  "Usage, usage limits and activity", describes them.
+- `ModuleActivityErrorCode` has `not_found`.
+- The testing kit's `services.activity` has `setSteps`, `changeSteps` and
+  `setStepDetail`.
+
 ### Progress on a row of a door's sidebar list
 
 - A row of a door's list may have a `progress`, `{ done, inReview?,

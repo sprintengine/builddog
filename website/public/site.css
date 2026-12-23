@@ -21,3 +21,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .dark a:focus-visible, .dark button:focus-visible { outline-color: var(--cream); }
 .nav nav a:hover, .link:hover, .foot a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
+/* A small phone hasn't room for every link beside the mark, so each page marks the ones that it leaves out there. */
+@media (max-width: 480px) { .nav nav .wide { display: none; } }
+.nav nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }

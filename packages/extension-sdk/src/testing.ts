@@ -206,6 +206,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'usage',
   'usage-limits',
   'activity',
+  'activity-steps',
   'pull-requests',
   'module-id',
   'chart-tokens',

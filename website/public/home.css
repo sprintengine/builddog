@@ -104,7 +104,6 @@ h1 em { display: block; font-style: normal; color: var(--cream); }
   .rp-tabs { margin-inline: 0; padding-inline: 0; }
 }
 @media (max-width: 480px) {
-  header.nav nav a:nth-child(n+3) { display: none; }
   .hero .actions { gap: 10px; }
   .card > .hero :is(.btn, .link) { padding-inline: 1em; }
 }

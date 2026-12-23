@@ -241,7 +241,14 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
     key: 'activity.module-service',
     via: 'getActivityService',
     providedBy: 'agent-runtime',
-    methods: each(['listChats', 'prompts'], need('conversation:read', 'conversation:read', 'answer')),
+    methods: {
+      ...each(
+        ['listChats', 'prompts', 'steps', 'stepDetail'],
+        need('conversation:read', 'conversation:read', 'answer'),
+      ),
+      followSteps: need('conversation:read', 'conversation:read', 'throw'),
+    },
+    returns: { followSteps: { '()': need('conversation:read', null, 'throw') } },
   },
   {
     key: 'text-generation.module-service',
