@@ -79,7 +79,7 @@ import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
 import { createStudioWorktreesHandlers } from './studio-worktrees'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 import { createStudioWorkspaceSyncHandlers } from './studio-workspace-sync'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import { createStudioExtensionsHandlers } from './studio-extensions'
 import { createStudioAccessHandlers, type StudioAccessDomain } from './studio-access'
 import { extensionInvokerOfGrant, starterOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
@@ -254,8 +254,10 @@ export type StudioRpcRouterOptions = {
   worktrees?: StudioWorktrees
   /** The desktop's own windows' workspace registry; without it, `workspaceSync.*` and its neighbours are answered `unavailable`. */
   workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the CLI catalogue, the scaffold and the feeds; without it, `extensions` is answered `unavailable`. */
+  /** The marketplace, the scaffold and the feeds; without it, `extensions` is answered `unavailable`. */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue (`cliPlugins.*`), for a Studio without `extensions`. */
+  cliCatalogue?: StudioCliCatalogue
   /** Who may reach the agents from this machine; without it, `gateway.status`, `mcpHttp.*` and `localApps.*` are answered `unavailable`. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, once its front door gave them; until then `webDevices.*` is answered `unavailable`. */
@@ -1166,6 +1168,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   }
   const extensionsRouting = createStudioExtensionsHandlers({
     ...(options.extensions ? { extensions: options.extensions } : {}),
+    ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
     once: (id, work, voice, method) => once(id, work, voice as Voice, method),
     runtimeId,
     mayName,

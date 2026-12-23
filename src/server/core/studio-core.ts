@@ -150,7 +150,11 @@ import {
   type ConversationSessionSummary,
 } from '../../shared/conversation-runtime'
 import { installedStudioPlatform, installStudioPlatform, type StudioPlatform } from '../platform/platform'
-import { createStudioExtensions, type StudioExtensionsDeps } from '../extensions/extensions-domain'
+import {
+  createStudioCliCatalogue,
+  createStudioExtensions,
+  type StudioExtensionsDeps,
+} from '../extensions/extensions-domain'
 import { listKnownWorkspaceRoots } from '../../main/workspace-roots'
 import { createPullRequestDomain } from '../pull-requests/pull-request-domain'
 import { createLocalServerDomain } from '../local-servers/local-server-domain'
@@ -2117,6 +2121,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: () => createConversationHost(),
+    resumesFirst: (chat) => usageLimitResumes.restartResumeDue(chat),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Scheduled messages', message })
     },
@@ -2683,6 +2688,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agents,
     /** The marketplace, the CLI catalogue, the scaffold and the feeds; null where this Studio serves none. */
     extensions,
+    /** The agent CLIs' catalogue, which a Studio without extensions has too. */
+    cliCatalogue: extensions ?? createStudioCliCatalogue(),
     /** The composer's `/` lists, which a window's IPC and a paired desktop's reads share. */
     conversationCommands,
     stopUsageLimitResumes,

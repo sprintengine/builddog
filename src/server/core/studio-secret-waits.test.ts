@@ -140,9 +140,9 @@ test('a chat that waits for a secret needs the person after its turn, for its pa
     for (const agentId of [LEAD, HELPER]) assert.equal(second.phaseOf(id, agentId), 'completed')
     const queue = scheduledMessages.state().messages.filter((message) => message.agentId === LEAD)
     assert.deepEqual(
-      queue.map((message) => [message.text.split('\n')[0], message.onHold === true]),
+      queue.map((message) => [message.text, message.onHold === true]),
       [
-        ['I don’t want to give you “Shop key”.', false],
+        ['I don’t want to give you “Shop key”, which you asked for as the secret "shop".', false],
         ['Held back by a Stop.', true],
       ],
     )

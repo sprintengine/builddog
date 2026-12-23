@@ -1,5 +1,6 @@
 import {
   studioGrantAllows,
+  STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_EXTENSIONS_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_EXTENSION_FRAMES_CAPABILITY,
@@ -141,6 +142,9 @@ const extensions = <M extends StudioMethod>(method: M, params: StudioMethodParam
 const modules = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
   call(STUDIO_EXTENSION_HOST_CAPABILITY, method, params)
 
+const clis = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
+  call(STUDIO_AGENT_RUNTIMES_CAPABILITY, method, params)
+
 export { windowHasStudio } from './windowStudioClient'
 
 function words(error: unknown): string {
@@ -175,9 +179,9 @@ export const extensionsApi: ExtensionsApi = {
       () => extensions('marketplace.uninstall', { ...input, commandId: commandId() }),
       (message) => ({ ok: false, message }),
     ),
-  pluginsList: () => extensions('cliPlugins.list', {}),
-  pluginsDetectAvailability: (input = {}) => extensions('cliPlugins.availability', input),
-  agentLaunchPreview: (input) => extensions('cliPlugins.launchPreview', input),
+  pluginsList: () => clis('cliPlugins.list', {}),
+  pluginsDetectAvailability: (input = {}) => clis('cliPlugins.availability', input),
+  agentLaunchPreview: (input) => clis('cliPlugins.launchPreview', input),
   studioPluginStatus: ({ workspaceRoot }) => extensions('studioPlugin.status', { workspaceFolder: workspaceRoot }),
   extensionScaffoldHome: async () => (await extensions('extensionScaffold.home', {})).folder,
   extensionScaffoldTarget: async (input) => (await extensions('extensionScaffold.target', input)).target,

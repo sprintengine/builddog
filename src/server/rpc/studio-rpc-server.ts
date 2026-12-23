@@ -112,7 +112,7 @@ import { createStudioRpcListener, type StudioRpcListener } from './studio-rpc-li
 import { createStudioRpcRouter, type StudioHosts } from './studio-rpc-router'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFileSystem } from '../files/studio-file-system'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
@@ -226,8 +226,10 @@ export type StudioRpcServerOptions = {
   worktrees?: StudioWorktrees
   /** The desktop's own windows' workspace registry. Advertised as `workspace-sync` only when given; every Studio's core gives it. */
   workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the CLI catalogue, the scaffold and the feeds. Advertised as `extensions` only when given. */
+  /** The marketplace, the scaffold and the feeds. Advertised as `extensions` only when given. */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue (`cliPlugins.*`), for a Studio without `extensions`. */
+  cliCatalogue?: StudioCliCatalogue
   /** Who may reach the agents from this machine. Advertised as `access` only when given. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, read when asked. Advertised as `web-devices` only while it gives one. */
@@ -498,6 +500,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.workspaceSync ? { workspaceSync: options.workspaceSync } : {}),
     ...(options.extensions ? { extensions: options.extensions } : {}),
+    ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
     ...(options.access ? { access: options.access } : {}),
     ...(options.webDevices ? { webDevices: options.webDevices } : {}),
     ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -588,6 +591,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
+        ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -651,6 +655,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
+        ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),

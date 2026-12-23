@@ -113,7 +113,11 @@ test('an ask answers at once, and what the person did reaches the agent as its n
   assert.deepEqual(f.delivered, [])
   assert.deepEqual(await f.secrets.answer(CHAT, 'shop', { value: ` ${VALUE}\n` }, null), { ok: true })
   assert.equal(f.delivered.length, 1)
-  assert.match(f.delivered[0]!, /I saved “Shop key”/)
+  // The chat shows it as the person's message, so it is a sentence, and the address in it links whole.
+  assert.equal(
+    f.delivered[0],
+    'I saved “Shop key” as the secret "shop". You can use it on https://api.example.com with secret.fetch.',
+  )
   // An agent that looks before its turn ends hears it once, not twice.
   const status = await f.call('secret.ask', { name: 'shop' })
   assert.equal(status.state, 'saved')
@@ -121,8 +125,20 @@ test('an ask answers at once, and what the person did reaches the agent as its n
 
   await f.call('secret.ask', { ...site, name: 'other' })
   await f.secrets.dismiss(CHAT, 'other', 'phone')
-  assert.match(f.delivered[1]!, /I don’t want to give you/)
+  assert.equal(f.delivered[1], 'I don’t want to give you “Shop key”, which you asked for as the secret "other".')
   assert.equal((await f.call('secret.ask', { name: 'other' })).state, 'declined')
+})
+
+test('the person’s answer names the files that the agent’s commands can read', async () => {
+  const f = fixture()
+  await f.call('secret.ask', file)
+  const [field] = (await new Promise<StudioSecretAsk[]>((resolve) => f.secrets.follow(CHAT, resolve)))[0]!.fields
+  await f.secrets.answer(CHAT, 'sudo', { [field!.name]: VALUE }, null)
+  const { files } = (await f.call('secret.ask', { name: 'sudo' })) as { files: Record<string, string> }
+  assert.equal(
+    f.delivered[0],
+    `I saved “Your password” as the secret "sudo". Your commands can read it from the file "${files[field!.name]}".`,
+  )
 })
 
 test('a site value is sent only to its sites, by the chat that asked, and is taken out of every answer', async () => {

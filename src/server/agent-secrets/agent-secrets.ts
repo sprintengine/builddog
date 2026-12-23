@@ -328,8 +328,14 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
   }
 
   /** Hold the answer for the agent as its next message. The answer stands when that fails: the agent can look. */
-  function deliver(record: AskRecord, sentence: string): void {
-    const text = `${sentence}\n${JSON.stringify({ name: record.name, ...statusOf(record) })}`
+  function deliver(record: AskRecord): void {
+    const status = statusOf(record)
+    const text =
+      status.state !== 'saved'
+        ? said.toldDeclined(record.title, record.name)
+        : 'files' in status
+          ? said.toldSavedFile(record.title, record.name, Object.entries(status.files))
+          : said.toldSavedSite(record.title, record.name, status.use.sites)
     const held = deps.deliver(record.chat, text, `agent-secret:${memoryKey(record)}:${record.state}`)
     if (held.ok && held.id) record.held = { id: held.id, text }
     else if (!held.ok) deps.log?.('An answer could not be held for its agent.')
@@ -460,10 +466,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
         }
         // First, so that the answer finds a chat that no longer waits, and goes at once.
         noteWaiting(chat)
-        deliver(
-          record,
-          record.use.kind === 'site' ? said.toldSavedSite(record.title) : said.toldSavedFile(record.title),
-        )
+        deliver(record)
         await save().catch(() => undefined)
         tell(chat)
         return { ok: true }
@@ -482,7 +485,7 @@ export function createAgentSecrets(deps: AgentSecretsDeps) {
           record.state = 'declined'
           record.by = by
           noteWaiting(chat)
-          deliver(record, said.toldDeclined(record.title))
+          deliver(record)
         } else if (record.state === 'saved') await forget(record)
         await save()
         tell(chat)

@@ -1185,7 +1185,9 @@ session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
 `agent-runtimes` is `cliRuntimes.detect`, `.installMethods`, `.install`,
 `.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
 machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
-`.setEnabled` with `cliVersions.changed`. Every BuildDog advertises it: the
+`.setEnabled` with `cliVersions.changed`. It is also the catalogue that a
+window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`),
+which a server from before 2026-12-23 answers only where it has `extensions`. Every BuildDog advertises it: the
 desktop in process or in a process of its own, and a server on a WSL or SSH
 machine, about the CLIs on that machine. `agent-settings` is
 `cliModels.discover` with `cliModels.changed`, `launchSettings.get`, `.update`
@@ -1500,9 +1502,8 @@ the extension's approval, the approval its document was built under
 draws the frame inside `/ext-frame-host/<hash>`. Offered with `extension-host`.
 A client draws no extension surface without it. `extension-host` (2026-11-18) is the capability under which a BuildDog serves its extensions, with everything that they need. `extensions` (2026-11-13) is what a desktop's BuildDog is extended with
 beyond its modules: the marketplace's registry and each installed entry against
-it (`marketplace.read`, `.updateStates`), the agent CLIs' plugin catalogue
-(`cliPlugins.list`, `.availability`, `.launchPreview`) and the hosted sources
-feed (`sourcesFeed.get`), all under `providers:read`; BuildDog's own plugin in a
+it (`marketplace.read`, `.updateStates`) and the hosted sources feed
+(`sourcesFeed.get`), all under `providers:read`; BuildDog's own plugin in a
 workspace (`studioPlugin.status`) under `files:read`, in a folder the BuildDog
 knows for a client that is not an owner. Reviewing an entry, installing,
 updating and removing it (`marketplace.verify`, `.install`, `.update`,

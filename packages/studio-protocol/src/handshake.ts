@@ -228,7 +228,9 @@ export const STUDIO_AGENT_SECRETS_CAPABILITY = 'agent-secrets' as const
 /**
  * The agent CLIs on the Studio's machine: `cliRuntimes.*` (detect, install,
  * update) and `cliVersions.*` (whether each is behind its published version),
- * with their streams. Offered where the Studio holds the CLIs' detection.
+ * with their streams, and the catalogue that a window's pickers list
+ * (`cliPlugins.*`, which a Studio before 2026-12-23 served only with
+ * `extensions`). Offered where the Studio holds the CLIs' detection.
  */
 export const STUDIO_AGENT_RUNTIMES_CAPABILITY = 'agent-runtimes' as const
 
@@ -401,9 +403,8 @@ export const STUDIO_CHAT_LIFECYCLE_CAPABILITY = 'chat-lifecycle' as const
 
 /**
  * What a Studio is extended with beyond its modules (`extensions.ts`): the
- * marketplace and installing from it or from GitHub (`marketplace.*`), the
- * agent CLIs' plugin catalogue (`cliPlugins.*`), Studio's own plugin in a
- * workspace (`studioPlugin.status`), building an extension
+ * marketplace and installing from it or from GitHub (`marketplace.*`),
+ * Studio's own plugin in a workspace (`studioPlugin.status`), building an extension
  * (`extensionScaffold.*`), and the hosted sources feed
  * (`sourcesFeed.get`). Offered where the Studio holds them.
  */
