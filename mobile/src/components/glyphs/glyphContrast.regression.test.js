@@ -1,6 +1,5 @@
 /* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -10,9 +9,7 @@ const test = require("node:test");
 // dropping the idea/archived/merged glyphs below the floor.
 //
 // The tone map and surface list come from the built lifecycleTone module (the
-// same one LifecycleGlyph renders from). The colours are parsed out of
-// src/theme/tokens.ts, which cannot be required here because it imports
-// react-native.
+// same one LifecycleGlyph renders from), and the colours from the built tokens.
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build/mobile");
@@ -23,16 +20,8 @@ const {
   nonTextContrastFloor,
 } = require(path.join(buildRoot, "src/components/glyphs/lifecycleTone.js"));
 
-function themeTokens(constName) {
-  const src = fs.readFileSync(path.join(repoRoot, "src/theme/tokens.ts"), "utf8");
-  const match = new RegExp(`const ${constName}: ThemeColors = \\{([\\s\\S]*?)\\n\\};`).exec(src);
-  assert.ok(match, `could not find ${constName} in src/theme/tokens.ts`);
-  const out = {};
-  for (const m of match[1].matchAll(/^ {2}(\w+):\s*"([^"]+)"/gm)) out[m[1]] = m[2];
-  return out;
-}
-
-const THEMES = { dark: themeTokens("darkColors"), light: themeTokens("lightColors") };
+const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
+const THEMES = Object.fromEntries(Object.entries(themes).map(([name, theme]) => [name, theme.colors]));
 
 const channel = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
@@ -47,7 +36,7 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("both themes define every token the lifecycle glyphs ink from", () => {
+test("every theme define every token the lifecycle glyphs ink from", () => {
   for (const [themeName, colors] of Object.entries(THEMES)) {
     for (const state of lifecycleStates) {
       const tone = LIFECYCLE_TONE[state];
@@ -59,7 +48,7 @@ test("both themes define every token the lifecycle glyphs ink from", () => {
   }
 });
 
-test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in both themes", () => {
+test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in every theme", () => {
   const failures = [];
 
   for (const [themeName, colors] of Object.entries(THEMES)) {
@@ -159,15 +148,15 @@ test("a chat row's tinted states keep their titles readable: warn on warn wash, 
   assert.deepEqual(failures, [], `row-state text below ${textFloor}:1:\n  ${failures.join("\n  ")}`);
 });
 
-test("the working seat's accent ink is readable beside the working mark it sits with", () => {
+test("the working seat's green ink is readable beside the working mark it sits with", () => {
   // The one seat that stays is working: the working mark plus the elapsed time
-  // in accent ink. The number is 11px text on the untinted row, so it
+  // in green ink. The number is 11px text on the untinted row, so it
   // takes the small-text floor; the mark is non-text and takes 3:1.
   const failures = [];
   for (const [themeName, colors] of Object.entries(THEMES)) {
     for (const surface of ["bgApp", "bgSurface"]) {
-      const ratio = contrast(colors.accentPrimary, colors[surface]);
-      if (ratio < 4.5) failures.push(`${themeName} accent seat on ${surface} = ${ratio.toFixed(2)}:1`);
+      const ratio = contrast(colors.toneGood, colors[surface]);
+      if (ratio < 4.5) failures.push(`${themeName} working seat on ${surface} = ${ratio.toFixed(2)}:1`);
     }
   }
   assert.deepEqual(failures, [], `working seat below 4.5:1:\n  ${failures.join("\n  ")}`);

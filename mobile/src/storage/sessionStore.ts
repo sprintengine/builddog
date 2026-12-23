@@ -121,7 +121,13 @@ export function readThemePreference(value: string | null): ThemePreference | nul
   if (value === "herbarium") {
     return "light";
   }
-  return value === "system" || value === "light" || value === "dark" ? value : null;
+  return value === "system" ||
+    value === "builddog-light" ||
+    value === "builddog-dark" ||
+    value === "light" ||
+    value === "dark"
+    ? value
+    : null;
 }
 
 /**

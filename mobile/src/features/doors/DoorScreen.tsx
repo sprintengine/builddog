@@ -4,7 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { WebView } from "react-native-webview";
 
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { ScreenFrame } from "../../components/Screen";
+import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useToast, type ToastTone } from "../../components/Toast";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -103,6 +103,7 @@ export type DoorScreenProps = DoorToOpen & {
 
 export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
   const styles = useThemedStyles(createStyles);
+  const footInset = useScreenBottomInset();
   const theme = useTheme();
   const toast = useToast();
   const source = useDoorSource();
@@ -520,7 +521,8 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
           <View
             accessibilityElementsHidden={showList}
             importantForAccessibility={showList ? "no-hide-descendants" : "auto"}
-            style={styles.fill}
+            // The page fills its view to the edge, so the view ends above the navigation bar.
+            style={[styles.fill, { paddingBottom: footInset }]}
           >
             <WebView
               allowFileAccess={false}

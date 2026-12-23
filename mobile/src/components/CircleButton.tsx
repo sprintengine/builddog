@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { hitTargetMin, radius, space, type Theme } from "../theme/tokens";
+import { floatingControl, hitTargetMin, radius, raisedControl, space, type Theme } from "../theme/tokens";
 
 interface CircleButtonProps {
   /** Accessible name. The glyph is decorative, so this is the only name. */
@@ -12,19 +12,20 @@ interface CircleButtonProps {
   onPress: () => void;
   disabled?: boolean;
   /**
-   * `raised` is the mockup's default — a 40pt disc in `bgSurfaceRaised`.
-   * `quiet` drops the disc for a bare glyph (a back chevron in a top bar).
-   * `inverse` is the compose button: the inverse-ink fill, one per screen.
+   * `raised` is the default: a 40pt disc lifted off its ground by a hairline,
+   * a lit edge and a small drop. `floating` has a deeper drop, for a button
+   * over content that scrolls under it. `quiet` drops the disc for a bare
+   * glyph. `primary` is New chat's button: the primary fill, one per screen.
    */
-  variant?: "raised" | "quiet" | "inverse";
+  variant?: "raised" | "floating" | "quiet" | "primary";
   /** Held open while a popover this button owns is showing. */
   active?: boolean;
   /** A red dot at the top-right — the bell with something waiting behind it. */
   badge?: boolean;
   /**
-   * On the accent's soft ground: the one control in the bar asking to be
+   * Edged in the accent: the one control in the bar asking to be
    * pressed (an app update waiting), like the desktop rail's lit update glyph.
-   * The glyph passed in wears `accentPrimary` ink; the disc is never green.
+   * The glyph passed in wears `accentPrimary` ink; the disc is never filled with it.
    */
   lit?: boolean;
   /** 40 for the top bar, 60 for the floating compose button. */
@@ -32,14 +33,9 @@ interface CircleButtonProps {
 }
 
 /**
- * The circular icon button, the phone's one round control: a round target reads as a control
- * floating over the content rather than part of a row, which is what the
- * header's few actions are.
- *
- * `IconButton` stays for the square 44pt header control the rest of the app
- * uses; this is the round one the 2026-09-05 language draws, and the two differ
- * in shape rather than in behaviour — same focus ring, same hit-target floor,
- * same accessible-name rule.
+ * The circular icon button, the phone's one round control: every top bar's back
+ * button and actions, and the button that starts a chat. `IconButton` stays
+ * for a bare glyph inside a surface, such as a sheet's close.
  */
 export function CircleButton({
   label,
@@ -74,10 +70,12 @@ export function CircleButton({
             styles.disc,
             { width: size, height: size, borderRadius: size / 2 },
             variant === "quiet" ? styles.quiet : null,
-            variant === "inverse" ? styles.inverse : null,
+            variant === "floating" ? styles.floating : null,
+            variant === "primary" ? styles.primary : null,
             active ? styles.active : null,
             lit ? styles.lit : null,
-            pressed && !disabled ? (lit ? styles.litPressed : styles.pressed) : null,
+            pressed && !disabled ? styles.pressed : null,
+            pressed && !disabled && variant !== "primary" ? styles.pressedFill : null,
             disabled ? styles.disabled : null,
           ]}
         >
@@ -90,38 +88,45 @@ export function CircleButton({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors, depth } = theme;
+  return StyleSheet.create({
     disc: {
       position: "relative",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.bgSurfaceRaised,
+      ...raisedControl(theme),
     },
+    floating: floatingControl(theme),
     quiet: {
       backgroundColor: "transparent",
+      borderColor: "transparent",
+      boxShadow: "none",
     },
-    inverse: {
+    primary: {
       backgroundColor: colors.buttonBg,
+      borderWidth: 0,
+      boxShadow: `${depth.primary}, ${depth.float}`,
     },
-    // The mockup's "the button stays lit while its popover is open".
+    // The button stays lit while what it opened is showing.
     active: {
       backgroundColor: colors.bgSelected,
     },
+    // The one press every control shares.
     pressed: {
-      backgroundColor: colors.bgActive,
+      transform: [{ scale: 0.95 }],
+    },
+    pressedFill: {
+      backgroundColor: colors.controlFillPressed,
     },
     lit: {
-      backgroundColor: colors.accentPrimarySoft,
-    },
-    litPressed: {
-      backgroundColor: colors.accentPrimarySoftStrong,
+      borderColor: colors.accentPrimary,
     },
     disabled: {
       opacity: 0.4,
     },
-    // Ringed in the canvas so the dot reads as sitting on top of the glyph
-    // rather than as part of it, exactly as the mockup draws it.
+    // Ringed in the disc's fill so the dot reads as sitting on top of the glyph
+    // rather than as part of it.
     badge: {
       position: "absolute",
       top: space.sm,
@@ -130,7 +135,8 @@ const createStyles = ({ colors }: Theme) =>
       height: 8,
       borderRadius: 4,
       borderWidth: 2,
-      borderColor: colors.bgApp,
+      borderColor: colors.controlFill,
       backgroundColor: colors.toneError,
     },
   });
+};

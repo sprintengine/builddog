@@ -22,7 +22,7 @@ const words = copy.panels.agentChat.toolRows.knowledgeRow;
 /** The knowledge glyph, in its purple while the step is settled and went right. */
 export function KnowledgeStepGlyph({ live, failed }: { live: boolean; failed: boolean }) {
   return (
-    <KnowledgeGlyph size={iconSize.xs} tone={live ? "accentPrimary" : failed ? "toneError" : "pillKnowledge"} />
+    <KnowledgeGlyph size={iconSize.xs} tone={live ? "toneGood" : failed ? "toneError" : "pillKnowledge"} />
   );
 }
 

@@ -21,6 +21,7 @@ import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { useChats } from "../features/conversations/ChatsContext";
 import { ChooseFolderScreen } from "../features/conversations/ChooseFolderScreen";
 import { ChooseProjectScreen, type ProjectChoice } from "../features/conversations/ChooseProjectScreen";
+import { useLastProject } from "../features/conversations/useLastProject";
 import { NewProjectScreen } from "../features/conversations/NewProjectScreen";
 import { GitImportScreen } from "../features/conversations/GitImportScreen";
 import { folderName } from "../features/conversations/folderPickLogic";
@@ -103,6 +104,21 @@ function backToChat(
 }
 
 /**
+ * New on a place just chosen. Choosing from New's own project pill goes back
+ * to that New, which keeps its words and moves to the place; otherwise New
+ * opens, in the place of a form (`replace`) or over the screen.
+ */
+function openNewChat(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  params: HomeStackParamList["NewChat"],
+  how: "navigate" | "replace" = "navigate",
+) {
+  if (navigation.getState().routes.some((route) => route.name === "NewChat")) navigation.popTo("NewChat", params);
+  else if (how === "replace") navigation.replace("NewChat", params);
+  else navigation.navigate("NewChat", params);
+}
+
+/**
  * A chat in the top screen's place: a chat link's. Back from it is Back from
  * the screen it replaced.
  */
@@ -144,6 +160,7 @@ export function AppNavigator() {
     renameSession,
   } = useSessionData();
   const { chats, openedAt } = useChats();
+  const { lastProject, refresh: refreshLastProject } = useLastProject();
   const notices = useNotices();
 
   // The bell's dot counts what the notices screen would show, from the same
@@ -163,11 +180,14 @@ export function AppNavigator() {
 
   return (
     <HomeStack.Navigator screenOptions={stackScreenOptions(reducedMotion)}>
-      <HomeStack.Screen name="HomeOverview" options={{ headerShown: false }}>
+      <HomeStack.Screen name="HomeOverview" listeners={{ focus: refreshLastProject }} options={{ headerShown: false }}>
         {({ navigation }) => (
           <ConversationsScreen
             noticeCount={bellCount(lanes)}
-            onNew={() => navigation.navigate("ChooseProject")}
+            // Straight to New on the project last chosen; its project pill leads to the others.
+            onNew={() =>
+              lastProject ? navigation.navigate("NewChat", newChatParams(lastProject)) : navigation.navigate("ChooseProject")
+            }
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpen={(target) => navigation.navigate("Conversation", target)}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
@@ -413,7 +433,7 @@ export function AppNavigator() {
             scheduled={route.params?.scheduled === true}
             onBack={() => navigation.goBack()}
             onChoose={(choice) =>
-              navigation.navigate("NewChat", { ...newChatParams(choice), ...(route.params?.scheduled ? { scheduled: true } : {}) })
+              openNewChat(navigation, { ...newChatParams(choice), ...(route.params?.scheduled ? { scheduled: true } : {}) })
             }
             onNewProject={(desktop) =>
               navigation.navigate("NewProject", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
@@ -444,7 +464,7 @@ export function AppNavigator() {
                 navigation.popTo("NewProject", { deviceId, desktopName, parentDir: path, ...(scheduled ? { scheduled } : {}) });
                 return;
               }
-              navigation.navigate("NewChat", {
+              openNewChat(navigation, {
                 ...newChatParams({
                   deviceId,
                   desktopName,
@@ -481,7 +501,7 @@ export function AppNavigator() {
             }
             onCreated={(project) => {
               // New takes the form's place: Back from it is Back to the projects, not to a form for one made already.
-              navigation.replace("NewChat", {
+              openNewChat(navigation, {
                 ...newChatParams({
                   deviceId: route.params.deviceId,
                   desktopName: route.params.desktopName,
@@ -489,7 +509,7 @@ export function AppNavigator() {
                   start: { kind: "folder", folder: project.path, repository: true },
                 }),
                 ...(route.params.scheduled ? { scheduled: true } : {}),
-              });
+              }, "replace");
             }}
             {...(route.params.parentDir ? { parentDir: route.params.parentDir } : {})}
           />
@@ -503,7 +523,7 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             onCloned={(clone) => {
               // New takes the form's place, as after New project: Back from it is Back to the projects.
-              navigation.replace("NewChat", {
+              openNewChat(navigation, {
                 ...newChatParams({
                   deviceId: route.params.deviceId,
                   desktopName: route.params.desktopName,
@@ -511,7 +531,7 @@ export function AppNavigator() {
                   start: { kind: "folder", folder: clone.path, repository: true },
                 }),
                 ...(route.params.scheduled ? { scheduled: true } : {}),
-              });
+              }, "replace");
             }}
           />
         )}
@@ -523,7 +543,10 @@ export function AppNavigator() {
             desktopName={route.params.desktopName}
             initialScheduled={route.params.scheduled === true}
             initialSheet={route.params.sheet === "model" ? "model" : undefined}
+            choice={route.params}
             onCancel={() => navigation.goBack()}
+            // Pushed over New, which keeps its words for the project chosen there.
+            onChooseProject={(scheduled) => navigation.push("ChooseProject", scheduled ? { scheduled: true } : undefined)}
             onStarted={(deviceId, thread, opening) =>
               // One reset, not a replace: the picker under the composer leaves
               // too, so Back from the new chat lands on the list.

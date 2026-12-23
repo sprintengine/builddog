@@ -209,7 +209,7 @@ test("a chat with no pull requests, or a desktop that sends none, wears no mark"
 });
 
 test("each state draws its own mark in its own tone, with the number beside it", () => {
-  assert.deepEqual(PULL_REQUEST_TONE, { open: "accentPrimary", merged: "toneMerged", closed: "toneError" });
+  assert.deepEqual(PULL_REQUEST_TONE, { open: "toneGood", merged: "toneMerged", closed: "toneError" });
   for (const state of ["open", "merged", "closed"]) {
     const mark = pullRequestMark([PR(42, state)], { includeClosed: true });
     assert.equal(mark.state, state);

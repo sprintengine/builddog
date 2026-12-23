@@ -41,9 +41,8 @@
 //                                    alone, opaque
 //        android/app/src/main/res/drawable{,-night}-<density>/splashscreen_logo.png
 //        The hound, centred, for both appearances.
-//   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
-//        128pt, the mark the welcome screen draws. (The header's hound,
-//        build-dog-figure*.png, comes from the desktop generator.)
+//   (The header's hound, src/assets/brand/build-dog-figure*.png, comes from the
+//   desktop generator.)
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png,
 //        android-adaptive-background.png.
@@ -268,10 +267,6 @@ function main() {
     write(join(dir, 'ic_launcher_round.png'), round, LEGACY_DP * factor)
     write(join(dir, 'ic_launcher_foreground.png'), foreground, ADAPTIVE_CANVAS_DP * factor)
     write(join(dir, 'ic_launcher_tile.png'), tile, ADAPTIVE_CANVAS_DP * factor, { opaque: true })
-  }
-
-  for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
-    write(join(BRAND, `build-dog-card${suffix}.png`), rounded, 128 * factor)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })

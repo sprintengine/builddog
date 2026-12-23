@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { DesktopSessionStatus, MobileSession } from "../../api/types";
 import { Card } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { Screen } from "../../components/Screen";
+import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -60,44 +60,55 @@ export function SessionStatusScreen({
   onDisconnect,
 }: SessionStatusScreenProps) {
   const styles = useThemedStyles(createStyles);
+  const footInset = useScreenBottomInset();
 
   const status = session.status ?? "online";
   const copy = statusCopy[status];
   const shouldPair = status !== "online";
 
   return (
-    <Screen title={copy.title}>
-      <Card variant="hero">
-        <View accessibilityRole={status === "revoked" ? "alert" : "text"} style={styles.copyBlock}>
-          <Text style={styles.desktopName}>{session.desktopName}</Text>
-          {copy.body ? <Text style={styles.body}>{copy.body}</Text> : null}
-        </View>
-        <View style={styles.actions}>
-          <PrimaryButton label={copy.primaryLabel} onPress={shouldPair ? onStartPairing : onOpenSettings} />
-          <PrimaryButton
-            label={desktopCount > 1 ? appCopy.phone.session.sessionStatusScreen.switchDesktop : appCopy.phone.session.sessionStatusScreen.connectionDetails}
-            onPress={onOpenSettings}
-            variant="secondary"
-          />
-        </View>
-      </Card>
-      <View style={styles.footer}>
-        <PrimaryButton label={appCopy.phone.session.sessionStatusScreen.removePairing} onPress={onDisconnect} variant="danger" />
+    <ScreenFrame ground="setup">
+      <View style={[styles.stage, { paddingBottom: footInset + space.xl }]}>
+        <Card variant="hero">
+          <View accessibilityRole={status === "revoked" ? "alert" : "text"} style={styles.copyBlock}>
+            <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
+            <Text style={styles.desktopName}>{session.desktopName}</Text>
+            {copy.body ? <Text style={styles.body}>{copy.body}</Text> : null}
+          </View>
+          <View style={styles.actions}>
+            <PrimaryButton label={copy.primaryLabel} onPress={shouldPair ? onStartPairing : onOpenSettings} />
+            <PrimaryButton
+              label={desktopCount > 1 ? appCopy.phone.session.sessionStatusScreen.switchDesktop : appCopy.phone.session.sessionStatusScreen.connectionDetails}
+              onPress={onOpenSettings}
+              variant="secondary"
+            />
+            <PrimaryButton label={appCopy.phone.session.sessionStatusScreen.removePairing} onPress={onDisconnect} variant="danger" />
+          </View>
+        </Card>
       </View>
-    </Screen>
+    </ScreenFrame>
   );
 }
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    copyBlock: {
-      gap: space["2xs"],
+    stage: {
+      flex: 1,
+      justifyContent: "flex-end",
+      padding: space.xl,
     },
-    desktopName: {
+    copyBlock: {
+      gap: space.xs,
+    },
+    title: {
       ...typography.title,
       fontWeight: fontWeight.emphasis,
       letterSpacing: -0.3,
       color: colors.textPrimary,
+    },
+    desktopName: {
+      ...typography.heading,
+      color: colors.textDefault,
     },
     body: {
       ...typography.body,
@@ -106,8 +117,5 @@ const createStyles = ({ colors }: Theme) =>
     actions: {
       gap: space.md,
       marginTop: space["3xl"],
-    },
-    footer: {
-      alignItems: "center",
     },
   });
