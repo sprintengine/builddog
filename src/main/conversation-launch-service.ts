@@ -209,6 +209,8 @@ export type ConversationLaunchRequest = {
   chatName?: string
   /** The chat is Dog's (shared/dog.ts), marked on its agent's record. */
   dog?: boolean
+  /** The chat is a long-lived agent's own (shared/residents.ts), by its id, marked on its agent's record. */
+  resident?: string
   /**
    * Skill ids installed into the chat's working root before its session
    * starts, attached to the first message and kept on the chat as its skill
@@ -880,6 +882,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ...(request.launchCommandId ? { launchCommandId: request.launchCommandId } : {}),
       startedBy,
       ...(request.dog ? { dog: true as const } : {}),
+      ...(request.resident ? { resident: request.resident } : {}),
       ...(newChat && request.scheduledAgentId?.trim() && request.scheduledAgentTag?.trim()
         ? { scheduledAgentTag: request.scheduledAgentTag.trim() }
         : {}),

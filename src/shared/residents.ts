@@ -18,6 +18,15 @@ export const RESIDENT_NOTES_FILE = 'notes.md'
 /** The most of its notes that its instructions carry. */
 export const RESIDENT_NOTES_MAX_CHARS = 32_000
 
+/**
+ * Whether a chat's record is a long-lived agent's own: one of its agents wears
+ * the mark (`AgentState.resident`). It is listed nowhere a person picks a chat
+ * or a project, as Dog's is not (`isDogChat`).
+ */
+export function isResidentChat(record: { agents?: Record<string, { resident?: string } | undefined> | null }): boolean {
+  return Object.values(record.agents ?? {}).some((agent) => Boolean(agent?.resident))
+}
+
 /** The paintings that a chat can stand on, in the order they are offered. */
 export const RESIDENT_PAINTINGS = ['dusk', 'field', 'lake', 'meadow', 'night'] as const
 export type ResidentPainting = (typeof RESIDENT_PAINTINGS)[number]

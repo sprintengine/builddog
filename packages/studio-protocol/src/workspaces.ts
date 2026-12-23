@@ -47,6 +47,11 @@ export type StudioWorkspace = {
    * Its `folderPath` is where his CLI runs, which is not a project.
    */
   dog?: true
+  /**
+   * The chat is a long-lived agent's own (`resident-computer.ts`). A client
+   * lists it nowhere a person picks a chat or a project, as Dog's.
+   */
+  resident?: true
   repository?: StudioWorkspaceRepository | null
   /** The project's hue, as this Studio's sidebar paints it; null for no folder. */
   projectHue?: number | null

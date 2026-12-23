@@ -379,7 +379,13 @@ export function createStudioRpc(
     // And says what stopping it would end, which that desktop asks before it
     // stops a WSL server for being idle and for its quit question.
     ...(options.hostKind === 'wsl' || options.hostKind === 'ssh'
-      ? { work: () => ({ working: chatsAreWorking(core.conversations), ...backgroundWorkOf(core) }) }
+      ? {
+          work: () => ({
+            // A screen that somebody watches or controls is work too: the container stops when there is none.
+            working: chatsAreWorking(core.conversations) || core.residentsComputer?.busy() === true,
+            ...backgroundWorkOf(core),
+          }),
+        }
       : {}),
     paths: core.platform.paths,
     identity: core.platform.identity,
@@ -519,6 +525,8 @@ export function createStudioRpc(
     editorStates: core.editorStates,
     // Dog's chat, which every window of the owner's opens.
     dog: core.dog,
+    // The long-lived agents' chats and browser, on the server in their container.
+    ...(core.residentsComputer ? { residentComputer: core.residentsComputer } : {}),
     // The surfaces that chats' agents drew, followed and pressed from every client.
     agentSurfaces: core.agentSurfaces,
     chatLifecycle: createStudioChatLifecycleDomain({

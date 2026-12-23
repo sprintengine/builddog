@@ -118,7 +118,7 @@ function folderName(folderPath: string): string {
  */
 function projectFolderOf(workspace: MeshWorkspace | undefined): string | null {
   const folderPath = workspace?.folderPath?.trim()
-  if (!folderPath || workspace?.dog === 'marked' || isDogFolder(folderPath)) return null
+  if (!folderPath || workspace?.dog === 'marked' || workspace?.resident || isDogFolder(folderPath)) return null
   const repoRoot = workspace?.row?.worktree?.projectFolder?.trim()
   const project = workspaceProjectRootOf({ folderPath, ...(repoRoot ? { worktree: { repoRoot } } : {}) })
   if (!project || isProjectlessChatsRoot(project)) return null

@@ -2,6 +2,7 @@ import { parseConversationWireHighlight } from '../../../packages/conversation-p
 import { shownWorkspaceIds, windowOfRecord } from '../../shared/workspace-sync'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/public'
 import { isDogChat } from '../../shared/dog'
+import { isResidentChat } from '../../shared/residents'
 import { isMachinePath } from '../../shared/machine-paths'
 import { projectFrecency, projectUsageKey, type ProjectUsageMap } from '../../shared/project-frecency'
 import { projectColorKey, projectHue } from '../../shared/project-hue'
@@ -75,6 +76,8 @@ export function workspaceRecordView(
     // Dog's own chat says so (`dog-mark`): a client lists it nowhere a person
     // picks a chat or a project, and an agent still finds it here.
     ...(isDogChat(workspace) ? { dog: true as const } : {}),
+    // So does a long-lived agent's.
+    ...(isResidentChat(workspace) ? { resident: true as const } : {}),
   }
 }
 

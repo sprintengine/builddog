@@ -90,6 +90,8 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
   'subagent.cancel',
   // An agent here asking Dog to orchestrate; a paired device opens his chat (`dog.chat`).
   'dog.message',
+  // A long-lived agent asking for help in its own browser; a paired device watches it on the protocol.
+  'computer.ask_for_help',
 ])
 
 /**
