@@ -16,6 +16,7 @@ const {
   NOT_LISTED_NOTE,
   chatProvider,
   hasFastMode,
+  modelLevels,
   choosePickerRow,
   costliestEffort,
   effortLabel,
@@ -315,6 +316,16 @@ test("the Fast switch is offered only for a model that the desktop says has it",
   assert.equal(hasFastMode(null, "quick"), false);
 });
 
+test("the effort ramp holds the levels that the picked model lists, and a level it lacks is fitted", () => {
+  const levels = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"].map((id) => ({ id, label: id }));
+  const provider = { cli: "codex", levels, models: [{ id: "deep", effortLevels: ["low", "high", "max", "ultra"] }] };
+  const ids = (model) => modelLevels(provider, model).map((level) => level.id);
+  assert.deepEqual(ids("deep"), ["low", "high", "max", "ultra"]);
+  assert.deepEqual(ids(null), ["low", "medium", "high", "xhigh"], "a model that lists none runs what the chat always runs");
+  assert.equal(keptEffort(modelLevels(provider, "deep"), "persistent"), "ultra");
+  assert.equal(keptEffort(modelLevels(provider, null), "ultra"), "xhigh");
+});
+
 test("the effort ramp: Auto first, the CLI's levels after it, the last one the costliest", () => {
   const levels = catalogRuntimes.find((runtime) => runtime.id === "codex").reasoningLevels;
   assert.deepEqual(
@@ -331,8 +342,8 @@ test("the effort ramp: Auto first, the CLI's levels after it, the last one the c
   assert.equal(effortLabel(levels, "max"), "Auto", "a level the CLI does not declare reads as none");
   assert.equal(costliestEffort(levels), "xhigh");
   assert.equal(costliestEffort([]), null);
-  // A level picked on another CLI is not carried to this one.
-  assert.equal(keptEffort(levels, "max"), null);
+  // A level that is not here runs at the nearest cheaper one.
+  assert.equal(keptEffort(levels, "max"), "xhigh");
   assert.equal(keptEffort(levels, "medium"), "medium");
   assert.equal(keptEffort([], "medium"), null);
 });
@@ -395,7 +406,7 @@ test("a remembered pick is kept to what the desktop still offers", () => {
   assert.equal(restoredModelPick(providers, { cli: "codex", model: "gpt-5", effort: null }), null);
   assert.deepEqual(restoredModelPick(providers, { cli: "claude-code", model: "haiku", effort: "max" }), {
     selection: { cli: "claude-code", model: null },
-    effort: null,
+    effort: "high",
   });
   assert.equal(restoredModelPick(providers, undefined), null);
 });

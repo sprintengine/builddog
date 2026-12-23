@@ -107,7 +107,7 @@ import {
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
 import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
-import { discoveredModelTraits } from '../../shared/chat-model-traits'
+import { discoveredModelTraits, modelEfforts } from '../../shared/chat-model-traits'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -1132,8 +1132,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       listPluginRegistryEntries()
         .find((entry) => entry.id === cli)
         ?.reasoningSelection?.levels.map((level) => level.id) ?? [],
-    // The levels that a chat provider runs, which an extension's chat is held to.
-    providerEfforts: (providerId) => conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+    // The levels that a chat runs on its model, which an extension's chat is held to.
+    providerEfforts: async (providerId, modelId) =>
+      modelEfforts(
+        conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
+        discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId)?.effortLevels,
+      ),
     // A new chat's worktree, cut by the machine the chat runs on, as a
     // scheduled run's is: from this core's worktree pool (a fresh one when the
     // pool declines), on the default branch, locked to its branch until the

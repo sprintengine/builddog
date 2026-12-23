@@ -1,5 +1,5 @@
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
-import { pickedModelTraits } from '../../shared/chat-model-traits'
+import { fitEffort, modelEfforts, pickedModelTraits } from '../../shared/chat-model-traits'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -1604,14 +1604,41 @@ export function createConversationGatewayHost(
     registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
-  // The effort a chat runs at, as its record keeps it and a send applies it:
-  // only a level its provider runs, as the chat view reads it.
+  // What a chat runs on. One at rest starts on what its record names, which may
+  // be newer than what it last ran.
+  const runsOn = async (key: ConversationKey) => {
+    const session = sessionFor(key)
+    const picked = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.conversation
+    const thread = session || picked ? null : await threadFor(key)
+    return {
+      session,
+      providerId: session?.providerId ?? picked?.providerId ?? thread?.providerId,
+      modelId: session?.modelId ?? picked?.modelId ?? thread?.model,
+    }
+  }
+  const effortsOn = (
+    capabilities: ConversationSessionSummary['capabilities'] | undefined,
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): readonly string[] =>
+    modelEfforts(
+      capabilities?.reasoningEfforts,
+      pickedModelTraits(models?.options, modelId, models?.defaultModel).effortLevels,
+    )
+  // The levels a chat's own model runs, and the one it runs at: its record's,
+  // as the model can take it. The runtime fits each turn's the same way.
   const effortOf = (
     key: { workspaceId: string; agentId: string },
     capabilities: ConversationSessionSummary['capabilities'] | undefined,
-  ): Pick<ConversationThread, 'reasoningEffort'> => {
-    const effort = registry.reasoningEffortOf?.(key) ?? undefined
-    return effort && capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'reasoningEffort' | 'capabilities'> => {
+    const levels = effortsOn(capabilities, models, modelId)
+    const effort = fitEffort(registry.reasoningEffortOf?.(key), levels)
+    return {
+      ...capabilitiesOf(capabilities && { ...capabilities, reasoningEfforts: [...levels] }),
+      ...(effort ? { reasoningEffort: effort } : {}),
+    }
   }
   // The chat's effort, as its own effort control sets it: written to its
   // record, which every turn sent to it reads, whichever device sends it. A
@@ -1624,10 +1651,14 @@ export function createConversationGatewayHost(
   ): Promise<ConversationGatewayCommandResult> => {
     if (!registry.writeAgentChoice || !registry.reasoningEffortOf)
       return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoReasoning }
-    const session = sessionFor(key)
-    const providerId = session?.providerId ?? (await threadFor(key))?.providerId
-    if (!providerId) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
-    const levels = (session?.capabilities ?? runtime.getProviderCapabilities(providerId))?.reasoningEfforts ?? []
+    const { session, providerId, modelId } = await runsOn(key)
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    const levels = effortsOn(
+      session?.capabilities ?? runtime.getProviderCapabilities(providerId),
+      await modelsFor(providerId, session),
+      modelId,
+    )
     if (levels.length === 0) return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentHasNo }
     if (effort !== undefined && !levels.includes(effort))
       return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentDoesNot(effort) }
@@ -1648,12 +1679,7 @@ export function createConversationGatewayHost(
   const setFastMode = async (key: ConversationKey, on: boolean): Promise<ConversationGatewayCommandResult> => {
     if (!registry.writeAgentChoice || !registry.fastOf)
       return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoFast }
-    const session = sessionFor(key)
-    // A chat at rest starts on what its record names, which may be newer than what it last ran.
-    const picked = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.conversation
-    const thread = session || picked ? null : await threadFor(key)
-    const providerId = session?.providerId ?? picked?.providerId ?? thread?.providerId
-    const modelId = session?.modelId ?? picked?.modelId ?? thread?.model
+    const { session, providerId, modelId } = await runsOn(key)
     if (!providerId || !modelId)
       return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
     if (on && !hasFast(await modelsFor(providerId, session), modelId))
@@ -1823,8 +1849,12 @@ export function createConversationGatewayHost(
             // first turn. A chat at rest used to be listed with none, so a
             // client read it as taking no pictures, and a screenshot dropped
             // into it went over as the path of a file on the other machine.
-            ...capabilitiesOf(summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
-            ...effortOf(key, summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
+            ...effortOf(
+              key,
+              summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId),
+              models,
+              thread.model,
+            ),
             ...fastOf(key, models, thread.model),
             ...turnStartOf(summary),
             ...workingSinceOf(summary),
@@ -1854,8 +1884,12 @@ export function createConversationGatewayHost(
           ...permissionFor(summary, sessions),
           ...(models ? { models } : {}),
           sessionId: summary.sessionId,
-          ...capabilitiesOf(summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
-          ...effortOf(summary, summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
+          ...effortOf(
+            summary,
+            summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId),
+            models,
+            summary.modelId,
+          ),
           ...fastOf(summary, models, summary.modelId),
           ...turnStartOf(summary),
           ...workingSinceOf(summary),
@@ -2352,10 +2386,8 @@ export function createConversationGatewayHost(
         if (!session) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
         switch (command.kind) {
           case 'send': {
-            // Only a level the chat's provider runs, as the chat view checks it.
             const effort = registry.reasoningEffortOf?.(key) ?? undefined
-            const turnEffort =
-              effort && session.capabilities?.reasoningEfforts?.includes(effort) ? { reasoningEffort: effort } : {}
+            const turnEffort = effort ? { reasoningEffort: effort } : {}
             const ids = command.uploadIds ?? []
             const heldCount = (carried?.images.length ?? 0) + (carried?.files.length ?? 0)
             if (ids.length + heldCount > MAX_ATTACHMENTS_PER_TURN)

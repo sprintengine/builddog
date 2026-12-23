@@ -9,6 +9,12 @@
   with `conversation-fast-mode`. `PluginModelOption.fastMode` marks a model that
   has one. A server built before it is not sent either.
 
+### Added (the effort levels of a model)
+
+- `PluginModelOption.effortLevels` holds the effort levels that a model lists,
+  cheapest first. Codex's `reasoningLevels` gain `persistent`. A create at a
+  level that the CLI has and the model lacks runs at the nearest cheaper one.
+
 ### Added (a secret that an agent or an extension asks for)
 
 - The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or
@@ -18,7 +24,7 @@
   it or forgets what was saved. They are offered as `agent-secrets`. No push or
   answer carries a value.
 - `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
-  commandId }`) saves what a person typed in the SecretField of an extension's
+commandId }`) saves what a person typed in the SecretField of an extension's
   panel into that extension's own secrets, under `surface-secrets` with
   `extensions:operate`.
 

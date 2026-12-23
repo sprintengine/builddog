@@ -12,13 +12,15 @@ import { createMockConversationProvider } from './providers/mock-conversation-pr
 
 async function chat(on: boolean) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-fast-'))
-  const adapter = createMockConversationProvider({ liveModelSwitch: true })
+  const adapter = createMockConversationProvider({ liveModelSwitch: true, reasoningEfforts: ['low', 'high'] })
   adapter.listModels = () => ['quick', 'plain']
   adapter.setModel = async () => ({ ok: true })
   const speeds: unknown[] = []
+  const efforts: unknown[] = []
   const sendTurn = adapter.sendTurn.bind(adapter)
   adapter.sendTurn = (input) => {
     speeds.push(input.fast)
+    efforts.push(input.reasoningEffort)
     return sendTurn(input)
   }
   const record = { fast: on }
@@ -27,7 +29,8 @@ async function chat(on: boolean) {
     adapters: [adapter],
     getProviderById: () => undefined,
     fastMode: () => ({ on: record.fast, clear: () => (record.fast = false) }),
-    modelTraits: async (_providerId, modelId) => (modelId === 'quick' ? { fastMode: true } : {}),
+    modelTraits: async (_providerId, modelId) =>
+      modelId === 'quick' ? { fastMode: true, effortLevels: ['low', 'high', 'max', 'ultra'] } : {},
   })
   const started = await runtime.startSession({
     workspaceRoot,
@@ -42,11 +45,16 @@ async function chat(on: boolean) {
   return {
     record,
     speeds,
+    efforts,
     runtime,
     // Taken once the turn before it has ended.
-    send: () =>
+    send: (reasoningEffort?: string) =>
       vi.waitFor(async () => {
-        const sent = await runtime.sendTurn({ sessionId, message: 'Hello' })
+        const sent = await runtime.sendTurn({
+          sessionId,
+          message: 'Hello',
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+        })
         if (!sent.ok) throw new Error(sent.message)
       }),
     model: (modelId: string) => runtime.setModel({ sessionId, modelId }),
@@ -71,5 +79,15 @@ test('a model with no faster speed is never asked for it, and the pick does not 
   await f.model('quick')
   await f.send()
   expect(f.speeds).toEqual([undefined, false])
+  await f.runtime.shutdown()
+})
+
+test('a turn runs at the picked effort where its model lists it, and at the nearest cheaper one where not', async () => {
+  const f = await chat(false)
+  await f.send('ultra')
+  await f.model('plain')
+  await f.send('ultra')
+  await f.send()
+  expect(f.efforts).toEqual(['ultra', 'high', undefined])
   await f.runtime.shutdown()
 })

@@ -70,6 +70,8 @@ export interface CliCatalogModel {
   isNew?: boolean;
   /** The model has a faster speed, which can cost more. */
   fastMode?: true;
+  /** The effort levels that the model lists, cheapest first. */
+  effortLevels?: string[];
 }
 
 /**

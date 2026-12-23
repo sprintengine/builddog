@@ -8,6 +8,8 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from './con
 export type ChatModelTraits = {
   /** The model has a faster speed, which can cost more. */
   fastMode?: true
+  /** The effort levels that the model lists, cheapest first. Absent, the CLI did not say. */
+  effortLevels?: string[]
 }
 
 type TraitedModel = { id: string } & ChatModelTraits
@@ -34,5 +36,37 @@ export function discoveredModelTraits(
 ): ChatModelTraits | null {
   const cli = cliForConversationProvider(providerId)
   const row = cli ? catalogs[cli]?.models.find((model) => model.id === modelId) : undefined
-  return row ? { ...(row.supportsFastMode === true ? { fastMode: true as const } : {}) } : null
+  if (!row) return null
+  return {
+    ...(row.supportsFastMode === true ? { fastMode: true as const } : {}),
+    ...(row.effortLevels?.length ? { effortLevels: row.effortLevels } : {}),
+  }
+}
+
+/**
+ * The effort levels that a chat can run on its model: the ones that the model
+ * lists, or for a model that lists none the ones that its provider always
+ * runs (`capabilities.reasoningEfforts`). None where the provider takes none.
+ */
+export function modelEfforts(
+  provider: readonly string[] | null | undefined,
+  model: readonly string[] | undefined,
+): readonly string[] {
+  return provider?.length ? (model ?? provider) : []
+}
+
+// Every level that an agent names, cheapest first.
+const EFFORT_RAMP = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
+
+/**
+ * The picked effort as a model can run it: the same level, or the nearest
+ * cheaper one that the model has, or its cheapest. A level that is on no ramp
+ * is left to the model's own default (undefined).
+ */
+export function fitEffort(effort: string | null | undefined, levels: readonly string[]): string | undefined {
+  if (!effort || levels.includes(effort)) return effort || undefined
+  const at = EFFORT_RAMP.indexOf(effort)
+  if (at === -1) return undefined
+  const ranked = levels.filter((level) => EFFORT_RAMP.includes(level))
+  return ranked.filter((level) => EFFORT_RAMP.indexOf(level) < at).at(-1) ?? ranked[0]
 }

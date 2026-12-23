@@ -1,5 +1,6 @@
 import React from 'react'
 import { pickedModelTraits } from '../../../../../shared/chat-model-traits'
+import { chatRuntimeOptions } from '../../ui/cliRuntimeCatalog'
 import type { AgentCliAvailabilityMap } from '../../../../../shared/electron-api'
 import type { ConversationSecretStatusResult } from '../../../../../shared/electron-api'
 import { windowChatServices } from '../../panels/agentChat/windowChat'
@@ -350,7 +351,10 @@ export function useAgentComposer({
   // A chat on an agent that names its own models (an ACP agent) is offered
   // those, as its picker in the chat is, never its CLI's terminal catalog.
   const agentModels = useAgentReportedModels(chatClis, selection.kind === 'conversation', modelScope)
-  const chatCliOptions = React.useMemo(() => withAgentReportedModels(chatClis, agentModels), [chatClis, agentModels])
+  const chatCliOptions = React.useMemo(
+    () => chatRuntimeOptions(withAgentReportedModels(chatClis, agentModels)),
+    [chatClis, agentModels],
+  )
   const optionsFor = React.useCallback(
     (target: AgentComposerSelection): AgentCliCatalogOption[] =>
       target.kind === 'conversation' ? chatCliOptions : agentCliOptions,

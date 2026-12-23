@@ -120,6 +120,8 @@ export type CliPickerModel = {
   isNew?: true
   /** The model has a faster speed, which can cost more. */
   fastMode?: true
+  /** The effort levels that the model lists, cheapest first. */
+  effortLevels?: string[]
   /**
    * Where the id came from: what the CLI reported, or the person's own list. A
    * manifest row reads as the CLI's.
@@ -149,6 +151,7 @@ export function cliPickerModels(options: readonly MergedCliModelOption[]): CliPi
         contextLabel: variant.label,
         ...(family.isNew ? { isNew: true as const } : {}),
         ...(option.fastMode ? { fastMode: true as const } : {}),
+        ...(option.effortLevels ? { effortLevels: option.effortLevels } : {}),
         origin: option.origin === 'manifest' ? 'discovered' : option.origin,
       })
     }

@@ -731,7 +731,7 @@ export function ConversationScreen({
     setSheet(null);
     if (accessReturn) sheetHandoff.after(() => setSheet(accessReturn));
   };
-  const [changing, setChanging] = useState<"model" | "permission" | "fast" | null>(null);
+  const [changing, setChanging] = useState<"model" | "permission" | "fast" | "effort" | null>(null);
   // What the last switch said: the desktop's caveat (a switch mid-turn applies
   // from the next turn) or why it refused. A row in the composer's tray,
   // cleared by the next pick, by a dismiss, and, for a caveat, once the turn
@@ -764,6 +764,16 @@ export function ConversationScreen({
     setChanging("fast");
     setControlNote(null);
     const result = await chat.setFastMode(on);
+    if (!mounted.current) return;
+    setChanging(null);
+    if (!result.ok) setControlNote({ text: result.message, alert: true });
+    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+  };
+  const chooseEffort = async (effort: string | null) => {
+    if (changing) return;
+    setChanging("effort");
+    setControlNote(null);
+    const result = await chat.setReasoningEffort(effort);
     if (!mounted.current) return;
     setChanging(null);
     if (!result.ok) setControlNote({ text: result.message, alert: true });
@@ -1255,7 +1265,12 @@ export function ConversationScreen({
   // Access row) shows the chat's model alone, read-only.
   const pickerProvider =
     model && activeThread.models
-      ? chatProvider(activeThread.models, catalogRuntime, activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null)
+      ? chatProvider(
+          activeThread.models,
+          catalogRuntime,
+          activeThread.modelId && activeThread.modelId !== DEFAULT_MODEL_ID ? activeThread.modelId : null,
+          activeThread.capabilities?.reasoningEfforts,
+        )
       : readOnlyProvider({
           cli: chatCli ?? activeThread.providerId,
           label: activeThread.models?.cliLabel || chatCli || appCopy.phone.conversations.conversationScreen.chat,
@@ -2450,6 +2465,16 @@ export function ConversationScreen({
                     setSheet(null);
                     sheetHandoff.after(() => setSheet("permission"));
                   },
+                }
+              : null
+          }
+          effort={
+            canAct && pickerProvider.levels.length
+              ? {
+                  levels: pickerProvider.levels,
+                  value: activeThread.reasoningEffort ?? null,
+                  defaultLevel: null,
+                  onChange: (effort) => void chooseEffort(effort),
                 }
               : null
           }

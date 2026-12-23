@@ -323,6 +323,11 @@ type Session = {
   // The thread is on its model's faster speed. Codex keeps a turn's speed on
   // the thread, a resumed one included, so leaving it has to be said.
   threadFast?: boolean
+  // The effort that Codex's own config or the model gives a thread, and the
+  // one that it is on. A turn's effort stays with the thread too, so going back
+  // to its own has to be said. A resumed thread's own is known from the config.
+  ownEffort?: string
+  threadEffort?: string
   // The thread runs under the bypass policy, which leaves Codex asking about
   // the few commands that its own rules hold back (CODEX_NEVER_ASK).
   neverAsks: boolean
@@ -2032,6 +2037,9 @@ export function createCodexConversationProvider(
             resumeLost = true
           }
         } else result = await requestWithPolicy(state, 'thread/start', threadParams)
+        const carried = Boolean(state.forkFrom || state.threadId) && !resumeLost && !forkLost
+        state.threadEffort = text(result.reasoningEffort) || undefined
+        state.ownEffort = text(config?.model_reasoning_effort) || (carried ? undefined : state.threadEffort)
         const id = text(record(result.thread).id)
         if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
@@ -2270,10 +2278,11 @@ export function createCodexConversationProvider(
             state.resetPolicy = true
           const seeding = state.replayHistory
           const skills = await mentionedSkills(state, input.message)
+          const effort = input.reasoningEffort || (state.threadEffort !== state.ownEffort ? state.ownEffort : undefined)
           const result = await requestWithPolicy(state, 'turn/start', {
             threadId: state.threadId,
             ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
-            ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
+            ...(effort ? { effort } : {}),
             ...codexTurnTier(state, input.fast),
             // Codex sends its thinking only when it is asked to summarise it,
             // and its own default is not to. A turn's choice stays with the
@@ -2289,6 +2298,7 @@ export function createCodexConversationProvider(
               : {}),
           })
           if (state.turn) state.turn.nativeId = text(record(result.turn).id) || state.turn.nativeId
+          if (effort) state.threadEffort = effort
           if (input.fast !== undefined || !state.ownServiceTier) state.threadFast = input.fast === true
           // Codex has the conversation now; until here a failed start owes it
           // to the next message, after a restart too (`historySeeded`).

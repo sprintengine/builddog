@@ -102,8 +102,8 @@ test('plugin-registry', async () => {
     assert.equal(claudeEntry?.hostedVia, undefined)
 
     // Codex's reasoningSelection projects levels + default to the renderer
-    // (arg templates stay main-process-only, mirroring modelSelection). `max` and
-    // `ultra` are the live catalogue's top levels (`codex debug models`).
+    // (arg templates stay main-process-only, mirroring modelSelection). The levels
+    // above `xhigh` are on some models only (`codex debug models`).
     const codexReasoning = registry.list().find((entry) => entry.id === 'codex')?.reasoningSelection
     assert.deepEqual(codexReasoning, {
       levels: [
@@ -113,6 +113,7 @@ test('plugin-registry', async () => {
         { id: 'xhigh', label: 'Extra high' },
         { id: 'max', label: 'Max' },
         { id: 'ultra', label: 'Ultra' },
+        { id: 'persistent', label: 'Persistent' },
       ],
       default: 'medium',
     })

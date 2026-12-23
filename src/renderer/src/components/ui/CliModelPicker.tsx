@@ -19,7 +19,9 @@ import { modelFavouriteKey, toggleModelFavourite, useModelFavourites } from './m
 import {
   buildModelFamilies,
   familyForModel,
+  fittedReasoning,
   meaningfulModelId,
+  modelReasoning,
   normalizeCliRuntimeOptions,
   type CliModelFamily,
   type CliRuntimeOption,
@@ -453,8 +455,10 @@ export function CliModelPopoverSurface({
   const reasoningWired = Boolean(onSelectReasoning && effectiveReasoningFor)
   const currentOption = options.find((option) => option.value === currentCli)
   const currentFamily = familyForModel(buildModelFamilies(currentOption?.modelSelection?.options), effectiveModel)
+  const reasoningSelection = modelReasoning(currentOption, effectiveModel)
+  const reasoning = fittedReasoning(effectiveReasoningFor?.(currentCli), reasoningSelection)
   const reasoningAxes = {
-    reasoningSelection: currentOption?.reasoningSelection,
+    reasoningSelection,
     family: currentFamily,
     reasoningEnabled: reasoningWired,
   }
@@ -624,8 +628,8 @@ export function CliModelPopoverSurface({
               <ReasoningSelector
                 scope="context"
                 ariaLabel={copy.ui.cliModelPicker.contextWindow}
-                reasoningSelection={currentOption?.reasoningSelection}
-                reasoning={effectiveReasoningFor?.(currentCli)}
+                reasoningSelection={reasoningSelection}
+                reasoning={reasoning}
                 onSelectReasoning={
                   reasoningWired ? (reasoning) => onSelectReasoning!(currentCli, reasoning) : undefined
                 }
@@ -638,8 +642,8 @@ export function CliModelPopoverSurface({
               <ReasoningSelector
                 scope="reasoning"
                 ariaLabel={reasoningAriaLabel ?? copy.ui.cliModelPicker.reasoning}
-                reasoningSelection={currentOption?.reasoningSelection}
-                reasoning={effectiveReasoningFor?.(currentCli)}
+                reasoningSelection={reasoningSelection}
+                reasoning={reasoning}
                 onSelectReasoning={
                   reasoningWired ? (reasoning) => onSelectReasoning!(currentCli, reasoning) : undefined
                 }
@@ -941,10 +945,11 @@ export function CliModelPickerButton({
   // model, so their CLI label is the model name. A model the catalog dropped
   // still reads as its raw id rather than vanishing.
   const modelLabel = family?.label ?? model ?? selected.label
-  const reasoning = effectiveReasoningFor?.(cli)
+  const reasoningSelection = modelReasoning(selected, model)
+  const reasoning = fittedReasoning(effectiveReasoningFor?.(cli), reasoningSelection)
   const reasoningWired = Boolean(onSelectReasoning && effectiveReasoningFor)
   const axisLabel = reasoningTriggerLabel({
-    reasoningSelection: selected.reasoningSelection,
+    reasoningSelection,
     family,
     reasoningEnabled: reasoningWired,
     reasoning,

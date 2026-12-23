@@ -174,6 +174,7 @@ export function mergeCliModelCatalog(
         ? { isNew: true as const }
         : {}),
       ...(model.supportsFastMode === true ? { fastMode: true as const } : {}),
+      ...(model.effortLevels?.length ? { effortLevels: model.effortLevels } : {}),
       ...tagsOf(known, model.id.trim()),
     })
   }

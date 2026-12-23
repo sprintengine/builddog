@@ -758,9 +758,12 @@ this machine's own windows do; nothing in it is specific to a phone.
   `effort`, one of the CLI's `reasoningLevels`, refused as `unsupported_effort`
   otherwise. It is kept on the chat's agent record as New chat here keeps its
   effort pick, and every turn, from this machine's chat view or a paired
-  device, runs at it where the chat's provider runs that level: Claude Code's
-  chat runs all five of its levels and Codex's runs low to xhigh, so Codex's
-  `max` and `ultra` run at its default. A CLI that declares no levels (Cursor,
+  device, runs at it as the chat's model can take it (`fitEffort` in
+  `src/shared/chat-model-traits.ts`): at that level where the model lists it,
+  else at the nearest cheaper one. Codex's `max`, `ultra` and `persistent` are
+  on some models only, so a picker offers them where the model lists them, and
+  on a model that lists nothing (Codex's own default, an id typed by hand) a
+  chat runs low to xhigh. A CLI that declares no levels (Cursor,
   OpenCode, Grok, Kimi Code, Antigravity) ignores it. A desktop that advertises `cli-runtime-catalog`
   answers each CLI on `cli.runtime.list` with a `catalog`: whether it can run as
   a chat (`conversational`), its provider line (`providerLabel`, naming the CLI

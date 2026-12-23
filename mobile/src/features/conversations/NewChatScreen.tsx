@@ -77,6 +77,7 @@ import {
   effortLabel,
   hasFastMode,
   keptEffort,
+  modelLevels,
   newChatProviders,
   pickedWindowLabel,
   pickerLabel,
@@ -468,8 +469,9 @@ export function NewChatScreen({
   const provider = providers.find((entry) => entry.cli === selection.cli) ?? null;
   const fastOffered = hasFastMode(provider, selection.model);
   const pickedFast = fast && fastOffered;
-  // A level is the CLI's: one picked on another CLI is not sent.
-  const pickedEffort = keptEffort(provider?.levels ?? [], effort);
+  // The levels that the picked model runs, and the picked one as it can run it.
+  const levels = modelLevels(provider, selection.model);
+  const pickedEffort = keptEffort(levels, effort);
   const worktreeOffered = newChatWorktreeOffered({
     advertised: !!session,
     folderPath: place.folderPath,
@@ -506,7 +508,7 @@ export function NewChatScreen({
   const modelText = pickerLabel(providers, selection, DESKTOP_DEFAULT_LABEL);
   const modelLabel = [
     modelText,
-    pickedEffort && provider ? effortLabel(provider.levels, pickedEffort) : null,
+    pickedEffort && provider ? effortLabel(levels, pickedEffort) : null,
     pickedFast && !scheduled ? appCopy.ui.cliModelPicker.fast : null,
   ]
     .filter(Boolean)
@@ -1192,7 +1194,7 @@ export function NewChatScreen({
               accessibilityLabel: [
                 appCopy.phone.conversations.newChatScreen.agentAndModel2(provider && selection.model !== null ? `${provider.label} ${modelText}` : modelText),
                 windowLabel ? `${windowLabel} context` : null,
-                pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(provider.levels, pickedEffort)) : null,
+                pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(levels, pickedEffort)) : null,
               ]
                 .filter(Boolean)
                 .join(", "),
@@ -1252,9 +1254,9 @@ export function NewChatScreen({
           },
         }}
         effort={
-          provider?.levels.length
+          provider && levels.length
             ? {
-                levels: provider.levels,
+                levels,
                 value: pickedEffort,
                 defaultLevel: provider.defaultLevel,
                 onChange: (value: string | null) => pickModel(selection, value),
@@ -1279,7 +1281,7 @@ export function NewChatScreen({
         }
         onClose={() => setSheet(null)}
         onDismiss={sheetHandoff.onDismiss}
-        onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
+        onSelect={(next) => pickModel(next, next.cli === selection.cli ? effort : null)}
         providers={providers}
         selection={selection}
         title={appCopy.phone.conversations.newChatScreen.agentAndModel}

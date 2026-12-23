@@ -7591,6 +7591,8 @@ export const en = {
           high: 'High',
           xhigh: 'Extra high',
           max: 'Max',
+          ultra: 'Ultra',
+          persistent: 'Persistent',
         },
       },
       // src/renderer/src/components/panels/agentChat/subagentResult.tsx
@@ -10189,6 +10191,8 @@ export const en = {
         theDesktopCouldNotPass: 'The desktop couldn’t pass this on.',
         theDesktopCouldNotStop: 'The desktop couldn’t stop this agent.',
         desktopRefusedThisAction: 'The desktop didn’t accept that.',
+        theDesktopRefusedEffort: 'The desktop couldn’t change the reasoning.',
+        theDesktopDisconnectedBeforeEffort: 'The desktop disconnected, so the reasoning may not have changed.',
         theDesktopRefusedFast: 'The desktop couldn’t change the speed.',
         theDesktopDisconnectedBeforeFast: 'The desktop disconnected, so the speed may not have changed.',
         theDesktopRefusedTheModel: 'The desktop didn’t accept that model.',

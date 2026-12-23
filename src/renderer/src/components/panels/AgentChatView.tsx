@@ -96,9 +96,10 @@ import {
   parseConversationWireModelOptions,
   type ConversationWireModelOption,
 } from '../../../../../packages/conversation-protocol/src/public'
-import { pickedModelTraits } from '../../../../shared/chat-model-traits'
+import { fitEffort, modelEfforts, pickedModelTraits } from '../../../../shared/chat-model-traits'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
+import { chatRuntimeOptions } from '../ui/cliRuntimeCatalog'
 import {
   PermissionFooter,
   usePermissionMenuShortcut,
@@ -831,9 +832,8 @@ function ConversationChatBodyAt({
   // The chat has no plan toggle: a turn goes out in the mode the agent is on,
   // which is the default unless a read-only ask was set for it.
   const conversationMode: 'default' | 'ask' = agent?.conversationMode === 'ask' ? 'ask' : 'default'
-  const reasoningEffort = capabilities?.reasoningEfforts?.includes(agent?.conversationReasoningEffort ?? '')
-    ? agent?.conversationReasoningEffort
-    : undefined
+  // The effort as picked. Each turn runs at it as its model can take it (`runsAtEffort`).
+  const reasoningEffort = agent?.conversationReasoningEffort
   // The chat's root. Whether it can be seen decides whether streamed tokens
   // render now or wait until it is seen again.
   const shellRef = useRef<HTMLDivElement | null>(null)
@@ -3536,7 +3536,7 @@ function ConversationChatBodyAt({
     ? agentEffortsEngineOption(
         hostEngine ??
           agentModelsEngineOption(
-            cliCatalogOptions.find((option) => option.value === chatCli) ?? {
+            chatRuntimeOptions(cliCatalogOptions).find((option) => option.value === chatCli) ?? {
               value: chatCli,
               label: providerEntry?.displayName ?? chatCli,
             },
@@ -3552,6 +3552,8 @@ function ConversationChatBodyAt({
     chatModel,
     chatCliOption?.defaultModel,
   )
+  const chatEfforts = modelEfforts(capabilities?.reasoningEfforts, pickedChatTraits.effortLevels)
+  const runsAtEffort = fitEffort(reasoningEffort, chatEfforts)
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
     : []
@@ -3591,7 +3593,7 @@ function ConversationChatBodyAt({
   // resolves the binding and `runCommand` routes the registry's panel-event to
   // the module-level responder above; this view only registers itself.
   const changeReasoningEffort = (effort: string | undefined) => {
-    if (effort && !capabilities?.reasoningEfforts?.includes(effort)) return
+    if (effort && !chatEfforts.includes(effort)) return
     // A chat on another machine keeps its effort over there, and each turn
     // runs at it: the record here moves once that machine has taken it, and
     // its word on when it applies is shown.
@@ -3640,11 +3642,10 @@ function ConversationChatBodyAt({
       )
   }
   const cycleEffortRef = useRef(() => {})
-  cycleEffortRef.current = () =>
-    changeReasoningEffort(nextConversationEffort(capabilities?.reasoningEfforts ?? [], reasoningEffort))
+  cycleEffortRef.current = () => changeReasoningEffort(nextConversationEffort(chatEfforts, runsAtEffort))
   const stepEffortRef = useRef<(direction: -1 | 1) => void>(() => {})
   stepEffortRef.current = (direction) => {
-    const next = steppedConversationEffort(capabilities?.reasoningEfforts ?? [], reasoningEffort, direction)
+    const next = steppedConversationEffort(chatEfforts, runsAtEffort, direction)
     if (next !== null) changeReasoningEffort(next)
   }
   // Continue in terminal (the palette, `/terminal`, the tab's menu): main
@@ -4087,7 +4088,7 @@ function ConversationChatBodyAt({
   }
   runAppCommandRef.current = (text, attachmentCount) => {
     const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands, chatCli)
-    const efforts = capabilities?.reasoningEfforts ?? []
+    const efforts = chatEfforts
     const action = composerAppCommand(text, {
       cli: chatCli,
       models: chatCliOption?.modelSelection?.options ?? [],
@@ -6581,7 +6582,7 @@ function ConversationChatBodyAt({
                       cli={chatCli}
                       options={chatPickerOptions}
                       model={chatModel}
-                      reasoning={reasoningEffort}
+                      reasoning={runsAtEffort}
                       open={modelMenuOpen}
                       onOpenChange={setModelMenuOpen}
                       placement="top-start"

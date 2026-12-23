@@ -3239,3 +3239,22 @@ test('a resumed thread that is still on the faster speed is taken off it by a tu
   await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
   await done
 })
+
+test('a turn at no picked effort puts the thread back on its own, since Codex keeps the last one', async () => {
+  // Resumed on the effort that its last turn left it at, under a config that names another.
+  const f = fixture({
+    configRead: () => ({ config: { model_reasoning_effort: 'low' } }),
+    resume: () => ({ thread: { id: 'native-thread' }, reasoningEffort: 'ultra' }),
+  })
+  await f.adapter.startSession({ ...f.input, resumeSessionId: 'native-thread' })
+  const turns = () => f.calls.filter((call) => call.method === 'turn/start')
+  const run = async (effort?: string) => {
+    const before = turns().length
+    const done = f.send(effort)
+    await vi.waitFor(() => expect(turns().length).toBeGreaterThan(before))
+    await f.message({ method: 'turn/completed', params: { threadId: 'native-thread', turn: { status: 'completed' } } })
+    await done
+    return (turns().at(-1)?.params as { effort?: string }).effort
+  }
+  expect([await run(), await run(), await run('ultra'), await run()]).toEqual(['low', undefined, 'ultra', 'low'])
+})

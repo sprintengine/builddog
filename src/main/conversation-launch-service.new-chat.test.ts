@@ -272,12 +272,12 @@ test('the first message runs at the effort its provider takes', async () => {
   assert.equal(h.sends[0]?.reasoningEffort, 'max')
 })
 
-test("a level the CLI declares and its chat provider does not run is kept, and the turn runs at the provider's default", async () => {
+test('a level that only some models of the CLI have is kept, and sent for the runtime to fit', async () => {
   const h = harness({ reasoningEfforts: ['low', 'medium', 'high', 'xhigh'] })
   const result = await h.service.launch({ workspaceId: 'ws-app', cli: 'codex', reasoningEffort: 'ultra', prompt: 'go' })
   assert.ok(result.ok)
   assert.equal(h.registry.getRecord('ws-app')?.agents[result.agentId]?.conversationReasoningEffort, 'ultra')
-  assert.equal(h.sends[0]?.reasoningEffort, undefined)
+  assert.equal(h.sends[0]?.reasoningEffort, 'ultra')
 })
 
 test("an effort outside the CLI's levels refuses the launch before anything is written", async () => {

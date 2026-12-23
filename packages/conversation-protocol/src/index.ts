@@ -1,4 +1,8 @@
-import { CONVERSATION_REQUEST_DECISIONS, type ConversationRequestDecision } from './commands.js'
+import {
+  CONVERSATION_REQUEST_DECISIONS,
+  isConversationReasoningEffortId,
+  type ConversationRequestDecision,
+} from './commands.js'
 import type { ConversationLaneSend } from './send.js'
 
 export * from './tool-types.js'
@@ -96,6 +100,8 @@ export type ConversationWireModelOption = { id: string; label?: string } & Conve
 export type ConversationWireModelTraits = {
   /** The model has a faster speed, which can cost more (`setFastMode`). Absent, it has none. */
   fastMode?: true
+  /** The effort levels that the model lists, cheapest first. Absent, the CLI did not say. */
+  effortLevels?: string[]
 }
 /**
  * The chat's CLI and the models it can switch between — the same rows the
@@ -411,10 +417,19 @@ export function parseConversationWireModels(value: unknown): ConversationWireMod
   }
 }
 
+// More than any agent names.
+const MAX_EFFORT_LEVELS = 16
+
 /** A model's traits as the wire carries them; one in the wrong shape reads as not there. */
 export function parseConversationWireModelTraits(value: unknown): ConversationWireModelTraits {
   if (!record(value)) return {}
-  return { ...(value.fastMode === true ? { fastMode: true as const } : {}) }
+  const effortLevels = Array.isArray(value.effortLevels)
+    ? value.effortLevels.filter(isConversationReasoningEffortId).slice(0, MAX_EFFORT_LEVELS)
+    : []
+  return {
+    ...(value.fastMode === true ? { fastMode: true as const } : {}),
+    ...(effortLevels.length > 0 ? { effortLevels } : {}),
+  }
 }
 
 /**

@@ -72,6 +72,8 @@ The Fast switch in the model picker shows only for a model whose CLI says that i
 (`src/shared/chat-model-traits.ts`). It is off until a person turns it on, since it can cost more. The chat's
 record holds it (`conversationFast`), each turn reads it (`turnSpeed` in `src/main/conversation-runtime.ts`), and
 a turn on a model without it clears it. A chat on Codex's own default model shows no switch.
+The effort levels are the picked model's own as well (`modelEfforts`, `fitEffort` in the same file, `modelReasoning` in
+`src/renderer/src/components/ui/cliRuntimeCatalog.ts`), and the phone's open chat changes them too.
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).

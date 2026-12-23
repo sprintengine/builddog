@@ -408,12 +408,11 @@ export type ConversationLaunchServiceDeps = {
    */
   reasoningLevels?: (cli: string) => readonly string[]
   /**
-   * The effort levels that a chat provider runs (its
-   * `capabilities.reasoningEfforts`). With `refuseIgnoredEffort`, a requested
+   * The effort levels that a chat runs on its model (`modelEfforts`). With `refuseIgnoredEffort`, a requested
    * effort must be one of these as well as one of the CLI's levels. Absent,
    * the CLI's levels alone are checked.
    */
-  providerEfforts?: (providerId: string) => readonly string[] | null | undefined
+  providerEfforts?: (providerId: string, modelId: string) => Promise<readonly string[] | null | undefined>
   /** The repository root a folder is in, asked of the machine's own git; null when it is not in one. */
   getRepoRoot?: (folderPath: string, hostId: ExecutionHostId | null) => Promise<string | null>
   /**
@@ -685,7 +684,9 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // A caller that refuses a dropped effort is held to the levels that the
     // chat will really run: the CLI's levels that its provider runs too.
     const providerLevels =
-      request.refuseIgnoredEffort && deps.providerEfforts ? deps.providerEfforts(providerId) : undefined
+      request.refuseIgnoredEffort && deps.providerEfforts
+        ? await deps.providerEfforts(providerId, request.cliModel?.trim() || CONVERSATION_DEFAULT_MODEL_ID)
+        : undefined
     const effortLevels =
       providerLevels === undefined
         ? declaredLevels
@@ -1084,13 +1085,6 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             () => true,
           )
         : Promise.resolve(true)
-      // At the chat's effort only where its provider runs that level, as a
-      // window's chat view sends each turn: a level the CLI's terminal takes
-      // and its chat does not (Codex's `max`) runs at the provider's default.
-      const turnEffort =
-        reasoningEffort && started.session.capabilities?.reasoningEfforts?.includes(reasoningEffort)
-          ? reasoningEffort
-          : undefined
       // Let go of once the chat has answered it for good: taken, or refused
       // in an answer its log keeps. A refusal it did not keep (the chat busy,
       // its agent not starting, a failure on the way) leaves it kept, and the
@@ -1113,7 +1107,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             sessionId,
             commandId: firstCommandId,
             message: prompt,
-            ...(turnEffort ? { reasoningEffort: turnEffort } : {}),
+            // The runtime fits it to what the chat's model runs.
+            ...(reasoningEffort ? { reasoningEffort } : {}),
             ...(turnMode ? { mode: turnMode } : {}),
             ...(subagentOf ? { origin: SUBAGENT_TASK_ORIGIN } : {}),
             ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),

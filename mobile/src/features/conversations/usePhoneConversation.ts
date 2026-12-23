@@ -163,7 +163,7 @@ function pageHeld(events: ConversationEvent[]) {
 // A change to the chat itself (its model, its permission preset) waiting on
 // the desktop's answer. The thread takes the change only once it is accepted.
 type PendingThreadChange = {
-  patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset" | "fast">>;
+  patch: Partial<Pick<ConversationThread, "modelId" | "permissionPreset" | "fast" | "reasoningEffort">>;
   /** Said when the desktop refuses without a reason. */
   refused: string;
   /** Said when the link drops before the desktop answered. */
@@ -1320,7 +1320,7 @@ export function usePhoneConversation(
   // thread shows the change only once the desktop has accepted it.
   const changeThread = useCallback(
     (
-      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" | "setFastMode" }>,
+      input: Extract<ConversationCommand, { kind: "setModel" | "setPermissionPreset" | "setFastMode" | "setReasoningEffort" }>,
       change: Omit<PendingThreadChange, "settle">,
     ): Promise<ModelSwitchResult> =>
       new Promise<ModelSwitchResult>((resolve) => {
@@ -1364,6 +1364,19 @@ export function usePhoneConversation(
           patch: { fast: on ? true : undefined },
           refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedFast,
           lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeFast,
+        },
+      ),
+    [changeThread],
+  );
+  // Run the chat at another effort, or with null at its CLI's own default.
+  const setReasoningEffort = useCallback(
+    (effort: string | null) =>
+      changeThread(
+        { kind: "setReasoningEffort", ...(effort ? { effort } : {}) },
+        {
+          patch: { reasoningEffort: effort ?? undefined },
+          refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedEffort,
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBeforeEffort,
         },
       ),
     [changeThread],
@@ -1843,6 +1856,7 @@ export function usePhoneConversation(
     command,
     setModel,
     setFastMode,
+    setReasoningEffort,
     setPermissionPreset,
     queueSend,
     queued,
