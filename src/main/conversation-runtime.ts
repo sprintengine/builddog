@@ -291,6 +291,10 @@ type RuntimeSession = ConversationSessionSummary & {
   // A line about the knowledge base that the agent is still owed, sent ahead
   // of the next message that is not a command.
   knowledgeOwed?: string
+  // The line as a message told it, kept because `/clear` and a compaction can
+  // take that message out of what the agent remembers: it is owed again then.
+  // Absent when the standing instructions hold it.
+  knowledgeTold?: string
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -494,7 +498,7 @@ export type ConversationRuntimeOptions = {
   // Which knowledge base that is, to compare: asked at each message, so it
   // reads the setting and nothing else. Left out, a chat keeps the one it
   // started with.
-  knowledgeBaseKeyFor?: (chat: { workspaceId: string; workspaceRoot: string }) => string | null
+  knowledgeBaseKeyFor?: (chat: { workspaceId: string; agentId: string; workspaceRoot: string }) => string | null
   // The sections that installed extensions add to the standing instructions
   // of a chat in a folder (`contributes.agentContext`). They go out on the
   // knowledge base's channel, after its line. This machine's projection unless
@@ -1174,6 +1178,7 @@ export class ConversationRuntime {
     session.knowledgeKey = key
     if (knowledge.match) session.knowledge = knowledge.match
     else delete session.knowledge
+    session.knowledgeTold = knowledge.line
     session.knowledgeOwed = knowledge.line ?? (told ? KNOWLEDGE_BASE_REMOVED_INSTRUCTION : undefined)
     await this.sayKnowledgeNotice(session, knowledge.notice)
   }
@@ -1326,7 +1331,7 @@ export class ConversationRuntime {
       : undefined
     // The knowledge base may have been set since this conversation last ran.
     if (resume?.sessionId && knowledge.line && !validation.adapter.resumeTakesInstructions)
-      session.knowledgeOwed = knowledge.line
+      session.knowledgeOwed = session.knowledgeTold = knowledge.line
     await this.beforeSessionStart?.({
       workspaceId: session.workspaceId,
       agentId: session.agentId,
@@ -1902,6 +1907,8 @@ export class ConversationRuntime {
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
         // for the bubbles, not the bytes.
+        // Taken off before the turn, so a compaction within it owes the line again.
+        if (knowledgeLine) session.knowledgeOwed = undefined
         const emitted = await this.emitAll(
           session,
           this.turnWithoutFlagOnFailure(
@@ -1925,8 +1932,7 @@ export class ConversationRuntime {
         )
         // Owed until a turn that carried it ends well: one that failed may
         // never have reached the agent.
-        if (knowledgeLine && emitted.completed && !emitted.failed && session.knowledgeOwed === knowledgeLine)
-          session.knowledgeOwed = undefined
+        if (knowledgeLine && (!emitted.completed || emitted.failed)) session.knowledgeOwed ??= knowledgeLine
         // A steer may have moved the stream on to a later turn; the stream's
         // end is that turn's.
         const ownTurnId = providerTurn.turnId
@@ -1976,6 +1982,7 @@ export class ConversationRuntime {
         }
         return held?.refused ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
+        if (knowledgeLine) session.knowledgeOwed ??= knowledgeLine
         return this.failTurn(session, error)
       }
     })()
@@ -3575,6 +3582,7 @@ export class ConversationRuntime {
       createdAt: this.now(),
     }
     this.sequences.set(path, stamped.seq!)
+    if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
     if (stamped.type === 'tool_started' && session.knowledge) this.markKnowledgeStep(session, stamped)
     if (stamped.type === 'user_message' || (stamped.type === 'turn_started' && session.checkpointTurnSeq === null))
       session.checkpointTurnSeq = stamped.seq!

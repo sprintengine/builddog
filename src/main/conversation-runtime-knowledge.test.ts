@@ -254,6 +254,7 @@ async function openChat(options: { resumeTakesInstructions?: boolean } = {}) {
         yield event(input, 'turn_failed', { turnId: input.turnId, message: 'offline' })
         return
       }
+      if (input.message === '/clear') yield event(input, 'context_compacted', { turnId: input.turnId, cleared: true })
       yield event(input, 'tool_started', {
         turnId: input.turnId,
         toolUseId: `step-${sent.length}`,
@@ -366,4 +367,14 @@ test('a chat reopened after it was set is told in its first message, unless resu
     await chat.send('two')
     expect(chat.sent[1]).toBe(resumeTakesInstructions ? 'two' : `${NOTES.instruction}\n\ntwo`)
   }
+})
+
+test('a chat cleared after it was told is told again, once', async () => {
+  const chat = await openChat()
+  chat.set(NOTES)
+  await chat.send('one')
+  await chat.send('/clear')
+  await chat.send('two')
+  await chat.send('three')
+  expect(chat.sent).toEqual([`${NOTES.instruction}\n\none`, '/clear', `${NOTES.instruction}\n\ntwo`, 'three'])
 })

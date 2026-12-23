@@ -2328,7 +2328,7 @@ test("a knowledge base's MCP server set while a Codex chat is open restarts its 
   })
   await next()
   expect(starts()).toBe(2)
-  expect(f.connection.args.join(' ')).toContain('docs-mcp')
+  expect(f.connection.args?.join(' ')).toContain('docs-mcp')
 })
 
 test('each Codex app-server holds its own gateway token for its chat, off its command line, until it ends', async () => {
