@@ -818,6 +818,7 @@ export class ConversationRuntime {
     this.createCustomAdapter = (cli) =>
       createAcpConversationProvider(customAgentProfile(cli), {
         ...studioGateway,
+        addedMcpServers,
         buildEnv: () => customAgentEnvironment(cli),
       })
     this.stat = options.stat ?? stat

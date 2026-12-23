@@ -844,6 +844,16 @@ function withStderrTail(message: string, stderrTail: string, secrets: readonly s
 const secretValues = (profile: AcpProfile, env: NodeJS.ProcessEnv): string[] =>
   (profile.secretEnv ?? []).flatMap((name) => env[name] ?? [])
 
+// A shorter one is a setting (`1`, `true`), and hiding it would only spoil the words around it.
+const SHORTEST_SERVER_SECRET = 8
+
+/** The values that MCP servers are handed and an agent must not be shown repeating: a header's without its scheme. */
+const serverSecretValues = (servers: readonly McpServer[]): string[] =>
+  servers
+    .flatMap((server) => ('env' in server ? server.env : 'headers' in server ? server.headers : []))
+    .map(({ value }) => value.replace(/^(?:Bearer|Basic|Token)\s+/iu, ''))
+    .filter((value) => value.length >= SHORTEST_SERVER_SECRET)
+
 type AcpSdk = typeof import('@agentclientprotocol/sdk/unstable')
 
 // What every handshake says this client does. It reads and writes no files for
@@ -2456,6 +2466,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         { ...state.mcpCapabilities, ...(profile.acceptsHttpMcp ? { http: true } : {}) },
         env,
       )
+      secrets.push(...serverSecretValues(reachable.servers))
       const mcpServers = [
         ...acpMcpServers(gatewayEntry ? [gatewayEntry] : [], undefined, env).servers,
         ...(refused ? [] : reachable.servers),
@@ -2571,7 +2582,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         side &&
         !sideOpened &&
         child.pid !== undefined &&
-        !state.closed &&
+        !calledOff &&
         !(error instanceof AcpRequestTimeoutError) &&
         !(error instanceof AcpAgentVersionError)
       )

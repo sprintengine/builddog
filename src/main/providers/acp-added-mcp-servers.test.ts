@@ -65,13 +65,14 @@ function chat(
     env?: Record<string, string>
     startupTimeoutMs?: number
     cancelGraceMs?: number
+    sideChannel?: AcpProfile['sideChannel']
   } = {},
 ) {
   const profile = options.profile ?? { ...ACP_PROFILES[1]!, sideChannel: undefined }
   const spawned: Array<{ args: string[]; env: NodeJS.ProcessEnv }> = []
   const servers = { added: options.added ?? [] }
   const provider = createAcpConversationProvider(
-    { ...profile, authenticate: undefined, sideChannel: undefined },
+    { ...profile, authenticate: undefined, sideChannel: options.sideChannel },
     {
       detect: async () => `/usr/local/bin/${profile.cli}`,
       buildEnv: async () => ({ PATH: process.env.PATH, ...options.env }),
@@ -268,6 +269,28 @@ test('a refused server that is switched off and on again is tried again', async 
     expect(names(await c.told())).toEqual(['builddog'])
     // One agent with the servers and, as it still refuses them, one without.
     expect(c.spawned).toHaveLength(5)
+  } finally {
+    c.provider.disposeAll?.()
+  }
+})
+
+test('a chat that is stopped while an agent with a side channel opens its session starts no other agent', async () => {
+  const sideChannel = {
+    open: async () => ({ args: [], env: {}, connect: async () => ({ deleteSession: async () => {}, close() {} }) }),
+    speaks: () => true,
+  }
+  const c = chat({ env: { HANGS: 'slow' }, startupTimeoutMs: 1_500, cancelGraceMs: 50, sideChannel })
+  try {
+    await c.start()
+    expect(c.spawned).toHaveLength(1)
+    c.servers.added = [stdio('slow')]
+    const turn = c.told().catch(() => undefined)
+    await vi.waitFor(() => expect(c.spawned).toHaveLength(2))
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await c.provider.interrupt!({ sessionId: 'session' } as never)
+    await turn
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(c.spawned).toHaveLength(2)
   } finally {
     c.provider.disposeAll?.()
   }
