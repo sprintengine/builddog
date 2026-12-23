@@ -102,6 +102,7 @@
     "src/features/conversations/chatLifecycleLogic.ts",
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
+    "src/components/screenFront.ts",
     "src/components/popoutPlacement.ts",
     "src/components/logoPaths.ts",
     "src/features/conversations/composerOptions.ts",

@@ -397,7 +397,7 @@ export function SelectView({ node }: Props) {
         </Text>
         <ChevronIcon direction="down" size={iconSize.sm} />
       </Pressable>
-      <BottomSheet visible={open} onClose={() => setOpen(false)} title={label}>
+      <BottomSheet visible={open && view.sheets} onClose={() => setOpen(false)} title={label}>
         {options.map((option) => (
           <SheetOption
             key={option.value}

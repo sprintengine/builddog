@@ -193,7 +193,7 @@ export function MenuView({ node, path }: Props) {
         {view.renderChildren([trigger], path)}
       </MenuTriggerContext.Provider>
       <BottomSheet
-        visible={open && !view.inert && !empty}
+        visible={open && view.sheets && !view.inert && !empty}
         onClose={() => setOpen(false)}
         onDismiss={handoff.onDismiss}
         title={label}
@@ -247,7 +247,7 @@ export function useContextMenu(
       if (!view.inert) setOpen(true);
     },
     sheet: (
-      <BottomSheet visible={open && !view.inert} onClose={close} onDismiss={handoff.onDismiss} title={label}>
+      <BottomSheet visible={open && view.sheets && !view.inert} onClose={close} onDismiss={handoff.onDismiss} title={label}>
         {own && menu ? <MenuItems menu={menu} onChosen={{ close, after: handoff.after }} /> : null}
         {own && extra.length > 0 ? <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} /> : null}
         {extra.map((item) => (
@@ -297,7 +297,7 @@ export function DialogView({ node, path }: Props) {
   const cancelLabel = text(node.props.cancelLabel);
   const title = String(node.props.title ?? "");
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={open && !view.inert}>
+    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={open && view.sheets && !view.inert}>
       <Pressable
         accessibilityLabel={copy.phone.components.bottomSheet.close(title)}
         accessibilityRole="button"
@@ -347,7 +347,7 @@ export function DrawerView({ node, path }: Props) {
   const view = usePanelView();
   const { open, close } = useOverlayOpen(node);
   return (
-    <BottomSheet visible={open && !view.inert} onClose={close} title={String(node.props.title ?? "")}>
+    <BottomSheet visible={open && view.sheets && !view.inert} onClose={close} title={String(node.props.title ?? "")}>
       <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
     </BottomSheet>
   );

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
 
+import { useSlideLeft } from "../../components/useScreenFront";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, type Theme } from "../../theme/tokens";
 
@@ -57,6 +58,7 @@ export function usePlaceLight(scroller: { offset: () => number; scrollTo: (offse
   latest.current = scroller;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shown = useRef(false);
+  const slideLeft = useSlideLeft();
   const endIn = useCallback((ms: number) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setId(null), ms);
@@ -79,7 +81,8 @@ export function usePlaceLight(scroller: { offset: () => number; scrollTo: (offse
     (y: number) => {
       if (!shown.current) {
         shown.current = true;
-        endIn(LIT_MS);
+        // Drawn while the screen still slides in, and a panel's sheet out over it: its time starts after that.
+        endIn(slideLeft() + LIT_MS);
       }
       const { offset, scrollTo, held } = latest.current;
       const { height } = Dimensions.get("window");
@@ -87,7 +90,7 @@ export function usePlaceLight(scroller: { offset: () => number; scrollTo: (offse
       if (held() || (y >= height * COMFORTABLE.from && y <= height * COMFORTABLE.to)) return;
       scrollTo(Math.max(0, offset() + y - height * REST));
     },
-    [endIn],
+    [endIn, slideLeft],
   );
   return { lit: useMemo(() => ({ id, seen }), [id, seen]), light };
 }
