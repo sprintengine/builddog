@@ -71,6 +71,7 @@ import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
+import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
@@ -220,6 +221,8 @@ export type StudioRpcConnectionOptions = {
   agentSkills?: StudioAgentSkills
   /** Sync of the agents' setups: the `agentSync.changed` and `agentSync.taken` streams. */
   agentSync?: Pick<AgentSyncService, 'onChanged' | 'onTaken'>
+  /** The home machine: the `homeMachine.changed` and `homeMachine.replaced` streams. */
+  homeMachine?: Pick<HomeMachineService, 'onChanged' | 'onReplaced'>
   /** Which setup the agents here read: the `agentSync.setupChanged` stream. */
   agentSetupMode?: Pick<AgentSetupModeService, 'onChanged'>
   /** The shared list of places: the `places.changed` stream. */
@@ -1755,6 +1758,9 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'agentSync.taken': (id) => subscribeFeed(id, 'agentSync.taken', options.agentSync?.onTaken ?? null),
     'agentSync.setupChanged': (id) =>
       subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
+    'homeMachine.changed': (id) => subscribeFeed(id, 'homeMachine.changed', options.homeMachine?.onChanged ?? null),
+    'homeMachine.replaced': (id) =>
+      subscribeFeed(id, 'homeMachine.replaced', options.homeMachine?.onReplaced ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),

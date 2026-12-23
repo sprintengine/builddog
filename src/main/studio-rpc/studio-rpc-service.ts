@@ -5,6 +5,7 @@ import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
+import type { HomeMachineService } from '../../server/home-machine/home-machine-service'
 import type { MachineMarkSync } from '../../server/machine/machine-mark-sync'
 import type { LayoutTemplateSync } from '../../server/settings-sync/layout-template-sync'
 import type { AgentSetupImportService } from '../../server/agent-setup-import/agent-setup-import-service'
@@ -296,6 +297,8 @@ export type StudioRpcServiceOptions = {
   agentSetupImport?: AgentSetupImportService
   /** The shared list of places (`shared-places`): a desktop's. */
   sharedPlaces?: SharedPlacesService
+  /** The home machine (`home-machine`): a desktop's. */
+  homeMachine?: HomeMachineService
   /** The machine marks kept the same on the owner's desktops (`machine-marks-sync`): a desktop's. */
   machineMarkSync?: MachineMarkSync
   /** The saved layout templates kept the same on the owner's desktops (`layout-templates-sync`): a desktop's. */
@@ -616,6 +619,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
+      ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
       ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
       ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
@@ -655,6 +659,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     async stop() {
       await starting
       // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
+      options.homeMachine?.stop()
       options.agentSync?.stop()
       options.sharedPlaces?.stop()
       options.machineMarkSync?.stop()

@@ -30,6 +30,18 @@ export type StudioAgentSyncHandlers<A extends Asking = Asking> = {
 
 type Answer<T, C extends string> = { ok: true; result: T } | { ok: false; error: { code: C; message: string } }
 
+/**
+ * The bytes of an upload that the asking connection staged as a file, spent by
+ * the command, and let go of with `settle` once it is answered.
+ */
+export type TakeStudioUpload<A> = (
+  asking: A,
+  uploadId: string,
+  commandId: string,
+) =>
+  | { ok: true; bytes: Buffer; settle: () => void }
+  | { ok: false; error: { code: 'not_found' | 'invalid_params'; message: string } }
+
 export type StudioAgentSyncHandlerOptions<A extends Asking = Asking> = {
   /** Sync on this machine; without it every method is answered `unavailable`. */
   sync?: AgentSyncService
@@ -39,17 +51,7 @@ export type StudioAgentSyncHandlerOptions<A extends Asking = Asking> = {
   importer?: AgentSetupImportService
   /** In a chat's container that BuildDog made, what writes the desktop's setups; without it `agentSync.receiveSetups` is answered `unavailable`. */
   containerSetups?: ContainerSetupReceiver
-  /**
-   * The bytes of an upload that the asking connection staged as a file, spent
-   * by the command, and let go of with `settle` once it is answered.
-   */
-  takeUpload(
-    asking: A,
-    uploadId: string,
-    commandId: string,
-  ):
-    | { ok: true; bytes: Buffer; settle: () => void }
-    | { ok: false; error: { code: 'not_found' | 'invalid_params'; message: string } }
+  takeUpload: TakeStudioUpload<A>
   /** The first answer to a command id, for every retry of it; new work otherwise. */
   kept<R, C extends string>(
     method: StudioAgentSyncMethod,

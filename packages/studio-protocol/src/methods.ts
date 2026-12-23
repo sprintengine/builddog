@@ -167,6 +167,12 @@ import {
   type StudioAgentSyncTopicMap,
 } from './agent-sync.js'
 import {
+  STUDIO_HOME_MACHINE_METHODS,
+  STUDIO_HOME_MACHINE_TOPICS,
+  type StudioHomeMachineMethodMap,
+  type StudioHomeMachineTopicMap,
+} from './home-machine.js'
+import {
   STUDIO_PLACES_METHODS,
   STUDIO_PLACES_TOPICS,
   type StudioPlacesMethodMap,
@@ -382,6 +388,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioFileViewsMethodMap &
   StudioDogMethodMap &
   StudioAgentSyncMethodMap &
+  StudioHomeMachineMethodMap &
   StudioPlacesMethodMap &
   StudioSpeechMethodMap
 
@@ -973,6 +980,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_FILE_VIEWS_METHODS,
   ...STUDIO_AGENT_SYNC_METHODS,
   ...STUDIO_DOG_METHODS,
+  ...STUDIO_HOME_MACHINE_METHODS,
   ...STUDIO_PLACES_METHODS,
   ...STUDIO_SPEECH_METHODS,
 }
@@ -1042,6 +1050,7 @@ export type StudioTopicMap = {
   StudioHostsTopicMap &
   StudioEnvironmentAccessTopicMap &
   StudioAgentSyncTopicMap &
+  StudioHomeMachineTopicMap &
   StudioPlacesTopicMap &
   StudioSpeechTopicMap
 
@@ -1095,6 +1104,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_HOSTS_TOPICS,
   ...STUDIO_ENVIRONMENT_ACCESS_TOPICS,
   ...STUDIO_AGENT_SYNC_TOPICS,
+  ...STUDIO_HOME_MACHINE_TOPICS,
   ...STUDIO_PLACES_TOPICS,
   ...STUDIO_SPEECH_TOPICS,
 }

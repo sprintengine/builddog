@@ -603,6 +603,14 @@ export const STUDIO_KNOWLEDGE_BASE_CAPABILITY = 'knowledge-base' as const
 export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 
 /**
+ * One of the person's desktops holds the copy of their settings that counts,
+ * and the others keep theirs the same as it (`homeMachine.*`, 2026-12-23):
+ * the agents' setups, the machines' names, the saved layouts and the person's
+ * preferences. Offered by a desktop's BuildDog alone. The owner's.
+ */
+export const STUDIO_HOME_MACHINE_CAPABILITY = 'home-machine' as const
+
+/**
  * Keeping what the agents on a person's machines are set up with the same on
  * each of them (`agentSync.*`). It began with each runtime's instructions file
  * (`CLAUDE.md`, `AGENTS.md`) as one item; an item names its kind, and a reader
@@ -860,6 +868,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
+  STUDIO_HOME_MACHINE_CAPABILITY,
 ] as const
 
 /**

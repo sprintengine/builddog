@@ -103,6 +103,8 @@ import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import { createStudioSpeechHandlers } from './studio-speech'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { HomeMachineService } from '../home-machine/home-machine-service'
+import { createStudioHomeMachineHandlers } from './studio-home-machine'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
@@ -334,6 +336,8 @@ export type StudioRpcRouterOptions = {
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
+  /** The home machine; without it, `homeMachine.*` is answered `unavailable`. */
+  homeMachine?: HomeMachineService
   /** The machine marks kept the same on the owner's desktops; without it, `machineMarks.*` is answered `unavailable`. */
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
   /** The saved layout templates kept the same on the owner's desktops; without it, `layoutTemplates.*` is answered `unavailable`. */
@@ -1710,8 +1714,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return { ok: true, result: voice.redact(sent) }
     },
     'uploads.begin': (input, asking) => {
-      // A file's bytes are only ever spent by `agentSync.receiveSetups`: staged
-      // only by a client that may send them.
+      // A file's bytes are only ever spent by `agentSync.receiveSetups` and
+      // `homeMachine.send`, which ask the same of a grant: staged only by a
+      // client that may send them.
       if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'agentSync.receiveSetups'))
         return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot2)
       // An extension's archive is only ever spent by `extension.install`, which is an owner's.
@@ -2707,22 +2712,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // ── The agents' instructions, kept the same across paired machines ─────
     // A paired machine reads; only an owner turns it on and applies, once per command id.
 
+    ...createStudioHomeMachineHandlers({
+      ...(options.homeMachine ? { home: options.homeMachine } : {}),
+      takeUpload,
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
     ...createStudioAgentSyncHandlers({
       ...(options.agentSync ? { sync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { importer: options.agentSetupImport } : {}),
       ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
       // A container's setups arrive as a file's bytes, staged by the desktop's owner connection.
-      takeUpload: ({ grant }, uploadId, commandId) => {
-        const id = runtimeId(grant, commandId)
-        const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
-        if (!spent.ok)
-          return {
-            ok: false,
-            error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
-          }
-        return { ok: true, bytes: spent.pictures[0]!.bytes, settle: () => uploads.settle(grant.clientId, id, true) }
-      },
+      takeUpload,
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

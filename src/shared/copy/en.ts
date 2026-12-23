@@ -14548,6 +14548,32 @@ export const en = {
       globalSetup: "This machine uses its existing setup, so it doesn't sync.",
       notSetups: 'That upload does not hold the agents’ setups.',
     },
+    // src/server/home-machine/: why the home machine, or a desktop that syncs with it, could not do something.
+    homeMachine: {
+      notServed: 'This copy of BuildDog can’t sync settings with your other machines.',
+      notHome: 'This machine isn’t your home machine now.',
+      notACandidate: 'That machine can’t be your home machine. Pair it with this one as your own first.',
+      homeAlwaysTakesPart: 'This is your home machine, so it always shares its settings.',
+      notItems: 'That upload doesn’t hold settings.',
+      unreadable: (machine: string) => `${machine} sent settings that BuildDog couldn’t read.`,
+      setupName: (runtime: string) => `${runtime} setup`,
+      machineName: (machine: string) => `Name of ${machine}`,
+      layoutName: (name: string) => `Layout “${name}”`,
+      savedLayout: 'A saved layout',
+      preferences: {
+        lastSelectedCli: 'Last agent used',
+        lastAgentSpawnPermissionPreset: 'Default permission level',
+        cliPermissionPresets: 'Permission level for each agent',
+        cliPermissionModes: 'Permission mode for each agent',
+        worktreeBranchPrefix: 'Branch prefix',
+        autoCompactChats: 'Compact idle chats',
+        speech: 'Dictation',
+        cliRuntimes: 'Added and hidden models',
+        textGeneration: 'Chat titles and writing style',
+        settledChats: 'Settled chats',
+        usageLimitAutoResume: 'Resume after a usage limit',
+      } as Readonly<Record<string, string>>,
+    },
     // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
     agentSetupImport: {
       alreadyAnswered: 'You’ve already imported this machine’s existing setup, or chosen not to.',

@@ -34,6 +34,8 @@ export * from './agent-settings.js'
 export * from './agent-setup.js'
 // Keeping each machine's agent setup the same as its paired machines'.
 export * from './agent-sync.js'
+// The home machine, whose copy of the person's settings counts.
+export * from './home-machine.js'
 // The places that the owner's machines share with each other.
 export * from './places.js'
 // Dictation: a recording turned into text by an extension's speech provider.

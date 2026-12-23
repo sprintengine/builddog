@@ -84,6 +84,17 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentSync.import',
   'agentSync.importOffer',
   'agentSync.state',
+  // The home machine's items hold the person's settings and their agents' setups, keys and hooks included.
+  'homeMachine.changed',
+  'homeMachine.choose',
+  'homeMachine.list',
+  'homeMachine.poke',
+  'homeMachine.read',
+  'homeMachine.replaced',
+  'homeMachine.send',
+  'homeMachine.setTakesPart',
+  'homeMachine.state',
+  'homeMachine.trade',
   // The places that the owner's machines share are the owner's own devices' only,
   // and only the owner's own device asks to be introduced to one.
   'places.admit',

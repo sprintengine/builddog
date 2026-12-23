@@ -88,6 +88,7 @@ import {
   STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+  STUDIO_HOME_MACHINE_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
@@ -138,6 +139,7 @@ import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { SharedPlacesService } from '../places/shared-places-service'
+import type { HomeMachineService } from '../home-machine/home-machine-service'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type { LayoutTemplateSync } from '../settings-sync/layout-template-sync'
 import type {
@@ -285,6 +287,7 @@ export type StudioRpcServerOptions = {
   /** The shared list of places. Advertised as `shared-places` only when given. */
   sharedPlaces?: SharedPlacesService
   /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
+  homeMachine?: HomeMachineService
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
   /** The saved layout templates kept the same on the owner's desktops. Advertised as `layout-templates-sync` only when given. */
   layoutTemplateSync?: Pick<LayoutTemplateSync, 'list' | 'take'>
@@ -444,6 +447,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY ||
           (options.containerSetups !== undefined && chat() !== null)) &&
         (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
+        (capability !== STUDIO_HOME_MACHINE_CAPABILITY || options.homeMachine !== undefined) &&
         (capability !== STUDIO_MACHINE_MARKS_SYNC_CAPABILITY || options.machineMarkSync !== undefined) &&
         (capability !== STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY || options.layoutTemplateSync !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
@@ -519,6 +523,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+    ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
     ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
     ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
     ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
@@ -566,6 +571,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
         ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
         ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
@@ -628,6 +634,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
         ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
         ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
