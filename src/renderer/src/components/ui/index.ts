@@ -235,7 +235,6 @@ export { ScrollArea } from './ScrollArea'
 
 export { BoardLane } from './BoardLane'
 export { StackedProgress } from './StackedProgress'
-export { Timeline } from './Timeline'
 export { ActionResultMessage, InlineNotice } from './InlineNotice'
 export type { ActionResult } from './InlineNotice'
 export { Skeleton } from './Skeleton'

@@ -454,23 +454,20 @@ came back: a build pipeline, the history of a review, a deployment.
 ```ts
 Timeline({
   label: 'Release 2.1',
-  items: bind('/release'),
   selected: bind('/view/step'),
   onSelect: action('step.open'),
+  items: [
+    { key: 'ask', kind: 'note', title: 'Ship 2.1 once the upload test passes twice.' },
+    { key: 'build', title: 'Build the installers', description: 'Ran 3 commands', icon: 'terminal', state: 'done' },
+    { key: 'windows', kind: 'branch', title: 'Windows checks', state: 'done' },
+    { key: 'upload', branch: 'windows', title: 'Run the upload test', state: 'failed' },
+    { key: 'fix', title: 'Write smaller parts', state: 'running', added: 18, removed: 5, startedAt: 1796810000000 },
+  ],
 })
 ```
 
-Its items are data, in the order that they happened:
-
-```ts
-const release: TimelineItem[] = [
-  { key: 'ask', kind: 'note', title: 'Ship 2.1 once the upload test passes twice.' },
-  { key: 'build', title: 'Build the installers', description: 'Ran 3 commands', icon: 'terminal', state: 'done' },
-  { key: 'windows', kind: 'branch', title: 'Windows checks', state: 'done' },
-  { key: 'upload', branch: 'windows', title: 'Run the upload test', state: 'failed' },
-  { key: 'fix', title: 'Write smaller parts', state: 'running', added: 18, removed: 5, startedAt: 1796810000000 },
-]
-```
+Its items are data, in the order that they happened, so a panel binds them to
+its model: `items: bind('/release')`.
 
 - A `step` is a piece of work. A `note` is something from outside that joined
   the work, such as a request, and is drawn flat. A `branch` is the header of
