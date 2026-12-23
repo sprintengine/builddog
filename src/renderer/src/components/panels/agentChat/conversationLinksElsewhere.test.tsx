@@ -158,10 +158,18 @@ test('an ask lost with the connection is asked again, not kept as a missing file
   expect(await draw(back, text, '/Users/dev/app')).not.toBeNull()
 })
 
+test('a file on a machine that a paired desktop reaches opens through that desktop', async () => {
+  const chat = chatOn('far', 'relay:c1.env-desk-b-00000000000001', new Set(['/home/dev/app/src/relay.ts']))
+  const link = await draw(chat, 'See `src/relay.ts`.', '/home/dev/app')
+  expect(link).not.toBeNull()
+  await act(async () => link!.click())
+  expect(opened).toMatchObject([{ path: 'paired://c1.env-desk-b-00000000000001/home/dev/app/src/relay.ts' }])
+})
+
 test('a machine whose files this window has no way to open keeps its paths as text', async () => {
-  const chat = chatOn('far', 'relay:c1.env-desk-b-00000000000001', new Set(['/Users/dev/app/src/relay.ts']))
-  expect(await draw(chat, 'See `src/relay.ts`.', '/Users/dev/app')).toBeNull()
-  expect(host.textContent).toContain('src/relay.ts')
+  const chat = chatOn('far', 'unknown:c1', new Set(['/Users/dev/app/src/nowhere.ts']))
+  expect(await draw(chat, 'See `src/nowhere.ts`.', '/Users/dev/app')).toBeNull()
+  expect(host.textContent).toContain('src/nowhere.ts')
 })
 
 test('a picture that a reply names is read from the chat’s own machine and opens in the file pane', async () => {
