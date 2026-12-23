@@ -1,4 +1,8 @@
-import type { ExtensionDoorNav, ExtensionDoorNavItem } from '../../extension-sdk/src/door-nav.js'
+import {
+  addDoorNavProgress,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavItem,
+} from '../../extension-sdk/src/door-nav.js'
 
 // The sidebar of a door that the client joins from several servers
 // (docs/decisions/0002-one-door-for-each-extension.md). A merged surface door
@@ -6,7 +10,8 @@ import type { ExtensionDoorNav, ExtensionDoorNavItem } from '../../extension-sdk
 // their lists in the same way:
 //
 // - A row whose id the door declares as belonging to the whole door is shown
-//   once, at the top, from the lead's list.
+//   once, at the top, from the lead's list. Its progress is every machine's
+//   together.
 // - Every other row belongs to the machine that lists it, even when another
 //   machine lists the same id. It is grouped under its machine's name, and its
 //   id carries the server's tag, so that two servers' `b1` never meet.
@@ -72,9 +77,15 @@ export function joinDoorNavs(
   const items: JoinedDoorNavItem[] = []
   for (const row of lead.nav.items) {
     if (!doorWide.has(row.id)) continue
-    const details = new Set(sources.map(({ nav }) => nav.items.find((theirs) => theirs.id === row.id)?.detail))
-    const { detail, section: _section, ...rest } = row
-    items.push({ ...rest, ...(details.size === 1 && detail !== undefined ? { detail } : {}) })
+    const theirs = sources.map(({ nav }) => nav.items.find((each) => each.id === row.id))
+    const details = new Set(theirs.map((each) => each?.detail))
+    const counts = theirs.flatMap((each) => (each?.progress ? [each.progress] : []))
+    const { detail, progress: _progress, section: _section, ...rest } = row
+    items.push({
+      ...rest,
+      ...(details.size === 1 && detail !== undefined ? { detail } : {}),
+      ...(counts.length > 0 ? { progress: addDoorNavProgress(counts) } : {}),
+    })
   }
   for (const { tag, name, nav, away } of sources)
     for (const row of nav.items) {

@@ -5,6 +5,7 @@
 // No react-native import.
 
 import { readDoorMerge, type ExtensionDoorMerge } from "../../../../packages/extension-sdk/src/door-merge";
+import { doorNavProgressTotal, type ExtensionDoorNavProgress } from "../../../../packages/extension-sdk/src/door-nav";
 import type { ExtensionContributionsResult } from "../../../../packages/studio-protocol/src/public";
 import { EXTENSION_FRAME_CSP, type ExtensionFrameTheme } from "../../../../src/shared/extension-frames";
 import { EXTENSION_FRAME_THEMES } from "../../../../src/shared/extension-frame-themes.generated";
@@ -136,6 +137,8 @@ export type DoorNavItem = {
   id: string;
   label: string;
   detail?: string;
+  /** How far along the work behind the row is, drawn in place of its detail. */
+  progress?: ExtensionDoorNavProgress;
   section?: string;
   menu?: { id: string; label: string; danger?: boolean }[];
   away?: true;
@@ -149,6 +152,18 @@ export const DOOR_NAV_LIMITS = { items: 2_000, menu: 20, text: 200 };
 
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.slice(0, DOOR_NAV_LIMITS.text) : null;
+
+/** A row's progress, or null when it is not one, or counts nothing. */
+function readProgress(value: unknown): ExtensionDoorNavProgress | null {
+  const given = value as Record<string, unknown> | null | undefined;
+  if (!given || typeof given !== "object") return null;
+  const count = (name: string): number => {
+    const held = given[name];
+    return typeof held === "number" && Number.isSafeInteger(held) && held > 0 ? held : 0;
+  };
+  const progress = { done: count("done"), inReview: count("inReview"), inProgress: count("inProgress"), remaining: count("remaining") };
+  return doorNavProgressTotal(progress) > 0 ? progress : null;
+}
 
 /**
  * What a door's frame sent with `nav.set`, read member by member, or null
@@ -167,6 +182,7 @@ export function readDoorNav(params: unknown): DoorNav | null {
     if (!label) continue;
     seen.add(row.id);
     const detail = text(row.detail);
+    const progress = readProgress(row.progress);
     const section = text(row.section);
     const menu = (Array.isArray(row.menu) ? row.menu : []).slice(0, DOOR_NAV_LIMITS.menu).flatMap((action) => {
       const item = action as Record<string, unknown> | null;
@@ -179,6 +195,7 @@ export function readDoorNav(params: unknown): DoorNav | null {
       id: row.id,
       label,
       ...(detail ? { detail } : {}),
+      ...(progress ? { progress } : {}),
       ...(section ? { section } : {}),
       ...(menu.length ? { menu } : {}),
     });
@@ -186,6 +203,22 @@ export function readDoorNav(params: unknown): DoorNav | null {
   const selected = typeof given.selected === "string" && seen.has(given.selected) ? given.selected : null;
   const createLabel = text((given.create as { label?: unknown } | null)?.label);
   return { items, selected, create: createLabel ? { label: createLabel } : null };
+}
+
+/** The share of a row's work that is done, such as "5/9", or null when the row counts nothing. */
+export function doorNavShare(item: DoorNavItem): string | null {
+  const total = item.progress ? doorNavProgressTotal(item.progress) : 0;
+  return item.progress && total > 0 ? `${item.progress.done}/${total}` : null;
+}
+
+/**
+ * What a screen reader says for a row that shows its share, from the same
+ * counts: a joined row keeps one machine's `detail` beside every machine's
+ * total. Undefined when the row counts nothing, and its own text is read.
+ */
+export function doorNavSpoken(item: DoorNavItem): string | undefined {
+  const total = item.progress ? doorNavProgressTotal(item.progress) : 0;
+  return item.progress && total > 0 ? `${item.label}, ${item.progress.done} of ${total} done` : undefined;
 }
 
 /** The rows under each heading, in the order that the headings first come. Rows with no section come first. */

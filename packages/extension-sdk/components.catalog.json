@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "catalogId": "builddog/catalog/8",
+  "catalogId": "builddog/catalog/9",
   "protocolVersion": "1.0",
   "title": "BuildDog components",
   "description": "BuildDog's components catalogue in A2UI form: the components that every BuildDog client draws with its own controls.",
@@ -3715,6 +3715,22 @@
                 }
               ]
             },
+            "layout": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "lanes",
+                    "list"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
             "onMove": {
               "$ref": "common_types.json#/$defs/Action"
             },
@@ -3825,6 +3841,9 @@
               ]
             },
             "acceptsDrop": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "defaultOpen": {
               "$ref": "common_types.json#/$defs/DynamicBoolean"
             },
             "children": {
@@ -4573,6 +4592,22 @@
             "open": {
               "$ref": "common_types.json#/$defs/DataBinding",
               "description": "Whether it is open: a path under /view, the viewer's own data, that the component writes as the person opens or closes it."
+            },
+            "placement": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "over",
+                    "beside"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
             },
             "onClose": {
               "$ref": "common_types.json#/$defs/Action"

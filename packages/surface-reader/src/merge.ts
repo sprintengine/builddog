@@ -801,6 +801,16 @@ export function createMergedDoorSession(
     return first ? members(first).filter((record) => record.session !== null) : []
   }
 
+  /** Close what a server has open over or beside the page, as the person does, before another server's takes its place. */
+  function closeOverlays(record: Record_): void {
+    const index = record.session && !away(record) ? indexOf(record.state!) : null
+    if (!index) return
+    for (const [instance, node] of index.nodes) {
+      const close = OVERLAYS.has(node.type) && node.props.open === true && index.callbacks.get(`${instance}#onClose`)
+      if (close) record.session?.dispatch(close, [])
+    }
+  }
+
   /** A Board's move, which goes to the server of the card that moved, at its place among that server's cards. */
   function move(
     board: MergedBoard,
@@ -846,7 +856,9 @@ export function createMergedDoorSession(
         if (!record?.session) return
         // A press inside a server's item sends that server's overlays to the front.
         if (itemScoped.has(callback) && overlayServer !== record.tag) {
+          const before = overlayServer === null ? lead() : byTag(overlayServer)
           overlayServer = record.tag
+          if (before && before !== record) closeOverlays(before)
           recompute()
         }
         acted.add(record.tag)
