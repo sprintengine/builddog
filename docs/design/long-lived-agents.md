@@ -186,19 +186,19 @@ type ResidentsSnapshot = {
 }
 ```
 
-| Method                           | Params                                                          | Result                |
-| -------------------------------- | --------------------------------------------------------------- | --------------------- |
-| `residents.list`                 | none                                                            | `ResidentsSnapshot`   |
-| `residents.create`               | `commandId, name, look, painting, job?`                         | `{ resident }`        |
-| `residents.update`               | `id, name?, look?, painting?`                                   | `{ resident }`        |
-| `residents.delete`               | `id`                                                            | `{}`                  |
-| `residents.open`                 | `id`                                                            | `{ resident }`, awake |
-| `residents.seen`                 | `id`                                                            | `{}`                  |
-| `residents.routine.save`         | `commandId, id?, residentId, title, prompt, schedule`           | `{ routine }`         |
-| `residents.routine.pause`        | `id, paused`                                                    | `{ routine }`         |
-| `residents.routine.run`          | `id`                                                            | `{}`                  |
-| `residents.routine.delete`       | `id`                                                            | `{}`                  |
-| `residents.computer.delete`      | none                                                            | `{}`                  |
+| Method                      | Params                                                | Result                |
+| --------------------------- | ----------------------------------------------------- | --------------------- |
+| `residents.list`            | none                                                  | `ResidentsSnapshot`   |
+| `residents.create`          | `commandId, name, look, painting, job?`               | `{ resident }`        |
+| `residents.update`          | `id, name?, look?, painting?`                         | `{ resident }`        |
+| `residents.delete`          | `id`                                                  | `{}`                  |
+| `residents.open`            | `id`                                                  | `{ resident }`, awake |
+| `residents.seen`            | `id`                                                  | `{}`                  |
+| `residents.routine.save`    | `commandId, id?, residentId, title, prompt, schedule` | `{ routine }`         |
+| `residents.routine.pause`   | `id, paused`                                          | `{ routine }`         |
+| `residents.routine.run`     | `id`                                                  | `{}`                  |
+| `residents.routine.delete`  | `id`                                                  | `{}`                  |
+| `residents.computer.delete` | none                                                  | `{}`                  |
 
 Topic `residents.changed` carries the whole snapshot. Every one is an owner's,
 as `dog.chat` is.
@@ -222,17 +222,17 @@ type ComputerInput =
   | { kind: 'text'; text: string }
 ```
 
-| Method                | Params                                             | Result            |
-| --------------------- | -------------------------------------------------- | ----------------- |
-| `resident.chat`       | `commandId, id, name, job?, model?`                | the chat, made once |
-| `resident.forget`     | `id`                                               | `{}`              |
-| `computer.state`      | `resident`                                         | `ComputerView`    |
-| `computer.take`       | `resident`                                         | `ComputerView`    |
-| `computer.handBack`   | `resident`                                         | `ComputerView`    |
-| `computer.input`      | `resident, events: ComputerInput[]`                | `{}`              |
-| `computer.navigate`   | `resident, to: { url } or back, forward or reload` | `ComputerView`    |
-| `computer.frameSeen`  | `resident, seq`                                    | `{}`              |
-| `computer.close`      | none                                               | `{}`              |
+| Method               | Params                                             | Result              |
+| -------------------- | -------------------------------------------------- | ------------------- |
+| `resident.chat`      | `commandId, id, name, job?, model?`                | the chat, made once |
+| `resident.forget`    | `id`                                               | `{}`                |
+| `computer.state`     | `resident`                                         | `ComputerView`      |
+| `computer.take`      | `resident`                                         | `ComputerView`      |
+| `computer.handBack`  | `resident`                                         | `ComputerView`      |
+| `computer.input`     | `resident, events: ComputerInput[]`                | `{}`                |
+| `computer.navigate`  | `resident, to: { url } or back, forward or reload` | `ComputerView`      |
+| `computer.frameSeen` | `resident, seq`                                    | `{}`                |
+| `computer.close`     | none                                               | `{}`                |
 
 Topics: `computer.changed { resident }` carries a `ComputerView`, and
 `computer.frames { resident, maxWidth }` carries `ComputerFrame`.
