@@ -389,6 +389,7 @@ import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/termina
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatIds, numberedChatIds } from './manager/numberedChats'
 import { shellTakesChordFrom } from '../../commands/keyTargetGate'
+import { listenForSwipes, type SwipeDirection } from '../../utils/swipeNavigation'
 import {
   closeActiveLayoutTab,
   cycleActiveLayoutTab,
@@ -4664,6 +4665,18 @@ export default function WorkspaceManager() {
     window.addEventListener('mouseup', onMouseUp, true)
     return () => window.removeEventListener('mouseup', onMouseUp, true)
   }, [runPersonCommand, disabledCommandIds])
+
+  // A two-finger swipe on a Mac's trackpad goes back and forward, as the mouse
+  // buttons do. In a browser tab the swipe is the browser's own.
+  const onSwipe = useStableCallback((direction: SwipeDirection) => {
+    if (useFirstRunSetup.getState().open) return
+    const commandId = direction === 'back' ? 'workspace.history.back' : 'workspace.history.forward'
+    if (!disabledCommandIds.has(commandId)) runPersonCommand(commandId)
+  })
+  useEffect(() => {
+    if (window.api.platform !== 'darwin' || !clientSupports('app-menu')) return
+    return listenForSwipes(onSwipe)
+  }, [onSwipe])
 
   // A surface that finishes its own work and then hands on to a shell command
   // (a chat's send-and-new) runs it through this window's runner.

@@ -2052,7 +2052,8 @@ view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,
 `src/renderer/src/components/settings/LogSettingsTab.test.tsx`,
 `src/renderer/src/components/workspace/useFailureToasts.test.tsx`.
 
-**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry names
+**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts, and on a Mac a
+two-finger swipe, read from the trackpad by `src/renderer/src/utils/swipeNavigation.ts`): each entry names
 the page, and the sidebar follows from the page (the chats beside everything but Settings), so a step restores both.
 The stack in
 `src/renderer/src/utils/workspaceNavigationHistory.ts`; the window's location, recorder, step and restore in

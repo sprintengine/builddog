@@ -1,4 +1,4 @@
-import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
+import { isEditableTarget, isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
 import type { KeybindingPlatform } from './keybindings'
 
 // A code surface owns its keys: Monaco and a terminal bind ⌘⇧S (Save As) and
@@ -58,6 +58,19 @@ function isBracketPress(press: GatedPress): boolean {
   )
 }
 
+// A left or right arrow, which moves the caret in a text field.
+function isSidewaysArrowPress(press: GatedPress): boolean {
+  return press.key === 'ArrowLeft' || press.key === 'ArrowRight'
+}
+
+// A text field with something in it for the caret to move through. The
+// composer's field draws its placeholder inside itself, and only when empty.
+function isTextFieldWithText(target: EventTarget | null | undefined): boolean {
+  if (!(target instanceof HTMLElement) || !isEditableTarget(target)) return false
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return target.value !== ''
+  return target.querySelector('.cm-placeholder') === null && target.textContent !== ''
+}
+
 /**
  * Whether a shell command's chord is the shell's to take from where it was
  * pressed. Most commands are settled by `allowInEditableTarget` alone; these
@@ -75,7 +88,8 @@ function isBracketPress(press: GatedPress): boolean {
  *   some chat the person is not looking at.
  * - `workspace.history.back` and `.forward` (⌘[ and ⌘]) reach the composer,
  *   but never a terminal, where Ctrl+[ is Escape, nor the code editor, where
- *   they indent and outdent.
+ *   they indent and outdent. ⌘← and ⌘→ are left to a text field that has text,
+ *   where they move the caret to the ends of the line.
  * - `workspace.switch.next` and `.previous` (⌘⇧], ⌘⇧[ and Ctrl+Tab among
  *   them) reach every text field and the terminal. In the code editor off
  *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
@@ -120,7 +134,7 @@ export function shellTakesChordFrom(
     return isChatTarget(target) || !isGlobalShortcutSuppressedTarget(target)
   }
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
-    return !isCodeSurfaceTarget(target)
+    return !isCodeSurfaceTarget(target) && !(isSidewaysArrowPress(press) && isTextFieldWithText(target))
   if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous') {
     // On macOS, Option with no Command or Control types a character (’, ” or
     // the grave accent), so a press like that stays with what it types into.

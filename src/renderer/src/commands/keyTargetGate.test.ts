@@ -82,6 +82,31 @@ test('back and forward reach the composer and the page, never an editor or a ter
   }
 })
 
+test('⌘← and ⌘→ go back and forward from an empty text field, and move the caret in one with text', () => {
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<div id="field" contenteditable="true"><div><span class="cm-placeholder">Message</span></div></div>`,
+  )
+  const field = document.getElementById('field')!
+  // jsdom does not work out isContentEditable.
+  Object.defineProperty(field, 'isContentEditable', { value: true })
+  for (const [commandId, key] of [
+    ['workspace.history.back', 'ArrowLeft'],
+    ['workspace.history.forward', 'ArrowRight'],
+  ] as const) {
+    composer.value = ''
+    field.innerHTML = '<div><span class="cm-placeholder">Message</span></div>'
+    for (const target of [plain, composer, field])
+      expect(shellTakesChordFrom(commandId, target, 'darwin', { key, metaKey: true })).toBe(true)
+    composer.value = 'words'
+    field.innerHTML = '<div>words</div>'
+    for (const target of [composer, field, monaco, terminal])
+      expect(shellTakesChordFrom(commandId, target, 'darwin', { key, metaKey: true })).toBe(false)
+    // The bracket keys mean nothing to a text field, so they always act.
+    expect(shellTakesChordFrom(commandId, composer, 'darwin', { key: '[', metaKey: true })).toBe(true)
+  }
+})
+
 test('the chat step reaches the composer and a terminal, but leaves the code editor its fold keys', () => {
   for (const commandId of ['workspace.switch.next', 'workspace.switch.previous']) {
     expect(shellTakesChordFrom(commandId, composer, 'windows')).toBe(true)
