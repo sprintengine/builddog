@@ -814,12 +814,15 @@ export function environmentChatRows(input: {
         .filter((workspace) => typeof workspace.settledAt === 'number')
         .map((workspace) => workspace.id),
     )
-    const dogs = new Set(
-      (browse?.workspaces ?? []).filter((workspace) => workspace.dog === 'marked').map((workspace) => workspace.id),
+    // Dog's own chat, and the long-lived agents' own.
+    const unlisted = new Set(
+      (browse?.workspaces ?? [])
+        .filter((workspace) => workspace.dog === 'marked' || workspace.resident)
+        .map((workspace) => workspace.id),
     )
     const agentsByChat = new Map<string, RemoteSessionRow[]>()
     for (const conversation of entry.conversations ?? []) {
-      if (resting.has(conversation.workspaceId) || dogs.has(conversation.workspaceId)) continue
+      if (resting.has(conversation.workspaceId) || unlisted.has(conversation.workspaceId)) continue
       const row = remoteChatRowOf(source, conversation, browse, writes, lastKnown !== null)
       const agents = agentsByChat.get(conversation.workspaceId)
       if (agents) agents.push(row)
@@ -833,7 +836,7 @@ export function environmentChatRows(input: {
       for (const workspace of browse?.workspaces ?? [])
         if (
           typeof workspace.settledAt === 'number' &&
-          !dogs.has(workspace.id) &&
+          !unlisted.has(workspace.id) &&
           !hiddenMode?.(workspace.mode) &&
           !elsewhere?.has(workspace.id)
         )
@@ -845,7 +848,7 @@ export function environmentChatRows(input: {
     for (const workspace of browse?.workspaces ?? []) {
       if (
         resting.has(workspace.id) ||
-        dogs.has(workspace.id) ||
+        unlisted.has(workspace.id) ||
         hiddenMode?.(workspace.mode) ||
         elsewhere?.has(workspace.id)
       )

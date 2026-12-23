@@ -90,6 +90,8 @@ export interface DesktopWorkspace {
    * projects both leave the row out. Absent from every other chat.
    */
   dog?: true;
+  /** A long-lived agent's own chat, which is in no list of chats or projects either. */
+  resident?: true;
 }
 
 /**
@@ -316,6 +318,7 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
         : {}),
       ...(settledAt !== null ? { settledAt } : {}),
       ...(entry.dog === true ? { dog: true as const } : {}),
+      ...(entry.resident === true ? { resident: true as const } : {}),
     });
   }
   return oneHuePerProject(workspaces);

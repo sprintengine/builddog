@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { rm, stat, unlink } from 'fs/promises'
 import { homedir } from 'os'
-import { dirname, join } from 'path'
+import { delimiter, dirname, join } from 'path'
 import type { AgentCli, CliRuntimeSettings, TerminalPathStyle } from '../shared/electron-api'
 import type { CliPermissionSetting } from '../shared/cli-permission-mode'
 import type { PluginContextInjectionMode } from '../shared/plugin-manifest'
@@ -148,6 +148,13 @@ export function setMachineLaunchEnvReader(read: () => Readonly<Record<string, st
   machineLaunchEnv = read
 }
 
+let agentPathLead: string | null = null
+
+/** Put a folder first on the PATH of every agent and terminal from now on, before the person's own. */
+export function leadAgentPath(folder: string): void {
+  agentPathLead = folder
+}
+
 export function getTerminalEnv(): Record<string, string> {
   // Without the markers of a Claude Code session the app itself may have been
   // started from: inherited, they make every `claude` this app launches (or a
@@ -183,7 +190,10 @@ export function getTerminalEnv(): Record<string, string> {
   // launched agent sessions can find them. The shims themselves stay out of the
   // user shell — they exist for our install commands, not interactive use.
   const shims = ensureManagedRuntimeShims()
-  return shims ? withManagedRuntimePath(userEnv, shims.prefixBinDir, process.platform) : userEnv
+  const launchEnv = shims ? withManagedRuntimePath(userEnv, shims.prefixBinDir, process.platform) : userEnv
+  if (!agentPathLead) return launchEnv
+  const rest = (launchEnv.PATH ?? '').split(delimiter).filter((folder) => folder && folder !== agentPathLead)
+  return { ...launchEnv, PATH: [agentPathLead, ...rest].join(delimiter) }
 }
 
 // Per-agent identity exposed to the launched session, so that what the agent
