@@ -2018,8 +2018,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // the person's next message, held until its turn ends, as a paired machine's
   // queued message is, and is taken back when a call of the agent's reads it first.
   const agentAnswers = {
-    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string) => {
-      const held = scheduledMessages.hold(chat, text, source)
+    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string, byPerson = true) => {
+      const held = scheduledMessages.hold(chat, text, source, undefined, byPerson)
       return held.ok ? { ok: true as const, id: held.id } : { ok: false as const, reason: held.reason }
     },
     withdraw: (id: string, text: string) => {
@@ -2054,6 +2054,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // values are forgotten with it.
   const agentSecrets = createAgentSecrets({
     ...agentAnswers,
+    // The person answered a card and wrote nothing, so what their Stop held back stays held.
+    deliver: (chat, text, source) => agentAnswers.deliver(chat, text, source, false),
     storage: createSnapshotStorage(database, 'agent_secrets'),
     runDir: join(dataDir, 'run'),
     cipher: platform.secrets,

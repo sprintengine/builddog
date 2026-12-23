@@ -124,7 +124,11 @@ test('a chat that waits for a secret needs the person after its turn, for its pa
     assert.equal(second.statusOf(id, HELPER), 'needs_input')
 
     // The person answers one and declines the other, and neither chat needs them any more.
-    const { agentSecrets } = second.core
+    const { agentSecrets, scheduledMessages } = second.core
+    const lead = { workspaceId: id, agentId: LEAD }
+    // What the person's Stop held back is not let go by an answer, which goes ahead of it.
+    assert.ok(scheduledMessages.hold(lead, 'Held back by a Stop.', 'queued-1').ok)
+    scheduledMessages.holdBack(lead)
     const answered = await agentSecrets.answer(
       { workspaceId: id, agentId: HELPER },
       'shop',
@@ -132,8 +136,16 @@ test('a chat that waits for a secret needs the person after its turn, for its pa
       null,
     )
     assert.deepEqual(answered, { ok: true })
-    assert.deepEqual(await agentSecrets.dismiss({ workspaceId: id, agentId: LEAD }, 'shop', null), { ok: true })
+    assert.deepEqual(await agentSecrets.dismiss(lead, 'shop', null), { ok: true })
     for (const agentId of [LEAD, HELPER]) assert.equal(second.phaseOf(id, agentId), 'completed')
+    const queue = scheduledMessages.state().messages.filter((message) => message.agentId === LEAD)
+    assert.deepEqual(
+      queue.map((message) => [message.text.split('\n')[0], message.onHold === true]),
+      [
+        ['I don’t want to give you “Shop key”.', false],
+        ['Held back by a Stop.', true],
+      ],
+    )
   } finally {
     await second.stop()
   }
