@@ -8,6 +8,7 @@ import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/doo
 import { openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
+import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
 import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
 import { doorRowToRestore } from '../../../../../../packages/surface-reader/src/session'
@@ -227,6 +228,15 @@ function doorSession(
     warn(
       `${call} names a workspace on ${elsewhere?.name ?? ''}, the server that runs the door, which this window does not open.`,
     )
+  const reach = (call: string, { id, workspaceId }: { id: string; workspaceId?: string }) => {
+    if (workspaceId === undefined) {
+      unnamed(call)
+      return null
+    }
+    const target = { workspaceId, agentId: id }
+    // A chat of the server that runs this part of the door opens as that machine's sidebar row opens it.
+    return elsewhere === null ? openWindowChat(target) : openWindowChatOn({ ...target, route: elsewhere.route })
+  }
   return createSurfacePanelSession({
     client: studio,
     // A door is in no workspace: every window that shows it shares one model.
@@ -235,19 +245,8 @@ function doorSession(
     openUrl: (url) => void opener.current(url),
     // A door is in no workspace, so its press names the chat or the file's workspace. The door is left, and
     // the chat comes into this window as a chat opened from the sidebar does.
-    openChat: (target) => {
-      // A chat of the server that runs this part of the door opens as that machine's sidebar row opens it.
-      if (elsewhere !== null && target.workspaceId !== undefined)
-        return openWindowChatOn({ route: elsewhere.route, workspaceId: target.workspaceId, agentId: target.id })
-      if (elsewhere !== null) {
-        away('openChat')
-        return false
-      }
-      if (target.workspaceId !== undefined)
-        return openWindowChat({ workspaceId: target.workspaceId, agentId: target.id })
-      unnamed('openChat')
-      return false
-    },
+    openChat: (target) => showInChat(() => reach('openChat', target), target.id, target.item),
+    quoteInChat: (quote) => quoteInChat(() => reach('quoteInChat', quote), quote.id, quote.text),
     openFile: (file) => {
       if (elsewhere !== null) {
         away('openFile')

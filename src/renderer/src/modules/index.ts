@@ -20,6 +20,7 @@ import { setServedThemes } from '../utils/servedThemes'
 import { extensionsApi } from '../studio/extensions'
 import { watchWindowStudio, windowHasStudio, windowStudioState } from '../studio/windowStudioClient'
 import { copy } from '../../../shared/copy'
+import type { Workspace } from '../../../shared/workspace'
 import { activeWorkspaceIdOfWindow, chatViewOfWorkspace, windowOfWorkspace } from '../store/windowChatViews'
 
 // Bundled renderer capability modules. Features migrate onto the host one at a
@@ -141,7 +142,7 @@ if (typeof window !== 'undefined') {
         cliRuntimeOptions,
         workspaceWorktree,
         { createWorkspaceFileWatcher },
-        { createWindowOpener, createWindowTabFocuser, toModuleChatRuntimeOptions },
+        { createWindowOpener, createWindowTabFocuser, heldChatOfWindow, toModuleChatRuntimeOptions },
         { buildModuleRegistrySnapshot, collectModuleSurfaces, startModuleRegistrySnapshotMirror },
         { createWorkspaceListSource },
         { createColorSchemeWatcher },
@@ -393,13 +394,14 @@ if (typeof window !== 'undefined') {
         // brings one forward for a chat opened by its address: a paired
         // machine's chat has no record here for `revealAgentTerminalTab` to
         // read, so every chat takes that one path.
+        const chatSources = {
+          listedAgents: listedAgentsOfChat,
+          workingRoot: (record: Workspace) => workspaceWorktree.workspaceWorkingRoot(record),
+        }
         const windowTabFocuser = createWindowTabFocuser({
           windowId: currentWindowId,
           state: () => useWorkspaceStore.getState(),
-          sources: {
-            listedAgents: listedAgentsOfChat,
-            workingRoot: (record) => workspaceWorktree.workspaceWorkingRoot(record),
-          },
+          sources: chatSources,
           bringForward: (layerId) => useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, layerId),
           revealAgentTab: (layerId, agentId, name, viewKey) =>
             modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
@@ -419,7 +421,11 @@ if (typeof window !== 'undefined') {
         })
         rendererHost.setTabFocuser(windowTabFocuser)
         // A surface panel's own press reaches the window's tabs without an extension's host (window-tab-focus.ts).
-        setWindowTabFocuser(windowTabFocuser)
+        setWindowTabFocuser(
+          windowTabFocuser,
+          (workspaceId) =>
+            heldChatOfWindow(useWorkspaceStore.getState(), currentWindowId, workspaceId, chatSources)?.layerId ?? null,
+        )
         // A door, which is in no workspace, names the chat or the file's workspace: the chat comes into this
         // window first, in front of the door, as a chat opened from the sidebar does, and then its agent or file.
         setWindowOpener(

@@ -27,7 +27,7 @@ const world = vi.hoisted(() => ({
 const opens = vi.hoisted(() => [] as unknown[])
 vi.mock('../../../modules/window-tab-focus', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  openWindowChat: async (target: unknown) => (opens.push({ chat: target }), true),
+  openWindowChat: async (target: unknown) => (opens.push({ chat: target }), 'layer-1'),
   openWindowFile: async (target: { path: string }) => (opens.push({ file: target }), target.path !== 'gone.ts'),
 }))
 

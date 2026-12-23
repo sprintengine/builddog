@@ -772,20 +772,59 @@ function readMissed(tool: TranscriptToolEntry): boolean {
   return tool.outputStatus === 'declined' || tool.outputStatus === 'stopped' || stepWentWrong(tool)
 }
 
+/** The runs that `WorkTimelineSteps` draws: folds of steps, and the knowledge base's own rows between them. */
+function stepRuns(tools: TranscriptToolEntry[]) {
+  return usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null
+}
+
+/**
+ * Where a turn's own step is drawn, by the same runs that draw it: the id that
+ * its element carries (`data-chat-item`), and the folds that hide it. A read
+ * from the knowledge base is one of the reads that a single row stands for.
+ */
+export function placeOfStep(
+  row: Extract<ConversationTimelineRow, { kind: 'assistant' }>,
+  step: TranscriptToolEntry,
+): { mark: string; folds: string[] } {
+  const here = { mark: step.id, folds: [] }
+  if (step.subagentLane || stepShownToUser(step)) return here
+  for (const part of partitionWorkTimeline(row.tools, row.entry.intermediateText, row.entry.reasoningSegments))
+    for (const { tools } of turnRuns(part.tools)) {
+      if (!tools?.includes(step)) continue
+      const run = stepRuns(tools)?.find((each) => each.tools.includes(step))
+      if (run?.kind === 'reads') return { mark: run.tools[0].id, folds: [] }
+      if (run?.kind === 'search') return here
+      const group = run?.tools ?? tools
+      // `WorkTimelineGroup` folds its settled steps once there are two of them.
+      const folded = step.status !== 'running' && group.filter((tool) => tool.status !== 'running').length > 1
+      return folded ? { mark: step.id, folds: [groupDisclosure(group)] } : here
+    }
+  return here
+}
+
+/** The id that a group of steps keeps its fold under. */
+function groupDisclosure(tools: readonly TranscriptToolEntry[]): string {
+  return `group:${tools[0]?.id ?? ''}`
+}
+
 // A run of steps as it is drawn: the reads from the chat's knowledge base and
 // its searches stand as rows of their own between the folds of the rest, so
 // using the knowledge base is never folded out of sight (owner ruling
 // 2026-12-03). A run that never used it is the one fold it always was.
 const WorkTimelineSteps = memo(function WorkTimelineSteps({ tools }: { tools: TranscriptToolEntry[] }) {
-  const runs = useMemo(() => (usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null), [tools])
+  const runs = useMemo(() => stepRuns(tools), [tools])
   if (!runs) return <WorkTimelineGroup tools={tools} />
   return (
     <>
       {runs.map((run) =>
         run.kind === 'reads' ? (
-          <KnowledgeReadsRow key={run.tools[0].id} tools={run.tools} />
+          <div key={run.tools[0].id} data-chat-item={run.tools[0].id}>
+            <KnowledgeReadsRow tools={run.tools} />
+          </div>
         ) : run.kind === 'search' ? (
-          <KnowledgeSearchRow key={run.tools[0].id} tool={run.tools[0]} />
+          <div key={run.tools[0].id} data-chat-item={run.tools[0].id}>
+            <KnowledgeSearchRow tool={run.tools[0]} />
+          </div>
         ) : (
           <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
         ),
@@ -850,7 +889,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
     : undefined
   const named = linesWords ? appCopy.panels.agentChat.timelineRows.summaryWithLines(summary, linesWords) : summary
   const key = context?.viewKey ?? ''
-  const [open, setOpen] = useConversationDisclosure(key, `group:${tools[0]?.id ?? ''}`, false)
+  const [open, setOpen] = useConversationDisclosure(key, groupDisclosure(tools), false)
   const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
   const railId = useId()
   if (!tools.length) return null
@@ -899,6 +938,15 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
   )
 }, sameSteps)
 export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
+  // Named, so that a jump to this step finds it (`chatItems.ts`).
+  return (
+    <div data-chat-item={tool.id}>
+      <StepRow tool={tool} />
+    </div>
+  )
+})
+
+function StepRow({ tool }: { tool: TranscriptToolEntry }) {
   // A workflow is one row that opens its board; its agents' lanes are read
   // there, not under the call.
   if (tool.name === 'Workflow' && !tool.subagentLane)
@@ -910,7 +958,7 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
   const Card = transcriptCardOf(tool)
   if (Card) return <Card tool={tool} fallback={<ToolRow tool={tool} />} />
   return <ToolRow tool={tool} />
-})
+}
 
 // The agents a turn sent off, one card each, outside its runs of steps: the
 // fan-out is the part of the work worth seeing at a glance. A card opens the
@@ -931,7 +979,7 @@ const AgentLaneCards = memo(function AgentLaneCards({ lanes }: { lanes: Transcri
         // the card rather than in it: the card is itself a button.
         const stop = openAgents && stopAgent && lane.status === 'running' ? stopAgent : null
         return (
-          <li key={lane.id} className="relative">
+          <li key={lane.id} data-chat-item={lane.id} className="relative">
             {openAgents ? (
               <AgentLaneCard lane={lane} onOpen={() => openAgents(lane.id, laneName(lane))} stoppable={stop !== null} />
             ) : (

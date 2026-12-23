@@ -133,6 +133,7 @@ export function desktopClient(
           panel,
           openUrl: () => undefined,
           openChat: () => false,
+          quoteInChat: () => false,
           openFile: () => undefined,
           locale: 'en',
         })
