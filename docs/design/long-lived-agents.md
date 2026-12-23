@@ -151,7 +151,8 @@ same notification, and one that finishes raises none.
 ## Protocol
 
 Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
-a browser tab and the phone behave alike.
+a browser tab and the phone behave alike, as far as a browser tab reaches (see
+"Left for later").
 
 On the desktop's server, capability `residents`:
 
@@ -260,7 +261,9 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 ## How it looks
 
 - **Rail.** One glyph, Agents, in Dog's place. With only Dog on, Dog's button
-  stays as it was.
+  stays as it was. The glyph is there while this desktop's agents are on or a
+  paired desktop of the owner's has some. A policy against agents on this
+  desktop hides both.
 - **List.** The column beside the rail lists the agents: face, name, and one
   line with the start of the last message. The face shows the state by its
   clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
@@ -271,7 +274,9 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
   they vary, and the phone reads the same file.
 - **Chat.** Bubbles, as Dog's thread, on the agent's painting. The painting is
-  there under every theme.
+  there under every theme. A routine's message is a line across the thread
+  with the routine's name, not a bubble. The chat is on the Agents page only,
+  and the container's chats are left out of every other list of chats.
 - **Browser.** A picture of the page in the chat opens the browser view, which
   fills the main area. It has the page, Take control, and Hand back. While the
   person has control the frame is ringed in the accent.
@@ -293,4 +298,6 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
 
 - A container for each agent, for a person who wants logins kept apart.
 - The agents' computer on an SSH machine rather than on this one.
+- The chat and the browser in a browser tab. A tab reaches only the server that
+  served it, so it lists the agents and says that they open in the desktop app.
 - Uploading a file from the phone into the browser, and sound.
