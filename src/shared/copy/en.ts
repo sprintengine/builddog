@@ -10941,6 +10941,7 @@ export const en = {
         removesThisDesktopFromThis:
           'This removes the desktop from this phone only. To end the pairing on the desktop too, revoke this phone there.',
         desktopState: 'desktop state',
+        everythingButPairing: 'everything except managing pairing',
         noScopes: 'no access',
         chats: 'chats',
         chatsReading: 'chats (read only)',

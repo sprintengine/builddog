@@ -6,6 +6,7 @@ import type {
   StudioSchedules,
 } from "../../../packages/studio-protocol/src/public";
 import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
+import { pairingMay } from "./pairingGrant";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
 
@@ -85,7 +86,7 @@ export interface ScheduleDraft {
 
 /** Whether this phone's grant may run, pause, resume, close or make them there. */
 export function canOperateSchedules(session: { tailnetScopes: string[] }): boolean {
-  return session.tailnetScopes.includes("workspace:operate");
+  return pairingMay(session, "workspace:operate");
 }
 
 /** The desktop's method each action is. */

@@ -101,7 +101,7 @@ export function ResidentBrowser({
     ? words.youAreInControl
     : view.control === 'someone-else'
       ? words.someoneElse
-      : (view.help?.reason ?? words.browsing(name))
+      : (view.help?.reason ?? (resident.state === 'working' ? words.browsing(name) : null))
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-4 px-5 pb-5 pt-1">
       <div ref={stage} className="resident-stage">
@@ -125,7 +125,8 @@ export function ResidentBrowser({
           clip={mine ? 'waiting-for-input' : residentClip(resident.state)}
           size={30}
         />
-        <span role="status" className="min-w-0 text-body text-[color:var(--text-strong)]">
+        {/* Kept while it is empty, so that a screen reader hears the next words. */}
+        <span role="status" className="min-w-0 text-body text-[color:var(--text-strong)] empty:hidden">
           {status}
         </span>
         {mine ? (

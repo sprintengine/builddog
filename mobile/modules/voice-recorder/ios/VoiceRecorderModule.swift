@@ -18,7 +18,7 @@ public class VoiceRecorderModule: Module {
   private var recorder: AVAudioRecorder?
 
   public func definition() -> ModuleDefinition {
-    Name("SprintEngineVoiceRecorder")
+    Name("BuildDogVoiceRecorder")
 
     AsyncFunction("start") { () -> String in
       self.discard()
