@@ -1059,6 +1059,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     manifest: () => sharedModelManifest().current(),
   })
 
+  // The agent CLIs this Studio runs, with what its own model picker offers for
+  // each: `cliRuntimes.list`, and what a chat can move to.
+  const studioCliRuntimes = createStudioCliRuntimes({
+    listPlugins: () => getPluginRegistry().loaded(),
+    // The model picker's sources, read where the picker's are: the
+    // discovery cache under this Studio's data, and the person's own ids.
+    readCliModelSources: async () => ({
+      discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
+      userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
+      removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+      manifest: sharedModelManifest().current(),
+    }),
+  })
+
   // Starting a chat for a caller with no window to start it in (a paired
   // machine's New chat, `conversation.create`, a module). The record goes
   // through the sequenced bus like any agent the core registers, so every
@@ -1641,6 +1655,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       {
         workspaceOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
         cliRuntimes: () => agentLaunchSettings.get().cliRuntimes as ConversationCliRuntimeOverrides,
+        agentClis: studioCliRuntimes,
         // What chats sent, the pictures their steps returned, and pasted images.
         imageRoots: () => [
           join(dataDir, CONVERSATION_ATTACHMENTS_DIRECTORY),
@@ -2436,17 +2451,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
      * `cli.runtime.list` answer them: its plugins, with what its own model
      * picker offers for each, in every mode.
      */
-    cliRuntimes: createStudioCliRuntimes({
-      listPlugins: () => getPluginRegistry().loaded(),
-      // The model picker's sources, read where the picker's are: the
-      // discovery cache under this Studio's data, and the person's own ids.
-      readCliModelSources: async () => ({
-        discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
-        userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
-        removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
-        manifest: sharedModelManifest().current(),
-      }),
-    }),
+    cliRuntimes: studioCliRuntimes,
     conversations,
     conversationOwner,
     subagents,

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { ConversationEvent, ConversationEventType } from '../src/protocol.js'
 import { projectConversation } from '../src/conversationProjection.js'
+import { deriveConversationRows } from '../src/conversationRows.js'
 import { deriveConversationTimelineRows } from '../src/conversationTimeline.js'
 import { applyEvent, createConversationProjectionState } from '../src/incrementalConversationProjection.js'
 
@@ -157,4 +158,21 @@ test('a cleared context reads as empty', () => {
   ])
   expect(before.usage?.contextUsed).toBe(221_000)
   expect(cleared.usage?.contextUsed).toBe(0)
+})
+
+test('a move to another agent names it, and drops what the one before it reported', () => {
+  const events = handedOff.map((entry) =>
+    entry.type === 'context_handed_off'
+      ? {
+          ...entry,
+          providerId: 'codex-agent',
+          payload: { path: FILE, from: { providerId: 'claude-agent', modelId: 'opus' }, agentName: 'Codex' },
+        }
+      : entry,
+  )
+  const projection = projectConversation(events)
+  expect(projection.entries[2]).toEqual({ kind: 'handoff', id: 'event-6', path: FILE, movedTo: 'Codex', createdAt: 6 })
+  expect(projection.usage).toBeNull()
+  expect(projection.promptCache ?? null).toBeNull()
+  expect(deriveConversationRows(projection).rows).toContainEqual({ kind: 'handoff', id: 'event-6', movedTo: 'Codex' })
 })

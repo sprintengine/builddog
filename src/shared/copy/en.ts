@@ -7742,6 +7742,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (count: string) => `${count} tokens left behind`,
         handedOffToANewSession: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
@@ -9621,6 +9622,7 @@ export const en = {
         contextCleared: 'Context cleared · the agent starts again from here',
         tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
         handedOffToANew: 'Handed off to a new session',
+        movedTo: (agent: string) => (agent ? `The chat moved to ${agent}` : 'The chat moved to another agent'),
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
         noFlag: 'No flag',
@@ -15977,6 +15979,13 @@ export const en = {
         thisDesktopDoesNotSchedule: 'You can’t schedule messages on this desktop from another device.',
         thisChatsModelCannotBe: "You can't change this chat's model from here.",
         doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} doesn't have that model.`,
+        aSubagentStaysWithItsAgent: 'A sub-agent stays with the agent that it was started on.',
+        thisMachineCannotRunThatAgent: 'This computer can’t run a chat with that agent.',
+        thatAgentHasNoPermissionAsStrict: (agent: string) =>
+          `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
+        thatAgentRunsAt: (agent: string, permission: string) =>
+          `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
+        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
         thisDesktopKeepsNoReasoning: 'You can’t set the reasoning effort for chats on this desktop.',
         thisChatsAgentHasNo: "You can't set the reasoning effort for this chat's agent.",

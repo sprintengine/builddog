@@ -107,6 +107,12 @@ export const CONVERSATION_CHANGES_CAPABILITY = 'conversation-changes' as const
  */
 export const CONVERSATION_HANDOFF_CAPABILITY = 'conversation-handoff' as const
 /**
+ * A chat may move to another agent and keep its transcript: `setModel` names
+ * the agent's CLI (`cli`) beside the model, and the next message hands the new
+ * agent the conversation so far.
+ */
+export const CONVERSATION_AGENT_SWITCH_CAPABILITY = 'conversation-agent-switch' as const
+/**
  * A chat may be taken back to before one of its messages, as its Edit from
  * here does on the desktop: `rewind` names the message by its `seq`, and the
  * desktop drops it and every turn after it from the agent's context. A listed
@@ -327,6 +333,7 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
   CONVERSATION_BROWSER_QUOTES_CAPABILITY,
+  CONVERSATION_AGENT_SWITCH_CAPABILITY,
 ] as const
 
 export type ConversationCapability = (typeof CONVERSATION_CAPABILITIES)[number]

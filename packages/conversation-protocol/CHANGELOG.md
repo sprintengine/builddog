@@ -12,6 +12,13 @@
 
 ### Added
 
+- **A chat can move to another agent.** `setModel` takes `cli`, another agent of
+  the desktop's `cliRuntimes.list`, with one of that agent's models, where the
+  desktop advertises `conversation-agent-switch`. The transcript stays one chat,
+  and the `context_handed_off` that records the move carries `from`, the agent
+  that the chat left. A desktop built before it drops `cli` and reads the command
+  as a change of model, so a client sends it only where it is advertised. A reader
+  built before it draws the move as a handoff.
 - **`sign-in` among the MCP server actions, and `callbackUrl`.** A desktop that
   can sign in to a chat's MCP server from a device lists `sign-in` in
   `capabilities.mcpServerActions`. The command answers `authUrl`, and

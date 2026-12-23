@@ -157,6 +157,14 @@ and adds, each behind its capability:
   lets the provider session go, and the next message starts a new one pointed
   at the file. Refused while anything in the chat is running. A desktop
   without it refuses the kind as `unsupported_command`.
+- `conversation-agent-switch`: `setModel` may name `cli`, another agent of the
+  desktop's `cliRuntimes.list`, with one of its models. The chat moves to that
+  agent and stays one transcript, a `context_handed_off` with `from` records the
+  move, and the person's next message carries the conversation so far to it.
+  Refused while anything in the chat is running or waits on the person, and for
+  a sub-agent's chat. The permission preset never gets looser: `notice` on the
+  answer says what it became where the new agent does not have it. A desktop
+  without it drops `cli`.
 - `conversation-rewind`: `rewind` takes a chat back to before the user message
   at `turnSeq`, where the chat's provider can (a listed thread's
   `capabilities.rewind`): that message and every turn after it leave the

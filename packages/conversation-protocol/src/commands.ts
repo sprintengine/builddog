@@ -130,6 +130,17 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   chat whose provider cannot (the listed chat's `capabilities.handoff`).
  *   Never resumes a chat at rest. Needs `conversation-handoff`; a desktop
  *   without it refuses the kind as `unsupported_command`.
+ * - `setModel` may name `cli`, another of the desktop's agent CLIs
+ *   (`cliRuntimes.list`), with one of that CLI's models: the chat moves to it.
+ *   The transcript stays one chat, a `context_handed_off` whose `from` names
+ *   the agent it left records the move, and nothing is sent to the new agent
+ *   until the next message, which carries the conversation so far. The chat's
+ *   permission preset never gets looser by it; the answer's `notice` says what
+ *   it became where the new agent has no such preset. Refused while a turn
+ *   runs, a request waits on the person, or the chat has an agent, a shell or
+ *   a monitor running, and for a sub-agent's chat. Never resumes a chat at
+ *   rest. Needs `conversation-agent-switch`; a desktop without it drops the
+ *   member, so a client sends it only where it is advertised.
  * - `rewind` takes the chat back to before the user message at `turnSeq`
  *   (its `user_message` event's `seq`), as its Edit from here does on the
  *   desktop: that message and every turn after it leave the agent's context,
@@ -256,7 +267,11 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   desktop without it refuses the kind as `unsupported_command`.
  */
 export type ConversationCommand =
-  | Exclude<ConversationWireCommand, { kind: 'setPermissionPreset' } | { kind: 'send' } | { kind: 'resolveApproval' }>
+  | Exclude<
+      ConversationWireCommand,
+      { kind: 'setPermissionPreset' } | { kind: 'setModel' } | { kind: 'send' } | { kind: 'resolveApproval' }
+    >
+  | { kind: 'setModel'; modelId: string; cli?: string }
   | ({ kind: 'send' } & ConversationLaneSend)
   | { kind: 'setPermissionPreset'; preset: ConversationWirePermissionPreset; permissionMode?: string }
   | { kind: 'resolveApproval'; requestId: string; decision: ConversationApprovalDecision }

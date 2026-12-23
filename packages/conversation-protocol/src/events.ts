@@ -282,6 +282,10 @@ export type ConversationTurnRetryingPayload = {
  * `sessionLost` marks a handoff that nobody asked for: the provider session
  * was gone from the machine when a message came for it. It then happens inside
  * that message's turn, which `turnId` names, and stands before the message.
+ *
+ * `from` marks a chat that moved to another agent: the one it left. The event
+ * itself carries the provider and model that the chat runs on from here, and
+ * `agentName` is what that agent is called.
  */
 export type ConversationHandoffPayload = {
   path: string
@@ -290,6 +294,14 @@ export type ConversationHandoffPayload = {
   providerSessionId: null
   sessionLost?: true
   turnId?: string
+  from?: { providerId: string; modelId: string }
+  agentName?: string
+}
+
+/** Whether an event moves its chat to another agent, whose session knows nothing of the one before it. */
+export function movesToAnotherAgent(event: { type: string; payload?: Record<string, unknown> }): boolean {
+  const from = event.type === 'context_handed_off' ? event.payload?.from : undefined
+  return typeof from === 'object' && from !== null
 }
 
 /**

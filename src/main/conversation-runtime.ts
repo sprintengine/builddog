@@ -5400,7 +5400,7 @@ export class ConversationRuntime {
       if (target.moved) {
         if (adapter?.capabilities?.rewind !== true)
           return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
-        return await this.rewindPastMove(key, live, { providerId, modelId }, target)
+        return await this.rewindPastMove(key, live, adapter, modelId, target)
       }
       const standing = adapter?.rewindsFromHistory ? await this.readStanding(key, target.fromSeq) : undefined
       const history = standing && completedHistory(standing.events)
@@ -5460,7 +5460,8 @@ export class ConversationRuntime {
   private async rewindPastMove(
     key: ConversationTranscriptInput,
     live: readonly RuntimeSession[],
-    agent: ConversationAgent,
+    adapter: ConversationProviderAdapter,
+    modelId: string,
     target: { event: ConversationEvent; fromSeq: number },
   ): Promise<ConversationRewindResult> {
     const kept = (await this.readStanding(key, target.fromSeq)).events
@@ -5473,13 +5474,18 @@ export class ConversationRuntime {
       if (!stopped.ok) return stopped
       this.sessions.delete(session.sessionId)
     }
-    const mark = { sessionId: target.event.sessionId, ...agent }
+    const mark = { sessionId: target.event.sessionId, providerId: adapter.id, modelId }
     await this.commitMark(key, {
       ...mark,
       type: 'session_updated',
       payload: { rewoundFromSeq: target.fromSeq, providerSessionId: null, seedFromHistory: false },
     })
-    if (file) await this.commitMark(key, { ...mark, type: 'context_handed_off', payload: movePayload(file, from) })
+    if (file)
+      await this.commitMark(key, {
+        ...mark,
+        type: 'context_handed_off',
+        payload: movePayload(file, from, adapter.displayName),
+      })
     return { ok: true }
   }
 
@@ -5638,8 +5644,11 @@ export class ConversationRuntime {
         if (refusedSince) return { ok: false, message: refusedSince }
         const stopped = await this.stopSessionNow({ sessionId: live.sessionId })
         if (!stopped.ok) return stopped
-        this.sessions.delete(live.sessionId)
       }
+      // A stopped session is listed with the preset it ran at, which is not the new agent's.
+      for (const session of [...this.sessions.values()])
+        if (this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId) === path)
+          this.sessions.delete(session.sessionId)
       const mark = { sessionId: current?.sessionId ?? 'handed-off', providerId, modelId }
       if (left || !file)
         await this.commitMark(key, {
@@ -5651,7 +5660,12 @@ export class ConversationRuntime {
             ...(resume?.at ? { providerResumeAt: resume.at } : {}),
           },
         })
-      if (file) await this.commitMark(key, { ...mark, type: 'context_handed_off', payload: movePayload(file, from) })
+      if (file)
+        await this.commitMark(key, {
+          ...mark,
+          type: 'context_handed_off',
+          payload: movePayload(file, from, adapter.displayName),
+        })
       await this.threadIndex.refresh(key).catch(() => undefined)
       return { ok: true }
     } catch (error) {
@@ -6058,7 +6072,7 @@ export class ConversationRuntime {
           id: `conv_evt_${this.eventEpoch}_${++this.eventSequence}`,
           seq: events.length + 1,
           type: 'context_handed_off',
-          payload: movePayload(file, plan.movedFrom),
+          payload: movePayload(file, plan.movedFrom, adapter.displayName),
         })
       const appended = events.map((event) => this.eventLog.append(forkPath, event, key.workspaceRoot))
       await this.eventLog.flush(forkPath)
@@ -6638,8 +6652,18 @@ function switchRefusal(session: RuntimeSession): string | null {
 }
 
 /** A `context_handed_off` that moves the chat to the agent it is stamped with. */
-function movePayload(path: string, from: ConversationAgent | undefined): Record<string, unknown> {
-  return { path, seedOwed: true, providerSessionId: null, ...(from ? { from } : {}) }
+function movePayload(
+  path: string,
+  from: ConversationAgent | undefined,
+  agentName: string | undefined,
+): Record<string, unknown> {
+  return {
+    path,
+    seedOwed: true,
+    providerSessionId: null,
+    ...(from ? { from } : {}),
+    ...(agentName ? { agentName } : {}),
+  }
 }
 
 /** The chat's title as its transcript last named it, when it did. */

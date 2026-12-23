@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a chat that moved to another agent)
+
+- `HandoffEntry` and the handoff row carry `movedTo`, the name of the agent that
+  the chat moved to, or an empty string where the event names none. The context
+  reading and the prompt cache of the agent before it are dropped there.
+
 ### Added (the pictures that a step returned)
 
 - `RowTool` carries `images`, the pictures that a step returned beside its
