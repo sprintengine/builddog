@@ -3,11 +3,12 @@ import { Dimensions, StyleSheet, View } from "react-native";
 
 import { useSlideLeft } from "../../components/useScreenFront";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, type Theme } from "../../theme/tokens";
+import { radius, space, type Theme } from "../../theme/tokens";
 
 // The brief light on the place that a press in an extension's panel asked for:
 // a step, a card or a whole row. What draws the place carries a `PlaceLight`,
-// which lies behind it, and the screen that scrolls brings it into view
+// which lies behind it, or over it where the place has a ground of its own that
+// would cover the light, and the screen that scrolls brings it into view
 // (`usePlaceLight`). A fold of steps opens when the lit step is among them.
 
 /** How long a place stays lit once it is on screen. */
@@ -29,13 +30,17 @@ export function useLitPlace(): string | null {
   return useContext(PlaceLightContext).id;
 }
 
-/** Lies behind what it is put first in, and lights while one of `ids` is the place. */
-export function PlaceLight({ ids }: { ids: readonly string[] }) {
+/**
+ * Lights while one of `ids` is the place. It lies behind what it is put first
+ * in. With `over` it is a thin wash and an edge in front, for a card, a bubble
+ * and a whole row, which may be either.
+ */
+export function PlaceLight({ ids, over = false }: { ids: readonly string[]; over?: boolean }) {
   const { id, seen } = useContext(PlaceLightContext);
-  return id !== null && ids.includes(id) ? <Light seen={seen} /> : null;
+  return id !== null && ids.includes(id) ? <Light over={over} seen={seen} /> : null;
 }
 
-function Light({ seen }: { seen: (y: number) => void }) {
+function Light({ over, seen }: { over: boolean; seen: (y: number) => void }) {
   const styles = useThemedStyles(createStyles);
   const ref = useRef<View>(null);
   useEffect(() => {
@@ -44,7 +49,7 @@ function Light({ seen }: { seen: (y: number) => void }) {
     );
     return () => timers.forEach(clearTimeout);
   }, [seen]);
-  return <View collapsable={false} pointerEvents="none" ref={ref} style={[StyleSheet.absoluteFill, styles.light]} />;
+  return <View collapsable={false} pointerEvents="none" ref={ref} style={over ? styles.over : [StyleSheet.absoluteFill, styles.light]} />;
 }
 
 /**
@@ -98,4 +103,17 @@ export function usePlaceLight(scroller: { offset: () => number; scrollTo: (offse
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     light: { backgroundColor: colors.bgSelected, borderRadius: radius.control },
+    // A little outside what it lights, so that its edge crosses no words.
+    over: {
+      position: "absolute",
+      top: -space["2xs"],
+      right: -space["2xs"],
+      bottom: -space["2xs"],
+      left: -space["2xs"],
+      zIndex: 1,
+      backgroundColor: colors.toneNeutralSoft,
+      borderRadius: radius.shell,
+      borderWidth: 1.5,
+      borderColor: colors.textSubtle,
+    },
   });
