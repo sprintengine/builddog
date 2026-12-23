@@ -137,6 +137,7 @@
   --sem-color-quote-on-badge: #2e1f00;
   --sem-color-quote-tint: rgba(252, 192, 48, 0.3);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.14);
+  --sem-color-timeline-branch: var(--ref-color-violet-600);
   --sem-color-agent-trail-ink: var(--ref-color-violet-600);
   --sem-color-agent-trail-soft: rgba(137, 87, 229, 0.12);
   --sem-color-agent-trail-soft-strong: rgba(137, 87, 229, 0.22);
@@ -294,6 +295,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-400);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.16);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.08);
+  --sem-color-timeline-branch: var(--ref-color-violet-300);
   --sem-color-agent-trail-ink: var(--ref-color-violet-300);
   --sem-color-pill-agents: #69b88a;
   --sem-color-pill-tasks: #5aa2e6;
@@ -380,6 +382,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-400);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.16);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.08);
+  --sem-color-timeline-branch: var(--ref-color-violet-300);
   --sem-color-agent-trail-ink: var(--ref-color-violet-300);
   --sem-color-pill-agents: #69b88a;
   --sem-color-pill-tasks: #5aa2e6;
@@ -463,6 +466,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-800);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.3);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.14);
+  --sem-color-timeline-branch: var(--ref-color-violet-600);
   --sem-color-agent-trail-ink: var(--ref-color-violet-600);
   --sem-color-pill-agents: #2f8a5b;
   --sem-color-pill-tasks: #2b6cd4;
@@ -883,6 +887,8 @@ code {
 #ds-view-component-task-card:checked ~ .ds-catalog #component-task-card { display: block; }
 #ds-view-component-terminal-popover:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-terminal-popover:checked ~ .ds-catalog #component-terminal-popover { display: block; }
+#ds-view-component-timeline:checked ~ .ds-catalog #components { display: block; }
+#ds-view-component-timeline:checked ~ .ds-catalog #component-timeline { display: block; }
 #ds-view-component-toast:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-toast:checked ~ .ds-catalog #component-toast { display: block; }
 #ds-view-component-toolbar:checked ~ .ds-catalog #components { display: block; }
@@ -1037,6 +1043,8 @@ code {
 #ds-view-component-task-card:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-task-card"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-terminal-popover:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-terminal-popover"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-terminal-popover:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-terminal-popover"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-component-timeline:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-timeline"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-component-timeline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-timeline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-toast:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-toast"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-toast:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-toast"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-toolbar:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-toolbar"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -1169,6 +1177,8 @@ code {
 #ds-view-surface-sparkline:checked ~ .ds-catalog #surface-sparkline { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surfaces { display: block; }
 #ds-view-surface-steps:checked ~ .ds-catalog #surface-steps { display: block; }
+#ds-view-surface-timeline:checked ~ .ds-catalog #surfaces { display: block; }
+#ds-view-surface-timeline:checked ~ .ds-catalog #surface-timeline { display: block; }
 #ds-view-surfaces:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surfaces:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surfaces"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-stack:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-stack"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -1283,6 +1293,8 @@ code {
 #ds-view-surface-sparkline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-sparkline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-surface-steps:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-surface-steps:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-steps"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-surface-timeline:checked ~ .ds-catalog .catalog-nav label[for="ds-view-surface-timeline"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-surface-timeline:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-surface-timeline"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns { display: block; }
 #ds-view-patterns:checked ~ .ds-catalog #patterns .catalog-view { display: block; }
 #ds-view-pattern-context-rail:checked ~ .ds-catalog #patterns { display: block; }
@@ -11394,6 +11406,229 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 
+/* components/timeline/component.css */
+/* Timeline — what was done, in order, with the side lines of work that left it
+ * and came back. Shipped as the Timeline primitive
+ * (src/renderer/src/components/ui/Timeline.tsx), which the components
+ * catalogue's Timeline draws, and on the phone by its own renderer
+ * (mobile/src/features/panels/surface/timeline.tsx).
+ *
+ * This is the list. Each row draws its own piece of every line that passes
+ * it, so nothing is measured and a long timeline stays cheap. How deep a row
+ * is set in is per-instance data, carried by --ds-timeline-indent. */
+
+.ds-timeline {
+  --ds-timeline-step: 24px; /* ds-lint-allow: one indent, which the lines and the rows share */
+  --ds-timeline-line: 1.5px;
+  --ds-timeline-rail: calc(var(--ds-timeline-step) / 2 - var(--ds-timeline-line) / 2);
+  max-inline-size: 640px;
+  outline: none;
+  font-family: var(--sem-font-family-ui);
+}
+
+.ds-timeline-row {
+  position: relative;
+  padding-block-start: var(--sem-space-lg);
+  padding-inline-start: calc(var(--ds-timeline-indent, 0) * var(--ds-timeline-step));
+}
+
+.ds-timeline-row:first-child {
+  padding-block-start: 0;
+}
+
+/* ── lines ─────────────────────────────────────────────────────────────── */
+
+/* A line that runs past a row: the main one is the strong hairline, a side
+ * line is the branch ink. --ds-timeline-at is the indent that it stands at. */
+.ds-timeline-rail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--ds-timeline-at, 0) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  border-inline-start: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  pointer-events: none;
+}
+
+/* The stretch above an item alone, from the item before it on its line. */
+.ds-timeline-rail--above {
+  inset-block-end: auto;
+  block-size: var(--sem-space-lg);
+}
+
+/* From under a branch's header to its first item. */
+.ds-timeline-rail--below {
+  inset-block-start: calc(var(--sem-space-lg) + 22px);
+}
+
+/* Where a side line leaves the line that it came from. */
+.ds-timeline-bend {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc((var(--ds-timeline-indent, 1) - 1) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  block-size: 24px;
+  inline-size: 15px;
+  border: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  border-block-start: 0;
+  border-inline-end: 0;
+  border-end-start-radius: var(--sem-radius-control);
+  pointer-events: none;
+}
+
+.ds-timeline-bend--card {
+  block-size: 32px;
+  inline-size: 12px;
+}
+
+.ds-timeline-line--branch {
+  border-color: var(--sem-color-timeline-branch);
+  opacity: 0.65;
+}
+
+/* Work that was abandoned: its line is dashed as well as its card. */
+.ds-timeline-line--abandoned {
+  border-style: dashed;
+}
+
+/* ── items ─────────────────────────────────────────────────────────────── */
+
+.ds-timeline-item {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-md) var(--sem-space-lg);
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-control);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
+  cursor: pointer;
+}
+
+.ds-timeline-item:hover {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-hover);
+}
+
+/* The item that the keyboard is on wears the ring, turned inward: the whole of
+ * a long timeline is rarely in view, so a ring around it would be lost. */
+.ds-timeline:focus-visible .ds-timeline-item--current {
+  outline: var(--sem-focus-ring);
+  outline-offset: calc(-1 * var(--sem-focus-ring-offset));
+}
+
+/* A note joined the work from outside. It is flat and filled, so it never
+ * reads as a step. */
+.ds-timeline-item--note {
+  border-color: transparent;
+  background: var(--sem-color-bg-well);
+  box-shadow: none;
+}
+
+.ds-timeline-item--abandoned {
+  border-style: dashed;
+  border-color: var(--sem-color-border-strong);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The head of a side line has no card: it is the line's name. */
+.ds-timeline-item--branch {
+  padding: var(--sem-space-3xs) var(--sem-space-xs);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ds-timeline-item--selected {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-selected);
+  box-shadow: none;
+}
+
+.ds-timeline-head {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--sem-space-xs);
+}
+
+.ds-timeline-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--sem-font-size-body);
+  font-weight: var(--sem-font-weight-medium);
+  line-height: 20px;
+  color: var(--sem-color-text-primary);
+}
+
+.ds-timeline-item--branch .ds-timeline-title {
+  color: var(--sem-color-timeline-branch);
+}
+
+.ds-timeline-item--pending .ds-timeline-title,
+.ds-timeline-item--abandoned .ds-timeline-title {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-item--abandoned .ds-timeline-title {
+  text-decoration: line-through;
+}
+
+/* The chevron of a header, and an item's own glyph. */
+.ds-timeline-glyph {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-glyph--failed,
+.ds-timeline-failed {
+  flex: none;
+  color: var(--sem-color-status-danger);
+}
+
+/* The quiet line. With a diff count on it, the counts take a line of their own
+ * before they cut the words off. */
+.ds-timeline-quiet {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--sem-space-2xs) var(--sem-space-xs);
+  white-space: nowrap;
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-quiet--counts {
+  flex-wrap: wrap;
+}
+
+.ds-timeline-words {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-timeline-counts {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--sem-space-xs);
+}
+
+.ds-timeline-took {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 /* components/toast/component.css */
 /* Toast — the transient report. Extracted from the source product's Toast
  * primitive (src/renderer/src/components/ui/).
@@ -12560,6 +12795,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 @layer utilities {
+.ds-surface-stage .pointer-events-none {
+    pointer-events: none;
+  }
 .ds-surface-stage .invisible {
     visibility: hidden;
   }
@@ -12619,6 +12857,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .-mx-1\.5 {
     margin-inline: calc(var(--spacing) * -1.5);
   }
+.ds-surface-stage .-my-0\.5 {
+    margin-block: calc(var(--spacing) * -0.5);
+  }
 .ds-surface-stage .-my-1 {
     margin-block: calc(var(--spacing) * -1);
   }
@@ -12645,6 +12886,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .ml-1 {
     margin-left: var(--spacing);
+  }
+.ds-surface-stage .ml-auto {
+    margin-left: auto;
   }
 .ds-surface-stage .line-clamp-2 {
     overflow: hidden;
@@ -12777,6 +13021,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .max-w-\[220px\] {
     max-width: 220px;
   }
+.ds-surface-stage .max-w-\[640px\] {
+    max-width: 640px;
+  }
 .ds-surface-stage .max-w-full {
     max-width: 100%;
   }
@@ -12797,6 +13044,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .shrink-0 {
     flex-shrink: 0;
+  }
+.ds-surface-stage .grow {
+    flex-grow: 1;
   }
 .ds-surface-stage .table-fixed {
     table-layout: fixed;
@@ -12958,6 +13208,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .rounded-xs {
     border-radius: var(--radius-xs);
   }
+.ds-surface-stage .rounded-bl-\[8px\] {
+    border-bottom-left-radius: 8px;
+  }
 .ds-surface-stage .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -12966,13 +13219,25 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
   }
+.ds-surface-stage .border-b-\[1\.5px\] {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1.5px;
+  }
 .ds-surface-stage .border-l {
     border-left-style: var(--tw-border-style);
     border-left-width: 1px;
   }
+.ds-surface-stage .border-l-\[1\.5px\] {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1.5px;
+  }
 .ds-surface-stage .border-dashed {
     --tw-border-style: dashed;
     border-style: dashed;
+  }
+.ds-surface-stage .border-solid {
+    --tw-border-style: solid;
+    border-style: solid;
   }
 .ds-surface-stage .border-\[color\:var\(--accent-primary\)\] {
     border-color: var(--accent-primary);
@@ -12986,6 +13251,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .border-\[color\:var\(--border-subtle\)\] {
     border-color: var(--border-subtle);
   }
+.ds-surface-stage .border-\[color\:var\(--timeline-branch\)\] {
+    border-color: var(--timeline-branch);
+  }
+.ds-surface-stage .border-transparent {
+    border-color: transparent;
+  }
 .ds-surface-stage .bg-\[color\:var\(--accent-primary\)\] {
     background-color: var(--accent-primary);
   }
@@ -12997,6 +13268,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .bg-\[color\:var\(--bg-hover\)\] {
     background-color: var(--bg-hover);
+  }
+.ds-surface-stage .bg-\[color\:var\(--bg-selected\)\] {
+    background-color: var(--bg-selected);
   }
 .ds-surface-stage .bg-\[color\:var\(--bg-surface\)\] {
     background-color: var(--bg-surface);
@@ -13010,6 +13284,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .bg-\[color\:var\(--composer-surface\)\] {
     background-color: var(--composer-surface);
   }
+.ds-surface-stage .bg-\[color\:var\(--sem-color-bg-well\)\] {
+    background-color: var(--sem-color-bg-well);
+  }
 .ds-surface-stage .bg-\[color\:var\(--task-card-bg\,var\(--bg-surface\)\)\] {
     background-color: var(--task-card-bg,var(--bg-surface));
   }
@@ -13021,6 +13298,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .bg-\[color\:var\(--tone-error\)\] {
     background-color: var(--tone-error);
+  }
+.ds-surface-stage .bg-\[color\:var\(--tone-error-soft\)\] {
+    background-color: var(--tone-error-soft);
+  }
+.ds-surface-stage .bg-\[color\:var\(--tone-good-soft\)\] {
+    background-color: var(--tone-good-soft);
   }
 .ds-surface-stage .bg-\[color\:var\(--tone-warn-soft\)\] {
     background-color: var(--tone-warn-soft);
@@ -13069,6 +13352,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .py-2 {
     padding-block: calc(var(--spacing) * 2);
+  }
+.ds-surface-stage .py-2\.5 {
+    padding-block: calc(var(--spacing) * 2.5);
   }
 .ds-surface-stage .py-3 {
     padding-block: calc(var(--spacing) * 3);
@@ -13175,6 +13461,10 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-leading: inherit;
     line-height: inherit;
   }
+.ds-surface-stage .leading-none {
+    --tw-leading: 1;
+    line-height: 1;
+  }
 .ds-surface-stage .leading-tight {
     --tw-leading: var(--leading-tight);
     line-height: var(--leading-tight);
@@ -13207,6 +13497,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .text-\[color\:var\(--accent-primary\)\] {
     color: var(--accent-primary);
   }
+.ds-surface-stage .text-\[color\:var\(--diff-added\)\] {
+    color: var(--diff-added);
+  }
+.ds-surface-stage .text-\[color\:var\(--diff-removed\)\] {
+    color: var(--diff-removed);
+  }
 .ds-surface-stage .text-\[color\:var\(--markdown-ink\)\] {
     color: var(--markdown-ink);
   }
@@ -13231,6 +13527,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .text-\[color\:var\(--text-subtle\)\] {
     color: var(--text-subtle);
   }
+.ds-surface-stage .text-\[color\:var\(--timeline-branch\)\] {
+    color: var(--timeline-branch);
+  }
 .ds-surface-stage .text-\[color\:var\(--tone-error\)\] {
     color: var(--tone-error);
   }
@@ -13244,6 +13543,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
+.ds-surface-stage .line-through {
+    text-decoration-line: line-through;
+  }
 .ds-surface-stage .no-underline {
     text-decoration-line: none;
   }
@@ -13255,6 +13557,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .opacity-60 {
     opacity: 60%;
+  }
+.ds-surface-stage .opacity-65 {
+    opacity: 65%;
   }
 .ds-surface-stage .shadow-\[inset_0_0_0_1px_transparent\] {
     --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, transparent);
@@ -13275,6 +13580,13 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .shadow-\[var\(--task-card-shadow\,none\)\] {
     --tw-shadow: var(--task-card-shadow,none);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ds-surface-stage .ring-2 {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ds-surface-stage .ring-\[color\:var\(--selection-edge\)\] {
+    --tw-ring-color: var(--selection-edge);
   }
 .ds-surface-stage .outline-1 {
     outline-style: var(--tw-outline-style);
@@ -13305,9 +13617,29 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     --tw-duration: 200ms;
     transition-duration: 200ms;
   }
+.ds-surface-stage .outline-none {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
 .ds-surface-stage .select-none {
     -webkit-user-select: none;
     user-select: none;
+  }
+.ds-surface-stage .\[contain-intrinsic-size\:auto_74px\] {
+    contain-intrinsic-size: auto 74px;
+  }
+.ds-surface-stage .\[content-visibility\:auto\] {
+    content-visibility: auto;
+  }
+.ds-surface-stage .\[overflow-clip-margin\:4px\] {
+    overflow-clip-margin: 4px;
+  }
+.ds-surface-stage .ring-inset {
+    --tw-ring-inset: inset;
+  }
+.ds-surface-stage :is(:where(.group\/timeline):focus-visible .group-focus-visible\/timeline\:focus-ring-inset) {
+    outline: var(--focus-ring);
+    outline-offset: calc(-1 * var(--focus-ring-offset));
   }
 .ds-surface-stage :is(:where(.peer):focus-visible ~ .peer-focus-visible\:focus-ring) {
     outline: var(--focus-ring);
@@ -14141,6 +14473,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   --agent-trail-ink: var(--sem-color-agent-trail-ink);
   --agent-trail-soft: var(--sem-color-agent-trail-soft);
   --agent-trail-soft-strong: var(--sem-color-agent-trail-soft-strong);
+  --timeline-branch: var(--sem-color-timeline-branch);
   --tone-neutral-soft: var(--sem-color-status-neutral-soft);
   --tone-accent-soft: rgba(63, 148, 104, 0.16);
   --tone-good-soft: var(--sem-color-status-good-soft);
@@ -19836,6 +20169,18 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     gap: var(--sem-space-lg);
     flex-wrap: wrap;
   }
+.ds-embed-component-timeline {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+.ds-embed-component-timeline .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+  }
+.ds-embed-component-timeline .demo-stage .ds-timeline {
+    max-width: 420px;
+  }
 .ds-embed-component-toast {
     margin: 0;
     font-family: var(--sem-font-family-ui);
@@ -20872,6 +21217,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-tabs" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-task-card" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-terminal-popover" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-timeline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-toast" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-toolbar" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-tooltip" />
@@ -20938,6 +21284,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-stat" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-sparkline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-steps" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-surface-timeline" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-patterns" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-context-rail" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-pattern-list-surface" />
@@ -21026,6 +21373,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-tabs">Tabs</label>
 <label class="catalog-nav-item" for="ds-view-component-task-card">Task card</label>
 <label class="catalog-nav-item" for="ds-view-component-terminal-popover">Terminal popover</label>
+<label class="catalog-nav-item" for="ds-view-component-timeline">Timeline</label>
 <label class="catalog-nav-item" for="ds-view-component-toast">Toast</label>
 <label class="catalog-nav-item" for="ds-view-component-toolbar">Toolbar</label>
 <label class="catalog-nav-item" for="ds-view-component-tooltip">Tooltip</label>
@@ -21092,6 +21440,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-surface-stat">Stat</label>
 <label class="catalog-nav-item" for="ds-view-surface-sparkline">Sparkline</label>
 <label class="catalog-nav-item" for="ds-view-surface-steps">Steps</label>
+<label class="catalog-nav-item" for="ds-view-surface-timeline">Timeline</label>
 <label class="catalog-nav-group" for="ds-view-patterns">Patterns</label>
 <label class="catalog-nav-item" for="ds-view-pattern-context-rail">Context rail</label>
 <label class="catalog-nav-item" for="ds-view-pattern-list-surface">List surface</label>
@@ -21220,6 +21569,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-quote-on-badge)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.on-badge</code><code class="catalog-token-value">#2e1f00</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">The number on a quote's pill: a near-black brown that clears AA on quote.badge in both modes. Text of a quote's number pill. <strong>Do not:</strong> Text on any other ground.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-quote-tint)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-quote-tint)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.tint</code><code class="catalog-token-value">rgba(252, 192, 48, 0.3)</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">The wash behind a passage quoted in the draft: the luminous amber thinned to a gold tint that reads apart from a find match's opaque highlighter. The tint alone marks the passage — no underline — so the reply's own links and emphasis keep their lines. Background of a quoted passage in a reply (a ::highlight pseudo-element) while the quote is in the draft. <strong>Do not:</strong> Find matches (find.match), selection, row backgrounds, or a fill that is not a quote's.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-quote-tint-sent)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-quote-tint-sent)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.quote.tint-sent</code><code class="catalog-token-value">rgba(252, 192, 48, 0.14)</code><span class="catalog-badge">quote</span></p><p class="catalog-token-meta">quote.tint at half the strength, for a passage quoted by a message already sent. Background of a passage quoted by a message already sent. <strong>Do not:</strong> A draft quote's passage (quote.tint), or any fill that is not a quote's.</p></div></div>
+<div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-timeline-branch)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-timeline-branch)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.timeline.branch</code><code class="catalog-token-value">{ref.color.violet-600}</code><span class="catalog-badge">identity</span></p><p class="catalog-token-meta">Ink of a side line of work in a timeline: the line that leaves the main one and comes back, and the title at its head (timeline component.md). Deep violet on light, light violet on dark, so the title clears AA on bg.surface. A timeline's branch lines and the titles of its branch headers. It names a side line, whichever one it is, and never says how it is doing. <strong>Do not:</strong> Status (that is status.*), the accent, selection, a step's own title, or anything outside a timeline.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-agent-trail-ink)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-agent-trail-ink)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.ink</code><code class="catalog-token-value">{ref.color.violet-600}</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Ink of the agent trail in the Files tree: the verb, the count and the agent's mark on a row an agent is at work on (file-tree component.md, Agent trail). Deep violet on light, light violet on dark, so it clears AA as 11px text on its own wash. The trailing group of a file-tree row an agent is reading or editing; the outline and pill of a tab whose page, board or file an agent is using, and the edge round that surface (AgentPresence.tsx). <strong>Do not:</strong> Status, selection, the accent, a file's name (that is its git tint), or a file-type glyph (mark.violet).</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-agent-trail-soft)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.soft</code><code class="catalog-token-value">rgba(137, 87, 229, 0.12)</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Wash of a file-tree row an agent is reading, and of a closed folder leading to one: violet at 12%. The row wash of the agent trail's reading state, and the wash of a tab an agent is using. <strong>Do not:</strong> Selection, banners, or any fill that is not the agent trail.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-agent-trail-soft-strong)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.agent-trail.soft-strong</code><code class="catalog-token-value">rgba(137, 87, 229, 0.22)</code><span class="catalog-badge">agent-trail</span></p><p class="catalog-token-meta">Wash of a file-tree row an agent is editing, and the fill of the trail's verb: violet at 22%. The row wash of the agent trail's editing state, and the pill behind its verb or a tab's Agent pill. <strong>Do not:</strong> Selection, banners, or any fill that is not the agent trail.</p></div></div>
@@ -58084,6 +58434,424 @@ Press Enter to open github.com in your browser...&lt;/div&gt;
 &lt;/html&gt;
 </code></pre></details>
 </div>
+<div id="component-timeline" class="catalog-view catalog-component">
+<h3>Timeline</h3>
+<div class="catalog-component-grid">
+<div class="catalog-stage ds-embed-component-timeline">
+<div class="demo-stage" data-mode="light">
+    <div class="ds-timeline" role="tree" aria-label="Release 2.1" tabindex="0">
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        
+        <div class="ds-timeline-item ds-timeline-item--note" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Ship 2.1 once the upload test passes twice.</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Build the three installers</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5" /></svg><span class="ds-timeline-words">Ran 3 commands</span><span class="ds-timeline-counts"><span class="ds-timeline-took">4m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-line--branch" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--branch" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg><span class="ds-timeline-title">Windows checks</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="2" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test on Windows</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph ds-timeline-glyph--failed" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8" /></svg><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">Timed out on a slow disk</span><span class="ds-timeline-counts"><span class="ds-timeline-took">7m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--abandoned" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Wait longer for the disk</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Undone, it still timed out</span><span class="ds-timeline-counts"><span class="ds-timeline-took">5m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--selected ds-timeline-item--current" role="treeitem" aria-level="1" aria-selected="true"><span class="ds-timeline-head"><span class="ds-timeline-title">Write the upload in smaller parts</span></span><span class="ds-timeline-quiet ds-timeline-quiet--counts"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Edited 2 files</span><span class="ds-timeline-counts"><span class="ds-diff-stat-pill" role="img" aria-label="18 lines added, 5 lines removed"><span class="ds-diff-stat-pill-added">+18</span><span class="ds-diff-stat-pill-removed">−5</span></span><span class="ds-timeline-took">14m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test again</span></span><span class="ds-timeline-quiet"><span class="ds-working-mark" role="img" aria-label="Running"><svg class="ds-working-mark-strip" viewBox="0 0 168 14" aria-hidden="true"><circle cx="3.3" cy="8.9" r="1.35" /><circle cx="7" cy="8.9" r="1.35" /><circle cx="10.7" cy="8.9" r="1.35" /><circle cx="17.3" cy="8.9" r="1.35" /><circle cx="21" cy="8.9" r="1.35" /><circle cx="24.7" cy="8.9" r="1.35" /><circle cx="31.3" cy="8.9" r="1.35" /><circle cx="35" cy="8.9" r="1.35" /><circle cx="38.7" cy="8.9" r="1.35" /><circle cx="45.3" cy="8.9" r="1.35" /><circle cx="49" cy="8.9" r="1.35" /><circle cx="52.7" cy="8.9" r="1.35" /><circle cx="59.3" cy="8.9" r="1.35" /><circle cx="63" cy="8.9" r="1.35" /><circle cx="66.7" cy="8.9" r="1.35" /><circle cx="73.3" cy="8.9" r="1.35" /><circle cx="77" cy="8.9" r="1.35" /><circle cx="80.7" cy="8.9" r="1.35" /><circle cx="87.3" cy="8.9" r="1.35" /><circle cx="91" cy="8.9" r="1.35" /><circle cx="94.7" cy="8.9" r="1.35" /><circle cx="101.3" cy="8.9" r="1.35" /><circle cx="105" cy="8.9" r="1.35" /><circle cx="108.7" cy="8.9" r="1.35" /><circle cx="115.3" cy="8.9" r="1.35" /><circle cx="119" cy="8.9" r="1.35" /><circle cx="122.7" cy="8.9" r="1.35" /><circle cx="129.3" cy="8.9" r="1.35" /><circle cx="133" cy="8.9" r="1.35" /><circle cx="136.7" cy="8.9" r="1.35" /><circle cx="143.3" cy="8.9" r="1.35" /><circle cx="147" cy="8.9" r="1.35" /><circle cx="150.7" cy="8.9" r="1.35" /><circle cx="157.3" cy="8.9" r="1.35" /><circle cx="161" cy="8.9" r="1.35" /><circle cx="164.7" cy="8.9" r="1.35" /></svg></span><span class="ds-timeline-words">Second of two runs</span><span class="ds-timeline-counts"><span class="ds-timeline-took">3m 12s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--pending" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z" /></svg><span class="ds-timeline-title">Publish the release</span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="demo-stage" data-mode="dark">
+    <div class="ds-timeline" role="tree" aria-label="Release 2.1" tabindex="0">
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        
+        <div class="ds-timeline-item ds-timeline-item--note" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Ship 2.1 once the upload test passes twice.</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Build the three installers</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5" /></svg><span class="ds-timeline-words">Ran 3 commands</span><span class="ds-timeline-counts"><span class="ds-timeline-took">4m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-line--branch" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--branch" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg><span class="ds-timeline-title">Windows checks</span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above" style="--ds-timeline-at: 1" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="2" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test on Windows</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph ds-timeline-glyph--failed" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8" /></svg><span class="ds-timeline-failed">Failed</span><span class="ds-timeline-words">Timed out on a slow disk</span><span class="ds-timeline-counts"><span class="ds-timeline-took">7m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 1">
+        <span class="ds-timeline-rail" style="--ds-timeline-at: 0" aria-hidden="true"></span><span class="ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--abandoned" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Wait longer for the disk</span></span><span class="ds-timeline-quiet"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Undone, it still timed out</span><span class="ds-timeline-counts"><span class="ds-timeline-took">5m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--selected ds-timeline-item--current" role="treeitem" aria-level="1" aria-selected="true"><span class="ds-timeline-head"><span class="ds-timeline-title">Write the upload in smaller parts</span></span><span class="ds-timeline-quiet ds-timeline-quiet--counts"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z" /></svg><span class="ds-timeline-words">Edited 2 files</span><span class="ds-timeline-counts"><span class="ds-diff-stat-pill" role="img" aria-label="18 lines added, 5 lines removed"><span class="ds-diff-stat-pill-added">+18</span><span class="ds-diff-stat-pill-removed">−5</span></span><span class="ds-timeline-took">14m 0s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><span class="ds-timeline-title">Run the upload test again</span></span><span class="ds-timeline-quiet"><span class="ds-working-mark" role="img" aria-label="Running"><svg class="ds-working-mark-strip" viewBox="0 0 168 14" aria-hidden="true"><circle cx="3.3" cy="8.9" r="1.35" /><circle cx="7" cy="8.9" r="1.35" /><circle cx="10.7" cy="8.9" r="1.35" /><circle cx="17.3" cy="8.9" r="1.35" /><circle cx="21" cy="8.9" r="1.35" /><circle cx="24.7" cy="8.9" r="1.35" /><circle cx="31.3" cy="8.9" r="1.35" /><circle cx="35" cy="8.9" r="1.35" /><circle cx="38.7" cy="8.9" r="1.35" /><circle cx="45.3" cy="8.9" r="1.35" /><circle cx="49" cy="8.9" r="1.35" /><circle cx="52.7" cy="8.9" r="1.35" /><circle cx="59.3" cy="8.9" r="1.35" /><circle cx="63" cy="8.9" r="1.35" /><circle cx="66.7" cy="8.9" r="1.35" /><circle cx="73.3" cy="8.9" r="1.35" /><circle cx="77" cy="8.9" r="1.35" /><circle cx="80.7" cy="8.9" r="1.35" /><circle cx="87.3" cy="8.9" r="1.35" /><circle cx="91" cy="8.9" r="1.35" /><circle cx="94.7" cy="8.9" r="1.35" /><circle cx="101.3" cy="8.9" r="1.35" /><circle cx="105" cy="8.9" r="1.35" /><circle cx="108.7" cy="8.9" r="1.35" /><circle cx="115.3" cy="8.9" r="1.35" /><circle cx="119" cy="8.9" r="1.35" /><circle cx="122.7" cy="8.9" r="1.35" /><circle cx="129.3" cy="8.9" r="1.35" /><circle cx="133" cy="8.9" r="1.35" /><circle cx="136.7" cy="8.9" r="1.35" /><circle cx="143.3" cy="8.9" r="1.35" /><circle cx="147" cy="8.9" r="1.35" /><circle cx="150.7" cy="8.9" r="1.35" /><circle cx="157.3" cy="8.9" r="1.35" /><circle cx="161" cy="8.9" r="1.35" /><circle cx="164.7" cy="8.9" r="1.35" /></svg></span><span class="ds-timeline-words">Second of two runs</span><span class="ds-timeline-counts"><span class="ds-timeline-took">3m 12s</span></span></span></div>
+      </div>
+      <div class="ds-timeline-row" role="none" style="--ds-timeline-indent: 0">
+        <span class="ds-timeline-rail ds-timeline-rail--above" style="--ds-timeline-at: 0" aria-hidden="true"></span>
+        <div class="ds-timeline-item ds-timeline-item--pending" role="treeitem" aria-level="1" aria-selected="false"><span class="ds-timeline-head"><svg class="ds-timeline-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z" /></svg><span class="ds-timeline-title">Publish the release</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="catalog-doc">
+<p>What was done, in order: one line of work from the top to the bottom, with the side lines that left it and came back. It answers &quot;how did this get here&quot; for a build, the history of a review or a deployment, where a plain list would hide that two things ran at once or that one of them was given up.</p>
+<p>Use a list for things with no order, a table for records that are compared by column, and Steps in the components catalogue for a short plan whose stages are known before the work starts.</p>
+<h4>Anatomy</h4>
+<p>| Part | Class | Required | |---|---|---| | Timeline | <code>.ds-timeline</code> | yes. It is one tab stop | | Row | <code>.ds-timeline-row</code>, with <code>--ds-timeline-indent</code> | one for each item | | Line | <code>.ds-timeline-rail</code>, <code>.ds-timeline-bend</code> | the lines that pass a row, or that leave another for it | | Item | <code>.ds-timeline-item</code> and a kind | yes | | Title | <code>.ds-timeline-title</code> | yes, at most two lines | | Quiet line | <code>.ds-timeline-quiet</code> | what was done, the diff count, and the time that it took |</p>
+<h4>Kinds</h4>
+<ul><li><strong>Step</strong> (the default) is a card, on the raised surface with a hairline.</li><li><strong>Note</strong> (<code>--note</code>) is something from outside that joined the work, such as a request. It is flat and filled, and needs no quiet line.</li><li><strong>Branch</strong> (<code>--branch</code>) is the head of a side line: its name in <code>timeline.branch</code>, with a chevron that folds the line's items, and no card.</li></ul>
+<h4>Layouts</h4>
+<ul><li><strong>List</strong> is one column on a rail. A branch's items stand together under its header, one indent in. After four indents the rows go no further in, so that the titles keep their room.</li><li><strong>Graph</strong> puts each branch in a column beside the line that it left. Its line leaves where the branch starts, and returns where the other line goes on after it. Items that ran at the same time stand side by side.</li><li>By itself, a timeline draws the graph when something branches and every column has 200px, and the list otherwise. The phone always draws the list.</li></ul>
+<h4>States</h4>
+<p>| State | Treatment | |---|---| | Not started | The empty ring of the lifecycle glyphs, and a muted title | | Running | The [working mark](../liveness/component.md), and a time that counts up | | Done | The item's own glyph. Nothing marks it, since most items are done | | Failed | The failed glyph and the word &quot;Failed&quot; in <code>status.danger</code> | | Abandoned | A dashed edge, a struck-through title and a dashed line. It stands beside its line, which goes on past it | | Hover | The hover ground and the strong hairline | | Selected | <code>bg.selected</code> with the strong hairline | | Focus | The ring, inside the item that the keyboard is on |</p>
+<h4>Usage</h4>
+<ul><li><strong>The title is what was done, in a person's words.</strong> The quiet line says how: &quot;Ran 3 commands&quot;, &quot;Edited 2 files&quot;. A title that needs a third line is two steps.</li><li><strong>One mark for each item.</strong> How an item stands takes the place of its glyph.</li><li><strong>Pressing an item is its action.</strong> An item has no button of its own for opening it.</li><li><strong>The counts give way before the words do.</strong> In a narrow card the diff count and the time take a line of their own.</li><li><strong>The branch ink names a side line</strong> and says nothing about how it is doing.</li><li><strong>New items arrive at the end.</strong> Someone who is at the end stays at the end, and someone who has scrolled up is not moved.</li></ul>
+<h4>Accessibility</h4>
+<ul><li>It is a <code>tree</code> with a name, and each item is a <code>treeitem</code> with its <code>aria-level</code>. A branch has <code>aria-expanded</code>. In the graph the order is the list's, so that a branch is heard together.</li><li>One tab stop. Up, Down, Home and End move; Right opens a branch or goes into it, and Left closes it or goes to its header; Enter and Space select.</li><li>Every state is said in words, on the item or to a screen reader alone. The lines are decoration (<code>aria-hidden</code>), and colour is never the only carrier.</li><li>With reduced motion the working mark rests, and nothing else moves.</li></ul>
+</div>
+</div>
+<details class="catalog-source"><summary>components/timeline/component.css</summary><pre><code>/* Timeline — what was done, in order, with the side lines of work that left it
+ * and came back. Shipped as the Timeline primitive
+ * (src/renderer/src/components/ui/Timeline.tsx), which the components
+ * catalogue's Timeline draws, and on the phone by its own renderer
+ * (mobile/src/features/panels/surface/timeline.tsx).
+ *
+ * This is the list. Each row draws its own piece of every line that passes
+ * it, so nothing is measured and a long timeline stays cheap. How deep a row
+ * is set in is per-instance data, carried by --ds-timeline-indent. */
+
+.ds-timeline {
+  --ds-timeline-step: 24px; /* ds-lint-allow: one indent, which the lines and the rows share */
+  --ds-timeline-line: 1.5px;
+  --ds-timeline-rail: calc(var(--ds-timeline-step) / 2 - var(--ds-timeline-line) / 2);
+  max-inline-size: 640px;
+  outline: none;
+  font-family: var(--sem-font-family-ui);
+}
+
+.ds-timeline-row {
+  position: relative;
+  padding-block-start: var(--sem-space-lg);
+  padding-inline-start: calc(var(--ds-timeline-indent, 0) * var(--ds-timeline-step));
+}
+
+.ds-timeline-row:first-child {
+  padding-block-start: 0;
+}
+
+/* ── lines ─────────────────────────────────────────────────────────────── */
+
+/* A line that runs past a row: the main one is the strong hairline, a side
+ * line is the branch ink. --ds-timeline-at is the indent that it stands at. */
+.ds-timeline-rail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--ds-timeline-at, 0) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  border-inline-start: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  pointer-events: none;
+}
+
+/* The stretch above an item alone, from the item before it on its line. */
+.ds-timeline-rail--above {
+  inset-block-end: auto;
+  block-size: var(--sem-space-lg);
+}
+
+/* From under a branch's header to its first item. */
+.ds-timeline-rail--below {
+  inset-block-start: calc(var(--sem-space-lg) + 22px);
+}
+
+/* Where a side line leaves the line that it came from. */
+.ds-timeline-bend {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc((var(--ds-timeline-indent, 1) - 1) * var(--ds-timeline-step) + var(--ds-timeline-rail));
+  block-size: 24px;
+  inline-size: 15px;
+  border: var(--ds-timeline-line) solid var(--sem-color-border-strong);
+  border-block-start: 0;
+  border-inline-end: 0;
+  border-end-start-radius: var(--sem-radius-control);
+  pointer-events: none;
+}
+
+.ds-timeline-bend--card {
+  block-size: 32px;
+  inline-size: 12px;
+}
+
+.ds-timeline-line--branch {
+  border-color: var(--sem-color-timeline-branch);
+  opacity: 0.65;
+}
+
+/* Work that was abandoned: its line is dashed as well as its card. */
+.ds-timeline-line--abandoned {
+  border-style: dashed;
+}
+
+/* ── items ─────────────────────────────────────────────────────────────── */
+
+.ds-timeline-item {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-md) var(--sem-space-lg);
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-control);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-control-lift);
+  cursor: pointer;
+}
+
+.ds-timeline-item:hover {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-hover);
+}
+
+/* The item that the keyboard is on wears the ring, turned inward: the whole of
+ * a long timeline is rarely in view, so a ring around it would be lost. */
+.ds-timeline:focus-visible .ds-timeline-item--current {
+  outline: var(--sem-focus-ring);
+  outline-offset: calc(-1 * var(--sem-focus-ring-offset));
+}
+
+/* A note joined the work from outside. It is flat and filled, so it never
+ * reads as a step. */
+.ds-timeline-item--note {
+  border-color: transparent;
+  background: var(--sem-color-bg-well);
+  box-shadow: none;
+}
+
+.ds-timeline-item--abandoned {
+  border-style: dashed;
+  border-color: var(--sem-color-border-strong);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The head of a side line has no card: it is the line's name. */
+.ds-timeline-item--branch {
+  padding: var(--sem-space-3xs) var(--sem-space-xs);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ds-timeline-item--selected {
+  border-color: var(--sem-color-border-strong);
+  background: var(--sem-color-bg-selected);
+  box-shadow: none;
+}
+
+.ds-timeline-head {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--sem-space-xs);
+}
+
+.ds-timeline-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--sem-font-size-body);
+  font-weight: var(--sem-font-weight-medium);
+  line-height: 20px;
+  color: var(--sem-color-text-primary);
+}
+
+.ds-timeline-item--branch .ds-timeline-title {
+  color: var(--sem-color-timeline-branch);
+}
+
+.ds-timeline-item--pending .ds-timeline-title,
+.ds-timeline-item--abandoned .ds-timeline-title {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-item--abandoned .ds-timeline-title {
+  text-decoration: line-through;
+}
+
+/* The chevron of a header, and an item's own glyph. */
+.ds-timeline-glyph {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-glyph--failed,
+.ds-timeline-failed {
+  flex: none;
+  color: var(--sem-color-status-danger);
+}
+
+/* The quiet line. With a diff count on it, the counts take a line of their own
+ * before they cut the words off. */
+.ds-timeline-quiet {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--sem-space-2xs) var(--sem-space-xs);
+  white-space: nowrap;
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-timeline-quiet--counts {
+  flex-wrap: wrap;
+}
+
+.ds-timeline-words {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-timeline-counts {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--sem-space-xs);
+}
+
+.ds-timeline-took {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+</code></pre></details>
+<details class="catalog-source"><summary>components/timeline/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+&lt;title&gt;Timeline&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../diff-stat-pill/component.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../liveness/component.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
+&lt;style&gt;
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+  }
+  .demo-stage .ds-timeline {
+    max-width: 420px;
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class=&quot;demo-stage&quot; data-mode=&quot;light&quot;&gt;
+    &lt;div class=&quot;ds-timeline&quot; role=&quot;tree&quot; aria-label=&quot;Release 2.1&quot; tabindex=&quot;0&quot;&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--note&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Ship 2.1 once the upload test passes twice.&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Build the three installers&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Ran 3 commands&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;4m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-bend ds-timeline-line--branch&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below&quot; style=&quot;--ds-timeline-at: 1&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--branch&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-expanded=&quot;true&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 6l4 4 4-4&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Windows checks&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 1&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;2&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Run the upload test on Windows&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph ds-timeline-glyph--failed&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-failed&quot;&gt;Failed&lt;/span&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Timed out on a slow disk&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;7m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--abandoned&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Wait longer for the disk&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Undone, it still timed out&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;5m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--selected ds-timeline-item--current&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;true&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Write the upload in smaller parts&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet ds-timeline-quiet--counts&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Edited 2 files&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-diff-stat-pill&quot; role=&quot;img&quot; aria-label=&quot;18 lines added, 5 lines removed&quot;&gt;&lt;span class=&quot;ds-diff-stat-pill-added&quot;&gt;+18&lt;/span&gt;&lt;span class=&quot;ds-diff-stat-pill-removed&quot;&gt;−5&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;14m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Run the upload test again&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;span class=&quot;ds-working-mark&quot; role=&quot;img&quot; aria-label=&quot;Running&quot;&gt;&lt;svg class=&quot;ds-working-mark-strip&quot; viewBox=&quot;0 0 168 14&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;3.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;10.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;17.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;21&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;24.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;31.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;35&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;38.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;45.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;49&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;52.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;59.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;63&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;66.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;73.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;77&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;80.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;87.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;91&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;94.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;101.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;105&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;108.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;115.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;119&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;122.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;129.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;133&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;136.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;143.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;147&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;150.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;157.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;161&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;164.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;/svg&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Second of two runs&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;3m 12s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--pending&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Publish the release&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;demo-stage&quot; data-mode=&quot;dark&quot;&gt;
+    &lt;div class=&quot;ds-timeline&quot; role=&quot;tree&quot; aria-label=&quot;Release 2.1&quot; tabindex=&quot;0&quot;&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--note&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Ship 2.1 once the upload test passes twice.&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Build the three installers&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M2.5 3.5h11v9h-11zM5 6.5L6.8 8 5 9.5M8.5 9.8h2.5&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Ran 3 commands&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;4m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-bend ds-timeline-line--branch&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--below&quot; style=&quot;--ds-timeline-at: 1&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--branch&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-expanded=&quot;true&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M4 6l4 4 4-4&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Windows checks&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-rail ds-timeline-line--branch ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 1&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;2&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Run the upload test on Windows&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph ds-timeline-glyph--failed&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-failed&quot;&gt;Failed&lt;/span&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Timed out on a slow disk&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;7m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 1&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-bend ds-timeline-bend--card ds-timeline-line--abandoned&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--abandoned&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Wait longer for the disk&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Undone, it still timed out&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;5m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--selected ds-timeline-item--current&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;true&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Write the upload in smaller parts&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet ds-timeline-quiet--counts&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2 3 13z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Edited 2 files&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-diff-stat-pill&quot; role=&quot;img&quot; aria-label=&quot;18 lines added, 5 lines removed&quot;&gt;&lt;span class=&quot;ds-diff-stat-pill-added&quot;&gt;+18&lt;/span&gt;&lt;span class=&quot;ds-diff-stat-pill-removed&quot;&gt;−5&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;14m 0s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Run the upload test again&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-quiet&quot;&gt;&lt;span class=&quot;ds-working-mark&quot; role=&quot;img&quot; aria-label=&quot;Running&quot;&gt;&lt;svg class=&quot;ds-working-mark-strip&quot; viewBox=&quot;0 0 168 14&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;3.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;10.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;17.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;21&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;24.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;31.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;35&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;38.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;45.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;49&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;52.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;59.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;63&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;66.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;73.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;77&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;80.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;87.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;91&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;94.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;101.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;105&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;108.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;115.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;119&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;122.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;129.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;133&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;136.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;143.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;147&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;150.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;157.3&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;161&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;circle cx=&quot;164.7&quot; cy=&quot;8.9&quot; r=&quot;1.35&quot; /&gt;&lt;/svg&gt;&lt;/span&gt;&lt;span class=&quot;ds-timeline-words&quot;&gt;Second of two runs&lt;/span&gt;&lt;span class=&quot;ds-timeline-counts&quot;&gt;&lt;span class=&quot;ds-timeline-took&quot;&gt;3m 12s&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-timeline-row&quot; role=&quot;none&quot; style=&quot;--ds-timeline-indent: 0&quot;&gt;
+        &lt;span class=&quot;ds-timeline-rail ds-timeline-rail--above&quot; style=&quot;--ds-timeline-at: 0&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+        &lt;div class=&quot;ds-timeline-item ds-timeline-item--pending&quot; role=&quot;treeitem&quot; aria-level=&quot;1&quot; aria-selected=&quot;false&quot;&gt;&lt;span class=&quot;ds-timeline-head&quot;&gt;&lt;svg class=&quot;ds-timeline-glyph&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z&quot; /&gt;&lt;/svg&gt;&lt;span class=&quot;ds-timeline-title&quot;&gt;Publish the release&lt;/span&gt;&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></details>
+</div>
 <div id="component-toast" class="catalog-view catalog-component">
 <h3>Toast</h3>
 <div class="catalog-component-grid">
@@ -61602,7 +62370,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Stack as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stack&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61651,7 +62419,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Row as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Row&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61699,7 +62467,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Text as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Text&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61750,7 +62518,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Heading as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Heading&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61806,7 +62574,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Button as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Button&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61879,7 +62647,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>IconButton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;IconButton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -61945,7 +62713,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Badge as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Badge&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62008,7 +62776,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Card as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Card&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62043,7 +62811,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>List as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;List&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62114,7 +62882,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>ListItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;ListItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -62190,7 +62958,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Input as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Input&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62224,7 +62992,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Switch as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Switch&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;checks&quot;: true
@@ -62265,7 +63033,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Select as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Select&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62309,7 +63077,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Separator as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Separator&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62356,7 +63124,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Progress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Progress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62398,7 +63166,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Spinner as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Spinner&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62426,7 +63194,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>EmptyState as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;EmptyState&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62469,7 +63237,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Link as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Link&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62505,7 +63273,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Code as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Code&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62549,7 +63317,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Textarea as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Textarea&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62585,7 +63353,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Checkbox as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Checkbox&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62622,7 +63390,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>RadioGroup as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RadioGroup&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62675,7 +63443,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Slider as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Slider&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;runs&quot;: 3
@@ -62716,7 +63484,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Field as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Field&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62759,7 +63527,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tabs as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tabs&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62824,7 +63592,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tab as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tab&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62891,7 +63659,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Collapsible as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Collapsible&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62928,7 +63696,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Toolbar as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Toolbar&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -62983,7 +63751,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Grid as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Grid&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63068,7 +63836,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Table as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Table&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;rows&quot;: [
       {
@@ -63152,7 +63920,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Tree as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tree&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63213,7 +63981,7 @@ measureAll()
 </tbody></table>
 <details class="catalog-source"><summary>Markdown as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Markdown&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63246,7 +64014,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>CodeView as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;CodeView&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63278,7 +64046,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Image as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Image&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63307,7 +64075,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>KeyValue as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;KeyValue&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63350,7 +64118,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Callout as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Callout&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63388,7 +64156,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Skeleton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Skeleton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63418,7 +64186,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>RelativeTime as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RelativeTime&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63474,7 +64242,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Box as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Box&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63513,7 +64281,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Board as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Board&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63634,7 +64402,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Lane as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Lane&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63692,7 +64460,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </div>
 <details class="catalog-source"><summary>LaneFoot as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;LaneFoot&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63759,7 +64527,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>BoardCard as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;BoardCard&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -63875,7 +64643,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentIcon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentIcon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63924,7 +64692,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Icon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Icon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -63984,7 +64752,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>StackedProgress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;StackedProgress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64019,7 +64787,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentPicker as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentPicker&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64053,7 +64821,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Menu as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Menu&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64125,7 +64893,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>MenuItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;MenuItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -64199,7 +64967,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Dialog as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Dialog&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;confirm&quot;: true
@@ -64252,7 +65020,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Drawer as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Drawer&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;drawer&quot;: true
@@ -64309,7 +65077,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>DateTimeInput as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;DateTimeInput&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;startAt&quot;: 1796895000000
@@ -64350,7 +65118,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Chart as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Chart&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;dataModel&quot;: {
     &quot;week&quot;: [
       {
@@ -64425,7 +65193,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Stat as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stat&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64476,7 +65244,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Sparkline as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Sparkline&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64529,7 +65297,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Steps as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Steps&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/9&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -64559,6 +65327,106 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
           &quot;state&quot;: &quot;pending&quot;
         }
       ]
+    }
+  ]
+}</code></pre></details>
+</div>
+<div id="surface-timeline" class="catalog-view catalog-surface">
+<h3>Timeline</h3>
+<p class="catalog-surface-since">In the catalogue since version 10.</p>
+<div class="catalog-surface-pair">
+<div class="ds-surface-stage" data-mode="light" data-theme="light">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div role="tree" aria-label="Release 2.1" tabindex="0" aria-activedescendant="_r_1s_-5" data-timeline="list" class="group/timeline min-w-0 outline-none "><div role="none" class="max-w-[640px]"><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 0px; padding-inline-start: 0px;"><div id="_r_1s_-0" role="treeitem" data-timeline-item="0" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-transparent bg-[color:var(--sem-color-bg-well)] hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Ship 2.1 once the upload test passes twice.</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-1" role="treeitem" data-timeline-item="1" data-timeline-state="done" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Build the three installers</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="terminal"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"></rect><path d="M5 6.5 7 8.5 5 10.5M8.5 10.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="min-w-0 truncate">Ran 3 commands</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">4m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 24.75px; width: 15px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 34px; bottom: 0px;"></span><div id="_r_1s_-2" role="treeitem" data-timeline-item="2" data-timeline-state="done" aria-level="1" aria-selected="false" aria-expanded="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-sm px-1.5 py-0.5 hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><button type="button" tabindex="-1" data-timeline-fold="" aria-label="Collapse Windows checks" class="interactive inline-flex items-center justify-center rounded-xs  size-[var(--hit-target-min)] text-meta text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent disabled:hover:text-[color:var(--text-muted)] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45 focus-visible:focus-ring -mx-1.5 -my-0.5 shrink-0"><svg viewBox="0 0 12 12" aria-hidden="true" class="icon-xs transition-transform rotate-90" fill="none"><path d="M4.25 2.5 7.75 6l-3.5 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="flex h-5 shrink-0 items-center text-[color:var(--timeline-branch)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="agent"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"></rect><path d="M4.8 6.4 6.6 8l-1.8 1.6M11.2 5.4v2.6M9.9 6.7h2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--timeline-branch)]">Windows checks</span><span class="sr-only">, Done</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-3" role="treeitem" data-timeline-item="3" data-timeline-state="failed" aria-level="2" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test on Windows</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm shrink-0  text-[color:var(--tone-error)] icon-sm shrink-0"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"></circle><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg><span class="shrink-0 text-[color:var(--tone-error)]">Failed</span><span class="min-w-0 truncate">Timed out on a slow disk</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">7m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="dashed" class="pointer-events-none absolute border-[color:var(--border-strong)] border-dashed rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 32.75px; width: 12px;"></span><div id="_r_1s_-4" role="treeitem" data-timeline-item="4" data-timeline-state="abandoned" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-dashed border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-muted)] line-through">Wait longer for the disk</span><span class="sr-only">, Abandoned</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Undone, it still timed out</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">5m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-5" role="treeitem" data-timeline-item="5" data-timeline-state="done" aria-level="1" aria-selected="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-[color:var(--border-strong)] bg-[color:var(--bg-selected)] ring-2 ring-inset ring-[color:var(--selection-edge)]   group-focus-visible/timeline:focus-ring-inset"><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Write the upload in smaller parts</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] flex-wrap"><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Edited 2 files</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span role="img" aria-label="18 lines added, 5 lines removed" data-diff-stat-pill="" class="inline-flex h-control-xs shrink-0 items-stretch overflow-hidden whitespace-nowrap rounded-[var(--sem-radius-pill)] font-mono text-micro font-semibold leading-none tabular-nums "><span class="flex items-center px-1.5 bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]">+18</span><span class="flex items-center px-1.5 bg-[color:var(--tone-error-soft)] text-[color:var(--diff-removed)]">−5</span></span><span class="ml-auto shrink-0 tabular-nums">14m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-6" role="treeitem" data-timeline-item="6" data-timeline-state="running" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test again</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span role="img" aria-label="Running" class="working-mark shrink-0"><svg aria-hidden="true" class="working-mark__strip" viewBox="0 0 168 14" style="animation-delay: 0ms;"><circle cx="3.3" cy="8.9" r="1.35"></circle><circle cx="7" cy="8.9" r="1.35"></circle><circle cx="10.7" cy="8.9" r="1.35"></circle><circle cx="17.3" cy="6.5" r="1.35"></circle><circle cx="21" cy="8.9" r="1.35"></circle><circle cx="24.7" cy="8.9" r="1.35"></circle><circle cx="31.3" cy="5.5" r="1.35"></circle><circle cx="35" cy="6.5" r="1.35"></circle><circle cx="38.7" cy="8.9" r="1.35"></circle><circle cx="45.3" cy="6.5" r="1.35"></circle><circle cx="49" cy="5.5" r="1.35"></circle><circle cx="52.7" cy="6.5" r="1.35"></circle><circle cx="59.3" cy="8.9" r="1.35"></circle><circle cx="63" cy="6.5" r="1.35"></circle><circle cx="66.7" cy="5.5" r="1.35"></circle><circle cx="73.3" cy="8.9" r="1.35"></circle><circle cx="77" cy="8.9" r="1.35"></circle><circle cx="80.7" cy="6.5" r="1.35"></circle><circle cx="87.3" cy="8.9" r="1.35"></circle><circle cx="91" cy="8.9" r="1.35"></circle><circle cx="94.7" cy="8.9" r="1.35"></circle><circle cx="101.3" cy="8.9" r="1.35"></circle><circle cx="105" cy="8.9" r="1.35"></circle><circle cx="108.7" cy="8.9" r="1.35"></circle><circle cx="115.3" cy="8.9" r="1.35"></circle><circle cx="119" cy="8.9" r="1.35"></circle><circle cx="122.7" cy="8.9" r="1.35"></circle><circle cx="129.3" cy="8.9" r="1.35"></circle><circle cx="133" cy="8.9" r="1.35"></circle><circle cx="136.7" cy="8.9" r="1.35"></circle><circle cx="143.3" cy="8.9" r="1.35"></circle><circle cx="147" cy="8.9" r="1.35"></circle><circle cx="150.7" cy="8.9" r="1.35"></circle><circle cx="157.3" cy="8.9" r="1.35"></circle><circle cx="161" cy="8.9" r="1.35"></circle><circle cx="164.7" cy="8.9" r="1.35"></circle></svg></span><span class="min-w-0 truncate">Second of two runs</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums"><span>4m 0s</span></span></span></span></div></div></div></div></div></div><div class="contents"></div></div>
+</div>
+<div class="ds-surface-stage" data-mode="dark" data-theme="dark">
+<div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div role="tree" aria-label="Release 2.1" tabindex="0" aria-activedescendant="_r_1s_-5" data-timeline="list" class="group/timeline min-w-0 outline-none "><div role="none" class="max-w-[640px]"><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 0px; padding-inline-start: 0px;"><div id="_r_1s_-0" role="treeitem" data-timeline-item="0" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-transparent bg-[color:var(--sem-color-bg-well)] hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Ship 2.1 once the upload test passes twice.</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-1" role="treeitem" data-timeline-item="1" data-timeline-state="done" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Build the three installers</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="terminal"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"></rect><path d="M5 6.5 7 8.5 5 10.5M8.5 10.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="min-w-0 truncate">Ran 3 commands</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">4m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 24.75px; width: 15px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 34px; bottom: 0px;"></span><div id="_r_1s_-2" role="treeitem" data-timeline-item="2" data-timeline-state="done" aria-level="1" aria-selected="false" aria-expanded="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-sm px-1.5 py-0.5 hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><button type="button" tabindex="-1" data-timeline-fold="" aria-label="Collapse Windows checks" class="interactive inline-flex items-center justify-center rounded-xs  size-[var(--hit-target-min)] text-meta text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)] disabled:hover:bg-transparent disabled:hover:text-[color:var(--text-muted)] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45 focus-visible:focus-ring -mx-1.5 -my-0.5 shrink-0"><svg viewBox="0 0 12 12" aria-hidden="true" class="icon-xs transition-transform rotate-90" fill="none"><path d="M4.25 2.5 7.75 6l-3.5 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="flex h-5 shrink-0 items-center text-[color:var(--timeline-branch)]"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="agent"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"></rect><path d="M4.8 6.4 6.6 8l-1.8 1.6M11.2 5.4v2.6M9.9 6.7h2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--timeline-branch)]">Windows checks</span><span class="sr-only">, Done</span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--timeline-branch)] opacity-65 border-solid border-l-[1.5px]" style="left: 35.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-3" role="treeitem" data-timeline-item="3" data-timeline-state="failed" aria-level="2" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test on Windows</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sm shrink-0  text-[color:var(--tone-error)] icon-sm shrink-0"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"></circle><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg><span class="shrink-0 text-[color:var(--tone-error)]">Failed</span><span class="min-w-0 truncate">Timed out on a slow disk</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">7m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 24px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; bottom: 0px;"></span><span aria-hidden="true" data-timeline-line="dashed" class="pointer-events-none absolute border-[color:var(--border-strong)] border-dashed rounded-bl-[8px] border-b-[1.5px] border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 32.75px; width: 12px;"></span><div id="_r_1s_-4" role="treeitem" data-timeline-item="4" data-timeline-state="abandoned" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-dashed border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-muted)] line-through">Wait longer for the disk</span><span class="sr-only">, Abandoned</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Undone, it still timed out</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums">5m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-5" role="treeitem" data-timeline-item="5" data-timeline-state="done" aria-level="1" aria-selected="true" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 border-[color:var(--border-strong)] bg-[color:var(--bg-selected)] ring-2 ring-inset ring-[color:var(--selection-edge)]   group-focus-visible/timeline:focus-ring-inset"><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Write the upload in smaller parts</span><span class="sr-only">, Done</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] flex-wrap"><span class="flex min-w-0 max-w-full items-center gap-1.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center" data-component-icon="edit"><svg viewBox="0 0 16 16" fill="none" class="icon-sm" aria-hidden="true"><path d="M3.25 12.75 3.9 10.1 10.4 3.6a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7l-6.5 6.5-2.65.65Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M9.3 4.7 11.3 6.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span><span class="min-w-0 truncate">Edited 2 files</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span role="img" aria-label="18 lines added, 5 lines removed" data-diff-stat-pill="" class="inline-flex h-control-xs shrink-0 items-stretch overflow-hidden whitespace-nowrap rounded-[var(--sem-radius-pill)] font-mono text-micro font-semibold leading-none tabular-nums "><span class="flex items-center px-1.5 bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]">+18</span><span class="flex items-center px-1.5 bg-[color:var(--tone-error-soft)] text-[color:var(--diff-removed)]">−5</span></span><span class="ml-auto shrink-0 tabular-nums">14m 0s</span></span></span></div></div><div role="none" class="relative [contain-intrinsic-size:auto_74px] [content-visibility:auto] [overflow-clip-margin:4px]" style="padding-top: 12px; padding-inline-start: 0px;"><span aria-hidden="true" data-timeline-line="line" class="pointer-events-none absolute border-[color:var(--border-strong)] border-solid border-l-[1.5px]" style="left: 11.25px; top: 0px; height: 12px;"></span><div id="_r_1s_-6" role="treeitem" data-timeline-item="6" data-timeline-state="running" aria-level="1" aria-selected="false" class="flex min-w-0 cursor-pointer flex-col gap-1 text-left rounded-md border px-3 py-2.5 control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--composer-surface-hover)]  "><span class="flex min-w-0 items-start gap-1.5"><span class="line-clamp-2 min-w-0 text-body font-medium leading-5 [overflow-wrap:anywhere] text-[color:var(--text-strong)]">Run the upload test again</span></span><span class="flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] "><span class="flex min-w-0 max-w-full items-center gap-1.5"><span role="img" aria-label="Running" class="working-mark shrink-0"><svg aria-hidden="true" class="working-mark__strip" viewBox="0 0 168 14" style="animation-delay: 0ms;"><circle cx="3.3" cy="8.9" r="1.35"></circle><circle cx="7" cy="8.9" r="1.35"></circle><circle cx="10.7" cy="8.9" r="1.35"></circle><circle cx="17.3" cy="6.5" r="1.35"></circle><circle cx="21" cy="8.9" r="1.35"></circle><circle cx="24.7" cy="8.9" r="1.35"></circle><circle cx="31.3" cy="5.5" r="1.35"></circle><circle cx="35" cy="6.5" r="1.35"></circle><circle cx="38.7" cy="8.9" r="1.35"></circle><circle cx="45.3" cy="6.5" r="1.35"></circle><circle cx="49" cy="5.5" r="1.35"></circle><circle cx="52.7" cy="6.5" r="1.35"></circle><circle cx="59.3" cy="8.9" r="1.35"></circle><circle cx="63" cy="6.5" r="1.35"></circle><circle cx="66.7" cy="5.5" r="1.35"></circle><circle cx="73.3" cy="8.9" r="1.35"></circle><circle cx="77" cy="8.9" r="1.35"></circle><circle cx="80.7" cy="6.5" r="1.35"></circle><circle cx="87.3" cy="8.9" r="1.35"></circle><circle cx="91" cy="8.9" r="1.35"></circle><circle cx="94.7" cy="8.9" r="1.35"></circle><circle cx="101.3" cy="8.9" r="1.35"></circle><circle cx="105" cy="8.9" r="1.35"></circle><circle cx="108.7" cy="8.9" r="1.35"></circle><circle cx="115.3" cy="8.9" r="1.35"></circle><circle cx="119" cy="8.9" r="1.35"></circle><circle cx="122.7" cy="8.9" r="1.35"></circle><circle cx="129.3" cy="8.9" r="1.35"></circle><circle cx="133" cy="8.9" r="1.35"></circle><circle cx="136.7" cy="8.9" r="1.35"></circle><circle cx="143.3" cy="8.9" r="1.35"></circle><circle cx="147" cy="8.9" r="1.35"></circle><circle cx="150.7" cy="8.9" r="1.35"></circle><circle cx="157.3" cy="8.9" r="1.35"></circle><circle cx="161" cy="8.9" r="1.35"></circle><circle cx="164.7" cy="8.9" r="1.35"></circle></svg></span><span class="min-w-0 truncate">Second of two runs</span></span><span class="flex shrink-0 grow items-center gap-1.5"><span class="ml-auto shrink-0 tabular-nums"><span>4m 0s</span></span></span></span></div></div></div></div></div></div><div class="contents"></div></div>
+</div>
+</div>
+<table class="catalog-surface-props"><tbody>
+<tr><td><code>label</code></td><td><code>string</code></td></tr>
+<tr><td><code>items</code></td><td><code>TimelineItem[]</code></td></tr>
+<tr><td><code>selected?</code></td><td><code>string</code></td></tr>
+<tr><td><code>defaultSelected?</code></td><td><code>string</code></td></tr>
+<tr><td><code>layout?</code></td><td><code>'auto' | 'list' | 'graph'</code></td></tr>
+<tr><td><code>maxHeight?</code></td><td><code>'sm' | 'md' | 'lg' | 'none'</code></td></tr>
+<tr><td><code>onSelect?</code></td><td><code>action</code></td></tr>
+</tbody></table>
+<details class="catalog-source"><summary>Timeline as a surface</summary><pre><code>{
+  &quot;surfaceId&quot;: &quot;Timeline&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;dataModel&quot;: {
+    &quot;release&quot;: [
+      {
+        &quot;key&quot;: &quot;ask&quot;,
+        &quot;kind&quot;: &quot;note&quot;,
+        &quot;title&quot;: &quot;Ship 2.1 once the upload test passes twice.&quot;
+      },
+      {
+        &quot;key&quot;: &quot;build&quot;,
+        &quot;title&quot;: &quot;Build the three installers&quot;,
+        &quot;description&quot;: &quot;Ran 3 commands&quot;,
+        &quot;icon&quot;: &quot;terminal&quot;,
+        &quot;state&quot;: &quot;done&quot;,
+        &quot;startedAt&quot;: 1796807880000,
+        &quot;endedAt&quot;: 1796808120000
+      },
+      {
+        &quot;key&quot;: &quot;windows&quot;,
+        &quot;kind&quot;: &quot;branch&quot;,
+        &quot;title&quot;: &quot;Windows checks&quot;,
+        &quot;icon&quot;: &quot;agent&quot;,
+        &quot;state&quot;: &quot;done&quot;
+      },
+      {
+        &quot;key&quot;: &quot;windows-test&quot;,
+        &quot;branch&quot;: &quot;windows&quot;,
+        &quot;title&quot;: &quot;Run the upload test on Windows&quot;,
+        &quot;description&quot;: &quot;Timed out on a slow disk&quot;,
+        &quot;state&quot;: &quot;failed&quot;,
+        &quot;startedAt&quot;: 1796808120000,
+        &quot;endedAt&quot;: 1796808540000
+      },
+      {
+        &quot;key&quot;: &quot;wait&quot;,
+        &quot;title&quot;: &quot;Wait longer for the disk&quot;,
+        &quot;description&quot;: &quot;Undone, it still timed out&quot;,
+        &quot;icon&quot;: &quot;edit&quot;,
+        &quot;state&quot;: &quot;abandoned&quot;,
+        &quot;startedAt&quot;: 1796808540000,
+        &quot;endedAt&quot;: 1796808840000
+      },
+      {
+        &quot;key&quot;: &quot;fix&quot;,
+        &quot;title&quot;: &quot;Write the upload in smaller parts&quot;,
+        &quot;description&quot;: &quot;Edited 2 files&quot;,
+        &quot;icon&quot;: &quot;edit&quot;,
+        &quot;state&quot;: &quot;done&quot;,
+        &quot;added&quot;: 18,
+        &quot;removed&quot;: 5,
+        &quot;startedAt&quot;: 1796808840000,
+        &quot;endedAt&quot;: 1796809680000
+      },
+      {
+        &quot;key&quot;: &quot;again&quot;,
+        &quot;title&quot;: &quot;Run the upload test again&quot;,
+        &quot;description&quot;: &quot;Second of two runs&quot;,
+        &quot;state&quot;: &quot;running&quot;,
+        &quot;startedAt&quot;: 1796810160000
+      }
+    ]
+  },
+  &quot;components&quot;: [
+    {
+      &quot;id&quot;: &quot;root&quot;,
+      &quot;component&quot;: &quot;Timeline&quot;,
+      &quot;label&quot;: &quot;Release 2.1&quot;,
+      &quot;items&quot;: {
+        &quot;@path&quot;: &quot;/release&quot;
+      },
+      &quot;selected&quot;: {
+        &quot;@path&quot;: &quot;/view/step&quot;
+      },
+      &quot;defaultSelected&quot;: &quot;fix&quot;
     }
   ]
 }</code></pre></details>

@@ -1,4 +1,4 @@
-// The components of the catalogue builddog/catalog/9, as builder functions for a
+// The components of the catalogue builddog/catalog/10, as builder functions for a
 // layout that a worker writes (layout.ts), and the arguments of each of its
 // functions. Generated from the catalogue's A2UI document by
 // test/surface-builders.codegen.ts: never edit it by hand. Run
@@ -27,6 +27,20 @@ export type TreeItem = {
   disabled?: boolean
   hasChildren?: boolean
   children?: ReadonlyArray<TreeItem>
+}
+
+export type TimelineItem = {
+  key: string
+  title: string
+  description?: string
+  icon?: string
+  kind?: 'step' | 'note' | 'branch'
+  branch?: string
+  state?: 'pending' | 'running' | 'done' | 'failed' | 'abandoned'
+  added?: number
+  removed?: number
+  startedAt?: number
+  endedAt?: number
 }
 
 export type StackProps = SurfaceCommonProps & {
@@ -674,6 +688,18 @@ export type StepsProps = SurfaceCommonProps & {
 }
 /** Since catalogue 8. */
 export const Steps: SurfaceBuilder<StepsProps> = component('Steps')
+
+export type TimelineProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  items: Dynamic<ReadonlyArray<TimelineItem>>
+  selected?: Dynamic<string>
+  defaultSelected?: Dynamic<string>
+  layout?: Dynamic<'auto' | 'list' | 'graph'>
+  maxHeight?: Dynamic<'sm' | 'md' | 'lg' | 'none'>
+  onSelect?: SurfaceActionInput
+}
+/** Since catalogue 10. */
+export const Timeline: SurfaceBuilder<TimelineProps> = component('Timeline')
 
 /** The arguments of each function of the catalogue, for `call(name, args)`. */
 export type SurfaceFunctionArgs = {

@@ -51,7 +51,7 @@ Stack({
 
 `definePanel` checks the layout against the catalogue and throws a
 `SurfaceLayoutError` that names the first component that is wrong. The
-catalogue's id is `builddog/catalog/9` (`COMPONENT_CATALOG_ID`), and its A2UI
+catalogue's id is `builddog/catalog/10` (`COMPONENT_CATALOG_ID`), and its A2UI
 document ships as `@builddog/extension-sdk/components.catalog.json`. The types
 of the builders' props are the authority on each prop.
 
@@ -142,6 +142,7 @@ component writes itself as the person opens and closes it.
 | `Stat` | 8 | nothing | `label: string` · `value: string \| number` · `unit?: string` · `change?: number \| string` · `tone?: Tone` · `caption?: string` |
 | `Sparkline` | 8 | nothing | `label: string` · `values: (number \| null)[]` · `area?: boolean` · `tone?: Tone` |
 | `Steps` | 8 | nothing | `label: string` · `steps: Step[]` · `orientation?: 'vertical' \| 'horizontal'` |
+| `Timeline` | 10 | nothing | `label: string` · `items: TimelineItem[]` · `selected?: string` · `defaultSelected?: string` · `layout?: 'auto' \| 'list' \| 'graph'` · `maxHeight?: MaxHeight` · `onSelect?: action` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -158,6 +159,11 @@ More of the shapes, as BuildDog checks them:
   is `{ key, label, state, description? }`, its state one of `pending`,
   `current`, `done`, `failed`, `blocked` and `skipped`, and a `Steps` holds at
   most 100.
+- `TimelineItem` is `{ key, title, description?, icon?, kind?, branch?, state?,
+  added?, removed?, startedAt?, endedAt? }`. Its `kind` is one of `step` (the
+  default), `note` and `branch`, its `state` one of `pending`, `running`,
+  `done`, `failed` and `abandoned`, and its times are milliseconds since 1970
+  UTC. Each key is used once.
 - `Progress`'s `value` is 0 to 100 (none: it runs without an end); `Grid` and
   `Box` take 1 to 6 `columns`; `Textarea`'s `rows` is 2 to 20; `Skeleton`'s
   `lines` 1 to 10.
@@ -440,6 +446,53 @@ which items are open itself, from `defaultExpanded`, and reports a selection
 (`onSelect`), an item opened or closed (`onToggle`) and an item activated
 (`onAction`).
 
+## Timelines
+
+A `Timeline` shows what was done, in order, with the work that branched off and
+came back: a build pipeline, the history of a review, a deployment.
+
+```ts
+Timeline({
+  label: 'Release 2.1',
+  selected: bind('/view/step'),
+  onSelect: action('step.open'),
+  items: [
+    { key: 'ask', kind: 'note', title: 'Ship 2.1 once the upload test passes twice.' },
+    { key: 'build', title: 'Build the installers', description: 'Ran 3 commands', icon: 'terminal', state: 'done' },
+    { key: 'windows', kind: 'branch', title: 'Windows checks', state: 'done' },
+    { key: 'upload', branch: 'windows', title: 'Run the upload test', state: 'failed' },
+    { key: 'fix', title: 'Write smaller parts', state: 'running', added: 18, removed: 5, startedAt: 1796810000000 },
+  ],
+})
+```
+
+Its items are data, in the order that they happened, so a panel binds them to
+its model: `items: bind('/release')`.
+
+- A `step` is a piece of work. A `note` is something from outside that joined
+  the work, such as a request, and is drawn flat. A `branch` is the header of
+  a side line, and every item whose `branch` is its key belongs to it. A
+  branch may belong to another branch.
+- `description` is one quiet line that says what was done. `added` and
+  `removed` are lines, drawn as a diff count.
+- `startedAt` and `endedAt` give how long an item took. An item that is
+  `running` and has only a start counts up by itself, so send nothing while it
+  runs. In the graph the times also decide which items stand side by side.
+- An `abandoned` item is a dead end: it is struck through and stands beside
+  its line, which goes on past it.
+- `layout` is `auto` unless you set it. The `list` is one column with each
+  branch indented under its header. The `graph` draws the branches in columns
+  beside the main line. `auto` draws the graph when something branches and
+  every column has room, and the list otherwise. A phone always draws the list.
+- Add new items at the end. A viewer who is at the end stays at the end, and
+  one who has scrolled up stays where they are. When `selected` changes, the
+  item comes into view.
+- Which branches are folded is each viewer's own, and is not reported.
+
+An item whose `branch` names no branch is drawn on the main line, and so is a
+branch that belongs to itself through others. Two items with one key, or too
+many items, draw a placeholder in place of the timeline.
+
 ## Boards
 
 ```ts
@@ -642,6 +695,7 @@ What a control reports arrives in its action's context as `$event`:
 | `Board` `onMove` | `{ cardId, fromLaneId, toLaneId, index, beforeCardId }` |
 | `Table` `onSortChange`, `onSelectionChange`, `onRowAction` | `{ column, direction }`, `{ keys }`, `{ key }` |
 | `Tree` `onSelect`, `onToggle`, `onAction` | `{ key }`, `{ key, expanded }`, `{ key }` |
+| `Timeline` `onSelect` | `{ key }` |
 | `Menu` `onOpenChange` | `true` or `false` |
 
 A press (`onPress`, `onSelect`, `onConfirm`) reports nothing: put what the
@@ -675,5 +729,6 @@ placeholder, with a warning, and the rest of the panel draws:
 | A `Chart`'s series, records | 8, 5000 |
 | A `Sparkline`'s values | 5000 |
 | `Steps` steps | 100 |
+| A `Timeline`'s items | 2000 |
 
 The limits of the model, the view and the messages are in the `panels` topic.

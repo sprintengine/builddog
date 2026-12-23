@@ -43,6 +43,21 @@ for `engines.studio` `>=0.15.0`.
   placed beside is a column next to the panel's content, which stays in use. It
   is drawn over the panel where there is no room for both, and on a phone.
 
+### A timeline of work, with its branches (catalogue 10)
+
+The catalogue's id is now `builddog/catalog/10`. A surface written for an older
+catalogue is still drawn, since catalogue 10 only adds to them. A client that
+knows only an older catalogue refuses a surface written for 10 with a sentence,
+so an extension that is built with this SDK and draws a surface asks for
+`engines.studio` `>=0.15.0`.
+
+- `Timeline` shows what was done, in order: steps, notes from outside, and
+  branches of work that leave the main line and come back. It is drawn as a
+  list or, where there is room, as a graph with its branches in columns, and as
+  a list on a phone. It holds up to 2000 items, and reports the selected item
+  as `{ key }`.
+- The type of its items is `TimelineItem`, exported beside `TreeItem`.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

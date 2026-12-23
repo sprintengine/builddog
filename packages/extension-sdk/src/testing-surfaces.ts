@@ -666,6 +666,20 @@ export function summarizePanel(tree: PanelTreeNode | null): string[] {
         )
         break
       }
+      case 'Timeline': {
+        const items = Array.isArray(p.items) ? (p.items as Array<{ kind?: unknown; state?: unknown }>) : []
+        const branches = items.filter((item) => item.kind === 'branch').length
+        const parts = [
+          `${items.length} item${items.length === 1 ? '' : 's'}`,
+          ...(branches > 0 ? [`${branches} branch${branches === 1 ? '' : 'es'}`] : []),
+          ...['running', 'failed', 'abandoned'].flatMap((state) => {
+            const amount = items.filter((item) => item.state === state).length
+            return amount > 0 ? [`${amount} ${state}`] : []
+          }),
+        ]
+        lines.push(`timeline "${String(p.label ?? '')}": ${parts.join(', ')}`)
+        break
+      }
       case 'Unsupported':
         lines.push(`placeholder: ${String(p.name ?? '')}`)
         break

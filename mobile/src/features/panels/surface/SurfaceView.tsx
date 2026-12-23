@@ -49,6 +49,7 @@ import { PhoneGesturesContext, createPhoneGestures } from "./gestures";
 import { BoxView, CardView, CollapsibleView, FieldView, GridView, RowView, SeparatorView, StackView, TabsView, ToolbarView } from "./layout";
 import { DialogView, DrawerView, MenuView } from "./overlays";
 import { AgentPickerView, DateTimeInputView } from "./pickers";
+import { TimelineView } from "./timeline";
 
 // A surface panel's tree in the phone's own controls. Each component the
 // phone draws has its view here, and the registry's type makes the list in
@@ -111,6 +112,7 @@ const VIEWS: Record<PhoneDrawnComponent, DrawnView> = {
   Dialog: DialogView,
   Drawer: DrawerView,
   DateTimeInput: DateTimeInputView,
+  Timeline: TimelineView,
 };
 
 /**

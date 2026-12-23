@@ -136,6 +136,8 @@
     "src/storage/transcriptMemory.ts",
     "src/features/panels/panelLogic.ts",
     "src/features/panels/boardLogic.ts",
+    "src/features/panels/timelineLogic.ts",
+    "../src/shared/timeline-layout.ts",
     "src/api/surfacePanels.ts",
     "../packages/extension-sdk/src/surfaces/index.ts"
   ]

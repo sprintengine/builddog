@@ -343,6 +343,7 @@ const EMPTY_VALUE: Readonly<Record<string, { empty: unknown; default: string }>>
   RadioGroup: { empty: '', default: 'defaultValue' },
   Table: { empty: [], default: 'defaultSelected' },
   Tree: { empty: '', default: 'defaultSelected' },
+  Timeline: { empty: '', default: 'defaultSelected' },
   DateTimeInput: { empty: null, default: 'defaultValue' },
 }
 
@@ -395,7 +396,7 @@ function editedValue(type: string, args: readonly unknown[]): unknown {
   if (open) return open.value(args)
   const arg = args[0]
   if (type === 'Table') return isPlainObject(arg) ? arg.keys : undefined
-  if (type === 'Tree') return isPlainObject(arg) ? arg.key : undefined
+  if (type === 'Tree' || type === 'Timeline') return isPlainObject(arg) ? arg.key : undefined
   return arg
 }
 

@@ -1237,18 +1237,24 @@ Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogu
 A `Board` drawn as a list is in `componentsBoard.tsx`, and a `Drawer` beside the panel's content in
 `componentsOverlays.tsx`, with the room for it measured in
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx`.
+The Timeline is in `componentsTimeline.tsx`, drawn with `src/renderer/src/components/ui/Timeline.tsx`. Where each item
+goes, in the list and in the graph, is worked out in `src/shared/timeline-layout.ts`, which the phone reads too. Tests:
+`src/shared/timeline-layout.test.ts`, `src/renderer/src/components/ui/Timeline.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsTimeline.test.tsx`,
+`packages/extension-sdk/test/surface-timeline.test.ts`.
 
 **The phone's controls for a surface panel** (every component of the catalogue, drawn natively from the tree that
 the shared reader makes): the list on a chat's page in `mobile/src/features/conversations/ChatPage.tsx`, read by
 `mobile/src/features/panels/useSurfacePanels.ts` and `mobile/src/api/surfacePanels.ts`; the screen that holds a panel's
 session in `mobile/src/features/panels/SurfacePanelScreen.tsx`; the registry of views in
 `mobile/src/features/panels/surface/SurfaceView.tsx`, with the views beside it (`content.tsx`, `layout.tsx`,
-`controls.tsx`, `overlays.tsx`, `board.tsx`, `data.tsx`, `pickers.tsx`) and the rules they follow in
-`mobile/src/features/panels/panelLogic.ts` and `boardLogic.ts`. The session that every client shares is
+`controls.tsx`, `overlays.tsx`, `board.tsx`, `data.tsx`, `timeline.tsx`, `pickers.tsx`) and the rules they follow in
+`mobile/src/features/panels/panelLogic.ts`, `boardLogic.ts` and `timelineLogic.ts`. The session that every client shares is
 `packages/surface-reader/src/session.ts`, and the tree half of the stationary rule is
 `packages/surface-reader/src/stationary.ts`. Doc: section 11 of `docs/design/extension-surfaces.md`. Tests:
 `mobile/src/api/surfacePanels.regression.test.js`, `mobile/src/features/panels/panelLogic.regression.test.js`,
-`mobile/src/features/panels/boardLogic.regression.test.js`.
+`mobile/src/features/panels/boardLogic.regression.test.js`,
+`mobile/src/features/panels/timelineLogic.regression.test.js`.
 
 **Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
 draws with its own controls; being built): the design contract

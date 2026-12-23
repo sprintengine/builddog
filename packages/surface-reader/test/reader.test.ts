@@ -394,11 +394,11 @@ test('only protocol 1.0 and a catalogue this client knows are read; anything els
     ok: false,
     error: 'This surface message has version "v0.9", and BuildDog reads A2UI version 1.0 only.',
   })
-  for (const catalogId of ['builddog/catalog/10', 'builddog/catalog/08', 'another/catalog/8']) {
+  for (const catalogId of ['builddog/catalog/11', 'builddog/catalog/08', 'another/catalog/8']) {
     const other = reader.apply({ version: '1.0', createSurface: { surfaceId: 's', catalogId } })
     assert.deepEqual(other, {
       ok: false,
-      error: `This surface is written for "${catalogId}", and BuildDog draws the catalogue builddog/catalog/9 only.`,
+      error: `This surface is written for "${catalogId}", and BuildDog draws the catalogue builddog/catalog/10 only.`,
     })
   }
   assert.equal(reader.surfaceId, null)

@@ -16600,6 +16600,21 @@ export const en = {
       remaining: (count: number) => `${count} remaining`,
       nothing: 'Nothing yet',
     },
+    // src/renderer/src/components/ui/Timeline.tsx, and the phone's in
+    // mobile/src/features/panels/surface/timeline.tsx
+    timeline: {
+      state: {
+        pending: 'Not started',
+        running: 'Running',
+        done: 'Done',
+        failed: 'Failed',
+        abandoned: 'Abandoned',
+      },
+      linesAdded: (count: number) => `${count} ${count === 1 ? 'line' : 'lines'} added`,
+      linesRemoved: (count: number) => `${count} ${count === 1 ? 'line' : 'lines'} removed`,
+      collapse: (title: unknown) => `Collapse ${title}`,
+      expand: (title: unknown) => `Expand ${title}`,
+    },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {
       starred: 'Starred',

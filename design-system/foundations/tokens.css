@@ -125,6 +125,7 @@
   --sem-color-quote-on-badge: #2e1f00;
   --sem-color-quote-tint: rgba(252, 192, 48, 0.3);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.14);
+  --sem-color-timeline-branch: var(--ref-color-violet-600);
   --sem-color-agent-trail-ink: var(--ref-color-violet-600);
   --sem-color-agent-trail-soft: rgba(137, 87, 229, 0.12);
   --sem-color-agent-trail-soft-strong: rgba(137, 87, 229, 0.22);
@@ -282,6 +283,7 @@
   --sem-color-quote-ink: var(--ref-color-amber-400);
   --sem-color-quote-tint: rgba(252, 192, 48, 0.16);
   --sem-color-quote-tint-sent: rgba(252, 192, 48, 0.08);
+  --sem-color-timeline-branch: var(--ref-color-violet-300);
   --sem-color-agent-trail-ink: var(--ref-color-violet-300);
   --sem-color-pill-agents: #69b88a;
   --sem-color-pill-tasks: #5aa2e6;
