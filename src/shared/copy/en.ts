@@ -11371,7 +11371,7 @@ export const en = {
       updateFirst: (desktop: string) =>
         `Update BuildDog on ${desktop}. Then it can share settings with your other computers.`,
       // What waits, and what to do about it. `names` are the first of `count` settings or files.
-      waiting: (names: string[], count: number) => `${namesOf(names, count)} ${count === 1 ? 'is' : 'are'} waiting.`,
+      waiting: (names: string[], count: number) => `Changes to ${namesOf(names, count)} are waiting.`,
       named: (names: string[], count: number) => `${namesOf(names, count)}.`,
       away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
       awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,

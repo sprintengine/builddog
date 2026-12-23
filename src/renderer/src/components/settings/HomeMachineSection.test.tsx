@@ -176,7 +176,7 @@ test.each<[string, Partial<HomeMachineWaiting>, string[]]>([
     { reason: 'away', count: 5, items: named('Dictation', 'Branch prefix', 'claude/CLAUDE.md', 'x', 'y') },
     [
       'This computer can’t reach mac-mini',
-      'Dictation, Branch prefix, claude/CLAUDE.md and 2 more are waiting.',
+      'Changes to Dictation, Branch prefix, claude/CLAUDE.md and 2 more are waiting.',
       'Turn on mac-mini and check that Tailscale is connected on both.',
     ],
   ],

@@ -102,7 +102,7 @@ export function HomeMachineCard({
   /** Open Settings ▸ Remote, where this computer is paired with another. */
   onPair?: () => void
 }): React.JSX.Element | null {
-  const { confirm } = useConfirmDialog()
+  const { confirm: askFirst } = useConfirmDialog()
   const nameOf = useDesktopNames(state)
   const [choosing, setChoosing] = useState(false)
   if (!state) return null
@@ -123,7 +123,7 @@ export function HomeMachineCard({
     const name = nameOf(environmentId, '')
     if (
       home &&
-      !(await confirm({
+      !(await askFirst({
         title: words.makeHome(name),
         body: words.makeHomeWhat(name),
         confirmLabel: words.makeHomeYes,
@@ -215,7 +215,12 @@ function KeepOwnToggle({
 export function KeepOwnSettings({ target }: { target: EnvironmentTarget }): React.JSX.Element | null {
   const state = useHomeMachine(target)?.state
   if (!state || state.home?.here) return null
-  return <KeepOwnToggle target={target} label={words.keepOwnOf(target.name)} state={state} />
+  return (
+    // The row's detail has its own inset, so the switch's row gives up the inset it has in a card.
+    <div className="-mx-3">
+      <KeepOwnToggle target={target} label={words.keepOwnOf(target.name)} state={state} />
+    </div>
+  )
 }
 
 /** How a paired desktop stands with the home machine, on its row. Nothing while it has not answered. */
