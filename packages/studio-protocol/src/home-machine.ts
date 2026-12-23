@@ -101,6 +101,8 @@ export type HomeMachineWaitingReason =
   | 'too_large'
   /** An item could not be written, here or on the home machine. */
   | 'cannot_write'
+  /** BuildDog on the home machine is too old to share settings. */
+  | 'needs_update'
 
 export type HomeMachineWaiting = {
   reason: HomeMachineWaitingReason

@@ -181,6 +181,11 @@ test.each<[string, Partial<HomeMachineWaiting>, string[]]>([
     ],
   ],
   [
+    'the home machine is too old',
+    { reason: 'needs_update', count: 1, items: named('Dictation') },
+    ['BuildDog on mac-mini is too old to share settings', 'Update it there. Changes to Dictation are waiting.'],
+  ],
+  [
     'too large here',
     { reason: 'too_large', count: 1, items: named('Claude Code setup') },
     [

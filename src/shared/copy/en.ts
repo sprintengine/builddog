@@ -11378,6 +11378,8 @@ export const en = {
       notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
       notPairedNext: (desktop: string, home: string) =>
         `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,
+      tooOld: (home: string) => `BuildDog on ${home} is too old to share settings`,
+      tooOldNext: 'Update it there.',
       notPairedNextHere: (home: string) => `Pair it with ${home} as your own computer.`,
       pair: 'Pair',
       tooLarge: (place: string) => `Too large to copy from ${place}`,

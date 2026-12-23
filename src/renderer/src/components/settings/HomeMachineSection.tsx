@@ -74,7 +74,7 @@ function waitingWords(waiting: HomeMachineWaiting, desktop: string, home: string
   })
   switch (waiting.reason) {
     case 'away':
-      return say(words.away(first(desktop), home), held, waiting.message, words.awayNext(home))
+      return say(words.away(first(desktop), home), held, words.awayNext(home))
     case 'not_paired':
       return say(
         words.notPaired(first(desktop), home),
@@ -82,6 +82,8 @@ function waitingWords(waiting: HomeMachineWaiting, desktop: string, home: string
         waiting.message,
         pairsHere ? words.notPairedNextHere(home) : words.notPairedNext(desktop, home),
       )
+    case 'needs_update':
+      return say(words.tooOld(home), words.tooOldNext, held)
     case 'too_large':
       return say(words.tooLarge(place), which, waiting.message, words.tooLargeNext(place))
     case 'cannot_write':
