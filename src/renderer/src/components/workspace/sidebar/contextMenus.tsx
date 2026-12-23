@@ -585,11 +585,7 @@ export function EnvironmentChatContextMenu({
               </ChatMenuItem>
             ) : null}
             {local || manage?.rename ? (
-              <ChatMenuItem
-                tooltip={tips.rename(where)}
-                onClick={() => onSelect('rename')}
-                shortcut={local ? 'F2' : undefined}
-              >
+              <ChatMenuItem tooltip={tips.rename(where)} onClick={() => onSelect('rename')} shortcut="F2">
                 {appCopy.workspace.sidebar.contextMenus.rename}
               </ChatMenuItem>
             ) : null}

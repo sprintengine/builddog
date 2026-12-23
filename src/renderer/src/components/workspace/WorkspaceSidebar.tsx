@@ -2668,7 +2668,7 @@ function WorkspaceSidebar({
     setRenameValue(workspace.name)
   }, [])
 
-  // F2 on the active workspace begins inline rename.
+  // F2 renames the open chat in its row, on whichever machine it lives.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'F2') return
@@ -2676,13 +2676,17 @@ function WorkspaceSidebar({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
       if (renamingId || !activeWorkspaceId) return
       const workspace = workspaceById.get(activeWorkspaceId)
-      if (!workspace) return
+      const conversation = workspace ? undefined : drawnRemote.find((each) => each.layerId === activeWorkspaceId)
+      if (workspace) startRename(workspace)
+      // A machine that cannot be reached would refuse the name once it was typed.
+      else if (conversation?.manage.rename && !conversation.lastKnown)
+        setRenamingRemote({ key: conversation.key, value: conversation.title })
+      else return
       event.preventDefault()
-      startRename(workspace)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeWorkspaceId, renamingId, workspaceById, startRename])
+  }, [activeWorkspaceId, renamingId, workspaceById, drawnRemote, startRename])
 
   const commitRename = useCallback(() => {
     if (renamingId) renameWorkspace(renamingId, renameValue)

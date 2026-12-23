@@ -298,7 +298,8 @@ transcript in `src/main/conversation-index.ts`. An ACP agent that names its sess
 sets that thread title as a generated one, which never replaces a name the person typed
 (`src/main/providers/acp-conversation-provider.ts`). Regenerate title (the row menu, `chat.regenerateTitle`, and a
 selection's menu) is `conversation.regenerateTitle`, asked of the machine the chat lives on, this computer's included:
-`regenerate` in the same titler, reached through `src/server/chat-lifecycle/chat-lifecycle-domain.ts`. Tests:
+`regenerate` in the same titler, reached through `src/server/chat-lifecycle/chat-lifecycle-domain.ts`. F2 renames the
+open chat in its row, on any machine (`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
 `src/main/text-generation/chat-titler.test.ts`, `src/main/automation/tailnet/tailnet-studio-chat-title.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.

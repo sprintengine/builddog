@@ -526,3 +526,38 @@ test('a machine that is away is asked for no title: the menu leaves it out and t
   expect(asked()).toEqual([])
   expect(toasts()).toEqual(['Build box chat was not renamed'])
 })
+
+const pressF2 = async () => {
+  act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true })))
+  await settled()
+}
+const renameField = () => host.querySelector<HTMLInputElement>('input[aria-label^="Rename"]')
+
+test('F2 renames the open chat on another machine, in its row and on that machine', async () => {
+  const chats = [
+    { records: LOCAL(), route: WSL, id: 'u1', all: ['rename u1'] },
+    { records: [], route: SSH, id: 's1', all: ['rename u1', 'rename s1'] },
+  ]
+  for (const { records, route, id, all } of chats) {
+    await draw(records, layerOf(route, id))
+    await pressF2()
+    const field = renameField()!
+    expect(document.activeElement).toBe(field)
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, `Parser ${id}`)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    await settled()
+    expect(renameField()).toBeNull()
+    expect(rowOf(`Parser ${id}`)).toBeTruthy()
+    expect(asked()).toEqual(all)
+  }
+})
+
+test('F2 does nothing for the open chat of a machine that is away', async () => {
+  await draw(LOCAL(), layerOf(SSH, 's1'))
+  await revoke(SSH)
+  await pressF2()
+  expect(renameField()).toBeNull()
+})
