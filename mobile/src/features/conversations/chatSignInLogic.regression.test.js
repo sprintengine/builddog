@@ -32,3 +32,8 @@ test("a message of words alone goes again; one that cannot be repeated exactly g
   assert.deepEqual(afterSignIn([user("u1", "read", { files: ["a.txt"] }), failed("f1")], "f1"), { putBack: "read" });
   assert.deepEqual(afterSignIn([studio("s1", "Carry on"), failed("f1")], "f1"), { putBack: "Carry on" });
 });
+
+test("a subagent's task is the desktop's to carry on with; what the person wrote to it goes again", () => {
+  assert.equal(afterSignIn([studio("s1", "Review it"), failed("f1")], "f1", true), null);
+  assert.deepEqual(afterSignIn([user("u1", "and this"), failed("f1")], "f1", true), { send: "and this" });
+});

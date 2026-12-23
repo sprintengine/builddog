@@ -249,3 +249,12 @@ test("escapes a terminal sends beyond colours are dropped, and a cut never leave
   assert.equal(clip.text.includes(ESC), false);
   assert.match(clip.text, /^x+ … \d+ more characters$/);
 });
+
+test("a web search's view carries the pages that it found, and a fetched page's text stays text", () => {
+  const view = (output) => toolOutputView({ name: "WebSearch", toolKind: "web", input: { query: "zoom" }, output }, null).view;
+  assert.deepEqual(view('Links: [{"title":"Zoom","url":"https://example.com/zoom"}]\n\nTwo ways.').found, {
+    links: [{ title: "Zoom", url: "https://example.com/zoom" }],
+    text: "Two ways.",
+  });
+  assert.equal(view("The page says hello.").found, null);
+});

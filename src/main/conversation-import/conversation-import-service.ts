@@ -113,7 +113,7 @@ const SOURCE_NAME: Record<ConversationImportSource, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
-  grok: 'Grok',
+  grok: 'Grok Build',
 }
 
 export function createConversationImportService(deps: ConversationImportServiceDeps): ConversationImportService {

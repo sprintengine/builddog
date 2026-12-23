@@ -145,6 +145,8 @@ off, or pointed at a mirror on your own network that serves the same file.
 | `limits.feeds.marketplace.url`            | https link    | BuildDog's feed | A mirror of the marketplace.                                                                                                              |
 | `limits.feeds.extensionCatalogue.enabled` | true or false | true            | Whether BuildDog reads the extension catalogue. This also stops the list of withdrawn extensions and the updates of installed extensions. |
 | `limits.feeds.extensionCatalogue.url`     | https link    | BuildDog's feed | A mirror of the extension catalogue.                                                                                                      |
+| `limits.feeds.agentRegistry.enabled`      | true or false | true            | Whether people can install agents from the public registry of the Agent Client Protocol. Off leaves adding an agent by its command.       |
+| `limits.feeds.agentRegistry.url`          | https link    | the registry    | A mirror of the registry's `registry.json`. Its entries still say where each agent is downloaded from.                                    |
 
 While any policy is active, the environment variables that would otherwise
 point a feed somewhere else are ignored. Only the policy moves a feed, so a
@@ -185,9 +187,19 @@ own spellchecker and downloads nothing.
 | Key                               | Type                         | Default | What it does                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------------------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                                                                                                                                  |
+| `limits.agents.allowCustom`       | true or false                | true    | Whether people may add agents of their own: any program that speaks the Agent Client Protocol. When it is false, none can be added, and the ones that are there do not run.                                                                                                                                                                                              |
 | `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account.                                                                                                    |
 | `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks. |
 | `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
+
+An agent that a person added has an id that starts with `acp-` and is made from
+the name that they gave it. With `limits.agents.allow` set, such an agent runs
+only when the list has its id. That id names the entry in BuildDog and not a
+program that was checked: a person can point the same name at another command.
+To be sure that no such agent runs, set `limits.agents.allowCustom` to false.
+BuildDog cannot make these agents ask before they act, so none of them runs
+while `limits.agents.maxPermissionMode` is `manual` or `auto`. A BuildDog that is
+older than the key refuses a policy that has it, so update BuildDog first.
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,

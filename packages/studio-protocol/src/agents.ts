@@ -90,11 +90,19 @@ export type McpServerConfig = {
   transport: McpTransport
   command?: string
   args?: string[]
+  /** The arguments on one line, as the person typed them. `args` is what runs. */
+  argsLine?: string
   url?: string
   /** Secrets live here and in `headers`: never sent to a client but the app's own window. */
   env?: Record<string, string>
   envVarNames?: string[]
   headers?: Record<string, string>
+  /**
+   * The variables and headers whose values are sealed where the server runs
+   * (`mcpServers.save`). Only their names are ever sent.
+   */
+  savedEnvNames?: string[]
+  savedHeaderNames?: string[]
   enabled: boolean
   required?: boolean
   clients: McpClientTarget[]

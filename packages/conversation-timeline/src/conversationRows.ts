@@ -38,6 +38,8 @@ import {
 export type RowTool = PresentableTool & {
   id: string
   output?: string
+  /** The pictures the step returned beside its words, by their paths on the chat's machine: read by the step and their place here. */
+  images?: string[]
   /** The input came without its file-change bodies; the detail has them. */
   inputTruncated?: boolean
   /** The lines that the step's file change added and removed, as its event carried them. */
@@ -164,7 +166,7 @@ export type ConversationRow =
       postTokens?: number
     }
   /** The chat was handed off to a fresh session, pointed at a file of its messages, instead of being compacted. */
-  | { kind: 'handoff'; id: string; preTokens?: number }
+  | { kind: 'handoff'; id: string; preTokens?: number; sessionLost?: true; movedTo?: string }
   /** A side question the person asked about the chat, with the answer it got. */
   | { kind: 'sideQuestion'; id: string; question: string; answer: string; truncated?: true }
   /** What a command the CLI ran by itself printed (`/context`, `/usage`); a `note` is the desktop's own remark. */
@@ -301,6 +303,7 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     status,
     ...(tool.startedAt !== undefined ? { startedAt: tool.startedAt } : {}),
     ...(tool.output !== undefined ? { output: tool.output } : {}),
+    ...(tool.images?.length ? { images: tool.images } : {}),
     ...(tool.exitCode !== undefined ? { exitCode: tool.exitCode } : {}),
     ...(tool.inputTruncated ? { inputTruncated: true } : {}),
     ...(tool.addedLines !== undefined ? { addedLines: tool.addedLines } : {}),
@@ -390,8 +393,11 @@ export function deriveConversationRows(
     for (const child of tool.children ?? []) collectLanes(child)
   }
   const requestOf = (approval: Extract<TranscriptEntry, { kind: 'approval' }>, live: boolean) => {
-    // A request outlives nothing: once its turn has ended it can no longer be answered.
-    const status: PlanStatus = approval.status === 'pending' && !live ? 'cancelled' : approval.status
+    // Once its turn has ended, a request can no longer be answered, except a
+    // question that no turn waits on: its answer goes to the agent as a message.
+    // A turn that a steer moved on is still live as the turn that follows it.
+    const status: PlanStatus =
+      approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
     if (approval.requestKind !== 'plan') return
     toolGroup = undefined
@@ -452,6 +458,8 @@ export function deriveConversationRows(
         kind: 'handoff',
         id: entry.id,
         ...(entry.preTokens !== undefined ? { preTokens: entry.preTokens } : {}),
+        ...(entry.sessionLost ? { sessionLost: true as const } : {}),
+        ...(entry.movedTo !== undefined ? { movedTo: entry.movedTo } : {}),
       })
       continue
     }
@@ -616,7 +624,7 @@ export function deriveConversationRows(
         turn,
       })
     })
-    for (const approval of approvals) requestOf(approval, live)
+    for (const approval of approvals) requestOf(approval, live || projection.activeTurn)
     // Thinking since the last step, ahead of the reply it led to; live while
     // it is still the last thing the turn has said.
     const trailing = reasoningRow(

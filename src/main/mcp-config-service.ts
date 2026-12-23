@@ -1048,7 +1048,9 @@ export function opencodeMcpEntries(servers: readonly McpServerConfig[]): {
  * the launch's environment, and the tables name the variables
  * (codex-mcp-overrides.ts). `base` is the environment the launch starts from.
  * Codex reads an override's key as a dotted path, so an id with a dot in it
- * cannot be named; it is left out and returned in `skipped`.
+ * cannot be named; it is left out and returned in `skipped`. A server that
+ * goes without a saved secret, which cannot be passed off the command line, is
+ * in `incomplete`.
  */
 export function codexMcpOverrideArgs(
   servers: readonly McpServerConfig[],
@@ -1059,21 +1061,26 @@ export function codexMcpOverrideArgs(
   args: string[]
   env: Record<string, string>
   skipped: McpServerConfig[]
+  incomplete: McpServerConfig[]
 } {
   const args: string[] = []
   const skipped: McpServerConfig[] = []
+  const incomplete = new Set<McpServerConfig>()
   const carrier = codexMcpEnv(base)
   for (const server of servers) {
     if (!/^[A-Za-z0-9_-]+$/.test(server.id)) {
       skipped.push(server)
       continue
     }
-    const fields = codexMcpServerFields(server, carrier, { inlineEnv: inlineEnvIds.has(server.id) })
+    const fields = codexMcpServerFields(server, carrier, {
+      inlineEnv: inlineEnvIds.has(server.id),
+      leftOut: () => incomplete.add(server),
+    })
     fields.push(['enabled', server.enabled ? 'true' : 'false'])
     if (server.required) fields.push(['required', 'true'])
     args.push('-c', `mcp_servers.${server.id}=${tomlInlineTable(fields)}`)
   }
-  return { args, env: carrier.env, skipped }
+  return { args, env: carrier.env, skipped, incomplete: [...incomplete] }
 }
 
 // ── The gateway a launch carries itself ─────────────────────────────────────

@@ -333,6 +333,10 @@ function memoryHeld() {
       cancels.push(id)
       return id === 'sm-1' ? { ok: true } : { ok: false, message: 'That message is already being sent.' }
     },
+    sendNow: () => ({ ok: true }),
+    move: () => ({ ok: true }),
+    holdBack: () => undefined,
+    resume: () => ({ ok: true }),
     list: (chat) => lists.get(chatOf(chat)) ?? [],
     onChanged: (listener) => {
       listeners.add(listener)
@@ -1307,6 +1311,28 @@ test('an "always allow" from a paired device is the rule this machine saves for 
     assert.equal(resolve.mock.calls[0]?.[0].decision, 'always')
     assert.equal(resolve.mock.calls[0]?.[0].approved, true)
     assert.equal(resolve.mock.calls[0]?.[0].sessionId, started.session.sessionId)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an answer to a question reaches a chat with no live session by resuming it', async () => {
+  const f = await fixture()
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: 'Hello' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const respond = vi.spyOn(f.runtime, 'respondToRequest').mockResolvedValue({ ok: true, session: started.session })
+    const answered = await f.host.command(f.key, 'phone', 'answer-1', {
+      kind: 'answerQuestion',
+      requestId: 'request-1',
+      answers: { 'Red or Blue?': 'Blue' },
+    })
+    assert.equal(answered.ok, true, answered.message ?? '')
+    const live = (await f.host.list())[0]
+    assert.ok(live.sessionId, 'the answer resumed a session')
+    assert.equal(respond.mock.calls[0]?.[0].sessionId, live.sessionId)
   } finally {
     await f.cleanup()
   }

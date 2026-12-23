@@ -8,6 +8,7 @@ import {
   CONVERSATION_MAX_REVERT_FILES,
   CONVERSATION_MAX_REVERT_PATH_CHARS,
   CONVERSATION_MAX_SEND_SKILLS,
+  CONVERSATION_MAX_CALLBACK_URL_CHARS,
   CONVERSATION_MCP_SERVER_ACTIONS,
   CONVERSATION_SEND_MODES,
   CONVERSATION_USAGE_LIMIT_RESUME_ACTIONS,
@@ -110,10 +111,20 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
           }
         : null
     }
+    if (command.kind === 'setFastMode') {
+      return id(value.commandId) && typeof command.on === 'boolean'
+        ? { type: 'command', commandId: value.commandId, command: { kind: 'setFastMode', on: command.on } }
+        : null
+    }
     if (command.kind === 'mcpServerAction') {
       return id(value.commandId) &&
         id(command.serverId) &&
-        CONVERSATION_MCP_SERVER_ACTIONS.includes(command.action as never)
+        CONVERSATION_MCP_SERVER_ACTIONS.includes(command.action as never) &&
+        (command.callbackUrl === undefined ||
+          (command.action === 'sign-in' &&
+            typeof command.callbackUrl === 'string' &&
+            command.callbackUrl.length > 0 &&
+            command.callbackUrl.length <= CONVERSATION_MAX_CALLBACK_URL_CHARS))
         ? {
             type: 'command',
             commandId: value.commandId,
@@ -121,6 +132,7 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
               kind: 'mcpServerAction',
               serverId: command.serverId,
               action: command.action as (typeof CONVERSATION_MCP_SERVER_ACTIONS)[number],
+              ...(command.callbackUrl === undefined ? {} : { callbackUrl: command.callbackUrl as string }),
             },
           }
         : null
@@ -143,6 +155,33 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
     if (command.kind === 'cancelQueued') {
       return id(value.commandId) && id(command.queuedId)
         ? { type: 'command', commandId: value.commandId, command: { kind: 'cancelQueued', queuedId: command.queuedId } }
+        : null
+    }
+    if (command.kind === 'sendQueuedNow') {
+      return id(value.commandId) && id(command.queuedId)
+        ? {
+            type: 'command',
+            commandId: value.commandId,
+            command: { kind: 'sendQueuedNow', queuedId: command.queuedId },
+          }
+        : null
+    }
+    if (command.kind === 'moveQueued') {
+      return id(value.commandId) && id(command.queuedId) && (command.beforeId === undefined || id(command.beforeId))
+        ? {
+            type: 'command',
+            commandId: value.commandId,
+            command: {
+              kind: 'moveQueued',
+              queuedId: command.queuedId,
+              ...(command.beforeId === undefined ? {} : { beforeId: command.beforeId }),
+            },
+          }
+        : null
+    }
+    if (command.kind === 'resumeQueued') {
+      return id(value.commandId)
+        ? { type: 'command', commandId: value.commandId, command: { kind: 'resumeQueued' } }
         : null
     }
     if (command.kind === 'stopSubagent') {
@@ -266,10 +305,18 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
       return { ...frame, command: { ...frame.command, localTurnId } }
     }
     if (command.kind === 'send' && command.steer !== undefined) {
+      const { declines } = command
       if (command.steer !== true || command.queue !== undefined) return null
-      const frame = parseConversationClientMessage({ ...value, command: { ...command, steer: undefined } })
+      if (declines !== undefined && !id(declines)) return null
+      const frame = parseConversationClientMessage({
+        ...value,
+        command: { ...command, steer: undefined, declines: undefined },
+      })
       if (!frame || frame.type !== 'command' || frame.command.kind !== 'send') return null
-      return { ...frame, command: { ...frame.command, steer: true } }
+      return {
+        ...frame,
+        command: { ...frame.command, steer: true, ...(declines === undefined ? {} : { declines }) },
+      }
     }
     // Mentions ride a message as skills do, one held for later included
     // (`conversation-queued-attachments`), and are read off the send before
@@ -335,6 +382,12 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
           }
         : null
     }
+    if (command.kind === 'setModel' && command.cli !== undefined) {
+      if (!id(command.cli)) return null
+      const frame = parseConversationClientFrame(value)
+      if (!frame || frame.type !== 'command' || frame.command.kind !== 'setModel') return null
+      return { ...frame, command: { ...frame.command, cli: command.cli } }
+    }
     if (command.kind === 'setPermissionPreset' && command.permissionMode !== undefined) {
       if (!isConversationPermissionModeId(command.permissionMode)) return null
       const frame = parseConversationClientFrame(value)
@@ -373,6 +426,9 @@ export function explainRejectedConversationMessage(value: unknown): Conversation
   return rejection.code === 'unsupported_command' &&
     (rejection.commandKind === 'resolvePlan' ||
       rejection.commandKind === 'cancelQueued' ||
+      rejection.commandKind === 'sendQueuedNow' ||
+      rejection.commandKind === 'moveQueued' ||
+      rejection.commandKind === 'resumeQueued' ||
       rejection.commandKind === 'stopSubagent' ||
       rejection.commandKind === 'messageSubagent' ||
       rejection.commandKind === 'handoff' ||
@@ -380,6 +436,7 @@ export function explainRejectedConversationMessage(value: unknown): Conversation
       rejection.commandKind === 'revert' ||
       rejection.commandKind === 'fork' ||
       rejection.commandKind === 'setReasoningEffort' ||
+      rejection.commandKind === 'setFastMode' ||
       rejection.commandKind === 'mcpServerAction' ||
       rejection.commandKind === 'restartSession' ||
       rejection.commandKind === 'scheduleSend' ||

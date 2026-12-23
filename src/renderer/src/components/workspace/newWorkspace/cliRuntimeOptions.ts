@@ -1,3 +1,5 @@
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import { customAgentName } from '../../../utils/customAgentNames'
 import type {
   AgentCli,
   AgentCliAvailabilityMap,
@@ -41,6 +43,9 @@ export type AgentCliCatalogOption = {
   hostedVia?: PluginCatalogEntry['hostedVia']
   // The runtime needs a credential of its own before it can start at all.
   needsCredential?: true
+  // Runs in chats and as a sub-agent, and has no terminal: an agent that the
+  // person added, which BuildDog reaches over the Agent Client Protocol alone.
+  chatOnly?: true
   // Detected install state, attached once availability is known. `undefined`
   // means "not probed yet"; deployment surfaces hide only options that are
   // explicitly `installed === false` (see filterCatalogByAvailability).
@@ -123,6 +128,7 @@ const BUNDLED_AGENT_MODEL_CATALOGS: Record<AgentCli, PluginModelSelection> = {
 }
 
 export function labelForCliRuntime(cli: AgentCli): string {
+  if (isCustomAgentCli(cli)) return customAgentName(cli)
   // not-copy: a product name, which stays as the product spells it.
   if (cli === 'codex') return 'Codex'
   // not-copy: a product name, which stays as the product spells it.
@@ -190,13 +196,15 @@ export function installableCliSummary(labels: string[]): string {
 // Bundled entries first, then user entries, deduped by id — the row order for
 // the Agents settings tab. Unlike buildAgentCliCatalog this keeps the full
 // PluginCatalogEntry (binary, version, source) the settings rows need.
+// The agents that the person added are not among them: they have a list of
+// their own, and nothing here installs or updates one.
 export function orderInstalledPlugins(entries: PluginCatalogEntry[] | null | undefined): PluginCatalogEntry[] {
   if (!entries) return []
   const seen = new Set<string>()
   const ordered: PluginCatalogEntry[] = []
   for (const entry of [...entries].sort((a, b) => (a.source === b.source ? 0 : a.source === 'bundled' ? -1 : 1))) {
     const id = entry.id.trim()
-    if (!id || seen.has(id)) continue
+    if (!id || seen.has(id) || isCustomAgentCli(id)) continue
     seen.add(id)
     ordered.push(entry)
   }
@@ -335,7 +343,9 @@ export function buildAgentCliCatalog(
     // offered as an agent. `=== false` (not `!== true`) so a stale persisted
     // snapshot from an older main process — which lacks the field — keeps its
     // catalog until the live registry refreshes it, rather than emptying.
-    if (plugin.agentStateCapable === false) continue
+    // One that runs in chats alone reports its state there, and is marked so.
+    const chatOnly = isCustomAgentCli(id)
+    if (plugin.agentStateCapable === false && !chatOnly) continue
     seen.add(id)
     const modelSelection = mergeCliModelCatalog(
       plugin.modelSelection ?? BUNDLED_AGENT_MODEL_CATALOGS[id],
@@ -353,6 +363,7 @@ export function buildAgentCliCatalog(
       ...(plugin.reasoningSelection ? { reasoningSelection: plugin.reasoningSelection } : {}),
       ...(plugin.hostedVia ? { hostedVia: plugin.hostedVia } : {}),
       ...(plugin.auth ? { needsCredential: true as const } : {}),
+      ...(chatOnly ? { chatOnly } : {}),
     })
   }
   return options
@@ -371,6 +382,33 @@ export function withoutUnkeyedRuntimes(
 ): AgentCliCatalogOption[] {
   if (!withKey) return options
   return options.filter((option) => !option.needsCredential || withKey.has(option.value))
+}
+
+/**
+ * The options on another machine, from what that machine said it has: the
+ * agents that the person added there in place of the ones added here, which
+ * that machine cannot start.
+ */
+export function optionsOnMachine(
+  options: AgentCliCatalogOption[],
+  availability: AgentCliAvailabilityMap,
+): AgentCliCatalogOption[] {
+  const added = Object.values(availability).flatMap((entry): AgentCliCatalogOption[] =>
+    entry.name && entry.installed && isCustomAgentCli(entry.cli)
+      ? [
+          {
+            value: entry.cli,
+            label: entry.name,
+            source: 'custom',
+            modelSelection: { allowCustomId: true, options: [] },
+            chatOnly: true,
+            installed: true,
+            resolvedPath: entry.resolvedPath,
+          },
+        ]
+      : [],
+  )
+  return [...options.filter((option) => !isCustomAgentCli(option.value)), ...added]
 }
 
 // Effective model for a launch surface: the surface's own override only when

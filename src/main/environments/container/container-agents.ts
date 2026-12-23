@@ -100,7 +100,7 @@ export const AGENTS: readonly AgentRecipe[] = [
   },
   { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
   { cli: 'opencode', name: 'OpenCode', npm: 'opencode-ai', version: '1.19.5', binary: 'opencode' },
-  { cli: 'grok', name: 'Grok', npm: '@xai-official/grok', version: '1.0.77', binary: 'grok' },
+  { cli: 'grok', name: 'Grok Build', npm: '@xai-official/grok', version: '1.0.77', binary: 'grok' },
   // Cursor publishes each build of its agent at a versioned address, with a
   // .sha256 file beside it. The sums below were read from those files.
   {

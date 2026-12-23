@@ -7,6 +7,7 @@ import type {
   EnvironmentId,
   StudioAgentSurfacePush,
   StudioEditorShown,
+  StudioSecretAsk,
   StudioSurfaceUp,
   StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -89,7 +90,8 @@ type ConversationTransportResult =
   | { ok: true; session?: ConversationSessionSummary; notice?: string }
   // `code` as the runtime names a refusal (`session_not_found`: the session is
   // gone there; `busy`: a turn runs there, to send again after `retryAfterMs`).
-  | { ok: false; message: string; code?: string; retryAfterMs?: number }
+  // `untilTurnEnds`: a busy one that stays so for as long as the turn runs.
+  | { ok: false; message: string; code?: string; retryAfterMs?: number; untilTurnEnds?: true }
 
 /**
  * The environment a chat runs in, as its server names it: what a chat view
@@ -158,6 +160,12 @@ export type ConversationTransport = {
   /** Switch a running session's model; absent where the transport cannot. */
   setModel?(input: ConversationSetModelInput): Promise<ConversationTransportResult>
   /**
+   * Move the chat to another agent of the machine that runs it, by the id of
+   * that agent's CLI. Its session is over then, and the next message starts
+   * the new agent's. Offered only where `capabilities.agentSwitch` is.
+   */
+  switchAgent?(input: { key: ConversationKey; cli: string; modelId: string }): Promise<ConversationTransportResult>
+  /**
    * Set the reasoning effort the chat runs at from its next turn, on the
    * machine that keeps it; none is its provider's own default. Absent for a
    * chat here, whose record is the one the view writes and the runtime reads.
@@ -166,6 +174,12 @@ export type ConversationTransport = {
    * (`conversation-reasoning-effort`).
    */
   setReasoningEffort?(input: { sessionId: string; effort?: string }): Promise<ConversationTransportResult>
+  /**
+   * Turn the faster speed of the chat's model on or off from its next turn, on
+   * the machine that runs the chat, whose record every turn reads. Offered
+   * only for a model that the chat's catalog says has one.
+   */
+  setFastMode(input: { key: ConversationKey; on: boolean }): Promise<ConversationTransportResult>
   // The chat's server holds its queue, keeps its scheduled messages and sends
   // the resume after a usage limit. Each call names the chat (`key`), as the
   // view keys every call; a paired machine's transport names it by its own key.
@@ -173,16 +187,28 @@ export type ConversationTransport = {
    * Hand a message to the server the chat runs on, to hold until the turn
    * ends and send then; answered once it holds it. Used where
    * `capabilities.hostQueue` is, with what it carries beside its words only
-   * where `capabilities.hostQueueAttachments` is.
+   * where `capabilities.hostQueueAttachments` is. `leaves` is asked once, when
+   * what it carries is uploaded and the message is about to go: on false it is
+   * not sent, its uploads are given back, and the answer is a refusal.
    */
   queue?(
-    input: { key: ConversationKey } & Pick<
+    input: { key: ConversationKey; leaves?: () => boolean } & Pick<
       ConversationSendRequest<ConversationImageAttachment>,
       'message' | 'attachments' | 'skills' | 'mentions' | 'files'
     >,
   ): Promise<ConversationTransportResult>
   /** Take back a message that server holds, by its id there. */
   cancelQueued?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
+  /** Send a message that server holds ahead of the others: into the running turn, or in place of it. */
+  sendQueuedNow?(input: { key: ConversationKey; queuedId: string }): Promise<ConversationTransportResult>
+  /** Let the messages that a Stop held back on that server go on. */
+  resumeQueued?(input: { key: ConversationKey }): Promise<ConversationTransportResult>
+  /** Put a message that server holds before another it holds, or last with none named. */
+  moveQueued?(input: {
+    key: ConversationKey
+    queuedId: string
+    beforeId?: string
+  }): Promise<ConversationTransportResult>
   /**
    * Stop the server the chat runs on watching one of its pull requests
    * (`pullRequests.unwatch` on its Studio). A server whose Studio does not
@@ -278,11 +304,11 @@ export type ConversationTransport = {
   fork?(input: ChatForkInput): Promise<ChatForkResult>
   /**
    * A step's picture as a data URL, asked of the machine the conversation runs
-   * on by the step's id. Absent for a local chat, which reads it off this disk.
+   * on by the step's id (and, for one of those it returned, its place among them). Absent for a local chat, which reads it off this disk.
    * `unsupported` is a machine that does not serve pictures: the picture stays
    * over there.
    */
-  toolImage?(input: { toolUseId: string }): Promise<ConversationToolImageResult>
+  toolImage?(input: { toolUseId: string; image?: number }): Promise<ConversationToolImageResult>
   /** Start the chat's provider session here. Present where `capabilities.startSession` is. */
   startSession?(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult>
   /** Revert a turn's files from its checkpoint, or preview that. Used where `capabilities.checkpointRevert` is. */
@@ -316,8 +342,9 @@ export type ConversationTransport = {
    * Reconnect, switch or sign in to one of a live chat's MCP servers, where
    * the session lists the action (`capabilities.mcpServerActions`). A paired
    * machine's chat has it too, its session listing an action only where that
-   * machine takes the command (`conversation-mcp-server-actions`), and never
-   * a sign-in, whose callback that machine's CLI waits for there.
+   * machine takes the command (`conversation-mcp-server-actions`). A sign-in
+   * there is finished with the address that the browser ended on
+   * (`callbackUrl`), since that machine's CLI waits for its callback there.
    */
   mcpServerAction?(input: ConversationMcpServerActionInput): Promise<ConversationMcpServerActionResult>
   /**
@@ -377,11 +404,31 @@ export type ConversationTransport = {
   /** A press on a surface that the chat's agent drew, under the viewer of the newest envelope (`agentSurfaces.act`). */
   actOnAgentSurface?(input: { viewer: string; up: StudioSurfaceUp; commandId: string }): Promise<unknown>
   /**
+   * Follow the secrets that the chat's agent asked the person for
+   * (`agentSecrets.asks`), on the Studio the chat lives on. The follower hears
+   * whether this connection's grant may answer, then every ask on each change.
+   */
+  followSecretAsks?(input: { key: ConversationKey }, follower: SecretAsksFollower): () => void
+  /** What the person typed for an ask (`agentSecrets.save`): it goes nowhere else, and is never read back. */
+  saveSecret?(input: { key: ConversationKey; name: string; values: Record<string, string> }): Promise<SecretAnswered>
+  /** Decline an ask that waits, or forget what was saved for one (`agentSecrets.dismiss`). */
+  dismissSecret?(input: { key: ConversationKey; name: string }): Promise<SecretAnswered>
+  /**
    * The Studio this window belongs to: providers, files, plans and command
    * lists. The same for every chat in the window, whichever machine it runs on.
    */
   services: ChatServices
 }
+
+/** Who hears the secrets that a chat's agent asked for. */
+export type SecretAsksFollower = {
+  /** Whether this connection's grant may answer, said before the first push. */
+  onAccess(canAnswer: boolean): void
+  onAsks(asks: readonly StudioSecretAsk[]): void
+  /** There is nothing more to hear: the subscription ended, or that Studio keeps no asks. */
+  onEnd(): void
+}
+export type SecretAnswered = { ok: true } | { ok: false; message: string }
 
 /** Who hears a surface that a chat's agent drew. */
 export type AgentSurfaceFollower = {
@@ -438,7 +485,7 @@ const windowServices: ChatServices = {
     search: (rootPath, query, options) => windowChatServices().files.search(rootPath, query, options),
     cancelSearch: (channel) => windowChatServices().files.cancelSearch(channel),
     stat: (path) => windowChatServices().files.stat(path),
-    readImage: (path) => windowChatServices().files.readImage(path),
+    readImage: (path, purpose) => windowChatServices().files.readImage(path, purpose),
     repoRoot: (folderPath, hostId) => windowChatServices().files.repoRoot(folderPath, hostId),
   },
   planDocument: (input) => windowChatServices().planDocument(input),
@@ -534,6 +581,8 @@ function studioCalls(
     respond: (input) => parts().respond(input),
     setPermissionPreset: (input) => parts().setPermissionPreset(input),
     setModel: (input) => parts().setModel(input),
+    setFastMode: (input) => parts().setFastMode(input),
+    switchAgent: (input) => parts().switchAgent(input),
     attachment: (input) => parts().attachment(input),
     rewind: (input) => parts().rewind(input),
     handoff: (input) => parts().handoff(input),
@@ -553,6 +602,9 @@ function studioCalls(
       ? { pullRequestHost: (key: ConversationKey) => implementation.pullRequestHost!(key) }
       : {}),
     cancelQueued: (input) => parts().cancelQueued(input),
+    sendQueuedNow: (input) => parts().sendQueuedNow(input),
+    moveQueued: (input) => parts().moveQueued(input),
+    resumeQueued: (input) => parts().resumeQueued(input),
     scheduleSend: (input) => parts().scheduleSend(input),
     sendScheduledNow: (input) => parts().sendScheduledNow(input),
     cancelScheduled: (input) => parts().cancelScheduled(input),
@@ -562,6 +614,9 @@ function studioCalls(
     writeFileView: (input) => parts().writeFileView(input),
     followAgentSurface: (input, follower) => parts().followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts().actOnAgentSurface(input),
+    followSecretAsks: (input, follower) => parts().followSecretAsks(input, follower),
+    saveSecret: (input) => parts().saveSecret(input),
+    dismissSecret: (input) => parts().dismissSecret(input),
     services: implementation.services,
   }
 }
@@ -619,6 +674,7 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'readFileView',
   'readEditorState',
   'followAgentSurface',
+  'followSecretAsks',
   'searchMentions',
   'listCommands',
 ])

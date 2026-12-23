@@ -396,6 +396,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       createStudioChatBackend({
         conversation: createConversationService(core.conversations),
         commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
+        onStop: (sessionId) => core.holdQueueOf(sessionId),
         readableRoots: () => knownFolders(core.workspaceRegistry, options.dataDir),
         writableRoots: () => workspaceFolders(core.workspaceRegistry),
         commands: (input) => conversationCommands.list(input),

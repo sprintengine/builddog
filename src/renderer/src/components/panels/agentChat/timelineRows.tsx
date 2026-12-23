@@ -33,6 +33,7 @@ import {
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { openFileSurface } from '../../../utils/openFileSurface'
 import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
+import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
@@ -76,6 +77,10 @@ import {
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
+import { failureSignsIn } from './cliSignIn'
+import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import { SignInWords } from './signInWords'
+import { SubagentSignInsAt } from './SubagentSignIn'
 import {
   presentAgentFailure,
   type AgentFailureAction,
@@ -140,19 +145,6 @@ export type TimelineChrome = {
   onOpenAgentSettings?: () => void
   // Compacts the conversation, for a turn that no longer fit its context window.
   onCompact?: () => void
-}
-
-// Each CLI's own sign-in, as its maker documents it: what someone types in a
-// terminal to renew the login a chat turn failed on.
-// not-copy: Shell commands that are typed into a terminal, which the shell reads rather than a person.
-const CLI_SIGN_IN_COMMAND: Readonly<Record<string, string>> = {
-  'claude-code': 'claude auth login',
-  codex: 'codex login',
-  cursor: 'agent login',
-  opencode: 'opencode auth login',
-  grok: 'grok login',
-  'kimi-code': 'kimi login',
-  antigravity: 'agy acp --login',
 }
 
 // A message's actions (copy, clock, revert) rest hidden so a read-through is
@@ -532,6 +524,7 @@ export function AssistantTurnBlock({
         />
       ) : null}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
+      <SubagentSignInsAt places={tools.map((tool) => tool.id)} />
       {/* Thinking since the last step: the whole turn's when it ran none. */}
       {trailing && working ? (
         <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />
@@ -861,7 +854,7 @@ function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: Tr
 
 const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: TranscriptToolEntry[] }) {
   const context = useConversationLinkContext()
-  const { settled, running, kind, failed, summary, lines } = useMemo(() => {
+  const { settled, running, kind, failed, summary, lines, pictures } = useMemo(() => {
     const settled = tools.filter((tool) => tool.status !== 'running')
     return {
       settled,
@@ -871,6 +864,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       // The lines that the run's file edits added and removed, as the pill
       // after its words shows them; absent when none of its steps edited one.
       lines: stepsLineCounts(settled.map(lineCountedStep)),
+      pictures: picturesOfSteps(settled),
     }
   }, [tools])
   const linesWords = lines
@@ -922,6 +916,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       ) : (
         settled.map(step)
       )}
+      {pictures.length ? <StepPictures pictures={pictures} /> : null}
       {running.map(step)}
     </div>
   )
@@ -1171,7 +1166,8 @@ export function TurnErrorBlock({
   // Only the chat's latest turn, failed, offers a sign-in: an older failure
   // in the history is drawn as it always was.
   const latestFailure = chrome.retryTurnId === entry.turnId && chrome.latestTurnId === entry.turnId
-  const onSignIn = has('sign_in') && latestFailure ? chrome.onSignIn : undefined
+  const onSignIn =
+    has('sign_in') && latestFailure && failureSignsIn(chrome.cli, entry.failure) ? chrome.onSignIn : undefined
   // A config file the CLI could not read opens on the chat's own machine: as
   // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
   // distribution's by the spelling the file pane asks that machine by
@@ -1196,28 +1192,15 @@ export function TurnErrorBlock({
       : undefined
   const detailsId = useId()
   const kept = words.messageIsKept
-  // Where Studio cannot open the sign-in itself, the copy names the command of
-  // the CLI this chat drives, set as code so it reads as something to type.
-  // A provider with no known command is told to sign in, not given another
-  // CLI's command that would do nothing for it.
-  const command = chrome.cli ? CLI_SIGN_IN_COMMAND[chrome.cli] : undefined
   const message: React.ReactNode =
     presented.kind !== 'auth_expired' ? (
       `${presented.sentence} ${kept}`
-    ) : command ? (
-      <>
-        {words.signInFailedRunCommand(
-          <code
-            key="command"
-            className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone"
-          >
-            {command}
-          </code>,
-        )}
-        {kept}
-      </>
+    ) : isCustomAgentCli(chrome.cli) && detail ? (
+      `${detail} ${kept}`
     ) : (
-      `${words.signInFailedSignInTo(chrome.assistantName)} ${kept}`
+      <>
+        <SignInWords cli={chrome.cli} name={chrome.assistantName} /> {kept}
+      </>
     )
   const signIn = () => {
     if (!onSignIn || signingIn) return

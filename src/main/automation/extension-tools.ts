@@ -119,8 +119,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'sections, MCP tools, chats and more to BuildDog) as a project ready to build: extension/extension.json, ' +
       'TypeScript source that loads with no build step, tests against the SDK fake hosts and its headless panel ' +
       'viewer, and the check and dev-loop scripts, and IDEA.md holding the brief. An extension belongs to a ' +
-      'server: its worker owns each panel as data, and the desktop window, a paired window, a browser tab ' +
-      'and the phone draw it.' +
+      'server.' +
       ' Use it whenever you are asked to build an extension, plugin or ' +
       'module for BuildDog, rather than writing those files yourself. It never writes over anything: ' +
       'the folder must be new or empty, and one that already holds an extension is handed back untouched. Before ' +

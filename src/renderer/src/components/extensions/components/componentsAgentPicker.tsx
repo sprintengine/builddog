@@ -18,13 +18,12 @@
 // render that has not caught up with it leaves the person's choice on screen.
 
 import { useMemo, type JSX } from 'react'
+import { chatRuntimeOptions, fittedReasoning, modelReasoning } from '../../ui/cliRuntimeCatalog'
 
-import { chatReasoningEfforts } from '../../../../../shared/chat-reasoning-efforts'
 import { copy } from '../../../../../shared/copy'
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { CliModelPickerButton } from '../../ui/CliModelPicker'
-import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TriggerButton } from '../../ui/TriggerButton'
 import { callbackOf, editAckOf, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
@@ -35,24 +34,6 @@ type Props = { node: ComponentNode; path: string }
 export type AgentChoiceArgs = { cli: string; model?: string; effort?: string }
 
 const t = copy.extensions.components.componentsAgentPicker
-
-/**
- * The runtimes as a chat runs them: each one's effort levels narrowed to the
- * ones that its chat provider runs, as `create` checks them. A runtime whose
- * chat runs none of its levels offers no effort, and a default that its chat
- * does not run is dropped.
- */
-export function chatRuntimeOptions(options: ReadonlyArray<CliRuntimeOption>): CliRuntimeOption[] {
-  return options.map((option) => {
-    if (!option.reasoningSelection) return option
-    const { reasoningSelection, ...rest } = option
-    const runs = chatReasoningEfforts(option.value)
-    const levels = reasoningSelection.levels.filter((level) => runs.includes(level.id))
-    if (levels.length === 0) return rest
-    const keepsDefault = reasoningSelection.default !== undefined && runs.includes(reasoningSelection.default)
-    return { ...rest, reasoningSelection: { levels, ...(keepsDefault ? { default: reasoningSelection.default } : {}) } }
-  })
-}
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
 
@@ -125,14 +106,14 @@ export function AgentPickerView({ node }: Props): JSX.Element {
           })
         }
         onSelectCli={(cli) => change({ cli })}
-        // A model chosen on the same runtime keeps the effort; another runtime's levels are its own.
-        onSelectModel={(cli, model) =>
-          change({
-            cli,
-            ...(model ? { model } : {}),
-            ...(onSame(cli) && choice?.effort ? { effort: choice.effort } : {}),
-          })
-        }
+        // A model chosen on the same runtime keeps the effort, as that model can run it.
+        onSelectModel={(cli, model) => {
+          const option = options.find((entry) => entry.value === cli)
+          const effort = onSame(cli)
+            ? fittedReasoning(choice?.effort, modelReasoning(option, model ?? undefined))
+            : undefined
+          change({ cli, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
+        }}
       />
     </span>
   )

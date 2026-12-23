@@ -15,8 +15,8 @@ import { claudeStatusLineUpdates } from './sources'
 
 // The latest usage-limit reading per provider, merged from whatever the agents
 // report as they run: a Claude chat's `rate_limit_event`s, a Claude terminal's
-// status line, a Codex app-server's `account/rateLimits/*`. Nothing here asks a
-// provider for anything; it only keeps what it is told, and says when that
+// status line, a Codex app-server's `account/rateLimits/*`, or the answer to a
+// question that sends no message (refresh.ts). It keeps what it is told, and says when that
 // changed (for the renderer) and when a turn hit a limit (for whatever waits
 // to resume it).
 //
@@ -83,6 +83,12 @@ export type UsageLimitsStore = {
   noteProvided(provider: UsageLimitProvider, reading: ProvidedUsageReading | null, at?: number): void
   /** A turn failed on a usage limit. Marks the window it named, and tells `onLimitHit`'s listeners. */
   noteLimitHit(hit: Omit<UsageLimitHit, 'at'> & { at?: number }): void
+  /**
+   * Whether the provider's CLI gave its reading before `at`, so that asking it
+   * again is worth it: never for one on an API key, one that never reported, or
+   * one whose reading an extension gives.
+   */
+  readableBefore(provider: UsageLimitProvider, at: number): boolean
   /** One snapshot per provider with something to show: never an API-billed one, never one with no windows. */
   state(): UsageLimitsState
   /** "Is this provider rate-limited now, and until when?" */
@@ -313,6 +319,10 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
       }
       for (const listener of hitListeners) listener(hit)
       publish()
+    },
+    readableBefore(provider, at) {
+      const entry = entries.get(provider)
+      return Boolean(entry && !entry.provided && reportedSnapshotOf(provider, entry) && entry.observedAt < at)
     },
     state,
     rateLimit(provider, now = clock()) {

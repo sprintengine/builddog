@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { BottomSheet } from "../../components/BottomSheet";
@@ -281,22 +281,29 @@ export function SendTimeEditor({
   at,
   onChange,
   timezone,
+  wakes = false,
+  onTyping,
 }: {
   at: number;
   onChange: (at: number) => void;
   /** Said under the readout where the zone matters: a scheduled agent's. */
   timezone?: string;
+  /** The time a snoozed chat comes back at: its sheet offered the quick times already. */
+  wakes?: boolean;
+  onTyping?: (time: ScheduleTime | null) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const now = useNow(true);
   const passed = at <= now;
   return (
     <View style={styles.editor}>
-      <View accessibilityLabel={copy.phone.scheduled.scheduleSheet.quickTimes} style={styles.wrap}>
-        {quickSendTimes(now).map((choice) => (
-          <OptionChip key={choice.label} label={choice.label} onPress={() => onChange(choice.at)} selected={choice.at === at} />
-        ))}
-      </View>
+      {wakes ? null : (
+        <View accessibilityLabel={copy.phone.scheduled.scheduleSheet.quickTimes} style={styles.wrap}>
+          {quickSendTimes(now).map((choice) => (
+            <OptionChip key={choice.label} label={choice.label} onPress={() => onChange(choice.at)} selected={choice.at === at} />
+          ))}
+        </View>
+      )}
       <View style={styles.row}>
         <Section label={copy.phone.scheduled.scheduleSheet.on}>
           <View style={styles.stepper}>
@@ -311,10 +318,10 @@ export function SendTimeEditor({
           </View>
         </Section>
         <Section label={copy.phone.scheduled.scheduleSheet.at}>
-          <TimeField onChange={(minutes) => onChange(withMinutesOfDay(at, minutes))} time={minutesOfDay(at)} />
+          <TimeField onChange={(minutes) => onChange(withMinutesOfDay(at, minutes))} onTyping={onTyping} time={minutesOfDay(at)} />
         </Section>
       </View>
-      <View accessibilityLabel={copy.phone.scheduled.scheduleSheet.whenItSends} accessibilityLiveRegion="polite" style={styles.readout}>
+      <View accessibilityLabel={wakes ? copy.phone.scheduled.scheduleSheet.whenItWakes : copy.phone.scheduled.scheduleSheet.whenItSends} accessibilityLiveRegion="polite" style={styles.readout}>
         {passed ? (
           <Text style={styles.readoutError}>{copy.phone.scheduled.scheduleSheet.thatTimeHasPassedPick}</Text>
         ) : (
@@ -326,6 +333,29 @@ export function SendTimeEditor({
       </View>
       {timezone ? <ZoneLine timezone={timezone} /> : null}
     </View>
+  );
+}
+
+/** A snooze's own wake time, in the sheet that offered the others. */
+export function SnoozeTimePicker({ label, onPick }: { label: string; onPick: (wakeAt: number) => void }) {
+  const styles = useThemedStyles(createStyles);
+  const now = useNow(true);
+  const [at, setAt] = useState(() => defaultSendAt(Date.now()));
+  // The button takes a tap while the time field still has the keyboard, and
+  // the field hands its time over only as it is left.
+  const typing = useRef<ScheduleTime | null>(null);
+  const pick = () => {
+    const wakeAt = typing.current === null ? at : withMinutesOfDay(at, typing.current);
+    if (wakeAt > Date.now()) onPick(wakeAt);
+    else setAt(wakeAt);
+  };
+  return (
+    <>
+      <SendTimeEditor at={at} onChange={setAt} onTyping={(time) => { typing.current = time; }} wakes />
+      <View style={styles.done}>
+        <PrimaryButton disabled={at <= now} label={label} onPress={pick} />
+      </View>
+    </>
   );
 }
 
@@ -524,7 +554,18 @@ function StepButton({
  * is done or focus leaves; one that does not read goes back to what it was. A
  * bare hour keeps the AM/PM the field already had.
  */
-function TimeField({ time, onChange, onRemove }: { time: ScheduleTime; onChange: (time: ScheduleTime) => void; onRemove?: () => void }) {
+function TimeField({
+  time,
+  onChange,
+  onTyping,
+  onRemove,
+}: {
+  time: ScheduleTime;
+  onChange: (time: ScheduleTime) => void;
+  /** What the field reads as while it is typed in, before it is left; null when it does not read. */
+  onTyping?: (time: ScheduleTime | null) => void;
+  onRemove?: () => void;
+}) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const shown = formatScheduleTime(time);
@@ -541,7 +582,10 @@ function TimeField({ time, onChange, onRemove }: { time: ScheduleTime; onChange:
         accessibilityLabel={copy.phone.scheduled.scheduleSheet.timeOfDay}
         autoCorrect={false}
         onBlur={commit}
-        onChangeText={setText}
+        onChangeText={(next) => {
+          setText(next);
+          onTyping?.(parseScheduleTime(next, shown.meridiem));
+        }}
         onSubmitEditing={commit}
         placeholderTextColor={colors.textSubtle}
         returnKeyType="done"

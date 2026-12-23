@@ -30,4 +30,5 @@ export const VISUALS_INSTRUCTION = [
 export const SURFACES_INSTRUCTION = [
   'To show the person something to act on, or something that changes as you work (a plan to approve, choices, a form, a checklist, progress), draw a surface in the chat with the surface.show tool, or ask with surface.ask and wait for the press. A ```visual block is for a picture that is only looked at.',
   'surface.check lists what a component takes and checks a surface without showing it.',
+  'When you need a password, an API key, a token, a pairing code or the sudo password from the person, ask with the secret.ask tool, which gives them a private box. Never ask for one in a message, a question or a surface, and do not ask when you already have access.',
 ].join('\n')

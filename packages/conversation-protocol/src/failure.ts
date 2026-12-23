@@ -56,6 +56,8 @@ export type AgentFailure = {
   path?: string
   /** The agent CLI it is about (`codex`, `claude-code`). */
   cli?: string
+  /** Set on a failed sign-in of an agent that the person added, when a terminal can be opened to sign in to it. */
+  terminalSignIn?: true
 }
 
 const KNOWN: ReadonlySet<string> = new Set(AGENT_FAILURE_KINDS)
@@ -72,5 +74,6 @@ export function readAgentFailure(value: unknown): AgentFailure | null {
     ...(typeof record.resetAt === 'number' && Number.isFinite(record.resetAt) ? { resetAt: record.resetAt } : {}),
     ...(typeof record.path === 'string' && record.path ? { path: record.path } : {}),
     ...(typeof record.cli === 'string' && record.cli ? { cli: record.cli } : {}),
+    ...(record.terminalSignIn === true ? { terminalSignIn: true as const } : {}),
   }
 }

@@ -1,7 +1,8 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
-import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
+import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
+import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
 import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
@@ -19,13 +20,17 @@ import type {
   ConversationGoalStatus,
   ConversationMcpServer,
   ConversationPermissionPreset,
+  ConversationQuestion,
   ConversationSubagentState,
   ConversationTurnUsage,
 } from '../../shared/conversation-runtime'
 import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type {
   ConversationProviderAdapter,
+  ConversationProviderSteerResult,
+  MockAdapterRewindInput,
   MockAdapterSessionInput,
+  MockAdapterSteerInput,
   MockAdapterTurnInput,
 } from './conversation-provider-adapter'
 import {
@@ -69,6 +74,7 @@ import type {
   ThreadItem,
   TurnPlanUpdatedNotification,
 } from './codex-protocol'
+import type { AskForApproval } from './codex-protocol/v2/AskForApproval'
 import { studioGatewayForChat, withStudioGateway, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { GATEWAY_WORKTREE_LEASE_TOOLS, isInGitCheckout, worktreeLeaseInstruction } from './worktree-lease-guidance'
 import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
@@ -170,9 +176,9 @@ type ActiveTurn = {
   textItems: Set<string>
   // The message whose text was streamed last, until a tool comes between.
   textItem: string | null
-  items: Map<string, RecordValue>
-  outputBytes: Map<string, number>
-  deferredApprovals: Map<string, (item: RecordValue) => void>
+  // The part of the thinking that streamed last, until text or a tool comes
+  // between.
+  thoughtPart: string | null
   message: string
   text: string
   // The agent message said last, and its item: what `turn_completed` reports
@@ -189,6 +195,12 @@ type ActiveTurn = {
   // A turn Codex started by itself, working toward its goal, rather than one
   // a message here started. It reaches the chat over the session channel.
   selfStarted: boolean
+  // A turn that Codex knows nothing of, opened to hold what a subagent asked
+  // while no turn ran. It ends with its last card (settleCards).
+  carrier: boolean
+  // Codex ended the turn while a subagent's card was up: the end, once that
+  // card is answered.
+  heldEnd: (() => void) | null
   // Stop's pause of a running goal, sent before the turn is interrupted.
   pausing: Promise<void> | null
   // Notes already written this turn, so a failure Codex retries reads once.
@@ -201,32 +213,72 @@ type ActiveTurn = {
 // that started it.
 type Child = {
   toolUseId: string
+  // It was spawned by a thread that never asks, and runs under that policy.
+  neverAsks: boolean
+  description: string
   lastText: string
   done: boolean
+  // The turn its thread is running, which is what stopping it names.
+  turnId: string | null
+  // It works on past the turn that started it, and the chat has been told.
+  background: boolean
+  // The person stopped it: the commands it leaves running end with it.
+  stopping: boolean
+}
+// One of Codex's steps. A command can outlive its turn, so the chat keeps
+// them and not the turn, and each knows where it was drawn.
+type Step = {
+  // The turn here that it started in; none for a subagent's between turns.
+  turnId: string | undefined
+  threadId: string
+  lane: string | undefined
+  // As it started; once it is done, only that it was seen.
+  item: RecordValue
+  done: boolean
+  // What Codex calls the terminal of a command that runs on without a turn.
+  processId?: string
+  command?: string
+  stopping?: boolean
+}
+type PendingRequest = {
+  rpcId: string | number
+  // The thread that asked, a subagent's or the chat's own.
+  threadId: string
+  kind: 'tool' | 'question' | 'elicitation'
+  questions?: RecordValue[]
+  // The answer an elicitation's approval sends (`codexElicitationAccept`).
+  accept?: RecordValue
+  // Set on a card that asks an elicitation's questions: takes the answers, null
+  // when the card was dismissed, or undefined when Codex let the request go.
+  // Whoever asked answers Codex.
+  asked?: (answers: Record<string, string> | null | undefined) => void
 }
 type Session = {
   closed: boolean
   input: MockAdapterSessionInput
   threadId: string | null
-  // A fork's first connection branches this thread through this turn
-  // (`thread/fork`) instead of resuming one of its own.
+  // A fork's first connection, or the first after a rewind, branches this
+  // thread through this turn (`thread/fork`) instead of resuming one of its own.
   forkFrom: { threadId: string; lastTurnId: string } | null
   transport: CodexRpcTransport | null
   starting?: Promise<void>
   turn: ActiveTurn | null
-  // An `elicitation` keeps the answer an approval sends (`codexElicitationAccept`).
-  pending: Map<
-    string,
-    {
-      rpcId: string | number
-      kind: 'tool' | 'question' | 'elicitation'
-      questions?: RecordValue[]
-      accept?: RecordValue
-    }
-  >
+  pending: Map<string, PendingRequest>
+  steps: Map<string, Step>
+  outputBytes: Map<string, number>
+  // Patch approvals waiting for the step that carries their diff.
+  deferredApprovals: Map<string, (item: RecordValue) => void>
+  // The background commands the chat was last told of.
+  toldCommands: string
+  // A turn that has ended while its events are still being read, and what the
+  // chat is told meanwhile: said straight away it would overtake them.
+  draining: ActiveTurn | null
+  held: ConversationEvent[]
   // Completed exchanges of this process, replayed with the persisted history
   // when the thread they belonged to cannot be resumed.
   history: Array<{ user: string; assistant: string }>
+  // How much of that history stood at the end of each of Codex's turns.
+  historyAt: Map<string, number>
   replayHistory: boolean
   lastActivityAt: number
   spawnedAt: number | null
@@ -252,6 +304,8 @@ type Session = {
   // The turn that ended last here, which a turn Codex starts by itself right
   // after it follows.
   lastTurnId: string | null
+  // Codex's own last turn, which a carrier's end still stands at.
+  lastNativeId: string | null
   // How the app-server was last started (its executable, folder and
   // environment), so a configuration Codex could not load can be looked into
   // with the same `codex` where it runs.
@@ -262,6 +316,22 @@ type Session = {
   // The skills Codex listed for the chat's folder, latest asking first: what
   // a `$name` in a message is matched against at `turn/start`.
   skills?: Promise<CodexListedSkill[]>
+  // The person's own config says how Codex summarises its thinking, so no
+  // turn asks for anything else.
+  ownReasoningSummary?: boolean
+  // The person's own config names a speed, which only the chat's switch overrides.
+  ownServiceTier?: boolean
+  // The thread is on its model's faster speed. Codex keeps a turn's speed on
+  // the thread, a resumed one included, so leaving it has to be said.
+  threadFast?: boolean
+  // The effort that Codex's own config or the model gives a thread, and the
+  // one that it is on. A turn's effort stays with the thread too, so going back
+  // to its own has to be said. A resumed thread's own is known from the config.
+  ownEffort?: string
+  threadEffort?: string
+  // The thread runs under the bypass policy, which leaves Codex asking about
+  // the few commands that its own rules hold back (CODEX_NEVER_ASK).
+  neverAsks: boolean
 }
 export type CodexConversationProviderOptions = {
   resolveExecutable?: (input: MockAdapterSessionInput) => Promise<string>
@@ -290,11 +360,32 @@ export type CodexConversationProviderOptions = {
 }
 
 /**
+ * Codex's `never`, but for what an MCP server asks the person. Under `never`
+ * Codex answers those questions itself, with a no, so a server that needs an
+ * answer could not be used at all.
+ *
+ * It is no looser than `never`. The one difference that Codex shows is a
+ * command that its own rules hold back, such as `rm -rf`: `never` refuses it
+ * and this asks. This adapter then answers with the refusal (`neverAsks`), so
+ * the command ends the same way and nobody is asked.
+ */
+const CODEX_NEVER_ASK: AskForApproval = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+}
+
+/**
  * The approval and sandbox override for a preset, matching the terminal
  * launch. Codex takes both on every `turn/start`, so a change reaches the next
  * turn without restarting anything.
  *
- * - `bypass` is Codex's YOLO: never ask, full access.
+ * - `bypass` is Codex's YOLO: never ask about a command or an edit, full
+ *   access (CODEX_NEVER_ASK).
  * - `auto` is Codex's own auto-review, what a terminal's `--approve-for-me`
  *   sets: it reads, edits and runs commands inside the workspace sandbox
  *   without asking, and a request to go past it (a write outside the
@@ -329,14 +420,14 @@ export function codexPermissionPolicy(
   preset: ConversationPermissionPreset = 'none',
   mode?: string,
 ): {
-  approvalPolicy?: 'never' | 'on-request' | 'untrusted'
+  approvalPolicy?: AskForApproval
   approvalsReviewer?: 'user' | 'auto_review'
   sandbox?: 'danger-full-access' | 'workspace-write' | 'read-only'
   sandboxPolicy?: Record<string, unknown>
 } {
   if (preset === 'bypass')
     return {
-      approvalPolicy: 'never',
+      approvalPolicy: CODEX_NEVER_ASK,
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
       sandboxPolicy: { type: 'dangerFullAccess' },
@@ -390,9 +481,18 @@ export function createCodexConversationProvider(
   }
   // To the turn running, or outside one to the chat. A turn Codex started by
   // itself has no send to read its events, which go to the chat as they come.
+  // The runtime drops a stopped turn's events, so what belongs to no turn goes
+  // around one.
   function deliver(state: Session, next: ConversationEvent) {
-    if (state.turn && !state.turn.selfStarted) state.turn.queue.push(next)
+    const turn = state.turn
+    if (turn && !turn.selfStarted && !(turn.cancelled && next.payload?.turnId === undefined)) turn.queue.push(next)
+    else if (state.draining) state.held.push(next)
     else state.input.onSessionEvent?.(next)
+  }
+  // The ended turn's events have all been read: what waited behind them goes.
+  function drained(state: Session) {
+    state.draining = null
+    for (const next of state.held.splice(0)) state.input.onSessionEvent?.(next)
   }
   // A failure Codex reported as a configuration it could not load, with the
   // file and the fault added (codex-config-failure.ts). Any other failure, or
@@ -431,15 +531,25 @@ export function createCodexConversationProvider(
     permissionRefused = false,
   ) {
     if (!state.turn) return
-    for (const requestId of state.pending.keys()) emit(state, 'approval_resolved', { requestId, approved: false })
-    state.pending.clear()
-    if (!failure && !interrupted && !state.turn.cancelled && !state.turn.compact && !state.turn.goal)
+    for (const requestId of Array.from(state.pending.keys())) refuse(state, requestId)
+    // Finished steps are kept only as having been seen, which is over now.
+    for (const [id, step] of state.steps)
+      if (step.done) {
+        state.steps.delete(id)
+        state.outputBytes.delete(id)
+      }
+    const { compact, goal, carrier, cancelled } = state.turn
+    if (!failure && !interrupted && !cancelled && !compact && !goal && !carrier)
       state.history.push({ user: state.turn.message, assistant: state.turn.text })
     state.lastTurnId = state.turn.id
     // Where the thread stood once this turn was over: the turn a fork made at
     // its end branches the thread through (`thread/fork`'s `lastTurnId`).
-    const providerCursor =
-      state.threadId && state.turn.nativeId ? { sessionId: state.threadId, at: state.turn.nativeId } : null
+    if (state.turn.nativeId) {
+      state.lastNativeId = state.turn.nativeId
+      state.historyAt.set(state.turn.nativeId, state.history.length)
+    }
+    const at = carrier ? state.lastNativeId : state.turn.nativeId
+    const providerCursor = state.threadId && at ? { sessionId: state.threadId, at } : null
     const reply = state.turn.reply.trim() ? state.turn.reply : ''
     emit(state, failure ? 'turn_failed' : 'turn_completed', {
       ...(failure
@@ -458,11 +568,16 @@ export function createCodexConversationProvider(
       ...(providerCursor ? { providerCursor } : {}),
     })
     if (state.turn.watchdog) clearTimeout(state.turn.watchdog)
+    if (!state.turn.selfStarted) state.draining = state.turn
     state.turn.queue.end()
     state.turn.settle()
     state.turn = null
   }
-  function newTurn(id: string, message: string, kind: { compact?: boolean; goal?: boolean; selfStarted?: boolean }) {
+  function newTurn(
+    id: string,
+    message: string,
+    kind: { compact?: boolean; goal?: boolean; selfStarted?: boolean; carrier?: boolean },
+  ) {
     let settle = () => {}
     const ended = new Promise<void>((resolve) => {
       settle = resolve
@@ -478,9 +593,7 @@ export function createCodexConversationProvider(
       queue: new EventQueue(),
       textItems: new Set(),
       textItem: null,
-      items: new Map(),
-      outputBytes: new Map(),
-      deferredApprovals: new Map(),
+      thoughtPart: null,
       message,
       text: '',
       reply: '',
@@ -489,6 +602,8 @@ export function createCodexConversationProvider(
       compact: kind.compact === true,
       goal: kind.goal === true,
       selfStarted: kind.selfStarted === true,
+      carrier: kind.carrier === true,
+      heldEnd: null,
       pausing: null,
       notes: new Set(),
       plans: 0,
@@ -500,9 +615,9 @@ export function createCodexConversationProvider(
   // to the runtime over the session channel, which keeps the chat working
   // until it ends and holds the person's next message until then. It names
   // the turn it follows, which the runtime may still be closing.
-  function openSelfStartedTurn(state: Session, nativeId: string) {
+  function openSelfStartedTurn(state: Session, nativeId: string, carrier = false) {
     if (!state.input.onSessionEvent) return
-    const turn = newTurn(`turn_${randomUUID()}`, '', { selfStarted: true })
+    const turn = newTurn(`turn_${randomUUID()}`, '', { selfStarted: true, carrier })
     turn.nativeId = nativeId || null
     state.turn = turn
     emit(state, 'turn_started', state.lastTurnId ? { follows: state.lastTurnId } : {})
@@ -512,6 +627,37 @@ export function createCodexConversationProvider(
   function emitSessionEvent(state: Session, type: ConversationEvent['type'], payload: RecordValue) {
     state.lastActivityAt = Date.now()
     deliver(state, { ...event(state, type), payload })
+  }
+  // The answer that Codex takes for one of its requests. A refusal is an
+  // answer too, in the shape that each kind of request has for it.
+  function answerTo(request: PendingRequest, approved: boolean, answers?: Record<string, string>): RecordValue {
+    if (request.kind === 'elicitation') return approved && request.accept ? request.accept : { action: 'decline' }
+    if (request.kind === 'tool') return { decision: approved ? 'accept' : 'decline' }
+    return {
+      answers: Object.fromEntries(
+        (request.questions ?? []).map((question) => [
+          text(question.id),
+          { answers: approved ? [answers?.[text(question.question)] ?? ''] : [] },
+        ]),
+      ),
+    }
+  }
+  // Takes down a card that nobody will answer any more. Codex waits on every
+  // request it sends, so it is told no, unless it let the request go itself.
+  function refuse(state: Session, requestId: string, tellCodex = true) {
+    const request = state.pending.get(requestId)
+    if (!request) return
+    state.pending.delete(requestId)
+    if (request.asked) request.asked(tellCodex ? null : undefined)
+    else if (tellCodex) state.transport?.respond(request.rpcId, answerTo(request, false))
+    emit(state, 'approval_resolved', { requestId, approved: false })
+  }
+  // A turn that only its cards kept open ends with the last of them.
+  function settleCards(state: Session) {
+    const turn = state.turn
+    if (!turn || state.pending.size > 0) return
+    if (turn.heldEnd) turn.heldEnd()
+    else if (turn.carrier) finish(state)
   }
   // A line in the turn about something Codex reported beside the reply: a
   // tool that could not run, a retried error, a warning. Said once per turn.
@@ -527,6 +673,7 @@ export function createCodexConversationProvider(
   function say(state: Session, turn: ActiveTurn, itemId: string, value: string) {
     turn.textItems.add(itemId)
     if (!value) return
+    turn.thoughtPart = null
     const seam = turn.textItem !== null && turn.textItem !== itemId
     turn.textItem = itemId
     if (turn.replyItem === itemId) turn.reply += value
@@ -536,6 +683,20 @@ export function createCodexConversationProvider(
     }
     emit(state, 'content_delta', { text: seam ? `\n\n${value}` : value })
   }
+  // Codex summarises its thinking in parts, each with a heading of its own. A
+  // part that follows another starts a paragraph, as a message does.
+  function think(state: Session, turn: ActiveTurn, part: string, value: string) {
+    if (!value) return
+    const seam = turn.thoughtPart !== null && turn.thoughtPart !== part
+    turn.thoughtPart = part
+    emit(state, 'reasoning_delta', { text: seam ? `\n\n${value}` : value })
+  }
+  // A tool comes between: the text and the thinking after it are laid out as
+  // blocks of their own already.
+  function breakText(turn: ActiveTurn) {
+    turn.textItem = null
+    turn.thoughtPart = null
+  }
   // Closes the app-server so the next turn resumes the thread without the
   // approval and sandbox override an earlier turn left on it.
   function restartForPolicy(state: Session) {
@@ -544,7 +705,7 @@ export function createCodexConversationProvider(
     if (!transport) return
     state.transport = null
     state.spawnedAt = null
-    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
+    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
     transport.close()
   }
   // The extensions' servers ride the app-server's command line, which a
@@ -564,7 +725,7 @@ export function createCodexConversationProvider(
     state.transport = null
     state.spawnedAt = null
     state.extensionServers = undefined
-    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
+    endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
     transport.close()
   }
   // Ends the turn on this side and closes the app-server, whose thread the
@@ -574,7 +735,7 @@ export function createCodexConversationProvider(
     const transport = state.transport
     state.transport = null
     state.spawnedAt = null
-    if (transport) stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+    if (transport) endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
     finish(state, undefined, true)
     transport?.close()
   }
@@ -604,6 +765,9 @@ export function createCodexConversationProvider(
     const turn = state.turn
     if (!turn) return
     turn.cancelled = true
+    releaseLanes(state)
+    // Codex is not running it any more: only a card kept it open.
+    if (turn.carrier || turn.heldEnd) return finish(state, undefined, true)
     if (!turn.watchdog) {
       turn.watchdog = setTimeout(() => {
         if (state.turn === turn) abandonTurn(state)
@@ -755,28 +919,79 @@ export function createCodexConversationProvider(
     const goal = record(answer).goal
     if (goal) noteGoal(state, goal as ThreadGoalSetResponse['goal'])
   }
+  // An MCP server's question that Allow and Deny cannot answer: it goes on the
+  // question card, once more for an answer that a field could not take, and
+  // Codex hears once.
+  function askElicitation(
+    state: Session,
+    turn: ActiveTurn,
+    rpcId: string | number,
+    threadId: string,
+    request: McpElicitation,
+  ) {
+    const transport = state.transport
+    let cards = 0
+    let letGo = false
+    const ask = (questions: ConversationQuestion[]) =>
+      new Promise<Record<string, string> | null>((resolve) => {
+        if (state.turn !== turn) return resolve(null)
+        cards += 1
+        const requestId = `${turn.id}:${String(rpcId)}${cards > 1 ? `:${cards}` : ''}`
+        const asked = (answers: Record<string, string> | null | undefined) => {
+          letGo = answers === undefined
+          resolve(answers ?? null)
+        }
+        state.pending.set(requestId, { rpcId, threadId, kind: 'elicitation', asked })
+        emit(state, 'approval_requested', {
+          requestId,
+          // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+          action: 'AskUserQuestion',
+          kind: 'question',
+          toolKind: 'mcp',
+          input: { questions },
+          cwd: state.input.workspaceRoot,
+          summary: questions[0]?.question,
+          questions,
+        })
+      })
+    void answerMcpElicitation(request, ask).then((answer) => {
+      if (!letGo && !state.closed) transport?.respond(rpcId, answer)
+      settleCards(state)
+    })
+  }
   // An MCP server (or an app Codex connects) asking the person's consent
   // before a tool runs. Approving sends the answer worked out now; one that
-  // cannot be given is declined without a card, which approving would not
-  // change: a URL to finish in a browser, or a form with a required field the
-  // card has no way to fill in. Like a question, it is the person's to answer,
-  // so no permission mode or remembered rule answers it for them.
-  function raiseElicitation(state: Session, turn: ActiveTurn, rpcId: string | number, params: RecordValue) {
+  // needs more than that is asked as questions. Like a question, it is the
+  // person's to answer, so no permission mode or remembered rule answers it
+  // for them.
+  function raiseElicitation(
+    state: Session,
+    turn: ActiveTurn,
+    rpcId: string | number,
+    threadId: string,
+    params: RecordValue,
+  ) {
     const accept = codexElicitationAccept(params)
+    const server = text(params.serverName)
     if (!accept) {
-      state.transport?.respond(rpcId, { action: 'decline' })
+      askElicitation(state, turn, rpcId, threadId, {
+        serverName: server,
+        message: text(params.message),
+        mode: text(params.mode) || undefined,
+        url: text(params.url),
+        requestedSchema: params.requestedSchema,
+      })
       return
     }
     const requestId = `${turn.id}:${String(rpcId)}`
     const meta = record(params._meta)
-    const server = text(params.serverName)
     const app =
       text(meta.app_name) ||
       text(meta.appName) ||
       text(meta.connector_name) ||
       server ||
       copy.main.providers.codexConversationProvider.mCPServer
-    state.pending.set(requestId, { rpcId, kind: 'elicitation', accept })
+    state.pending.set(requestId, { rpcId, threadId, kind: 'elicitation', accept })
     emit(state, 'approval_requested', {
       requestId,
       action: copy.main.providers.codexConversationProvider.use(app),
@@ -789,6 +1004,32 @@ export function createCodexConversationProvider(
       suppressAlwaysAllowRule: true,
     })
   }
+  // A start or a turn, with its approval policy. A Codex that will not take the
+  // bypass policy, because it is older or the organisation allows `never`
+  // alone, gets `never`, which asks nothing at all.
+  async function requestWithPolicy(
+    state: Session,
+    method: 'thread/start' | 'thread/resume' | 'thread/fork' | 'turn/start',
+    params: RecordValue,
+  ): Promise<RecordValue> {
+    const transport = state.transport!
+    const before = state.neverAsks
+    // Known before the answer, which an approval can arrive right behind. A
+    // turn without a policy of its own keeps the thread's.
+    if (params.approvalPolicy || method !== 'turn/start') state.neverAsks = params.approvalPolicy === CODEX_NEVER_ASK
+    try {
+      return record(await transport.request(method, params))
+    } catch (error) {
+      const refused =
+        params.approvalPolicy === CODEX_NEVER_ASK &&
+        (isUnknownMethodError(error) || (error instanceof CodexRpcError && isManagedPermissionRefusal(error.message)))
+      state.neverAsks = before
+      if (!refused) throw error
+      const result = record(await transport.request(method, { ...params, approvalPolicy: 'never' }))
+      state.neverAsks = false
+      return result
+    }
+  }
   async function onMessage(state: Session, message: RpcMessage) {
     const params = record(message.params)
     // Another thread is either a subagent this thread spawned, or not ours.
@@ -799,30 +1040,42 @@ export function createCodexConversationProvider(
       if (message.id !== undefined) state.transport?.reject(message.id, 'This thread is not owned by this session.')
       return
     }
-    const turn = state.turn
+    let turn = state.turn
     if (message.id !== undefined) {
       const rpcId = message.id
+      const isCommand = message.method === 'item/commandExecution/requestApproval'
+      const isPatch = message.method === 'item/fileChange/requestApproval'
+      // A command that Codex wants a person to approve still goes to one.
+      if ((child ?? state).neverAsks && (isPatch || (isCommand && params.kind !== 'humanCommand'))) {
+        state.transport?.respond(rpcId, { decision: 'decline' })
+        return
+      }
+      const isQuestion = message.method === 'item/tool/requestUserInput'
+      const isElicitation = message.method === 'mcpServer/elicitation/request'
+      if (!isCommand && !isPatch && !isQuestion && !isElicitation) {
+        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
+        state.transport?.reject(rpcId, 'This client does not support this request.')
+        return
+      }
+      // A subagent asks when it needs to, and its parent's turn may be over.
+      if (!turn && child) {
+        openSelfStartedTurn(state, '', true)
+        turn = state.turn
+      }
       if (!turn) {
         // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
         state.transport?.reject(rpcId, 'No active conversation turn.')
         return
       }
-      if (message.method === 'mcpServer/elicitation/request') {
-        raiseElicitation(state, turn, rpcId, params)
-        return
-      }
-      const isCommand = message.method === 'item/commandExecution/requestApproval'
-      const isPatch = message.method === 'item/fileChange/requestApproval'
-      const isQuestion = message.method === 'item/tool/requestUserInput'
-      if (!isCommand && !isPatch && !isQuestion) {
-        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
-        state.transport?.reject(rpcId, 'This client does not support this request.')
+      const threadId = text(params.threadId) || state.threadId || ''
+      if (isElicitation) {
+        raiseElicitation(state, turn, rpcId, threadId, params)
         return
       }
       const itemId = text(params.itemId)
       const requestId = `${turn.id}:${String(rpcId)}`
       const questions = Array.isArray(params.questions) ? params.questions.map(record) : []
-      state.pending.set(requestId, { rpcId, kind: isQuestion ? 'question' : 'tool', questions })
+      state.pending.set(requestId, { rpcId, threadId, kind: isQuestion ? 'question' : 'tool', questions })
       const raise = (item: RecordValue) => {
         if (state.turn !== turn || !state.pending.has(requestId)) return
         // Input for a terminal that is already running, rather than a command
@@ -882,20 +1135,20 @@ export function createCodexConversationProvider(
             : {}),
         })
       }
-      const known = turn.items.get(itemId)
+      const known = state.steps.get(itemId)?.item
       if (isPatch && Array.isArray(params.changes)) raise({ type: 'fileChange', changes: params.changes })
       else if (isPatch && !known && itemId) {
         // A patch approval can arrive before the item that carries its diff.
         // Asking without the diff would have the person approve blind, so the
         // card waits for the item, and only asks without it if none arrives.
         const timer = setTimeout(() => {
-          turn.deferredApprovals.delete(itemId)
+          state.deferredApprovals.delete(itemId)
           raise({})
         }, PATCH_APPROVAL_WAIT_MS)
         timer.unref?.()
-        turn.deferredApprovals.set(itemId, (item) => {
+        state.deferredApprovals.set(itemId, (item) => {
           clearTimeout(timer)
-          turn.deferredApprovals.delete(itemId)
+          state.deferredApprovals.delete(itemId)
           raise(item)
         })
       } else raise(known ?? {})
@@ -915,6 +1168,13 @@ export function createCodexConversationProvider(
       return
     }
     const method = message.method
+    // Codex let go of a request by itself: its answer would reach nothing.
+    if (method === 'serverRequest/resolved') {
+      for (const [requestId, request] of state.pending)
+        if (String(request.rpcId) === String(params.requestId)) refuse(state, requestId, false)
+      settleCards(state)
+      return
+    }
     if (child) return onChildMessage(state, child, method, params)
     // The goal as Codex keeps it, whichever turn moved it, or none.
     if (method === 'thread/goal/updated') {
@@ -929,9 +1189,22 @@ export function createCodexConversationProvider(
       openSelfStartedTurn(state, text(record(params.turn).id))
       return
     }
+    // A command that outlived the turn it started in, with or without another
+    // turn running now.
+    const lateId = text(params.itemId) || text(record(params.item).id)
+    const late = state.steps.get(lateId)
+    if (late && late.turnId !== turn?.id) {
+      if (method === 'item/commandExecution/outputDelta') commandOutput(state, lateId, text(params.delta))
+      else if (method === 'item/completed') await step(state, record(params.item), true, late.threadId, late.lane)
+      return
+    }
     if (!turn) return
     if (method === 'turn/started') {
       turn.nativeId = text(record(params.turn).id) || turn.nativeId
+      // Codex went on by itself while a card held the turn open: the turn is
+      // that one now, and ends as it does.
+      turn.carrier = false
+      turn.heldEnd = null
       return
     }
     if (method === 'item/agentMessage/delta') {
@@ -939,23 +1212,16 @@ export function createCodexConversationProvider(
       return
     }
     if (method === 'item/reasoning/summaryTextDelta' || method === 'item/reasoning/textDelta') {
-      emit(state, 'reasoning_delta', { text: text(params.delta) })
+      think(
+        state,
+        turn,
+        `${text(params.itemId)}:${String(params.summaryIndex ?? params.contentIndex ?? 0)}`,
+        text(params.delta),
+      )
       return
     }
     if (method === 'item/commandExecution/outputDelta') {
-      // Only the new text: the runtime appends it to the tool's output, so a
-      // long command costs each chunk once rather than its whole output again.
-      const id = text(params.itemId)
-      const totalBytes = (turn.outputBytes.get(id) ?? 0) + Buffer.byteLength(text(params.delta))
-      turn.outputBytes.set(id, totalBytes)
-      emit(state, 'tool_output', {
-        toolUseId: id,
-        output: text(params.delta),
-        outputMode: 'append',
-        totalBytes,
-        partial: true,
-        status: 'ok',
-      })
+      commandOutput(state, lateId, text(params.delta))
       return
     }
     if (method === 'thread/tokenUsage/updated') {
@@ -997,7 +1263,7 @@ export function createCodexConversationProvider(
     // step of its own each time as with any agent's plan updates.
     if (method === 'turn/plan/updated') {
       const id = `${turn.id}:plan:${++turn.plans}`
-      turn.textItem = null
+      breakText(turn)
       emit(state, 'tool_started', {
         toolUseId: id,
         toolCallId: id,
@@ -1025,13 +1291,17 @@ export function createCodexConversationProvider(
         )
         return
       }
+      if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions)) {
+        if (complete) askWithoutWaiting(state, turn, item)
+        return
+      }
       if (item.type === 'agentMessage' && complete && !turn.textItems.has(id)) {
         say(state, turn, id, text(item.text))
         return
       }
       if (item.type === 'subAgentActivity') return subAgentActivity(state, item)
       if (item.type === 'collabAgentToolCall') return collabAgentToolCall(state, item)
-      await step(state, turn, item, complete)
+      await step(state, item, complete, state.threadId ?? '')
       return
     }
     if (method === 'turn/completed') {
@@ -1065,48 +1335,99 @@ export function createCodexConversationProvider(
         if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         return
       }
-      finish(state, failure, native.status === 'interrupted', false, kind)
+      releaseLanes(state)
+      const end = () => finish(state, failure, native.status === 'interrupted', false, kind)
+      for (const [requestId, request] of Array.from(state.pending))
+        if (request.threadId === state.threadId) refuse(state, requestId)
+      // A subagent's card is still up. Its answer goes to a thread that is
+      // still working, so the turn stays open for it.
+      if (state.pending.size > 0 && !turn.cancelled) turn.heldEnd = end
+      else end()
+      void followCommands(state, state.threadId ?? '')
       return
     }
     diagnostic(state, method, params)
   }
+  // A question Codex asks and works on without an answer to. It is a message to
+  // Codex, not a request, so nothing here answers it: the runtime sends the
+  // person's answer as a message of theirs, into this turn or after it. Its
+  // text says the questions and options over again, so it is not drawn.
+  function askWithoutWaiting(state: Session, turn: ActiveTurn, item: RecordValue) {
+    const questions = (item.questions as unknown[]).map(record).filter((question) => text(question.title))
+    if (!questions.length) return say(state, turn, text(item.id), text(item.text))
+    breakText(turn)
+    emit(state, 'approval_requested', {
+      requestId: `${turn.id}:${text(item.id)}`,
+      // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+      action: 'AskUserQuestion',
+      kind: 'question',
+      blocking: false,
+      summary: text(questions[0]!.title),
+      cwd: state.input.workspaceRoot,
+      questions: questions.map((question) => ({
+        question: text(question.title),
+        multiSelect: false,
+        options: (Array.isArray(question.options) ? question.options : [])
+          .map(text)
+          .filter(Boolean)
+          .map((label) => ({ label })),
+      })),
+    })
+  }
+  // What a step says goes to the turn it was drawn in while that runs, and to
+  // the chat, by the step's id, once it has ended.
+  function emitStep(state: Session, step: Step | undefined, type: ConversationEvent['type'], payload: RecordValue) {
+    const turn = state.turn
+    if (step && (step.turnId !== turn?.id || (step.lane && turn?.cancelled))) emitSessionEvent(state, type, payload)
+    else emit(state, type, payload)
+  }
+  // Only the new text: the runtime appends it to the tool's output, so a long
+  // command costs each chunk once rather than its whole output again.
+  function commandOutput(state: Session, id: string, delta: string) {
+    const totalBytes = (state.outputBytes.get(id) ?? 0) + Buffer.byteLength(delta)
+    state.outputBytes.set(id, totalBytes)
+    emitStep(state, state.steps.get(id), 'tool_output', {
+      toolUseId: id,
+      output: delta,
+      outputMode: 'append',
+      totalBytes,
+      partial: true,
+      status: 'ok',
+    })
+  }
   // One of Codex's steps, drawn as a row: under the lane of the subagent that
-  // took it when `parentToolUseId` names one.
-  async function step(
-    state: Session,
-    turn: ActiveTurn,
-    item: RecordValue,
-    complete: boolean,
-    parentToolUseId?: string,
-  ) {
+  // took it when `lane` names one.
+  async function step(state: Session, item: RecordValue, complete: boolean, threadId: string, lane?: string) {
     const id = text(item.id)
     const mapped = codexTool(item as ThreadItem)
     if (!mapped) return
-    const previous = turn.items.get(id)
+    const previous = state.steps.get(id)
+    const current: Step = previous ?? { turnId: state.turn?.id, threadId, lane, item, done: false }
     // A finished step is kept only as having been seen: its output, a
     // picture's bytes among them, is not needed again once it is reported, and
     // an approval only ever asks about a step still running.
-    turn.items.set(id, complete ? { id, type: item.type } : item)
-    // Text after a tool is laid out as a block of its own already.
-    if (!previous && !parentToolUseId) turn.textItem = null
+    current.item = complete ? { id, type: item.type } : item
+    current.done = complete
+    state.steps.set(id, current)
+    if (!previous && !lane && state.turn) breakText(state.turn)
     const picture = item.type === 'imageGeneration' && complete ? await generatedImagePath(state, item) : null
     if (picture) mapped.input.path = picture
     // Completed file items may carry richer diff input than their start event,
     // and a picture's path is known only once it is made.
     if (!previous || item.type === 'fileChange' || picture)
-      emit(state, 'tool_started', {
+      emitStep(state, current, 'tool_started', {
         toolUseId: id,
         toolCallId: id,
         name: mapped.name,
         tool: mapped.name,
         kind: mapped.kind,
         input: mapped.input,
-        ...(parentToolUseId ? { parentToolUseId } : {}),
+        ...(lane ? { parentToolUseId: lane } : {}),
       })
-    turn.deferredApprovals.get(id)?.(item)
+    state.deferredApprovals.get(id)?.(item)
     if (!complete) return
     const result = codexToolResult(item as ThreadItem)
-    const partialBytes = turn.outputBytes.get(id)
+    const partialBytes = state.outputBytes.get(id)
     // With no aggregate, the streamed chunks are the output: close it without repeating them.
     const streamedOnly = item.type === 'commandExecution' && item.aggregatedOutput == null && partialBytes !== undefined
     // A step's pictures (a screenshot an MCP server returned), kept to show under it.
@@ -1125,16 +1446,90 @@ export function createCodexConversationProvider(
       await write.written
       images = write.paths
     }
-    emit(state, 'tool_output', {
+    emitStep(state, current, 'tool_output', {
       toolUseId: id,
       toolCallId: id,
       output: streamedOnly ? '' : result.output,
       ...(streamedOnly ? { outputMode: 'append', totalBytes: partialBytes } : {}),
-      status: result.status,
-      ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+      // Codex says a command that it was told to stop as one that failed.
+      status: current.stopping && result.status === 'error' ? 'stopped' : result.status,
+      ...(result.exitCode !== undefined && !current.stopping ? { exitCode: result.exitCode } : {}),
       ...(images.length ? { images } : {}),
     })
+    if (current.processId) tellCommands(state)
   }
+  // Closes a step that will never be reported as finished, with what it had
+  // written so far.
+  function closeStep(state: Session, id: string, step: Step) {
+    step.done = true
+    const totalBytes = state.outputBytes.get(id)
+    emitSessionEvent(state, 'tool_output', {
+      toolUseId: id,
+      toolCallId: id,
+      output: '',
+      outputMode: 'append',
+      ...(totalBytes !== undefined ? { totalBytes } : {}),
+      status: 'stopped',
+    })
+  }
+  const backgroundCommands = (state: Session) =>
+    Array.from(state.steps).filter(([, step]) => step.processId !== undefined && !step.done)
+  // Which commands run on without a turn, for the chat to name and to stop.
+  function tellCommands(state: Session) {
+    const running = backgroundCommands(state).map(([id, step]) => ({
+      taskId: id,
+      toolUseId: id,
+      kind: 'command',
+      ...(step.command ? { description: step.command } : {}),
+    }))
+    const told = running.map((task) => task.taskId).join('\n')
+    if (told === state.toldCommands) return
+    state.toldCommands = told
+    emitSessionEvent(state, 'session_updated', { backgroundTasks: running })
+  }
+  // A thread's turn is over. A command it left running is a background one if
+  // Codex lists it, even one that the turn was still waiting on when it was
+  // stopped. One that Codex does not list has ended without a word.
+  async function followCommands(state: Session, threadId: string) {
+    const transport = state.transport
+    const running = Array.from(state.steps).filter(
+      ([, step]) => !step.done && step.threadId === threadId && step.item.type === 'commandExecution',
+    )
+    if (!transport || !running.length) return
+    const listed = await backgroundTerminals(transport, threadId).catch(() => null)
+    if (!listed || state.transport !== transport) return
+    for (const [id, step] of running) {
+      if (step.done) continue
+      const terminal = listed.get(id)
+      if (!terminal) closeStep(state, id, step)
+      else Object.assign(step, terminal)
+    }
+    if (state.children.get(threadId)?.stopping) await stopCommands(state, transport, running)
+    tellCommands(state)
+  }
+  async function stopCommands(state: Session, transport: CodexRpcTransport, commands: Array<[string, Step]>) {
+    await Promise.all(
+      commands.map(async ([id, step]) => {
+        if (step.done || !step.processId) return
+        step.stopping = true
+        try {
+          const answer = record(
+            await transport.request('thread/backgroundTerminals/terminate', {
+              threadId: step.threadId,
+              processId: step.processId,
+            }),
+          )
+          // Codex reports the end of one that it stopped. One already gone
+          // has no end left to report.
+          if (answer.terminated === false && !step.done) closeStep(state, id, step)
+        } catch {
+          step.stopping = false
+        }
+      }),
+    )
+    tellCommands(state)
+  }
+
   // Where a generated picture is on disk: where Codex saved it, or where this
   // adapter wrote the bytes Codex sent, so it outlives the process that made it.
   async function generatedImagePath(state: Session, item: RecordValue): Promise<string | null> {
@@ -1226,8 +1621,17 @@ export function createCodexConversationProvider(
     if (!threadId || state.children.has(threadId)) return
     const model = text(runsOn?.model)
     const effort = text(runsOn?.reasoningEffort)
-    state.children.set(threadId, { toolUseId, lastText: '', done: false })
-    if (state.turn) state.turn.textItem = null
+    state.children.set(threadId, {
+      toolUseId,
+      neverAsks: state.neverAsks,
+      description,
+      lastText: '',
+      done: false,
+      turnId: null,
+      background: false,
+      stopping: false,
+    })
+    if (state.turn) breakText(state.turn)
     emit(state, 'tool_started', {
       toolUseId,
       toolCallId: toolUseId,
@@ -1250,18 +1654,41 @@ export function createCodexConversationProvider(
       endedAt: Date.now(),
       ...(error ? { error } : {}),
     })
-    emit(state, 'tool_output', {
+    const result = {
       toolUseId: child.toolUseId,
       toolCallId: child.toolUseId,
       output: child.lastText || error || '',
       status: status === 'completed' ? 'ok' : status === 'failed' ? 'error' : 'stopped',
-      // The turn that spawned it is over: the result closes the lane on its own.
-      ...(state.turn ? {} : { backgroundResult: true }),
-    })
+    }
+    if (state.turn && !state.turn.cancelled) emit(state, 'tool_output', result)
+    // The turn that spawned it is over: the result closes the lane on its own.
+    // Codex tells its parent nothing, now or at the next turn, so BuildDog does.
+    else emitSessionEvent(state, 'tool_output', { ...result, backgroundResult: true, agentNotTold: child.description })
   }
-  function stopLanes(state: Session, reason: string) {
+  // The app-server ends, and with it everything that ran in it. The steps of a
+  // turn still open are closed by that turn's own end.
+  function endWork(state: Session, reason: string) {
     for (const child of state.children.values()) settleLane(state, child, 'stopped', reason)
     state.children.clear()
+    for (const [id, step] of state.steps) if (!step.done && step.turnId !== state.turn?.id) closeStep(state, id, step)
+    state.steps.clear()
+    state.outputBytes.clear()
+    state.deferredApprovals.clear()
+    tellCommands(state)
+  }
+  // Its turn is ending and it is not: it works on in the background, and the
+  // chat is told before the turn's end closes every step still running.
+  function releaseLanes(state: Session) {
+    for (const child of state.children.values()) {
+      if (child.done || child.background) continue
+      child.background = true
+      emitSessionEvent(state, 'subagent_status', {
+        toolUseId: child.toolUseId,
+        status: 'running',
+        description: child.description,
+        background: true,
+      })
+    }
   }
   function subAgentActivity(state: Session, item: RecordValue) {
     const threadId = text(item.agentThreadId)
@@ -1301,17 +1728,28 @@ export function createCodexConversationProvider(
     }
   }
   // What a subagent's own thread says. Its turns and words go to its lane; its
-  // steps are drawn under the lane while the turn that can show them is open.
+  // steps are drawn under the lane, whether or not a turn of the chat's is open.
   async function onChildMessage(state: Session, child: Child, method: string | undefined, params: RecordValue) {
-    if (method === 'turn/started' && child.done) {
+    const threadId = text(params.threadId)
+    if (method === 'turn/started') {
+      child.turnId = text(record(params.turn).id) || null
+      if (!child.done) return
       // Given more to do after it finished (`sendInput`, a follow-up task):
       // its ended lane reopens, which a plain `running` never does.
       child.done = false
+      child.background = false
+      child.stopping = false
       emitSessionEvent(state, 'subagent_status', { toolUseId: child.toolUseId, status: 'running', resumed: true })
       return
     }
     if (method === 'turn/completed') {
       const turn = record(params.turn)
+      child.turnId = null
+      // What it asked and got no answer to goes with it.
+      for (const [requestId, request] of Array.from(state.pending))
+        if (request.threadId === threadId) refuse(state, requestId)
+      settleCards(state)
+      void followCommands(state, threadId)
       if (turn.status === 'failed')
         settleLane(
           state,
@@ -1338,7 +1776,7 @@ export function createCodexConversationProvider(
       })
       return
     }
-    if (state.turn && text(item.id)) await step(state, state.turn, item, method === 'item/completed', child.toolUseId)
+    if (text(item.id)) await step(state, item, method === 'item/completed', threadId, child.toolUseId)
   }
   // The composer's `/` menu for this folder: `/compact`, which this adapter
   // runs, and the skills Codex lists for the folder as `$name` mentions.
@@ -1385,6 +1823,11 @@ export function createCodexConversationProvider(
       clearTimeout(timer)
     }
   }
+  // A `$name` Codex listed goes as the skill itself too, by its path; the text
+  // keeps the mention as typed.
+  async function mentionedSkills(state: Session, message: string) {
+    return message.includes('$') ? codexSkillInputs(message, await listedSkillsSoon(state)) : []
+  }
   // Codex's own account of each MCP server: whether it connected, whether it
   // waits for a sign-in, and the tools it brought. Published for the composer
   // beside the startup states its notifications carry.
@@ -1425,18 +1868,21 @@ export function createCodexConversationProvider(
   // A sign-in finishes in the browser; Codex says so with
   // `mcpServer/oauthLogin/completed`, and until then the list is read again
   // now and then for as long as a person takes to sign in.
-  function watchSignIn(state: Session, serverId: string): void {
+  function watchSignIn(state: Session, serverId: string): Promise<void> {
     const startedAt = Date.now()
+    let settle = () => undefined as void
+    const signedIn = new Promise<void>((resolve) => (settle = resolve))
     const check = async () => {
       if (!state.transport || Date.now() - startedAt > MCP_SIGN_IN_WATCH_MS) return
       await refreshMcpServers(state)
       const known = state.input.workspaceRoot
         ? mcpServerStatusFor('codex', state.input.workspaceRoot).get(serverId)
         : null
-      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return
+      if (known && known.status !== 'needs-auth' && known.status !== 'pending') return settle()
       setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
     }
     setTimeout(() => void check(), MCP_SIGN_IN_POLL_MS).unref?.()
+    return signedIn
   }
 
   async function ensureConnected(state: Session) {
@@ -1477,10 +1923,13 @@ export function createCodexConversationProvider(
       // on top of the person's own `config.toml`, for this process only.
       // The gateway's override is merged into an entry a terminal launch
       // pinned into the workspace's `.codex/config.toml` under the same
-      // name, so the app-server starts one gateway, the launch's. Their env
-      // and header values go in the app-server's environment, which the
-      // overrides name.
-      const mcp = codexMcpServerArgs(mcpServers, env, new Set(extensionServers.map((server) => server.id)))
+      // name, so the app-server starts one gateway, the launch's. The
+      // gateway's own env goes in the app-server's environment, which the
+      // override names. Every other server's values go with the thread, over
+      // the app-server's input: neither the command line nor what the agent's
+      // commands inherit holds them. An extension's are public.
+      const publicEnv = extensionServers.filter((server) => !server.addedByPerson).map((server) => server.id)
+      const mcp = codexMcpServerArgs(mcpServers, env, new Set(publicEnv))
       const transport = (options.createTransport ?? createCodexRpcTransport)({
         command,
         cwd: state.input.workspaceRoot ?? '',
@@ -1492,7 +1941,7 @@ export function createCodexConversationProvider(
           if (state.transport !== transport) return
           state.transport = null
           state.spawnedAt = null
-          stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
+          endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
           finish(state, error.message)
           state.input.onChildExited?.()
         },
@@ -1505,11 +1954,19 @@ export function createCodexConversationProvider(
         transport.notify('initialized', {})
         const account = record(await transport.request('account/read', { refreshToken: false }))
         if (account.requiresOpenaiAuth === true && !account.account)
-          throw new Error(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn)
+          throw new AgentFailureError(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn, {
+            kind: 'auth_expired',
+            retryable: false,
+            cli: 'codex',
+          })
         noteCodexAccount(state, transport, account)
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
+        const config = await codexConfig(transport, state.input.workspaceRoot)
+        state.ownReasoningSummary = Boolean(config?.model_reasoning_summary)
+        state.ownServiceTier = Boolean(config?.service_tier)
         const threadParams = {
           cwd: state.input.workspaceRoot,
+          ...(Object.keys(mcp.config).length > 0 ? { config: mcp.config } : {}),
           ...(state.input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.input.modelId } : {}),
           ...(policy.approvalPolicy
             ? {
@@ -1518,13 +1975,12 @@ export function createCodexConversationProvider(
                 sandbox: policy.sandbox,
               }
             : {}),
-          ...(await codexDeveloperInstructions(
-            transport,
-            state.input.workspaceRoot,
+          ...codexDeveloperInstructions(
+            config,
             leasesWorktrees,
             Boolean(gateway),
             state.input.knowledgeBase?.instruction,
-          )),
+          ),
         }
         let resumeLost = false
         let forkLost = false
@@ -1546,18 +2002,22 @@ export function createCodexConversationProvider(
             excludeTurns: true,
           }
           try {
-            result = record(await transport.request('thread/fork', params))
+            result = await requestWithPolicy(state, 'thread/fork', params)
           } catch (error) {
             if (!isUnusableForkPoint(error)) throw error
-            result = record(await transport.request('thread/start', threadParams))
+            result = await requestWithPolicy(state, 'thread/start', threadParams)
             forkLost = true
           }
         } else if (state.threadId) {
           const resume = () =>
-            transport.request('thread/resume', { ...threadParams, threadId: state.threadId, excludeTurns: true })
+            requestWithPolicy(state, 'thread/resume', {
+              ...threadParams,
+              threadId: state.threadId,
+              excludeTurns: true,
+            })
           try {
             try {
-              result = record(await resume())
+              result = await resume()
             } catch (error) {
               // The person archived the thread in Codex's own CLI or app, and
               // Codex refuses to resume it until it is unarchived. Unarchive it
@@ -1567,7 +2027,7 @@ export function createCodexConversationProvider(
               await transport.request('thread/unarchive', { threadId: state.threadId }).catch(() => {
                 throw error
               })
-              result = record(await resume())
+              result = await resume()
             }
           } catch (error) {
             // Codex no longer has the thread (its history was cleared, or the
@@ -1577,13 +2037,17 @@ export function createCodexConversationProvider(
             // thread is busy, a rate limit — fails this turn and keeps the id,
             // since the thread is still there to resume next time.
             if (!isMissingThreadError(error) && !isArchivedThreadError(error)) throw error
-            result = record(await transport.request('thread/start', threadParams))
+            result = await requestWithPolicy(state, 'thread/start', threadParams)
             resumeLost = true
           }
-        } else result = record(await transport.request('thread/start', threadParams))
+        } else result = await requestWithPolicy(state, 'thread/start', threadParams)
+        const carried = Boolean(state.forkFrom || state.threadId) && !resumeLost && !forkLost
+        state.threadEffort = text(result.reasoningEffort) || undefined
+        state.ownEffort = text(config?.model_reasoning_effort) || (carried ? undefined : state.threadEffort)
         const id = text(record(result.thread).id)
         if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
+        state.threadFast = result.serviceTier === 'priority' || result.serviceTier === CODEX_FAST_TIER
         state.forkFrom = null
         void publishSkills(state)
         void refreshMcpServers(state)
@@ -1653,8 +2117,43 @@ export function createCodexConversationProvider(
       cost: false,
       contextMeter: false,
       liveModelSwitch: true,
+      steer: true,
+      stopSubagent: true,
+      rewind: true,
       mcpServerActions: ['reconnect', 'sign-in'],
       fork: true,
+    },
+    // Take an idle chat back to the end of an earlier turn, or before the
+    // first, as a fork of itself: the next message branches the thread through
+    // that turn, so what came after it is out of Codex's context and the thread
+    // it came from stays as it was. The app-server goes now, and what still
+    // ran in it with it, since that belongs to the turns being taken back.
+    async rewind(input: MockAdapterRewindInput) {
+      const words = copy.main.providers.codexConversationProvider
+      const state = sessions.get(input.sessionId)
+      if (!state) return { ok: false, message: words.codexConversationIsNotActive }
+      if (state.turn) return { ok: false, message: words.stopCodexBeforeYouEdit }
+      const cursor = input.cursor
+      if (cursor && !cursor.at) return { ok: false, message: words.codexDidNotSaveAPoint }
+      const transport = state.transport
+      state.transport = null
+      state.spawnedAt = null
+      endWork(state, words.theAgentStoppedWhenYouWentBack)
+      transport?.close()
+      state.threadId = null
+      state.forkFrom = cursor?.at ? { threadId: cursor.sessionId, lastTurnId: cursor.at } : null
+      state.lastTurnId = null
+      state.lastNativeId = cursor?.at ?? null
+      state.goal = undefined
+      // What is carried over as text if Codex cannot branch the thread must not
+      // bring the removed messages back. A point from before this session began
+      // is somewhere in what the session was given, and nothing says where.
+      const kept = cursor?.at ? state.historyAt.get(cursor.at) : 0
+      state.history.length = kept ?? 0
+      if (!cursor?.at || kept === undefined) state.input = { ...state.input, fallbackHistory: undefined }
+      state.replayHistory = false
+      state.lastActivityAt = Date.now()
+      return { ok: true }
     },
     // A fork branches the parent's thread through the turn it was made at,
     // on its first connection. Without a turn to name, the fork starts a
@@ -1663,7 +2162,8 @@ export function createCodexConversationProvider(
       return { ok: true, cursor: input.exact && input.cursor?.at ? input.cursor : null }
     },
     startSession(input) {
-      // A cursor with a point in it is a fork's: Codex never rewinds.
+      // A cursor with a point in it is a fork's, or a rewind's that no message
+      // has followed yet: either way the thread branches there.
       const forkFrom =
         input.resumeSessionId && input.resumeSessionAt
           ? { threadId: input.resumeSessionId, lastTurnId: input.resumeSessionAt }
@@ -1676,13 +2176,22 @@ export function createCodexConversationProvider(
         transport: null,
         turn: null,
         pending: new Map(),
+        steps: new Map(),
+        outputBytes: new Map(),
+        deferredApprovals: new Map(),
+        toldCommands: '',
+        draining: null,
+        held: [],
         history: [],
+        historyAt: new Map(),
         replayHistory: input.seedFromHistory === true,
         lastActivityAt: Date.now(),
         spawnedAt: null,
         children: new Map(),
         failedServers: new Set(),
+        neverAsks: false,
         lastTurnId: null,
+        lastNativeId: null,
       }
       sessions.set(input.sessionId, state)
       // The app-server starts with the first turn, and its skills follow. Until
@@ -1772,34 +2281,29 @@ export function createCodexConversationProvider(
           if (input.mode === 'ask' && !codexPermissionPolicy(state.input.permissionPreset).approvalPolicy)
             state.resetPolicy = true
           const seeding = state.replayHistory
-          // A `$name` Codex listed goes as the skill itself too, by its path;
-          // the text keeps the mention as typed.
-          const skills = input.message.includes('$')
-            ? codexSkillInputs(input.message, await listedSkillsSoon(state))
-            : []
-          const result = record(
-            await state.transport!.request('turn/start', {
-              threadId: state.threadId,
-              ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
-              ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
-              input: [
-                { type: 'text', text: withReplayedHistory(state, input.message), text_elements: [] },
-                ...skills,
-                ...(input.attachments ?? []).map((attachment) => ({
-                  type: 'image',
-                  url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
-                })),
-              ],
-              ...(policy.approvalPolicy
-                ? {
-                    approvalPolicy: policy.approvalPolicy,
-                    approvalsReviewer: policy.approvalsReviewer,
-                    sandboxPolicy: policy.sandboxPolicy,
-                  }
-                : {}),
-            }),
-          )
+          const skills = await mentionedSkills(state, input.message)
+          const effort = input.reasoningEffort || (state.threadEffort !== state.ownEffort ? state.ownEffort : undefined)
+          const result = await requestWithPolicy(state, 'turn/start', {
+            threadId: state.threadId,
+            ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
+            ...(effort ? { effort } : {}),
+            ...codexTurnTier(state, input.fast),
+            // Codex sends its thinking only when it is asked to summarise it,
+            // and its own default is not to. A turn's choice stays with the
+            // thread, and `auto` is what its terminal shows.
+            ...(state.ownReasoningSummary ? {} : { summary: 'auto' }),
+            input: codexUserInput(withReplayedHistory(state, input.message), skills, input.attachments),
+            ...(policy.approvalPolicy
+              ? {
+                  approvalPolicy: policy.approvalPolicy,
+                  approvalsReviewer: policy.approvalsReviewer,
+                  sandboxPolicy: policy.sandboxPolicy,
+                }
+              : {}),
+          })
           if (state.turn) state.turn.nativeId = text(record(result.turn).id) || state.turn.nativeId
+          if (effort) state.threadEffort = effort
+          if (input.fast !== undefined || !state.ownServiceTier) state.threadFast = input.fast === true
           // Codex has the conversation now; until here a failed start owes it
           // to the next message, after a restart too (`historySeeded`).
           if (seeding) {
@@ -1822,33 +2326,93 @@ export function createCodexConversationProvider(
         yield* queue
       } finally {
         input.signal?.removeEventListener('abort', abort)
+        if (state.draining === turn) drained(state)
       }
+    },
+    // A message for the turn that is running (`turn/steer`): Codex reads it at
+    // its next step, which it takes at once when it is only waiting. The turn
+    // goes on as the same one, so its events and its end stay where they are.
+    // One that Codex cannot take waits in the composer's queue, as any refused
+    // steer does: the turn has ended, it is a compaction or a goal request
+    // that Codex has not started on, or the message is itself one of those.
+    async steer(input: MockAdapterSteerInput): Promise<ConversationProviderSteerResult> {
+      const refused = {
+        ok: false as const,
+        message: copy.main.providers.codexConversationProvider.codexCannotTakeThisNow,
+      }
+      const state = sessions.get(input.sessionId)
+      const turn = state?.turn
+      const steerable = () =>
+        Boolean(
+          state?.transport &&
+          turn?.nativeId &&
+          state.turn === turn &&
+          turn.id === input.turnId &&
+          !turn.cancelled &&
+          !turn.compact,
+        )
+      const images = input.attachments?.length ?? 0
+      if (!state || !turn || !steerable()) return refused
+      if (codexCompactRequest(input.message, images) || codexGoalRequest(input.message, images)) return refused
+      const skills = await mentionedSkills(state, input.message)
+      if (!steerable()) return refused
+      try {
+        await state.transport!.request('turn/steer', {
+          threadId: state.threadId,
+          expectedTurnId: turn.nativeId,
+          input: codexUserInput(input.message, skills, input.attachments),
+        })
+      } catch (error) {
+        return error instanceof Error ? { ok: false, message: error.message } : refused
+      }
+      turn.message = turn.message ? `${turn.message}\n\n${input.message}` : input.message
+      state.lastActivityAt = Date.now()
+      return { ok: true }
     },
     resolveApproval(input) {
       const state = sessions.get(input.sessionId),
         pending = state?.pending.get(input.requestId)
       if (!state || !pending || !state.transport)
         throw new Error(copy.main.providers.codexConversationProvider.thisCodexApprovalIsNo)
-      if (pending.kind === 'question') {
-        const answers: Record<string, { answers: string[] }> = {}
-        for (const question of pending.questions ?? [])
-          answers[text(question.id)] = {
-            answers: input.approved ? [input.answers?.[text(question.question)] ?? ''] : [],
-          }
-        state.transport.respond(pending.rpcId, { answers })
-      } else if (pending.kind === 'elicitation')
-        state.transport.respond(
-          pending.rpcId,
-          input.approved && pending.accept ? pending.accept : { action: 'decline' },
-        )
-      else state.transport.respond(pending.rpcId, { decision: input.approved ? 'accept' : 'decline' })
       state.pending.delete(input.requestId)
+      if (!pending.asked) state.transport.respond(pending.rpcId, answerTo(pending, input.approved, input.answers))
       emit(state, 'approval_resolved', {
         requestId: input.requestId,
         approved: input.approved,
         ...(input.answers ? { answers: input.answers } : {}),
       })
+      // A question that is asked again keeps its turn, so its asker settles it.
+      if (pending.asked) pending.asked(input.approved ? (input.answers ?? {}) : null)
+      else settleCards(state)
       return []
+    },
+    // The commands that run on without a turn, a subagent's too. Each reports
+    // its own end, which is what takes it off the list.
+    async stopBackgroundTasks(sessionId) {
+      const state = sessions.get(sessionId)
+      const commands = state ? backgroundCommands(state) : []
+      if (!state?.transport || !commands.length) return false
+      state.lastActivityAt = Date.now()
+      await stopCommands(state, state.transport, commands)
+      return true
+    },
+    // One subagent, by the step that started it: its own thread's turn is
+    // interrupted, which ends its lane, and the commands it leaves running
+    // are stopped behind it. The chat's turn and its other agents go on.
+    async stopSubagent(sessionId, toolUseId) {
+      const state = sessions.get(sessionId)
+      const [threadId, child] =
+        Array.from(state?.children ?? []).find(([, candidate]) => candidate.toolUseId === toolUseId) ?? []
+      if (!state?.transport || !child?.turnId || child.done) return false
+      state.lastActivityAt = Date.now()
+      child.stopping = true
+      try {
+        await state.transport.request('turn/interrupt', { threadId, turnId: child.turnId })
+        return true
+      } catch {
+        child.stopping = false
+        return false
+      }
     },
     async interrupt(input) {
       const state = sessions.get(input.sessionId)
@@ -1873,7 +2437,7 @@ export function createCodexConversationProvider(
       const state = sessions.get(input.sessionId)
       if (!state) return []
       state.closed = true
-      stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts2)
+      endWork(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts2)
       finish(state, undefined, true)
       state.transport?.close()
       sessions.delete(input.sessionId)
@@ -1924,9 +2488,9 @@ export function createCodexConversationProvider(
               ...(state.threadId ? { threadId: state.threadId } : {}),
             }),
           )
-          watchSignIn(state, input.serverId)
+          const signedIn = watchSignIn(state, input.serverId)
           const authUrl = text(answer.authorizationUrl)
-          return { ok: true, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
+          return { ok: true, signedIn, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
         } else return { ok: false, message: copy.main.providers.codexConversationProvider.codexSwitchesItsMCPServers }
       } catch (error) {
         return {
@@ -1977,14 +2541,17 @@ export function createCodexConversationProvider(
     // A running turn keeps its process, except one already stopped: Settle
     // and Snooze interrupt and then dispose straight away, before Codex has
     // confirmed the interrupt, and the process has nothing left to do. A
-    // subagent still working lives in this process too, and keeps it from the
-    // idle sweep; `force` (Settle, Snooze) ends it with the process.
+    // subagent still working lives in this process too, as does a background
+    // command, and keeps it from the idle sweep; `force` (Settle, Snooze) ends
+    // it with the process.
     disposeChildProcess(sessionId, options) {
       const state = sessions.get(sessionId)
       if (!state?.transport) return false
       if (
         !options?.force &&
-        ((state.turn && !state.turn.cancelled) || [...state.children.values()].some((child) => !child.done))
+        ((state.turn && !state.turn.cancelled) ||
+          [...state.children.values()].some((child) => !child.done) ||
+          backgroundCommands(state).length > 0)
       )
         return false
       abandonTurn(state)
@@ -2016,6 +2583,22 @@ function withReplayedHistory(state: Session, message: string): string {
   ].join('\n\n')
   // not-copy: This replays the conversation so far to the agent as part of its input.
   return prior ? `Previous conversation:\n${prior}\n\nUser: ${message}` : message
+}
+
+// A message as Codex takes it, at the start of a turn or during one.
+function codexUserInput(
+  message: string,
+  skills: ReturnType<typeof codexSkillInputs>,
+  attachments: MockAdapterTurnInput['attachments'],
+): RecordValue[] {
+  return [
+    { type: 'text', text: message, text_elements: [] },
+    ...skills,
+    ...(attachments ?? []).map((attachment) => ({
+      type: 'image',
+      url: `data:${attachment.mediaType};base64,${attachment.dataBase64}`,
+    })),
+  ]
 }
 
 // The executable could not be started from where it was found: look it up
@@ -2084,13 +2667,29 @@ export function codexChildEnv(env: NodeJS.ProcessEnv, input: Pick<MockAdapterSes
  * and costs no model call.
  */
 export async function probeCodexConversationCommands(
-  input: { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides },
-  options: {
-    resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
-    buildEnv?: () => Promise<NodeJS.ProcessEnv>
-    createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
-  } = {},
+  input: CodexQuestion,
+  options: CodexQuestionOptions = {},
 ): Promise<ConversationCommand[]> {
+  return askCodex(input, options, async (transport) => {
+    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
+    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
+    return commands
+  })
+}
+
+type CodexQuestion = { cwd: string; cliRuntimes?: ConversationCliRuntimeOverrides }
+type CodexQuestionOptions = {
+  resolveExecutable?: (input: Pick<MockAdapterSessionInput, 'cliRuntimes'>) => Promise<string>
+  buildEnv?: () => Promise<NodeJS.ProcessEnv>
+  createTransport?: (options: CodexRpcOptions) => CodexRpcTransport
+}
+
+/** One question to an app-server started for it and then closed. It opens no thread, so no turn can run. */
+export async function askCodex<T>(
+  input: CodexQuestion,
+  options: CodexQuestionOptions,
+  ask: (transport: CodexRpcTransport) => Promise<T>,
+): Promise<T> {
   const command = await (options.resolveExecutable ?? resolveExecutable)(input)
   const env =
     (await options.buildEnv?.()) ??
@@ -2112,12 +2711,40 @@ export async function probeCodexConversationCommands(
   try {
     await transport.request('initialize', CODEX_INITIALIZE)
     transport.notify('initialized', {})
-    const commands = codexConversationCommands(await transport.request('skills/list', { cwds: [input.cwd] }), input.cwd)
-    publishConversationCommands({ cli: 'codex', cwd: input.cwd, commands })
-    return commands
+    return await ask(transport)
   } finally {
     transport.close()
   }
+}
+
+/** The configuration that Codex runs a folder with, or null when Codex cannot say. */
+async function codexConfig(
+  transport: Pick<CodexRpcTransport, 'request'>,
+  cwd: string | undefined,
+): Promise<RecordValue | null> {
+  try {
+    return record(record(await transport.request('config/read', { ...(cwd ? { cwd } : {}) })).config)
+  } catch {
+    return null
+  }
+}
+
+/** Codex's name for its faster speed. A newer one answers it as `priority`, and takes both. */
+const CODEX_FAST_TIER = 'fast'
+
+/**
+ * The speed a turn asks for. The standard one is named (`null`) wherever the
+ * chat's model has a faster one, so that the chat runs at what its switch
+ * shows. A model that has none is asked for nothing, unless the thread is still
+ * on the faster speed that an earlier model had.
+ */
+export function codexTurnTier(
+  state: { threadFast?: boolean; ownServiceTier?: boolean },
+  fast: boolean | undefined,
+): { serviceTier?: string | null } {
+  if (fast === true) return { serviceTier: CODEX_FAST_TIER }
+  if (fast === false || (state.threadFast && !state.ownServiceTier)) return { serviceTier: null }
+  return {}
 }
 
 /**
@@ -2129,16 +2756,16 @@ export async function probeCodexConversationCommands(
  * read first and kept ahead of Studio's. A Codex that cannot say what they
  * are is given nothing, rather than having them overwritten.
  */
-async function codexDeveloperInstructions(
-  transport: Pick<CodexRpcTransport, 'request'>,
-  cwd: string | undefined,
+function codexDeveloperInstructions(
+  config: RecordValue | null,
   leasesWorktrees: boolean,
   // Whether the agent has BuildDog's tools, and so draws surfaces in its chat.
   drawsSurfaces: boolean,
   // The project's knowledge base, in one line. Its folder needs no grant:
   // Codex's sandbox reads outside the workspace by default.
   knowledgeLine?: string,
-): Promise<{ developerInstructions?: string }> {
+): { developerInstructions?: string } {
+  if (!config) return {}
   const line = [
     leasesWorktrees ? worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS) : '',
     VISUALS_INSTRUCTION,
@@ -2147,13 +2774,8 @@ async function codexDeveloperInstructions(
   ]
     .filter(Boolean)
     .join('\n\n')
-  try {
-    const answer = record(await transport.request('config/read', { ...(cwd ? { cwd } : {}) }))
-    const own = text(record(answer.config).developer_instructions).trim()
-    return { developerInstructions: own ? `${own}\n\n${line}` : line }
-  } catch {
-    return {}
-  }
+  const own = text(config.developer_instructions).trim()
+  return { developerInstructions: own ? `${own}\n\n${line}` : line }
 }
 
 /**
@@ -2200,6 +2822,25 @@ const CODEX_GOAL_STATUS_NOTES: Readonly<Partial<Record<ConversationGoalStatus, s
   budgetLimited: copy.main.providers.codexConversationProvider.codexStoppedAtTheGoals,
 }
 
+/** The commands of a thread that run on without a turn, by the step that started each. */
+async function backgroundTerminals(
+  transport: Pick<CodexRpcTransport, 'request'>,
+  threadId: string,
+): Promise<Map<string, { processId: string; command: string }>> {
+  const found = new Map<string, { processId: string; command: string }>()
+  let cursor: unknown
+  do {
+    const page = record(
+      await transport.request('thread/backgroundTerminals/list', { threadId, ...(cursor ? { cursor } : {}) }),
+    )
+    for (const terminal of Array.isArray(page.data) ? page.data.map(record) : [])
+      if (text(terminal.itemId) && text(terminal.processId))
+        found.set(text(terminal.itemId), { processId: text(terminal.processId), command: text(terminal.command) })
+    cursor = page.nextCursor
+  } while (cursor)
+  return found
+}
+
 /** Codex's answer to `thread/resume` for a thread that was archived ("session … is archived"). */
 function isArchivedThreadError(error: unknown): boolean {
   return error instanceof CodexRpcError && /\bis archived\b/i.test(error.message)
@@ -2208,9 +2849,9 @@ function isArchivedThreadError(error: unknown): boolean {
 /**
  * What approving an `mcpServer/elicitation/request` answers, or null when
  * approval cannot answer it. A form is sent back filled with each field's
- * default, which is all a card with Allow and Deny can choose; a required
- * field without one would make an invalid form. A URL is for the person to
- * open and finish elsewhere, which an approval does not do.
+ * default, which is all a card with Allow and Deny can choose; a field without
+ * one is the person's to fill in. A URL is for the person to open and finish
+ * elsewhere, which an approval does not do.
  */
 function codexElicitationAccept(params: RecordValue): RecordValue | null {
   if (params.mode === 'url') return null
@@ -2219,7 +2860,8 @@ function codexElicitationAccept(params: RecordValue): RecordValue | null {
   const content: RecordValue = {}
   for (const [key, field] of Object.entries(properties)) {
     const fallback = record(field).default
-    if (fallback !== undefined && fallback !== null) content[key] = fallback
+    if (fallback === undefined || fallback === null) return null
+    content[key] = fallback
   }
   const required = Array.isArray(schema.required) ? schema.required : []
   if (required.some((key) => typeof key !== 'string' || !Object.hasOwn(content, key))) return null
@@ -2312,23 +2954,42 @@ function handedToCodexSession(
   return servers.filter((server) => !(state.input.mcpServers ?? []).some((own) => own.id === server.id))
 }
 
+/**
+ * The servers as `-c` overrides, and what does not belong on a command line:
+ * `env` for the app-server's environment, and `config`, the values of the
+ * servers for `thread/start`, `thread/resume` and `thread/fork`, which merge it
+ * over the overrides (codex-cli 0.179.0).
+ */
 export function codexMcpServerArgs(
   servers: readonly ConversationMcpServer[],
   base: Readonly<Record<string, string | undefined>>,
   /** Servers whose env stays in their table: an installed extension's (codex-mcp-overrides.ts). */
   inlineEnvIds: ReadonlySet<string> = new Set(),
-): { args: string[]; env: Record<string, string> } {
+): { args: string[]; env: Record<string, string>; config: Record<string, Record<string, string>> } {
   const carrier = codexMcpEnv(base)
+  const config: Record<string, Record<string, string>> = {}
   const args = servers.flatMap((server) => {
     if (server.id.includes('.') || !server.id.trim()) {
       throw new Error(
         copy.main.providers.codexConversationProvider.codexCannotBeGivenThe(server.name || server.id, server.id),
       )
     }
-    const fields = codexMcpServerFields(server, carrier, { inlineEnv: inlineEnvIds.has(server.id) })
-    return ['-c', `mcp_servers.${server.id}=${tomlInlineTable(fields)}`]
+    const inlineEnv = inlineEnvIds.has(server.id)
+    let shown = server
+    if (server.id !== STUDIO_MCP_SERVER_ID && !inlineEnv) {
+      const { env = {}, headers = {}, ...rest } = server
+      shown = rest
+      // A named bearer token stands in for an Authorization header, as in the override's own fields.
+      const sent = Object.entries(headers).filter(
+        ([name]) => !(server.envVarNames?.length && name.toLowerCase() === 'authorization'),
+      )
+      if (server.transport === 'stdio' && Object.keys(env).length > 0) config[`mcp_servers.${server.id}.env`] = env
+      if (server.transport !== 'stdio' && sent.length > 0)
+        config[`mcp_servers.${server.id}.http_headers`] = Object.fromEntries(sent)
+    }
+    return ['-c', `mcp_servers.${server.id}=${tomlInlineTable(codexMcpServerFields(shown, carrier, { inlineEnv }))}`]
   })
-  return { args, env: carrier.env }
+  return { args, env: carrier.env, config }
 }
 
 /**
@@ -2341,6 +3002,10 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
   if (usageLimited) return { kind: 'usage_limit', retryable: false, cli }
   const info = record(error).codexErrorInfo
   const code = typeof info === 'string' ? info : info && typeof info === 'object' ? Object.keys(info)[0] : undefined
+  // A Codex that was never signed in reports the service's 401 as a connection
+  // that failed (`{"httpConnectionFailed":{"httpStatusCode":401}}`), and not
+  // as `unauthorized`: it is the sign-in that is missing, not the network.
+  if (code && record(record(info)[code]).httpStatusCode === 401) return { kind: 'auth_expired', retryable: false, cli }
   switch (code) {
     case 'usageLimitExceeded':
       return { kind: 'usage_limit', retryable: false, cli }

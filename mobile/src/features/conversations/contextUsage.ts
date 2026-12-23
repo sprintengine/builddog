@@ -57,6 +57,8 @@ export function applyContextEvent(
   // A cleared context holds nothing.
   if (event.type === "context_compacted" && previous)
     return { window: previous.window, used: p.cleared === true ? 0 : (tokens(p.postTokens) ?? null) };
+  // Another agent has a window of its own, which its first request reports.
+  if (event.type === "context_handed_off" && p.from) return null;
   // A handoff starts a new session, which holds nothing until its first request says otherwise.
   if (event.type === "context_handed_off" && previous) return { window: previous.window, used: 0 };
   return previous;

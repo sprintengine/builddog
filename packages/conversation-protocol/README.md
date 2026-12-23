@@ -126,8 +126,11 @@ and adds, each behind its capability:
 - `conversation-queued-sends`: a `send` with `queue: true` (its words alone,
   never beside `uploadIds`, `skills` or `mentions` unless the desktop also
   advertises `conversation-queued-attachments`) is held by the desktop and sent when the chat's
-  turn ends, answered once it is held; `cancelQueued` with a `queuedId` takes
-  one back; and `{ type: 'watchQueued', requestId }` has the desktop send a
+  turn ends, answered once it is held, each held message as a turn of its own;
+  `cancelQueued` with a `queuedId` takes one back, `sendQueuedNow` sends it
+  ahead of the others, into the running turn or in place of it, and
+  `moveQueued` puts it before `beforeId`, or last; a person's `interrupt` holds them
+  back (`onHold`) until `resumeQueued` or the person's next message; and `{ type: 'watchQueued', requestId }` has the desktop send a
   `queued` frame (`ConversationQueuedFrame`: the chat's `key` and its held
   `messages`, whole each time) now and whenever what it holds changes. A
   desktop without it drops `queue`, so a send made while a turn runs is
@@ -143,6 +146,9 @@ and adds, each behind its capability:
   a desktop that advertises `conversation-queued-attachments`, and refused
   `busy` by one that does not. Never beside `queue`. A desktop without it drops `steer`, so
   a send made while a turn runs is refused `busy` as before.
+- `conversation-decline-sends`: a `send` with `steer` may name in `declines` the
+  permission or the plan that it declines. A desktop without it drops
+  `declines`, and the request goes on waiting.
 - `conversation-stop-subagent`: `stopSubagent` stops one agent a chat spawned,
   named by the call that spawned it (`toolUseId`), where the chat's provider
   can (a listed thread's `capabilities.stopSubagent`), and leaves the chat,
@@ -154,6 +160,15 @@ and adds, each behind its capability:
   lets the provider session go, and the next message starts a new one pointed
   at the file. Refused while anything in the chat is running. A desktop
   without it refuses the kind as `unsupported_command`.
+- `conversation-agent-switch`: `setModel` may name `cli`, another agent of the
+  desktop's `cliRuntimes.list`, with one of its models, or `default` alone where
+  its `catalog` says `chatNamesModels`. The chat moves to that
+  agent and stays one transcript, a `context_handed_off` with `from` records the
+  move, and the person's next message carries the conversation so far to it.
+  Refused while anything in the chat is running or waits on the person, and for
+  a sub-agent's chat. The permission preset never gets looser: `notice` on the
+  answer says what it became where the new agent does not have it. A desktop
+  without it drops `cli`.
 - `conversation-rewind`: `rewind` takes a chat back to before the user message
   at `turnSeq`, where the chat's provider can (a listed thread's
   `capabilities.rewind`): that message and every turn after it leave the
@@ -212,18 +227,26 @@ under their `requestId`, as it answers `watchQueued`.
   mode that the running turn cannot take is refused `busy` rather than held. A
   desktop without it drops `mode` and runs the turn in the default mode, so a
   client sends one only where it is advertised.
-- `conversation-reasoning-effort`: a listed thread names the effort levels its
-  provider runs (`capabilities.reasoningEfforts`, empty for none) and the one
+- `conversation-fast-mode`: a listed model that has a faster speed carries
+  `fastMode`, a thread that runs at it carries `fast`, and `setFastMode` with
+  `on` changes it from the next turn. It can cost more, so say so beside the
+  control. It is refused for a model that has none.
+- `conversation-reasoning-effort`: a listed thread names the effort levels that
+  the chat's model runs (`capabilities.reasoningEfforts`, empty for none) and the one
   the chat runs at (`reasoningEffort`, absent for the provider's default), and
   `setReasoningEffort` with an `effort` (or none, for the default) changes it
   from the next turn, kept on the chat as the desktop's own effort control
   keeps it. A desktop without it refuses the kind as `unsupported_command`.
 - `conversation-mcp-server-actions`: `mcpServerAction` with a `serverId` and an
   `action` (`CONVERSATION_MCP_SERVER_ACTIONS`: `reconnect`, `enable`,
-  `disable`) does that to one of a live chat's MCP servers, as the desktop's
+  `disable`, `sign-in`) does that to one of a live chat's MCP servers, as the desktop's
   own server rows do, where a listed thread's `capabilities.mcpServerActions`
-  names the action. It never resumes a chat at rest. A sign-in is not among
-  them: the CLI waits for its callback on the desktop. A desktop without it
+  names the action. It never resumes a chat at rest. A `sign-in` answers the
+  page to sign in at (`authUrl`). Where the answer says `takesCallbackUrl`, it
+  is finished by sending it again with a `callbackUrl`, the address that the
+  browser ended on, which the desktop requests itself once it has checked that
+  it is the return of the sign-in it started. A desktop from before sign-ins
+  does not list `sign-in`. A desktop without the capability
   refuses the kind as `unsupported_command`.
 - `conversation-restart-session`: `restartSession` restarts the chat's agent
   as the desktop's own Restart agent session does, ending its process and

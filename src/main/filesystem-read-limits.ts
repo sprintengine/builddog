@@ -11,3 +11,5 @@ export const MAX_IMAGE_DATA_URL_BYTES = 8 * 1024 * 1024
 // server's RPC connection). A file of 20 MiB is a third larger once it is
 // encoded, so it still fits with room to spare.
 export const MAX_ATTACH_IMAGE_READ_BYTES = 20 * 1024 * 1024
+// The largest video or sound that plays in a chat, held by the same answer.
+export const MAX_MEDIA_READ_BYTES = 20 * 1024 * 1024

@@ -11,8 +11,8 @@ import { createConversationGatewayHost } from './conversation-host'
 
 // A paired device's server rows on a live chat (`conversation-mcp-server-actions`):
 // a reconnect or a switch reaches the chat's runtime as this machine's own
-// rows reach it, and a sign-in, whose callback this machine's CLI waits for,
-// is never offered.
+// rows reach it, and a sign-in answers its page and is finished with the
+// address that the device's browser ended on.
 
 async function fixture(options: { start?: boolean } = {}) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-mcp-server-actions-'))
@@ -55,10 +55,15 @@ async function fixture(options: { start?: boolean } = {}) {
   }
 }
 
-test('a listed chat names what may be done to its servers from a device, a sign-in left out', async () => {
+test('a listed chat names what may be done to its servers from a device, a sign-in among it', async () => {
   const f = await fixture()
   try {
-    assert.deepEqual((await f.host.list())[0]!.capabilities?.mcpServerActions, ['reconnect', 'enable', 'disable'])
+    assert.deepEqual((await f.host.list())[0]!.capabilities?.mcpServerActions, [
+      'reconnect',
+      'enable',
+      'disable',
+      'sign-in',
+    ])
   } finally {
     await f.cleanup()
   }
@@ -105,6 +110,28 @@ test('a chat at rest is not resumed to reach its servers, and says why', async (
     assert.equal(done.ok, false)
     assert.match(done.message ?? '', /no agent running/)
     assert.equal(start.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a device's sign-in is answered with its page, and the address it ended on reaches the runtime", async () => {
+  const f = await fixture()
+  try {
+    const page = { authUrl: 'https://auth.example.com/authorize', takesCallbackUrl: true as const }
+    const action = vi.spyOn(f.runtime, 'mcpServerAction').mockResolvedValue({ ok: true, ...page })
+    const signIn = { kind: 'mcpServerAction', serverId: 'github', action: 'sign-in' } as const
+    assert.deepEqual(await f.host.command(f.key, 'phone', 'mcp-1', signIn), { ok: true, data: page })
+    action.mockResolvedValue({ ok: true })
+    const callbackUrl = 'http://localhost:4100/callback?code=abc&state=st-1'
+    assert.deepEqual(await f.host.command(f.key, 'phone', 'mcp-2', { ...signIn, callbackUrl }), { ok: true })
+    // Sent again after a dropped connection, it is answered as it was: its address is spent by then.
+    action.mockResolvedValue({ ok: false, message: 'The sign-in is no longer waiting. Start it again.' })
+    assert.deepEqual(await f.host.command(f.key, 'phone', 'mcp-2', { ...signIn, callbackUrl }), { ok: true })
+    assert.equal(action.mock.calls.length, 2)
+    assert.deepEqual(action.mock.calls[1], [
+      { sessionId: f.session!.sessionId, serverId: 'github', action: 'sign-in', callbackUrl },
+    ])
   } finally {
     await f.cleanup()
   }

@@ -371,6 +371,8 @@ test("reads are the chat's methods, answered with ok beside their result", async
         ? { page: { events: [], hasMore: false, beforeCursor: null } }
         : method === "conversation.toolDetail"
           ? { detail: { input: {}, output: "done", status: "ok", clipped: false } }
+          : method === "conversation.askSideQuestion"
+            ? { ok: false, message: "This agent cannot answer side questions." }
           : { error: { code: "not_found", message: "That turn kept no checkpoint." } },
   });
   const stream = f.open();
@@ -381,6 +383,10 @@ test("reads are the chat's methods, answered with ok beside their result", async
   const detail = await stream.read({ type: "getToolDetail", toolUseId: "tool-1" });
   assert.equal(detail.detail.output, "done");
   await assert.rejects(stream.read({ type: "getTurnDiff", turnSeq: 3 }), /kept no checkpoint/);
+  const told = await stream.read({ type: "askSideQuestion", question: "Which file?" });
+  assert.equal(told.ok, false, "the chat's own refusal is its answer, not a failed read");
+  const [asked] = f.sent("conversation.askSideQuestion");
+  assert.deepEqual(asked.params, { key, commandId: asked.params.commandId, questionId: asked.params.questionId, question: "Which file?" });
   done(stream);
 });
 
@@ -498,6 +504,93 @@ test("a chat's picture is read once into the phone's cache, and from there after
   assert.notEqual(sentPicture.uri, first.uri);
   assert.deepEqual(f.sent("conversation.picture")[1].params, { key, attachment: "ref-1" });
   assert.deepEqual(await f.api.picture({ ...key, toolUseId: "gone" }), { ok: false, problem: "gone" });
+  closeDesktopStudios();
+});
+
+test("each picture that a step returned is asked for by the step and its place, and kept apart", async () => {
+  const f = fixture({
+    answer: (_method, params) => ({ mediaType: "image/png", dataBase64: Buffer.from(String(params.image)).toString("base64") }),
+  });
+  const first = await f.api.picture({ ...key, toolUseId: "step", image: 0 });
+  const second = await f.api.picture({ ...key, toolUseId: "step", image: 1 });
+  assert.notEqual(first.uri, second.uri);
+  assert.deepEqual(
+    f.sent("conversation.picture").map((request) => request.params),
+    [
+      { key, toolUseId: "step", image: 0 },
+      { key, toolUseId: "step", image: 1 },
+    ],
+  );
+  closeDesktopStudios();
+});
+
+test("a picture that a reply names is read from the chat's machine, and again only once it was rewritten", async () => {
+  let modifiedAtMs = 1;
+  const f = fixture({
+    answer: (method, params) =>
+      params.path === "/work/gone.png"
+        ? { error: { code: "not_found", message: "Nothing is there." } }
+        : method === "files.stat"
+          ? { stat: { isFile: true, isDirectory: false, sizeBytes: 3, modifiedAt: "", modifiedAtMs } }
+          : { dataUrl: `data:image/png;base64,${Buffer.from("png").toString("base64")}` },
+  });
+  const first = await f.api.linkedPicture("/work/shot.png");
+  assert.match(first.uri, /^file:\/\/\/cache\/chat-pictures\/[0-9a-f]{16}\.png$/u);
+  assert.equal(Buffer.from(files.get(first.uri), "base64").toString(), "png");
+  assert.deepEqual(await f.api.linkedPicture("/work/shot.png"), first);
+  assert.equal(f.sent("files.readImage").length, 1);
+  modifiedAtMs = 2;
+  assert.notEqual((await f.api.linkedPicture("/work/shot.png")).uri, first.uri);
+  assert.deepEqual(await f.api.linkedPicture("/work/gone.png"), { ok: false, problem: "gone" });
+  closeDesktopStudios();
+});
+
+test("the same path on two machines is two files on the phone, though both are as large and as old", async () => {
+  const read = async (words) => {
+    const f = fixture({
+      answer: (method) =>
+        method === "files.stat"
+          ? { stat: { isFile: true, isDirectory: false, sizeBytes: 3, modifiedAt: "", modifiedAtMs: 1 } }
+          : { dataUrl: `data:image/png;base64,${Buffer.from(words).toString("base64")}` },
+    });
+    const { uri } = await f.api.linkedPicture("/work/same.png");
+    return Buffer.from(files.get(uri), "base64").toString();
+  };
+  assert.deepEqual([await read("one"), await read("two")], ["one", "two"]);
+  closeDesktopStudios();
+});
+
+test("a video that a reply names is asked for to be played, and kept under its own ending", async () => {
+  const f = fixture({
+    answer: (method, params) =>
+      params.path === "/work/long.mp4" && method === "files.readImage"
+        ? { error: { code: "too_large", message: "Too large." } }
+        : method === "files.stat"
+          ? { stat: { isFile: true, isDirectory: false, sizeBytes: 5, modifiedAt: "", modifiedAtMs: 1 } }
+          : { dataUrl: `data:video/mp4;base64,${Buffer.from("video").toString("base64")}` },
+  });
+  const read = await f.api.linkedMedia("/work/demo.MP4");
+  assert.match(read.uri, /^file:\/\/\/cache\/chat-pictures\/[0-9a-f]{16}\.mp4$/u);
+  assert.equal(Buffer.from(files.get(read.uri), "base64").toString(), "video");
+  assert.deepEqual(f.sent("files.readImage")[0].params, { path: "/work/demo.MP4", purpose: "play" });
+  assert.deepEqual(await f.api.linkedMedia("/work/demo.MP4"), read);
+  assert.equal(f.sent("files.readImage").length, 1);
+  assert.deepEqual(await f.api.linkedMedia("/work/long.mp4"), { ok: false, problem: "too_large" });
+  closeDesktopStudios();
+});
+
+test("a file that a reply links to is read by its path, or says why it was not", async () => {
+  const f = fixture({
+    answer: (_method, params) =>
+      params.path === "/work/a.ts" ? { text: "one" } : { error: { code: "unknown_path", message: "BuildDog does not know that folder." } },
+  });
+  assert.deepEqual(await f.api.linkedFile("/work/a.ts"), { ok: true, text: "one" });
+  assert.deepEqual(f.sent("files.readText")[0].params, { path: "/work/a.ts" });
+  assert.deepEqual(await f.api.linkedFile("/etc/hosts"), {
+    ok: false,
+    problem: "unavailable",
+    message: "BuildDog does not know that folder.",
+  });
   closeDesktopStudios();
 });
 

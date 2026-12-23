@@ -1,4 +1,5 @@
 import { welcomePolicy } from '../policy/machine-policy'
+import type { AgentSecrets } from '../agent-secrets/agent-secrets'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioDog } from '../core/studio-dog'
 import type { StudioResidents } from './studio-residents'
@@ -56,9 +57,13 @@ import {
   STUDIO_SPEECH_CAPABILITY,
   STUDIO_EXTENSION_HOST_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
+  STUDIO_SURFACE_SECRETS_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_CUSTOM_AGENTS_CAPABILITY,
+  STUDIO_MCP_SERVER_FORM_CAPABILITY,
+  STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
@@ -81,6 +86,7 @@ import {
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
+  STUDIO_AGENT_SECRETS_CAPABILITY,
   STUDIO_RESIDENTS_CAPABILITY,
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
@@ -110,7 +116,7 @@ import { createStudioRpcListener, type StudioRpcListener } from './studio-rpc-li
 import { createStudioRpcRouter, type StudioHosts } from './studio-rpc-router'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFileSystem } from '../files/studio-file-system'
-import type { StudioExtensions } from '../extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
@@ -224,8 +230,10 @@ export type StudioRpcServerOptions = {
   worktrees?: StudioWorktrees
   /** The desktop's own windows' workspace registry. Advertised as `workspace-sync` only when given; every Studio's core gives it. */
   workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the CLI catalogue, the scaffold and the feeds. Advertised as `extensions` only when given. */
+  /** The marketplace, the scaffold and the feeds. Advertised as `extensions` only when given. */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue (`cliPlugins.*`), for a Studio without `extensions`. */
+  cliCatalogue?: StudioCliCatalogue
   /** Who may reach the agents from this machine. Advertised as `access` only when given. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, read when asked. Advertised as `web-devices` only while it gives one. */
@@ -272,6 +280,8 @@ export type StudioRpcServerOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The surfaces that chats' agents drew. Advertised as `agent-surfaces` only when given. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
+  /** The secrets that chats' agents ask for. Advertised as `agent-secrets` only when given. */
+  agentSecrets?: Pick<AgentSecrets, 'follow' | 'answer' | 'dismiss'>
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows (`editor-state`). */
@@ -409,7 +419,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           options.discovery !== undefined) &&
         ((capability !== STUDIO_EXTENSION_HOST_CAPABILITY &&
           capability !== STUDIO_EXTENSION_EDITORS_CAPABILITY &&
-          capability !== STUDIO_SURFACE_PANELS_CAPABILITY) ||
+          capability !== STUDIO_SURFACE_PANELS_CAPABILITY &&
+          capability !== STUDIO_SURFACE_SECRETS_CAPABILITY) ||
           options.modules !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_READINESS_CAPABILITY || options.readiness !== undefined) &&
         (capability !== STUDIO_WINDOW_TICKETS_CAPABILITY || options.environmentAccess !== undefined) &&
@@ -422,6 +433,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_TERMINALS_CAPABILITY || options.terminals !== undefined) &&
         (capability !== STUDIO_AGENT_RUNTIMES_CAPABILITY || options.runtimes !== undefined) &&
         (capability !== STUDIO_AGENT_SETTINGS_CAPABILITY || options.agentSettings !== undefined) &&
+        ((capability !== STUDIO_CUSTOM_AGENTS_CAPABILITY && capability !== STUDIO_AGENT_REGISTRY_CAPABILITY) ||
+          Boolean(options.agentSettings?.customAgents)) &&
+        (capability !== STUDIO_MCP_SERVER_FORM_CAPABILITY || options.agentSettings?.mcpServerForm !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_CAPABILITY || options.agentSetup !== undefined) &&
         (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_NEW_CHAT_MEMORY_CAPABILITY || options.agentSetup?.newChatMemory !== undefined) &&
@@ -444,6 +458,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_RESIDENTS_CAPABILITY || options.residents !== undefined) &&
         (capability !== STUDIO_RESIDENT_COMPUTER_CAPABILITY || options.residentComputer !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
+        (capability !== STUDIO_AGENT_SECRETS_CAPABILITY || options.agentSecrets !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_TAKEN_CAPABILITY || options.agentSync !== undefined) &&
@@ -495,6 +510,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.workspaceSync ? { workspaceSync: options.workspaceSync } : {}),
     ...(options.extensions ? { extensions: options.extensions } : {}),
+    ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
     ...(options.access ? { access: options.access } : {}),
     ...(options.webDevices ? { webDevices: options.webDevices } : {}),
     ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -530,6 +546,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.residents ? { residents: options.residents } : {}),
     ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
+    ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
     ...(options.layoutTemplateSync ? { layoutTemplateSync: options.layoutTemplateSync } : {}),
@@ -571,6 +588,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.localServers ? { localServers: options.localServers } : {}),
         ...(options.modules ? { modules: options.modules } : {}),
         ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
+        ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
         ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
         ...(options.terminals ? { terminals: options.terminals } : {}),
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),
@@ -587,6 +605,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.residents ? { residents: options.residents } : {}),
         ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
+        ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -635,6 +654,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.localServers ? { localServers: options.localServers } : {}),
         ...(options.modules ? { modules: options.modules } : {}),
         ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
+        ...(options.agentSecrets ? { agentSecrets: options.agentSecrets } : {}),
         ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
         ...(options.terminals ? { terminals: options.terminals } : {}),
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),
@@ -651,6 +671,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.residents ? { residents: options.residents } : {}),
         ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
+        ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),

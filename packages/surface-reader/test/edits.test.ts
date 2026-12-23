@@ -663,7 +663,7 @@ function boardReader(send: (up: SurfaceUp, reader: SurfaceReader) => void): Surf
         version: '1.0',
         createSurface: {
           surfaceId: 'sprint',
-          catalogId: 'builddog/catalog/8',
+          catalogId: 'builddog/catalog/9',
           components: BOARD,
           dataModel: { lanes: lanes() },
         },

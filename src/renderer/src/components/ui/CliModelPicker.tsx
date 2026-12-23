@@ -1,6 +1,7 @@
 import React, { type JSX } from 'react'
 
 import CliIcon from '../CliIcon'
+import { ChipButton } from './ChipButton'
 import { NewChip } from './NewChip'
 import { Popover } from './Popover'
 import { StarGlyph } from './StarGlyph'
@@ -18,16 +19,21 @@ import { modelFavouriteKey, toggleModelFavourite, useModelFavourites } from './m
 import {
   buildModelFamilies,
   familyForModel,
+  fittedReasoning,
   meaningfulModelId,
+  modelReasoning,
   normalizeCliRuntimeOptions,
   type CliModelFamily,
   type CliRuntimeOption,
   type CliRuntimePickerOption,
 } from './cliRuntimeCatalog'
+import { pickedModelTraits } from '../../../../shared/chat-model-traits'
 import type { AgentCli } from '../../../../shared/workspace'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { copy } from '../../../../shared/copy'
+import { isCustomAgentCli } from '../../../../shared/custom-agents'
+import { customAgentName } from '../../utils/customAgentNames'
 
 export type { CliRuntimeOption, CliRuntimePickerOption } from './cliRuntimeCatalog'
 
@@ -158,6 +164,7 @@ export function CliModelPopoverSurface({
   onSelectCli,
   onSelectModel,
   showReasoning = false,
+  fast,
   showReasoningLevels = true,
   reasoningAriaLabel,
   groupNote,
@@ -190,6 +197,11 @@ export function CliModelPopoverSurface({
    */
   showReasoningLevels?: boolean
   /**
+   * The model's faster speed, for a host that keeps it. The switch shows only
+   * while the current model says that it has one.
+   */
+  fast?: { on: boolean; onChange: (on: boolean) => void }
+  /**
    * Accessible name for that trailing control. Hosts with a trigger name it for
    * the runtime it belongs to ("Reasoning for Agent runtime"), so a screen
    * reader hears which agent the level applies to rather than a bare axis name.
@@ -205,7 +217,7 @@ export function CliModelPopoverSurface({
    * while that runtime's own group is the one on screen: under a search the
    * results span every provider and each row names its own.
    */
-  groupNote?: { cli: AgentCli; note: string }
+  groupNote?: (cli: AgentCli) => string | null
   /**
    * The permission control, seated at the TRAILING end immediately right of the
    * effort control: the two dropdowns belong side by side in that order, and
@@ -443,11 +455,19 @@ export function CliModelPopoverSurface({
   const reasoningWired = Boolean(onSelectReasoning && effectiveReasoningFor)
   const currentOption = options.find((option) => option.value === currentCli)
   const currentFamily = familyForModel(buildModelFamilies(currentOption?.modelSelection?.options), effectiveModel)
+  const reasoningSelection = modelReasoning(currentOption, effectiveModel)
+  const reasoning = fittedReasoning(effectiveReasoningFor?.(currentCli), reasoningSelection)
   const reasoningAxes = {
-    reasoningSelection: currentOption?.reasoningSelection,
+    reasoningSelection,
     family: currentFamily,
     reasoningEnabled: reasoningWired,
   }
+
+  const fastSwitch =
+    fast &&
+    pickedModelTraits(currentOption?.modelSelection?.options, effectiveModel, currentOption?.defaultModel).fastMode
+      ? fast
+      : null
 
   const railEntries: Array<{
     key: RailFilter
@@ -470,6 +490,7 @@ export function CliModelPopoverSurface({
     })),
   ]
   const activeRail = searching ? null : activeFilter
+  const railNote = activeRail === null ? null : groupNote?.(activeRail as AgentCli)
   const chordModifier = quickSelectModifier()
 
   return (
@@ -541,10 +562,10 @@ export function CliModelPopoverSurface({
         {/* The group heading, when a host has something to say about the group
             below it. Outside the listbox rather than in it: a `role="listbox"`
             takes options and groups of options, and this is a caption. */}
-        {groupNote && !searching && activeRail === groupNote.cli ? (
+        {railNote && !searching ? (
           <p className="m-0 px-3 pt-2 text-micro text-[color:var(--text-muted)]">
-            {options.find((option) => option.value === groupNote.cli)?.label ?? groupNote.cli}
-            <span className="ml-1.5 text-[color:var(--text-subtle)]">{groupNote.note}</span>
+            {options.find((option) => option.value === activeRail)?.label ?? activeRail}
+            <span className="ml-1.5 text-[color:var(--text-subtle)]">{railNote}</span>
           </p>
         ) : null}
         <ScrollArea id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[300px] flex-1 p-1">
@@ -592,6 +613,7 @@ export function CliModelPopoverSurface({
             word can outgrow a narrow surface. A second line beats a clipped
             one. */}
         {permissionControl ||
+        fastSwitch ||
         (showReasoning &&
           (showReasoningLevels ? hasReasoningAxes(reasoningAxes) : hasContextWindows(reasoningAxes))) ? (
           <div className="flex flex-wrap items-center gap-1 px-1.5 py-1">
@@ -607,8 +629,8 @@ export function CliModelPopoverSurface({
               <ReasoningSelector
                 scope="context"
                 ariaLabel={copy.ui.cliModelPicker.contextWindow}
-                reasoningSelection={currentOption?.reasoningSelection}
-                reasoning={effectiveReasoningFor?.(currentCli)}
+                reasoningSelection={reasoningSelection}
+                reasoning={reasoning}
                 onSelectReasoning={
                   reasoningWired ? (reasoning) => onSelectReasoning!(currentCli, reasoning) : undefined
                 }
@@ -621,8 +643,8 @@ export function CliModelPopoverSurface({
               <ReasoningSelector
                 scope="reasoning"
                 ariaLabel={reasoningAriaLabel ?? copy.ui.cliModelPicker.reasoning}
-                reasoningSelection={currentOption?.reasoningSelection}
-                reasoning={effectiveReasoningFor?.(currentCli)}
+                reasoningSelection={reasoningSelection}
+                reasoning={reasoning}
                 onSelectReasoning={
                   reasoningWired ? (reasoning) => onSelectReasoning!(currentCli, reasoning) : undefined
                 }
@@ -630,6 +652,18 @@ export function CliModelPopoverSurface({
                 model={effectiveModel}
                 onSelectModel={(model) => onSelectModel(currentCli, model)}
               />
+            ) : null}
+            {fastSwitch ? (
+              <Tooltip content={copy.ui.cliModelPicker.fastCosts} placement="top">
+                <ChipButton
+                  variant="raised"
+                  pressed={fastSwitch.on}
+                  aria-description={copy.ui.cliModelPicker.fastCosts}
+                  onClick={() => fastSwitch.onChange(!fastSwitch.on)}
+                >
+                  {copy.ui.cliModelPicker.fast}
+                </ChipButton>
+              </Tooltip>
             ) : null}
             {permissionControl}
           </div>
@@ -896,7 +930,9 @@ export function CliModelPickerButton({
   const [open, setOpen] = React.useState(false)
   const resolvedOptions = React.useMemo(() => {
     const normalized = normalizeCliRuntimeOptions(options, cli)
-    return normalized.some((option) => option.value === cli) ? normalized : [{ value: cli, label: cli }, ...normalized]
+    if (normalized.some((option) => option.value === cli)) return normalized
+    // One that the person added keeps its name in its chats after it was removed.
+    return [{ value: cli, label: isCustomAgentCli(cli) ? customAgentName(cli) : cli }, ...normalized]
   }, [options, cli])
   const selected = resolvedOptions.find((option) => option.value === cli) ?? resolvedOptions[0]
   if (!selected) return null
@@ -910,10 +946,11 @@ export function CliModelPickerButton({
   // model, so their CLI label is the model name. A model the catalog dropped
   // still reads as its raw id rather than vanishing.
   const modelLabel = family?.label ?? model ?? selected.label
-  const reasoning = effectiveReasoningFor?.(cli)
+  const reasoningSelection = modelReasoning(selected, model)
+  const reasoning = fittedReasoning(effectiveReasoningFor?.(cli), reasoningSelection)
   const reasoningWired = Boolean(onSelectReasoning && effectiveReasoningFor)
   const axisLabel = reasoningTriggerLabel({
-    reasoningSelection: selected.reasoningSelection,
+    reasoningSelection,
     family,
     reasoningEnabled: reasoningWired,
     reasoning,

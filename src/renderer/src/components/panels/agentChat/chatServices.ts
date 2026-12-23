@@ -129,7 +129,8 @@ export type ChatFileSource = {
   cancelSearch(channel?: string): Promise<void>
   /** Rejects as the IPC does when the path cannot be read. */
   stat(path: string): Promise<FileSystemStat>
-  readImage(path: string): Promise<string>
+  /** A picture as a data URL, or with `purpose: 'play'` a video or a sound. */
+  readImage(path: string, purpose?: 'play'): Promise<string>
   repoRoot(folderPath: string, hostId?: string): Promise<string | null>
 }
 

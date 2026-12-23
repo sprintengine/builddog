@@ -137,6 +137,7 @@ export async function startEnvironmentNewChat(
       // over there starts on it.
       permissionPreset: launch.permissionPreset,
       ...(launch.effort ? { effort: launch.effort } : {}),
+      ...(launch.fast ? { fast: launch.fast } : {}),
       // A worktree cut for it there, or one the project has.
       ...(launch.worktree ? { worktree: launch.worktree } : {}),
       // The staged images, as bytes: staged there once the chat exists, and

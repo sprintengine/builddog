@@ -24,8 +24,10 @@ import type { ChatStatusPillId } from "../../../../packages/conversation-timelin
 import { cliForChatProvider } from "./conversationListLogic";
 import { ToolKindGlyph } from "./toolGlyphs";
 import {
+  backgroundTaskWord,
   phonePillAttention,
   phonePillRow,
+  runningPillWords,
   type PhonePillAgent,
   type PhonePillFacts,
   type PhonePillPullRequest,
@@ -306,7 +308,7 @@ export function ChatPills({
           glyph: <PlugGlyph color={ink} />,
           text: running.port !== null ? `:${running.port}` : words.running,
           ...(running.more > 0 ? { count: running.port !== null ? `+${running.more}` : String(running.more) } : {}),
-          label: words.runningPill(running.servers.length, running.tasks.length),
+          label: runningPillWords(running),
         };
       }
       case "scheduled":
@@ -494,7 +496,7 @@ export function ChatPills({
                 <Text numberOfLines={2} style={styles.sheetRowText}>
                   {task.description ?? words.taskKind[task.kind]}
                 </Text>
-                <Text style={styles.sheetRowMeta}>{words.taskKind[task.kind]}</Text>
+                <Text style={styles.sheetRowMeta}>{backgroundTaskWord(task)}</Text>
               </View>
             ))}
             {facts.running.tasks.length > 0 && onStopBackground ? (

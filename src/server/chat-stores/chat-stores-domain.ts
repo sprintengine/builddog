@@ -66,6 +66,8 @@ export type StudioChatStoresDeps = {
   machineMarks?: () => MachineMarkSettings | null | undefined
   /** Overrides (tests): the limits' store, and the report. */
   limits?: UsageLimitsStore
+  /** Reads the limits again where the last reading is old; it returns at once. */
+  refreshLimits?: () => void
   usage?: Pick<UsageFleet, 'report'>
   rows?: Pick<UsageService, 'peerRows'>
   /** Whether to keep the limits in their cache file; tests turn it off. */
@@ -124,6 +126,7 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
   return {
     usageLimits: async () => {
       await loaded
+      deps.refreshLimits?.()
       return limits.state()
     },
     onUsageLimitsChanged: (listener) => limits.onChanged(listener),

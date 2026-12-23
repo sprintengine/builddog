@@ -24,6 +24,11 @@ export function registerAttachedFilesIpc(ipcMain: IpcMain, files: AttachedFiles)
     return files.read(path)
   })
 
+  ipcMain.handle('attached-files:paste-text', async (event, text: unknown): Promise<string> => {
+    assertAppSender(event)
+    return files.writePastedText(text)
+  })
+
   ipcMain.handle('attached-files:open', async (event, path: unknown): Promise<void> => {
     assertAppSender(event)
     await files.open(path)

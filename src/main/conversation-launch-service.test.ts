@@ -786,3 +786,31 @@ test("a sub-agent is written with its parent, and its task goes as Studio's mess
   assert.equal(record.writes[0]?.agent?.subagentReadOnly, true)
   assert.deepEqual(record.sends[0]?.origin, { kind: 'studio', reason: 'subagent-task' })
 })
+
+test('a sub-agent whose CLI is not signed in keeps its record, for its sign-in; any other chat does not', async () => {
+  const failure = { kind: 'auth_expired' as const, retryable: false }
+  const startSession = async (): Promise<ConversationStartSessionResult> => ({
+    ok: false,
+    message: 'Authentication required.',
+    failure,
+  })
+  const sub = harness({ startSession })
+  const result = await sub.service.launch({
+    workspaceId: 'ws-1',
+    cli: 'cursor',
+    prompt: 'review this',
+    subagentOf: { agentId: 'agent-1', startedAt: 5 },
+  })
+  assert.equal(result.ok, false)
+  assert.deepEqual(!result.ok && result.signedOut && { ...result.signedOut, name: '' }, {
+    agentId: 'agent-cursor-abc123',
+    name: '',
+    task: 'review this',
+    failure,
+  })
+  assert.equal(sub.record.writes.at(-1)?.agent === null, false)
+
+  const own = harness({ startSession })
+  await own.service.launch({ workspaceId: 'ws-1', cli: 'cursor', prompt: 'hi' })
+  assert.equal(own.record.writes.at(-1)?.agent, null)
+})

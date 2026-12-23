@@ -75,8 +75,8 @@ A choice is stored as its level and, for a mode that is not the level's own
 CLI in the launch settings, and on the agent record. A peer or a window that
 knows only levels reads the level and runs its own mode, so nothing written
 before keeps meaning anything else. A chat runs a CLI's other modes where its
-runtime maps them (Claude Code's and Grok's Accept edits and Don't ask, Codex's
-Default); a chat on a paired machine is told levels, so its menu lists each
+runtime maps them (Claude Code's Accept edits and Don't ask, Grok's Don't ask,
+Codex's Default); a chat on a paired machine is told levels, so its menu lists each
 level's own mode.
 
 Plan mode is a separate toggle, not a mode. Questions and plans are answers, not
@@ -112,7 +112,9 @@ message (Claude Code) or takes its policy per turn (Codex) shows the failure.
 The failed attempt is dropped, the chip reads No flag, and a warning over the
 chat box names the mode that failed and the runtime's error. The agent record
 keeps the person's choice, so the next start tries it again. A runtime that
-fails with no flag as well keeps its mode and reports its first failure.
+fails with no flag as well keeps its mode and reports its first failure. A
+start whose second attempt fails for another reason, such as a sign-in that is
+missing, reports that reason instead.
 
 Every surface that starts an agent takes all four modes (owner ruling
 2026-09-27, extended 2026-09-30): the launcher, a launch on a paired machine,
@@ -377,7 +379,10 @@ empty report replaces it. When the agent has not said yet, opening the picker
 opened on no particular model and deleted where the agent can delete one. The
 chat's own session is never started for this: starting applies the chat's
 model, and Cursor keeps a model it is switched to as its global default. A chosen model is applied when the session opens and again
-after a reload, since Cursor reopens a session on its global default. The
+after a reload, since Cursor reopens a session on its global default. The mode
+and the model that a chat goes back to (Plan turned off, Default chosen) are
+the ones a new session in that folder starts on. A reopened session reports
+what it was left in, so it teaches neither. The
 commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,
 unless the agent advertises a `/model` of its own, which is then sent to it.
@@ -387,7 +392,7 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 | Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                                                     | Mid-conversation change                                                                                            |
 | ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card                        | Live over the SDK's `setPermissionMode`, mid-reply included; No flag respawns the child (resumed) at the next turn |
-| Codex       | `approvalPolicy: never`, full access      | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
+| Codex       | Asks nothing (see below), full access     | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
 | Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                                             | Launch flag: the child is replaced at the end of the running turn                                                  |
 | Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                                                | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
 | OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                                                     | Launch environment, as Cursor                                                                                      |
@@ -396,9 +401,15 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
-own), Grok's as `--permission-mode acceptEdits` and `dontAsk`, and Codex's
+own), Grok's Don't ask as `--permission-mode dontAsk`, and Codex's
 Default as `on-request` in the `workspaceWrite` sandbox with the person, not the
-reviewer, answering what leaves it.
+reviewer, answering what leaves it. Grok's Accept edits is for its terminal
+alone: a chat's process ends when it is started in it, so a chat does not offer
+it, and one saved on it runs as Manual.
+
+A Grok chat says in its handshake that it is a client that can ask
+(`clientType: extension`). Grok then asks about what its Auto will not run,
+where it would otherwise refuse it without a word, and only the person answers.
 
 `kimi acp` takes no permission flag, so a Kimi Code chat is told its level as
 one of Kimi's own ACP session modes. Read off Kimi Code 0.42.0's permission
@@ -406,18 +417,89 @@ policies, its `yolo` is the Ask When Needed of `kimi --yolo` and its `auto` the
 Never Ask of `kimi --auto`, the other way round from the descriptions its ACP
 server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
-names it. Kimi asks its own questions as permission requests, one option per
-answer; the chat shows them as questions, answered from the list or skipped.
+names it.
+
+A chat reopens an agent's session with `session/load`, or with `session/resume`
+for an agent that has only that. An agent with neither starts a new session,
+which is handed the conversation as text. A Plan turn runs in the agent's `plan`
+mode, or in the one it offers under another id for the same thing: `architect`,
+or an address that ends in `#plan` or `#architect`.
+
+Kimi Code, Cursor and Antigravity ask their own questions as permission
+requests, with one "allow once" option for each answer. Any request with more
+than one such option is asked as a question, whichever agent sent it, because
+Allow could not say which answer it meant. A question is answered from its list
+or skipped. No preset answers one, Bypass included.
+
+A chat also takes a form (`elicitation/create`), and says so in its handshake.
+Kimi Code then sends its questions that way, all of them together and with more
+than one answer where the question allows it. Each field is a question on the
+card that Claude Code's questions use, so it works on a paired machine and the
+phone too (`answerAcpForm` in `src/main/providers/acp-questions.ts`). A field
+that may be left out offers "Skip this question", and an answer that its field
+cannot take is asked for again. A form with a kind of field that the card does
+not have, and a link to open, are declined.
+
+OpenCode 1.x leaves some things out of ACP, so its chats have a second way in
+(`src/main/providers/opencode-side-channel.ts`). `opencode acp` runs OpenCode's
+HTTP server in the same process. A chat gives it a free port on 127.0.0.1 and a
+password made for that one child, and listens there for a subagent's permission
+request (which ACP drops, leaving the subagent waiting for ever), for the
+agent's questions, and for a rate limit that is being waited out. The model
+check uses it to delete the bare session that it opened. The password is in the
+child's environment, so a plugin that BuildDog adds to the launch takes it out
+of the commands that the agent runs. Where the channel cannot be opened, or the
+agent is 2.x, the child is started again without it and the chat runs over ACP
+alone, with the question tool off.
+
+OpenCode asks before it reads a `.env` file, by its own default. Manual and
+Auto keep that rule, and Auto leaves the question to the person even inside the
+workspace (`asksPerson` in the profile). `.env.example` is read freely.
+
+Where an agent's session has a thinking level option, its levels are the
+chat's effort levels (`capabilities.reasoningEfforts`), on the desktop and for
+a chat on a paired machine. Each model has its own, so they are read again after
+every model switch and appear once the chat's session is open: New chat does not
+offer them. The level is set before each prompt. With none picked, the session
+is on the agent's own: its `default` where it offers one, because OpenCode 1.x
+otherwise runs a model at its lowest level, else the level that the model
+started on.
+
+ACP has no way to take a session back to an earlier message. **Edit from
+here** in a chat with one of these agents therefore starts a new session, whose
+first message carries the conversation that stays as text, as a fork's does
+(`rewindsFromHistory` on the adapter). It is owed across a restart too, until a
+message has carried it (`seedFromHistory` on the event that records the
+rewind). The agent keeps the session that was left, as it was.
+
+ACP does not say what a second prompt does to a running turn. OpenCode 1.x takes
+it in at the turn's next step, so its chats can steer (`capabilities.steer`, set
+by the profile's `promptsJoin` from the version that the agent reports). The
+turn ends once every message that joined it is answered. Cursor ends the running
+turn for a new prompt, and the others are not known to take one, so a message
+sent to them while they work waits for the turn, or stops it.
+
+An Antigravity agent leaves commands and timers running after its reply, and
+carries on by itself when one is done, with no message to answer. That is a
+turn of its own in the chat, as Claude Code's is, and it may ask for
+permission. The protocol does not say where such a turn ends. It is over once
+the agent has been quiet for two seconds after it reported its usage, or for a
+minute when it reported none. A message or a Stop ends it at once. The commands
+that are still running are listed above the composer, which keeps the idle agent
+from being ended, and Stop between turns ends the agent's process with them.
+Which agents do this, and which of their calls run on, is `keepsRunning` in the
+profile (`src/main/providers/acp-conversation-provider.ts`).
 
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched
 through that option. The ACP documentation describes a thinking-level option
-beside it, which a chat leaves at the agent's own setting, since no ACP chat has
-an effort channel yet. In a terminal, `agy models` lists each reasoning level of
+beside it, which is read as any agent's is. In a terminal, `agy models` lists each reasoning level of
 a model as an id of its own, and that is the list a terminal agent picks from.
 Whether `agy acp` keeps a session in the person's history is not documented, so
 BuildDog opens no bare session to read the models unless the handshake says
-that a session can be deleted. Otherwise the list fills in from the first chat.
+that a session can be deleted. Otherwise the list is the one that a chat last
+reported on this machine, which is kept across restarts
+(`src/main/providers/acp-model-memory.ts`), and is empty before the first chat.
 It refuses the mode names other agents use for looser
 levels, so Bypass is its documented flag. Manual and Auto would be its own
 session modes, set before every turn as Kimi Code's are, but the ids that
@@ -428,8 +510,7 @@ chat fails and says to choose No flag, which is agy's own mode, or Bypass, and i
 is never started again under No flag in place of the preset, as a Cursor chat
 asked for Manual is. The runtime already refuses
 a turn whose preset names a session mode that the agent does not offer. Its child runs with
-`AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
-chat, and is refused at the handshake when it reports a version older than
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, is refused at the handshake when it reports a version older than
 1.5.1. Signed out, it answers every request "Authentication required", and the
 chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
 of its credentials and calls no Google service itself. Container workspaces do not
@@ -451,24 +532,181 @@ on-request --sandbox read-only`, where every write and every request for the
 network has to ask to leave the sandbox. Codex's command line no longer takes
 `untrusted`, which its app-server still does.
 
+Codex's Bypass is a `granular` approval policy that turns every kind of request
+off but one, what an MCP server asks the person. Under plain `never` Codex
+answers those questions itself with a no. The rest behaves as `never` does: a
+command that Codex's own rules hold back, such as `rm -rf`, is refused without a
+card. A command that Codex says only a person may approve still raises one. A
+Codex that does not take that policy, or an organisation that allows `never`
+alone, gets `never`. Ask runs under `never` too, so a server's question is still
+refused there.
+
+Codex can ask a question and carry on working. The question shows on the same
+card as any other, on every client, and it holds nothing up. The answer goes to
+Codex as a message: into the turn that is running, or as the next one when Codex
+has finished. That holds after BuildDog has restarted too.
+
+A command that Codex starts and leaves running, such as a dev server, keeps its
+row open after the turn, and its output and its end still arrive there. The pill
+that says what the chat left running names it between turns, and its Stop stops
+it. Stopping a turn does not stop the command that it was waiting on: Codex
+keeps that one running in the background, where the chat now shows it and can
+stop it. Codex's sub-agents work on after their parent's turn too. One that asks
+for something then opens a card, as it would during the turn. **Stop this
+agent** ends one of them and the commands that it left running, and leaves the
+others alone.
+
+**Edit from here** works in a Codex chat as it does in a Claude one. The next
+message branches the Codex session at the end of the turn before, so Codex no
+longer knows what came after it. Whatever Codex still ran for the chat stops.
+
+A Codex chat asks for a summary of Codex's thinking on every turn (`summary:
+auto`), because Codex sends none unless it is asked. Codex writes one only for
+longer thinking, so a short turn can still have none. Where the person's own
+`config.toml` sets `model_reasoning_summary`, a chat asks for nothing and their
+setting stands.
+
 Chats on an API-key provider run no tools and have no permission control. Do
 not interpret a hidden approval control as a promise that a provider will ask
 for permission.
 
-A Claude chat loads only the person's user settings, never the project's, so
-the app's MCP gateway is handed to each Claude chat directly rather than read
-from the workspace's `.mcp.json`. A scheduled agent's run that carries MCP
-servers starts its chat with them the same way: Claude through
-the SDK's `mcpServers`, Codex as `mcp_servers` config overrides for that chat's
-app-server, and ACP agents through `session/new` (HTTP and SSE servers only
-where the agent's handshake says it takes them). A provider that cannot take
-the server fails the run and says so, rather than running without it.
+A Claude chat loads only the person's user settings, never the project's, and
+Claude Code reads a project's instructions only with its settings. So BuildDog
+reads them and puts them in the system prompt: `CLAUDE.md`,
+`.claude/CLAUDE.md`, the rules in `.claude/rules` and `CLAUDE.local.md`, each
+followed by the files it imports with `@path`, in Claude Code's own order and at
+most four imports deep. An import inside code or a comment is only words. A file
+is read only where it is inside the project once its links are followed, so a
+repository cannot put another file of the machine into the prompt. A file above
+64 KB, or one that would take the total above 192 KB, is left out, and the chat
+names it once. A rule for some paths only is not read, because Claude Code loads
+one when Claude opens a matching file.
 
-ACP filesystem callbacks are confined, verified existing-file operations.
-Creating a new file through those callbacks is refused on platforms without
-anchored directory operations; provider-owned native edits are a separate CLI
-capability. Post-open filesystem checks are defense in depth, not a kernel
-sandbox against a malicious process repeatedly replacing directory ancestors.
+Claude Code deletes the file of a session that has gone unused for a while,
+30 days unless the person set another time. A message to a chat whose file is
+gone starts a new session, which is pointed at a file of the chat's messages as
+a handoff does it, and one line in the chat says so.
+
+A chat can move to another agent. Its model picker lists the other agents that
+its machine runs chats with, and says that the one on screen gets the
+conversation with the next message. A pick starts nothing and sends nothing: the
+old agent's session ends, one line in the chat says where it moved, and the
+person's next message starts the new agent (`ConversationRuntime.switchAgent`).
+That message carries the latest of the conversation, up to about 48,000
+characters with the older messages shortened, and names a file with all of its
+words. Pictures are not carried, only the words around them. Picking the old
+agent again before a message has gone takes the move back: that agent goes on in
+the session it had, with the permission setting and effort that the chat had. A
+chat with no messages yet has no session to go on in, and gets the setting and
+effort back. A setting that the person changed since the move stays as it is, and
+one that is looser than the managed policy or the calling device allows is not put
+back. After a message, or after an edit or a fork
+in the old agent's part, it starts a new session and is told what stands. Edit
+from here and Fork work on both sides of the line, and always leave the chat with
+the agent that it has now.
+
+An agent that names its own models is asked for them when the picker opens. A
+chat on another machine, and the phone, offer such an agent at its default alone.
+
+The chat keeps its permission setting where the new agent has it. Elsewhere it
+gets the nearest stricter one, and the chat says so. Accept edits, for one,
+becomes Manual with an agent that has no such mode
+(`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
+an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
+has that mode. The managed policy decides which agents are offered.
+
+An effort or the faster speed goes along only where the picked model has it, and
+is dropped otherwise. A move never turns the faster speed on by itself: taking a
+move back restores it only where that move dropped it and the person has not
+changed it since. A chat does
+not move while a turn, a question, an agent, a shell or a monitor is open in it,
+or while a sub-agent that it started has not ended, and a sub-agent's chat never
+does. The agents that it launched still report to it after the move.
+
+Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
+task. Claude Code runs those only while its process does, so BuildDog keeps an
+idle chat's process for one that is due within two hours, for up to a day after
+the last message to the chat. The Running pill lists it, the chat reads as
+resting, and Stop there ends the process, after any background agent that still
+works in it has finished and Claude has read its answer. One set for later than
+that is not waited for, and the chat says so, as it does when the day is over.
+A cron task comes back when the next message starts the session again; a wakeup
+does not. Work that has to run days ahead belongs in a scheduled agent.
+
+A message steered into a Claude chat is read when the running tool round ends.
+A shell command that the turn waits on would hold it back for as long as it
+runs, so the command goes to the background, as Ctrl+B does in a terminal, and
+Claude reports on it when it finishes. A command that is over within a few
+seconds is left alone.
+
+A chat asks Claude Code for the words of its thinking, which current models
+otherwise leave out. Whether Claude thinks, and how hard, stays with the
+person's settings and the chat's effort.
+A Claude Code older than 2.1.94 is not asked, because it exits on the flag, and
+neither is one whose version is not known yet.
+
+Because the project's settings are off, the app's MCP gateway is handed to each
+Claude chat directly rather than read from the workspace's `.mcp.json`. A
+scheduled agent's run that carries MCP servers starts its chat with them the
+same way: Claude through the SDK's `mcpServers`, Codex as `mcp_servers` config
+overrides for that chat's app-server, and ACP agents through `session/new`
+(HTTP and SSE servers only where the agent's handshake says it takes them). A
+provider that cannot take the server fails the run and says so, rather than
+running without it.
+
+An ACP agent reads and edits files with its own tools, under its own
+permissions. The handshake offers it no file calls of the client's: BuildDog
+has no unsaved text to hand it, and OpenCode, offered them, asked twice for one
+edit and could have the file put back to older text by the second answer.
+
+### Agents that a person adds
+
+A person can add any program that speaks the Agent Client Protocol over its
+standard input and output, in Settings, under Agents. They give a name, a
+command, its arguments and its variables. BuildDog starts the command itself,
+with no shell, and passes each argument as it was typed. Before it saves the
+agent it starts it once in an empty folder and waits up to 30 seconds for the
+protocol's handshake. A program that does not answer is not saved, and the last
+lines that it printed are shown.
+
+They can also install one from the protocol's public registry. The list is
+fetched when the person opens it, and leaves out the agents that BuildDog has
+already. An agent from it is started and saved in the same way.
+
+- **What is installed.** A binary, only with the SHA-256 that the registry gives
+  for this computer, or an npm package at its exact version, without running any
+  install script. An agent with neither opens its own page, and the person adds
+  its command. A hash says that the download is the one that was published. It
+  does not say that the program is safe, and nothing holds the program in a
+  sandbox.
+- **Updates.** Nothing updates by itself. When the list that was last read has
+  another version, the agent's row says so, and the person installs it. The old
+  version is deleted once no chat runs the agent. A version that does not answer
+  changes nothing.
+- **Who may.** Only an owner's connection lists, adds, edits or removes one
+  (`customAgents.*`). An agent has no tool for it, and a paired device is
+  refused.
+- **Where it runs.** On the machine where it was added. New chat lists it there,
+  and so do a paired desktop and the phone when they start a chat on that
+  machine. A chat can start one as a sub-agent. It has no terminal of its own,
+  so a terminal agent, Dog and the model that writes titles do not offer it.
+- **Its variables.** The values are sealed with the machine's secret storage,
+  and no client is ever sent one. Editing an agent without typing a value again
+  keeps the saved one. A variable that decides which code a process loads
+  (`PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`) cannot be set.
+- **Permissions.** The protocol has no way to make an agent ask first, so such
+  an agent runs on No flag, where its own settings decide what it asks, or on
+  Bypass, where BuildDog approves what it asks. Manual is refused with the
+  reason. A chat that starts on Auto because the app's default is Auto runs on
+  No flag, and the chat says so.
+- **Signing in.** When the agent answers that nobody is signed in, the chat shows
+  the agent's own words for how to sign in. Where the agent names a sign-in for
+  a terminal, the chat on the agent's own machine has a button that opens it. An
+  agent with saved variables has no button, because the command would spell
+  their values out.
+- **Editing and removing.** An edit counts from the next message. Removing an
+  agent stops its running chats. Those chats can still be read, and adding an
+  agent with the same name again lets them carry on.
 
 ### Chats on a WSL machine
 
@@ -570,9 +808,12 @@ this machine's own windows do; nothing in it is specific to a phone.
   `effort`, one of the CLI's `reasoningLevels`, refused as `unsupported_effort`
   otherwise. It is kept on the chat's agent record as New chat here keeps its
   effort pick, and every turn, from this machine's chat view or a paired
-  device, runs at it where the chat's provider runs that level: Claude Code's
-  chat runs all five of its levels and Codex's runs low to xhigh, so Codex's
-  `max` and `ultra` run at its default. A CLI that declares no levels (Cursor,
+  device, runs at it as the chat's model can take it (`fitEffort` in
+  `src/shared/chat-model-traits.ts`): at that level where the model lists it,
+  else at the nearest cheaper one. Codex's `max`, `ultra` and `persistent` are
+  on some models only, so a picker offers them where the model lists them, and
+  on a model that lists nothing (Codex's own default, an id typed by hand) a
+  chat runs low to xhigh. A CLI that declares no levels (Cursor,
   OpenCode, Grok, Kimi Code, Antigravity) ignores it. A desktop that advertises `cli-runtime-catalog`
   answers each CLI on `cli.runtime.list` with a `catalog`: whether it can run as
   a chat (`conversational`), its provider line (`providerLabel`, naming the CLI
@@ -635,7 +876,9 @@ this machine's own windows do; nothing in it is specific to a phone.
   there and never by a path of this computer's.
 - **Pictures a chat shows.** `conversation.picture` (`conversation:read`)
   answers one picture's bytes: a step's, by its `toolUseId` (the picture
-  Codex's `GenerateImage` made, or a file read of a picture), or one a person
+  Codex's `GenerateImage` made, or a file read of a picture; with `image`, one
+  of the pictures that the step returned, such as a screenshot, by its place
+  from 0 in the `images` of its `tool_output`), or one a person
   sent with a message, by the `ref` its `user_message` recorded. The chat's own
   record names the file, never the request: a step's file is followed through
   links to a regular file inside the chat's folders or BuildDog's picture folders,
@@ -644,6 +887,48 @@ this machine's own windows do; nothing in it is specific to a phone.
   GIF, under the type they say, at most 8 MB (`too_large`); anything else, a
   chat this machine does not have, or a step that shows no picture is
   `not_found`.
+- **Files and pictures that a reply names.** A client reads these by path from
+  the machine that runs the chat, with `files.stat`, `files.readText` and
+  `files.readImage`. They need `files:read`, which a pairing that may only read
+  chats does not hold: there a file stays text and a picture is named. Unless
+  the client holds the owner's grant, the path is also held to the folders that
+  the machine knows, and must be in that machine's own plain spelling. A
+  relative path is in the chat's folder, and the client spells it out before
+  it asks (`plainFilePath`). The desktop opens the file in its own file pane, and offers the external editor
+  and the file manager only for a file on this computer's disk. A machine that
+  another desktop carries has no spelling for that pane, so a file on it stays
+  text. The phone opens the file to read, and shows the picture. A picture on
+  the web is asked for only once the person taps it.
+  A picture opens larger in the app, and the desktop's arrow keys walk the
+  pictures of the same message or turn (`pictureViewer.tsx`).
+- **What the agent looked at.** The pictures that a run's steps read or
+  returned stand small under the run, at most four of them and then a count
+  (`toolRows/StepPictures.tsx`, and `picturesOfSteps` on the phone). Each is
+  read as its step's own picture is, so a paired machine hands it over by the
+  step and never by its path.
+- **Video and sound in a reply.** A reply names one as it names a picture
+  (`![the demo](demo.mp4)`), and only as a file on the chat's own machine. It
+  is the file's name until the person plays it, and only then is it read, with
+  `files.readImage` and `purpose: "play"`, up to 20 MB
+  (`MAX_MEDIA_READ_BYTES`), from the same folders as a picture. The desktop
+  plays it in place (`ConversationMedia.tsx`). The phone keeps the file and
+  plays it on a page of its own that runs no script (`ReplyMedia.tsx`).
+- **What a web search found.** Claude Code prints the pages as a line of JSON
+  in the step's output. `src/shared/conversation/webSearchLinks.ts` reads it,
+  and the opened step shows each page as a titled link, on the desktop and the
+  phone. Other agents hand over no pages that a client can read, and no agent
+  hands over the matches of a file search as data, so those stay text.
+- **Web links in a chat.** A link wears the mark of its site, or a globe. The
+  marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
+  host name earns one. BuildDog asks no site for its icon, since that would be
+  a request that an agent's words made. Words that are not the address show
+  it before the click: when the pointer rests on them, and on the phone when
+  the link is held. On the desktop a pull request of the chat's own says its
+  title and state instead, from what the chat already holds.
+- **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
+  `<sup>` and `<mark>` are drawn when they have no attributes and each has its
+  partner. All other HTML shows as the text it is, as does any HTML in a
+  message that a person typed.
 
 ### Sync
 
@@ -1318,30 +1603,94 @@ each is reached only from the desktop that holds it.
   `conversation-queued-sends`: that machine holds it among its scheduled
   messages, shows it in the chat's own tray, and sends it when the turn ends,
   whether or not this machine is still awake. The pane draws the rows from
-  what that machine says it holds (the `conversation.queued` topic); Edit takes
-  it back from there. Where that machine takes a steer, the row's Send now
-  (and Primary+Enter with nothing typed) takes the message back and steers it
-  into the running turn (2026-10-24); elsewhere it is Stop and send, which
-  stops the turn and lets the message go.
-  Several queued in one turn go as one message, as the composer's own queue
-  sends them. A machine without the capability, or one that refuses to hold a
-  message, leaves it queued in this pane, which sends it when the turn ends
-  only while this machine is awake, as every queued message was before.
+  what that machine says it holds (the `conversation.queued` topic), so every
+  window and phone on the chat shows the same list. **Each message stays a
+  message of its own and goes as a turn of its own, in the order of the
+  list** (2026-12-22): nothing is joined, so a slash command is always read as
+  one. A click on a row takes that message back into the composer, its ×
+  lets it go, and a drag, or Option and an arrow key on the focused message,
+  moves it (`moveQueued`). Send now (`sendQueuedNow`, and Primary+Enter with
+  nothing typed for the first one) is that machine's to do, ahead of the
+  others: it steers the message into the running turn where the chat's agent
+  takes one, whole, its pictures and files with it. Elsewhere, and for a
+  message that opens with a command, the row says Stop and send, and that
+  machine stops the turn and sends the message as the next one. A message that
+  the chat refuses when its turn comes stays in the list with the reason, and
+  holds up none of the others. Messages that an older version had already
+  joined go as they were joined.
+  **A message that opens with a slash command never goes into a running
+  turn.** The runtime refuses the steer (`busy` with `untilTurnEnds`), which
+  covers this computer's windows, a paired machine and the phone, and whoever
+  asked for it holds the message for a turn of its own. A path such as
+  `/tmp/log` is not a command.
+  **Words sent while a permission or a plan waits decline it** (2026-12-23).
+  The send reads "Decline and send" while there is something typed. The words go
+  to the agent that asked: Claude reads them in the refusal (`declineWith`),
+  Codex gets them in the turn right after it, and an agent that takes nothing
+  in a turn gets them as its next message, ahead of the queue. A slash command
+  declines nothing and is queued, and so is a message sent with Primary+Enter.
+  A question is answered on its own card. With several cards up, the words
+  decline the one that the dock shows. A machine that does not advertise
+  `conversation-decline-sends` is offered the ordinary queue, and the phone shows
+  no composer under its cards.
+  **`@` finds chats and models beside files, and `#` finds pull requests**
+  (2026-12-23). A pick is a Markdown link with a name in the message's own
+  words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The
+  runtime tells the agent, after a message that the person typed, to read a
+  linked chat with `conversation.read`, and to start a sub-agent on a named
+  model with `subagent.start`. A chat of this computer is offered every chat
+  that this computer reaches, and a chat on another machine only the chats of
+  that machine, since its agent asks its own Studio. The phone offers the chats
+  of the chat's own desktop. Pull requests are those that the project's listed
+  chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  **A paste of 32 KiB or more is attached as `pasted-text.txt`** (2026-12-23,
+  `src/shared/long-paste.ts`). The desktop writes it beside the files that
+  devices send (`attached-files:paste-text`), so it is kept and sent as any
+  attached file is. Pasting with Shift keeps the words, and so does a chat that
+  takes no files. The phone uploads it as a picked file.
+  **A person's Stop holds the queue** (2026-12-22). What waits stays in the
+  list, in order, until the person presses Resume, which stands in the place of
+  the send button while the composer is empty (`resumeQueued`), or sends a
+  message, which goes first with the rest after it. Send now on one sends that
+  one and leaves the rest held. The machine that runs the chat keeps the hold
+  (`holdBack` in `scheduled-messages.ts`, `onHold` on each message in the frame),
+  in the file with the messages, so every window and phone shows it and a
+  restart keeps it. Stop and send is not a plain Stop: its message goes next and
+  the ones behind it follow as before, unless they were held already. A message
+  whose pictures or files are still going up when Stop is pressed is not sent: it
+  waits in the pane, and Resume sends it after the ones the machine holds. What
+  another agent queues goes ahead of the held messages and leaves them held. A turn that
+  ends, fails or meets a usage limit holds nothing, nor does an agent's
+  interrupt, and a message scheduled for a time goes at its time. A Stop between
+  turns, which ends background work, finds nothing waiting and so holds nothing.
+  A turn that a restart cut short is carried on first, and what waits follows it.
+  An answer to a question that the agent did not wait for goes as the person's
+  message, so it lets the queue go on, and a dismissal does not. Such a question
+  does not keep the queue from going on by itself either, though it stays open
+  after its turn. A sub-agent's task that is given again after a sign-in, and a
+  turn that the agent starts by itself, let nothing go. A Stop on
+  another device does not reach messages that wait in this pane alone.
+  A machine without the capability, or one that refuses to hold a
+  message, leaves it queued in this pane, which sends its messages one at a
+  time, each when the turn before it ends, only while this machine is awake.
+  They go after what that machine holds, except for one that the person sends
+  now, which goes first. A command among them says Stop and send too. When one
+  is refused, it comes back to the composer and the rest stand still, as they do
+  after a Stop. Several left behind by a pane that closed come back as
+  rows that stand still in the same way; one alone comes back to the composer.
   Where the machine also advertises `conversation-queued-attachments`
   (2026-10-25), a message with images, files, skills or mentions is handed
   over whole: main uploads its images and files first, as for a send now, and
   the machine copies the pictures to its own disk and keeps the files while it
   holds the message, so nothing of it waits here once Enter is pressed (owner
   ruling 2026-10-25). The held row counts what it carries ("1 picture, 1
-  skill"). Edit brings back its words, skills and mentions; its pictures and
-  files are the other machine's copies and do not come back, which the row's
-  tooltip and the line after Edit say. Send now on a held message carrying
-  pictures or files stops the turn instead of taking it back to steer, so it
-  goes whole from there. A machine that holds words only is handed words only:
+  skill"). A click on it brings back its words, skills and mentions; its
+  pictures and files are the other machine's copies and do not come back, which
+  the row's tooltip and the line after the click say. A machine that holds words only is handed words only:
   a message carrying more waits in this pane, as before. A chat on this
   computer's own Studio is held the same way, its pictures and files sent up
   first (2026-12-03). A message a machine does not hold waits in this pane
-  with nothing said above the composer: its Queued row shows it waiting, and
+  with nothing said above the composer: its row shows it waiting, and
   why it stayed goes to the diagnostics log.
 - **A message can steer the turn over there** (2026-10-14). Where the machine
   advertises `conversation-steer-sends` and lists the chat's provider as taking
@@ -1366,6 +1715,10 @@ each is reached only from the desktop that holds it.
   the next message from either machine starts the new session there. A repeat
   of the same command after a dropped connection is the same handoff. A
   machine without the capability offers Compact alone.
+- **A chat over there can move to another agent there.** Where the machine
+  advertises `conversation-agent-switch`, the picker lists that machine's other
+  agents (`cliRuntimes.list`), and a pick is that machine's to check and carry
+  out. A machine without it offers the chat's own agent alone.
 - **Edit from here and Revert work over there too** (owner report
   2026-10-25). Where the machine advertises `conversation-rewind` and lists
   the chat's provider as able (`capabilities.rewind`), each message offers
@@ -1439,13 +1792,19 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   `/effort` are offered as a local chat's are, reading the level the machine
   lists the chat at; a change is written to the chat's record over there,
   which every turn after runs at, whichever device sends it.
+- **Its faster speed is set from here** (2026-12-23). Where the machine
+  advertises `conversation-fast-mode`, the model picker's Fast switch is offered
+  as a local chat's is, for a model that the machine lists as having one.
 - **Its MCP servers are reconnected and switched from here** (2026-10-25).
   Where the machine advertises `conversation-mcp-server-actions` and lists the
   chat's provider as taking the action, the "+" menu's server rows over a
   live chat offer Reconnect and switching a server back on, as a local chat's
-  do, carried out over there, and the rows are read again after. A sign-in is
-  that machine's to finish, since its CLI waits for the sign-in there, so no
-  row offers it from here. The "+" lists that machine's skills and servers
+  do, carried out over there, and the rows are read again after. Sign in opens
+  the page in this computer's browser. That machine's CLI waits for the
+  sign-in's return on its own loopback, so the browser ends on a page that does
+  not load. The person pastes that page's address into the box that shows, and
+  that machine requests it after it has checked that it is on loopback, on the
+  port and path and with the state of the sign-in it started. The "+" lists that machine's skills and servers
   where it takes skills with a message (`conversation-send-skills`).
 - **Restart agent session restarts it over there** (2026-10-25). Where the
   machine advertises `conversation-restart-session`, the palette's Restart
@@ -1473,6 +1832,9 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   resume (the `conversation.usageLimits` topic, `conversation.usageLimitResume`). A
   pairing that may only follow sees the notice without its buttons; a machine
   without the capability draws neither, as before.
+  Opening the chat makes that machine read its limits again when its last
+  reading is older than five minutes, with no turn run. Opening the list later
+  shows what that machine said last.
 - **Its sub-agents are the other machine's** (2026-11-07). Where the machine
   advertises `conversation-subagents`, the agent's card lists a
   chat's sub-agents as that machine's own card does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).
@@ -1546,6 +1908,17 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   rewind or checkpoint revert, and its preset cannot be raised past its parent's,
   which the runtime refuses by any path (`subagentPresetCeiling`). A row reads its
   live status, so a person's follow-up does not say Done.
+- It works in its parent's folder. Started with `worktree: true`, it works in a
+  git worktree of its own, cut from the worktree pool on a new branch from the
+  default branch, and the answers of `subagent.start` and `subagent.status` name
+  the worktree's path and branch for the parent to merge. A worktree that cannot
+  be made refuses the start (`worktree_unavailable`). The path and the branch are
+  on its record (`AgentExecution.cwd` and `branch`). The pool takes the worktree
+  back only when it is clean and its commits are on a remote or on the default
+  branch, and it has sat unused for the idle period (`pool-idle.ts`). The next
+  message to the sub-agent brings it back at the same path (`chat-folder-guard.ts`).
+  Once the parent's chat is settled or deleted, the pool keeps a worktree with
+  uncommitted changes for the person, and every branch stays.
 - Its parent can give one that has ended another task (`subagent.resume`), so a
   second review round goes to the reviewer that did the first and keeps what it
   read. It is the chat's ordinary send to a resting chat, as BuildDog's message:
@@ -1558,6 +1931,24 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   on the person is refused `subagent_busy`, and one on a CLI whose chats cannot
   resume their session `resume_unsupported`. It counts toward its parent's four
   running sub-agents only while its round runs.
+- One whose CLI is not signed in keeps the kind of its failure
+  (`subagentEnd.failure`, `failure` on the `conversation-subagents` row), and
+  one whose CLI could not even start keeps its record and the task that never
+  went (`unsentTask`). Its row says "Not signed in", and the CLI's own sign-in
+  button is under the row that says it failed ("Sub-agent Codex failed"), or
+  under the turn that started it while there is no such row. Each CLI has one
+  button, under the newest of those rows, however many wait for it, and there is
+  one in the sub-agent's own view. The button signs in on the server that runs the
+  chat, in the config folder of the setup that the sub-agent used. That server
+  hears the sign-in finish (`signInsHeardByChats`), once however many windows
+  watch it, and gives every sub-agent of the same parent that waited for that
+  CLI its task again as a new round (`subagent-sign-in.ts`), so the result
+  reaches the parent as any round's does. One that was stopped or deleted, that
+  has had another task since, or that the person has written to since is left as
+  it is. The parent is told that the person has been shown a sign-in, so that it
+  does not start the sub-agent again. A CLI with no such sign-in keeps the
+  terminal or the command in words, and its parent is told to ask the person and
+  then resume the sub-agent.
 - An agent a chat's CLI spawned is a lane, read through its owner's session as a
   conversation (`laneTranscript`). What it asks the person is answered in the
   normal dock. One whose launch is on a page not read yet, but whose statuses,

@@ -22,6 +22,7 @@ import type { ConversationGatewayCommandResult } from '../../server/core/convers
 import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import { parseChatAddress } from '../../../packages/studio-protocol/src/environment'
 import { launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
+import { beginGatewayWait } from '../../server/tools/client-tool-gateway'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
 import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
@@ -587,6 +588,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const now = chats.now ?? Date.now
         const sleep = chats.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
         const started = now()
+        const { waitMs, signal } = beginGatewayWait(timeoutMs)
         const since = boundedInteger(args.since, started, 0, Number.MAX_SAFE_INTEGER)
         if (since === null)
           return toolError('invalid_arguments', copy.server.conversationChatTools.sinceMustBeEpochMilliseconds)
@@ -600,7 +602,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           const state = chatStateOf(summary)
           const reached = waitReached(until, state, since)
           const elapsed = now() - started
-          if (reached || elapsed >= timeoutMs)
+          if (reached || elapsed >= waitMs || signal?.aborted)
             return toolSuccess({
               ok: true,
               workspaceId: target.workspaceId,
@@ -610,7 +612,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
               state,
               ...(summary?.lastAssistantTail ? { lastReply: tailOf(summary.lastAssistantTail, REPLY_TAIL_CHARS) } : {}),
             })
-          await sleep(Math.min(CHAT_WAIT_POLL_MS, timeoutMs - elapsed))
+          await sleep(Math.min(CHAT_WAIT_POLL_MS, waitMs - elapsed))
         }
       },
     },

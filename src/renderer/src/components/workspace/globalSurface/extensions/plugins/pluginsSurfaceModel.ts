@@ -36,7 +36,7 @@ const HARNESS_LABEL: Record<SkillHarness, string> = {
   // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   opencode: 'OpenCode',
   // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
-  grok: 'Grok',
+  grok: 'Grok Build',
   agents: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.sharedAgentsDirectory,
 }
 

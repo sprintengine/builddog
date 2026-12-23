@@ -295,6 +295,26 @@ test('WorkspaceSidebar.remoteMenu', async () => {
         params: { workspaceId: 'rw2', until: null },
       })
 
+      // Snooze takes a day and a time of the person's own, on that machine too.
+      const snoozeMenu = await openMenuOf('Review the parser')
+      await click(snoozeMenu, 'Snooze')
+      await act(async () => {
+        dom.window.document.querySelector<HTMLElement>('[data-snooze-custom="true"]')!.click()
+      })
+      await settle()
+      await act(async () => {
+        dom.window.document.querySelector<HTMLElement>('[data-schedule-commit="true"]')!.click()
+      })
+      await settle()
+      const snoozed = changes().at(-1) as unknown as {
+        method: string
+        params: { workspaceId: string; until: number }
+      }
+      assert.equal(snoozed.method, 'conversation.snooze')
+      assert.equal(snoozed.params.workspaceId, 'rw1')
+      assert.equal(new Date(snoozed.params.until).getMinutes(), 0, 'the whole hour that the page opens on')
+      assert.ok(snoozed.params.until > Date.now())
+
       // Move to New Window opens it in a window of its own.
       const moveMenu = await openMenuOf('Review the parser')
       await click(moveMenu, 'Move to New Window')

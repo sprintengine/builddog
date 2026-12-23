@@ -156,8 +156,8 @@ function fakeSignIns() {
   const steps: string[] = []
   let finish: (done: { ok: true }) => void = () => undefined
   const table = {
-    async start(cli: string) {
-      steps.push(`start ${cli}`)
+    async start(cli: string, _setup?: unknown, _chat?: unknown, elsewhere?: boolean) {
+      steps.push(`start ${cli}${elsewhere ? ' from elsewhere' : ''}`)
       return { ok: true as const, id: 'login-1', url: 'https://example.test/device', code: 'ABCD-1234', paste: false }
     },
     paste(id: string, code: string) {
@@ -217,6 +217,29 @@ test('a CLI is signed in on the machine by its provider, one step per command id
     'owner_required',
   )
   assert.equal(signIns.steps.length, 3)
+})
+
+test('a sign-in knows when the person is at another machine: a paired device, or the desktop of an SSH machine', async () => {
+  const providerId = conversationProviderForCli('claude-code')!
+  const startedBy = async (clientId: string, hostKind?: 'ssh' | 'wsl') => {
+    const signIns = fakeSignIns()
+    const started = await startTestServer({
+      signIns: async () => signIns.table,
+      ...(hostKind ? { hostKind } : {}),
+    })
+    cleanups.push(() => started.dispose())
+    const token = clientId === 'owner' ? OWNER_TOKEN : pairFakeClient(started.auth, clientId, ['settings:write'])
+    if (clientId !== 'owner') started.auth.grants.get(clientId)!.owner = true
+    await (await lineClient(started.path, token)).request('providers.signInStart', { commandId: 'c', providerId })
+    return signIns.steps
+  }
+  const elsewhere = ['start claude-code from elsewhere']
+  const maybeHere = ['start claude-code']
+  assert.deepEqual(await startedBy('tailnet:dev-1'), elsewhere)
+  assert.deepEqual(await startedBy('owner', 'ssh'), elsewhere)
+  assert.deepEqual(await startedBy('owner'), maybeHere)
+  assert.deepEqual(await startedBy('owner', 'wsl'), maybeHere)
+  assert.deepEqual(await startedBy('web:tab', 'ssh'), maybeHere)
 })
 
 test('a Studio with a terminal beside it offers no sign-in without one', async () => {

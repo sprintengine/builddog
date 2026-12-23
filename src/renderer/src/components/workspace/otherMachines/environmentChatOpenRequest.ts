@@ -1,3 +1,4 @@
+import type { ChatLink } from '../../../../../shared/deep-link'
 import type { RemoteSessionOpenSpec } from './remoteSessionsModel'
 
 // "Open this chat of another environment's", from a surface that has no path
@@ -21,4 +22,18 @@ export function subscribeEnvironmentChatOpenRequest(handler: (spec: RemoteSessio
   }
   window.addEventListener(ENVIRONMENT_CHAT_OPEN_REQUEST_EVENT, listener)
   return () => window.removeEventListener(ENVIRONMENT_CHAT_OPEN_REQUEST_EVENT, listener)
+}
+
+const CHAT_LINK_OPEN_REQUEST_EVENT = 'builddog:chat-link-open-request'
+
+/** A chat's link pressed in a message: opened as one that the system hands the app. */
+export function requestChatLinkOpen(link: ChatLink): void {
+  window.dispatchEvent(new CustomEvent<ChatLink>(CHAT_LINK_OPEN_REQUEST_EVENT, { detail: link }))
+}
+
+/** The manager subscribes on mount. Returns an unsubscribe fn. */
+export function subscribeChatLinkOpenRequest(handler: (link: ChatLink) => void): () => void {
+  const listener = (event: Event): void => handler((event as CustomEvent<ChatLink>).detail)
+  window.addEventListener(CHAT_LINK_OPEN_REQUEST_EVENT, listener)
+  return () => window.removeEventListener(CHAT_LINK_OPEN_REQUEST_EVENT, listener)
 }
