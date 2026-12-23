@@ -46,12 +46,12 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 **Files, pictures and Markdown in a reply**: a file link and its menu in
 `src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
 `shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`, opened
-larger by `pictureViewer.tsx`; a step's screenshots and a running
+larger by `pictureViewer.tsx`; a video or a sound in `ConversationMedia.tsx`; a step's screenshots and a running
 command's output, which follows its newest line, in
 `src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
 `mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
-`ReplyFiles.tsx`; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
+`ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
 `src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
 an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
 (`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and

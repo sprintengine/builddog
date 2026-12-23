@@ -249,6 +249,8 @@ export interface ConversationApi {
    * last written, so one that was rewritten under the same name is read again.
    */
   linkedPicture(path: string): Promise<ConversationPicture>;
+  /** The same for a video or a sound, read once the person asks to play it. */
+  linkedMedia(path: string): Promise<ConversationPicture>;
   /**
    * What the chat's editor shows (`editorState.read`, `editor-state`): the
    * files or the diff that its agent last opened. Null before it opened any,
@@ -440,6 +442,7 @@ export function createDesktopConversationsApi(
     fileView: (ref) => fileView(studio, ref),
     linkedFile: (path) => linkedFile(studio, path),
     linkedPicture: (path) => linkedPicture(target, studio, path),
+    linkedMedia: (path) => linkedMedia(target, studio, path),
     editorShown: async (key) => {
       const client = await studio();
       if (!client.supports(STUDIO_EDITOR_STATE_CAPABILITY)) return null;
@@ -1272,6 +1275,13 @@ async function keepPicture(stem: string, picture: { mediaType: string; dataBase6
   return file;
 }
 
+/** Where the phone keeps a file on the chat's machine, by its path, its size and when it was last written. */
+async function linkedFileStem(target: DesktopTarget, client: StudioClient, base: string, path: string): Promise<string> {
+  const { stat } = await client.request("files.stat", { path });
+  const machine = `${target.baseUrl}\n${target.container ?? ""}\n${target.machine ?? ""}`;
+  return `${base}${PICTURE_FOLDER}${pictureName(`${machine}\nfile\n${path}\n${stat.modifiedAtMs}\n${stat.sizeBytes}`)}`;
+}
+
 async function linkedPicture(
   target: DesktopTarget,
   studio: () => Promise<StudioClient>,
@@ -1281,9 +1291,7 @@ async function linkedPicture(
   if (!base) return { ok: false, problem: "unavailable" };
   try {
     const client = await studio();
-    const { stat } = await client.request("files.stat", { path });
-    const machine = `${target.baseUrl}\n${target.container ?? ""}\n${target.machine ?? ""}`;
-    const stem = `${base}${PICTURE_FOLDER}${pictureName(`${machine}\nfile\n${path}\n${stat.modifiedAtMs}\n${stat.sizeBytes}`)}`;
+    const stem = await linkedFileStem(target, client, base, path);
     const kept = await keptPicture(stem);
     if (kept) return { ok: true, uri: kept };
     const uri = await crossingOne(async () => {
@@ -1293,6 +1301,31 @@ async function linkedPicture(
       return mediaType ? keepPicture(stem, { mediaType, dataBase64: dataUrl.slice(comma + 1) }) : null;
     });
     return uri ? { ok: true, uri } : { ok: false, problem: "unavailable" };
+  } catch (error) {
+    return { ok: false, problem: problemOf(refusalOf(error).code) };
+  }
+}
+
+async function linkedMedia(
+  target: DesktopTarget,
+  studio: () => Promise<StudioClient>,
+  path: string,
+): Promise<ConversationPicture> {
+  const base = LegacyFileSystem.cacheDirectory;
+  const extension = /\.([a-z0-9]+)$/iu.exec(path)?.[1]?.toLowerCase();
+  if (!base || !extension) return { ok: false, problem: "unavailable" };
+  try {
+    const client = await studio();
+    const file = `${await linkedFileStem(target, client, base, path)}.${extension}`;
+    if ((await LegacyFileSystem.getInfoAsync(file).catch(() => null))?.exists) return { ok: true, uri: file };
+    await crossingOne(async () => {
+      const { dataUrl } = await client.request("files.readImage", { path, purpose: "play" });
+      await LegacyFileSystem.makeDirectoryAsync(`${base}${PICTURE_FOLDER}`, { intermediates: true }).catch(() => undefined);
+      await LegacyFileSystem.writeAsStringAsync(file, dataUrl.slice(dataUrl.indexOf(",") + 1), {
+        encoding: LegacyFileSystem.EncodingType.Base64,
+      });
+    });
+    return { ok: true, uri: file };
   } catch (error) {
     return { ok: false, problem: problemOf(refusalOf(error).code) };
   }

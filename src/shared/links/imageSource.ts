@@ -18,6 +18,28 @@ export function conversationImageSource(src: string): ImageSource | null {
   const value = src.trim()
   if (/^https?:\/\//iu.test(value)) return { kind: 'web', url: value }
   if (DATA_IMAGE.test(value)) return { kind: 'data', url: value }
+  const path = machineFile(value)
+  return path && isPreviewableImagePath(path) ? { kind: 'path', path } : null
+}
+
+/** What a player shows: `video` has a picture, `audio` only its controls. */
+export type ChatMedia = { kind: 'video' | 'audio'; path: string }
+
+const MEDIA_FILE = /\.(?:(mp4|m4v|mov|webm)|mp3|m4a|aac|wav|flac|ogg|oga|opus)$/iu
+
+/**
+ * The video or sound that a reply names as Markdown names a picture
+ * (`![the demo](demo.mp4)`), or null for anything else. Only a file on the
+ * agent's disk: one on the web, or written out in the reply, stays its words.
+ */
+export function chatMediaSource(src: string): ChatMedia | null {
+  const path = machineFile(src.trim())
+  const found = path ? MEDIA_FILE.exec(path) : null
+  return path && found ? { kind: found[1] ? 'video' : 'audio', path } : null
+}
+
+/** The path of a file on the agent's own machine, or null for an address, another scheme or another machine's file. */
+function machineFile(value: string): string | null {
   if (namesNetworkLocation(value)) return null
   let path = value
   if (/^file:/iu.test(value)) {
@@ -36,5 +58,5 @@ export function conversationImageSource(src: string): ImageSource | null {
       path = value
     }
   }
-  return isPreviewableImagePath(path) && !namesNetworkLocation(path) ? { kind: 'path', path } : null
+  return namesNetworkLocation(path) ? null : path
 }

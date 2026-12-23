@@ -191,3 +191,35 @@ test('a picture that is not on the chat’s machine says so where it would have 
   expect(host.querySelector('img')).toBeNull()
   expect(host.textContent).toContain('the image is no longer available')
 })
+
+test('a video is read from the chat’s machine once the person plays it, and says why it cannot', async () => {
+  const revoked = vi.fn()
+  const blobs: Blob[] = []
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`, revokeObjectURL: revoked }),
+  )
+  const files = new Set(['/Users/dev/app/demo.mp4'])
+  const chat = chatOn('desk', 'tailnet:c1', files)
+  const reads: unknown[][] = []
+  chat.services.files.readImage = async (...asked) => {
+    reads.push(asked)
+    if (!files.has(asked[0])) throw new StudioError('too_large', 'This file is 21.0 MiB.')
+    return `data:video/mp4;base64,${btoa('video')}`
+  }
+  const play = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Play "]')
+  await draw(chat, '![the demo](demo.mp4)', '/Users/dev/app')
+  expect(reads).toEqual([])
+  await act(async () => play()!.click())
+  expect(reads).toEqual([['/Users/dev/app/demo.mp4', 'play']])
+  expect(host.querySelector('video')?.getAttribute('src')).toBe('blob:1')
+  expect(blobs[0].type).toBe('video/mp4')
+  await draw(chat, '![](long.mov)', '/Users/dev/app')
+  expect(revoked).toHaveBeenCalledWith('blob:1')
+  await act(async () => play()!.click())
+  expect(host.textContent).toContain('This file is 21.0 MiB.')
+  // One on the web is only its words.
+  await draw(chat, '![clip](https://example.com/clip.mp4)', '/Users/dev/app')
+  expect(play()).toBeNull()
+  expect(host.querySelector('video')).toBeNull()
+})

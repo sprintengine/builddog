@@ -848,6 +848,13 @@ this machine's own windows do; nothing in it is specific to a phone.
   the web is asked for only once the person taps it.
   A picture opens larger in the app, and the desktop's arrow keys walk the
   pictures of the same message or turn (`pictureViewer.tsx`).
+- **Video and sound in a reply.** A reply names one as it names a picture
+  (`![the demo](demo.mp4)`), and only as a file on the chat's own machine. It
+  is the file's name until the person plays it, and only then is it read, with
+  `files.readImage` and `purpose: "play"`, up to 20 MB
+  (`MAX_MEDIA_READ_BYTES`), from the same folders as a picture. The desktop
+  plays it in place (`ConversationMedia.tsx`). The phone keeps the file and
+  plays it on a page of its own that runs no script (`ReplyMedia.tsx`).
 - **Web links in a chat.** A link wears the mark of its site, or a globe. The
   marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
   host name earns one. BuildDog asks no site for its icon, since that would be

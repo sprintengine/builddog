@@ -124,6 +124,22 @@ export function CloseIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) 
   );
 }
 
+/** Play a video or a sound: the desktop's `PlayGlyph`. */
+export function PlayIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
+  const ink = useChromeInk(tone);
+
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
+      <Path
+        d="M5.25 3.9v8.2a.6.6 0 0 0 .92.5l6.2-4.1a.6.6 0 0 0 0-1l-6.2-4.1a.6.6 0 0 0-.92.5Z"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinejoin="round"
+      />
+    </GlyphFrame>
+  );
+}
+
 /** Two corners pulled outward: open something at full size. */
 export function ExpandIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);

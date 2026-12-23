@@ -514,7 +514,8 @@ export function createStudioChatServices(
         if (!('isFile' in stat)) throw new Error(copy.panels.agentChat.studioChat.buildDogAnsweredThatStatIn)
         return stat
       },
-      readImage: async (path) => (await ask(client, 'files.readImage', { path })).dataUrl,
+      readImage: async (path, purpose) =>
+        (await ask(client, 'files.readImage', { path, ...(purpose ? { purpose } : {}) })).dataUrl,
       repoRoot: async (folderPath, hostId) =>
         (await ask(client, 'files.repoRoot', { folderPath, ...(hostId === undefined ? {} : { hostId }) })).repoRoot,
     },

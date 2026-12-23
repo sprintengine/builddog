@@ -13,12 +13,14 @@ import { StreamingMarkdown } from './StreamingMarkdown'
 import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
 import { ConversationImage } from './ConversationImage'
+import { ConversationMedia } from './ConversationMedia'
 import { WebLink } from './WebLink'
 import { renderMarkdown } from '../../../utils/markdown'
 import { useConversationTransport } from './conversationTransport'
 import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
 import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
+import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
 import { plainPathOf } from '../../../../../shared/machine-paths'
@@ -452,9 +454,12 @@ function ConversationMarkdownImage({ src, alt, inLink }: { src: string; alt: str
   }
   return <ConversationImage src={src} alt={alt} inLink={inLink} onOpenFile={onOpenFile} />
 }
-const renderImage = (src: string, alt: string, inLink: boolean) => (
-  <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
-)
+const renderImage = (src: string, alt: string, inLink: boolean) => {
+  // Inside a link's label the link is the control, so a video stays its words there.
+  const media = inLink ? null : chatMediaSource(src)
+  if (media) return <ConversationMedia key={media.path} media={media} alt={alt} />
+  return <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
+}
 export function ConversationMarkdown({
   text,
   streaming = false,

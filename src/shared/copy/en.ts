@@ -7116,6 +7116,12 @@ export const en = {
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
       },
+      // src/renderer/src/components/panels/agentChat/ConversationMedia.tsx
+      conversationMedia: {
+        play: (name: string) => `Play ${name}`,
+        noLongerThere: (name: string) => `${name} is no longer available`,
+        cannotPlay: (name: string) => `${name} can’t be played here`,
+      },
       // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
       pictureViewer: {
         previous: 'Previous picture',
@@ -9535,6 +9541,14 @@ export const en = {
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',
+      },
+      // mobile/src/features/conversations/ReplyMedia.tsx
+      replyMedia: {
+        play: (name: string) => `Play ${name}`,
+        close: 'Close player',
+        gone: 'This file is no longer on the desktop.',
+        tooLarge: 'This file is too large to play here.',
+        couldNotPlay: 'Couldn’t play this file.',
       },
       // mobile/src/features/conversations/conversationImageLogic.ts
       conversationImageLogic: {
@@ -14923,6 +14937,8 @@ export const en = {
     // src/main/filesystem-read.ts
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) => `it is ${size}, and the limit for images is ${limit}.`,
+      mediaTooLargeToPlay: (size: string, limit: string) =>
+        `This file is ${size}. A chat plays files of up to ${limit}.`,
       openingAFileOnScreen: 'Opening a file on screen is the desktop window’s, not the BuildDog server’s.',
       onlyFilesCanBeRead: 'Only files can be read.',
       fileIsTooLargeTo: (size: unknown, limit: unknown) =>
