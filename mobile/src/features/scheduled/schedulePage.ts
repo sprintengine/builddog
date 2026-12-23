@@ -1,4 +1,4 @@
-// The "+" sheet's Schedule page, as the desktop's "+" menu has it
+// The "+"'s Schedule page, as the desktop's "+" menu has it
 // (`agentComposer/schedule/ScheduleMenu.tsx`): the quick times, one press each,
 // then Custom…, which opens the schedule's own sheet, and Don't schedule while
 // one is set. Pure, so the regression suite reads the rows the sheet draws.
@@ -12,7 +12,7 @@
 import { laterSendTimes, laterTimeHint, type LaterTimeId } from "./sendTime";
 import { copy } from "../../../../src/shared/copy";
 
-/** What a screen hands the "+" sheet for its Schedule page. */
+/** What a screen hands the "+" for its Schedule page. */
 export interface PhoneScheduleMenu {
   /** `message`: the next message into a chat. `chat`: New, started later as a scheduled agent. */
   target: "message" | "chat";

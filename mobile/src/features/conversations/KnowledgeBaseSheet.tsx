@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { ChevronIcon, KnowledgeGlyph, iconSize } from "../../components/glyphs";
+import { KnowledgeGlyph, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
@@ -16,9 +16,9 @@ import {
 } from "./knowledgeBaseLogic";
 import { copy } from "../../../../src/shared/copy";
 
-// The knowledge base in the phone's "+" sheet: a row on its first page, and
+// The knowledge base in the phone's "+": a row on its first page, and
 // the pages that row leads to (knowledgeBaseLogic.ts), drawn inside the same
-// sheet so it pages as the desktop's "+" menu slides. What is set is the
+// pop-out so it pages as the desktop's "+" menu slides. What is set is the
 // project's knowledge base on the desktop, the setting its Settings ▸
 // Knowledge lists, so a chat started there in the project is told where it is.
 
@@ -120,7 +120,7 @@ export function usePhoneKnowledgeBase(
   );
 }
 
-/** The "+" sheet's row: Knowledge base, with where it is underneath. */
+/** The "+"'s row: Knowledge base, with where it is underneath. */
 export function KnowledgeBaseOption({ model, onOpen }: { model: PhoneKnowledgeBase; onOpen: () => void }) {
   const location = knowledgeLocation(model.state);
   return (
@@ -128,27 +128,25 @@ export function KnowledgeBaseOption({ model, onOpen }: { model: PhoneKnowledgeBa
       icon={<KnowledgeGlyph size={iconSize.sm} tone="textMuted" />}
       label={words.knowledgeBase}
       onPress={onOpen}
+      opens
       sub={location ?? undefined}
     />
   );
 }
 
 /**
- * One page of the knowledge base, inside the "+" sheet: its rows, a "Back"
- * first, and the field a folder or a repository is typed into. A pick sets it
+ * One page of the knowledge base, inside the "+": its rows, and the field a folder or a repository is typed into. A pick sets it
  * and calls `onDone`; a refusal is said on the page.
  */
 export function KnowledgeBasePageView({
   model,
   page,
   onPage,
-  onBack,
   onDone,
 }: {
   model: PhoneKnowledgeBase;
   page: KnowledgeBasePage;
   onPage: (page: KnowledgeBasePage) => void;
-  onBack: () => void;
   onDone: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -176,11 +174,6 @@ export function KnowledgeBasePageView({
   });
   return (
     <View>
-      <SheetOption
-        icon={<ChevronIcon direction="left" size={iconSize.sm} tone="textMuted" />}
-        label={words.back}
-        onPress={onBack}
-      />
       {failed ? <Text style={styles.note}>{failed}</Text> : null}
       {rows.map((row) =>
         row.kind === "page" ? (
@@ -189,6 +182,7 @@ export function KnowledgeBasePageView({
             key={row.key}
             label={row.label}
             onPress={() => onPage(row.to)}
+            opens
             sub={row.sub}
           />
         ) : row.kind === "pick" ? (

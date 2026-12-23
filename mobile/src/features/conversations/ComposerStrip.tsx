@@ -1,12 +1,10 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { BottomSheet } from "../../components/BottomSheet";
 import { MoreIcon, iconSize } from "../../components/glyphs";
-import { SheetOption } from "../../components/SheetOption";
-import { useSheetHandoff } from "../../components/useSheetHandoff";
+import { Popout, PopoutDivider } from "../../components/Popout";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, raisedControl, space, touchSlop, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { layoutComposerStrip, type StripEntrySpec } from "./composerStripLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -14,6 +12,8 @@ import { copy } from "../../../../src/shared/copy";
 export const STRIP_ITEM_HEIGHT = 32;
 const OVERFLOW_WIDTH = STRIP_ITEM_HEIGHT;
 const GAP = space.xs;
+/** The measuring line opens nothing. */
+const STILL = { open: false, onOpen: () => undefined };
 
 /** One thing the strip can say. */
 export type ComposerStripEntry = {
@@ -22,17 +22,25 @@ export type ComposerStripEntry = {
   drop: number;
   /**
    * The item as drawn. A branch entry is handed its label, front-truncated to
-   * fit; every other entry is drawn whole or not at all.
+   * fit; every other entry is drawn whole or not at all. An entry with a
+   * `popout` is handed what opens it, and whether it is open.
    */
-  render: (label: string) => ReactNode;
+  render: (label: string, popout: { open: boolean; onOpen: () => void }) => ReactNode;
+  /** What tapping the item opens, over the item, or over the "⋮" once the item has left the line. */
+  popout?: (place: StripPopoutPlace) => ReactNode;
   /** The branch's full name: marks this entry as the one that may shrink. */
   branch?: string;
-  /** What the "⋮" sheet calls it once it has left the line. */
+  /** What a screen reader hears of it in the "⋮"'s name once it has left the line. */
   overflowLabel: string;
-  overflowIcon?: ReactNode;
-  /** What tapping it in the "⋮" sheet does; absent, the row is read-only. */
-  onOverflowPress?: () => void;
+  /** Its rows in the "⋮". `open` shows its own `popout` in their place, and `close` closes the "⋮". */
+  overflow: (actions: { open: () => void; close: () => void }) => ReactNode;
 };
+
+export type StripPopoutPlace = { anchor: () => View | null; onClose: () => void };
+
+/** The "⋮", among the ids that can be open. */
+const MORE = "⋮";
+const MORE_WIDTH = 240;
 
 /**
  * New chat's row of pills over the composer's box, which say where the chat
@@ -47,9 +55,11 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
   const styles = useThemedStyles(createStyles);
   const [width, setWidth] = useState(0);
   const [measured, setMeasured] = useState<Record<string, number>>({});
-  const [moreOpen, setMoreOpen] = useState(false);
-  // What a row opens (a sheet, a popover) waits for this sheet to go.
-  const handoff = useSheetHandoff();
+  /** The entry whose pop-out is open, or the "⋮". */
+  const [open, setOpen] = useState<string | null>(null);
+  const items = useRef(new Map<string, View | null>());
+  const more = useRef<View>(null);
+  const popoutOf = (id: string) => ({ open: open === id, onOpen: () => setOpen(id) });
   const measure = (key: string, value: number) =>
     setMeasured((current) => (Math.abs((current[key] ?? -1) - value) < 0.5 ? current : { ...current, [key]: value }));
 
@@ -88,6 +98,11 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
         })
       : null;
   const hidden = entries.filter((entry) => layout?.hidden.includes(entry.id));
+  const opened = entries.find((entry) => entry.id === open);
+  // What was open has gone from the line: a switch turned in the "⋮" made room for everything.
+  if (layout && open !== null && (open === MORE ? !layout.overflow : !opened)) setOpen(null);
+  // Only the one that asks is closed, however late it asks.
+  const close = (id: string) => () => setOpen((current) => (current === id ? null : current));
 
   return (
     <View>
@@ -103,15 +118,15 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
           entry.branch !== undefined ? (
             <View key={entry.id} style={styles.measureRow}>
               <View onLayout={(event) => measure(`${entry.id}:whole`, event.nativeEvent.layout.width)} style={styles.fixed}>
-                {entry.render(entry.branch)}
+                {entry.render(entry.branch, STILL)}
               </View>
               <View onLayout={(event) => measure(`${entry.id}:chrome`, event.nativeEvent.layout.width)} style={styles.fixed}>
-                {entry.render("")}
+                {entry.render("", STILL)}
               </View>
             </View>
           ) : (
             <View key={entry.id} onLayout={(event) => measure(entry.id, event.nativeEvent.layout.width)} style={styles.fixed}>
-              {entry.render(entry.overflowLabel)}
+              {entry.render(entry.overflowLabel, STILL)}
             </View>
           ),
         )}
@@ -123,17 +138,27 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
             {entries
               .filter((entry) => layout.visible.includes(entry.id))
               .map((entry) => (
-                <View key={entry.id} style={entry.branch !== undefined ? styles.shrink : styles.fixed}>
-                  {entry.render(entry.branch !== undefined ? (layout.branchLabel ?? entry.branch) : entry.overflowLabel)}
+                <View
+                  collapsable={false}
+                  key={entry.id}
+                  ref={(view) => void items.current.set(entry.id, view)}
+                  style={entry.branch !== undefined ? styles.shrink : styles.fixed}
+                >
+                  {entry.render(
+                    entry.branch !== undefined ? (layout.branchLabel ?? entry.branch) : entry.overflowLabel,
+                    popoutOf(entry.id),
+                  )}
                 </View>
               ))}
             {layout.overflow ? (
               <Pressable
                 accessibilityLabel={copy.phone.conversations.composerStrip.more(hidden.map((entry) => entry.overflowLabel).join(", "))}
                 accessibilityRole="button"
+                accessibilityState={{ expanded: open === MORE }}
                 hitSlop={touchSlop(STRIP_ITEM_HEIGHT, OVERFLOW_WIDTH)}
-                onPress={() => setMoreOpen(true)}
-                style={({ pressed }) => [styles.more, pressed ? styles.pressed : null]}
+                onPress={() => setOpen(MORE)}
+                ref={more}
+                style={({ pressed }) => [styles.more, pressed || open === MORE ? styles.pressed : null]}
               >
                 {/* The house "more" mark stood on end: ⋮. */}
                 <View style={styles.upright}>
@@ -145,20 +170,36 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
         ) : null}
       </View>
 
-      <BottomSheet onClose={() => setMoreOpen(false)} onDismiss={handoff.onDismiss} title={copy.phone.conversations.composerStrip.more2} visible={moreOpen}>
-        {hidden.map((entry) => (
-          <SheetOption
-            icon={entry.overflowIcon}
-            key={entry.id}
-            label={entry.overflowLabel}
-            onPress={() => {
-              setMoreOpen(false);
-              const open = entry.onOverflowPress;
-              if (open) handoff.after(open);
-            }}
-          />
-        ))}
-      </BottomSheet>
+      {opened?.popout?.({
+        anchor: () => items.current.get(opened.id) ?? more.current,
+        onClose: close(opened.id),
+      })}
+      {open === MORE && layout?.overflow ? (
+        <Popout
+          anchor={() => more.current}
+          label={copy.phone.conversations.composerStrip.more2}
+          onClose={close(MORE)}
+          width={MORE_WIDTH}
+        >
+          {hidden.map((entry, index) => (
+            <Fragment key={entry.id}>
+              {index > 0 ? <PopoutDivider /> : null}
+              {entry.overflow({ open: () => setOpen(entry.id), close: close(MORE) })}
+            </Fragment>
+          ))}
+        </Popout>
+      ) : null}
+    </View>
+  );
+}
+
+/** A line of the "⋮" that says something and does nothing. */
+export function StripNote({ icon, label }: { icon: ReactNode; label: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View accessible accessibilityLabel={label} style={styles.note}>
+      {icon}
+      <Text style={styles.noteText}>{label}</Text>
     </View>
   );
 }
@@ -195,6 +236,19 @@ const createStyles = (theme: Theme) => {
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,
+    },
+    note: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.lg,
+      minHeight: 44,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
+    },
+    noteText: {
+      ...typography.body,
+      color: colors.textMuted,
+      flexShrink: 1,
     },
     upright: { transform: [{ rotate: "90deg" }] },
     pressed: { backgroundColor: colors.controlFillPressed },

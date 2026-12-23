@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { CheckIcon, iconSize } from "./glyphs";
+import { CheckIcon, ChevronIcon, iconSize } from "./glyphs";
+import { useInPopout } from "./Popout";
 import { Toggle } from "./Toggle";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, raisedControl, space, typography, type Theme } from "../theme/tokens";
@@ -38,11 +39,14 @@ interface SheetOptionProps {
   switchedOn?: boolean;
   /** An action that destroys something, such as Delete: its label in the error tone. */
   danger?: boolean;
+  /** The row leads to a page or a list of its own, and ends in a chevron. */
+  opens?: boolean;
 }
 
 /**
- * A row inside a `BottomSheet`: label, optional sub-line, and a tick when it is
- * the chosen one.
+ * A row inside a `BottomSheet` or a `Popout`: label, optional sub-line, and a
+ * tick when it is the chosen one. A pop-out is a small thing, so there the row
+ * is closer and its glyph stands on no tile.
  */
 export function SheetOption({
   label,
@@ -56,9 +60,11 @@ export function SheetOption({
   readAs,
   switchedOn,
   danger = false,
+  opens = false,
 }: SheetOptionProps) {
   const isSwitch = switchedOn !== undefined;
   const styles = useThemedStyles(createStyles);
+  const inPopout = useInPopout();
   return (
     <Pressable
       accessibilityLabel={readAs ?? label}
@@ -68,11 +74,12 @@ export function SheetOption({
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,
+        inPopout ? styles.optionInPopout : null,
         selected ? styles.optionOn : null,
         pressed && !selected && !disabled ? styles.optionPressed : null,
       ]}
     >
-      {icon ? <View style={[styles.iconTile, disabled ? styles.iconOff : null]}>{icon}</View> : null}
+      {icon ? <View style={[inPopout ? null : styles.iconTile, disabled ? styles.iconOff : null]}>{icon}</View> : null}
       <View style={styles.optionText}>
         <Text
           numberOfLines={labelLines}
@@ -92,6 +99,7 @@ export function SheetOption({
         </Text>
       ) : null}
       {selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
+      {opens && !selected ? <ChevronIcon direction="right" size={iconSize.sm} tone="textSubtle" /> : null}
       {/* Drawn only: the row is the control, and says its state itself. */}
       {isSwitch ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
@@ -113,6 +121,11 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.overlay,
       paddingHorizontal: space.lg,
       paddingVertical: space.lg,
+    },
+    optionInPopout: {
+      gap: space.lg,
+      minHeight: 46,
+      paddingVertical: space.sm,
     },
     // The chosen one is a soft neutral fill with a check, as on the desktop.
     optionOn: {

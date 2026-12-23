@@ -18,7 +18,7 @@ export const verifySession: MobileSession = {
   tailnetTransportVersion: 3,
   status: "online",
   lastSeenAt: minutesAgo(0),
-  // How the desktop draws itself, from its identity: New's strip and "Run on" wear it.
+  // How the desktop draws itself, from its identity: New's strip and its list of desktops wear it.
   machineMark: { kind: "laptop", color: "blue" },
 };
 

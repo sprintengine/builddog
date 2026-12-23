@@ -1,37 +1,29 @@
 import { View } from "react-native";
 
-import { ChevronIcon, CloseIcon, iconSize, ScheduleIcon } from "../../components/glyphs";
+import { CloseIcon, iconSize, ScheduleIcon } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
 import { laterTimeAtPress, schedulePageRows, type PhoneScheduleMenu } from "./schedulePage";
-import { copy } from "../../../../src/shared/copy";
 
 /**
- * The "+" sheet's Schedule page: a back row (iOS has no system back), the quick
+ * The Schedule page of the composer's "+": the quick
  * times with when each lands, Custom… and, while something is scheduled,
- * Don't schedule. A quick time or Don't schedule applies and closes the sheet;
+ * Don't schedule. A quick time or Don't schedule applies and closes the "+";
  * Custom… hands over to the schedule's own sheet.
  */
 export function SchedulePageView({
   model,
-  onBack,
   onDone,
   onCustom,
 }: {
   model: PhoneScheduleMenu;
-  onBack: () => void;
-  /** Close the sheet. */
+  /** Close the "+". */
   onDone: () => void;
-  /** Close the sheet and open the schedule's own. */
+  /** Close the "+" and open the schedule's own. */
   onCustom: () => void;
 }) {
   const rows = schedulePageRows(model, Date.now());
   return (
     <View>
-      <SheetOption
-        icon={<ChevronIcon direction="left" tone="textMuted" size={iconSize.sm} />}
-        label={copy.phone.scheduled.schedulePage.back}
-        onPress={onBack}
-      />
       {rows.map((row) =>
         row.kind === "later" ? (
           <SheetOption

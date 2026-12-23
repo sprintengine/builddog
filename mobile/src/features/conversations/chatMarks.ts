@@ -61,7 +61,7 @@ export function chatHostMark(host: ConversationHost | null | undefined): Machine
 
 /**
  * The mark a paired desktop wears where the phone chooses between desktops
- * (New's context strip, the "Run on" sheet), from the `machine` its identity
+ * (New's context strip, the list of desktops it opens), from the `machine` its identity
  * answered with. Null for a desktop that sent none: the caller draws the
  * generic remote mark in neutral ink instead, never a guessed colour.
  */

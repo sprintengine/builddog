@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 
-// The knowledge base in the phone's "+" sheet, paged as the desktop's "+" menu
+// The knowledge base in the phone's "+", paged as the desktop's "+" menu
 // slides: the kinds, then each kind's choices; a pick sets it on the desktop.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");

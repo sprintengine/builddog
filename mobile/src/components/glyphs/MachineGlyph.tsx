@@ -16,7 +16,7 @@ import {
 // The machine marks and the pull request marks, drawn from the desktop's
 // design-system/glyphs on the 16 grid at the house stroke. One component per
 // family, so the chat list, the chat's header, New's context strip and the
-// "Run on" sheet cannot draw one machine two ways.
+// list of desktops cannot draw one machine two ways.
 
 const STROKE = 1.4;
 
