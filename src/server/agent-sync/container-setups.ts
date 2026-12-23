@@ -75,7 +75,7 @@ export async function readDesktopAgentSetups(
       tooLarge.push(entry.item)
       continue
     }
-    // An empty setup is not sent, as sync takes none: it would empty what the container holds.
+    // An empty setup is not sent: it would empty what the container holds.
     if (read.files.length === 0) continue
     setups.push({
       item: entry.item,
