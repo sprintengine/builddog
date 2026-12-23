@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { SHEET_GONE_MS, createSheetHolds } = require("../../../../.mobile-test-build/mobile/src/features/panels/surface/sheetHolds.js");
+const { SHEET_GONE_MS, createSheetHolds, sheetVisible } = require("../../../../.mobile-test-build/mobile/src/features/panels/surface/sheetHolds.js");
 
 test("a sheet waits until every sheet inside it is gone, and never for good", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -35,4 +35,32 @@ test("a sheet waits until every sheet inside it is gone, and never for good", (t
   assert.equal(anyUp, true);
   t.mock.timers.tick(1);
   assert.equal(anyUp, false);
+});
+
+test("a sheet that is wanted again while it slides away waits until it is gone, and only then", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let leaving = false;
+  const own = createSheetHolds((up) => {
+    leaving = up;
+  });
+  const sheet = {};
+  const wanted = () => sheetVisible({ shows: true, leaving, innerUp: false });
+  assert.equal(wanted(), true, "the first showing waits for nothing");
+
+  // The connection drops and is back before the sheet has slid away.
+  own.leaving(sheet);
+  t.mock.timers.tick(280);
+  assert.equal(wanted(), false);
+  own.gone(sheet);
+  assert.equal(wanted(), true);
+
+  // iOS never reports the next hide.
+  own.leaving(sheet);
+  t.mock.timers.tick(SHEET_GONE_MS - 1);
+  assert.equal(wanted(), false);
+  t.mock.timers.tick(1);
+  assert.equal(wanted(), true);
+
+  // One that is held up by a sheet inside it stays, whatever it waits for.
+  assert.equal(sheetVisible({ shows: false, leaving: false, innerUp: true }), true);
 });
