@@ -2379,7 +2379,7 @@ export const en = {
           containerOn: (where: string) => `Container on ${where}`,
           startingTheChat: 'Starting the chat in the container…',
           theCloneNeedsGitHubSignIn: (where: string) =>
-            `Couldn't clone the project, because GitHub isn't signed in for the containers on ${where}. In Settings › Machines › Containers, press Sign in to GitHub beside ${where}. Every container there shares that sign-in.`,
+            `Couldn't clone the project, because GitHub isn't signed in for the containers on ${where}. In Settings › Machines › Containers, press Sign in to GitHub beside ${where}. Every new container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
             `The chat didn't start in its container on ${where}${said ? `: ${said}` : '.'}`,
         },
@@ -11871,7 +11871,9 @@ export const en = {
       inItsRepositoriesInThe:
         'BuildDog found no unpushed commits, uncommitted changes or stashes in its repositories or their worktrees. It looked up to three folders deep in the home folder, and skipped hidden folders. Deleting the container deletes everything in it.',
       whatStaysIsOnThis:
-        "Your agents' sign-ins, history, sessions and settings are kept, and so are your git and GitHub settings. All containers on this machine share them.",
+        "Your agents' sign-ins, history, sessions and settings are kept, and so are your git and GitHub settings. Other containers on this machine share them.",
+      onlySignInsStay:
+        "Your agents' sign-ins and your GitHub sign-in are kept, because the containers on this machine share them. The agents' history, sessions and settings in this container are deleted.",
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
@@ -11898,8 +11900,7 @@ export const en = {
       stashCount: <T>(repo: T, count: number) => [repo, `: ${count} ${count === 1 ? 'stash' : 'stashes'}`] as const,
       chatsInIt: (count: number) =>
         `${count} ${count === 1 ? 'chat is in it and will be deleted' : 'chats are in it and will be deleted'} too.`,
-      signedInToEveryContainer: (name: unknown, host: unknown) =>
-        `Signed in to ${name}. Every container on ${host} has it.`,
+      signedIn: (name: unknown) => `Signed in to ${name}.`,
       lookingForUnpushedWork: 'Looking for unpushed work…',
       thisMac: 'this Mac',
       thisPC: 'this PC',
@@ -11932,7 +11933,7 @@ export const en = {
       clearCache: 'Clear cache',
       clearCacheOn: (where: string) => `Clear the saved repository copies on ${where}`,
       clearing: 'Clearing the saved repository copies',
-      signedInToGitHub: ' Its containers are signed in to GitHub.',
+      signedInToGitHub: ' New containers there are signed in to GitHub.',
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
       signingInToGitHub: 'Signing in to GitHub',
@@ -17103,6 +17104,8 @@ export const en = {
         couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
         didNotSignIn: (name: unknown, reason: string) => `Couldn't sign in to ${name}.${reason ? ` ${reason}` : ''}`,
         codexDeviceCodeIsOff: "Turn on device code sign-in for Codex in ChatGPT's security settings, then try again.",
+        couldNotSaveSignIn: (name: unknown, reason: string) =>
+          `${name} signed in, but BuildDog couldn't save the sign-in: ${reason}`,
         printedNoSignInLink: (binary: unknown) => `${binary} didn't give a sign-in link.`,
         thatSignInHasAlready: 'That sign-in has already ended.',
       },

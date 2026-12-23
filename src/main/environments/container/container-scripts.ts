@@ -8,6 +8,12 @@ import {
 } from '../../../shared/containers'
 import { shellQuote } from './docker-host'
 import {
+  CHAT_HOME_SEEDS,
+  CHAT_LOGINS_ENV,
+  CHAT_LOGINS_FOLDERS,
+  CHAT_LOGINS_LINKS,
+  CHAT_LOGINS_VOLUME,
+  GH_CONFIG,
   LOGINS_ENV,
   LOGINS_HOME_LINKS,
   LOGINS_LABEL,
@@ -311,6 +317,8 @@ export type RunContainerInput = {
   context?: string | null
   /** The host's logins volume; a suite names one of its own. */
   loginsVolume?: string
+  /** A chat's container, which shares only the login files (`CHAT_LOGINS_ENV`). */
+  loginFiles?: boolean
   /** The host's repository cache, mounted read-only; a suite names one of its own. */
   reposVolume?: string
   /** The host's agent cache, mounted read-only; a suite names one of its own. */
@@ -332,7 +340,7 @@ export function runContainerArgs(input: RunContainerInput): { volumes: string[][
   // not-copy: The machine id is one that BuildDog minted, so only a programming mistake reaches this.
   if (!/^[a-f0-9]{16}$/u.test(input.machineId)) throw new Error('Not a machine id BuildDog minted.')
   const home = homeVolumeName(name)
-  const logins = checkLoginsVolume(input.loginsVolume)
+  const logins = checkLoginsVolume(input.loginsVolume ?? (input.loginFiles ? CHAT_LOGINS_VOLUME : undefined))
   const repos = checkReposVolume(input.reposVolume)
   const agents = checkAgentsVolume(input.agentsVolume)
   return {
@@ -375,7 +383,10 @@ export function runContainerArgs(input: RunContainerInput): { volumes: string[][
       // Read-only too: an agent in one container can never change what another one runs.
       '-v',
       `${agents}:${AGENTS_ROOT}:ro`,
-      ...Object.entries(LOGINS_ENV).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+      ...Object.entries(input.loginFiles ? CHAT_LOGINS_ENV : LOGINS_ENV).flatMap(([name, value]) => [
+        '-e',
+        `${name}=${value}`,
+      ]),
       ...Object.entries(input.env ?? {}).flatMap(([name, value]) => ['-e', checkVariable(name, value)]),
       checkImage(input.image),
     ],
@@ -420,9 +431,45 @@ export function checkAgentsVolume(volume: string | undefined): string {
  * home linked into it (`LOGINS_HOME_LINKS`; a folder already there is moved
  * in first). Nothing is overwritten.
  */
-export function prepareLoginsScript(name: string, context: string | null = null): string {
+export function prepareLoginsScript(
+  name: string,
+  context: string | null = null,
+  lines: string = prepareLoginsLines(),
+): string {
   const checked = checkName(name)
-  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(prepareLoginsLines())}`
+  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(lines)}`
+}
+
+/**
+ * The lines that ready a chat's container, run inside it as the agent's user:
+ * the shared volume's folders, each link into it, and the home's first files.
+ * What is there already is left, so they can run again.
+ *
+ * Kimi Code's sign-in also writes its models into the home's own
+ * `config.toml`, without which it says that no model is configured. With a
+ * login there already, `kimi login` writes it and asks nobody anything.
+ */
+export function prepareChatLoginsLines(cli?: string): string {
+  const home = (path: string) => `"$HOME/${path}"`
+  const parents = [...Object.keys(CHAT_LOGINS_LINKS), ...Object.keys(CHAT_HOME_SEEDS)].map((path) =>
+    home(path.slice(0, path.lastIndexOf('/'))),
+  )
+  return [
+    `mkdir -p ${[...CHAT_LOGINS_FOLDERS.map((dir) => `${LOGINS_ROOT}/${dir}`), ...new Set(parents)].join(' ')} || exit 1`,
+    ...Object.entries(CHAT_LOGINS_LINKS).map(
+      ([path, target]) =>
+        `[ -e ${home(path)} ] || [ -L ${home(path)} ] || ln -s ${LOGINS_ROOT}/${target} ${home(path)} || exit 1`,
+    ),
+    ...Object.entries(CHAT_HOME_SEEDS).map(
+      ([path, text]) => `[ -e ${home(path)} ] || printf '%s' ${shellQuote(text)} > ${home(path)} || exit 1`,
+    ),
+    ...(cli === 'kimi-code'
+      ? [
+          `if [ -n "$(ls ${LOGINS_ROOT}/kimi-code/credentials)" ]; then timeout 30 kimi login </dev/null >/dev/null 2>&1; fi`,
+          'exit 0',
+        ]
+      : []),
+  ].join('\n')
 }
 
 /** The lines that ready the logins volume, run inside the container as the agent's user. */
@@ -558,7 +605,14 @@ export function cloneFolderName(address: string): string {
  * helper runs (the container's own, so it is on the host already), and the
  * mirror's folder in the cache (`mirrorName`).
  */
-export type CloneCache = { volume?: string; image: string; mirror: string; loginsVolume?: string }
+export type CloneCache = {
+  volume?: string
+  image: string
+  mirror: string
+  loginsVolume?: string
+  /** The container shares only the login files, so the helper reads GitHub's from there. */
+  loginFiles?: boolean
+}
 
 /**
  * Clone a repository inside a container, into `CONTAINER_WORK/<folder>`, as
@@ -657,12 +711,15 @@ export function checkMirror(mirror: string): string {
  * in it may steer the helper: git reads no global or system configuration
  * (a container could have put a command there, which would then run with the
  * cache writable), and the one setting it needs, the GitHub CLI as its
- * credential helper for GitHub, is given on the command line. An address it
+ * credential helper for GitHub, is given on the command line. Where the volume
+ * holds the logins alone, the GitHub CLI has settings of the helper's own and
+ * a link to its login. An address it
  * cannot reach without a prompt (an SSH key in a container's own home, say)
  * fails here, and the clone goes on directly.
  */
 export function mirrorFetchLines(mirror: string): string {
   const path = `${REPOS_ROOT}/${checkMirror(mirror)}`
+  const ghLogin = `${LOGINS_ROOT}/gh/hosts.yml`
   // A transfer that stalls gives up after a minute below a kilobyte a second.
   const options =
     "-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 -c credential.helper= -c 'credential.https://github.com.helper=!/usr/local/bin/gh auth git-credential'"
@@ -670,6 +727,7 @@ export function mirrorFetchLines(mirror: string): string {
   return [
     'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
     "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
+    `if [ -f ${ghLogin} ]; then mkdir -p "$HOME/.config/gh" && ln -s ${ghLogin} "$HOME/.config/gh/hosts.yml" && printf '%s' ${shellQuote(GH_CONFIG)} > "$HOME/.config/gh/config.yml"; fi`,
     `g() { git ${options} "$@"; }`,
     // The whole cache shared, so Clear waits for this fetch; then two clones of one repository take turns on its mirror.
     `exec 8>${REPOS_LOCK} && flock -s -w 600 8 || { echo "the cache is being cleared" >&2; exit 3; }`,
@@ -706,12 +764,12 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
  */
 export function mirrorFetchArgs(cache: CloneCache): { volume: string[]; helper: string[] } {
   const repos = checkReposVolume(cache.volume)
-  const logins = checkLoginsVolume(cache.loginsVolume)
+  const logins = checkLoginsVolume(cache.loginsVolume ?? (cache.loginFiles ? CHAT_LOGINS_VOLUME : undefined))
   return {
     volume: ['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos],
     helper: helperRunArgs({
       mounts: [`${logins}:${LOGINS_ROOT}:ro`, `${repos}:${REPOS_ROOT}`],
-      env: LOGINS_ENV,
+      env: cache.loginFiles ? {} : LOGINS_ENV,
       image: cache.image,
     }),
   }
@@ -944,13 +1002,13 @@ export function parseRepoCache(stdout: string): { bytes: number; mirrors: number
 }
 
 /**
- * Whether GitHub's CLI is signed in on the host's logins volume, read in a
+ * Whether GitHub's CLI is signed in for a host's chat containers, read in a
  * short-lived helper from the agent image with the volume mounted read-only:
  * `@@github yes`, or `@@github no` (no volume, no image, or no GitHub there).
  */
 export function gitHubSignedInScript(input: { loginsVolume?: string; context?: string | null } = {}): string {
   const docker = dockerCommand(input.context)
-  const logins = checkLoginsVolume(input.loginsVolume)
+  const logins = checkLoginsVolume(input.loginsVolume ?? CHAT_LOGINS_VOLUME)
   // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
   return [
     `if ! ${docker} volume inspect ${logins} >/dev/null 2>&1; then echo "@@github no"; exit 0; fi`,
@@ -962,7 +1020,7 @@ export function gitHubSignedInScript(input: { loginsVolume?: string; context?: s
 
 /** The line that says whether GitHub's CLI is signed in on the logins volume, run inside the helper. */
 export function gitHubSignedInLines(): string {
-  const hosts = `${LOGINS_ENV.XDG_CONFIG_HOME}/gh/hosts.yml`
+  const hosts = `${LOGINS_ROOT}/gh/hosts.yml`
   // not-copy: This is the shell line that the helper container runs, and its @@ lines are parsed back by the app.
   return `if grep -qs '^github.com:' ${hosts}; then echo "@@github yes"; else echo "@@github no"; fi`
 }

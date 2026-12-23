@@ -157,11 +157,16 @@ test.skipIf(!DOCKER_TESTS)(
         `volume ${AGENTS} /studio-agents false`,
       ].sort(),
     )
-    // Each CLI is pointed into the logins, and a CLI that keeps its login in the home is linked there.
+    // Each CLI keeps its folder in the home, and its login alone is in the logins volume.
     const env = docker('exec', '-u', 'node', name, 'sh', '-c', 'env')
-    assert.match(env, /^CLAUDE_CONFIG_DIR=\/studio-logins\/claude$/mu)
-    assert.match(env, /^XDG_CONFIG_HOME=\/studio-logins\/config$/mu)
-    assert.equal(docker('exec', '-u', 'node', name, 'readlink', '/home/node/.kimi-code'), '/studio-logins/kimi-code')
+    assert.match(env, /^CLAUDE_CONFIG_DIR=\/home\/node\/\.claude$/mu)
+    assert.match(env, /^CLAUDE_SECURESTORAGE_CONFIG_DIR=\/studio-logins\/claude$/mu)
+    assert.doesNotMatch(env, /^(CODEX_HOME|XDG_CONFIG_HOME)=/mu)
+    assert.equal(
+      docker('exec', '-u', 'node', name, 'readlink', '/home/node/.codex/auth.json'),
+      '/studio-logins/codex/auth.json',
+    )
+    assert.equal(saved.container!.loginFiles, true)
     assert.equal(docker('volume', 'inspect', '-f', `{{index .Labels "${CONTAINER_LABEL}"}}`, `${name}-home`), '1')
     // No capability, and no way to gain one.
     assert.equal(docker('inspect', '-f', '{{json .HostConfig.CapDrop}}', name), '["ALL"]')
@@ -197,6 +202,7 @@ test.skipIf(!DOCKER_TESTS)(
       detached: [],
       stashes: [],
       chats: 0,
+      loginFiles: true,
     })
     // A clone never lands over a folder already there.
     const over = await containers.clone(created.id, 'acme/app')
@@ -456,7 +462,7 @@ test.skipIf(!DOCKER_TESTS)(
           IMAGE.tag,
           'sh',
           '-c',
-          `mkdir -p /studio-logins/config/gh && printf '${text}' > /studio-logins/config/gh/hosts.yml`,
+          `mkdir -p /studio-logins/gh && printf '${text}' > /studio-logins/gh/hosts.yml`,
         )
       write('')
       assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), false)

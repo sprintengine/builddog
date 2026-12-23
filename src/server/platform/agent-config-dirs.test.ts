@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
+import { CHAT_LOGINS_ENV, LOGINS_ENV } from '../../main/environments/container/container-logins'
 import {
   AGENT_CONFIG_RUNTIMES,
   agentClaudeStateFile,
@@ -16,6 +17,7 @@ import {
   builddogAgentConfigDir,
   globalAgentConfigDir,
   globalClaudeStateFile,
+  inBuilddogContainer,
   isAgentConfigRuntime,
   skillHarnessFolder,
   type AgentConfigContext,
@@ -129,6 +131,18 @@ test('in a container that BuildDog made, the runtimes keep the folders in its vo
   assert.equal(agentConfigDir('codex', container), '/studio-logins/codex')
   assert.deepEqual(agentConfigLaunchEnv('claude', container), {})
   assert.deepEqual(agentConfigLaunchEnv('kimi', container), {})
+})
+
+test("in a chat's own container, the runtimes keep their usual folders in its home", () => {
+  const container: AgentConfigContext = { home: '/home/node', env: { ...CHAT_LOGINS_ENV }, platform: 'linux' }
+  assert.equal(inBuilddogContainer(container.env), true)
+  assert.equal(inBuilddogContainer(LOGINS_ENV), true)
+  assert.equal(inBuilddogContainer({ CLAUDE_CONFIG_DIR: '/home/node/.claude' }), false)
+  for (const runtime of ['claude', 'codex', 'grok'] as const) {
+    assert.equal(agentConfigDir(runtime, container), `/home/node/.${runtime}`)
+    assert.deepEqual(agentConfigLaunchEnv(runtime, container), {})
+  }
+  assert.equal(agentConfigDir('kimi', container), '/home/node/.kimi-code')
 })
 
 test('a launch on the far side works out the folder from its own home', () => {

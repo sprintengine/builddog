@@ -164,31 +164,62 @@ sessions.
 
 ## Logins
 
-One Docker volume per Docker host, `builddog-logins` (labelled
-`builddog.logins=1`), is mounted at `/studio-logins` in every
-container BuildDog makes on that host, except the long-lived agents', which has
-`builddog-logins-residents`. It holds every agent's login and the git
-and GitHub credentials, so signing in once on a host serves every container
-there, and a container that is deleted keeps them. Each CLI is
-pointed there by its own variable, set on the container, read from where that
-CLI really writes inside the image (`container/container-logins.ts`). Each
-is the CLI's whole folder, not only its login (see Threat model). Once a
-container is made, BuildDog readies the volume: every folder, the
-first files (Claude Code's first-run answers, `gh` as git's credential helper)
-only where none is yet, and the home's links; a failure there fails the make, in
-words:
+The chat containers on a Docker host share their logins and nothing else of
+an agent's. Each container has every CLI's folder in its own home, with its
+settings, hooks, history and sessions, and those go when it is deleted. The
+login files are in one Docker volume for the host, `builddog-logins-shared`
+(labelled `builddog.logins=1`), mounted at `/studio-logins`. So signing in once
+on a host serves every container there, and a container that is deleted keeps
+the logins.
 
-| CLI         | Where its login is kept                                                |
-| ----------- | ---------------------------------------------------------------------- |
-| Claude Code | `CLAUDE_CONFIG_DIR`, with its first-run answers seeded                 |
-| Codex       | `CODEX_HOME`                                                           |
-| Grok        | `GROK_HOME`                                                            |
-| OpenCode    | `XDG_DATA_HOME/opencode`                                               |
-| Cursor      | `XDG_CONFIG_HOME/cursor`                                               |
-| Muse        | `XDG_CONFIG_HOME/muse`                                                 |
-| Kimi Code   | `~/.kimi-code`, a link into the volume                                 |
-| GitHub CLI  | `XDG_CONFIG_HOME/gh`                                                   |
-| git         | `XDG_CONFIG_HOME/git/config`: `gh` is its credential helper for GitHub |
+A CLI is pointed at its login in the way that survives a renewal, which was
+read and run at the versions that BuildDog pins
+(`container/container-logins.ts`):
+
+| CLI         | What is in the volume, and how the CLI reaches it                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| Claude Code | `.credentials.json` and its renewal lock, through `CLAUDE_SECURESTORAGE_CONFIG_DIR`                 |
+| Grok        | `auth.json` and its renewal lock, through `GROK_AUTH_PATH`                                          |
+| Codex       | `auth.json`, a link in `~/.codex`                                                                   |
+| OpenCode    | `auth.json`, a link in `~/.local/share/opencode`                                                    |
+| Muse        | `auth.json`, a link in `~/.config/muse`                                                             |
+| GitHub CLI  | `hosts.yml`, a link in `~/.config/gh`                                                               |
+| Cursor      | The folder `~/.config/cursor`, a link: it holds only the login, and the settings are in `~/.cursor` |
+| Kimi Code   | The folders `credentials` and `oauth` in `~/.kimi-code`, both links: the login and its lock         |
+
+Claude Code, Grok, Cursor and Kimi Code replace a link to the file itself when
+they renew, which would leave each container with a login of its own.
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` is not in Claude Code's documentation, so
+`container-logins.docker.test.ts` fails if a new version stops reading it.
+
+Once a container is made, BuildDog readies it: the volume's folders, the links,
+Claude Code's first-run answers, the GitHub CLI's settings, and git's
+configuration in the home, which makes `gh` its credential helper for GitHub. A failure there fails the make, in
+words. Kimi Code also keeps its list of models in the home, and says that no
+model is configured without it. So where a Kimi login is there already,
+BuildDog runs `kimi login` in the new container, which writes the list and asks
+nobody anything.
+
+Two limits:
+
+- `codex login` and `codex logout` begin by deleting the login in Codex's
+  folder, which in a container is the link. BuildDog's own sign-in runs Codex in
+  a private folder in the container's home instead, and then puts the login in
+  the shared folder. It deletes nothing there, and it refuses a link in that
+  folder's place, since an agent in any container can put one there. A person
+  who types `codex login` in a container's terminal signs in that container
+  alone.
+- A container that was there before the first Kimi sign-in on its host has no
+  list of models until `kimi login` runs in it.
+
+**Containers from before.** A chat container made before the logins were shared
+alone keeps the layout that it was made with: the volume `builddog-logins`,
+which holds every CLI's whole folder, and the variables that point there
+(`LOGINS_ENV`). Its chats' sessions are in that volume. Docker keeps both
+through a rest and a restart. The container's record says which layout it has
+(`loginFiles`), for the clone helper and for what Delete says. Nothing is
+copied from the old volume, so each host is signed in once more. The long-lived
+agents' container keeps whole folders too, in `builddog-logins-residents`.
 
 Signing in uses the machine sign-in dialog (`providers.signInStart`,
 `server/machine/machine-sign-in.ts`), from a hand-made container's Sign in
@@ -433,7 +464,7 @@ A clone into a container goes in two steps, in one script on its host
    image and removed when it ends, fetches the repository into its mirror. It
    has the cache mounted writable and the host's logins read-only. Its git
    reads no global or system configuration, since a container can write those
-   files in the logins volume; the GitHub CLI is given to it as the credential
+   files in the older layout's logins volume; the GitHub CLI is given to it as the credential
    helper for GitHub on the command line. Two fetches into one mirror take
    turns (`flock`).
 2. The container copies the mirror into `/home/node/work/<folder>` with
@@ -475,8 +506,8 @@ and every worktree of it, branches with commits no remote has, uncommitted or
 untracked changes, commits on a detached HEAD on no branch or remote, and
 stashes; and whether a chat is running in it. It says only what it looked
 at. Deleting removes the container and its home volume, only when they carry
-BuildDog's label. The host's logins volume stays: other containers there use
-it. When Docker cannot remove it (not running, the machine away) the record
+BuildDog's label. The agents' history, sessions and settings go with the home
+volume. The host's logins volume stays: other containers there use it. When Docker cannot remove it (not running, the machine away) the record
 is kept and the person may forget only the record, which touches nothing in
 Docker. A container whose start did not answer in time keeps its record too,
 since Docker may still be starting it. An SSH machine with containers on it
@@ -889,14 +920,21 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   of every kind, its SSH agent and keys, every Linux capability and any way to
   regain one.
 - **Inside, by design:** the repositories cloned there, whatever an agent
-  downloads, and the host's logins volume, which holds more than logins: each
-  CLI's whole folder there (Claude Code's, Codex's and Grok's homes with their
-  transcripts, history, sessions, settings and hooks; OpenCode's data;
-  Cursor's and Muse's configuration; Kimi Code's home folder), the GitHub
-  CLI's login, and git's global configuration (`XDG_CONFIG_HOME/git/config`).
-  Every container on that host mounts it, so an agent in any of them can read
-  and change all of it (and send it anywhere: the network is full), and it
-  stays when a container is deleted. Delete says so.
+  downloads, the agents' settings, history and sessions of that container, and
+  the logins that every chat container on the host shares. An agent in any of
+  them can read those logins, use them, change them and send them anywhere: the
+  network is full. They stay when a container is deleted, and Delete says so.
+- **Kept from the other containers:** each CLI's settings, hooks, MCP servers,
+  history and sessions, and git's configuration. The volume that they share
+  holds login files and the locks beside them. None of the CLIs runs anything from there, with one exception.
+  **OpenCode** reads its login file for more than logins: an entry of the kind
+  `wellknown` names an address that OpenCode fetches settings from, and those
+  can hold an MCP server, which is a command. So an agent in one container that
+  writes such an entry can run a command in another container on the host, once
+  OpenCode starts there.
+- **A container from before** (Logins) shares whole folders with the others from
+  before, so an agent in any of those can read and change the settings, hooks
+  and history of them all.
 - **Inside, read-only:** the host's agent cache, so no container can change
   the agent CLIs that another container runs. Only the helper that installs
   an agent writes to it, from npm or the CLI's own script over the network,
@@ -908,9 +946,9 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   the cache, so neither the credential nor that repository reaches it. No
   container can write to the cache: it is mounted read-only. The helper that
   writes to it mounts the logins volume read-only, and its git reads no
-  configuration from there, so a git setting that a container put there cannot
-  run a command in it. Only the GitHub CLI reads its own folder there, to
-  answer git with its login (`gh auth git-credential`, which runs nothing that
+  configuration from there, so a git setting that an older container put there
+  cannot run a command in it. Only the GitHub CLI reads there, its login file
+  (its folder, for an older container), to answer git with its login (`gh auth git-credential`, which runs nothing that
   its configuration names).
 - **BuildDog's server** sits in the image's `/opt/builddog`, owned
   by the agent's user, as it was in the home before. This is no change: the
@@ -939,7 +977,7 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   owner's own device on the desktop is the owner's own in the container too,
   so it can open a terminal there, run git and the CLIs' sign-ins, and read
   and write any file in the container. That gives it nothing new. The
-  container is the sandbox: it holds its clone and the logins volume that
+  container is the sandbox: it holds its clone and the logins that
   every container on its host shares, and the desktop's owner can already
   reach all of that from the desktop, which is the less protected machine (a
   terminal there runs `docker` and the person's own `ssh`). A device paired

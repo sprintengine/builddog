@@ -125,7 +125,11 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
         <p>{copy.settings.containerMachinesSection.inItsRepositoriesInThe}</p>
       )}
       <p className="mt-2">{chats}</p>
-      <p className="mt-2">{copy.settings.containerMachinesSection.whatStaysIsOnThis}</p>
+      <p className="mt-2">
+        {work.loginFiles
+          ? copy.settings.containerMachinesSection.onlySignInsStay
+          : copy.settings.containerMachinesSection.whatStaysIsOnThis}
+      </p>
     </>
   )
 }
@@ -209,10 +213,7 @@ export function ContainerMachineDetail({
         signed.ok
           ? {
               tone: 'good',
-              text: copy.settings.containerMachinesSection.signedInToEveryContainer(
-                name,
-                containerHostWords(container.host, machines),
-              ),
+              text: copy.settings.containerMachinesSection.signedIn(name),
             }
           : { tone: 'warn', text: signed.message },
       )

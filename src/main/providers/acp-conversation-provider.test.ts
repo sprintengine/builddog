@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { looksLikePermissionSettingRefusal, permissionModeAllows } from '../../shared/conversation/permissionModes'
 import { saveToolResultImagesUnder } from './tool-result-images'
 import { agentFailureOf } from './agent-failure-error'
@@ -26,6 +26,7 @@ import {
   probeAcpConversationCommands,
   probeAcpModels,
 } from './acp-conversation-provider'
+import { CHAT_LOGINS_ENV, LOGINS_ENV } from '../environments/container/container-logins'
 import { createAcpModelMemory } from './acp-model-memory'
 import { withRequestedAcpDiffs } from './acp-tool-calls'
 import { agentConfigVariable } from '../../server/platform/agent-config-dirs'
@@ -2907,6 +2908,57 @@ test("a Grok chat the person starts keeps their environment, Grok's self-updater
     await rm(root, { recursive: true, force: true })
   }
 })
+
+/** The folders' variables that a chat started in a container's environment gives its agent. */
+async function foldersInContainer(id: string, container: Readonly<Record<string, string>>, home: string) {
+  const envs: NodeJS.ProcessEnv[] = []
+  for (const name of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', ...FOLDER_VARIABLES])
+    vi.stubEnv(name, undefined)
+  for (const [name, value] of Object.entries(container)) vi.stubEnv(name, value)
+  vi.stubEnv('HOME', home)
+  vi.stubEnv('BUILDDOG_WORKSPACE_ID', 'the-app-s-own')
+  // No `buildEnv`, so this is the environment that a chat really starts from.
+  const provider = createAcpConversationProvider(shippedAcpProfile(id), {
+    detect: async () => process.execPath,
+    spawnChild: recordingSpawn(envs),
+    startupTimeoutMs: 5000,
+  })
+  try {
+    await provider.startSession({
+      sessionId: 'session',
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: id,
+      modelId: 'default',
+      workspaceRoot: home,
+    })
+  } finally {
+    provider.disposeAll?.()
+    vi.unstubAllEnvs()
+  }
+  const env = envs[0]!
+  expect(env.BUILDDOG_WORKSPACE_ID).toBeUndefined()
+  return Object.fromEntries(FOLDER_VARIABLES.flatMap((name) => (env[name] ? [[name, env[name]]] : [])))
+}
+const FOLDER_VARIABLES = ['KIMI_CODE_HOME', 'GROK_HOME', 'CURSOR_CONFIG_DIR', 'OPENCODE_CONFIG_DIR']
+
+for (const [id, variable, runtime] of [
+  ['kimi-code-agent', 'KIMI_CODE_HOME', 'kimi'],
+  ['grok-agent', 'GROK_HOME', 'grok'],
+  ['cursor-agent', 'CURSOR_CONFIG_DIR', 'cursor'],
+  ['opencode-agent', 'OPENCODE_CONFIG_DIR', 'opencode'],
+] as const) {
+  test(`${id} in a chat's container uses the folder in its home, and in an older container the one that its chats have used`, async () => {
+    const home = await mkdtemp(join(tmpdir(), 'acp-container-'))
+    try {
+      expect(await foldersInContainer(id, CHAT_LOGINS_ENV, home)).toEqual({})
+      const older = await foldersInContainer(id, LOGINS_ENV, home)
+      expect(older[variable]).toBe(join(home, '.builddog', 'agents', runtime))
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+}
 
 for (const id of ['cursor-agent', 'opencode-agent', 'kimi-code-agent']) {
   test(`${id}'s handshake is started with nothing of Grok's set`, async () => {

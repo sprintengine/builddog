@@ -97,7 +97,8 @@ export function cliSignedInHere(
     )
       return true
     const dir = agentConfigDir('claude', context)
-    if (exists(join(dir, '.credentials.json'))) return true
+    // Its login can be kept apart from its folder, as a chat's container has it.
+    if (exists(join(env.CLAUDE_SECURESTORAGE_CONFIG_DIR?.trim() || dir, '.credentials.json'))) return true
     // A key a console sign-in kept beside the CLI's state (`primaryApiKey`).
     const state = read(agentClaudeStateFile(context))
     if (state && /"primaryApiKey"\s*:\s*"[^"]/.test(state)) return true
