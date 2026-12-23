@@ -56,6 +56,8 @@ export type HostCapability =
   | 'usage-limits'
   // `getActivityService` (permission `conversation:read`).
   | 'activity'
+  // The activity service's `steps`, `followSteps` and `stepDetail`.
+  | 'activity-steps'
   // `getPullRequestService` (permission `pull-requests:read`).
   | 'pull-requests'
   // `MainHost.moduleId`.

@@ -1,14 +1,8 @@
 import { expect, test } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  AssistantTurnBlock,
-  describeToolGroup,
-  partitionWorkTimeline,
-  SubagentLane,
-  type TimelineChrome,
-  WorkTimeline,
-} from './timelineRows'
+import { partitionWorkTimeline } from '../../../../../../packages/conversation-timeline/src/workParts'
+import { AssistantTurnBlock, describeToolGroup, SubagentLane, type TimelineChrome, WorkTimeline } from './timelineRows'
 import { picturesOfSteps } from './toolRows/StepPictures'
 import { formatStepDuration } from './stepDuration'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'

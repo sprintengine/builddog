@@ -1024,6 +1024,8 @@ export const en = {
       noStudio: 'This window can’t reach the machine this panel is on.',
       unreadable: 'This window couldn’t read what the panel sent.',
       chatNotHere: 'That chat isn’t open in this window.',
+      chatItemNotHere: 'That part of the chat isn’t there any more.',
+      quoteTooLong: 'That’s too much text to put in the message box.',
       fileNotHere: 'Couldn’t open that file in this window.',
       tryAgain: 'Try again',
     },
@@ -1047,6 +1049,8 @@ export const en = {
       noStudio: 'This window can’t reach the machine this extension is on.',
       unreadable: 'This window couldn’t read what the extension sent.',
       chatNotHere: 'That chat isn’t on this machine, so it can’t be opened.',
+      chatItemNotHere: 'That part of the chat isn’t there any more.',
+      quoteTooLong: 'That’s too much text to put in the message box.',
       fileNotHere: 'Couldn’t open that file in this window.',
       /** The heading of this computer's own rows in a door's sidebar that is merged from several machines. */
       thisComputer: 'This computer',
@@ -1553,7 +1557,7 @@ export const en = {
         workspaceHasNoProjectFolder: (workspaceId: unknown) => `Workspace "${workspaceId}" has no project folder.`,
         thisConversationIsNoLonger: 'This conversation is no longer readable by this module.',
         commandIdMustBeAString: (limit: unknown) => `"commandId" must be a string of 1 to ${limit} characters.`,
-        followTakesAnObjectOf: 'follow takes an object of options, or none.',
+        optionsMustBeAnObject: 'The options must be an object, or left out.',
         afterSeqMustBeASequence: '"afterSeq" must be a sequence number.',
         generationMustBeTheGeneration: '"generation" must be the generation a snapshot or fence named.',
         turnLimitMustBeBetween1: '"turnLimit" must be between 1 and 100.',
@@ -1743,6 +1747,14 @@ export const en = {
         toMustBeAfterFrom: '"to" must be after "from".',
         workspaceIdMustBeAWorkspace: '"workspaceId" must be a workspace id.',
         limitMustBeAWhole: (max: number) => `"limit" must be a whole number from 1 to ${max}.`,
+        aChatRefNamesIts: 'A chat ref names its workspaceId and agentId.',
+        noChatInWorkspace: (agentId: unknown, workspaceId: unknown) =>
+          `No chat "${agentId}" in an open workspace "${workspaceId}".`,
+        thisChatIsNoLonger: 'This chat is no longer open on this server.',
+        beforeMustBeA: '"before" must be the "before" of a page.',
+        callIdIsRequired: '"callId" must be the id of a call.',
+        noDetailOfCall: (callId: unknown) => `Nothing was kept of a call "${callId}" in this chat.`,
+        theAgent: 'The agent',
       },
     },
     modules: {
@@ -6366,7 +6378,8 @@ export const en = {
       unrecognizedWhy: 'Not a permission this version knows',
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
-      readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
+      readEveryChatOnThis:
+        'Read every chat on this machine, including what you and the agents wrote, what the agents did and the output of their tools (broad)',
       seeWhichAgentsAChat: 'See which agents a chat can run on',
       seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
       sayHowMuchOfYour:
@@ -6433,6 +6446,11 @@ export const en = {
       focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
       focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
       focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
+      focusItemNotText: '"tabs.focus" takes an item as a text of 1 to 256 characters.',
+      focusItemForFile: '"tabs.focus" takes an item only for a chat.',
+      quoteNeedsAPress: 'Putting a quote in a chat needs a press inside the frame.',
+      quoteTakesAText: '"chat.quote" takes a workspaceId, a chat’s id and a text.',
+      quoteTooLong: '"chat.quote" takes a text of at most 8,000 characters, and fewer outside the Latin alphabet.',
       focusNeedsAPress: 'Bringing a chat or a file to the front needs a press inside the frame.',
       linkNeedsAPress: 'Opening a link needs a press inside the frame.',
       linksOpenTakesAWebAddress: '"links.open" takes a url that starts with https: or http:.',
@@ -7560,6 +7578,8 @@ export const en = {
         ended: 'This is no longer available.',
         unreadable: 'Part of this couldn’t be read, so it can’t be shown.',
         chatNotHere: 'You can’t open another chat from here.',
+        chatItemNotHere: 'That part of the chat isn’t there any more.',
+        quoteTooLong: 'That’s too much text to put in the message box.',
         tryAgain: 'Try again',
       },
       // src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx: a password or a key that the agent asks for.
@@ -10806,6 +10826,8 @@ export const en = {
         away: 'Can’t reach the desktop. This view comes back when the desktop does.',
         unreadable: 'This phone can’t show what this view sent.',
         chatNotHere: 'Couldn’t open that chat on this phone.',
+        chatItemNotHere: 'That part of the chat isn’t there any more.',
+        quoteTooLong: 'That’s too much text to put in the message box.',
         fileNotHere: 'Files open on the desktop, not on this phone.',
         loading: 'Opening the view',
       },
@@ -10824,6 +10846,8 @@ export const en = {
       away: 'Can’t reach the desktop. This panel comes back when the desktop does.',
       unreadable: 'This phone couldn’t read what the panel sent.',
       chatNotHere: 'Couldn’t open that chat on this phone.',
+      chatItemNotHere: 'That part of the chat isn’t there any more.',
+      quoteTooLong: 'That’s too much text to put in the message box.',
       fileNotHere: 'Files open on the desktop, not on this phone.',
       loading: 'Opening the panel',
       tryAgain: 'Try again',
@@ -17319,6 +17343,21 @@ export const en = {
       progress: (count: number) => `${count} in progress`,
       remaining: (count: number) => `${count} remaining`,
       nothing: 'Nothing yet',
+    },
+    // src/renderer/src/components/ui/Timeline.tsx, and the phone's in
+    // mobile/src/features/panels/surface/timeline.tsx
+    timeline: {
+      state: {
+        pending: 'Not started',
+        running: 'Running',
+        done: 'Done',
+        failed: 'Failed',
+        abandoned: 'Abandoned',
+      },
+      linesAdded: (count: number) => `${count} ${count === 1 ? 'line' : 'lines'} added`,
+      linesRemoved: (count: number) => `${count} ${count === 1 ? 'line' : 'lines'} removed`,
+      collapse: (title: unknown) => `Collapse ${title}`,
+      expand: (title: unknown) => `Expand ${title}`,
     },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {

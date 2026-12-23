@@ -52,6 +52,10 @@ test('a subscription names its extension, panel and workspace, and drops what it
     ok: true,
     params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: null, args: { task: 't1' } },
   })
+  // The agent whose chat the panel was opened beside is passed on, and one that is no id is refused.
+  const beside = { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: 'w', agentId: 'agent-1' }
+  assert.deepEqual(parseStudioTopicParams('surfaces.panel', beside), { ok: true, params: beside })
+  assert.equal(parseStudioTopicParams('surfaces.panel', { ...beside, agentId: 7 }).ok, false)
   assert.equal(parseStudioTopicParams('surfaces.panel', {}).ok, false)
   assert.equal(parseStudioTopicParams('surfaces.panel', { extensionId: 'a', panelId: 'b' }).ok, false)
   const wide = parseStudioTopicParams('surfaces.panel', {

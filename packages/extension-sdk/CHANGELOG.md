@@ -2,6 +2,21 @@
 
 ## 0.15.0
 
+### What the agent did in a chat
+
+- `getActivityService(studio)` reads the steps of any chat on this machine,
+  with the `conversation:read` permission that it already takes. A step is the
+  agent's words and the tool calls that followed them. `steps(ref, options)`
+  reads a page of the chat's history, `followSteps(ref, options, onFrame)`
+  sends a snapshot and then what changes, and `stepDetail(ref, callId)` reads
+  one call's input and output. Beside the steps come the person's messages, the
+  sub-agents as lanes, and how each turn ended. Check
+  `studio.supports('activity-steps')`. The guide's `api-main` topic, section
+  "Usage, usage limits and activity", describes them.
+- `ModuleActivityErrorCode` has `not_found`.
+- The testing kit's `services.activity` has `setSteps`, `changeSteps` and
+  `setStepDetail`.
+
 ### Progress on a row of a door's sidebar list
 
 - A row of a door's list may have a `progress`, `{ done, inReview?,
@@ -42,6 +57,52 @@ for `engines.studio` `>=0.15.0`.
 - `McpConnectionMetadata` has an optional `toolTimeoutMs`: how long the calling
   agent holds a tool call open, where BuildDog set that limit. A tool that
   waits can answer inside it.
+
+### A timeline of work, with its branches (catalogue 10)
+
+The catalogue's id is now `builddog/catalog/10`. A surface written for an older
+catalogue is still drawn, since catalogue 10 only adds to them. A client that
+knows only an older catalogue refuses a surface written for 10 with a sentence,
+so an extension that is built with this SDK and draws a surface asks for
+`engines.studio` `>=0.15.0`.
+
+- `Timeline` shows what was done, in order: steps, notes from outside, and
+  branches of work that leave the main line and come back. It is drawn as a
+  list or, where there is room, as a graph with its branches in columns, and as
+  a list on a phone. It holds up to 2000 items, and reports the selected item
+  as `{ key }`. With `follow` it opens at its newest item and stays there as
+  items arrive, until the viewer scrolls away.
+- The type of its items is `TimelineItem`, exported beside `TreeItem`.
+- `openChat` takes an `item`: a step, a call, a message, a turn or a lane, by
+  the id that the activity service gives it. The chat scrolls to it and lights
+  it, and opens or loads what hides it.
+- `quoteInChat` puts a text of at most 8,000 characters in a chat's message box
+  as a quote. The person adds to it and sends it.
+- The testing kit records them: `openedChats` has the `item`, and `chatQuotes`
+  has the quotes.
+
+### A place in a chat, and a quote, from a frame
+
+- `tabs.focus` takes an `item` for a chat, and then also answers `found`.
+- `chat.quote` puts a quote in a chat's message box, and answers `{ quoted }`.
+  Check `studio.host.has('chat.quote')`.
+- Both need the person's press, and neither needs a permission. The testing
+  kit's fake frame host records them in `focusedTabs` and `chatQuotes`.
+
+### A panel hears of a viewer that leaves
+
+- `definePanel` takes `leave(viewer)`, called once when a viewer closes the
+  panel or its connection ends, after `panel.viewers()` stopped listing it. A
+  worker that polled `viewers()` to learn this can stop.
+- `SurfacePanelViewer` is the type of a viewer that `viewers()` lists.
+
+### A panel knows which chat it was opened beside
+
+- `view(opening)` is handed `agentId`, the agent whose chat was in front when
+  the viewer opened the panel, in the window, a browser tab and the phone. The
+  viewers that `viewers()` and `leave` give have it as well. It is absent when
+  no chat was in front, and from an older BuildDog.
+- In the testing kit, `openSurface` takes an `agentId`.
 
 ### A rail icon in the app's own ink
 

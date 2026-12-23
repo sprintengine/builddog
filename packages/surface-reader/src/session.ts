@@ -16,7 +16,7 @@ import {
   type ExtensionDoorNavEventName,
   type ExtensionDoorNavEvents,
 } from '../../extension-sdk/src/door-nav.js'
-import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
+import type { SurfaceChatQuote, SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
@@ -114,6 +114,10 @@ export type SurfacePanelWords = {
   unreadable: string
   /** A press that should have shown a chat, which the client could not show. */
   chatNotHere: string
+  /** A press that named a place in a chat which the chat does not hold; the chat was still shown. */
+  chatItemNotHere: string
+  /** A press whose text is too long to put in a chat's message box as a quote. */
+  quoteTooLong: string
   /** A press that should have shown a file, which the client could not show; nothing is said when absent. */
   fileNotHere?: string
 }
@@ -146,6 +150,15 @@ export type SurfaceSessionOptions = SurfaceSessionCommon & {
   args?: unknown
 }
 
+/**
+ * What came of showing a chat: whether it could be shown, or `no-item` when it
+ * was shown but does not hold the item that the press named.
+ */
+export type SurfaceChatShown = boolean | 'no-item'
+
+/** What came of a quote: whether the chat's message box took it, or `too-long`. */
+export type SurfaceChatQuoted = boolean | 'too-long'
+
 type SurfaceSessionCommon = {
   /** The client's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
@@ -153,9 +166,11 @@ type SurfaceSessionCommon = {
    * Brings a chat to the front, and answers whether it could, at once or once
    * it has tried: when it could not, the surface says so.
    */
-  openChat(chat: SurfaceChatTarget): boolean | Promise<boolean>
+  openChat(chat: SurfaceChatTarget): SurfaceChatShown | Promise<SurfaceChatShown>
   /** Brings a file to the front. When it answers false, at once or once it has tried, the surface says so. */
   openFile(file: SurfaceFileTarget): void | boolean | Promise<boolean>
+  /** Puts a quote in a chat's message box, never sending it. When it could not, the surface says so. */
+  quoteInChat(quote: SurfaceChatQuote): SurfaceChatQuoted | Promise<SurfaceChatQuoted>
   words: SurfacePanelWords
   /** A fresh command id for each action, which names it in the server's audit. */
   commandId(): string
@@ -247,12 +262,16 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     for (const listener of [...listeners]) listener()
   }
 
-  /** Opens something for a press, and says the sentence when the client answers that it could not. */
-  function tell(open: () => void | boolean | Promise<boolean>, sentence: string | undefined): void {
-    const said = (shown: void | boolean) => {
-      if (shown === false && sentence !== undefined && !closed) change({ refused: sentence })
+  /** Does something for a press, and says the sentence that belongs to the client's answer, when there is one. */
+  function tell<Answer extends string | boolean | void>(
+    open: () => Answer | Promise<Answer>,
+    sentenceFor: (answer: Answer | false) => string | undefined,
+  ): void {
+    const said = (answer: Answer | false) => {
+      const sentence = sentenceFor(answer)
+      if (sentence !== undefined && !closed) change({ refused: sentence })
     }
-    let shown: void | boolean | Promise<boolean> = false
+    let shown: Answer | false | Promise<Answer> = false
     try {
       shown = open()
     } catch {
@@ -278,8 +297,21 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     },
     openUrl: (url) => options.openUrl(url),
     // A press that opens nothing would look broken, so the surface says why.
-    openChat: (chat) => tell(() => options.openChat(chat), words.chatNotHere),
-    openFile: (file) => tell(() => options.openFile(file), words.fileNotHere),
+    openChat: (chat) =>
+      tell<SurfaceChatShown>(
+        () => options.openChat(chat),
+        (shown) => (shown === 'no-item' ? words.chatItemNotHere : shown ? undefined : words.chatNotHere),
+      ),
+    openFile: (file) =>
+      tell<void | boolean>(
+        () => options.openFile(file),
+        (shown) => (shown === false ? words.fileNotHere : undefined),
+      ),
+    quoteInChat: (quote) =>
+      tell<SurfaceChatQuoted>(
+        () => options.quoteInChat(quote),
+        (quoted) => (quoted === 'too-long' ? words.quoteTooLong : quoted ? undefined : words.chatNotHere),
+      ),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })

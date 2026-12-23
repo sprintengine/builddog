@@ -14,13 +14,16 @@ import {
   QUOTE_CONTEXT_CHARS,
   QUOTE_TOKEN_MAX_CHARS,
   collectQuotes,
+  extensionQuoteToken,
   mayHoldQuotes,
+  nextQuoteNumber,
   quoteToken,
   quotesToInlineText,
   quotesToReadableMarkdown,
   type ChatQuote,
   type ChatQuoteToken,
 } from "../../../../src/shared/chat-quotes";
+import { MAX_DRAFT_LENGTH } from "./composerDrafts";
 import { copy } from "../../../../src/shared/copy";
 
 const fold = (text: string) => text.replace(/\s+/gu, " ").trim();
@@ -137,6 +140,24 @@ export function splitQuoteDraft(text: string): { quotes: ChatQuoteToken[]; words
 export function joinQuoteDraft(tokens: readonly string[], words: string): string {
   if (!tokens.length) return words;
   return words ? `${tokens.join(" ")} ${words}` : tokens.join(" ");
+}
+
+/** The draft with one more quote after those that it holds, its words as they were. */
+export function withQuoteToken(draft: string, token: string): string {
+  const { quotes, words } = splitQuoteDraft(draft);
+  return joinQuoteDraft([...quotes.map((quote) => quote.token), token], words);
+}
+
+/**
+ * The draft with an extension's text added as a quote (`quoteInChat`), or null
+ * when it is too much for the box. `said` is what the chat already says, whose
+ * quotes' numbers are not used again.
+ */
+export function withExtensionQuote(draft: string, text: string, said: readonly string[]): string | null {
+  const token = extensionQuoteToken(text, nextQuoteNumber([draft, ...said]));
+  if (token === null) return null;
+  const next = withQuoteToken(draft, token);
+  return next.length > MAX_DRAFT_LENGTH ? null : next;
 }
 
 /**

@@ -2,6 +2,17 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (reading a chat's steps outside a view)
+
+- `partitionWorkTimeline`: a turn's tool calls, split where the agent stopped to
+  think or to write. The desktop's chat view and the server's step service both
+  read it.
+- `TranscriptToolEntry` has `changedFiles`: the files that a finished step said
+  it changed, with their line counts where it gave them.
+- `laneOf` reads a lane header as the agent that it stands for, and
+  `isEarlierLaneTurn` tells the stand-in turn of a lane that started on an
+  earlier page from a turn that the log has.
+
 ### Added (a chat that moved to another agent)
 
 - `HandoffEntry` and the handoff row carry `movedTo`, the name of the agent that

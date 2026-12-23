@@ -61,6 +61,8 @@ type ComposerInput = {
   placeholder: string;
   editable: boolean;
   accessibilityLabel: string;
+  /** The box itself, for a screen that puts the keyboard on it. */
+  box?: RefObject<TextInput | null>;
 };
 
 /**
@@ -201,6 +203,7 @@ export function ChatComposer({
           scrollEnabled
           style={[styles.input, styles.inputGrow, expandable ? styles.inputBesideExpand : null]}
           value={input.value}
+          ref={input.box}
         />
         {expandable ? (
           <Pressable

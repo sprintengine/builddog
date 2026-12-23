@@ -9,7 +9,10 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
-import { ConversationLinkProvider } from './conversationLinks'
+import { ConversationLinkProvider, useConversationLinkContext } from './conversationLinks'
+import { useConversationSearchJump } from './conversationSearchJump'
+import { setConversationDisclosures } from './conversationViewState'
+import { laneJumpAgent, usePendingConversationJump } from '../../../utils/conversationHistoryNavigation'
 import { ConversationRowFrame } from './conversationRowFrame'
 import { ConversationPendingDock, coversComposer } from './pendingDock'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
@@ -49,6 +52,7 @@ import { copy } from '../../../../../shared/copy'
 
 const LANE_REFRESH_MS = 400
 const isEmpty = (events: readonly unknown[]): boolean => events.length === 0
+const always = (): boolean => true
 function noop(): void {}
 
 // A draft is kept while the person looks elsewhere, as a chat's is. Session only.
@@ -114,7 +118,11 @@ function LaneBody({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const seen = useChatViewActive(rootRef)
   const session = useConversationSession(root, workspaceId, owner, { active: seen })
-  const events = useDeferredValue(useThrottledValue(session.events, LANE_REFRESH_MS, seen, isEmpty))
+  // A jump to one of its steps cannot wait for the next refresh: the step may be newer than what is drawn.
+  const jumping = usePendingConversationJump(workspaceId, laneJumpAgent(owner, view.laneId)) !== null
+  const events = useDeferredValue(
+    useThrottledValue(session.events, LANE_REFRESH_MS, seen || jumping, jumping ? always : isEmpty),
+  )
   const projection = useMemo(() => projectConversation(events), [events])
   const lanes = useMemo(() => collectAgentLanes(projection.entries), [projection.entries])
   const lane = lanes.find((candidate) => candidate.id === view.laneId)
@@ -208,6 +216,8 @@ function LaneBody({
               <LaneConversation
                 lane={lane}
                 entries={projection.entries}
+                caughtUp={events === session.events}
+                catchUp={session.catchUp}
                 name={name}
                 cli={cli}
                 workspaceId={workspaceId}
@@ -260,6 +270,8 @@ function LaneBody({
 function LaneConversation({
   lane,
   entries,
+  caughtUp,
+  catchUp,
   name,
   cli,
   workspaceId,
@@ -275,6 +287,9 @@ function LaneConversation({
 }: {
   lane: TranscriptToolEntry
   entries: readonly TranscriptEntry[]
+  /** Whether what is drawn is all that the chat's session has given, and the way to ask it for what it holds back. */
+  caughtUp: boolean
+  catchUp: () => void
   name: string
   cli: AgentCli | null
   workspaceId: string
@@ -311,6 +326,33 @@ function LaneConversation({
   // and an answer that did not go share the tray's one warning area.
   const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id, question)
   const scroller = useFollowEnd(rows)
+  const viewKey = useConversationLinkContext()?.viewKey ?? ''
+  // A jump to one of this agent's steps (`openChat`'s `item`), which its chat handed over.
+  const { flashRowId, clearFlash } = useConversationSearchJump({
+    workspaceId,
+    agentId: laneJumpAgent(owner, lane.id),
+    rows,
+    hydrated: true,
+    hasMore: false,
+    loadingEarlier: false,
+    loadEarlier: nothingEarlier,
+    pauseFollowing: () => scroller.follow(false),
+    scrollToRow: (index) => scroller.ref.current?.children[index]?.scrollIntoView({ block: 'start' }),
+    reportError: noop,
+    items: {
+      caughtUp,
+      catchUp,
+      following: scroller.isFollowing,
+      resumeFollowing: () => scroller.follow(true),
+      uncover: noop,
+      openFolds: (ids) => setConversationDisclosures(viewKey, ids, true),
+      openLane: null,
+      scroller: () => {
+        const root = scroller.ref.current
+        return root ? { root, scrollTo: (offset) => (root.scrollTop = offset) } : null
+      },
+    },
+  })
   const seen = useRef(new Set<string>())
   return (
     <>
@@ -323,12 +365,18 @@ function LaneConversation({
         className={`chat-column-gutter min-h-0 flex-1 overflow-y-auto pb-6 pt-[calc(var(--band-clearance,0px)+1rem)] focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
       >
         {rows.map((row) => (
-          <React.Fragment key={row.id}>
-            <ConversationRowFrame id={row.id} live={false} seen={seen.current} flash={false} onFlashEnd={noop}>
+          <div key={row.id}>
+            <ConversationRowFrame
+              id={row.id}
+              live={false}
+              seen={seen.current}
+              flash={flashRowId === row.id}
+              onFlashEnd={clearFlash}
+            >
               <TimelineRow row={row} chrome={chrome} />
             </ConversationRowFrame>
             <SentNote row={row} outcomes={outcomes} />
-          </React.Fragment>
+          </div>
         ))}
       </div>
       <div className="chat-column-gutter relative pb-4 pt-1">
@@ -432,8 +480,14 @@ function useFollowEnd(rows: readonly ConversationTimelineRow[]) {
     const element = ref.current
     if (element) following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
   }, [])
-  return { ref, onScroll }
+  const follow = useCallback((next: boolean) => {
+    following.current = next
+  }, [])
+  const isFollowing = useCallback(() => following.current, [])
+  return { ref, onScroll, follow, isFollowing }
 }
+
+const nothingEarlier = () => Promise.resolve()
 
 // The chat's box, without what a relayed message cannot carry: it goes through
 // the parent's model as words, so no pictures, files or skills. Sent only where

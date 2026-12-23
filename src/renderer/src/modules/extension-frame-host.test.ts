@@ -25,6 +25,8 @@ function harness(
   // The tabs that the window was asked to bring forward, and the links that it was asked to open.
   const focusedTabs: unknown[] = []
   const openedLinks: string[] = []
+  const shownItems: unknown[] = []
+  const quotes: unknown[] = []
   const posted: Array<Record<string, unknown>> = []
   const called: string[] = []
   const toasts: unknown[] = []
@@ -48,6 +50,9 @@ function harness(
       chatDraft: async () => ({ ok: true }),
       openDoor: (id) => id === 'deck',
       focusTab: (input) => focusedTabs.push(input) > 0,
+      showChatItem: async (input) =>
+        input.id === 'gone' ? false : shownItems.push(input) > 0 && (input.item === 'lost' ? 'no-item' : true),
+      quoteInChat: async (input) => (input.text.length > 8000 ? 'too-long' : quotes.push(input) > 0),
       openLink: async (url) => openedLinks.push(url) > 0,
       followStudioEvent: (event, deliver) => {
         const entry = { event, deliver, stopped: false }
@@ -77,6 +82,8 @@ function harness(
     left,
     followed,
     focusedTabs,
+    shownItems,
+    quotes,
     openedLinks,
     send,
     settle,
@@ -180,6 +187,57 @@ test('only a surface that the person can see brings a chat or a file to the fron
   await unknown.settle()
   assert.deepEqual(unknown.focusedTabs, [])
   assert.deepEqual(unknown.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: false } })
+})
+
+test('a chat is brought to the front at an item, and the answer says whether the chat holds it', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  let visible = true
+  const seen = harness(answers, () => visible, { activated: () => true })
+  const focus = async (id: number, params: Record<string, unknown>) => {
+    seen.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS)
+    seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
+    await seen.settle()
+    return seen.posted.at(-1) as { result?: unknown; error?: { code: string } }
+  }
+  const step = { kind: 'chat', id: 'agent-1', item: 'toolu_1' }
+  assert.deepEqual((await focus(1, step)).result, { focused: true, found: true })
+  assert.deepEqual((await focus(2, { ...step, item: 'lost' })).result, { focused: true, found: false })
+  assert.deepEqual((await focus(3, { ...step, id: 'gone' })).result, { focused: false })
+  assert.deepEqual(seen.shownItems[0], { workspaceId: 'ws-1', id: 'agent-1', item: 'toolu_1' })
+  for (const [index, bad] of [
+    { ...step, item: '' },
+    { ...step, item: 4 },
+    { ...step, kind: 'file' },
+  ].entries())
+    assert.equal((await focus(10 + index, bad)).error?.code, 'invalid_params')
+  visible = false
+  assert.deepEqual((await focus(20, step)).result, { focused: false })
+  assert.equal(seen.shownItems.length, 2)
+})
+
+test('a quote goes into a chat from a press alone, and one that is too long is refused', async () => {
+  const answers = { 'chat.quote': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  let pressed = false
+  const seen = harness(answers, () => true, { activated: () => pressed })
+  const quote = async (id: number, params: Record<string, unknown>) => {
+    seen.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS)
+    seen.send({
+      se: 1,
+      kind: 'req',
+      id,
+      method: 'chat.quote',
+      params: { workspaceId: 'ws-1', id: 'agent-1', ...params },
+    })
+    await seen.settle()
+    return seen.posted.at(-1) as { result?: unknown; error?: { code: string } }
+  }
+  assert.equal((await quote(1, { text: 'Words' })).error?.code, 'not_permitted')
+  pressed = true
+  assert.deepEqual((await quote(2, { text: 'Words' })).result, { quoted: true })
+  assert.deepEqual(seen.quotes, [{ workspaceId: 'ws-1', id: 'agent-1', text: 'Words' }])
+  assert.equal((await quote(3, { text: 'x'.repeat(8001) })).error?.code, 'invalid_params')
+  assert.equal((await quote(4, { text: ' ' })).error?.code, 'invalid_params')
+  assert.equal(seen.quotes.length, 1)
 })
 
 test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
@@ -360,6 +418,8 @@ test('a custom editor’s edits are answered by the window’s document, never s
       chatDraft: async () => ({}),
       openDoor: () => false,
       focusTab: () => false,
+      showChatItem: async () => false,
+      quoteInChat: async () => false,
       openLink: async () => false,
       followStudioEvent: () => () => undefined,
     },
@@ -514,6 +574,8 @@ test('a door with a sidebar sets its list and selects a row in the window, check
       chatDraft: async () => ({ ok: true }),
       openDoor: () => false,
       focusTab: () => false,
+      showChatItem: async () => false,
+      quoteInChat: async () => false,
       openLink: async () => false,
       followStudioEvent: () => () => undefined,
       nav: { set: (nav) => lists.push(nav), select: (id) => selected.push(id) },
@@ -581,6 +643,8 @@ test('a door’s whole list may be larger than any other frame message', async (
       chatDraft: async () => ({ ok: true }),
       openDoor: () => false,
       focusTab: () => false,
+      showChatItem: async () => false,
+      quoteInChat: async () => false,
       openLink: async () => false,
       followStudioEvent: () => () => undefined,
       nav: { set: (nav) => lists.push(nav), select: () => undefined },

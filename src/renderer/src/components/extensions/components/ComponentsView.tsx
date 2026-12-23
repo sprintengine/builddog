@@ -72,6 +72,7 @@ import { DialogView, DrawerView } from './componentsOverlays'
 import { ChartView, SparklineView, StatView, StepsView } from './componentsCharts'
 import { SecretFieldView } from './componentsSecret'
 import { TableView } from './componentsTable'
+import { TimelineView } from './componentsTimeline'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
@@ -132,6 +133,7 @@ const VIEWS: Record<string, NodeView> = {
   Sparkline: SparklineView,
   Steps: StepsView,
   SecretField: SecretFieldView,
+  Timeline: TimelineView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

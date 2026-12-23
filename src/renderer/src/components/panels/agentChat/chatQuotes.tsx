@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { parseQuoteHref, quoteAsReadableMarkdown, quoteLabel, type ChatQuote } from '../../../../../shared/chat-quotes'
+import {
+  parseQuoteHref,
+  quoteIsFromReply,
+  quoteAsReadableMarkdown,
+  quoteLabel,
+  type ChatQuote,
+} from '../../../../../shared/chat-quotes'
 import { renderMarkdown } from '../../../utils/markdown'
 import { CheckIcon } from '../../AppIcons'
 import { IconButton, Textarea, Tooltip } from '../../ui'
@@ -138,7 +144,12 @@ export function SentQuoteChip({ href }: { href: string }): JSX.Element | null {
   const actions = useContext(ChatQuoteActionsContext)
   const quote = parseQuoteHref(href)
   if (!quote) return null
-  return <QuoteChip quote={quote} {...(actions ? { onGoToSource: actions.goToSource } : {})} />
+  return (
+    <QuoteChip
+      quote={quote}
+      {...(actions && (quote.page || quoteIsFromReply(quote)) ? { onGoToSource: actions.goToSource } : {})}
+    />
+  )
 }
 
 /** What a click on a chip shows: the passage, the comment, and the way back to the reply. */

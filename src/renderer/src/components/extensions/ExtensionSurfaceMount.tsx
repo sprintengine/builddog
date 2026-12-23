@@ -29,8 +29,9 @@ import {
   windowFrameStudio,
   type ExtensionFrameStudio,
 } from '../../studio/extensionFrameStudio'
-import { focusWindowTab } from '../../modules/window-tab-focus'
+import { focusWindowChat, focusWindowTab, windowLayerOfChat } from '../../modules/window-tab-focus'
 import { showToast } from '../../store/toastStore'
+import { quoteInChat, showInChat } from '../panels/agentChat/chatDelivery'
 import { usePaneChat } from '../panels/agentChat/paneChat'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
@@ -347,6 +348,12 @@ function FrameSurfaceMount({
         : point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
           ? extensionSurfaceId(extensionKey, id)
           : null
+    // Brings a chat that the frame names to the front, and answers the layer it is shown as. Another machine's
+    // frame knows its chat by that machine's id; the tab is this window's.
+    const reachChat = (chat: { workspaceId: string; id: string }): string | null => {
+      if (!host) return workspaceId ? focusWindowChat({ workspaceId, agentId: chat.id }) : null
+      return host.focusTab({ ...chat, kind: 'chat' }) ? windowLayerOfChat(chat.workspaceId) : null
+    }
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
@@ -411,6 +418,8 @@ function FrameSurfaceMount({
         // Another machine's frame knows its chat by that machine's id; the tab is this window's.
         focusTab: (input) =>
           host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
+        showChatItem: ({ item, ...chat }) => showInChat(() => reachChat(chat), chat.id, item),
+        quoteInChat: ({ text, ...chat }) => quoteInChat(() => reachChat(chat), chat.id, text),
         openLink,
         // The editor's typography is this window's own, and so is hearing the
         // extension's Settings values change (any writer, through its Studio);

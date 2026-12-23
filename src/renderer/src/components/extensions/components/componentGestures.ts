@@ -8,6 +8,11 @@
 // added back, and nothing else. A whole panel moving (an error banner
 // appearing above its tree) moves every control in it.
 //
+// A pressed control draws itself a little smaller, about its centre
+// (`.interactive:active`), and that is not a move either. So a control's
+// place is its centre and the size that the layout gives it, which a scale
+// leaves alone.
+//
 // Both halves run on an injected clock, so they are testable without a
 // window.
 
@@ -36,19 +41,31 @@ export type ComponentGestureGeometry = {
   isSettled(id: string, now: number, settleMs?: number): boolean
 }
 
+/** A control's centre on screen, the panel's own scroll added back, and its size in the layout. */
+type Place = readonly [x: number, y: number, width: number, height: number]
+
+/** The centre of a control that is being scaled is off by a rounding. More than this, in pixels, is a move. */
+const PLACE_SLACK = 0.5
+
+const samePlace = (a: Place, b: Place): boolean => a.every((each, index) => Math.abs(each - b[index]!) <= PLACE_SLACK)
+
 export function createComponentGestureGeometry(clock: () => number): ComponentGestureGeometry {
-  const placements = new Map<Element, { id: string; rect: string; since: number }>()
+  const placements = new Map<Element, { id: string; place: Place; since: number }>()
   const refs = new Map<string, (element: Element | null) => void>()
   const attached = new Map<string, Set<Element>>()
   let container: Element | null = null
 
   // The window's viewport is the reference: it does not move. Only the
   // panel's scrolling is taken out; the panel itself moving is a move.
-  const rectOf = (element: Element): string => {
+  const placeOf = (element: Element): Place => {
     const box = element.getBoundingClientRect()
-    const left = box.left + (container?.scrollLeft ?? 0)
-    const top = box.top + (container?.scrollTop ?? 0)
-    return `${left},${top},${box.width},${box.height}`
+    const { offsetWidth, offsetHeight } = element as HTMLElement
+    return [
+      box.left + box.width / 2 + (container?.scrollLeft ?? 0),
+      box.top + box.height / 2 + (container?.scrollTop ?? 0),
+      offsetWidth,
+      offsetHeight,
+    ]
   }
 
   return {
@@ -60,7 +77,7 @@ export function createComponentGestureGeometry(clock: () => number): ComponentGe
           attached.set(id, elements)
           if (element) {
             elements.add(element)
-            placements.set(element, { id, rect: rectOf(element), since: clock() })
+            placements.set(element, { id, place: placeOf(element), since: clock() })
             return
           }
           // React detaches with null, without saying which element: drop the disconnected ones.
@@ -83,8 +100,9 @@ export function createComponentGestureGeometry(clock: () => number): ComponentGe
           placements.delete(element)
           continue
         }
-        const rect = rectOf(element)
-        if (rect !== placement.rect) placements.set(element, { ...placement, rect, since: now })
+        const place = placeOf(element)
+        // Within the slack the first place is kept, so that a slow drift adds up to a move.
+        if (!samePlace(place, placement.place)) placements.set(element, { ...placement, place, since: now })
       }
     },
     isSettled(id, now, settleMs = COMPONENT_SETTLE_MS) {

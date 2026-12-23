@@ -95,6 +95,8 @@ export type StudioSurfacePanelRef = {
   panelId: string
   /** The workspace whose pane draws the panel; null for none. */
   workspaceId: string | null
+  /** The agent of that workspace whose chat was in front when the panel was opened; absent when none was. */
+  agentId?: string
   /** What `openPanel` handed the panel, as JSON. */
   args?: unknown
 }
@@ -333,12 +335,15 @@ export const STUDIO_SURFACES_TOPICS: StudioTopicTable<StudioSurfacesTopicMap> = 
       if (!id(value.panelId)) return refuse('"panelId" names the panel in its extension.json.')
       if (!(value.workspaceId === null || id(value.workspaceId)))
         return refuse('"workspaceId" names the workspace whose pane draws the panel, or is null for none.')
+      if (!(value.agentId === undefined || id(value.agentId)))
+        return refuse('"agentId" names the agent whose chat the panel was opened beside.')
       const args = parseArgs(value.args)
       if (!args.ok) return args
       return studioParams({
         extensionId: value.extensionId,
         panelId: value.panelId,
         workspaceId: value.workspaceId,
+        ...(value.agentId === undefined ? {} : { agentId: value.agentId }),
         ...args.params,
       })
     },

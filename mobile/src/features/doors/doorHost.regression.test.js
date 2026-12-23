@@ -84,14 +84,16 @@ test("a client method is carried out on the phone once the desktop admitted it",
   send({ kind: "req", id: 4, method: "doors.open", params: { id: "help" } });
   send({ kind: "req", id: 5, method: "tabs.focus", params: { workspaceId: "w", kind: "chat", id: "a" } });
   send({ kind: "req", id: 6, method: "chat.draft", params: { workspaceId: "w", prompt: "hi" } });
+  send({ kind: "req", id: 8, method: "chat.quote", params: { workspaceId: "w", id: "a", text: "Words" } });
   await settle();
-  assert.deepEqual(calls.map((call) => call.method), ["toast", "doors.open", "tabs.focus", "chat.draft"]);
+  assert.deepEqual(calls.map((call) => call.method), ["toast", "doors.open", "tabs.focus", "chat.draft", "chat.quote"]);
   assert.deepEqual(done.toasts, [{ tone: "good", message: "Saved" }]);
   assert.deepEqual(done.doors, ["help"]);
   const byId = Object.fromEntries(posted.map((message) => [message.id, message]));
   assert.deepEqual(byId[3].result, { ok: true });
   assert.deepEqual(byId[4].result, { opened: true });
   assert.deepEqual(byId[5].result, { focused: false });
+  assert.deepEqual(byId[8].result, { quoted: false });
   assert.equal(byId[6].error.message, copy.phone.doors.noChatDraft);
 });
 

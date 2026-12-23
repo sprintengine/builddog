@@ -6,7 +6,7 @@
 
 export { SURFACE_DRAW_BUDGET, SURFACE_ENVELOPE_MAX_MESSAGES, createSurfaceReader } from './reader.js'
 export type { SurfaceReader, SurfaceReaderOptions, SurfaceReceived, SurfaceView } from './reader.js'
-export type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
+export type { SurfaceChatQuote, SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 export { SURFACE_MESSAGE_LIMITS } from './messages.js'
 export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'
 export { BASIC_CATALOG_ID, createBasicCatalogTranslator, translateBasicComponent } from './basic-catalog.js'

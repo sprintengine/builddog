@@ -346,6 +346,18 @@ test('a waiting action acts as the connection is when it reaches the worker, and
   assert.equal(receives().length, 2)
 })
 
+test('the agent that a subscription names reaches the panel, under each viewer that the hub makes for it', () => {
+  const { hub, calls, subscriber } = harness()
+  const one = subscriber()
+  hub.open({ ...one.made, params: { ...one.made.params, agentId: 'agent-1' } })
+  hub.workers.closed('acme.tasks', subscribed(calls)[0]!)
+  const viewers = calls.flatMap((call) => (call.kind === 'surface-subscribe' ? [call.viewer] : []))
+  assert.deepEqual(
+    viewers.map((viewer) => viewer.agentId),
+    ['agent-1', 'agent-1'],
+  )
+})
+
 test('a SecretField’s value goes to the secrets of the extension that the viewer views, and never to its worker', async () => {
   const kept: unknown[] = []
   let fails = false

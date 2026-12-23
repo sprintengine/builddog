@@ -1,5 +1,5 @@
-import { Fragment, useCallback, useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
@@ -26,6 +26,7 @@ import {
   type SubagentParent,
 } from "./subagentLogic";
 import { AgentListRow, ToolStepRow, type StepDetailSource } from "./conversationParts";
+import { PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { ParentLink } from "./ParentLink";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli } from "./launchLogic";
@@ -40,6 +41,7 @@ import { copy } from "../../../../src/shared/copy";
 export function ConversationAgentScreen({
   conversation,
   laneId,
+  item,
   onBack,
   onChat,
   onOpenAgent,
@@ -47,6 +49,8 @@ export function ConversationAgentScreen({
 }: {
   conversation: LiveConversationKey;
   laneId: string;
+  /** The step that a press in an extension's panel asked for: it is brought into view and lit. */
+  item?: string;
   onBack: () => void;
   /** Back to the chat itself, past the list of its agents. */
   onChat: () => void;
@@ -59,6 +63,17 @@ export function ConversationAgentScreen({
   const live = useLiveConversation(conversation);
   const lane = live?.lanes.find((candidate) => candidate.id === laneId);
   const running = lane?.status === "running";
+  const scroll = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const { lit, light } = usePlaceLight({
+    offset: () => offset.current,
+    scrollTo: (y) => scroll.current?.scrollTo({ y, animated: false }),
+    held: () => false,
+  });
+  const drawn = lane !== undefined;
+  useEffect(() => {
+    if (item !== undefined && drawn) light(item);
+  }, [item, drawn, light]);
   // The seconds count in their own text (RunningFor); the page itself only
   // needs the quieter clock, so it is not drawn again every second.
   const now = useNow(false);
@@ -131,7 +146,16 @@ export function ConversationAgentScreen({
     </View>
   );
   return (
-    <Screen title={laneLabel(lane)} onBack={onBack} backLabel={copy.phone.conversations.conversationAgentScreen.back}>
+    <PlaceLightProvider value={lit}>
+    <Screen
+      title={laneLabel(lane)}
+      onBack={onBack}
+      backLabel={copy.phone.conversations.conversationAgentScreen.back}
+      scroller={scroll}
+      onScrolled={(y) => {
+        offset.current = y;
+      }}
+    >
       <ParentLink
         relation={parentRelation(parent)}
         name={parent.name}
@@ -279,6 +303,7 @@ export function ConversationAgentScreen({
         </View>
       )}
     </Screen>
+    </PlaceLightProvider>
   );
 }
 

@@ -168,6 +168,8 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
     }
     // The phone has no tabs to bring a chat or a file forward in.
     if (method === "tabs.focus") return { focused: false };
+    // A quote goes into a chat only from a press, which the phone cannot see inside the frame.
+    if (method === "chat.quote") return { quoted: false };
     if (method === DOOR_NAV.set) {
       const nav = readDoorNav(given);
       if (!nav) throw new Error(copy.phone.doors.navSetTakesItems);

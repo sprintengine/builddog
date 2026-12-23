@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import type { ComponentChild, ComponentNode, UnsupportedNode } from "../../../../../packages/extension-sdk/src/components/tree";
 import { COMPONENT_SETTLE_MS } from "../../../../../packages/surface-reader/src/stationary";
 import { useScreenBottomInset } from "../../../components/Screen";
+import { useShowsSheets } from "../../../components/useScreenFront";
 import { space } from "../../../theme/tokens";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { isAwayItem, phoneDraws, type PhoneDrawnComponent } from "../panelLogic";
@@ -50,6 +51,7 @@ import { BoxView, CardView, CollapsibleView, FieldView, GridView, RowView, Separ
 import { DialogView, DrawerView, MenuView } from "./overlays";
 import { AgentPickerView, DateTimeInputView } from "./pickers";
 import { SecretFieldView } from "./secretField";
+import { TimelineView } from "./timeline";
 
 // A surface panel's tree in the phone's own controls. Each component the
 // phone draws has its view here, and the registry's type makes the list in
@@ -113,6 +115,7 @@ const VIEWS: Record<PhoneDrawnComponent, DrawnView> = {
   Drawer: DrawerView,
   DateTimeInput: DateTimeInputView,
   SecretField: SecretFieldView,
+  Timeline: TimelineView,
 };
 
 /**
@@ -162,6 +165,7 @@ export type SurfaceTreeProps = {
 export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, runtimes, send, grantGesture, openLink, saveSecret, header }: SurfaceTreeProps) {
   const gestures = useMemo(() => createPhoneGestures(), []);
   const [held, setHeld] = useState(false);
+  const sheets = useShowsSheets();
 
   // Every accepted tree is observed when it is drawn: a changed control starts its wait again.
   useLayoutEffect(() => {
@@ -189,6 +193,7 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
         if (!inert) openLink(href);
       },
       inert,
+      sheets,
       locale,
       run,
       runtimes,
@@ -197,7 +202,7 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
       ...(saveSecret ? { saveSecret } : {}),
       holdScroll: setHeld,
     }),
-    [send, grantGesture, openLink, saveSecret, inert, locale, run, runtimes, pendingEdits],
+    [send, grantGesture, openLink, saveSecret, inert, sheets, locale, run, runtimes, pendingEdits],
   );
 
   const footInset = useScreenBottomInset();

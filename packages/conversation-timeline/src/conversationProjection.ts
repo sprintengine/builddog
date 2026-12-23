@@ -90,6 +90,9 @@ export type TranscriptToolEntry = {
   // input's text short for the wire (`stepLineCounts` reads them then).
   addedLines?: number
   removedLines?: number
+  // The files that the finished step said it changed (`fileChanges` on its
+  // output), with their line counts where it gave them.
+  changedFiles?: TranscriptFileChange[]
   // Set by the provider on the spawning call; true means this row is a lane
   // header whose elapsed time spans the whole subagent run.
   subagentLane?: boolean
@@ -113,6 +116,9 @@ export type TranscriptToolEntry = {
   // What the person wrote to this agent, passed on through the chat, in order.
   sent?: TranscriptAgentMessage[]
 }
+
+/** One file that a step reported changing. */
+export type TranscriptFileChange = { path: string; added?: number; removed?: number }
 
 export type TranscriptAgentMessage = { at: number; text: string; truncated?: boolean }
 
@@ -745,6 +751,7 @@ export type ToolAccumulator = {
   completedAt?: number
   addedLines?: number
   removedLines?: number
+  changedFiles?: TranscriptFileChange[]
   subagentLane?: boolean
   subagentType?: string
   displayTitle?: string
@@ -781,6 +788,11 @@ export function userEntryFromLocalTurn(userTurn: UserTurn): Extract<TranscriptEn
 // The turn a lane started on an earlier page stands in (`laneFromEarlier`),
 // by the lane's call id. Not a turn the log has: no message or reply is its.
 const EARLIER_LANE_TURN = 'earlier-lane:'
+
+/** Whether a turn id is the stand-in of a lane that started on an earlier page, not a turn that the log has. */
+export function isEarlierLaneTurn(turnId: string): boolean {
+  return turnId.startsWith(EARLIER_LANE_TURN)
+}
 
 const JOINS_RUNNING_TURN: ReadonlySet<string> = new Set([
   'content_delta',
@@ -1331,6 +1343,7 @@ export function projectConversation(
           existing.exitCode = readNumber(event.payload, 'exitCode') ?? existing.exitCode
           existing.mime = readString(event.payload, 'mime') ?? existing.mime
           existing.images = readImagePaths(event.payload) ?? existing.images
+          if (files) existing.changedFiles = [...files].map(([path, change]) => ({ path, ...change }))
         }
         break
       }
@@ -1884,6 +1897,7 @@ export function nestSubagentLanes(turn: TurnAccumulator, index: LaneIndex): Tran
       completedAt: tool.completedAt,
       addedLines: tool.addedLines,
       removedLines: tool.removedLines,
+      ...(tool.changedFiles?.length ? { changedFiles: tool.changedFiles } : {}),
       // A call that spawned children is a lane even if the provider did not
       // stamp the flag (older event streams, or a renamed spawn tool). A
       // Workflow call is not: its children are its agents' lanes, each a lane

@@ -225,8 +225,17 @@ function fakeServer(options: {
         channel,
         openUrl: () => undefined,
         openChat: () => false,
+        quoteInChat: () => false,
         openFile: () => false,
-        words: { actionTooLarge: 'big', tooLarge: 'big', ended: 'ended', unreadable: 'unreadable', chatNotHere: 'no' },
+        words: {
+          actionTooLarge: 'big',
+          tooLarge: 'big',
+          ended: 'ended',
+          unreadable: 'unreadable',
+          chatNotHere: 'no',
+          chatItemNotHere: 'no',
+          quoteTooLong: 'long',
+        },
         commandId: () => 'c',
       }),
     /** The worker changes the data itself, as it does when an agent changes a task. */

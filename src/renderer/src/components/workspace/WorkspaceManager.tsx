@@ -5030,8 +5030,11 @@ export default function WorkspaceManager() {
       const state = useWorkspaceStore.getState()
       const environmentId = environmentIdOfRoute(currentEnvironments(), environmentChatSourceViews())(route)
       const row = chatOnRoute(environmentChatsNow(state), route, environmentId, workspaceId)
-      if (!row) return Promise.resolve(false)
-      return openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, { revealAgent: true }).landed
+      if (!row) return Promise.resolve(null)
+      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, {
+        revealAgent: true,
+      })
+      return landed.then((shown) => (shown ? layerId : null))
     })
     return () => setWindowRouteChatOpener(null)
   }, [openEnvironmentChatAt])
@@ -5458,7 +5461,8 @@ export default function WorkspaceManager() {
                               conversationSessions={
                                 conversationSessionsByWorkspaceId.get(workspaceId) ?? NO_CONVERSATION_SESSIONS
                               }
-                              // The "+" belongs to the layer the user is actually in:
+                              offersTools={active}
+                              // New agent belongs to the layer the user is actually in:
                               // every spawn handler acts on the ACTIVE workspace, so
                               // offering it on a background layer would open a tab in a
                               // different workspace than the strip it was clicked on.

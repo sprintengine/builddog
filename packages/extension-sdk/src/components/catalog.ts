@@ -34,6 +34,8 @@ export const COMPONENT_LIMITS = {
   /** Items across every level of one Tree, and how deep they nest. */
   maxTreeItems: 2000,
   maxTreeItemDepth: 16,
+  /** Items in one Timeline, those in its branches included. */
+  maxTimelineItems: 2000,
   maxKeyValueItems: 200,
   /** Markdown and CodeView text. */
   maxDocumentLength: 64 * 1024,
@@ -42,7 +44,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 9
+export const COMPONENT_CATALOG_VERSION = 10
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -355,14 +357,6 @@ const treeItemFields: Record<string, PropSpec> = {
   ),
 }
 
-/**
- * Schemas that the catalogue's props name by reference, for the A2UI
- * document's `$defs`: a Tree's item holds items of its own.
- */
-export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
-  TreeItem: objectSchema(treeItemFields),
-}
-
 /** A Tree's items, iteratively: no stack for a deep list; over its caps or keys repeated, refused. */
 const treeItems: Parser = parser(
   {
@@ -499,6 +493,67 @@ function chartProblem(props: Readonly<Record<string, unknown>>): string | null {
       if (value !== undefined && value !== null && typeof value !== 'number')
         return `data[${index}].${each.key} is ${quoted(value)}, and a series value is a number, or null for none`
     }
+  }
+  return null
+}
+
+// ── Catalogue 10: the timeline ──────────────────────────────────────────────
+
+/** What an item of a Timeline is: a step of the work, something that joined it from outside, or the head of a side line. */
+export const TIMELINE_ITEM_KINDS = ['step', 'note', 'branch'] as const
+/** How an item of a Timeline stands. `abandoned` is a dead end: work that was given up. */
+export const TIMELINE_ITEM_STATES = ['pending', 'running', 'done', 'failed', 'abandoned'] as const
+export const TIMELINE_LAYOUTS = ['auto', 'list', 'graph'] as const
+
+export type TimelineItemData = {
+  key: string
+  title: string
+  description?: string
+  icon?: string
+  kind?: (typeof TIMELINE_ITEM_KINDS)[number]
+  branch?: string
+  state?: (typeof TIMELINE_ITEM_STATES)[number]
+  added?: number
+  removed?: number
+  startedAt?: number
+  endedAt?: number
+}
+
+const timelineItemFields: Record<string, PropSpec> = {
+  key: req(itemKey),
+  title: req(requiredLabel),
+  description: opt(label),
+  icon: opt(icon),
+  kind: opt(oneOf(TIMELINE_ITEM_KINDS)),
+  branch: opt(itemKey),
+  state: opt(oneOf(TIMELINE_ITEM_STATES)),
+  added: count,
+  removed: count,
+  startedAt: opt(instant),
+  endedAt: opt(instant),
+}
+const timelineItem = parser({ $ref: '#/$defs/TimelineItem' }, obj(timelineItemFields))
+
+/**
+ * Schemas that the catalogue's props name by reference, for the A2UI
+ * document's `$defs`, which are also the types that an author builds the data
+ * with: a Tree's item, which holds items of its own, and a Timeline's.
+ */
+export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
+  TreeItem: objectSchema(treeItemFields),
+  TimelineItem: objectSchema(timelineItemFields),
+}
+
+/** A Timeline's items against its cap and its keys, in a sentence for the author. */
+function timelineProblem(props: Readonly<Record<string, unknown>>): string | null {
+  if (!Array.isArray(props.items)) return null
+  const items = props.items as TimelineItemData[]
+  if (items.length > L.maxTimelineItems)
+    return `it has ${items.length} items, and a timeline draws at most ${L.maxTimelineItems}: join small steps into one, or give the latest ${L.maxTimelineItems}`
+  const keys = new Set<string>()
+  for (const { key } of items) {
+    if (keys.has(key)) return `two of its items have the key ${quoted(key)}, and each item needs a key of its own`
+    keys.add(key)
   }
   return null
 }
@@ -1074,6 +1129,24 @@ export const COMPONENT_CATALOG = {
     'none',
     9,
   ),
+  // ── Catalogue 10 ──
+  // What was done, in order, with side lines that branch off and come back.
+  Timeline: entry(
+    {
+      label: req(requiredLabel),
+      items: req(arr(timelineItem, { max: Number.MAX_SAFE_INTEGER })),
+      selected: opt(label),
+      defaultSelected: opt(label),
+      layout: opt(oneOf(TIMELINE_LAYOUTS)),
+      follow: flag,
+      maxHeight,
+      onSelect: callback,
+      ...editAck,
+    },
+    'none',
+    10,
+    timelineProblem,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -1126,6 +1199,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Collapsible',
   'Table',
   'Tree',
+  'Timeline',
   'Markdown',
   'Board',
   'BoardCard',
@@ -1179,6 +1253,7 @@ export const COMPONENT_VALUE_CONTROLS = {
   Collapsible: { value: 'open', change: 'onChange' },
   Table: { value: 'selected', change: 'onSelectionChange' },
   Tree: { value: 'selected', change: 'onSelect' },
+  Timeline: { value: 'selected', change: 'onSelect' },
   DateTimeInput: { value: 'value', change: 'onChange' },
 } as const satisfies Partial<Record<ComponentName, { value: string; change: string }>>
 

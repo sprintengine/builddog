@@ -8,14 +8,28 @@
 import type { ModuleFocusTabInput, ModuleTabFocuser, WindowOpener } from './workspace-tabs'
 
 let focuser: ModuleTabFocuser | null = null
+let layerOf: (workspaceId: string) => string | null = () => null
 
-export function setWindowTabFocuser(next: ModuleTabFocuser): void {
+/** `layerOfChat` answers the layer that the window shows a chat as, by whatever names the chat. */
+export function setWindowTabFocuser(next: ModuleTabFocuser, layerOfChat: (workspaceId: string) => string | null): void {
   focuser = next
+  layerOf = layerOfChat
 }
 
 /** Brings a chat or a file that this window holds to the front. False when it holds none, or before the window is ready. */
 export function focusWindowTab(input: ModuleFocusTabInput): boolean {
   return focuser?.(input) ?? false
+}
+
+/** Brings a chat that this window holds to the front, and answers the layer it is shown as; null when it holds none. */
+export function focusWindowChat(target: { workspaceId: string; agentId: string }): string | null {
+  if (!focusWindowTab({ workspaceId: target.workspaceId, kind: 'chat', id: target.agentId })) return null
+  return layerOf(target.workspaceId)
+}
+
+/** The layer that this window shows a chat as, by its layer or its address; null when it does not hold the chat. */
+export function windowLayerOfChat(workspaceId: string): string | null {
+  return layerOf(workspaceId)
 }
 
 // What the window opens for a surface that names a chat or a file of any
@@ -28,25 +42,35 @@ export function setWindowOpener(next: WindowOpener): void {
   opener = next
 }
 
-/** Opens a chat of any workspace on this machine in this window. False when there is none, or before the window is ready. */
-export function openWindowChat(target: { workspaceId: string; agentId: string }): Promise<boolean> {
-  return opener?.chat(target) ?? Promise.resolve(false)
+/**
+ * Opens a chat of any workspace on this machine in this window, and answers the layer it is shown as. Null when
+ * there is none, or before the window is ready.
+ */
+export async function openWindowChat(target: { workspaceId: string; agentId: string }): Promise<string | null> {
+  return (await opener?.chat(target)) ? layerOf(target.workspaceId) : null
 }
 
 // What the window opens for a door that runs on another machine (a WSL
 // distribution, an SSH machine, or one that a paired desktop carries) when it
 // names one of that machine's chats: the chat, as its sidebar row opens it.
 // WorkspaceManager sets it once it can open such a chat.
-type RouteChatOpener = (target: { route: string; workspaceId: string; agentId: string }) => Promise<boolean>
+type RouteChatOpener = (target: { route: string; workspaceId: string; agentId: string }) => Promise<string | null>
 let routeChatOpener: RouteChatOpener | null = null
 
 export function setWindowRouteChatOpener(next: RouteChatOpener | null): void {
   routeChatOpener = next
 }
 
-/** Opens a chat that the machine at `route` lists, in this window. False when it lists none, or before the window is ready. */
-export function openWindowChatOn(target: { route: string; workspaceId: string; agentId: string }): Promise<boolean> {
-  return routeChatOpener?.(target) ?? Promise.resolve(false)
+/**
+ * Opens a chat that the machine at `route` lists, in this window, and answers the layer it is shown as. Null when
+ * the machine lists none, or before the window is ready.
+ */
+export function openWindowChatOn(target: {
+  route: string
+  workspaceId: string
+  agentId: string
+}): Promise<string | null> {
+  return routeChatOpener?.(target) ?? Promise.resolve(null)
 }
 
 /** Opens a file of any workspace on this machine in this window. False when there is none, or before the window is ready. */

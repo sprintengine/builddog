@@ -1049,7 +1049,8 @@ strip has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, dra
 `renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the tools that a chat can
 open, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
 only ever open once, such as Files, moves into that strip. On a strip of chats or terminals the menu starts with
-New agent. The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
+New agent, except beside a chat on another machine, where it lists that machine's panels and no New agent.
+The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
 Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
 than the window's ground. Open files are placed
 the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelRegistry.ts`. Tests:
@@ -1424,18 +1425,26 @@ Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogu
 A `Board` drawn as a list is in `componentsBoard.tsx`, and a `Drawer` beside the panel's content in
 `componentsOverlays.tsx`, with the room for it measured in
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx`.
+The Timeline is in `componentsTimeline.tsx`, drawn with `src/renderer/src/components/ui/Timeline.tsx`. Where each item
+goes, in the list and in the graph, and whether anything stands under its title, is worked out in
+`src/shared/timeline-layout.ts`, which the phone reads too. Opening at the newest item and staying there (`follow`) is
+`useKeepEnd` in `Timeline.tsx`, and `staysAtEnd` in `mobile/src/features/panels/timelineLogic.ts` on the phone. Tests:
+`src/shared/timeline-layout.test.ts`, `src/renderer/src/components/ui/Timeline.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsTimeline.test.tsx`,
+`packages/extension-sdk/test/surface-timeline.test.ts`.
 
 **The phone's controls for a surface panel** (every component of the catalogue, drawn natively from the tree that
 the shared reader makes): the list on a chat's page in `mobile/src/features/conversations/ChatPage.tsx`, read by
 `mobile/src/features/panels/useSurfacePanels.ts` and `mobile/src/api/surfacePanels.ts`; the screen that holds a panel's
 session in `mobile/src/features/panels/SurfacePanelScreen.tsx`; the registry of views in
 `mobile/src/features/panels/surface/SurfaceView.tsx`, with the views beside it (`content.tsx`, `layout.tsx`,
-`controls.tsx`, `overlays.tsx`, `board.tsx`, `data.tsx`, `pickers.tsx`) and the rules they follow in
-`mobile/src/features/panels/panelLogic.ts` and `boardLogic.ts`. The session that every client shares is
+`controls.tsx`, `overlays.tsx`, `board.tsx`, `data.tsx`, `timeline.tsx`, `pickers.tsx`) and the rules they follow in
+`mobile/src/features/panels/panelLogic.ts`, `boardLogic.ts` and `timelineLogic.ts`. The session that every client shares is
 `packages/surface-reader/src/session.ts`, and the tree half of the stationary rule is
 `packages/surface-reader/src/stationary.ts`. Doc: section 11 of `docs/design/extension-surfaces.md`. Tests:
 `mobile/src/api/surfacePanels.regression.test.js`, `mobile/src/features/panels/panelLogic.regression.test.js`,
-`mobile/src/features/panels/boardLogic.regression.test.js`.
+`mobile/src/features/panels/boardLogic.regression.test.js`,
+`mobile/src/features/panels/timelineLogic.regression.test.js`.
 
 **Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
 draws with its own controls; being built): the design contract
@@ -1460,7 +1469,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
-`SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
+`SurfacePanelPane.tsx`, which also says which agent's chat was in front), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
 to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
@@ -1493,6 +1502,16 @@ Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
 `packages/extension-sdk/test/testing.test.ts`.
 
+**A chat's steps for extensions** (what the agent did and why, live and from history: `getActivityService`'s `steps`,
+`followSteps` and `stepDetail`, `conversation:read`): the service `src/main/module-host/module-activity.ts`, provided
+in `src/main/modules/host-data-services.ts`; the grouping in `src/main/module-host/module-activity-steps.ts`, over the
+timeline's own fold and its split of a turn (`packages/conversation-timeline/src/workParts.ts`, which the chat view
+draws from too); the live frames and the cursor in `src/main/module-host/module-activity-follow.ts`, over the follow
+that it shares with the conversation service (`src/main/module-host/chat-follows.ts`); the SDK side in
+`packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Usage, usage limits and
+activity"). Tests: `src/main/module-host/module-activity-steps.test.ts`,
+`src/main/module-host/module-activity-follow.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
+
 **A chat goes on when its own agents are done**: `src/server/core/background-agent-wakes.ts`. Claude Code does this by
 itself. For Codex, whose adapter marks the result (`agentNotTold`), the chat is sent one message with what its agents
 said, drawn as any agent notice is. It happens once for each message from a person, never after Stop, and never while
@@ -1523,6 +1542,21 @@ front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src
 file's line and column, are checked in `src/renderer/src/modules/extension-frame-host.ts`. Tests:
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
+
+**A place in a chat, and a quote, from an extension** (a surface's `openChat` with an `item` and `quoteInChat`; a
+frame's `tabs.focus` with an `item` and `chat.quote`): the functions in `packages/surface-reader/src/functions.ts`; what a
+press does once the chat is in front in `src/renderer/src/components/panels/agentChat/chatDelivery.ts`; where an id is in
+the chat in `src/renderer/src/components/panels/agentChat/chatItems.ts`, and the jump, which is the chat search's own, in
+`src/renderer/src/components/panels/agentChat/conversationSearchJump.ts`; the quote and its bound in
+`src/shared/chat-quotes.ts` and `packages/extension-sdk/src/chat-quote.ts`. The phone:
+`mobile/src/features/conversations/chatPlaceLogic.ts`, `chatRequests.ts`, `useChatRequest.ts` and `placeLight.tsx` beside
+it. Doc: `packages/extension-sdk/guide/conversations.md` ("At a place in the chat"). Tests:
+`src/renderer/src/components/panels/agentChat/chatItems.test.tsx`,
+`src/renderer/src/components/panels/agentChat/chatQuotes.test.tsx`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelPane.test.tsx`,
+`src/renderer/src/modules/extension-frame-host.test.ts`,
+`mobile/src/features/conversations/chatPlaceLogic.regression.test.js`,
+`mobile/src/api/surfacePanels.regression.test.js`.
 
 **Opening a link from a frame** (the frame method `links.open`, an `https:` or `http:` address in the person's
 browser): the address and the press that it needs are checked in `src/renderer/src/modules/extension-frame-host.ts`,

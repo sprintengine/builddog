@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import type { SurfacePanelSession, SurfacePanelState, SurfacePanelWords } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, type DesktopTarget } from "../../api/desktopStudio";
-import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
+import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop, type PressedChat } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -51,15 +51,17 @@ export type SurfacePanelScreenProps = {
   deviceId: string;
   /** The chat's workspace on the desktop, which the panel keeps its data for. */
   workspaceId: string;
+  /** The agent whose chat the panel was opened from. */
+  agentId: string;
   extensionId: string;
   panelId: string;
   title: string;
   onBack: () => void;
   /** A chat of the panel's workspace, by its agent id, which the panel asked to bring forward. */
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  onOpenChat: (target: PressedChat) => void;
 };
 
-export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
+export function SurfacePanelScreen({ deviceId, workspaceId, agentId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
   return (
     <ScreenFrame title={title} onBack={onBack} backLabel={copy.phone.panels.back}>
       <SurfacePanelBody
@@ -69,6 +71,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
         onOpenChat={onOpenChat}
         panelId={panelId}
         workspaceId={workspaceId}
+        agentId={agentId}
       />
     </ScreenFrame>
   );
@@ -81,16 +84,18 @@ export type SurfacePanelBodyProps = {
   deviceId: string;
   /** The chat's workspace on the desktop. */
   workspaceId: string;
+  /** The agent whose chat the panel was opened from. */
+  agentId: string;
   extensionId: string;
   panelId: string;
   /** What the question before opening a link calls the extension. */
   extensionName: string;
   /** A chat of the panel's workspace, by its agent id, which the panel asked to bring forward. */
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  onOpenChat: (target: PressedChat) => void;
 };
 
 /** A surface panel of the desktop's own Studio, drawn in the phone's own controls. */
-export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, extensionName, onOpenChat }: SurfacePanelBodyProps) {
+export function SurfacePanelBody({ deviceId, workspaceId, agentId, extensionId, panelId, extensionName, onOpenChat }: SurfacePanelBodyProps) {
   const { sessions } = useSessionData();
   const { apiFor } = useChats();
   const session = sessions.find((entry) => entry.deviceId === deviceId);
@@ -133,6 +138,7 @@ export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, 
           extensionId,
           panelId,
           workspaceId,
+          agentId,
           commandId: () => Crypto.randomUUID(),
           openUrl,
           openChat: (chat) => latestOpenChat.current(chat),
@@ -149,7 +155,7 @@ export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, 
       opened?.close();
       setPanel(null);
     };
-  }, [target, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
+  }, [target, extensionId, panelId, workspaceId, agentId, attempt, openUrl, locale]);
 
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {
