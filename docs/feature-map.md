@@ -1038,8 +1038,13 @@ that they share; design in `docs/design/long-lived-agents.md`; `residents` in co
 `packages/studio-protocol/src/residents.ts` (who they are, on the desktop's server) and `resident-computer.ts` (their
 chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
 `studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
-`src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. Tests: `src/shared/residents.test.ts`,
-`packages/studio-protocol/test/residents.test.ts`. What the desktop's server does is in `src/server/residents/`:
+`src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. The server in their container (`BUILDDOG_RESIDENTS=1`): `src/server/residents/computer/residents-computer.ts` puts together their chats
+(`resident-chats.ts`), the one Chrome (`chrome.ts`, `shared-browser.ts`), each one's tab with its pictures, control and
+input (`resident-screens.ts`, `input.ts`), the `agent-browser` that they run (`agent-browser-command.ts`) and
+`computer.ask_for_help` (`computer-tools.ts`). Tests: `src/shared/residents.test.ts`,
+`packages/studio-protocol/test/residents.test.ts`, `src/server/studio-server.residents.test.ts`, the ones beside those
+files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts`.
+What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
 are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through

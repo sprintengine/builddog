@@ -23,13 +23,13 @@ const OPEN_WAIT_MS = 90_000
 export function chatContainerOfRoute(
   route: string,
   environments: readonly EnvironmentEntry[] = currentEnvironments(),
-): { machine: string; stopped: boolean } | null {
+): { machine: string; stopped: boolean; residents?: true } | null {
   const parsed = parseEnvironmentRoute(route)
   if (parsed?.kind !== 'ssh') return null
   const entry = environments.find((each) =>
     each.routes.some((known) => known.kind === 'ssh' && known.machine === parsed.machine),
   )
-  return entry?.chatContainer ? { machine: parsed.machine, stopped: entry.chatContainer.stopped } : null
+  return entry?.chatContainer ? { machine: parsed.machine, ...entry.chatContainer } : null
 }
 
 /**
@@ -152,6 +152,8 @@ export async function chatContainerWorkOf(
   environments: readonly EnvironmentEntry[] = currentEnvironments(),
 ): Promise<{ machine: string; work: ContainerUnpushed } | null> {
   const container = chatContainerOfRoute(route, environments)
+  // The long-lived agents' container is no one chat's, so it never goes with a chat.
+  if (container?.residents) return null
   if (!container || typeof api.containerUnpushed !== 'function') return null
   const work = await api.containerUnpushed(container.machine).catch((error: unknown): ContainerUnpushed => ({
     ok: false,

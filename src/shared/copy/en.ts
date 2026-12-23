@@ -2368,6 +2368,25 @@ export const en = {
             `Colima didn't start${said ? `: ${said}` : '.'} See the log in Settings › Advanced for more.`,
           signingInToGitHub: 'Signing in to GitHub…',
         },
+        // src/main/environments/container/residents-computer.ts
+        residentsComputer: {
+          label: "The agents' computer",
+          off: 'Agents are off. Turn them on in Settings › Agents.',
+          offByPolicy: "Your organization doesn't allow agents on this computer.",
+          asleep: "The agents' computer is asleep. Open an agent to wake it.",
+          notDeletedHere: "The agents' computer is deleted in Settings › Agents.",
+          building: (where: string) =>
+            `Building the agents' computer on ${where}, with a browser (the first time takes a few minutes)…`,
+          updating: "Updating the agents' computer. Their files and sign-ins are kept…",
+          starting: "Starting the agents' computer…",
+          startingServer: "Starting BuildDog's server on the agents' computer…",
+          didNotStart: (said: string) => `The agents' computer didn't start: ${said || 'it gave no reason.'}`,
+          didNotSayWhoItIs: "The agents' computer started but didn't answer. Try again.",
+          stoppedMeanwhile: "The agents' computer was stopped while it was starting.",
+          deleting: "The agents' computer is being deleted. Try again in a moment.",
+          loginsWereNotDeleted: (said: string) =>
+            `The agents' computer is gone, but its sign-ins couldn't be deleted${said ? `: ${said}` : '.'} Try again.`,
+        },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
           notADockerContextName: (context: unknown) => `Not a Docker context name: ${context}`,
@@ -14667,6 +14686,37 @@ export const en = {
       notSent: (reason: string) => `Your answer didn’t reach the agent. ${reason}`,
       pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
       answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,
+    },
+    // src/server/residents/computer: the long-lived agents' chats and browser, on the server in their container.
+    residentsComputer: {
+      noSuchAgent: 'This agent is not on this computer.',
+      anAgent: 'an agent',
+      couldNotMakeItsFolder: (reason: string) => `The agent's folder could not be made: ${reason}`,
+      couldNotDeleteItsFolder: (reason: string) => `The agent's folder could not be deleted: ${reason}`,
+      noBrowser: 'This computer has no browser.',
+      browserDidNotStart: (reason: string) => `The browser could not be used: ${reason}`,
+      noTab: 'The browser did not open a tab.',
+      browserClosed: 'The browser closed.',
+      browserDidNotAnswer: 'The browser did not answer.',
+      browserRefused: 'The browser refused.',
+      chromeStopped: 'Chrome stopped as it started.',
+      chromeWasSlow: 'Chrome did not start in time.',
+      noBrowserCommand: 'agent-browser is not installed on this computer.',
+      someoneElseHasControl: 'Someone else has control of this browser.',
+      takeControlFirst: 'Take control of the browser first.',
+      // What the agent reads when it runs its browser command.
+      personHasControl:
+        'The person has control of your browser now, so this command did not run. Wait until they hand back, then ' +
+        'take a new snapshot, because the page may have changed. To wait, run `sleep 30` and try again.',
+      onlyForTheAgents: 'This browser is only for the agents that live on this computer.',
+      serverDidNotAnswer: 'The BuildDog server did not answer, so the browser cannot be used. Try again in a moment.',
+      // What the agent reads when it asks for help.
+      reasonMustBe: (max: number) => `"reason" must be a sentence of 1 to ${max} characters.`,
+      alreadyAsked: 'You have already asked the person for help, and they have not handed back yet.',
+      askingWasStopped: 'The request for help was stopped before the person handed back.',
+      personHandedBack: 'The person has handed back. Take a new snapshot before you go on.',
+      nobodyHelped:
+        'Nobody handed back in time. Say in the chat what you need, and carry on with what you can do without it.',
     },
     // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
     studioConnection: {

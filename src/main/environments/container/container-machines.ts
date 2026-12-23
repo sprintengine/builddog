@@ -423,6 +423,36 @@ export class ContainerMachines {
   }
 
   /**
+   * An image that is never published (residents-image.ts), built on a host
+   * when it is not there yet. The Docker that has it, or why not, in words.
+   * `onBuilding` is told only when it has to be built.
+   */
+  async ensureBuilt(
+    host: ContainerHost,
+    image: ContainerImage,
+    onBuilding: () => void,
+  ): Promise<{ ok: true; context: string | null; engine: DockerEngine | null } | { ok: false; message: string }> {
+    const refused = containerPolicyRefusal()
+    if (refused) return { ok: false, message: refused }
+    if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
+    const found = await this.status(host)
+    if (found.state !== 'ready') return { ok: false, message: found.words }
+    const context = found.context ?? null
+    const engine = engineOf(found)
+    const docker = await this.docker(host, { engine })
+    const { status } = await docker.status(
+      { image: image.tag, context, where: this.deps.hostLabel(host) },
+      { timeoutMs: this.timing.statusMs },
+    )
+    if (!status.imageReady) {
+      onBuilding()
+      const unbuilt = await this.buildImage(host, image, context, engine)
+      if (unbuilt) return { ok: false, message: unbuilt }
+    }
+    return { ok: true, context, engine }
+  }
+
+  /**
    * The build's context for an image that carries the server: the archive an
    * SSH machine's install is sent (the pinned Node for the architecture that
    * Docker on the host runs, and this build's server tree), with the

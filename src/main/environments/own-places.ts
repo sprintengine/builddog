@@ -16,7 +16,8 @@ import type { MeshConnection } from '../../shared/tailnet-mesh'
 // A place is named by its server's environment id, so one that has never
 // answered here is not shared yet. A chat's own container is not shared: it
 // belongs to its chat, which the paired devices already reach through this
-// desktop (`containerChats.list`). Nothing here holds a key, a token or a
+// desktop (`containerChats.list`). Nor is the container of the long-lived
+// agents, which those devices reach through `residents.list`. Nothing here holds a key, a token or a
 // login: an SSH machine goes by the destination that the person typed, and a
 // paired desktop by its listener on the tailnet.
 //
@@ -73,7 +74,7 @@ export function ownSharedPlaces(input: {
       add({ id, kind: 'ssh', name, ssh: saved.destination })
       continue
     }
-    if (container.chat) continue
+    if (container.chat || container.residents) continue
     const via =
       container.host.kind === 'local'
         ? input.localEnvironmentId

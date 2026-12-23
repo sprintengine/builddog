@@ -41,6 +41,7 @@ const environments: EnvironmentEntry[] = [
   entry(null, [{ kind: 'ssh', machine: 'saved-never-reached' }]),
   entry('env-hand-made', [{ kind: 'ssh', machine: 'saved-hand-made' }]),
   entry('env-on-box', [{ kind: 'ssh', machine: 'saved-on-box' }]),
+  entry('env-residents', [{ kind: 'ssh', machine: 'saved-residents' }]),
   entry('env-chat-container', [{ kind: 'ssh', machine: 'saved-chat-container' }]),
 ]
 
@@ -141,6 +142,12 @@ test('it shares its distributions, its own paired machines, its SSH machines and
         label: 'Chat',
         destination: 'builddog-c',
         container: container({ kind: 'local' }, true),
+      },
+      {
+        id: 'saved-residents',
+        label: "The agents' computer",
+        destination: 'builddog-d',
+        container: { ...container({ kind: 'local' }), residents: true as const },
       },
     ],
   })
