@@ -134,7 +134,7 @@ on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each 
 commands the chat's agent CLI runs (the rows of its `/` list that are not skills), searchable, each put in the box
 when picked. Which actions and which commands a chat has is
 `packages/conversation-timeline/src/chatActions.ts`, which the phone reads too
-(`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
+(`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+"). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
 
@@ -201,7 +201,9 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
-Git, New project and No project (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
+Git, New project and No project, in the project pill's pop-out
+(`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
+(`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
 field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the
 same `files.listFolders` (`mobile/src/features/conversations/ChooseFolderScreen.tsx`). Import from Git takes a pasted
 URL, or lists the repositories that the desktop's `gh` reaches (`versionControl.probeProviders` and
@@ -429,7 +431,7 @@ instructions, an ACP agent's first message and reads. The pages are
 over `src/renderer/src/studio/knowledgeBases.ts`. A folder on this computer is chosen in the window's own
 folder dialog, and a folder on another machine (WSL, a paired machine) in
 `src/renderer/src/web/FolderBrowserDialog.tsx`, which walks that machine's folders (`files.listFolders`). Settings is
-`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" sheet pages are
+`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" pages are
 `mobile/src/features/conversations/KnowledgeBaseSheet.tsx`. A terminal launch still names a folder kind
 in the host-context document's knowledge section (`src/shared/project-knowledge.ts`,
 `src/shared/host-context/document.ts`). In the conversation, the runtime marks each step that reads
