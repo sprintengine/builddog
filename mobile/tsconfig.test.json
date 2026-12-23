@@ -103,6 +103,7 @@
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
     "src/components/screenFront.ts",
+    "src/features/panels/surface/sheetHolds.ts",
     "src/components/popoutPlacement.ts",
     "src/components/logoPaths.ts",
     "src/features/conversations/composerOptions.ts",

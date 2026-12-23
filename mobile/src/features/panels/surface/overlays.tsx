@@ -18,6 +18,7 @@ import { callbackOf } from "../panelLogic";
 import { ColumnContext, editAckOf, useHostValue, usePanelView } from "./context";
 import { PhoneGesturesContext, isControlSettled, useGestureRef } from "./gestures";
 import { PanelIcon } from "./icons";
+import { SheetAroundContext, useNestedSheet } from "./nestedSheet";
 
 // A surface panel's menus and overlays on the phone, drawn with the phone's
 // own sheet and modal. A Menu opens from its one Button or IconButton as a
@@ -176,6 +177,7 @@ export function MenuView({ node, path }: Props) {
   // or its items run out, is closed, not hidden, so it does not open again by
   // itself later. One that the panel holds is only hidden.
   if (!held && open && (view.inert || empty || !trigger)) setOpen(false);
+  const sheet = useNestedSheet(open && !empty && trigger !== undefined);
   // With no button, the card or row that holds it draws it.
   if (!trigger) return null;
   const label = String(node.props.label ?? "");
@@ -193,9 +195,12 @@ export function MenuView({ node, path }: Props) {
         {view.renderChildren([trigger], path)}
       </MenuTriggerContext.Provider>
       <BottomSheet
-        visible={open && view.sheets && !view.inert && !empty}
+        visible={sheet.visible}
         onClose={() => setOpen(false)}
-        onDismiss={handoff.onDismiss}
+        onDismiss={() => {
+          sheet.onDismiss();
+          handoff.onDismiss();
+        }}
         title={label}
       >
         <MenuItems menu={node} onChosen={{ close: () => setOpen(false), after: handoff.after }} />
@@ -237,6 +242,7 @@ export function useContextMenu(
   // A menu that is open when the view turns inert, the card is disabled or the
   // items run out is closed, not hidden, so it does not open again by itself later.
   if (open && (view.inert || !offered)) setOpen(false);
+  const sheet = useNestedSheet(open && offered);
   const label = String(menu?.props.label ?? node.props.title ?? "");
   if (!offered) return { offered: false, open: () => undefined, label, sheet: null };
   const close = () => setOpen(false);
@@ -247,7 +253,15 @@ export function useContextMenu(
       if (!view.inert) setOpen(true);
     },
     sheet: (
-      <BottomSheet visible={open && view.sheets && !view.inert} onClose={close} onDismiss={handoff.onDismiss} title={label}>
+      <BottomSheet
+        visible={sheet.visible}
+        onClose={close}
+        onDismiss={() => {
+          sheet.onDismiss();
+          handoff.onDismiss();
+        }}
+        title={label}
+      >
         {own && menu ? <MenuItems menu={menu} onChosen={{ close, after: handoff.after }} /> : null}
         {own && extra.length > 0 ? <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} /> : null}
         {extra.map((item) => (
@@ -292,12 +306,19 @@ export function DialogView({ node, path }: Props) {
   const { colors, depth } = useTheme();
   const reducedMotion = useReducedMotion();
   const { open, close } = useOverlayOpen(node);
+  const sheet = useNestedSheet(open);
   const onConfirm = callbackOf(node.props.onConfirm);
   const confirmLabel = text(node.props.confirmLabel);
   const cancelLabel = text(node.props.cancelLabel);
   const title = String(node.props.title ?? "");
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={open && view.sheets && !view.inert}>
+    <Modal
+      animationType={reducedMotion ? "none" : "fade"}
+      onDismiss={sheet.onDismiss}
+      onRequestClose={close}
+      transparent
+      visible={sheet.visible}
+    >
       <Pressable
         accessibilityLabel={copy.phone.components.bottomSheet.close(title)}
         accessibilityRole="button"
@@ -315,7 +336,9 @@ export function DialogView({ node, path }: Props) {
             </View>
             {node.children.length > 0 ? (
               <ScrollView style={styles.dialogBody} contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled">
-                <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
+                <SheetAroundContext.Provider value={sheet.inside}>
+                  <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
+                </SheetAroundContext.Provider>
               </ScrollView>
             ) : null}
             {(onConfirm && confirmLabel) || cancelLabel ? (
@@ -346,9 +369,12 @@ export function DialogView({ node, path }: Props) {
 export function DrawerView({ node, path }: Props) {
   const view = usePanelView();
   const { open, close } = useOverlayOpen(node);
+  const sheet = useNestedSheet(open);
   return (
-    <BottomSheet visible={open && view.sheets && !view.inert} onClose={close} title={String(node.props.title ?? "")}>
-      <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
+    <BottomSheet visible={sheet.visible} onClose={close} onDismiss={sheet.onDismiss} title={String(node.props.title ?? "")}>
+      <SheetAroundContext.Provider value={sheet.inside}>
+        <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
+      </SheetAroundContext.Provider>
     </BottomSheet>
   );
 }

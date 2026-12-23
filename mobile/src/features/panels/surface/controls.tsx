@@ -13,6 +13,7 @@ import { callbackOf, sliderIndex, sliderStops, sliderValue } from "../panelLogic
 import { ColumnContext, editAckOf, textOf, useHostValue, usePanelView, usePress } from "./context";
 import { useGestureRef } from "./gestures";
 import { PanelIcon } from "./icons";
+import { useNestedSheet } from "./nestedSheet";
 import { MenuTriggerContext, useContextMenu, withoutContextMenu } from "./overlays";
 
 // A surface panel's controls on the phone: buttons, lists, and the value
@@ -379,6 +380,7 @@ export function SelectView({ node }: Props) {
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true || state.readOnly || view.inert;
   if (open && disabled) setOpen(false);
+  const sheet = useNestedSheet(open);
   const chosen = options.find((option) => option.value === state.value);
   const placeholder = typeof node.props.placeholder === "string" ? node.props.placeholder : "";
   const look = useInputLook(false, node.props.disabled === true);
@@ -397,7 +399,7 @@ export function SelectView({ node }: Props) {
         </Text>
         <ChevronIcon direction="down" size={iconSize.sm} />
       </Pressable>
-      <BottomSheet visible={open && view.sheets} onClose={() => setOpen(false)} title={label}>
+      <BottomSheet visible={sheet.visible} onClose={() => setOpen(false)} onDismiss={sheet.onDismiss} title={label}>
         {options.map((option) => (
           <SheetOption
             key={option.value}
