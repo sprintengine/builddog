@@ -98,6 +98,7 @@ const PICTURE = { id: 'img-1', name: 'a.png', mediaType: 'image/png', byteLength
 function pictureMachine(send: () => Promise<unknown>) {
   const feed: Array<(frame: unknown) => void> = []
   const stopped: number[] = []
+  const settles: unknown[] = []
   configureEnvironmentStudio(api, {
     connect: async () =>
       ({
@@ -115,6 +116,7 @@ function pictureMachine(send: () => Promise<unknown>) {
               modelId: 'm',
             },
           }),
+          'conversation.settle': async (params: unknown) => void settles.push(params),
         },
         request: async (method: string) => {
           if (method === 'uploads.begin') return { uploadId: 'upload-1', chunkBytes: 1024 }
@@ -133,6 +135,7 @@ function pictureMachine(send: () => Promise<unknown>) {
   })
   return {
     stopped,
+    settles,
     /** The chat's feed shows the person's message. */
     taken: () => feed.at(-1)?.({ type: 'event', event: { type: 'user_message' } }),
     followed: () => feed.length,
@@ -160,6 +163,32 @@ test('a first message that is refused before its turn begins still says why', as
   assert.equal(created.ok, false)
   assert.match(created.ok ? '' : created.message, /That picture is too large/u)
   assert.equal(air.stopped.length, 1)
+  await vi.waitFor(() => assert.equal(air.settles.length, 1, 'the empty chat is put to rest there'))
+})
+
+test('an agent that joins a chat asks for no chat of its own, and a refused first message leaves the chat alone', async () => {
+  const box = fileMachine(() => true)
+  const joined = await createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', joinsChat: true, prompt: 'Review it' })
+  assert.ok(joined.ok, joined.ok ? '' : joined.message)
+  assert.equal(joined.firstMessageFailed, undefined)
+  assert.equal(box.creates[0]?.workspaceId, 'ws-1')
+  assert.equal(box.creates[0]?.newChat, undefined, 'it joins that chat')
+  await createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Review it' })
+  assert.equal(box.creates[1]?.newChat, true, 'New chat still starts one of its own')
+  closeEnvironmentStudios(api as never)
+
+  const air = pictureMachine(async () => {
+    throw new Error('That picture is too large.')
+  })
+  const bare = await createEnvironmentChat(MACHINE, {
+    workspaceId: 'ws-1',
+    joinsChat: true,
+    prompt: 'Logo',
+    images: [PICTURE],
+  })
+  assert.ok(bare.ok, 'the agent is in the chat')
+  assert.match(bare.firstMessageFailed ?? '', /too large/u)
+  assert.equal(air.settles.length, 0, 'the chat it joined is not settled')
 })
 
 // A file attached from this computer's disk names nothing on that machine:

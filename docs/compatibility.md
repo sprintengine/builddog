@@ -257,6 +257,11 @@ in the chat (never moved past the BuildDog's own clock). The chat's BuildDog
 refuses the change `conflict` when the chat reads otherwise now or has had
 activity since.
 
+A chat is named again on its own BuildDog with `conversation.regenerateTitle`
+(capability `chat-regenerate-title`, 2026-12-23; `conversation:operate`): an
+agent CLI there titles it from its first message, and the answer is the new
+`name`. A client waits up to 100 seconds for it, since the CLI has 90.
+
 The owner's desktops keep the person's settings the same through one of them,
 the home machine (capability `home-machine`, 2026-12-23,
 `docs/design/home-machine.md`). Each synced thing is an item with an id: one
@@ -1349,7 +1354,12 @@ chat's project). A BuildDog with no Trash on its machine refuses `files.trash`
 in words. `files.writeText` takes `ifTextHash` (2026-12-21), the SHA-256 of
 the file's text as the client last read it: the BuildDog that holds the file
 checks it just before writing and answers `conflict`, leaving the file as it
-is, when the text there is not that. A window asks a paired desktop for its
+is, when the text there is not that. `files.saveDroppedImage` takes
+`folderPath` and `name` (2026-12-23), for a picture taken in the browser pane:
+it is kept with that project's other captures. An older BuildDog ignores both
+and keeps it in its own picture folder. A picture too large for one frame is sent
+up first (`uploads.*`, `purpose: 'attachment'`) and named by `uploadId`, only
+where the BuildDog lists `capture-uploads`; an older one is told to be updated. A window asks a paired desktop for its
 files and git with these same methods, under the pairing's own grant, so only a
 pairing that holds `machine:operate` reaches them, as only it reaches the
 desktop's terminals. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's

@@ -10,7 +10,8 @@ import { copy } from '../../../../../shared/copy'
 //
 // Each item says how many of the selection it reaches, since some chats in it
 // may not take it: one still working is not settled or snoozed, one that is
-// not a conversation has no title to regenerate.
+// not a conversation has no title to regenerate, and one on a machine that
+// cannot be reached takes nothing.
 
 export type BulkChatAction = 'settle' | SnoozeAction | 'regenerate-titles' | 'mark-unread' | 'star' | 'unstar'
 
@@ -23,6 +24,8 @@ export type BulkChatReach = {
   snooze: number
   regenerateTitle: number
   markUnread: number
+  /** Take a star, and which of those have one. */
+  star: number
   starred: number
 }
 
@@ -46,7 +49,7 @@ export function BulkChatContextMenu({
   onSelect: (action: BulkChatAction) => void
 }) {
   const { selected } = reach
-  const allStarred = reach.starred === selected
+  const allStarred = reach.star > 0 && reach.starred === reach.star
   return (
     <ContextMenu
       x={x}
@@ -70,7 +73,9 @@ export function BulkChatContextMenu({
         root={
           <>
             <DescribedMenuItem
-              tooltip={`${allStarred ? copy.workspace.sidebar.bulkChatContextMenu.unstar : copy.workspace.sidebar.bulkChatContextMenu.star} ${chats(selected)}`}
+              tooltip={`${allStarred ? copy.workspace.sidebar.bulkChatContextMenu.unstar : copy.workspace.sidebar.bulkChatContextMenu.star} ${chats(reach.star)}`}
+              disabled={reach.star === 0}
+              hint={reachHint(reach.star, selected)}
               onClick={() => onSelect(allStarred ? 'unstar' : 'star')}
               icon={
                 <StarGlyph

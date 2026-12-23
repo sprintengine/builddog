@@ -26,7 +26,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { copy } from "../../../src/shared/copy";
-import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
+import { useThemedStyles } from "../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
 import { useKeyboardCover } from "./KeyboardRoom";
@@ -41,6 +41,8 @@ import { placePopout, popoutParts, type PopoutPlacement, type PopoutRect } from 
 
 /** How far the pop-out rises as it opens. */
 const RISE = 8;
+/** How far a page comes from the side that it slides in from. */
+const SLIDE = 56;
 
 type Host = {
   root: RefObject<View | null>;
@@ -97,6 +99,10 @@ const hostStyles = StyleSheet.create({ fill: { flex: 1 } });
  * does the system back, which goes back a page first where there is one
  * (`onBack`).
  *
+ * A page that is deeper than the one before it (`depth`) slides in from the
+ * right, and one that is less deep from the left, while the height eases from
+ * the one to the other.
+ *
  * The keyboard, the words and the cursor are left as they were. A field inside
  * the pop-out does take the focus, and the message box gets it back when the
  * field's page goes (`page`).
@@ -107,6 +113,7 @@ export function Popout({
   align = "left",
   width,
   page = null,
+  depth = 0,
   onClose,
   onBack,
   head,
@@ -122,6 +129,8 @@ export function Popout({
   width: number;
   /** Names the page on screen, where it has more than one. */
   page?: string | null;
+  /** How many pages in this one is. */
+  depth?: number;
   onClose: () => void;
   onBack?: () => void;
   head?: ReactNode;
@@ -158,6 +167,7 @@ export function Popout({
     show?.(
       placement ? (
         <Panel
+          depth={depth}
           foot={foot}
           head={head}
           headHasField={headHasField}
@@ -213,6 +223,7 @@ function Panel({
   label,
   placement,
   page,
+  depth,
   onClose,
   onBack,
   head,
@@ -223,6 +234,7 @@ function Panel({
   label: string;
   placement: PopoutPlacement;
   page: string | null;
+  depth: number;
   onClose: () => void;
   onBack: () => void;
   head?: ReactNode;
@@ -247,11 +259,26 @@ function Panel({
     opening.start();
     return () => opening.stop();
   }, [entered, reducedMotion]);
-  const parts = popoutParts(placement.maxHeight);
-  const headStays = parts.headStays || headHasField;
-  const { footStays } = parts;
-  const top = head ? <View style={styles.head}>{head}</View> : null;
-  const end = foot ? <View style={styles.foot}>{foot}</View> : null;
+
+  // The panel is as tall as its page, and is given a height only while it eases from one page's to the next.
+  const [height] = useState(() => new Animated.Value(0));
+  const [turn, setTurn] = useState({ page, depth, from: 0, easing: false });
+  if (turn.page !== page || turn.depth !== depth) {
+    const from = reducedMotion || turn.page === page ? 0 : Math.sign(depth - turn.depth);
+    setTurn({ page, depth, from, easing: from !== 0 });
+  }
+  const measured = (to: number) => {
+    if (!turn.easing) return height.setValue(to);
+    Animated.timing(height, {
+      toValue: to,
+      duration: motionDurations.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) setTurn((current) => ({ ...current, easing: false }));
+    });
+  };
+
   const { maxHeight, ...at } = placement;
   return (
     <InPopout.Provider value={true}>
@@ -274,39 +301,122 @@ function Panel({
             },
           ]}
         >
-          <View style={[styles.clip, { maxHeight: maxHeight - 2 }]}>
-            {headStays ? top : null}
+          <Animated.View style={[styles.clip, turn.easing ? { height } : null]}>
             {/* A new page starts at its top. */}
-            <ScrollView
-              alwaysBounceVertical={false}
-              contentContainerStyle={styles.rows}
+            <Page
+              foot={foot}
+              from={turn.from}
+              head={head}
+              headHasField={headHasField}
               key={page}
-              keyboardShouldPersistTaps="always"
-              style={styles.scroll}
+              maxHeight={maxHeight - 2}
+              onHeight={measured}
             >
-              {headStays ? null : top}
               {children}
-              {footStays ? null : end}
-            </ScrollView>
-            {footStays ? end : null}
-          </View>
+            </Page>
+          </Animated.View>
         </Animated.View>
       </View>
     </InPopout.Provider>
   );
 }
 
-/** The top of a page past the first: its name, and the way back. */
-export function PopoutBack({ label, onPress }: { label: string; onPress: () => void }) {
+/** One page of the pop-out, which slides in once: from the right (1), from the left (-1), or not at all (0). */
+function Page({
+  from,
+  maxHeight,
+  onHeight,
+  head,
+  headHasField,
+  foot,
+  children,
+}: {
+  from: number;
+  maxHeight: number;
+  onHeight: (height: number) => void;
+  head?: ReactNode;
+  headHasField: boolean;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const [side] = useState(from);
+  const [arrived] = useState(() => new Animated.Value(from === 0 ? 1 : 0));
+  useEffect(() => {
+    if (side === 0) return;
+    const sliding = Animated.timing(arrived, {
+      toValue: 1,
+      duration: motionDurations.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    sliding.start();
+    return () => sliding.stop();
+  }, [arrived, side]);
+
+  // Both are measured while the page is still arriving, so a foot that has to scroll is not seen to move.
+  const [headHeight, setHeadHeight] = useState(0);
+  const [footHeight, setFootHeight] = useState(0);
+  const [footStayed, setFootStayed] = useState(false);
+  const { headStays, footStays } = popoutParts({ maxHeight, headHeight, footHeight, headHasField, footStayed });
+  if (footHeight > 0 && (!head || headHeight > 0) && footStays !== footStayed) setFootStayed(footStays);
+  const top = head ? (
+    <View onLayout={({ nativeEvent }) => setHeadHeight(nativeEvent.layout.height)} style={styles.head}>
+      {head}
+    </View>
+  ) : null;
+  const end = foot ? (
+    <View onLayout={({ nativeEvent }) => setFootHeight(nativeEvent.layout.height)} style={styles.foot}>
+      {foot}
+    </View>
+  ) : null;
+  return (
+    <Animated.View
+      onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
+      style={{
+        maxHeight,
+        opacity: arrived,
+        transform: [{ translateX: arrived.interpolate({ inputRange: [0, 1], outputRange: [side * SLIDE, 0] }) }],
+      }}
+    >
+      {headStays ? top : null}
+      <ScrollView
+        alwaysBounceVertical={false}
+        contentContainerStyle={styles.rows}
+        keyboardShouldPersistTaps="always"
+        style={styles.scroll}
+      >
+        {headStays ? null : top}
+        {children}
+        {footStays ? null : end}
+      </ScrollView>
+      {footStays ? end : null}
+    </Animated.View>
+  );
+}
+
+/** The top of a page that has one before it: its name, its mark where it has one, and the way back. */
+export function PopoutBack({
+  label,
+  icon,
+  readAs = copy.phone.components.popout.backFrom(label),
+  onPress,
+}: {
+  label: string;
+  icon?: ReactNode;
+  readAs?: string;
+  onPress: () => void;
+}) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
-      accessibilityLabel={copy.phone.components.popout.backFrom(label)}
+      accessibilityLabel={readAs}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.back, pressed ? styles.backPressed : null]}
     >
       <ChevronIcon direction="left" size={iconSize.sm} tone="textMuted" />
+      {icon}
       <Text numberOfLines={1} style={styles.backText}>
         {label}
       </Text>
@@ -318,63 +428,6 @@ export function PopoutBack({ label, onPress }: { label: string; onPress: () => v
 export function PopoutDivider() {
   const styles = useThemedStyles(createStyles);
   return <View style={styles.divider} />;
-}
-
-/**
- * The switch at the top of a pop-out, between desktops or between providers: a
- * well with the chosen one raised on it. Its segments share the width, and
- * scroll sideways when there are too many for it.
- */
-export function PopoutSwitch<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: T; label: string; icon: ReactNode }[];
-  /** Null while none is chosen, as under a search that reaches past them all. */
-  value: T | null;
-  onChange: (next: T) => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  return (
-    <View style={styles.well}>
-      <ScrollView
-        accessibilityLabel={label}
-        accessibilityRole="radiogroup"
-        alwaysBounceHorizontal={false}
-        contentContainerStyle={styles.segments}
-        horizontal
-        keyboardShouldPersistTaps="always"
-        showsHorizontalScrollIndicator={false}
-      >
-        {options.map((option) => {
-          const on = option.value === value;
-          return (
-            <Pressable
-              accessibilityLabel={option.label}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              key={option.value}
-              onPress={() => onChange(option.value)}
-              style={({ pressed }) => [
-                styles.segment,
-                on ? styles.segmentOn : null,
-                pressed && !on ? { backgroundColor: colors.bgHover } : null,
-              ]}
-            >
-              {option.icon}
-              <Text numberOfLines={1} style={[styles.segmentText, on ? styles.segmentTextOn : null]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
 }
 
 const createStyles = ({ colors, depth }: Theme) =>
@@ -389,11 +442,11 @@ const createStyles = ({ colors, depth }: Theme) =>
     },
     // The rows are cut at the rounded corners here, so that the panel's shadow is not. It is shorter by the two hairlines.
     clip: {
-      flexShrink: 1,
       borderRadius: radius.shell - 1,
       overflow: "hidden",
     },
     head: {
+      flexShrink: 0,
       gap: space.sm,
       padding: space.sm,
       paddingBottom: space["3xs"],
@@ -406,6 +459,7 @@ const createStyles = ({ colors, depth }: Theme) =>
       padding: space.xs,
     },
     foot: {
+      flexShrink: 0,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderDefault,
       padding: space.xs,
@@ -432,35 +486,5 @@ const createStyles = ({ colors, depth }: Theme) =>
       marginHorizontal: space.lg,
       marginVertical: space.xs,
       backgroundColor: colors.borderDefault,
-    },
-    well: {
-      padding: space["3xs"],
-      borderRadius: radius.overlay,
-      backgroundColor: colors.bgWell,
-    },
-    segments: {
-      flexGrow: 1,
-    },
-    segment: {
-      flexGrow: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: space.xs,
-      minHeight: 44,
-      paddingHorizontal: space.lg,
-      borderRadius: radius.overlay - space["3xs"],
-    },
-    segmentOn: {
-      backgroundColor: colors.thumbFill,
-      boxShadow: depth.thumb,
-    },
-    segmentText: {
-      ...typography.meta,
-      fontWeight: fontWeight.medium,
-      color: colors.textMuted,
-    },
-    segmentTextOn: {
-      color: colors.textPrimary,
     },
   });

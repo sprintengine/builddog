@@ -17,10 +17,8 @@ const offered = (id: string, context: Parameters<typeof isCommandAvailable>[1]) 
 test("with another machine's chat in front, commands that need this computer's record are not offered", () => {
   const recordless = { activeWorkspace: true }
   const record = { activeWorkspace: true, activeRecord: true }
-  for (const id of ['workspace.folder.reveal', 'chat.regenerateTitle']) {
-    assert.equal(offered(id, recordless), false, `${id} needs a record`)
-    assert.equal(offered(id, record), true, `${id} with a record`)
-  }
+  assert.equal(offered('workspace.folder.reveal', recordless), false)
+  assert.equal(offered('workspace.folder.reveal', record), true)
   // A terminal needs no record: it opens on the chat's own machine where that
   // machine runs them (a paired desktop's chat), and not where it does not.
   // The same for the keys that focus one and open one from a terminal.
@@ -28,6 +26,10 @@ test("with another machine's chat in front, commands that need this computer's r
     assert.equal(offered(id, { activeWorkspace: true, chatTerminal: true }), true, id)
     assert.equal(offered(id, recordless), false, id)
   }
-  // Settle is the chat's machine's, and Close Tab and the pane act on the layer: offered either way.
-  for (const id of ['chat.settle', 'layout.tab.close', 'pane.toggle']) assert.equal(offered(id, recordless), true, id)
+  // What a terminal does with the keyboard in it is the terminal's own, whichever machine runs it.
+  for (const id of ['terminal.find', 'terminal.promptPrevious', 'terminal.promptNext'])
+    assert.equal(offered(id, recordless), true, id)
+  // Settle and a new title are the chat's machine's, and Close Tab and the pane act on the layer: offered either way.
+  for (const id of ['chat.settle', 'chat.regenerateTitle', 'layout.tab.close', 'pane.toggle'])
+    assert.equal(offered(id, recordless), true, id)
 })

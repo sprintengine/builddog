@@ -7,6 +7,7 @@ import { describeRipgrepSpawnFailure, locateRipgrep, unpackedAsarPath } from './
 
 const WINDOWS_INSTALL = 'C:\\Users\\dev\\AppData\\Local\\Programs\\BuildDog\\resources'
 const MAC_INSTALL = '/Applications/BuildDog.app/Contents/Resources'
+const none = async () => null
 
 test('a packaged Windows path is moved out of app.asar and keeps its .exe', () => {
   assert.equal(
@@ -41,6 +42,7 @@ test('the packaged binary is located at its unpacked path', async () => {
       checked.push(path)
       return true
     },
+    installed: async () => '/usr/bin/rg',
   })
   const expected = `${WINDOWS_INSTALL}\\app.asar.unpacked\\node_modules\\@vscode\\ripgrep-win32-x64\\bin\\rg.exe`
   assert.deepEqual(located, { ok: true, path: expected })
@@ -49,7 +51,7 @@ test('the packaged binary is located at its unpacked path', async () => {
 
 test('the dev binary is located where the package resolved it', async () => {
   const dev = '/Users/dev/studio/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg'
-  assert.deepEqual(await locateRipgrep({ load: async () => ({ rgPath: dev }), exists: () => true }), {
+  assert.deepEqual(await locateRipgrep({ load: async () => ({ rgPath: dev }), exists: () => true, installed: none }), {
     ok: true,
     path: dev,
   })
@@ -59,6 +61,7 @@ test('a binary the install did not unpack is reported, with the path that was ex
   const located = await locateRipgrep({
     load: async () => ({ rgPath: `${MAC_INSTALL}/app.asar/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg` }),
     exists: () => false,
+    installed: none,
   })
   assert.equal(located.ok, false)
   assert.match(!located.ok ? located.message : '', /Search can't run: ripgrep is missing from this copy of BuildDog \(/)
@@ -71,12 +74,24 @@ test('a platform package that was never installed is reported instead of crashin
       throw new Error('Could not find @vscode/ripgrep-win32-x64.')
     },
     exists: () => true,
+    installed: none,
   })
   assert.equal(located.ok, false)
   assert.match(
     !located.ok ? located.message : '',
     /ripgrep isn't installed .*Could not find @vscode\/ripgrep-win32-x64/,
   )
+})
+
+test('a BuildDog that carries no ripgrep uses the one that the machine has', async () => {
+  const located = await locateRipgrep({
+    load: async () => {
+      throw new Error('Could not find @vscode/ripgrep-linux-x64.')
+    },
+    exists: () => false,
+    installed: async () => '/usr/bin/rg',
+  })
+  assert.deepEqual(located, { ok: true, path: '/usr/bin/rg' })
 })
 
 test('a spawn failure names the binary rather than the raw errno', () => {

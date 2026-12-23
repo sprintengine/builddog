@@ -41,7 +41,7 @@ import {
   wslHostId,
   type ExecutionHostId,
 } from '../../../../../shared/execution-host'
-import { distroOfUncPath, isWindowsPath, toWslPath } from '../../../../../shared/host-paths'
+import { distroOfUncPath, isWindowsPath, projectFolderKey, toWslPath } from '../../../../../shared/host-paths'
 import type { AgentCliAvailabilityMap } from '../../../../../shared/electron-api'
 import { useFileDropTarget } from '../../../hooks/useFileDropTarget'
 import { FolderIdentityIcon } from '../FolderIdentityIcon'
@@ -116,8 +116,16 @@ import {
   newChatDraftHasContent,
   readNewChatDraft,
   writeNewChatDraft,
+  type NewChatDraft,
   type NewChatDraftImage,
 } from './newChatDraft'
+import {
+  heldTabDraft,
+  holdTabLaunch,
+  subscribeTabLaunches,
+  tabLaunchStarting,
+  updateTabDraft,
+} from './newAgentTabLaunch'
 import {
   bootComposerRect,
   bootComposerSeed,
@@ -405,6 +413,24 @@ export type NewAgentPanelProps = {
    */
   remoteProject?: RemoteSeed | null
   /**
+   * The tab strip's "+" beside a chat that another machine holds: the agent
+   * joins that chat there, in its folder. The machine and the project are then
+   * facts rather than choices, and a chat agent goes to `onLaunchRemote`.
+   */
+  inChat?: { target: EnvironmentTarget; project: RemoteProject } | null
+  /**
+   * The New agent tab that this panel is in. What it sends to another machine
+   * is held under it, and it opens on that again when it was refused
+   * (`newAgentTabLaunch.ts`).
+   */
+  tabId?: string
+  /**
+   * Open on this machine of this computer's (a WSL distribution), for the
+   * folder the door opens on: New chat over a chat that runs there. It leads
+   * the machine picked last, and a pick made in the door leads it.
+   */
+  initialHostId?: ExecutionHostId | null
+  /**
    * Opened by New chat without a worktree (`chat.newWithoutWorktree`): the
    * worktree chip starts off, whatever the project remembers, and stays as the
    * person then sets it.
@@ -653,6 +679,9 @@ export default function NewAgentPanel({
   showCloseButton = false,
   onLaunchRemote,
   remoteProject = null,
+  inChat = null,
+  tabId,
+  initialHostId = null,
   startsWithoutWorktree = false,
   onCloneProject,
   draftKey,
@@ -667,7 +696,7 @@ export default function NewAgentPanel({
   // The parked draft, read once at mount: what the door held when the person
   // last stepped off it. An explicit connector attachment leads the draft's
   // own picks (a connector "New chat" over a parked draft adds, never doubles).
-  const [draft] = React.useState(() => (draftKey ? readNewChatDraft(draftKey) : null))
+  const [draft] = React.useState(() => (draftKey ? readNewChatDraft(draftKey) : tabId ? heldTabDraft(tabId) : null))
   // A scheduled agent being edited opens on everything it was made with, and
   // stays a scheduled agent: there is no switching it to a chat.
   const editing = editingScheduledAgent
@@ -725,9 +754,10 @@ export default function NewAgentPanel({
   // wins over the folder's own default (a folder inside Ubuntu on This PC, a
   // `C:\` folder on WSL) until the folder changes; a scheduled agent being
   // edited opens on the machine it was saved with.
-  const [chosenHost, setChosenHost] = React.useState<{ hostId: ExecutionHostId; folder: string | null } | null>(() =>
-    editing?.hostId ? { hostId: editing.hostId, folder: folderPath ?? null } : null,
-  )
+  const [chosenHost, setChosenHost] = React.useState<{ hostId: ExecutionHostId; folder: string | null } | null>(() => {
+    const opensOn = editing?.hostId ?? initialHostId
+    return opensOn ? { hostId: opensOn, folder: folderPath ?? null } : null
+  })
   // A remembered pick counts only while that machine is still offered and
   // answering: one turned off in Settings, or gone from WSL, falls back to
   // this machine rather than launching somewhere the dropdown no longer shows.
@@ -737,8 +767,18 @@ export default function NewAgentPanel({
       hereEnvironments.some((entry) => environmentRouteOf(entry) === id && environmentStatus(entry).kind !== 'offline'))
   const chosenForFolder =
     chosenHost && chosenHost.folder === scopeFolder && stillOffered(chosenHost.hostId) ? chosenHost.hostId : null
+  // Where the folder was last opened, kept over a restart. A schedule being
+  // edited has its own machine, and none saved with it means this one.
+  const lastOpenedOn = useWorkspaceStore((s) =>
+    scopeFolder && !editing ? (s.appSettings.projectHosts?.[projectFolderKey(scopeFolder)] ?? null) : null,
+  )
   const hostId: ExecutionHostId = hostChoosable
-    ? defaultNewChatHostId(scopeFolder, stillOffered(pickedHostId) ? pickedHostId : null, chosenForFolder)
+    ? defaultNewChatHostId(
+        scopeFolder,
+        stillOffered(pickedHostId) ? pickedHostId : null,
+        chosenForFolder,
+        stillOffered(lastOpenedOn) ? lastOpenedOn : null,
+      )
     : LOCAL_HOST_ID
   const pickLocalHost = (next: ExecutionHostId): void => {
     rememberedEnvironment.route = next === LOCAL_HOST_ID ? null : next
@@ -771,6 +811,23 @@ export default function NewAgentPanel({
   // A machine that is not listed yet, or a door that cannot start a chat on
   // another machine, opens on this one and is settled further down, as before.
   const [opening] = React.useState(() => {
+    // Beside another machine's chat there is nothing to work out: it runs there.
+    if (inChat)
+      return {
+        target: inChat.target,
+        keep: null,
+        typedFolder: '',
+        state: {
+          target: inChat.target,
+          workspaces: null,
+          projects: null,
+          error: null,
+          picked: inChat.project,
+          checkout: savedCheckout(inChat.target.route, inChat.project.workspaceId),
+          reached: true,
+          takesFolder: false,
+        } satisfies RemoteTargetState,
+      }
     const openingSelection =
       editing || initialMode === 'scheduled' ? null : (forceSelection ?? draft?.selection ?? initialSelection)
     if (
@@ -784,7 +841,7 @@ export default function NewAgentPanel({
     const editedOn = editingRemote && editing ? { route: editingRemote.route, folderPath: editing.folderPath } : null
     const folderSeed = farFolderOf(scopeFolder)
     const askedRoute = editedOn?.route ?? remoteProject?.route ?? folderSeed?.route ?? null
-    const route = askedRoute ?? rememberedEnvironment.route
+    const route = askedRoute ?? (initialHostId ? null : rememberedEnvironment.route)
     const entry = route
       ? environments.find(
           (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === route,
@@ -822,7 +879,14 @@ export default function NewAgentPanel({
       state: answered ? remoteTargetAnswered(unanswered, answered, asked, false) : unanswered,
     }
   })
-  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(() => opening?.state ?? null)
+  const [pickedRemoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(() => opening?.state ?? null)
+  // The chat's own project, as its machine lists it now: a tab that was open
+  // before that machine answered learns its folder when it does.
+  const inChatProject = inChat?.project ?? null
+  const remoteTarget = React.useMemo(
+    () => (pickedRemoteTarget && inChatProject ? { ...pickedRemoteTarget, picked: inChatProject } : pickedRemoteTarget),
+    [pickedRemoteTarget, inChatProject],
+  )
   // Whether the project on another machine is one that the person picked,
   // which no answer from that machine moves. A project that the panel picked
   // from an answer follows the next answer.
@@ -1106,14 +1170,19 @@ export default function NewAgentPanel({
   // One launch at a time: the remote create waits on a real CLI starting on
   // another machine, and a second Enter during that window must read as
   // "starting", never as a second agent.
-  const [remoteLaunching, setRemoteLaunching] = React.useState(false)
+  const [launchingHere, setRemoteLaunching] = React.useState(false)
+  // A tab that was left and opened again is still waiting on what it sent.
+  const tabStarting = React.useSyncExternalStore(subscribeTabLaunches, () => Boolean(tabId && tabLaunchStarting(tabId)))
+  const remoteLaunching = launchingHere || tabStarting
   // A fresh container being set up for the chat, step by step, and why it failed if it did:
   // shown in the space above the box from the Enter that starts it.
   const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
   const remoteCapable = Boolean(onLaunchRemote)
+  const joinsChat = Boolean(inChat)
   // The remembered machine is applied once: in the first render when the
-  // panel opened on it, else when the list first arrives.
-  const rememberedApplied = React.useRef(opening !== null)
+  // panel opened on it, else when the list first arrives. A door opened on a
+  // machine of this computer's has its machine already.
+  const rememberedApplied = React.useRef(opening !== null || initialHostId !== null)
   const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
   // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,
@@ -1142,7 +1211,9 @@ export default function NewAgentPanel({
   // new scheduled agent may be made on another machine, run there by its
   // scheduler; one being edited stays on the machine it was saved on.
   const remoteSchedulable = scheduled && (editing === null || editingRemote !== null)
-  const remoteChosenAway = !remoteSelectable || selection.kind !== 'conversation' || (chatOnly && !remoteSchedulable)
+  // Beside another machine's chat, a shell opens on that machine too.
+  const remoteChosenAway =
+    !inChat && (!remoteSelectable || selection.kind !== 'conversation' || (chatOnly && !remoteSchedulable))
   React.useEffect(() => {
     if (remoteChosenAway) setRemoteTarget(null)
   }, [remoteChosenAway])
@@ -1335,8 +1406,8 @@ export default function NewAgentPanel({
   const refreshRemoteTargetRef = React.useRef(refreshRemoteTarget)
   refreshRemoteTargetRef.current = refreshRemoteTarget
   React.useEffect(() => {
-    if (opening) refreshRemoteTargetRef.current(opening.target, opening.keep)
-  }, [opening])
+    if (opening && !joinsChat) refreshRemoteTargetRef.current(opening.target, opening.keep)
+  }, [opening, joinsChat])
   // Where on another machine the chat runs, picked on that machine's page of
   // the machine chip or in the project chip while it is the machine aimed at:
   // one of its projects, no project, or a folder typed for it. The machine
@@ -1554,7 +1625,7 @@ export default function NewAgentPanel({
   // through the distribution's view of this computer's drives.
   const filesAsCards =
     clientSupports('drag-paths') &&
-    (hostChoosable || tabWorkspaceRunsHere) &&
+    (hostChoosable || joinsChat || tabWorkspaceRunsHere) &&
     ((!remoteTarget && hostId === LOCAL_HOST_ID) ||
       scheduled ||
       remoteTarget !== null ||
@@ -1869,6 +1940,8 @@ export default function NewAgentPanel({
   // git repository there.
   const remoteWorktreeOffered =
     !extensionMode &&
+    // An agent that joins a chat runs in the chat's folder.
+    !joinsChat &&
     (typingFolder
       ? typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git
       : remoteTarget?.checkout?.git === true)
@@ -1914,6 +1987,29 @@ export default function NewAgentPanel({
     const { worktree: _notOffered, ...rest } = confirm
     return rest
   }
+
+  // What this tab holds, for a refusal to hand back once the panel has gone.
+  // The engine is named in full, as the remembered one may move meanwhile.
+  const tabDraft = (): NewChatDraft => {
+    const confirm = buildLaunchConfirm(selection)
+    return {
+      folderPath: null,
+      prompt,
+      images,
+      files,
+      selection,
+      engine:
+        composer.openingEngine ??
+        (confirm.kind !== 'terminal' && confirm.cli
+          ? { cli: confirm.cli, model: confirm.model ?? null, reasoning: confirm.reasoning ?? null }
+          : null),
+      skills: composer.skills,
+      mcpServers: composer.mcpServers,
+    }
+  }
+  React.useEffect(() => {
+    if (tabId && heldTabDraft(tabId)) updateTabDraft(tabId, tabDraft())
+  })
 
   // ── What a launch would run, for Start's hover ───────────────────────────
   const [commandLine, setCommandLine] = React.useState<LaunchCommandLineState>({ status: 'idle' })
@@ -2628,7 +2724,8 @@ export default function NewAgentPanel({
         .catch(() => {})
       return
     }
-    if (remoteTarget) {
+    // A shell beside another machine's chat is the host's to open, on that machine.
+    if (remoteTarget && selection.kind !== 'terminal') {
       if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
       const confirm = buildLaunchConfirm(selection)
       if (confirm.kind !== 'conversation') return
@@ -2656,6 +2753,7 @@ export default function NewAgentPanel({
       // runs them, and refuses them in words if it is too old to.
       setRemoteLaunching(true)
       const launchedOn = remoteTarget.target
+      if (tabId) holdTabLaunch(workspaceId, tabId, tabDraft())
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
         ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
@@ -3144,11 +3242,13 @@ export default function NewAgentPanel({
     const kinds = new Set<StartAs>()
     if (chatAvailable) kinds.add('conversation')
     if (!extensionMode && !editing && clientSupports('terminals')) {
-      kinds.add('general')
+      // Another machine runs chat agents and shells; a CLI in a terminal here
+      // would need a record of that machine's chat on this computer.
+      if (!joinsChat) kinds.add('general')
       kinds.add('terminal')
     }
     return kinds
-  }, [chatAvailable, editing, extensionMode])
+  }, [chatAvailable, editing, extensionMode, joinsChat])
   // Everything handed to the "+" is held steady across renders: the menu is
   // memoized, and a fresh callback or object on each keystroke redrew it with
   // every letter typed.
@@ -3422,7 +3522,7 @@ export default function NewAgentPanel({
         : farOffered,
     ),
   )
-  const machinePickerShown = !editingRemote && pickerEnvironments.length > 1
+  const machinePickerShown = !editingRemote && !joinsChat && pickerEnvironments.length > 1
   // Why a machine cannot be picked now: one not answering, refusing this
   // computer or speaking another protocol says so (`environmentStatus`), and
   // a WSL distribution cannot open a folder inside another.
@@ -3480,6 +3580,17 @@ export default function NewAgentPanel({
         {remoteProjectOfFolder([], editing.folderPath)?.name ?? appCopy.workspace.agentComposer.newAgentPanel.project}
       </span>
     </span>
+  ) : inChatProject ? (
+    // Beside another machine's chat: its project, as beside a chat here.
+    inChatProject.name ? (
+      <span
+        data-project-line="true"
+        className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
+      >
+        <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={scopeProjectColor} />
+        <span className="min-w-0 truncate">{inChatProject.name}</span>
+      </span>
+    ) : null
   ) : remoteTarget ? (
     <RemoteProjectPicker
       // One per machine, so that what was typed for a clone on one machine,
@@ -3578,10 +3689,14 @@ export default function NewAgentPanel({
   // The template picked, when it is not Conversation only: then its glyph is on the strip.
   const layoutTemplateShown =
     layoutTemplateById(pickedLayoutTemplateId, savedLayoutTemplates).id !== CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID
+  // The one machine it can run on: a paired machine's schedule's, or the chat's.
+  const fixedMachine = editingRemote
+    ? { route: editingRemote.route, name: editingRemote.machineName }
+    : (inChat?.target ?? null)
   const stripShown =
     (layoutTemplateOffered && layoutTemplateShown) ||
     machinePickerShown ||
-    editingRemote !== null ||
+    fixedMachine !== null ||
     projectControl !== null ||
     worktreeOffered ||
     Boolean(stripBranch) ||
@@ -4162,11 +4277,11 @@ export default function NewAgentPanel({
             {/* One machine dropdown, this computer first (owner ruling
                 2026-09-03 — no separate Local/Remote switch). Shown whenever
                 there is another machine to pick. */}
-            {editingRemote ? (
+            {fixedMachine ? (
               <FixedMachineLine
-                machineName={editingRemote.machineName}
+                machineName={fixedMachine.name}
                 machine={
-                  environments.find((entry) => environmentRouteOf(entry) === editingRemote.route)?.machine ?? null
+                  environments.find((entry) => environmentRouteOf(entry) === fixedMachine.route)?.machine ?? null
                 }
               />
             ) : null}

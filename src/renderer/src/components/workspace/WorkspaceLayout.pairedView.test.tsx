@@ -14,11 +14,13 @@ import { farViewOf, windowViewsOf, type SeedRecord } from '../../utils/windowVie
 // What the chat's machine lists of its agents, as the test says it.
 const listed = vi.hoisted(() => ({
   agents: [] as { agentId: string; name: string }[],
+  titles: [] as { agentId: string; createdAt: number; firstUserText: string }[],
   listeners: new Set<() => void>(),
 }))
 vi.mock('./otherMachines/listedChatAgents', async () => {
   const React = await import('react')
   const read = () => JSON.stringify(listed.agents)
+  const NO_TITLES: typeof listed.titles = []
   return {
     listedAgentsOfChat: () => [...listed.agents],
     useListedAgentsOfChat: (route: string | null) => {
@@ -29,6 +31,7 @@ vi.mock('./otherMachines/listedChatAgents', async () => {
       return React.useMemo(() => (route ? (JSON.parse(key) as typeof listed.agents) : []), [key, route])
     },
     useListedChatTitle: () => null,
+    useListedAgentTitles: (route: string | null) => (route ? listed.titles : NO_TITLES),
   }
 })
 
@@ -275,6 +278,82 @@ test('the layer in front offers the tools and panels of its chat\'s machine on a
   cleanups.push(() => type.mockRestore())
   const owned = { offersTools: true, onNewAgentTab: () => undefined }
   assert.ok(!(await strip(false, owned, 'automation')).plus, 'nor does a type that a module owns')
+})
+
+test('New agent beside another machine\'s chat opens in the strip whose "+" was pressed and becomes that agent\'s tab', async () => {
+  const { React, createRoot, WorkspaceLayout, modelRegistry, layoutTabActions, flexlayout, useWorkspaceStore } = modules
+  const { act } = React
+  const { document } = dom.window
+  listed.titles = [{ agentId: 'agent-1', createdAt: 1, firstUserText: 'Tidy the release notes' }]
+  cleanups.push(() => {
+    listed.titles = []
+  })
+  const agentTab = (id: string): JsonTab => ({
+    type: 'tab',
+    id,
+    name: 'Rex',
+    component: 'agent',
+    config: { agentId: id },
+  })
+  const twoStrips = {
+    global: {},
+    borders: [],
+    layout: {
+      type: 'row',
+      children: [
+        { type: 'tabset', id: 'left', active: true, children: [agentTab('agent-1')] },
+        {
+          type: 'tabset',
+          id: 'right',
+          children: [
+            { type: 'tab', id: 'shell', name: 'Terminal', component: 'terminal', config: { terminalId: 't1' } },
+          ],
+        },
+      ],
+    },
+  }
+  const { layerId, unmount } = await mount({ layoutModel: twoStrips, paired: true })
+  unmount()
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const pressed: Array<string | null> = []
+  const onNewAgentTab = (strip?: string) =>
+    void pressed.push(modelRegistry.addNewAgentTab(layerId, 'Cara Doyle', strip))
+  act(() =>
+    root.render(React.createElement(WorkspaceLayout, { workspaceId: layerId, offersTools: true, onNewAgentTab })),
+  )
+  await settle()
+  cleanups.push(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+  assert.equal(pressed.length, 0, 'offering it opens no blank tab')
+  const pluses = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label="Open a tab here"]')]
+  assert.equal(pluses.length, 2, 'each strip has its "+"')
+  act(() => pluses[1]!.click())
+  const row = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>
+    item.textContent?.trim().startsWith('New agent'),
+  )
+  assert.ok(row, 'New agent is offered')
+  act(() => row.click())
+  await settle()
+  const tabId = pressed[0]!
+  const stripOf = (id: string) => modelRegistry.getModel(layerId)!.getNodeById(id)?.getParent()?.getId()
+  assert.equal(stripOf(tabId), 'right', 'in the strip that was pressed, not the one in front')
+
+  act(() => layoutTabActions.placeSpawnedAgentTab(layerId, 'agent-codex-new', 'Heron', { tabId }))
+  await settle()
+  const node = modelRegistry.getModel(layerId)!.getNodeById(tabId) as InstanceType<typeof flexlayout.TabNode>
+  assert.equal(node.getComponent(), 'agent')
+  assert.deepEqual(node.getConfig(), { agentId: 'agent-codex-new' })
+  assert.equal(stripOf(tabId), 'right')
+  assert.deepEqual(useWorkspaceStore.getState().workspaces, [], 'no record of the chat is made here')
+  const names = () => [...container.querySelectorAll('.flexlayout__tab_button')].map((tab) => tab.textContent ?? '')
+  assert.ok(
+    names().some((name) => name.includes('New agent')),
+    `a second agent does not wear the chat's title: ${names().join(' | ')}`,
+  )
 })
 
 const paneOnto = (remoteWorkspaceId: string, remoteAgentId: string, title: string): JsonTab => ({

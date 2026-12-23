@@ -480,6 +480,7 @@ test('what of its chats a machine takes from here is read off its Studio’s wel
     unwatchPullRequest: false,
     deleteSettled: true,
     search: true,
+    regenerateTitle: false,
     move: false,
   })
   assert.deepEqual(chatManageOf({ lifecycle: false, unwatchPullRequest: true }), {
@@ -488,6 +489,7 @@ test('what of its chats a machine takes from here is read off its Studio’s wel
     unwatchPullRequest: true,
     deleteSettled: false,
     search: false,
+    regenerateTitle: false,
     move: false,
   })
   // Move to project is its own capability (`chat-move`), beside the chats' records.

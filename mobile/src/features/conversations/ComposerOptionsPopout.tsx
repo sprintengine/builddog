@@ -102,7 +102,7 @@ export function ComposerOptionsPopout({
   const [pages, setPages] = useState<OptionsPage[]>([]);
   const open = (page: OptionsPage) => setPages((current) => [...current, page]);
   const back = () => setPages((current) => current.slice(0, -1));
-  const place = { anchor, width: WIDTH, label, onClose };
+  const place = { anchor, width: WIDTH, label, onClose, depth: pages.length };
   const page = pages.at(-1);
   if (page?.of === "schedule" && schedule)
     return (

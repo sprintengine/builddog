@@ -3,7 +3,10 @@ import { test } from 'vitest'
 
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import type { TerminalSessionSnapshot } from '../../../../shared/ipc/terminal'
-import { chatsWaitingOnYou, nextWaitingChatId } from './nextWaitingChat'
+import { chatsWaitingOnYou, nextWaitingChat } from './nextWaitingChat'
+import type { RemoteConversation, RemoteSessionRow } from './otherMachines/remoteSessionsModel'
+import { railChats } from './sidebar/railChats'
+import type { Workspace } from '../../../../shared/workspace'
 
 const terminal = (workspaceId: string, extra: Partial<TerminalSessionSnapshot>): TerminalSessionSnapshot =>
   ({
@@ -27,10 +30,41 @@ const chat = (workspaceId: string, extra: Partial<ConversationSessionSummary>): 
   ...extra,
 })
 
+/** Chats on this computer, in the sidebar's order. */
+const here = (...ids: string[]) =>
+  railChats(
+    ids.map((id) => ({ id }) as Workspace),
+    [],
+    NOW,
+  )
+/** A chat on another machine, with one agent as its machine lists it. */
+const there = (chatId: string, agent: Partial<RemoteSessionRow>, chat: Partial<RemoteConversation> = {}) =>
+  railChats(
+    [],
+    [
+      {
+        key: `env-1:${chatId}`,
+        route: 'wsl:Ubuntu',
+        workspaceId: chatId,
+        layerId: null,
+        snoozedUntil: null,
+        lastKnown: null,
+        activity: agent.activity ?? 'idle',
+        failed: agent.phase === 'failed',
+        agents: [{ activity: 'idle', since: null, lastTurnEndedAt: null, ...agent }],
+        ...chat,
+      } as RemoteConversation,
+    ],
+    NOW,
+  )
+const visiting = (input: Parameters<typeof chatsWaitingOnYou>[0]) => chatsWaitingOnYou(input).map((each) => each.key)
+const NOTHING_HERE = { activityByWorkspaceId: {}, terminalSessions: [], conversationSessions: [] }
+const NOW = 1_000_000
+
 test('blocked chats come first, then failed ones, each longest-waiting first', () => {
-  const waiting = chatsWaitingOnYou({
+  const waiting = visiting({
     // The sidebar's order, which only breaks ties.
-    workspaceIds: ['busy', 'failed-early', 'asked-late', 'idle', 'asked-early', 'failed-late'],
+    chats: here(...['busy', 'failed-early', 'asked-late', 'idle', 'asked-early', 'failed-late']),
     activityByWorkspaceId: {
       busy: 'working',
       'failed-early': 'failed',
@@ -52,8 +86,8 @@ test('blocked chats come first, then failed ones, each longest-waiting first', (
 })
 
 test('a wait with no time on it sorts after the timed ones, in sidebar order', () => {
-  const waiting = chatsWaitingOnYou({
-    workspaceIds: ['b', 'a', 'timed'],
+  const waiting = visiting({
+    chats: here(...['b', 'a', 'timed']),
     activityByWorkspaceId: { a: 'needs-input', b: 'needs-input', timed: 'needs-input' },
     terminalSessions: [terminal('timed', { agentState: { phase: 'awaiting_input', since: 5, source: 'hook' } })],
     conversationSessions: [],
@@ -61,25 +95,65 @@ test('a wait with no time on it sorts after the timed ones, in sidebar order', (
   assert.deepEqual(waiting, ['timed', 'b', 'a'])
 })
 
+test("another machine's chats take their turn among this computer's, by how long each has waited", () => {
+  const waiting = visiting({
+    chats: [
+      ...here('asked-late'),
+      ...there('failed', { phase: 'failed', lastTurnEndedAt: 50 }),
+      ...there('asked-early', { activity: 'needs-input', since: 100 }),
+      ...there('idle', {}),
+      ...there('busy', { activity: 'working', since: 10 }),
+    ],
+    activityByWorkspaceId: { 'asked-late': 'needs-input' },
+    terminalSessions: [],
+    conversationSessions: [chat('asked-late', { status: 'awaiting_approval', waitingSince: 300 })],
+  })
+  assert.deepEqual(waiting, ['env-1:asked-early', 'asked-late', 'env-1:failed'])
+})
+
+test("with no chat on this computer, another machine's waiting chats are all there is to visit", () => {
+  const chats = [
+    ...there('second', { activity: 'needs-input', since: 200 }, { layerId: 'layer-second' }),
+    ...there('first', { activity: 'needs-input', since: 100 }),
+  ]
+  const waiting = chatsWaitingOnYou({ chats, ...NOTHING_HERE })
+  assert.equal(nextWaitingChat(waiting, null)?.key, 'env-1:first')
+  assert.equal(nextWaitingChat(waiting, 'layer-second')?.key, 'env-1:first', 'on from the one on screen')
+})
+
+test('a chat that is asleep, or whose machine cannot be reached, is not one to go to', () => {
+  const asked = { activity: 'needs-input', since: 100 } as const
+  const waiting = visiting({
+    chats: [
+      ...there('asleep', asked, { snoozedUntil: NOW + 1 }),
+      ...there('offline', { phase: 'failed' }, { lastKnown: { reason: 'not-answering', since: null } }),
+      ...there('stopped', { phase: 'failed' }, { lastKnown: { reason: 'not-connected', since: null } }),
+    ],
+    ...NOTHING_HERE,
+  })
+  assert.deepEqual(waiting, ['env-1:stopped'], 'opening a chat starts a machine that is only not running')
+})
+
 test('one press after another visits each waiting chat and wraps round', () => {
-  const waiting = ['a', 'b', 'c']
-  assert.equal(nextWaitingChatId(waiting, null), 'a', 'from New chat or a door: the longest-waiting')
-  assert.equal(nextWaitingChatId(waiting, 'elsewhere'), 'a', 'from a chat that is not waiting: the same')
-  assert.equal(nextWaitingChatId(waiting, 'a'), 'b')
-  assert.equal(nextWaitingChatId(waiting, 'b'), 'c')
-  assert.equal(nextWaitingChatId(waiting, 'c'), 'a')
+  const waiting = here('a', 'b', 'c')
+  const next = (onScreen: string | null) => nextWaitingChat(waiting, onScreen)?.key
+  assert.equal(next(null), 'a', 'from New chat or a door: the longest-waiting')
+  assert.equal(next('elsewhere'), 'a', 'from a chat that is not waiting: the same')
+  assert.equal(next('a'), 'b')
+  assert.equal(next('b'), 'c')
+  assert.equal(next('c'), 'a')
 })
 
 test('nothing to go to: none waiting, or only the chat on screen', () => {
-  assert.equal(nextWaitingChatId([], null), null)
-  assert.equal(nextWaitingChatId([], 'a'), null)
-  assert.equal(nextWaitingChatId(['a'], 'a'), null)
-  assert.equal(nextWaitingChatId(['a'], 'b'), 'a')
+  assert.equal(nextWaitingChat([], null), null)
+  assert.equal(nextWaitingChat([], 'a'), null)
+  assert.equal(nextWaitingChat(here('a'), 'a'), null)
+  assert.equal(nextWaitingChat(here('a'), 'b')?.key, 'a')
 })
 
 test('a chat waits from when it was asked, not from a later model or permission change', () => {
-  const waiting = chatsWaitingOnYou({
-    workspaceIds: ['changed-later', 'asked-later'],
+  const waiting = visiting({
+    chats: here(...['changed-later', 'asked-later']),
     activityByWorkspaceId: { 'changed-later': 'needs-input', 'asked-later': 'needs-input' },
     terminalSessions: [],
     conversationSessions: [

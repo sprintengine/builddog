@@ -340,6 +340,14 @@ export type AppSettings = {
    */
   projectIcons?: Record<string, ProjectIconSetting>
   recentWorkspaceFolders: string[]
+  /**
+   * The WSL distribution that a recent folder on a Windows drive was last
+   * opened on, by `projectFolderKey`: New chat stands on it again when the
+   * folder is picked. A folder last opened on this PC has no entry.
+   * It is about this PC's own folders and distributions, so no other machine is
+   * sent it: neither a server of this desktop's nor a home machine.
+   */
+  projectHosts?: Record<string, import('./execution-host').ExecutionHostId>
   appearance: AppearanceSettings
   /** Capability-module enablement overrides, keyed by module id. */
   modules: ModuleEnablementOverrides

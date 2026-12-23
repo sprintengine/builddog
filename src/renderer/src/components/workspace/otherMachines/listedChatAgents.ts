@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import { chatSourcesAvailable } from '../../../studio/environmentStudio'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
+import { remoteProjectOfChat, type RemoteProject } from '../agentComposer/remoteProjects'
 import { environmentChatSourceViews } from './environmentChatsNow'
 import type { ChatView } from '../../../../../shared/chat-views'
 import type { ChatLayoutRow, Workspace } from '../../../../../shared/workspace'
@@ -40,7 +41,76 @@ export function listedOpenLayoutOfChat(route: string, chatId: string): ChatLayou
   return source?.entry.browse?.workspaces.find((workspace) => workspace.id === chatId)?.row?.openLayout ?? null
 }
 
+/** What `route`'s environment lists an agent of chat `chatId` as running on: the agent asked for, else the chat's first listed. */
+export function listedAgentEngine(
+  route: string,
+  chatId: string,
+  agentId: string | null,
+): {
+  cli: undefined
+  conversation: { providerId: string; modelId: string }
+  conversationReasoningEffort?: string
+} | null {
+  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const chat = (source?.entry.conversations ?? []).filter((conversation) => conversation.workspaceId === chatId)
+  const agent = chat.find((conversation) => conversation.agentId === agentId) ?? chat[0]
+  if (!agent) return null
+  return {
+    cli: undefined,
+    conversation: { providerId: agent.providerId, modelId: agent.modelId },
+    ...(agent.reasoningEffort ? { conversationReasoningEffort: agent.reasoningEffort } : {}),
+  }
+}
+
 const noSubscription = () => () => undefined
+
+/** One of a chat's agents as its tab is named: `chatAgentTitle` reads it as it reads a conversation here. */
+export type ListedAgentTitle = { agentId: string; createdAt: number; firstUserText: string }
+const NO_TITLES: readonly ListedAgentTitle[] = []
+
+/**
+ * What `route`'s environment calls each agent of chat `chatId`, followed as
+ * its list moves; none for a null route. The same array while nothing moved.
+ */
+export function useListedAgentTitles(route: string | null, chatId: string): readonly ListedAgentTitle[] {
+  const read = (): string => {
+    if (!route || !chatSourcesAvailable()) return ''
+    const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+    const titles: ListedAgentTitle[] = (source?.entry.conversations ?? [])
+      .filter((conversation) => conversation.workspaceId === chatId)
+      .map((conversation) => ({
+        agentId: conversation.agentId,
+        createdAt: conversation.createdAt,
+        firstUserText: conversation.agentTitle?.trim() || conversation.title,
+      }))
+    return JSON.stringify(titles)
+  }
+  const key = useSyncExternalStore(route && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription, read)
+  return useMemo(() => (key === '' || key === '[]' ? NO_TITLES : (JSON.parse(key) as ListedAgentTitle[])), [key])
+}
+
+/**
+ * Where a new agent of another machine's chat runs, and whether this window
+ * may start one there: not over a connection that only follows its chats.
+ * Null for a null route. A machine that has not answered yet is taken to allow
+ * it, and refuses it in its own words if it does not.
+ */
+export function useNewAgentPlaceIn(
+  route: string | null,
+  chatId: string | null,
+): { allowed: boolean; project: RemoteProject } | null {
+  const read = (): string => {
+    if (!route || !chatId) return ''
+    const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+    const workspace = source?.entry.browse?.workspaces.find((candidate) => candidate.id === chatId)
+    return JSON.stringify({
+      allowed: source?.entry.access === undefined || source.entry.access === 'operate',
+      project: remoteProjectOfChat(chatId, workspace),
+    })
+  }
+  const key = useSyncExternalStore(route && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription, read)
+  return useMemo(() => (key ? (JSON.parse(key) as { allowed: boolean; project: RemoteProject }) : null), [key])
+}
 
 /**
  * `listedAgentsOfChat`, followed as its environment's list moves; none for a

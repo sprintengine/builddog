@@ -1892,8 +1892,12 @@ words. Changes there are pushed (`files.watchPath`, `git.checkoutChanged`), and
 every view reads again when the connection comes back from a drop. A save is
 checked on the desktop against the text the editor last read, so a newer
 version there is never written over without the "changed on disk" question.
-A machine that a paired desktop carries this window to (a `relay:` route) has
-no Files, Git or terminal here.
+A machine that a paired desktop carries this window to (a `relay:` route: its
+WSL distribution, SSH machine or container) has the same Files, Git and
+terminals, asked of that machine's own server over the carried connection. Its
+paths name the pairing and the machine,
+`paired://<pairing>.<environment id>/home/dev/app`, and the grant is the one
+that this device holds on the desktop.
 
 ## Subagents as full chats
 

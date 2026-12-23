@@ -294,6 +294,7 @@ function fileSystemOver(api: Api): StudioFileSystem {
     defaultWorkspaceParent: () => null,
     writeText: (path, text, roots) => call(api, 'writefile', path, text, { roots }),
     saveDroppedImage: (input) => call(api, 'saveDroppedImage', input),
+    saveCapture: (_folderPath, _name, input) => call(api, 'saveDroppedImage', input),
     createFile: (parentPath, name) => call(api, 'createFile', parentPath, name),
     createDirectory: (parentPath, name, existing) =>
       call(api, existing === 'keep' ? 'ensureDir' : 'createDir', parentPath, name),

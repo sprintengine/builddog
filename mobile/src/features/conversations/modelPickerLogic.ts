@@ -373,6 +373,14 @@ export function pickerSearchOffered(providers: readonly PickerProvider[], locked
   return providers.reduce((total, provider) => total + provider.rows.length, 0) > 1;
 }
 
+/** The most models that a CLI's page in New's pop-out lists without a search over them. */
+const MODELS_WITHOUT_SEARCH = 8;
+
+/** Whether a CLI's own page, in New's pop-out, has a search: only where its list is long. */
+export function modelSearchOffered(provider: PickerProvider): boolean {
+  return provider.rows.length > MODELS_WITHOUT_SEARCH;
+}
+
 /**
  * What the list shows. A query searches every provider at once, as the
  * desktop's does (a name you can spell is faster than a rail you have to pick

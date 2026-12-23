@@ -2656,6 +2656,52 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check('New chat over a WSL chat on a Windows folder opens on that distribution, not on This PC', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      try {
+        const door = {
+          initialSelection: { kind: 'conversation' },
+          folderPath: 'C:\\code\\app',
+          projectOptions: [],
+          onSelectProject: () => {},
+          onLaunchRemote: async () => {},
+        }
+        const view = await render({ ...door, initialHostId: 'wsl:Ubuntu' })
+        await settle()
+        assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
+        view.unmount()
+        const plain = await render(door)
+        await settle()
+        assert.notEqual(machineTrigger(plain)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder alone names no machine')
+        plain.unmount()
+        // The app was started again: nothing is picked in this session, and the
+        // settings say that the folder was last opened on Ubuntu.
+        useWorkspaceStore.setState((state) => ({
+          appSettings: { ...state.appSettings, projectHosts: { 'c:/code/app': 'wsl:Ubuntu' as const } },
+        }))
+        const again = await render({ ...door, folderPath: 'C:\\code\\other' })
+        await settle()
+        assert.notEqual(machineTrigger(again)?.textContent?.trim(), 'WSL: Ubuntu', 'another folder stays on This PC')
+        again.unmount()
+        const kept = await render(door)
+        await settle()
+        assert.equal(machineTrigger(kept)?.textContent?.trim(), 'WSL: Ubuntu')
+        kept.unmount()
+      } finally {
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+      }
+    })
+
     await check(
       'a Claude Code chat on a WSL machine is started by that distribution, never as a chat here',
       async () => {
@@ -2904,6 +2950,300 @@ test('NewAgentPanel', async () => {
           pairedStudio.capabilities.delete(STUDIO_AGENT_SETTINGS_CAPABILITY)
           delete pairedStudio.answers['cliRuntimes.detect']
           useWorkspaceStore.setState({ cliAvailability: {} as never })
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
+      'beside another machine’s chat, the panel offers that machine’s agents and joins the chat there, and a shell goes to the host',
+      async () => {
+        const codex = {
+          id: 'codex',
+          displayName: 'Codex',
+          source: 'bundled',
+          version: 1,
+          binary: 'codex',
+          resumeSession: true,
+          sessionIdFromCaller: true,
+        }
+        seedStore({
+          plugins: [{ ...codex, id: 'claude-code', displayName: 'Claude Code', binary: 'claude' }, codex],
+        })
+        // This computer has Claude Code alone; the chat's machine has Codex alone.
+        useWorkspaceStore.setState({
+          cliAvailability: {
+            'claude-code': {
+              cli: 'claude-code',
+              binary: 'claude',
+              installed: true,
+              version: null,
+              resolvedPath: null,
+              hostId: 'local',
+              error: null,
+            },
+          } as never,
+          cliAvailabilityStatus: 'ready' as never,
+        })
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air'), machine('m2', 'Studio')]
+        const checkouts: string[] = []
+        const before = machineCheckout
+        machineCheckout = (id, workspaceId) => {
+          checkouts.push(`${id} ${workspaceId}`)
+          return before(id, workspaceId)
+        }
+        pairedStudio.capabilities.add(STUDIO_AGENT_SETTINGS_CAPABILITY)
+        pairedStudio.answers['cliRuntimes.detect'] = (params) => ({
+          cli: params.cli,
+          binary: String(params.cli),
+          installed: params.cli === 'codex',
+          version: null,
+          resolvedPath: null,
+          hostId: 'local',
+          error: null,
+        })
+        const remoteLaunches: Array<Record<string, unknown>> = []
+        const { remoteProjectOfChat } = await import('./remoteProjects')
+        const props = {
+          workspaceId: 'waiting:tailnet:m1|chat-1',
+          initialSelection: { kind: 'conversation' },
+          inChat: {
+            target: { route: 'tailnet:m1', name: 'Air' },
+            project: remoteProjectOfChat('chat-1', workspace('chat-1', 'Fix it', '/srv/alpha') as never),
+          },
+          onLaunchRemote: async (launch: Record<string, unknown>) => void remoteLaunches.push(launch),
+        }
+        try {
+          const view = await render(props)
+          await settle()
+          assert.ok(view.text().includes('Air'), 'it says the machine')
+          assert.ok(view.text().includes('alpha'), 'and the project')
+          assert.equal(machineTrigger(view) ?? null, null, 'neither is a choice')
+          assert.ok(checkouts.includes('m1 chat-1'), 'the branch is the chat’s own')
+          assert.ok(!view.text().includes('Worktree'), 'it runs in the chat’s folder')
+          const menu = await openOptions(view)
+          assert.ok(menu?.querySelector('[data-start-as="terminal"]'), 'a shell is offered')
+          assert.equal(menu?.querySelector('[data-start-as="general"]'), null, 'a CLI in a terminal is not')
+          await act(async () => {
+            dom.window.document.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+            )
+          })
+          const field = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(field, 'Review it')
+          })
+          await act(async () => {
+            field.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.equal(view.launches.length, 0, 'nothing starts on this computer')
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(remoteLaunches[0]?.route, 'tailnet:m1')
+          assert.equal(remoteLaunches[0]?.remoteWorkspaceId, 'chat-1')
+          assert.equal(remoteLaunches[0]?.folder, undefined)
+          assert.equal(remoteLaunches[0]?.worktree, undefined)
+          assert.equal(remoteLaunches[0]?.cli, 'codex', 'the CLI that machine has')
+          view.unmount()
+
+          const shell = await render(props)
+          await settle()
+          await pickKind(shell, 'terminal')
+          await settle()
+          await click(shell.container.querySelector<HTMLElement>('button[aria-label="Open terminal"]')!)
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(shell.launches.at(-1)?.kind, 'terminal', 'the host opens it, on the chat’s machine')
+          shell.unmount()
+        } finally {
+          machineCheckout = before
+          pairedStudio.capabilities.delete(STUDIO_AGENT_SETTINGS_CAPABILITY)
+          delete pairedStudio.answers['cliRuntimes.detect']
+          useWorkspaceStore.setState({ cliAvailability: {} as never })
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
+      'a New agent tab whose machine refuses while its chat is behind opens again on the message, and a closed one leaves it in Drafts',
+      async () => {
+        const entry = (id: string, displayName: string) => ({
+          id,
+          displayName,
+          source: 'bundled',
+          version: 1,
+          binary: id,
+          resumeSession: true,
+          sessionIdFromCaller: true,
+          reasoningSelection: { levels: [{ id: 'low' }, { id: 'high' }] },
+        })
+        seedStore({
+          plugins: [entry('claude-code', 'Claude Code'), entry('codex', 'Codex')],
+          models: { codex: [{ id: 'gpt-5' }] },
+        })
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        const WorkspaceLayout = (await import('../WorkspaceLayout')).default
+        const { farViewOf } = await import('../../../utils/windowViews.test-helper')
+        const { getModel, removeNewAgentTab } = await import('../../../utils/modelRegistry')
+        const { startEnvironmentNewAgent } = await import('../manager/environmentNewAgent')
+        const { remoteProjectOfChat } = await import('./remoteProjects')
+        const { listNewChatDrafts, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        const held = await import('./newAgentTabLaunch')
+        resetNewChatDraftsForTests()
+        const far = {
+          ...farViewOf('tailnet:m1', 'chat-1'),
+          layoutModel: {
+            global: {},
+            borders: [],
+            layout: {
+              type: 'row',
+              children: [
+                {
+                  type: 'tabset',
+                  id: 'strip',
+                  selected: 0,
+                  children: [{ type: 'tab', id: 'new-1', name: 'Cara Doyle', component: 'new-agent', config: {} }],
+                },
+              ],
+            },
+          } as never,
+        }
+        useWorkspaceStore.setState({ workspaces: [], chatViews: [far], activeChat: far.key } as never)
+        const layer = far.key
+        const inChat = {
+          target: { route: 'tailnet:m1', name: 'Air' },
+          project: remoteProjectOfChat('chat-1', workspace('chat-1', 'Fix it', '/srv/alpha') as never),
+        }
+        // What the tab carries besides its words, as if picked there.
+        held.holdTabLaunch(layer, 'new-1', {
+          folderPath: null,
+          prompt: '',
+          images: [{ id: 'img-1', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 4, path: '/tmp/shot.png' }],
+          files: ['/Users/dev/notes.md'],
+          selection: { kind: 'conversation' },
+          engine: { cli: 'codex', model: 'gpt-5', reasoning: 'high' },
+          skills: [{ id: 'changelog', name: 'changelog', source: 'custom', harnesses: [], installState: 'installed' }],
+          mcpServers: [],
+        })
+
+        const sent: Array<Record<string, unknown>> = []
+        const toasts: Array<{ description?: unknown }> = []
+        let fail: (error: Error) => void = () => {}
+        const renderNewAgentPanel = (tabId: string) =>
+          React.createElement(NewAgentPanel, {
+            workspaceId: layer,
+            tabId,
+            conversationWorkspaceSupported: true,
+            initialSelection: { kind: 'conversation' },
+            permissionPreset: 'none',
+            onLaunch: () => {},
+            onClose: () => {},
+            inChat,
+            onLaunchRemote: (launch: never) => {
+              sent.push(launch)
+              return startEnvironmentNewAgent(launch, {
+                create: () => new Promise((_resolve, reject) => (fail = reject)),
+                placeTab: () => assert.fail('no agent was made'),
+                refused: () => held.tabLaunchRefused(tabId),
+                giveBack: () => assert.fail('no agent was made'),
+                toast: (toast) => void toasts.push(toast),
+              })
+            },
+          } as never)
+        const container = dom.window.document.createElement('div')
+        dom.window.document.body.appendChild(container)
+        const root = createRoot(container)
+        const show = async (front: boolean) => {
+          await act(async () =>
+            root.render(
+              React.createElement(WorkspaceLayout, {
+                workspaceId: layer,
+                renderNewAgentPanel: front ? renderNewAgentPanel : undefined,
+              }),
+            ),
+          )
+          for (let i = 0; i < 4; i += 1) await settle()
+        }
+        // The layout draws a tab's body only once it has a size, which jsdom gives nothing.
+        const measured = vi
+          .spyOn(dom.window.HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue({ x: 0, y: 0, top: 0, left: 0, width: 800, height: 600, right: 800, bottom: 600 } as DOMRect)
+        const boxes = () => container.querySelectorAll('[contenteditable="true"], textarea')
+        const enter = () =>
+          act(async () => {
+            composerField(container).dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+        const refuse = async () => {
+          await act(async () => fail(new Error('Codex is not installed.')))
+          await settle()
+        }
+        try {
+          await show(true)
+          assert.equal(held.tabLaunchRefused('new-1'), 'tab')
+          await settle()
+          await act(async () => typeIntoComposer(composerField(container), 'Review the parser'))
+          await enter()
+          assert.equal(sent.length, 1)
+          assert.equal(sent[0]?.prompt, 'Review the parser')
+
+          await show(false)
+          assert.equal(boxes().length, 0, 'the panel is gone while its chat is behind')
+
+          // Back before that machine answers: the words are there, and Enter sends no second agent.
+          await show(true)
+          assert.equal(composerText(composerField(container)), 'Review the parser')
+          await enter()
+          assert.equal(sent.length, 1, 'it is still waiting on the first')
+
+          await show(false)
+          await refuse()
+          assert.equal(toasts.at(-1)?.description, 'Codex is not installed.')
+          await show(true)
+          assert.equal(composerText(composerField(container)), 'Review the parser', 'once, not twice')
+          await enter()
+          assert.equal(sent.length, 2, 'and it can be sent again')
+          assert.deepEqual(sent[1], sent[0], 'with the same agent, model, effort, picture, file and skill')
+          assert.deepEqual(
+            [sent[0]?.cli, sent[0]?.cliModel, sent[0]?.effort, sent[0]?.files, sent[0]?.skills],
+            ['codex', 'gpt-5', 'high', ['/Users/dev/notes.md'], ['changelog']],
+          )
+          assert.equal((sent[0]?.images as unknown[]).length, 1)
+
+          // Refused with the panel up: its own words stay, once.
+          await refuse()
+          assert.equal(composerText(composerField(container)), 'Review the parser')
+
+          await enter()
+          await act(async () => void removeNewAgentTab(layer, 'new-1'))
+          await refuse()
+          assert.equal(toasts.at(-1)?.description, 'Codex is not installed. Your message is in Drafts.')
+          assert.deepEqual(
+            listNewChatDrafts().map(({ draft }) => [draft.prompt, draft.images.length, draft.files]),
+            [['Review the parser', 1, ['/Users/dev/notes.md']]],
+          )
+          assert.equal(held.heldTabDraft('new-1'), null)
+
+          // A tab that closes after its refusal takes what was held with it.
+          const { addNewAgentTab } = await import('../../../utils/modelRegistry')
+          let next = ''
+          await act(async () => void (next = addNewAgentTab(layer, 'Cara Doyle')!))
+          held.holdTabLaunch(layer, next, listNewChatDrafts()[0]!.draft)
+          await act(async () => void held.tabLaunchRefused(next))
+          assert.ok(held.heldTabDraft(next) && getModel(layer))
+          await act(async () => void removeNewAgentTab(layer, next))
+          await settle()
+          assert.equal(held.heldTabDraft(next), null)
+        } finally {
+          measured.mockRestore()
+          act(() => root.unmount())
+          container.remove()
+          resetNewChatDraftsForTests()
           resetRememberedMachineForTests()
         }
       },
@@ -5235,6 +5575,66 @@ test('NewAgentPanel', async () => {
       assert.equal(updates[0]?.id, 'sa-9')
       assert.deepEqual(updates[0]?.draft.worktree, { name: '' })
       door.view.unmount()
+    })
+
+    await check('a schedule of This PC stays there when its folder was last opened on a distribution', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      const before = useWorkspaceStore.getState().appSettings
+      useWorkspaceStore.setState({
+        appSettings: { ...before, projectHosts: { 'c:/code/app': 'wsl:Ubuntu' as const } },
+      })
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const updates: Array<Record<string, unknown>> = []
+      api.updateScheduledAgent = async (id: string, draft: Record<string, unknown>) => {
+        updates.push(draft)
+        return { ok: true, agent: { ...draft, id, nextRunAt: null } }
+      }
+      try {
+        const door = await scheduleDoor({
+          folderPath: 'C:\\code\\app',
+          onLaunchRemote: async () => {},
+          editingScheduledAgent: {
+            id: 'sa-9',
+            prompt: 'Refresh the forecast.',
+            schedule: { cron: '0 21 * * 0', timezone: 'UTC' },
+            folderPath: 'C:\\code\\app',
+            hostId: null,
+            cli: 'claude-code',
+            cliModel: null,
+            permissionPreset: null,
+            skills: [],
+            mcpServers: [],
+            worktree: null,
+            ownerModuleId: null,
+            createdAt: 0,
+            updatedAt: 0,
+            lastRun: null,
+            lastFailureSeenAt: null,
+            nextRunAt: null,
+          },
+        })
+        await settle()
+        const shown = machineTrigger(door.view)?.textContent?.trim()
+        await door.enter(composerField(door.view.container))
+        assert.deepEqual(
+          { shown, saved: updates.map((draft) => draft.hostId) },
+          { shown: 'This PC (Windows)', saved: [null] },
+        )
+        door.view.unmount()
+      } finally {
+        useWorkspaceStore.setState({ appSettings: before })
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+      }
     })
 
     await check(

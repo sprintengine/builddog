@@ -107,12 +107,15 @@ export async function peerClient(input: {
         return { url: bought.url, origin: 'file://' }
       },
       // A `relay:` route through the pairing, held by the window's own client as any machine's is.
-      async carried(environmentId) {
+      async carried(environmentId, visit) {
         const route = formatEnvironmentRoute({ kind: 'relay', via: connectionId, environment: environmentId as never })
         try {
           return await withEnvironmentStudio(
             { route, name: environmentId },
-            async (studio) => ({ environmentId: studio.welcome?.environment?.id ?? null, owner: studio.grant.owner }),
+            async (studio) => {
+              await visit?.(studio, route)
+              return { environmentId: studio.welcome?.environment?.id ?? null, owner: studio.grant.owner }
+            },
             { api: pairedWindowApi },
           )
         } catch (error) {

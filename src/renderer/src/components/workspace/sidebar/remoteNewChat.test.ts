@@ -26,15 +26,29 @@ test('New chat in project on a WSL distribution’s chat opens in its project’
   })
   const folder = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\tide'
   const chat = { route: 'wsl:Ubuntu', workspaceId: 'w-1', ...row }
-  assert.deepEqual(remoteNewChatTarget(chat, environments, operate, true), { folder })
+  assert.deepEqual(remoteNewChatTarget(chat, environments, operate, true), { folder, hostId: 'wsl:Ubuntu' })
   // With no project, its own folder; with neither, nothing to open.
   assert.deepEqual(remoteNewChatTarget({ ...chat, projectFolder: null }, environments, operate, true), {
     folder: `${folder}\\slot`,
+    hostId: 'wsl:Ubuntu',
   })
   assert.equal(
     remoteNewChatTarget({ ...chat, projectFolder: null, workspaceRoot: null }, environments, operate, true),
     null,
   )
+})
+
+test('New chat in project on a WSL distribution’s chat in a Windows folder names the distribution, which the folder does not', () => {
+  const chat = {
+    route: 'wsl:Ubuntu',
+    workspaceId: 'w-1',
+    projectFolder: 'C:\\code\\app',
+    workspaceRoot: 'C:\\code\\app',
+  }
+  assert.deepEqual(remoteNewChatTarget(chat, environments, operate, true), {
+    folder: 'C:\\code\\app',
+    hostId: 'wsl:Ubuntu',
+  })
 })
 
 test('on an SSH machine’s or a paired desktop’s chat it opens New chat on that machine, where this window may start one', () => {

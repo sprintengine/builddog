@@ -9,6 +9,7 @@ import type {
 import type { ConversationLifecycle, ConversationLifecycleFailure } from '../../main/automation/conversation-lifecycle'
 import type { ConversationMoveResult } from '../../main/automation/conversation-move'
 import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
+import type { RegeneratedTitle } from '../../main/text-generation/chat-titler'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type {
   SettledChatDeletionOutcome,
@@ -58,6 +59,8 @@ export type StudioChatLifecycleDomain = {
   setAutoSettle(workspaceId: string, enabled: boolean, byOwner: boolean): Answer<{ enabled: boolean }, Writing>
   setAutoCompact(workspaceId: string, enabled: boolean, byOwner: boolean): Answer<{ enabled: boolean }, Writing>
   rename(workspaceId: string, name: string, byOwner: boolean): Answer<{ name: string }, Writing>
+  /** Absent where this Studio cannot write titles (`chat-regenerate-title`). */
+  regenerateTitle?(workspaceId: string, byOwner: boolean): Answer<{ name: string }, Writing | 'conflict'>
   /** Absent where this Studio cannot move its chats (`chat-move`). */
   move?(workspaceId: string, folder: string, byOwner: boolean): Answer<StudioChatMoved, Writing | 'conflict'>
   deletePlan(workspaceId: string): Answer<StudioChatDeletePlan, 'unavailable'>
@@ -91,6 +94,8 @@ export type StudioChatLifecycleDeps = {
   /** Whether this Studio has a record of the chat at all. */
   hasChat(workspaceId: string): boolean
   searchChats(query: string): Promise<StudioChatSearchAnswer>
+  /** A title for the chat from its first message, written by a model here; absent where this Studio cannot. */
+  writeTitle?(workspaceId: string): Promise<RegeneratedTitle>
   /** Moving a chat to another folder; absent where this Studio cannot (`chat-move` is then not served). */
   move?: StudioChatMoveDeps
 }
@@ -212,7 +217,31 @@ export function createStudioChatLifecycleDomain(deps: StudioChatLifecycleDeps): 
       }
     },
     searchChats: (query) => deps.searchChats(query),
+    ...(deps.writeTitle ? { regenerateTitle: regenerateWith(deps, deps.writeTitle, actor) } : {}),
     ...(deps.move ? { move: moveWith(deps.move, actor) } : {}),
+  }
+}
+
+/** A chat titled by the model and renamed as a person renames it, whoever asked. */
+function regenerateWith(
+  deps: Pick<StudioChatLifecycleDeps, 'hasChat' | 'lifecycle'>,
+  writeTitle: NonNullable<StudioChatLifecycleDeps['writeTitle']>,
+  actor: (byOwner: boolean) => WorkspaceRegistryActor,
+): NonNullable<StudioChatLifecycleDomain['regenerateTitle']> {
+  return async (workspaceId, byOwner) => {
+    if (!deps.hasChat(workspaceId))
+      return refused('not_found', copy.server.chatLifecycle.chatLifecycleDomain.theChatIsNoLongerHere)
+    let written: RegeneratedTitle
+    try {
+      written = await writeTitle(workspaceId)
+    } catch (error) {
+      return refused('unavailable', error instanceof Error ? error.message : String(error))
+    }
+    if (!written.ok) return refused(written.code, written.message)
+    const named = deps.lifecycle.rename(workspaceId, written.title, actor(byOwner))
+    return named.ok
+      ? { ok: true, value: { name: named.name } }
+      : (refusal(named) as StudioChatLifecycleRefusal & { code: Writing | 'conflict' })
   }
 }
 

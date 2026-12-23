@@ -6,6 +6,7 @@ import {
   STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
@@ -157,7 +158,7 @@ export type EnvironmentBrowse = {
    * says: `lifecycle` (`chat-lifecycle`), `unwatchPullRequest`
    * (`pull-request-watch`), `move` (`chat-move`). Absent from a browse that did not reach it.
    */
-  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean }
+  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean; regenerateTitle?: boolean }
   /** It starts a chat in a folder no workspace there names yet (`new-chat-folder`). */
   takesFolder: boolean
   /**
@@ -253,6 +254,8 @@ function chatRecordOf(client: StudioClient): NonNullable<EnvironmentBrowse['chat
     lifecycle: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY),
     unwatchPullRequest: client.supports(STUDIO_PULL_REQUEST_WATCH_CAPABILITY),
     move: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_MOVE_CAPABILITY),
+    regenerateTitle:
+      client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_REGENERATE_TITLE_CAPABILITY),
   }
 }
 
@@ -357,6 +360,11 @@ export type EnvironmentChatLaunch = {
   commandId?: string
   /** A project there; absent with `noProject` or `folder`. */
   workspaceId?: string
+  /**
+   * `workspaceId` names a chat there that the new agent joins ("+" ▸ New
+   * agent beside it), rather than the project that a chat of its own starts in.
+   */
+  joinsChat?: true
   noProject?: boolean
   /** A folder there no workspace names yet, as that machine spells it (`new-chat-folder`). */
   folder?: string
@@ -406,6 +414,12 @@ const CONTAINER_CREATE_TIMEOUT_MS = 51 * 60_000
 export type EnvironmentChatCreated = MeshCreateConversationResult & {
   environmentId?: string | null
   container?: { machine: string; environmentId: string | null }
+  /**
+   * Why its first message was not sent, for an agent that joined a chat: the
+   * agent is there without it. A new chat whose first message did not go is
+   * refused instead.
+   */
+  firstMessageFailed?: string
 }
 
 /**
@@ -438,7 +452,8 @@ function firstMessageTaken(
  * pictures or files, the chat is started without its prompt, and the prompt
  * is then sent with them under its session, as a message to a chat on that
  * machine is; a chat whose first message did not go is put to rest there,
- * and refused here.
+ * and refused here. An agent that joins a chat leaves that chat as it is: when
+ * its first message did not go, it is answered as started, with the reason.
  */
 export async function createEnvironmentChat(
   target: EnvironmentTarget,
@@ -467,13 +482,14 @@ export async function createEnvironmentChat(
   if (refused) return { ok: false, code: 'folder_missing', message: refused }
   const create = {
     commandId: launch.commandId ?? environmentCommandId(),
-    // The workspace names the project the picker chose, not a chat to join,
-    // so the chat is asked for as a new one; under no project it is new by what it is.
+    // The workspace names the project the picker chose, unless it names a chat
+    // to join, so the chat is asked for as a new one; under no project it is
+    // new by what it is.
     ...(launch.noProject
       ? { noProject: true as const }
       : folder
         ? { folder }
-        : { workspaceId: launch.workspaceId!, newChat: true }),
+        : { workspaceId: launch.workspaceId!, ...(launch.joinsChat ? {} : { newChat: true }) }),
     ...(launch.cli ? { cli: launch.cli } : {}),
     // With pictures or files the prompt is the first message's words, sent once they are up.
     ...(launch.prompt && !carries ? { prompt: launch.prompt } : {}),
@@ -558,7 +574,7 @@ export async function createEnvironmentChat(
   if (!answer.ok) return answer
   const { created, first, environmentId } = answer.value
   const conversation = created.conversation
-  if (first !== null) {
+  if (first !== null && !launch.joinsChat) {
     // An empty chat nobody asked for is put to rest there, so it does not sit in its list.
     void askEnvironment(target, STUDIO_CHAT_LIFECYCLE_CAPABILITY, discoveryUnsupported, (client) =>
       client.rpc['conversation.settle']({ workspaceId: conversation.workspaceId, commandId: environmentCommandId() }),
@@ -579,6 +595,7 @@ export async function createEnvironmentChat(
     modelId: conversation.modelId,
     worktree: conversation.worktree ?? null,
     ...(conversation.container ? { container: conversation.container } : {}),
+    ...(first !== null ? { firstMessageFailed: first } : {}),
   }
 }
 

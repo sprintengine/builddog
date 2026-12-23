@@ -183,6 +183,20 @@ test.skipIf(!DOCKER_TESTS)(
       }
       const root = machinePath('docker', '/home/dev/app')
 
+      // Search in files there: the machine has git and no ripgrep, and the
+      // server tree carries none, so git searches.
+      assert.equal(fixture.exec('command -v rg || echo none', 'dev').trim(), 'none')
+      const found = await connection.owner.request('files.searchContent', {
+        rootPath: '/home/dev/app',
+        query: 'project on',
+      })
+      assert.ok(found.ok, JSON.stringify(found))
+      assert.equal(found.engine, 'git')
+      assert.deepEqual(
+        found.results.map(({ path, lineNumber, column, lineText }) => ({ path, lineNumber, column, lineText })),
+        [{ path: '/home/dev/app/README.md', lineNumber: 1, column: 3, lineText: 'A project on build-box.' }],
+      )
+
       // New chat with a name typed: cut on Enter, from the machine's own pool.
       const named = await createNewChatWorktree(root, 'fix-login', null)
       assert.ok(named.ok, JSON.stringify({ named, diagnostics }))

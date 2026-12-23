@@ -46,12 +46,11 @@ import { copy as appCopy } from '../../../../../shared/copy'
 // checkout: "Create MR", "Create a merge request".
 //
 // Where the work is done is the host's (`pullRequestHost.ts`): this
-// computer's shell for a chat here, the paired machine for a chat there
-// (owner ruling 2026-10-18), which drafts with its own text generation
-// settings and records the pull request itself. Opening a page and the
-// clipboard stay here, in front of the person. A chat on WSL or an SSH
-// machine draws no button, because its git and `gh` are not here and nothing
-// there answers for them.
+// computer's server for a chat here, and the server of the machine that holds
+// the chat for one anywhere else: a paired desktop, a WSL distribution, an SSH
+// machine or a container (owner ruling 2026-10-18). It drafts with its own
+// text generation settings and records the pull request itself. Opening a page
+// and the clipboard stay here, in front of the person.
 //
 // The flow belongs to the chat, not the control: the panel unmounts whenever
 // it closes or a tool takes the column, and a step in progress or a failure

@@ -3,6 +3,7 @@ import React from 'react'
 import { sortByLastUse } from '../../../../../shared/project-frecency'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
+import { projectFolderKey } from '../../../../../shared/host-paths'
 import { basename } from '../../../utils/paths'
 import { showToast } from '../../../store/toastStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -135,13 +136,13 @@ export function ProjectScopePicker({
   // A recent folder inside a worktree container (a pool slot, `chat-…`) was a
   // chat's worktree, opened from the hub: it offers its project instead.
   const recentOptions = React.useMemo<ProjectScopeOption[]>(() => {
-    const open = new Set(options.map((option) => folderPathKey(option.path)))
+    const open = new Set(options.map((option) => projectFolderKey(option.path)))
     const seen = new Set<string>()
     const recents: ProjectScopeOption[] = []
     for (const path of storedRecentFolders) {
       const project = workspaceProjectRootOf({ folderPath: path })
       if (!project || isProjectlessChatsRoot(project)) continue
-      const key = folderPathKey(project)
+      const key = projectFolderKey(project)
       if (open.has(key) || seen.has(key)) continue
       seen.add(key)
       recents.push({ path: project, label: basename(project) || project })
@@ -349,10 +350,4 @@ export function ProjectScopePicker({
       />
     </Popover>
   )
-}
-
-// One key per folder whatever the separator or trailing slash, so an open
-// project and its recent-folders twin count once.
-function folderPathKey(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
 }

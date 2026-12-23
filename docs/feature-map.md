@@ -269,6 +269,18 @@ shows the same chat as starting over New (`StartingChatScreen` in
 `src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,
 `mobile/src/features/conversations/launchLogic.regression.test.js`.
+A chat in a WSL distribution takes its folder from this computer's project list, so a folder opened for one is kept
+there as a clone is: `browseNewChatProject` in `src/renderer/src/components/workspace/WorkspaceManager.tsx` as the
+folder is picked, and `rememberProject` in `environmentNewChat.ts` once the chat has started (a fresh container's
+project too). The list also takes the projects of the chats that those distributions list (`newChatProjectOptionsOf` in
+`src/renderer/src/components/workspace/workspaceManagerHelpers.ts`), one per folder however it is spelled
+(`projectFolderKey` in `src/shared/host-paths.ts`). The distribution that a folder on a Windows drive was last opened on
+is kept with it (`projectHosts` in the app settings), and New chat stands on it when the folder is picked, also after a
+restart (`defaultNewChatHostId` in `newChatMachines.ts`); opening the folder on this PC clears it. An SSH machine and a
+paired desktop list their own projects. New chat over a chat on any machine
+opens on that machine and project (`newChatInheritedRemoteProject`, and `newChatInheritedWslProject` for a distribution,
+which a folder on a Windows drive does not name). Tests:
+`src/renderer/src/components/workspace/workspaceManagerHelpers.test.ts`.
 Its project and machine chips are sliding menus: the project chip in
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
@@ -301,7 +313,7 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
-Git, New project and No project, in the project pill's pop-out
+Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
 (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
 field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the
@@ -370,12 +382,42 @@ undo goes back through the chat's own server by the row's own calls, and a newer
 `mobile/src/features/conversations/ChatsContext.tsx`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatUndo.test.ts`.
 
+**Going from chat to chat with the keyboard** (the number keys and their hints, next and previous chat, the next
+chat that needs you): the sidebar's
+chats on every machine as one list, and which of them are passed over, in
+`src/renderer/src/components/workspace/sidebar/railChats.ts`; the order they are drawn in, read from the sidebar's tree,
+in `src/renderer/src/components/workspace/manager/numberedChats.ts`; the hints on the rows in
+`src/renderer/src/components/workspace/sidebar/useChatJumpHints.ts`; which chats wait on the person, and in what order,
+in `src/renderer/src/components/workspace/nextWaitingChat.ts`. The commands run in
+`src/renderer/src/components/workspace/WorkspaceManager.tsx`, which the sidebar hands every other machine's chats to
+(`onEnvironmentChatsChange`), because no record here stands for one. The move on to the next chat after a Settle or a
+Snooze of the one in front reads the same list (`handOffFrom` in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`), and so does the Home badge on the app rail
+(`chatsWantingYou`, added up in `src/renderer/src/components/workspace/useRailBadges.ts`). Tests:
+`src/renderer/src/components/workspace/useRailBadges.test.tsx`,
+`src/renderer/src/components/workspace/manager/numberedChats.test.ts`,
+`src/renderer/src/components/workspace/nextWaitingChat.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
+
+**Several chats at once in the sidebar** (Shift-click and ⌘-click or Ctrl-click, then one menu): the selection in
+`src/renderer/src/components/workspace/sidebar/sidebarBulkSelection.ts`, the menu in
+`src/renderer/src/components/workspace/sidebar/BulkChatContextMenu.tsx`, and what each item does in
+`src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`runBulkAction`), which asks each chat's own machine. The
+menu says how many of the chats each item reaches. Tests:
+`src/renderer/src/components/workspace/WorkspaceSidebar.bulkSelect.test.tsx`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`.
+
 **Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
 the first message and then by a model when model-written titles are on, in the process that runs the chat
 (`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its
 transcript in `src/main/conversation-index.ts`. An ACP agent that names its session with a `session_info_update`
 sets that thread title as a generated one, which never replaces a name the person typed
-(`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
+(`src/main/providers/acp-conversation-provider.ts`). Regenerate title (the row menu, `chat.regenerateTitle`, and a
+selection's menu) is `conversation.regenerateTitle`, asked of the machine the chat lives on, this computer's included:
+`regenerate` in the same titler, reached through `src/server/chat-lifecycle/chat-lifecycle-domain.ts`. F2 renames the
+open chat in its row, on any machine (`src/renderer/src/components/workspace/WorkspaceSidebar.tsx`). Tests:
+`src/main/text-generation/chat-titler.test.ts`, `src/main/automation/tailnet/tailnet-studio-chat-title.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
 **How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
@@ -539,7 +581,8 @@ sidebar row (`shellLinesThere` in `src/renderer/src/components/workspace/termina
 (`terminal.focus` on Cmd+J, `terminal.newFromTerminal`, `terminal.stop`) focus, open and stop them as a local chat's.
 A paired chat's layer that is not in front has its shells' output held on that server, as a local layer's is
 (`pairedShellPaints` in `src/renderer/src/components/workspace/manager/terminalPaintVisibility.ts`). The same holds
-for an SSH machine's chat, whose shells its own server lists. A CLI agent's
+for an SSH machine's chat, whose shells its own server lists, and for a chat on a machine that a paired desktop
+carries this window to (`relay:`), over the carried connection. A CLI agent's
 terminal there is not drawn here: it would need a record of the agent. The phone has no terminals. Tests:
 `src/renderer/src/studio/terminals.test.ts`, `src/renderer/src/studio/terminals.paired.test.ts`,
 `src/renderer/src/components/panels/agentChat/paneChat.test.ts`,
@@ -967,13 +1010,24 @@ machine here (`ssh://<id>/…`, a WSL share, a paired desktop's `paired://<pairi
 `src/shared/machine-paths.ts` and `src/shared/machine-spelling.ts`), and its files, git and change streams are asked
 of that machine's own server over the connection its chats use (`src/renderer/src/studio/paneStudio.ts`,
 `followMachinePush`). A save is conditional on the text the editor last read (`ifTextHash`, the hash in
-`src/shared/text-hash.ts`), checked by the server that holds the file. Tests:
+`src/shared/text-hash.ts`), checked by the server that holds the file. Go to file and Search in files
+(`src/renderer/src/components/ui/CommandPalette.tsx`) look in the folder of the chat in front, on that chat's machine
+(`usePaneFolder` in `src/renderer/src/components/panels/agentChat/paneFolder.ts`). The server there searches text
+(`src/main/filesystem-search.ts`) with the ripgrep that BuildDog carries, else the machine's own `rg`, else `git grep`:
+the server tree that WSL, SSH machines and containers run carries no ripgrep (`src/main/ripgrep-binary.ts`). Tests:
+`src/main/filesystem-search.test.ts`, `src/main/ripgrep-binary.test.ts`,
+`src/renderer/src/components/ui/CommandPalette.machineChat.test.tsx`,
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
-another machine is followed on its own server). Doc: `docs/design/agent-changes.md`.
+another machine is followed on its own server). A chat's Create PR
+(`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
+whichever machine that is (`src/renderer/src/components/panels/agentChat/pullRequestHost.ts`,
+`src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
+`pullRequests.createState` to `pullRequests.create` (capability `pull-request-create`). Tests:
+`AgentChatView.paired.test.tsx`. Doc: `docs/design/agent-changes.md`.
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
@@ -1058,7 +1112,11 @@ strip has a "+" beside its tabs (`PaneStripAddMenu` in `PaneLayoutTabs.tsx`, dra
 `renderTabSet` in `src/renderer/src/components/workspace/WorkspaceLayout.tsx`). It lists the tools that a chat can
 open, and the one picked opens in that strip (`openPaneTabInStrip` in `usePaneTabDocking.ts`). A tool that is
 only ever open once, such as Files, moves into that strip. On a strip of chats or terminals the menu starts with
-New agent, except beside a chat on another machine, where it lists that machine's panels and no New agent.
+New agent. Beside a chat on another machine it lists that machine's panels, and New agent offers that machine's agents and
+models (`inChat` in `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`). The agent is made in that chat
+by that machine's own server (`src/renderer/src/components/workspace/manager/environmentNewAgent.ts`), with no record of it
+here, and takes the place of the New agent tab. New agent is left out where this computer may only follow that machine's
+chats, and a CLI in a terminal is offered only beside this computer's own chats.
 The shortcut for a new tab (`pane.add`) opens the "+" of the strip that the chat is in.
 Every tool tab paints the surface colour (`--bg-surface`), so a browser or the Library matches Files beside it rather
 than the window's ground. Open files are placed
@@ -1170,6 +1228,12 @@ and `browserPick.ts`, handed to the composer by
 the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
 `src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
 `src/shared/chat-quotes.test.ts`.
+A picture of the page (Save to workspace, Send to agent): kept with the project's other captures on the chat's own
+machine, by `saveCapture.ts` beside the tab. Main writes it for a chat here (`captureScreenshot` in
+`browser-manager.ts`), and another machine's server is handed it (`captureImage`, then `files.saveDroppedImage` with a
+`folderPath`, `saveCapture` in `src/server/files/studio-file-system.ts`). Tests:
+`src/renderer/src/components/workspace/pane/browser/BrowserTab.capture.test.tsx`,
+`src/server/files/studio-file-system.test.ts`.
 
 ## Running on its own
 

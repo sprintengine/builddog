@@ -3055,7 +3055,7 @@ export const en = {
     // src/main/ripgrep-binary.ts
     ripgrepBinary: {
       searchCantRunRipgrepIsnt: (platform: unknown, arch: unknown, error: unknown) =>
-        `Search can't run: ripgrep isn't installed for ${platform}-${arch} (${error}).`,
+        `Search can't run: ripgrep isn't installed for ${platform}-${arch} (${error}). Install ripgrep or Git there to search.`,
       searchCantRunRipgrepIs: (path: unknown) =>
         `Search can't run: ripgrep is missing from this copy of BuildDog (${path}).`,
       searchCantRunRipgrepAt: (binaryPath: unknown, code: unknown) =>
@@ -3443,6 +3443,8 @@ export const en = {
     // src/main/filesystem-search.ts
     filesystemSearch: {
       ripgrepExitedWithCode: (code: number | null) => `ripgrep exited with code ${code ?? 'unknown'}.`,
+      gitExitedWithCode: (code: number | null) => `Search can't run: git exited with code ${code ?? 'unknown'}.`,
+      gitCouldNotStart: (error: string) => `Search can't run: git could not be started (${error}).`,
       searchRootIsNotA: 'Search root is not a directory.',
     },
     // src/main/forge-pull-request.ts
@@ -5189,6 +5191,12 @@ export const en = {
         `"${cli}" can’t tell BuildDog what its agent is doing, so you can’t use it as an agent.`,
     },
     textGeneration: {
+      // src/main/text-generation/chat-titler.ts
+      chatTitler: {
+        chatNamingIsOffOr: 'Chat naming is off, or none of the installed agents can do it.',
+        sendAMessageFirst: 'Send a message first, so there’s something to name this chat after.',
+        theModelReturnedNoTitle: "The model didn't return a title.",
+      },
       // src/main/text-generation/text-generation-service.ts
       textGenerationService: {
         hasNoTextGenerationBackend: (cli: unknown) => `${cli} can’t write text for BuildDog.`,
@@ -7654,6 +7662,7 @@ export const en = {
       pullRequestHost: {
         itWasNotRecorded: 'Couldn’t link the pull request to this chat.',
         theDraftCouldNotBe: (message: unknown) => `Couldn’t write the draft: ${message}`,
+        onMachine: (machine: string, message: string) => `On ${machine}: ${message}`,
       },
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {
@@ -9524,7 +9533,8 @@ export const en = {
         fromGit: 'From Git',
         new: 'New',
         noProject: 'No project',
-        desktop: 'Desktop',
+        changeDesktop: (name: string) => `${name}. Choose another desktop`,
+        offline: 'Offline',
         noProjectsOpenOn: (name: string) => `No projects open on ${name}.`,
         openAFolderOn: (name: string) => `Open a folder on ${name}`,
         newProjectOn: (name: string) => `New project on ${name}`,
@@ -10153,6 +10163,11 @@ export const en = {
         noFlagTheCLIS: "Uses the CLI's own settings.",
         bypass: 'Bypass',
       },
+      // mobile/src/features/conversations/recentSetupLogic.ts
+      recentSetups: {
+        autoAccess: 'Auto access',
+        defaultAccess: 'Desktop default',
+      },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
         standard: 'Standard',
@@ -10185,12 +10200,9 @@ export const en = {
         theChatDidNotStart: 'The chat didn’t start.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
-        isnTOpenOnOpen: (projectName: unknown, name: unknown) =>
-          `${projectName} isn't open on ${name}. Open it there, or pick another machine.`,
         didnTAnswerIsTailscale: (name: unknown) => `${name} didn't answer. Is Tailscale on for both devices?`,
-        runsOn: (desktopName: unknown) => `Runs on ${desktopName}`,
-        chooseTheMachineItRuns: 'Choose the machine it runs on.',
         project: (projectName: unknown) => `Project ${projectName}`,
+        projectOn: (projectName: unknown, desktopName: unknown) => `Project ${projectName}, on ${desktopName}`,
         worktree: 'Worktree',
         noWorktree: 'No worktree',
         runsInItsOwnWorktree: 'Runs in its own worktree. Turn off to use the project folder.',
@@ -10216,7 +10228,6 @@ export const en = {
         desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
         agentAndModel: 'Agent and model',
         access2: 'Access',
-        lookingFor: (project: string) => `Looking for ${project} there…`,
         scheduledOn: (desktop: string, schedule: string | undefined) =>
           `Scheduled on ${desktop} · ${schedule ?? 'on its schedule'}`,
         fromLabel: 'from',
@@ -14555,12 +14566,6 @@ export const en = {
     },
   },
   store: {
-    // src/renderer/src/store/generatedWorkspaceTitle.ts
-    generatedWorkspaceTitle: {
-      modelTitlesAreOffOr: 'Chat naming is off, or none of your installed agents can do it.',
-      noMessageOfYoursTo: 'Send a message first, so there’s something to name this chat after.',
-      theModelAnsweredWithNo: "The model didn't return a title.",
-    },
     // src/renderer/src/store/slices/workspacesSlice.ts
     workspacesSlice: {
       wasNotChanged: (name: unknown) => `“${name}” wasn’t changed`,
@@ -14699,6 +14704,8 @@ export const en = {
         `${machineName} can’t rename its chats from here yet. Update BuildDog there.`,
       canTSwitchAutoCompact: (machineName: string) =>
         `${machineName} can’t switch Auto compact on its chats from here yet. Update BuildDog there.`,
+      canTRegenerateItsTitles: (machineName: string) =>
+        `${machineName} can’t regenerate its chats’ titles from here yet. Update BuildDog there.`,
       canTMoveItsChats: (machineName: string) =>
         `${machineName} can’t move its chats to another project from here yet. Update BuildDog there.`,
     },
@@ -17323,6 +17330,7 @@ export const en = {
       // src/server/chat-lifecycle/chat-lifecycle-domain.ts
       chatLifecycleDomain: {
         theChatWasNotDeleted: 'The chat was not deleted.',
+        theChatIsNoLongerHere: 'This chat is no longer on this machine.',
         aPairedDeviceMovesA:
           'From a paired device, you can only move a chat to a folder inside a project that is open on this machine.',
       },
@@ -20689,6 +20697,9 @@ export const en = {
       startedInTheBackground: 'Started in the background',
       open: 'Open',
       couldNotStartAChat: (machineName: unknown) => `Couldn’t start a chat on ${machineName}`,
+      couldNotStartAnAgent: (machineName: unknown) => `Couldn’t start an agent on ${machineName}`,
+      yourMessageIsInDrafts: (reason: string) => `${reason} Your message is in Drafts.`,
+      agentStartedWithoutItsMessage: 'The agent started, but your message wasn’t sent',
       chatNotStarted: 'Chat not started',
       aChatAgentInWslStartsThere: (machineName: unknown) =>
         `To start a chat in ${machineName}, open New chat and pick ${machineName} there. Or start a terminal agent here.`,
@@ -20752,7 +20763,7 @@ export const en = {
       itCanBeSettledOnce: 'It can be settled once its agents finish.',
       wasNotRenamed: (name: unknown) => `${name} was not renamed`,
       thereSNothingInIt: 'Send a message first before generating a title.',
-      wasNotRenamed2: (before: unknown) => `${before} was not renamed`,
+      itsMachineCannotNameIt: (machineName: string) => `${machineName} can’t generate a title for it right now.`,
       agentNotMoved: 'Agent not moved',
       alreadyHasThisAgentDrop: (name: unknown) => `${name} already has this agent. Drop it on New chat instead.`,
       chatsWereNotRenamed: (length: unknown) => `${length} chats were not renamed`,

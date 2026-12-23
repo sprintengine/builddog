@@ -16,11 +16,14 @@ export function Toggle({
   value,
   onValueChange,
   label,
+  hint,
   disabled = false,
 }: {
   value: boolean;
   onValueChange: (next: boolean) => void;
   label: string;
+  /** What a screen reader adds to the label. */
+  hint?: string;
   disabled?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -28,6 +31,7 @@ export function Toggle({
 
   return (
     <Pressable
+      accessibilityHint={hint}
       accessibilityLabel={label}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}

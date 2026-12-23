@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
+import { useSessionData } from "../../navigation/SessionDataProvider";
 import { loadProjectPicks, rememberProjectPick } from "../../storage/projectPicks";
+import { desktopStatus } from "../fleet/fleetLogic";
 import { useChats } from "./ChatsContext";
 import { pickableProjects, projectNewChatStart, type PickableProject, type ProjectPicks } from "./conversationListLogic";
 import type { NewChatStart } from "./folderPickLogic";
+import { newChatDesktops } from "./projectChoiceLogic";
 
 export interface ProjectChoice {
   deviceId: string;
@@ -15,6 +18,19 @@ export interface ProjectChoice {
 }
 
 type StartableDesktop = ReturnType<typeof useChats>["desktops"][number];
+
+/**
+ * The desktops that New lists. One that is not answering is there too, and is
+ * offered only where this phone may start a chat on it (`canStart`).
+ */
+export function useNewChatDesktops() {
+  const { desktops } = useChats();
+  const { sessions } = useSessionData();
+  return newChatDesktops(desktops, (deviceId) => {
+    const paired = sessions.find((entry) => entry.deviceId === deviceId);
+    return paired ? desktopStatus(paired) : null;
+  });
+}
 
 export type ProjectGroup = {
   desktop: StartableDesktop;

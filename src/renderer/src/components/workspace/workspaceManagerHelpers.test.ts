@@ -9,6 +9,7 @@ import {
   getSessionItems,
   groupSessionItems,
   newChatInheritedRemoteProject,
+  newChatInheritedWslProject,
   soloChatRefusal,
   activeLayerOf,
   newChatInheritedScope,
@@ -552,6 +553,31 @@ test('New chat offers each project once, never a chat worktree folder, with its 
   ])
 })
 
+test("New chat offers a WSL chat's project, which has no record here, once however it is spelled", () => {
+  const row = (route: string, projectFolder: string | null, workspaceRoot = projectFolder, lastUserMessageAt = 5) => ({
+    route,
+    projectFolder,
+    workspaceRoot,
+    lastUserMessageAt,
+  })
+  const here = { id: 'here', name: 'here', folderPath: 'C:\\code\\app', createdAt: 1 } as unknown as Workspace
+  const options = newChatProjectOptionsOf(
+    [here],
+    [
+      row('wsl:Ubuntu', 'c:\\Code\\app\\'),
+      row('wsl:Ubuntu', '\\\\wsl.localhost\\Ubuntu\\home\\dev\\api'),
+      row('wsl:Ubuntu', '\\\\wsl$\\Ubuntu\\home\\dev\\api', undefined, 9),
+      row('wsl:Ubuntu', null, null),
+      row('ssh:build-box', 'ssh://build-box/home/dev/far'),
+      row('tailnet:c1', '/Users/dev/far'),
+    ],
+  )
+  assert.deepEqual(options, [
+    { path: 'C:\\code\\app', label: 'app', lastUsedAt: 5 },
+    { path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\api', label: 'api', lastUsedAt: 9 },
+  ])
+})
+
 test('New chat never offers the chats started without a project as a project', () => {
   const chat = (id: string, folderPath: string): Workspace =>
     ({ id, name: id, folderPath, createdAt: 1 }) as unknown as Workspace
@@ -597,20 +623,53 @@ test('New chat opens on the project an open worktree chat was cut from, never th
   assert.equal(newChatInheritedScope('/Users/dev/site', null, slot), '/Users/dev/site')
 })
 
-test("New chat over a paired machine's chat opens on that chat's project there", () => {
-  // The chat in front, by its address: a paired desktop's chat there.
+test("New chat over another machine's chat opens on that chat's project there", () => {
+  // The chat in front, by its address: a paired desktop's, an SSH machine's
+  // (a container is reached as one), or a machine's that a paired desktop
+  // carries this window to. The chat's own id over there seats the pick.
+  for (const route of ['tailnet:conn-mac-mini', 'ssh:box1', 'relay:conn-mac-mini.env-1'])
+    assert.deepEqual(newChatInheritedRemoteProject(undefined, null, { route, chatId: 'ws-chat-7' }), {
+      route,
+      workspaceId: 'ws-chat-7',
+    })
   const remote = { route: 'tailnet:conn-mac-mini', chatId: 'ws-chat-7' }
-  // The chat's own id over there seats the pick.
-  assert.deepEqual(newChatInheritedRemoteProject(undefined, null, remote), {
-    route: 'tailnet:conn-mac-mini',
-    workspaceId: 'ws-chat-7',
-  })
-  // A local chat, an SSH machine's, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
+  // A local chat, a WSL distribution's (picked by its folder), a folder handed in on purpose, or a draft parked on a local project hand on nothing.
   assert.equal(newChatInheritedRemoteProject(undefined, null, { route: null, chatId: 'ws-1' }), null)
-  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: 'ssh:box1', chatId: 'ws-1' }), null)
+  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: 'wsl:Ubuntu', chatId: 'ws-1' }), null)
   assert.equal(newChatInheritedRemoteProject(null, null, remote), null)
   assert.equal(newChatInheritedRemoteProject('/Users/dev/site', null, remote), null)
   assert.equal(newChatInheritedRemoteProject(undefined, '/Users/dev/site', remote), null)
+})
+
+test("New chat over a WSL chat opens in that chat's folder, on that distribution", () => {
+  const linuxProject = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
+  const row = (workspaceId: string, workspaceRoot: string | null, projectFolder = workspaceRoot) => ({
+    route: 'wsl:Ubuntu',
+    workspaceId,
+    workspaceRoot,
+    projectFolder,
+  })
+  const rows = [
+    row('windows', 'C:\\code\\app'),
+    row('linux', linuxProject),
+    row('worktree', '\\\\wsl.localhost\\Ubuntu\\home\\dev\\.builddog-worktrees\\app\\pool-01', linuxProject),
+  ]
+  const over = (chatId: string, route: string | null = 'wsl:Ubuntu') =>
+    newChatInheritedWslProject(undefined, null, { route, chatId }, rows)
+  // A folder on a Windows drive names no distribution, so the distribution goes with it.
+  assert.deepEqual(over('windows'), { folderPath: 'C:\\code\\app', hostId: 'wsl:Ubuntu' })
+  assert.deepEqual(over('linux'), { folderPath: linuxProject, hostId: 'wsl:Ubuntu' })
+  assert.deepEqual(
+    over('worktree'),
+    { folderPath: linuxProject, hostId: 'wsl:Ubuntu' },
+    'the project, not the worktree',
+  )
+  assert.deepEqual(over('unlisted'), { folderPath: null, hostId: 'wsl:Ubuntu' })
+  assert.equal(over('windows', null), null)
+  assert.equal(over('windows', 'ssh:box1'), null)
+  const front = { route: 'wsl:Ubuntu', chatId: 'windows' }
+  assert.equal(newChatInheritedWslProject('/Users/dev/site', null, front, rows), null, 'a folder handed in wins')
+  assert.equal(newChatInheritedWslProject(undefined, 'C:\\code\\other', front, rows), null, 'and so does a draft')
 })
 
 // The Sessions list is what runs: a chat at rest holds no process, and a

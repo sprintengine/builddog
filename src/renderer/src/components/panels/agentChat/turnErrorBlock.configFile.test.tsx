@@ -90,8 +90,10 @@ test('a paired desktop’s config failure opens that desktop’s file, by its ad
   expect(opened.map((input) => input.path)).toEqual(['paired://c1/home/dev/.codex/config.toml'])
 })
 
-test('a chat on a machine that a paired desktop carries this window to offers nothing to open', () => {
-  expect(draw('relay:c1.env-desk-b-00000000000001')).toBeUndefined()
-  expect(host.textContent).toContain('/home/dev/.codex/config.toml')
-  expect(opened).toEqual([])
+test('a chat on a machine that a paired desktop carries this window to opens that machine’s file', () => {
+  const button = draw('relay:c1.env-desk-b-00000000000001')
+  act(() => button!.click())
+  expect(opened.map((input) => input.path)).toEqual([
+    'paired://c1.env-desk-b-00000000000001/home/dev/.codex/config.toml',
+  ])
 })

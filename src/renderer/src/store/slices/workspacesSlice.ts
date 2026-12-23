@@ -39,6 +39,7 @@ import { noteChatOpened } from '../../components/panels/agentChat/unreadDivider'
 import { hostIdToRecord } from '../../../../shared/execution-host'
 import { instantiateTemplateAgentIds } from '../../../../shared/agent-ids'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../utils/workspaceWorktree'
+import { projectFolderKey } from '../../../../shared/host-paths'
 import { isProjectlessChatsRoot } from '../../../../shared/projectless-chats'
 import { normalizeProjectRootKey } from '../../utils/projectKnowledge'
 import { normalizeRecentWorkspaceFolders } from './settingsSlice'
@@ -1482,7 +1483,7 @@ export function createWorkspacesSlice(
     forgetFolder: (folderPath) =>
       set((state) => {
         if (!folderPath) return
-        const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
+        const normalize = projectFolderKey
         const key = normalize(folderPath)
         const before = state.workspaces
         state.workspaces = state.workspaces.filter((ws) => {

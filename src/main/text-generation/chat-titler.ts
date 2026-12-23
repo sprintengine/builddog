@@ -42,6 +42,7 @@ import {
   type TextGenerationEngineSettings,
 } from '../../shared/text-generation/contract'
 import { deriveWorkspaceTitle } from '../../shared/workspace-title'
+import { copy } from '../../shared/copy'
 
 /** A workspace as the titler reads it: the name, and whether it is still the app's to change. */
 type TitledWorkspace = { name: string; titleLocked?: boolean }
@@ -66,11 +67,23 @@ export type ChatTitlerDeps = {
   cliRuntimes: () => ChatTitleRequest['cliRuntimes']
   /** Aborting `signal` stops the CLI that is writing. */
   generate: (request: ChatTitleRequest & { signal: AbortSignal }) => Promise<TextGenerationResult>
+  /** The first message that the person sent in the chat, or null when none is kept. */
+  firstPrompt: (workspaceId: string) => Promise<string | null>
   /** Where a title that did not come is written down. */
   log?: (message: string) => void
 }
 
+/** A title written on request, not yet on the chat; or why there is none. */
+export type RegeneratedTitle =
+  { ok: true; title: string } | { ok: false; code: 'conflict' | 'unavailable'; message: string }
+
 export type ChatTitler = {
+  /**
+   * "Regenerate title", from any device: a title for the chat from its first
+   * message. The person asked, so neither a locked name nor the one call per
+   * chat holds it back, and a failure is said rather than logged.
+   */
+  regenerate: (workspaceId: string) => Promise<RegeneratedTitle>
   /**
    * Stop following the chats, and stop the CLIs that still write a title.
    * Settles once they have ended, or after `waitMs`, so that none outlives the
@@ -137,11 +150,24 @@ export function createChatTitler(
     deps.rename(workspaceId, title)
   }
 
+  const engineNow = () => resolveTextGenerationEngine(deps.settings(), deps.candidateClis(), deps.installed)
+
+  async function regenerate(workspaceId: string): Promise<RegeneratedTitle> {
+    const words = copy.main.textGeneration.chatTitler
+    const engine = engineNow()
+    if (!engine) return { ok: false, code: 'conflict', message: words.chatNamingIsOffOr }
+    const prompt = await deps.firstPrompt(workspaceId).catch(() => null)
+    if (!prompt) return { ok: false, code: 'conflict', message: words.sendAMessageFirst }
+    const result = await generate({ prompt, engine, cliRuntimes: deps.cliRuntimes() })
+    if (!result.ok) return { ok: false, code: 'unavailable', message: result.message }
+    const title = result.value.trim()
+    return title ? { ok: true, title } : { ok: false, code: 'unavailable', message: words.theModelReturnedNoTitle }
+  }
+
   function onEvent(event: ConversationEvent): void {
-    if (disposed || event.type !== 'user_message') return
-    if (readConversationMessageOrigin(event.payload?.origin)) return
-    const prompt = typeof event.payload?.text === 'string' ? event.payload.text : ''
-    if (!prompt.trim()) return
+    if (disposed) return
+    const prompt = promptOf(event)
+    if (!prompt) return
     const workspaceId = event.workspaceId
     // A workspace this process does not hold is not its to name: a chat that
     // runs here for another machine's Studio is named there.
@@ -149,7 +175,7 @@ export function createChatTitler(
     if (!workspace || workspace.titleLocked) return
     const interim = autoTitle(workspaceId, prompt)
     if (asked.has(workspaceId)) return
-    const engine = resolveTextGenerationEngine(deps.settings(), deps.candidateClis(), deps.installed)
+    const engine = engineNow()
     if (!engine) return
     asked.add(workspaceId)
     void generateWithRetry({ prompt, engine, cliRuntimes: deps.cliRuntimes() })
@@ -171,6 +197,7 @@ export function createChatTitler(
   })
 
   return {
+    regenerate,
     dispose: async (waitMs = CLOSE_WAIT_MS) => {
       disposed = true
       unsubscribe()
@@ -181,6 +208,13 @@ export function createChatTitler(
       clearTimeout(timer)
     },
   }
+}
+
+/** What the person wrote in this event; null for anything else, a message of Studio's own included. */
+export function promptOf(event: ConversationEvent): string | null {
+  if (event.type !== 'user_message' || readConversationMessageOrigin(event.payload?.origin)) return null
+  const text = event.payload?.text
+  return typeof text === 'string' && text.trim() ? text : null
 }
 
 function describeEngine(engine: ChatTitleRequest['engine']): string {
