@@ -34,7 +34,7 @@ import {
 import { createToolDetailCache, readToolDetail, type ToolDetail } from "./toolOutput";
 import { ToolOutputPanel, type ToolDetailState } from "./ToolOutputPanel";
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
-import { toolPicture } from "./conversationImageLogic";
+import { picturesOfSteps, toolPicture } from "./conversationImageLogic";
 import { DisclosureGlyph, SideQuestionGlyph, ThoughtGlyph, ToolKindGlyph } from "./toolGlyphs";
 import {
   type ConversationAgentNotice,
@@ -321,12 +321,33 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
       ) : (
         settled.map((tool) => <ToolStepRow key={tool.id} tool={tool} source={source} />)
       )}
+      {source.images ? <StepPictures images={source.images} tools={settled} /> : null}
       {running.map((tool) => (
         <ToolStepRow key={tool.id} tool={tool} source={source} />
       ))}
       {cards.map((tool) => (
         <ShownStepCard key={tool.id} tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
       ))}
+    </View>
+  );
+}
+
+// Each is read whole from the chat's machine, over the phone's own connection.
+const PICTURES_UNDER_A_RUN = 4;
+
+/** What the agent looked at, small, under its run of steps, so that it is seen without opening a step. */
+function StepPictures({ images, tools }: { images: ChatImages; tools: RowTool[] }) {
+  const styles = useThemedStyles(createStyles);
+  const pictures = picturesOfSteps(tools);
+  if (!pictures.length) return null;
+  return (
+    <View style={styles.stepPictures}>
+      {pictures.slice(0, PICTURES_UNDER_A_RUN).map(({ toolUseId, image, label }) => (
+        <ConversationPicture key={`${toolUseId}:${image ?? ""}`} image={image} images={images} picture={{ label }} small toolUseId={toolUseId} />
+      ))}
+      {pictures.length > PICTURES_UNDER_A_RUN ? (
+        <Text style={styles.morePictures}>+{pictures.length - PICTURES_UNDER_A_RUN}</Text>
+      ) : null}
     </View>
   );
 }
@@ -920,6 +941,8 @@ const createStyles = (theme: Theme) => {
     },
     lineAdded: { color: colors.toneGood, backgroundColor: colors.toneGoodSoft },
     lineRemoved: { color: colors.toneError, backgroundColor: colors.toneErrorSoft },
+    stepPictures: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingVertical: space.xs },
+    morePictures: { ...typography.meta, color: colors.textSubtle },
     rail: {
       marginLeft: space.xs,
       paddingLeft: space.md,

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
@@ -14,6 +14,7 @@ import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
+import { sayWhereItGoes, SiteMark } from "./SiteMark";
 import { SourceBlock } from "./SourceBlock";
 import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
 import type { MarkdownAlertKind } from "../../../../src/shared/conversation/markdownAlerts";
@@ -589,6 +590,25 @@ const createChatMarkdown = (theme: Theme) => {
   });
   const rules: RenderRules = {
     ...base.rules,
+    // A web link has its site's mark in front of it, as on the desktop. The
+    // words are underlined on their own, so the line does not run under it.
+    link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
+      const href = readAttribute(node, "href");
+      const open = () => {
+        if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
+      };
+      return (
+        <Text
+          key={node.key}
+          accessibilityRole="link"
+          onPress={open}
+          onLongPress={sayWhereItGoes(href, open)}
+        >
+          <SiteMark href={href} color={String((StyleSheet.flatten(styles.link) as TextStyle).color)} />
+          <Text style={styles.link}>{children}</Text>
+        </Text>
+      );
+    },
     // A run of a reply's words, with a passage a quote marks lit in it.
     text: (node, _children, _parent, styles, inheritedStyles = {}) => (
       <MarkedText key={node.key} content={node.content} style={[inheritedStyles, styles.text]} />

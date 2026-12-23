@@ -473,7 +473,7 @@ const windowServices: ChatServices = {
     search: (rootPath, query, options) => windowChatServices().files.search(rootPath, query, options),
     cancelSearch: (channel) => windowChatServices().files.cancelSearch(channel),
     stat: (path) => windowChatServices().files.stat(path),
-    readImage: (path) => windowChatServices().files.readImage(path),
+    readImage: (path, purpose) => windowChatServices().files.readImage(path, purpose),
     repoRoot: (folderPath, hostId) => windowChatServices().files.repoRoot(folderPath, hostId),
   },
   planDocument: (input) => windowChatServices().planDocument(input),

@@ -44,12 +44,8 @@ import {
   MAX_ATTACHMENTS_PER_TURN,
   splitImageDataUrl,
 } from './agentChat/imageAttachments'
-import {
-  attachmentCountLabel,
-  attachmentPreviewUrl,
-  ComposerAttachmentStrip,
-  openAttachmentImage,
-} from './ComposerAttachmentStrip'
+import { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip } from './ComposerAttachmentStrip'
+import { systemViewer } from './agentChat/pictureViewer'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'
 import {
@@ -1468,8 +1464,8 @@ test('AgentChatView', async () => {
     'a text-only bubble is unchanged',
   )
 
-  // A thumbnail is a door, not a picture: clicking one hands the image to the
-  // operating system's viewer, so it has to be a real button with a name of its
+  // A thumbnail is a door, not a picture: clicking one opens it larger, and
+  // from there in the operating system's viewer, so it has to be a real button with a name of its
   // own — a bare <img> is what made the click do nothing at all.
   assert.ok(
     stripMarkup.includes('aria-label="Open screenshot.png"'),
@@ -1491,7 +1487,8 @@ test('AgentChatView', async () => {
         opened.push(input)
       },
     }
-    await openAttachmentImage(staged[0]!)
+    systemViewer(attachmentPreviewUrl(staged[0]!), staged[0]!.name).open()
+    await new Promise((resolve) => setTimeout(resolve))
     assert.deepEqual(
       opened,
       [{ mediaType: 'image/png', dataBase64: 'Zm9v', name: 'screenshot.png' }],
@@ -1506,7 +1503,8 @@ test('AgentChatView', async () => {
         throw new Error('no application knows how to open it')
       },
     }
-    await openAttachmentImage(staged[0]!)
+    systemViewer(attachmentPreviewUrl(staged[0]!), staged[0]!.name).open()
+    await new Promise((resolve) => setTimeout(resolve))
     for (const toast of useToastStore.getState().toasts) reported.push(`${toast.tone}:${toast.title}`)
     assert.ok(reported.includes('error:Couldn’t open that image'), 'a failed open is reported rather than swallowed')
     useToastStore.setState({ toasts: priorToasts })

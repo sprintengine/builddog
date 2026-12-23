@@ -966,7 +966,7 @@ test('a file step names its file once: the label has the name, the link beside i
   expect(row('/Users/dev/project/package.json')).toBe('Read package.json')
 })
 
-test('a generated picture shows under its row unopened, opens in the system viewer, and reveals where it was saved', async () => {
+test('a generated picture shows under its row unopened, opens larger and in the system viewer, and reveals where it was saved', async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -976,6 +976,10 @@ test('a generated picture shows under its row unopened, opens in the system view
     HTMLElement: dom.window.HTMLElement,
     Node: dom.window.Node,
     MutationObserver: dom.window.MutationObserver,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   }
@@ -1029,6 +1033,9 @@ test('a generated picture shows under its row unopened, opens in the system view
     expect(host.textContent).toContain('Generated image')
     await act(async () =>
       host.querySelector<HTMLButtonElement>('button[aria-label="Open A flat orange circle"]')!.click(),
+    )
+    await act(async () =>
+      dom.window.document.querySelector<HTMLButtonElement>('button[aria-label="Open in another app"]')!.click(),
     )
     expect(opened).toEqual([{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }])
     await act(async () =>
@@ -1228,4 +1235,17 @@ test("a row's open state is its view's: two views of chats with the same ids kee
   expect(inView('env-a:chat-1')).toContain('aria-expanded="true"')
   expect(inView('env-b:chat-1')).toContain('aria-expanded="false"')
   setConversationDisclosures('env-a:chat-1', ['tool:tool-shared'], false)
+})
+
+test('a web search shows the pages that it found as titled links', () => {
+  const output = `Web search results for query: "zoom"\n\nLinks: [{"title":"Zoom <b>in</b>","url":"https://github.com/a/b"}]\n\nTwo ways.`
+  const row = tool({ name: 'WebSearch', toolKind: 'web', input: { query: 'zoom' }, output })
+  const html = renderToStaticMarkup(<ToolBody tool={row} />)
+  const body = new JSDOM(html).window.document.body
+  const link = body.querySelector('a')!
+  expect(link.getAttribute('href')).toBe('https://github.com/a/b')
+  expect(link.textContent).toBe('Zoom <b>in</b>')
+  expect(link.querySelector('[data-site-mark]')).not.toBeNull()
+  expect(body.textContent).toContain('Two ways.')
+  expect(body.textContent).not.toContain('Links: [')
 })
