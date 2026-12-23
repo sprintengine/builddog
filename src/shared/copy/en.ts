@@ -2978,7 +2978,7 @@ export const en = {
     // src/main/ripgrep-binary.ts
     ripgrepBinary: {
       searchCantRunRipgrepIsnt: (platform: unknown, arch: unknown, error: unknown) =>
-        `Search can't run: ripgrep isn't installed for ${platform}-${arch} (${error}).`,
+        `Search can't run: ripgrep isn't installed for ${platform}-${arch} (${error}). Install ripgrep or Git there to search.`,
       searchCantRunRipgrepIs: (path: unknown) =>
         `Search can't run: ripgrep is missing from this copy of BuildDog (${path}).`,
       searchCantRunRipgrepAt: (binaryPath: unknown, code: unknown) =>
@@ -3366,6 +3366,8 @@ export const en = {
     // src/main/filesystem-search.ts
     filesystemSearch: {
       ripgrepExitedWithCode: (code: number | null) => `ripgrep exited with code ${code ?? 'unknown'}.`,
+      gitExitedWithCode: (code: number | null) => `Search can't run: git exited with code ${code ?? 'unknown'}.`,
+      gitCouldNotStart: (error: string) => `Search can't run: git could not be started (${error}).`,
       searchRootIsNotA: 'Search root is not a directory.',
     },
     // src/main/forge-pull-request.ts
@@ -7486,6 +7488,7 @@ export const en = {
       pullRequestHost: {
         itWasNotRecorded: 'Couldn’t link the pull request to this chat.',
         theDraftCouldNotBe: (message: unknown) => `Couldn’t write the draft: ${message}`,
+        onMachine: (machine: string, message: string) => `On ${machine}: ${message}`,
       },
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {

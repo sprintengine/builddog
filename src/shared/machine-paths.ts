@@ -12,12 +12,15 @@
 // network share's `\\server\share` is `paired://<pairing>//server/share`, so
 // every path of that desktop reads as one with forward slashes, as the
 // window's path helpers expect of a path on another machine. Its own server
-// is handed the path as it spells it.
+// is handed the path as it spells it. A server that the paired desktop carries
+// this window to (its WSL distribution, SSH machine or container) is named
+// after the pairing: `paired://<pairing>.<environment id>/home/dev/repo`.
 
 const PREFIX = 'ssh://'
 const PAIRED_PREFIX = 'paired://'
 const ID = /^[A-Za-z0-9_-]{1,64}$/u
-const PAIRING = /^[A-Za-z0-9_-]{1,128}$/u
+// A pairing's id, and the environment id of a server reached through it. Neither has a dot.
+const PAIRING = /^[A-Za-z0-9_-]{1,128}(?:\.[A-Za-z0-9_-]{1,128})?$/u
 const DRIVE = /^[A-Za-z]:(?:[\\/]|$)/u
 
 /** A path on an SSH machine as this computer spells it. */

@@ -86,6 +86,9 @@ export type BrowserPickedElement = {
 export type BrowserScreenshotResult =
   { ok: true; path: string; width: number; height: number } | { ok: false; message: string }
 
+/** A picture of the page as bytes, with the stem its file is named by. */
+export type BrowserCapturedImage = { ok: true; name: string; dataBase64: string } | { ok: false; message: string }
+
 export const BROWSER_MAX_OUTER_HTML = 4000
 export const BROWSER_PICK_CROP_PADDING = 20
 

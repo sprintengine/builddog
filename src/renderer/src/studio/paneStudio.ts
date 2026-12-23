@@ -131,7 +131,8 @@ function whereOf({ routes, local }: Named): Where {
   return { machine: route }
 }
 
-const paired = (route: string): boolean => pairedConnectionOf(route) !== null
+/** Whether a paired device's grant is what this window holds there: on the desktop, or on a server that it carries. */
+const paired = (route: string): boolean => pairedConnectionOf(route) !== null || route.startsWith('relay:')
 
 /** The machine a route reaches, named as the window names it. */
 export function machineTargetOf(route: string): EnvironmentTarget {

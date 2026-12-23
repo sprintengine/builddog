@@ -321,6 +321,14 @@ test('settingsSlice', async () => {
     normalizeRecentWorkspaceFolders(['/Users/dev/.builddog/dog', '/Users/dev/app'], ['/Users/dev/.builddog/dog/']),
     ['/Users/dev/app'],
   )
+  // A folder in a WSL distribution is one project under either name of its share.
+  assert.deepEqual(
+    normalizeRecentWorkspaceFolders(
+      ['\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'],
+      ['\\\\wsl$\\Ubuntu\\home\\dev\\app', 'C:\\code\\app', 'c:/code/app/'],
+    ),
+    ['\\\\wsl.localhost\\Ubuntu\\home\\dev\\app', 'C:\\code\\app'],
+  )
   // A project cloned or made from New chat is listed straight away, at the
   // head of the recent folders, before any chat is started in it.
   useWorkspaceStore.setState((state) => {
@@ -331,6 +339,31 @@ test('settingsSlice', async () => {
     '/Users/dev/clone/',
     '/Users/dev/app',
   ])
+
+  // The distribution a Windows folder was last opened on is kept with it, over
+  // a restart, until the folder is opened on this PC.
+  const { rememberProjectFolder } = useWorkspaceStore.getState()
+  const hosts = () => useWorkspaceStore.getState().appSettings.projectHosts
+  const restarted = () => normalizeAppSettings(structuredClone(useWorkspaceStore.getState().appSettings), [])
+  rememberProjectFolder('C:\\code\\App', 'wsl:Ubuntu')
+  rememberProjectFolder('C:\\code\\here', 'local')
+  assert.deepEqual(hosts(), { 'c:/code/app': 'wsl:Ubuntu' })
+  assert.deepEqual(restarted().projectHosts, { 'c:/code/app': 'wsl:Ubuntu' })
+  rememberProjectFolder('c:/code/app/')
+  assert.deepEqual(hosts(), { 'c:/code/app': 'wsl:Ubuntu' }, 'an opening that names no machine changes nothing')
+  rememberProjectFolder('C:\\code\\app', 'local')
+  assert.deepEqual(hosts(), {})
+  // A folder that is no longer listed takes its entry with it, and a damaged one is dropped.
+  assert.deepEqual(
+    normalizeAppSettings(
+      {
+        recentWorkspaceFolders: ['C:\\code\\app', 'C:\\code\\odd'],
+        projectHosts: { 'c:/code/app': 'wsl:Debian', 'c:/gone': 'wsl:Debian', 'c:/code/odd': 'elsewhere' as never },
+      },
+      [],
+    ).projectHosts,
+    { 'c:/code/app': 'wsl:Debian' },
+  )
 
   const carrier = {
     workspaces: [

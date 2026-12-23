@@ -92,9 +92,9 @@ export type PaneReach = {
   /**
    * Its Files and Git: asked of the chat's own Studio, which its folder's path
    * names (`studio/paneStudio.ts`): an SSH machine's `ssh://<id>/…`, a WSL
-   * distribution's share, a paired desktop's `paired://<pairing>/…`. False
-   * for a chat whose machine this window reaches only through another (a
-   * machine that a paired desktop carries this window to).
+   * distribution's share, a paired desktop's `paired://<pairing>/…`, a server
+   * that a paired desktop carries this window to `paired://<pairing>.<id>/…`.
+   * False for an address that names no machine this window knows how to ask.
    */
   files: boolean
   /**
@@ -104,9 +104,10 @@ export type PaneReach = {
    * machine's, opens one on that machine, through its own server (`server`),
    * in the chat's folder there. An SSH machine's server runs them with the
    * terminal module that its install put beside it, and says so to this
-   * window; one without that module refuses them in words. Null where no
-   * terminal of the chat's can be opened yet: a machine that a paired desktop
-   * carries this window to.
+   * window; one without that module refuses them in words. A machine that a
+   * paired desktop carries this window to (its WSL distribution, SSH machine
+   * or container) opens them the same way, over the carried connection. Null
+   * for an address that names no such machine.
    */
   terminal: PaneTerminalReach | null
 }
@@ -132,16 +133,6 @@ export function chatHostIdOf(route: string | null, folderPath: string | null | u
   return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
 }
 
-/**
- * Whether a chat's Create PR is asked of the server it runs on, read off its
- * address: this computer's and a paired desktop's are; an SSH machine's or a
- * WSL distribution's server opens none for this window.
- */
-export function chatServerOpensPullRequests(route: string | null): boolean {
-  const kind = route ? parseEnvironmentRoute(route)?.kind : null // chat-locality-allow: which servers open a pull request for this window
-  return kind !== 'ssh' && kind !== 'wsl'
-}
-
 /** What this window opens beside a chat, read off its address alone. */
 export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): PaneReach {
   if (!chat.environment) return { machine: null, files: true, terminal: {} }
@@ -151,6 +142,7 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment' | 'chatId'>): Pan
   const server = { target: chat.environment, chatId: chat.chatId }
   if (route?.kind === 'ssh') return { machine, files: true, terminal: { server } } // chat-locality-allow: an SSH machine's own server runs its chats' terminals
   if (route?.kind === 'tailnet') return { machine, files: true, terminal: { server } } // chat-locality-allow: a paired desktop's own server runs its chats' terminals, files and git
+  if (route?.kind === 'relay') return { machine, files: true, terminal: { server } } // chat-locality-allow: a server that a paired desktop carries this window to runs its chats' terminals, files and git
   return { machine, files: false, terminal: null }
 }
 

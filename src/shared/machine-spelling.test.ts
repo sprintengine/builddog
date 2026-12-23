@@ -92,6 +92,15 @@ test("a paired desktop's paths are spelled for the panes beside its chats, and n
   assert.equal(machineRouteOfPath('paired://tnc_abc/Users/dev'), 'tailnet:tnc_abc')
   assert.equal(machineRouteOfPath('paired://bad id/Users'), undefined)
 
+  // A server that the desktop carries this window to is another machine, named after both.
+  const carried = paneSpellingOf('relay:tnc_abc.env-1')!
+  assert.equal(carried.fromMachine('/home/dev/repo'), 'paired://tnc_abc.env-1/home/dev/repo')
+  assert.equal(carried.toMachine('paired://tnc_abc.env-1/home/dev/repo'), '/home/dev/repo')
+  assert.equal(carried.toMachine('paired://tnc_abc/home/dev/repo'), null, "the desktop's own path is not that server's")
+  assert.equal(paired.toMachine('paired://tnc_abc.env-1/home/dev/repo'), null)
+  assert.equal(machineRouteOfPath('paired://tnc_abc.env-1/home/dev'), 'relay:tnc_abc.env-1')
+  assert.equal(machineRouteOfPath('paired://tnc_abc./home/dev'), undefined)
+
   // A Windows desktop's answers are respelled as well as a Unix one's.
   const answer = machinePanePathsOut(paired, {
     entries: [{ name: 'a.ts', path: 'C:\\code\\repo\\a.ts' }],

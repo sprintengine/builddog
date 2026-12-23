@@ -8,13 +8,21 @@ import type {
   FileSearchEntry,
   FileSearchResult,
 } from '../shared/electron-api'
-import { describeRipgrepSpawnFailure, markRipgrepUnusable, ripgrepBinary, type RipgrepBinary } from './ripgrep-binary'
+import {
+  describeRipgrepSpawnFailure,
+  markRipgrepUnusable,
+  programOnPath,
+  ripgrepBinary,
+  type RipgrepBinary,
+} from './ripgrep-binary'
+import { GIT_SAFETY_CONFIG, gitEnv } from './git-run'
 import { watchEventPaths } from '../shared/file-watch-event'
 import { getWatchHub, type WatchHub, type WatchSubscription } from './workspace-watch-hub'
 import ignore, { type Ignore } from 'ignore'
 import { rankMentionCandidates } from '../shared/conversation/searchRanking'
 import { openConfinedExistingFile, readBoundedConversationFile } from './conversation-file-access'
 import { copy } from '../shared/copy'
+import { errorMessage } from '../shared/errors'
 
 export type FileSearchRequest = {
   rootPath: string
@@ -40,17 +48,19 @@ type FileSearchEngineResult =
       engine: 'ripgrep' | null
     }
 
+type ContentSearchEngine = 'ripgrep' | 'git'
+
 type ContentSearchEngineResult =
   | {
       ok: true
       results: ContentSearchEntry[]
       truncated: boolean
-      engine: 'ripgrep'
+      engine: ContentSearchEngine
     }
   | {
       ok: false
       message: string
-      engine: 'ripgrep' | null
+      engine: ContentSearchEngine | null
     }
 
 const FILE_SEARCH_DEFAULT_LIMIT = 200
@@ -315,6 +325,17 @@ function toContentSearchEntry(rootPath: string, message: unknown): ContentSearch
 
   if (!relativePath || lineNumber < 1) return null
 
+  return contentSearchEntry(rootPath, relativePath, lineNumber, column, lineText, matchText)
+}
+
+function contentSearchEntry(
+  rootPath: string,
+  relativePath: string,
+  lineNumber: number,
+  column: number,
+  lineText: string,
+  matchText: string,
+): ContentSearchEntry {
   const normalizedRelativePath = relativePath.replace(/\\/g, sep)
   const fullPath = join(rootPath, normalizedRelativePath)
   const parentRelativePath = dirname(normalizedRelativePath)
@@ -329,36 +350,107 @@ function toContentSearchEntry(rootPath: string, message: unknown): ContentSearch
   }
 }
 
-async function searchContentWithRipgrep(
+/** One program that text search runs, and how a line that it prints reads as a match. */
+type ContentSearchRun = {
+  engine: ContentSearchEngine
+  start: () => { ok: true; child: ChildProcessWithoutNullStreams } | { ok: false; message: string }
+  readLine: (line: string) => ContentSearchEntry | null
+  startFailed: (error: unknown) => string
+  exited: (code: number | null) => string
+}
+
+function ripgrepContentRun(binaryPath: string, rootPath: string, query: string): ContentSearchRun {
+  const args = [
+    '--json',
+    '--color',
+    'never',
+    '--no-messages',
+    '--line-number',
+    '--column',
+    '--fixed-strings',
+    ...builtinExcludeArgs(),
+    '--',
+    query,
+    '.',
+  ]
+  return {
+    engine: 'ripgrep',
+    start: () => spawnRipgrep(binaryPath, args, rootPath),
+    readLine: (line) => {
+      try {
+        return toContentSearchEntry(rootPath, JSON.parse(line))
+      } catch {
+        return null
+      }
+    },
+    startFailed: (error) => ripgrepStartFailed(binaryPath, error),
+    exited: (code) => copy.main.filesystemSearch.ripgrepExitedWithCode(code),
+  }
+}
+
+/**
+ * Text search on a machine without ripgrep (an SSH machine or a WSL
+ * distribution that never installed one). `--no-index` makes git read the
+ * folder as ripgrep does: whether or not it is a repository, tracked and
+ * untracked files alike, without what the ignore files name. Hidden entries
+ * and the built-in excludes are left out by name, and binary files are too.
+ */
+function gitContentRun(gitPath: string, rootPath: string, query: string): ContentSearchRun {
+  const args = [
+    ...GIT_SAFETY_CONFIG,
+    'grep',
+    '--no-index',
+    '--exclude-standard',
+    '--fixed-strings',
+    '-I',
+    '--line-number',
+    '--column',
+    '--null',
+    '--no-color',
+    '--no-full-name',
+    '-e',
+    query,
+    '--',
+    '.',
+    ':(exclude,glob)**/.*',
+    ':(exclude,glob)**/.*/**',
+    ...FILE_SEARCH_DEFAULT_EXCLUDES.map((name) => `:(exclude,glob)**/${name}/**`),
+  ]
+  const startFailed = (error: unknown) => copy.main.filesystemSearch.gitCouldNotStart(errorMessage(error))
+  return {
+    engine: 'git',
+    start: () => {
+      try {
+        const env = gitEnv(undefined, 'read')
+        return { ok: true, child: spawn(gitPath, args, { cwd: rootPath, windowsHide: true, env }) }
+      } catch (error) {
+        return { ok: false, message: startFailed(error) }
+      }
+    },
+    // `path NUL line NUL column NUL text`, the column counted in bytes from 1 as ripgrep's is.
+    readLine: (line) => {
+      const [path, lineNumber, column, ...text] = line.split('\0')
+      if (!path || text.length === 0) return null
+      return contentSearchEntry(rootPath, path, Number(lineNumber), Number(column), text.join('\0'), query)
+    },
+    startFailed,
+    exited: (code) => copy.main.filesystemSearch.gitExitedWithCode(code),
+  }
+}
+
+async function searchContentWith(
+  run: ContentSearchRun,
   senderId: number,
-  binaryPath: string,
-  rootPath: string,
-  query: string,
   limit: number,
 ): Promise<ContentSearchEngineResult> {
+  const { engine } = run
   const results: ContentSearchEntry[] = []
   let stdoutBuffer = ''
   let stderrBuffer = ''
   let truncated = false
 
-  const spawned = spawnRipgrep(
-    binaryPath,
-    [
-      '--json',
-      '--color',
-      'never',
-      '--no-messages',
-      '--line-number',
-      '--column',
-      '--fixed-strings',
-      ...builtinExcludeArgs(),
-      '--',
-      query,
-      '.',
-    ],
-    rootPath,
-  )
-  if (!spawned.ok) return { ok: false, message: spawned.message, engine: 'ripgrep' }
+  const spawned = run.start()
+  if (!spawned.ok) return { ok: false, message: spawned.message, engine }
   const child = spawned.child
 
   return new Promise<ContentSearchEngineResult>((resolve) => {
@@ -376,20 +468,13 @@ async function searchContentWithRipgrep(
 
     const consumeLine = (line: string) => {
       if (!line) return
-      let message: unknown
-      try {
-        message = JSON.parse(line)
-      } catch {
-        return
-      }
-
-      const entry = toContentSearchEntry(rootPath, message)
+      const entry = run.readLine(line)
       if (!entry) return
       results.push(entry)
       if (results.length > limit) {
         truncated = true
         results.length = limit
-        finish({ ok: true, results, truncated, engine: 'ripgrep' })
+        finish({ ok: true, results, truncated, engine })
         try {
           child.kill()
         } catch {
@@ -416,30 +501,30 @@ async function searchContentWithRipgrep(
       // Settled already: a kill after enough results failed, not a start.
       if (settled) return
       if (cancelledContentSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine: 'ripgrep' })
+        finish({ ok: true, results: [], truncated: false, engine })
         return
       }
 
-      finish({ ok: false, message: ripgrepStartFailed(binaryPath, error), engine: 'ripgrep' })
+      finish({ ok: false, message: run.startFailed(error), engine })
     })
 
     child.on('close', (code) => {
       if (settled) return
       if (cancelledContentSearches.has(child)) {
-        finish({ ok: true, results: [], truncated: false, engine: 'ripgrep' })
+        finish({ ok: true, results: [], truncated: false, engine })
         return
       }
       if (stdoutBuffer) consumeLine(stdoutBuffer)
       if (settled) return
       if (code === 0 || code === 1) {
-        finish({ ok: true, results, truncated, engine: 'ripgrep' })
+        finish({ ok: true, results, truncated, engine })
         return
       }
 
       finish({
         ok: false,
-        message: stderrBuffer.trim() || copy.main.filesystemSearch.ripgrepExitedWithCode(code),
-        engine: 'ripgrep',
+        message: stderrBuffer.trim() || run.exited(code),
+        engine,
       })
     })
   })
@@ -966,9 +1051,8 @@ export async function searchContent(senderId: number, input: ContentSearchReques
 
   cancelActiveContentSearch(senderId)
   const rg = await ripgrepBinary()
-  if (!rg.ok) return { ok: false, message: rg.message, engine: 'ripgrep' }
-  return withContentSearchDiagnostics(
-    await searchContentWithRipgrep(senderId, rg.path, rootPath, query, limit),
-    startedAt,
-  )
+  const git = rg.ok ? null : await programOnPath('git')
+  if (!rg.ok && !git) return { ok: false, message: rg.message, engine: 'ripgrep' }
+  const run = rg.ok ? ripgrepContentRun(rg.path, rootPath, query) : gitContentRun(git!, rootPath, query)
+  return withContentSearchDiagnostics(await searchContentWith(run, senderId, limit), startedAt)
 }

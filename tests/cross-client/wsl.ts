@@ -20,11 +20,20 @@ import { createWslEnvironmentManager, type WslServerConnection } from '../../src
 import { createWslLaunchTokens } from '../../src/server/wsl/wsl-launch-tokens'
 import { createWslMachineAccess } from '../../src/server/wsl/wsl-machine-client'
 import type { AgentPhaseEvent } from '../../src/shared/agent-runtime'
-import { machineSpellingOf } from '../../src/shared/machine-spelling'
+import { machinePanePathsIn, machinePanePathsOut } from '../../src/shared/machine-path-edge'
+import { machineSpellingOf, paneSpellingOf } from '../../src/shared/machine-spelling'
 import { routeStudioClient } from '../../src/shared/machine-studio-client'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER, type GateClient } from './client'
 import { approvalAfter, Feed, isReplyTo, isUserMessage, resolvedAfter, type GateEvent } from './feed'
-import { foldersWalkedThere, followChat, newChatThere, okOf, until, windowWebSocket } from './machine-chat'
+import {
+  foldersWalkedThere,
+  followChat,
+  newChatThere,
+  okOf,
+  panesServedThere,
+  until,
+  windowWebSocket,
+} from './machine-chat'
 import type { Matrix } from './matrix'
 import {
   agentTidyReadsBack,
@@ -518,6 +527,11 @@ export async function runWslLeg(input: {
       if (!listed.entries.some((entry) => entry.name === 'README.md'))
         throw new Error("wsl: the window's listing of the project has no README.md")
       await foldersWalkedThere('wsl', client, repo)
+      await panesServedThere('wsl', client, key.workspaceRoot)
+      // Create PR reads the chat's checkout there. This one has no remote to open a pull request on.
+      await client.request('pullRequests.createState', {
+        conversation: { workspaceId: key.workspaceId, agentId: key.agentId },
+      })
     })
 
     // The distribution's server is killed with the window on it. The window's
@@ -646,7 +660,28 @@ export async function runWslLeg(input: {
       for (const device of input.devices) {
         const reach = device.device
         if (!reach?.carried) throw new Error(`wsl: ${device.id} has no way of its own to open a carried server`)
-        const opened = await reach.carried(environmentId)
+        // The paired desktop's Files, Git and browser tab beside such a chat
+        // name its folder after the pairing and the distribution's id.
+        const opened = await reach.carried(environmentId, async (client, route) => {
+          const there = paneSpellingOf(route)
+          if (!there) throw new Error(`wsl: this window has no spelling for ${route}`)
+          const asPanes = {
+            ...client,
+            request: async (method: string, params: unknown) =>
+              machinePanePathsOut(
+                there,
+                await (client.request as (method: string, params: unknown) => Promise<unknown>)(
+                  method,
+                  machinePanePathsIn(there, params),
+                ),
+              ),
+          } as unknown as StudioClient
+          const folder = there.fromMachine(repo)
+          const listed = await asPanes.request('files.listDirectory', { path: folder })
+          if (!listed.entries.some((entry) => entry.name === 'README.md'))
+            throw new Error("wsl: the paired desktop's listing of the project has no README.md")
+          await panesServedThere('wsl', asPanes, folder)
+        })
         if ('code' in opened) wrong.push(`${device.id} was refused the distribution: ${opened.code} ${opened.message}`)
         else {
           if (opened.environmentId !== environmentId)

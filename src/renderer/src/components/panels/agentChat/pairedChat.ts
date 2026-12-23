@@ -239,7 +239,7 @@ export function createPairedChatTransport(input: {
     ...(lastKnown ? { lastKnown } : {}),
     // Every Create PR step over there, in the chat's own checkout there.
     pullRequestHost: () => {
-      const host = studioPullRequestHost(ref, client)
+      const host = studioPullRequestHost(ref, client, machineName)
       return {
         ...host,
         create: async (text, pin) => {

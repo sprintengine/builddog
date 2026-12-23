@@ -1,3 +1,4 @@
+import { isWslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import { meshConversationSessionId } from '../../../../../shared/tailnet-mesh'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { createEnvironmentChat } from '../../../studio/environmentDiscovery'
@@ -67,6 +68,12 @@ export type EnvironmentNewChatDeps = {
   /** Open the chat by its address (`openEnvironmentChatAt`), keeping the starting pane up while it lands when asked. */
   openChat: (spec: RemoteSessionOpenSpec, options: { replacesStarting: boolean }) => { landed: Promise<boolean> }
   toast: (toast: ShowToastInput) => void
+  /**
+   * Keep a folder that this computer names as a project of its New chat list:
+   * the chat started in it has no record here that would. `hostId` is the
+   * distribution that it started on.
+   */
+  rememberProject: (folder: string, hostId: ExecutionHostId | null) => void
   /**
    * Note the layout that the chat opens with, so that its view is laid out on
    * it when it arrives here (`rememberLaunchedLayout`), before that machine's
@@ -182,6 +189,11 @@ export async function startEnvironmentNewChat(
     })
     return
   }
+  // A WSL distribution and a fresh container are given a folder of this
+  // computer's project list, spelled as this computer spells it. Any other
+  // machine's folder is that machine's, which lists its own projects.
+  if (folder && (launch.container || isWslHostId(launch.route)))
+    deps.rememberProject(folder, isWslHostId(launch.route) ? launch.route : null)
   const remoteSessionId = meshConversationSessionId(created.workspaceId, created.agentId)
   // Where the chat runs there, as that machine answered: a worktree it cut
   // or the one picked, and its branch. A machine that cuts worktrees but

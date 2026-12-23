@@ -15,7 +15,8 @@ import type {
   WorkspaceFolderCheckResult,
 } from '../../../packages/studio-protocol/src/public'
 import { STUDIO_MAX_LISTED_FOLDERS } from '../../../packages/studio-protocol/src/public'
-import { writeAttachmentImageFile } from '../../main/attachment-image-file'
+import { imageBytesOf, safeImageStem, writeAttachmentImageFile } from '../../main/attachment-image-file'
+import { writeCaptureFile } from '../../main/browser/capture-file'
 import { copyConfined, moveConfined, realFolderPath, writeConfinedFile } from '../../main/confined-file'
 import { resolveEditorSaveTarget } from '../../main/editor-save-target'
 import { getUniqueCopyPath } from '../../main/filesystem-copy'
@@ -24,6 +25,7 @@ import type { FileSearchRequest } from '../../main/filesystem-search'
 import { isMissingPathError, pathExists } from '../../main/filesystem-workspace'
 import { gitRepoRootFor } from '../../main/git-repo-root'
 import type { ProjectLogoIo } from '../../main/project-logo'
+import { ensureWorkspaceStoreDir } from '../../main/workspace-store'
 import { getWatchHub, type WatchHub } from '../../main/workspace-watch-hub'
 import { imageWithinDecodeLimits } from '../../shared/image-dimensions'
 import { copy as appCopy } from '../../shared/copy'
@@ -92,6 +94,8 @@ export type StudioFileSystem = {
   /** `owner`: the owner naming any path, who saves a file with a second name (a hard link) too. */
   writeText(path: string, text: string, roots: readonly string[], owner: boolean): Promise<void>
   saveDroppedImage(input: { mediaType: string; dataBase64: string }): Promise<string>
+  /** A picture taken in the browser pane, into the store of the project that `folderPath` is in. */
+  saveCapture(folderPath: string, name: string, input: { mediaType: string; dataBase64: string }): Promise<string>
   createFile(parentPath: string, name: string): Promise<string>
   createDirectory(parentPath: string, name: string, existing?: 'keep'): Promise<string>
   /**
@@ -250,6 +254,13 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
       await writeConfinedFile(await resolveEditorSaveTarget(path, roots), text, owner ? { hardLinks: 'allow' } : {})
     },
     saveDroppedImage: (input) => writeAttachmentImageFile(input, 'pasted'),
+    async saveCapture(folderPath, name, input) {
+      const { bytes, extension } = imageBytesOf(input)
+      if (!(await stat(folderPath)).isDirectory())
+        throw new Error(appCopy.server.files.studioFileSystem.thatFolderIsNotThere)
+      const directory = await ensureWorkspaceStoreDir(folderPath, 'browser')
+      return writeCaptureFile(directory, safeImageStem(name, 'screenshot'), bytes, new Date(), extension)
+    },
     async createFile(parentPath, name) {
       const entryName = normalizeEntryName(name)
       await writeConfinedFile(join(await realpath(parentPath), entryName), '', { exclusive: true })

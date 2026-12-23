@@ -55,6 +55,8 @@ const workspace = {
   mode: 'agent',
   folderPath: '/Users/dev/project',
 } as unknown as Workspace
+// The palette reads the chat's folder from the store, as every pane does.
+fixtures.state.workspaces = [workspace]
 
 let root: Root
 let host: HTMLDivElement

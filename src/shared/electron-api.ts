@@ -47,6 +47,7 @@ import type {
   BrowserRecordingStarted,
   BrowserRegisterInput,
   BrowserRegisterResult,
+  BrowserCapturedImage,
   BrowserScreenshotResult,
   BrowserTabState,
   LocalServer,
@@ -261,6 +262,8 @@ export type ElectronApi = {
   browserClearCookies: () => Promise<BrowserClearResult>
   browserClearCache: () => Promise<BrowserClearResult>
   browserCapture: (input: BrowserCaptureInput) => Promise<BrowserScreenshotResult>
+  /** The picture itself, for a chat on another machine, whose server saves it. */
+  browserCaptureImage: (input: BrowserCaptureInput) => Promise<BrowserCapturedImage>
   browserCopyScreenshot: (tabId: string) => Promise<BrowserClearResult>
   browserLocalServers: (workspaceId: string) => Promise<LocalServer[]>
   /** Tell main which tab the person is looking at in a workspace's pane (agent tools target it). */

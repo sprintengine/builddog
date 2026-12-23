@@ -2656,6 +2656,52 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check('New chat over a WSL chat on a Windows folder opens on that distribution, not on This PC', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      try {
+        const door = {
+          initialSelection: { kind: 'conversation' },
+          folderPath: 'C:\\code\\app',
+          projectOptions: [],
+          onSelectProject: () => {},
+          onLaunchRemote: async () => {},
+        }
+        const view = await render({ ...door, initialHostId: 'wsl:Ubuntu' })
+        await settle()
+        assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
+        view.unmount()
+        const plain = await render(door)
+        await settle()
+        assert.notEqual(machineTrigger(plain)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder alone names no machine')
+        plain.unmount()
+        // The app was started again: nothing is picked in this session, and the
+        // settings say that the folder was last opened on Ubuntu.
+        useWorkspaceStore.setState((state) => ({
+          appSettings: { ...state.appSettings, projectHosts: { 'c:/code/app': 'wsl:Ubuntu' as const } },
+        }))
+        const again = await render({ ...door, folderPath: 'C:\\code\\other' })
+        await settle()
+        assert.notEqual(machineTrigger(again)?.textContent?.trim(), 'WSL: Ubuntu', 'another folder stays on This PC')
+        again.unmount()
+        const kept = await render(door)
+        await settle()
+        assert.equal(machineTrigger(kept)?.textContent?.trim(), 'WSL: Ubuntu')
+        kept.unmount()
+      } finally {
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+      }
+    })
+
     await check(
       'a Claude Code chat on a WSL machine is started by that distribution, never as a chat here',
       async () => {

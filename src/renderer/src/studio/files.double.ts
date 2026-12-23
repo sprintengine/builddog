@@ -50,6 +50,7 @@ function blank(): Api {
     readProjectIconFile: async () => null,
     writefile: async () => ({}),
     saveDroppedImage: async () => '/tmp/pasted.png',
+    saveCapture: async () => '/tmp/capture.png',
     createFile: async (parent, name) => `${parent}/${name}`,
     createDir: async (parent, name) => `${parent}/${name}`,
     ensureDir: async (parent, name) => `${parent}/${name}`,

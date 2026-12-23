@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Added (a capture larger than one frame)
+
+- `files.saveDroppedImage` takes `uploadId` in place of `dataBase64`, with a
+  `folderPath`: a finished upload of `purpose: 'attachment'` (25 MB at most),
+  spent as the capture is written. The new capability `capture-uploads` says
+  that a BuildDog takes it (`STUDIO_CAPTURE_UPLOADS_CAPABILITY`). An older one
+  refuses the call, so a client sends it only where the capability is listed.
+
+### Changed (text search on a machine without ripgrep)
+
+- `files.searchContent` answers `engine: 'git'` when the machine has no ripgrep
+  and `git grep` searched the folder instead (`StudioContentSearchEngine`). The
+  matches have the same members. A BuildDog from before this answered `ok:
+  false` there. No client reads `engine` to show the matches.
+
+### Added (a capture kept with its project on the chat's machine)
+
+- `files.saveDroppedImage` takes `folderPath` and `name`. With a folder, the
+  picture is kept with the other browser captures of the project that the
+  folder is in, named by `name` and the time, and a client that is not an owner
+  names only a folder that it may change (`not_found` otherwise). A BuildDog
+  that does not know them keeps the picture in its own picture folder, as
+  before, and answers that path.
+
 ### Added (saved layout templates kept the same on the owner's desktops)
 
 - `AgentLaunchSettings.layoutTemplates` (optional) holds the chat layouts that

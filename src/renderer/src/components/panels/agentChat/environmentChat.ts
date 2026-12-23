@@ -10,6 +10,7 @@ import {
   type ConversationTransport,
 } from './conversationTransport'
 import { machineRouteOfPath } from '../../../../../shared/machine-spelling'
+import { studioPullRequestHost } from './pullRequestHost'
 import { createStudioChatServices, createStudioConversationParts } from './studioChat'
 import { installAgentInChatContainer, readyEnvironmentForSend } from '../../../studio/chatContainers'
 
@@ -75,6 +76,9 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
         return { ok: false, message: error instanceof Error ? error.message : String(error) }
       }
     },
+    // Every Create PR step over there, in the chat's own checkout.
+    pullRequestHost: (key) =>
+      studioPullRequestHost({ workspaceId: key.workspaceId, agentId: key.agentId }, client, target.name),
   })
   transports.set(target.route, { source, transport })
   return transport
