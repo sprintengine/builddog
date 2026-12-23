@@ -14666,9 +14666,17 @@ export const en = {
       fetchFailed: 'The request could not be made.',
       localOnly: (toolName: string) =>
         `"${toolName}" asks in the calling agent's own chat, and a paired device is not an agent. A person answers from a paired device on the card in the chat instead.`,
-      toldSavedSite: (title: string) => `I saved “${title}”. Use it with secret.fetch.`,
-      toldSavedFile: (title: string) => `I saved “${title}” for your commands.`,
-      toldDeclined: (title: string) => `I don’t want to give you “${title}”.`,
+      // These three are the person's own message in the chat. No punctuation touches an address, so that it links whole.
+      toldSavedSite: (title: string, name: string, sites: readonly string[]) =>
+        `I saved “${title}” as the secret "${name}". You can use it on ${sites.join(' and ')} with secret.fetch.`,
+      toldSavedFile: (title: string, name: string, files: ReadonlyArray<readonly [field: string, path: string]>) =>
+        `I saved “${title}” as the secret "${name}". ${
+          files.length === 1
+            ? `Your commands can read it from the file "${files[0]![1]}".`
+            : `Your commands can read ${files.map(([field, path]) => `"${field}" from the file "${path}"`).join(' and ')}.`
+        }`,
+      toldDeclined: (title: string, name: string) =>
+        `I don’t want to give you “${title}”, which you asked for as the secret "${name}".`,
       askGone: 'This request is no longer in the chat.',
       alreadyAnswered: 'This has already been answered.',
       empty: 'Type something first.',
