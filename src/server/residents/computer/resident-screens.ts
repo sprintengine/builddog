@@ -18,6 +18,9 @@ import type { Browser, Page, SharedBrowser, SharedBrowserEvents } from './shared
 // agent would use.
 
 const JPEG_QUALITY = 60
+// Headless Chrome draws the open list of a drop-down outside the page, so no
+// picture shows it. With this style Chrome draws it in the page.
+const DROP_DOWNS_IN_PAGE = 'select, ::picker(select) { appearance: base-select !important }'
 /** How often the agent's session is asked to move to a page before it is given up. */
 const MOVE_TRIES = 10
 /** How long one press or key may hold up the next, on a page that does not answer. */
@@ -47,7 +50,7 @@ type Frames = {
   stopped: boolean
 }
 
-type Hand = { page: string; session: Promise<string>; id: string | null; mapper: InputMapper }
+type Hand = { page: string; session: Promise<string>; id: string | null; mapper: InputMapper; styles: string[] }
 
 type Screen = {
   page: string | null
@@ -217,6 +220,8 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
     if (screen.page !== page) {
       screen.page = page
       dropHand(screen)
+      const browser = shared?.now()
+      if (screen.control && page && browser) handOn(screen, browser, page)
     }
     for (const frames of screen.frames) void point(frames, page)
     tell(resident)
@@ -314,6 +319,14 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
           .catch(() => undefined)
       const frames = framesBySession.get(event.sessionId)
       if (frames) return pictured(frames, event)
+      if (event.method === 'Page.frameNavigated') {
+        // A new document has none of the styles that the one before it was given.
+        const browser = shared?.now()
+        const { frame } = event.params as { frame: { id: string } }
+        for (const { hand } of screens.values())
+          if (hand?.id === event.sessionId && browser) void showDropDowns(browser, hand, event.sessionId, frame.id)
+        return
+      }
       if (event.method !== 'Page.javascriptDialogOpening') return
       // A headless page draws no dialog, so the person could neither see nor
       // answer one, and the page waits for it. A message is accepted, and a
@@ -352,19 +365,42 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
 
   // ── Control ────────────────────────────────────────────────────────────────
 
+  /** Have a frame draw its drop-down lists in the page, until the person's hand leaves it. */
+  const showDropDowns = async (browser: Browser, hand: Hand, session: string, frameId: string): Promise<void> => {
+    try {
+      const made = await browser.send('CSS.createStyleSheet', { frameId, force: true }, session)
+      const styleSheetId = made.styleSheetId as string
+      hand.styles.push(styleSheetId)
+      await browser.send('CSS.setStyleSheetText', { styleSheetId, text: DROP_DOWNS_IN_PAGE }, session)
+    } catch {
+      // The frame went, or another process runs it: its lists stay as they were.
+    }
+  }
+  const layHand = async (browser: Browser, hand: Hand): Promise<string> => {
+    const session = await attach(browser, hand.page)
+    // Known before the rest, which a dialog would hold up until it is answered.
+    hand.id = session
+    try {
+      await browser.send('DOM.enable', {}, session)
+      await browser.send('CSS.enable', {}, session)
+      type Tree = { frame: { id: string }; childFrames?: Tree[] }
+      const idsIn = (tree: Tree): string[] => [tree.frame.id, ...(tree.childFrames ?? []).flatMap(idsIn)]
+      const { frameTree } = await browser.send('Page.getFrameTree', {}, session)
+      await Promise.all(idsIn(frameTree as Tree).map((frame) => showDropDowns(browser, hand, session, frame)))
+    } catch {
+      // The person can still act on the page.
+    }
+    return session
+  }
   /** The session that the person's input goes through, on the page that is shown. */
   const handOn = (screen: Screen, browser: Browser, page: string): Hand => {
     if (screen.hand?.page === page) return screen.hand
     dropHand(screen)
-    const hand: Hand = { page, session: attach(browser, page), id: null, mapper: createInputMapper() }
-    hand.session.then(
-      (session) => {
-        hand.id = session
-      },
-      () => {
-        if (screen.hand === hand) screen.hand = null
-      },
-    )
+    const hand: Hand = { page, session: Promise.resolve(''), id: null, mapper: createInputMapper(), styles: [] }
+    hand.session = layHand(browser, hand)
+    hand.session.catch(() => {
+      if (screen.hand === hand) screen.hand = null
+    })
     screen.hand = hand
     return hand
   }
@@ -378,6 +414,12 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
           void shared
             ?.now()
             ?.send(method, params, session)
+            .catch(() => undefined)
+        // The page looks as it did before, for the agent.
+        for (const styleSheetId of hand.styles)
+          void shared
+            ?.now()
+            ?.send('CSS.setStyleSheetText', { styleSheetId, text: '' }, session)
             .catch(() => undefined)
         detach(session)
       },
@@ -421,6 +463,9 @@ export function createResidentScreens(deps: ResidentScreensDeps): Screens {
         const screen = screenOf(resident)
         if (screen.control && screen.control !== connectionId) return refused('conflict', words.someoneElseHasControl)
         screen.control = connectionId
+        // At once, so that a page whose lists change size does so before the person aims at one.
+        const browser = shared.now()
+        if (browser && screen.page) handOn(screen, browser, screen.page)
         tell(resident)
         return viewed(resident, connectionId)
       }),

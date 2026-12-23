@@ -75,6 +75,15 @@ test.skipIf(!DOCKER_TESTS)(
     assert.equal(found.typed, 'hellström')
     assert.equal(found.windowsFollowed, true)
 
+    // A drop-down's choices are drawn in the page, one is picked, and the page is as it was after hand back.
+    assert.equal(found.looksAsBefore, true)
+    assert.ok(found.redOfTheChoices > 1_000, `${String(found.redOfTheChoices)} red pixels`)
+    assert.equal(found.picked, 'Two')
+    assert.equal(found.listStyleAfter, '"none"')
+
+    // A session that the agent names is the one that it has, and the text that it types is left alone.
+    assert.deepEqual(found.named, ['/form?named', '--session is a word'])
+
     // A login survives a clean close, a crash and a new server.
     assert.equal(found.closed, false)
     assert.equal(found.cookieAfterClose, 'login=rusk')
