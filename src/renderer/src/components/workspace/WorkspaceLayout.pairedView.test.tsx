@@ -32,6 +32,13 @@ vi.mock('./otherMachines/listedChatAgents', async () => {
   }
 })
 
+// The panels that the chat's own machine lists, read off that machine in the app.
+vi.mock('../extensions/surfaces/machinePanelRows', () => ({
+  useMachineSurfacePanelRows: (environment: { route: string } | null) =>
+    environment?.route === 'tailnet:c1' ? MACHINE_PANELS : null,
+}))
+const MACHINE_PANELS = [{ key: 'local.tasks', panel: 'tasks', title: 'Tasks', Glyph: () => null, elsewhere: true }]
+
 const dom = new JSDOM('<!doctype html><html><body></body></html>', {
   url: 'http://localhost',
   pretendToBeVisual: true,
@@ -211,6 +218,64 @@ function savedTabs(layerId = 'w1'): JsonTab[] {
   walk((view?.layoutModel as { layout?: unknown } | undefined)?.layout)
   return tabs
 }
+
+test('the layer in front offers the tools and panels of its chat\'s machine on a "+", a chat with no record here too', async () => {
+  const { React, createRoot, WorkspaceLayout, useWorkspaceStore } = modules
+  const { act } = React
+  const { document } = dom.window
+  const agentTab: JsonTab = {
+    type: 'tab',
+    id: 'agent-1',
+    name: 'Rex',
+    component: 'agent',
+    config: { agentId: 'agent-1' },
+  }
+  const strip = async (paired: boolean, props: Record<string, unknown>, mode = 'standard') => {
+    const { layerId, unmount } = await mount({ layoutModel: layoutOf([agentTab]), paired })
+    unmount()
+    useWorkspaceStore.setState((state) => ({
+      workspaces: state.workspaces.map((workspace) => ({ ...workspace, mode })) as typeof state.workspaces,
+    }))
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() => root.render(React.createElement(WorkspaceLayout, { workspaceId: layerId, ...props })))
+    await settle()
+    cleanups.push(() => {
+      act(() => root.unmount())
+      container.remove()
+    })
+    assert.ok(container.querySelector('.flexlayout__tab_button'), 'the strip is drawn')
+    return { layerId, plus: container.querySelector<HTMLButtonElement>('button[aria-label="Open a tab here"]') }
+  }
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+  const named = (name: string) => rows().find((row) => row.textContent?.trim().startsWith(name))
+
+  const far = await strip(true, { offersTools: true })
+  assert.ok(far.plus, 'another machine\'s chat has its "+"')
+  act(() => far.plus!.click())
+  assert.ok(!named('New agent'), 'a new agent cannot be started there from here')
+  for (const name of ['Browser', 'Terminal', 'Library', 'Tasks']) assert.ok(named(name), name)
+  act(() => named('Tasks')!.click())
+  await settle()
+  assert.deepEqual(
+    chatViewOfWorkspace(useWorkspaceStore.getState(), far.layerId)?.paneState?.tabs.map((tab) => tab.extension),
+    [{ key: 'local.tasks', panel: 'tasks' }],
+  )
+
+  const near = await strip(false, { offersTools: true, onNewAgentTab: () => undefined })
+  act(() => near.plus!.click())
+  assert.ok(named('New agent'))
+  assert.ok(!named('Tasks'), "another machine's panel is not offered here")
+
+  assert.ok(!(await strip(true, {})).plus, 'a layer behind offers nothing')
+  // A type that a module owns, with its module there, so that its layout is drawn.
+  const host = (await import('../../modules')).getRendererHost()
+  const type = vi.spyOn(host, 'getWorkspaceType').mockReturnValue({ moduleId: 'git' } as never)
+  cleanups.push(() => type.mockRestore())
+  const owned = { offersTools: true, onNewAgentTab: () => undefined }
+  assert.ok(!(await strip(false, owned, 'automation')).plus, 'nor does a type that a module owns')
+})
 
 const paneOnto = (remoteWorkspaceId: string, remoteAgentId: string, title: string): JsonTab => ({
   type: 'tab',

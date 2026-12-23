@@ -5411,7 +5411,8 @@ export default function WorkspaceManager() {
                               conversationSessions={
                                 conversationSessionsByWorkspaceId.get(workspaceId) ?? NO_CONVERSATION_SESSIONS
                               }
-                              // The "+" belongs to the layer the user is actually in:
+                              offersTools={active}
+                              // New agent belongs to the layer the user is actually in:
                               // every spawn handler acts on the ACTIVE workspace, so
                               // offering it on a background layer would open a tab in a
                               // different workspace than the strip it was clicked on.

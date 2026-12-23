@@ -142,11 +142,16 @@ const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type
 interface Props {
   workspaceId: string
   conversationSessions?: readonly ConversationSessionSummary[]
-  // The tab strip's "+": opens the tab an agent will run in, holding
-  // the launch surface until something spawns. The strip's own tabset id is
-  // passed so the tab lands in that panel rather than tiling a new one.
-  // Absent → no plus: background layers and hosts that are not agent
-  // workspaces (the Automations host) do not open one.
+  /**
+   * The layer in front: its strips have a "+", which lists the tools of the
+   * chat's machine. A background layer has none, and neither has a workspace
+   * type that a module owns (the Automations host).
+   */
+  offersTools?: boolean
+  // New agent, the first row of that "+": opens the tab an agent will run in,
+  // holding the launch surface until something spawns. The strip's own tabset
+  // id is passed so the tab lands in that panel rather than tiling a new one.
+  // Absent → the "+" has the tools alone.
   onNewAgentTab?: (hostTabsetId?: string) => void
   /**
    * New chat, from the floor of another machine's chat no record here keeps
@@ -587,6 +592,7 @@ function WorkspaceLayout(props: Props) {
 
 function WorkspaceLayoutBody({
   workspaceId,
+  offersTools = false,
   onNewAgentTab,
   onNewChat,
   renderNewAgentPanel,
@@ -2378,7 +2384,7 @@ function WorkspaceLayoutBody({
       const toolStrip = isToolStrip(tabSetNode)
       if (marks || toolStrip)
         values.leading = <span hidden {...marks} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
-      if (!onNewAgentTab) return
+      if (!offersTools || workspaceMode !== 'standard') return
       if (tabSetNode.getChildren().length === 0) return
       const hostsAgents = tabSetNode.getChildren().some((child) => {
         if (!(child instanceof TabNode)) return false
@@ -2393,11 +2399,11 @@ function WorkspaceLayoutBody({
           workspaceId={workspaceId}
           tabsetId={tabsetId}
           inPill={hostsAgents && marks !== null}
-          {...(hostsAgents ? { onNewAgent: () => onNewAgentTab(tabsetId) } : {})}
+          {...(hostsAgents && onNewAgentTab ? { onNewAgent: () => onNewAgentTab(tabsetId) } : {})}
         />,
       )
     },
-    [onNewAgentTab, workspaceId],
+    [offersTools, onNewAgentTab, workspaceId, workspaceMode],
   )
 
   const isEmpty = countOpenTabs(modelRef.current) === 0

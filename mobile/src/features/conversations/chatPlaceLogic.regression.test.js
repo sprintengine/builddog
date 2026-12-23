@@ -3,6 +3,7 @@ const { test } = require("node:test");
 const build = "../../../.mobile-test-build/mobile/src/features/conversations";
 const { locateChatPlace, nextPlaceStep, rowLight } = require(`${build}/chatPlaceLogic.js`);
 const { askOfChat, takeChatRequest, CHAT_REQUEST_MAX_AGE_MS } = require(`${build}/chatRequests.js`);
+const { deriveConversationRows } = require("../../../.mobile-test-build/packages/conversation-timeline/src/conversationRows.js");
 
 const tool = (id) => ({ id, name: "Read", kind: "read", input: {}, summary: "", status: "ok" });
 const lane = (id, steps, more = {}) => ({ id, turn: "t2", task: id, status: "done", startedAt: 1, messages: [], steps, ...more });
@@ -30,6 +31,16 @@ test("each kind of id has its place: a step, a message, a turn, a sub-agent and 
   // A workflow's agent has no card in the chat.
   assert.deepEqual(find("lane-3"), { at: "agent", laneId: "lane-3" });
   assert.equal(find("nothing"), null);
+  // A turn that failed or was stopped goes to its first row, which is the one that says so when it did nothing else.
+  for (const status of ["failed", "interrupted"]) {
+    const ended = (text) => {
+      const entry = { kind: "assistant", turnId: "t9", text, reasoning: "", status, startedAt: 1, completedAt: 2 };
+      return deriveConversationRows({ entries: [entry] }).rows;
+    };
+    assert.deepEqual(find("t9", true, ended("")), { at: "row", index: 0, lit: rowLight("failed:t9") }, status);
+    assert.equal(ended("Half").at(-1).id, "failed:t9");
+    assert.deepEqual(find("t9", true, ended("Half")), { at: "row", index: 0, lit: rowLight("t9:reply") }, status);
+  }
 });
 
 test("an agent from an earlier page is not taken at its stand-in while that page can still be read", () => {
