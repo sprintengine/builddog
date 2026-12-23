@@ -269,7 +269,7 @@ type ParentState = {
   hold: { at: number; cancel: () => void } | null
   /** The last look found the parent's provider out of its usage. */
   limited: boolean
-  /** Brought back from before a restart, and not yet found again: it waits for its session rather than being dropped. */
+  /** Brought back from before a restart, or moved to another agent, and not yet found again: it waits for its session rather than being dropped. */
   restored: boolean
   /** When it was linked or last had news, for what a restart brings back. */
   touchedAt: number
@@ -482,9 +482,11 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       }
     }
     // A chat parent's turn end is not its rest (see `onChatIdle`); its close is its end.
+    // A chat that goes on with another agent waits for that one's session.
     if (event.type === 'session_closed') {
       const parent = parents.get(parentKey(event))
-      if (parent) dropParent(parent)
+      if (parent && event.payload?.chatGoesOn === true) parent.restored = true
+      else if (parent) dropParent(parent)
     }
   }
 

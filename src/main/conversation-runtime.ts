@@ -72,6 +72,7 @@ import type {
   ConversationHandoffResult,
   ConversationSwitchAgentInput,
   ConversationSwitchAgentResult,
+  ConversationSwitchUndo,
   ConversationForkInput,
   ConversationForkResult,
   ConversationImportTranscriptInput,
@@ -406,6 +407,8 @@ export type ConversationRuntimeOptions = {
    * session is started again by whichever side reaches it first.
    */
   heldChatMode?: (chat: { workspaceId: string; agentId: string }) => 'plan' | 'ask' | undefined
+  /** Whether a sub-agent that the chat started has not ended: it stops with the chat's session. */
+  hasOpenSubagents?: (chat: { workspaceId: string; agentId: string }) => boolean
   /**
    * Since when a chat has waited on the person for something that its log does
    * not hold, such as a secret its agent asked for, or undefined when it does
@@ -721,6 +724,7 @@ export class ConversationRuntime {
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
+  private readonly hasOpenSubagents: ConversationRuntimeOptions['hasOpenSubagents']
   private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
@@ -871,6 +875,7 @@ export class ConversationRuntime {
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.heldChatMode = options.heldChatMode
+    this.hasOpenSubagents = options.hasOpenSubagents
     this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
     this.subagentPresetCeiling = options.subagentPresetCeiling
@@ -1344,7 +1349,7 @@ export class ConversationRuntime {
     // A chat that moved here from another agent, whose first message has not
     // gone yet: this agent is told what was said, with the file that holds it all.
     const movedFile = resume?.movedFrom ? resume.handoffPath : undefined
-    const recap = movedFile ? recapMessages(await this.readHistory(session, { unfinished: true })) : undefined
+    const recap = movedFile ? recapMessages(await this.readHistory(session, { recap: true })) : undefined
     const start = () =>
       this.emitAll(
         session,
@@ -3084,6 +3089,7 @@ export class ConversationRuntime {
 
   private async stopSessionNow(
     input: Pick<ConversationStopSessionInput, 'sessionId'>,
+    options?: { chatGoesOn?: boolean },
   ): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
@@ -3109,7 +3115,10 @@ export class ConversationRuntime {
       )
     }
     const stopping = this.shutDown ? { reason: 'shutdown' as const } : undefined
-    await this.emitAll(session, adapter.stopSession(session, stopping), { allowCanceledTurnId: turnId })
+    const closing = adapter.stopSession(session, stopping)
+    await this.emitAll(session, options?.chatGoesOn ? closedForNewSession(closing) : closing, {
+      allowCanceledTurnId: turnId,
+    })
     // A child still being spawned when the stop came is cancelled, not left behind.
     adapter.disposeChildProcess?.(session.sessionId)
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -5120,10 +5129,7 @@ export class ConversationRuntime {
     }
   }
 
-  private async readHistory(
-    session: RuntimeSession,
-    options?: { unfinished?: boolean },
-  ): Promise<ConversationMessage[]> {
+  private async readHistory(session: RuntimeSession, options?: { recap?: boolean }): Promise<ConversationMessage[]> {
     const standing = await this.readStanding(session).catch(() => null)
     return completedHistory(standing?.events ?? [], options)
   }
@@ -5590,8 +5596,10 @@ export class ConversationRuntime {
     const from = last && { providerId: last.providerId, modelId: last.modelId }
     const engine = from && this.getAdapterForProviderId(from.providerId)?.displayName
     const file = await this.writeHandoffFile(key, kept, engine, from?.modelId ?? '', this.now(), { moved: true })
+    if (this.hasOpenSubagents?.(key))
+      return { ok: false, message: copy.main.conversationRuntime.anAgentOfThisChatStillWorksBeforeEdit }
     for (const session of live) {
-      const stopped = await this.stopSessionNow({ sessionId: session.sessionId })
+      const stopped = await this.stopSessionNow({ sessionId: session.sessionId }, { chatGoesOn: true })
       if (!stopped.ok) return stopped
       this.sessions.delete(session.sessionId)
     }
@@ -5710,9 +5718,17 @@ export class ConversationRuntime {
    *
    * A chat that moves again before any message went has not been anywhere:
    * the first move is taken back, and with it the line that showed it. Moved
-   * back to the agent it had, it goes on in that agent's own session.
+   * back to the agent it had, it goes on in that agent's own session. Only a
+   * line written here says so (`undo`): one that an edit or a fork wrote stands
+   * where the old agent's session does not end.
+   *
+   * `permit` is asked once it is known whether the move is such an undo, and
+   * answers what the next move's undo puts back, or why the chat stays.
    */
-  async switchAgent(input: ConversationSwitchAgentInput): Promise<ConversationSwitchAgentResult> {
+  async switchAgent(
+    input: ConversationSwitchAgentInput,
+    permit?: (undo: ConversationSwitchUndo | undefined, back: boolean) => ConversationSwitchUndo | string,
+  ): Promise<ConversationSwitchAgentResult> {
     const { key, providerId, modelId } = input
     const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
     const adapter = this.getAdapterForProviderId(providerId)
@@ -5736,7 +5752,10 @@ export class ConversationRuntime {
       const stored = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
       const live = this.liveSessionFor(path)
       // Read here, with nothing awaited before the session is let go.
-      const refused = live ? switchRefusal(live) : this.asksOpenQuestion(stored) ? switchWaits() : null
+      const refusal = () =>
+        (live ? switchRefusal(live) : this.asksOpenQuestion(stored) ? switchWaits() : null) ??
+        (this.hasOpenSubagents?.(key) ? copy.main.conversationRuntime.anAgentOfThisChatStillWorks : null)
+      const refused = refusal()
       if (refused) return { ok: false, message: refused }
       const visible = withoutRewound(stored)
       const current = live ?? stored.at(-1)
@@ -5746,10 +5765,14 @@ export class ConversationRuntime {
       const from = left ?? (current && { providerId: current.providerId, modelId: current.modelId })
       if (current?.providerId === providerId)
         return { ok: false, message: copy.main.conversationRuntime.thisChatIsWithThatAgent }
-      const back = left?.providerId === providerId
-      const resume = back
-        ? await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
-        : undefined
+      const undo = unsent && switchUndo(unsent)
+      const resume =
+        undo && left?.providerId === providerId
+          ? await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
+          : undefined
+      const back = resume?.sessionId !== undefined
+      const permitted = permit?.(undo, back) ?? {}
+      if (typeof permitted === 'string') return { ok: false, message: permitted }
       const file = back
         ? null
         : await this.writeHandoffFile(
@@ -5761,9 +5784,9 @@ export class ConversationRuntime {
             { moved: true },
           )
       if (live) {
-        const refusedSince = switchRefusal(live)
+        const refusedSince = refusal()
         if (refusedSince) return { ok: false, message: refusedSince }
-        const stopped = await this.stopSessionNow({ sessionId: live.sessionId })
+        const stopped = await this.stopSessionNow({ sessionId: live.sessionId }, { chatGoesOn: true })
         if (!stopped.ok) return stopped
       }
       // A stopped session is listed with the preset it ran at, which is not the new agent's.
@@ -5785,7 +5808,10 @@ export class ConversationRuntime {
         await this.commitMark(key, {
           ...mark,
           type: 'context_handed_off',
-          payload: movePayload(file, from, adapter.displayName),
+          payload: {
+            ...movePayload(file, from, adapter.displayName),
+            ...(!left || undo ? { undo: permitted } : {}),
+          },
         })
       await this.threadIndex.refresh(key).catch(() => undefined)
       return { ok: true }
@@ -6538,9 +6564,10 @@ function withoutRewound(events: ConversationEvent[]): ConversationEvent[] {
 
 /**
  * The finished exchanges of `events`, which no longer hold any turn that a
- * rewind took out. With `unfinished`, those that failed or were stopped too.
+ * rewind took out. A `recap` has those that failed or were stopped too, and
+ * the replies that no message asked for, as when background work finished.
  */
-function completedHistory(events: ConversationEvent[], options?: { unfinished?: boolean }): ConversationMessage[] {
+function completedHistory(events: ConversationEvent[], options?: { recap?: boolean }): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined
   let assistant = ''
@@ -6567,10 +6594,10 @@ function completedHistory(events: ConversationEvent[], options?: { unfinished?: 
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
       assistant += event.payload.text
     else if (
-      (event.type === 'turn_completed' || (options?.unfinished && event.type === 'turn_failed')) &&
-      user !== undefined
+      (event.type === 'turn_completed' || (options?.recap && event.type === 'turn_failed')) &&
+      (user !== undefined || options?.recap)
     ) {
-      history.push({ role: 'user', content: user })
+      if (user !== undefined) history.push({ role: 'user', content: user })
       if (assistant) history.push({ role: 'assistant', content: assistant })
       user = undefined
       assistant = ''
@@ -6787,6 +6814,18 @@ function movePayload(
     ...(from ? { from } : {}),
     ...(agentName ? { agentName } : {}),
   }
+}
+
+/** What a move to another agent that nothing has been sent to yet puts back, when the event is one that can be undone. */
+function switchUndo(event: ConversationEvent): ConversationSwitchUndo | undefined {
+  const undo = event.payload?.undo
+  return movedFrom(event) && typeof undo === 'object' && undo !== null ? undo : undefined
+}
+
+/** A stop's events, with the close marked as one that the chat goes on after, in a new session. */
+async function* closedForNewSession(events: ConversationProviderEventStream): AsyncGenerator<ConversationEvent> {
+  for await (const event of await events)
+    yield event.type === 'session_closed' ? { ...event, payload: { ...event.payload, chatGoesOn: true } } : event
 }
 
 /** The chat's title as its transcript last named it, when it did. */

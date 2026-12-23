@@ -4877,6 +4877,8 @@ export const en = {
       thisChatStaysWithItsAgent: 'This chat was started with tools of its own, so it stays with its agent.',
       anAgentOfThisChatStillWorks:
         'An agent that this chat started is still working. Wait for it to finish, or stop it, then change the agent.',
+      anAgentOfThisChatStillWorksBeforeEdit:
+        'An agent that this chat started is still working. Wait for it to finish, or stop it, then edit the message.',
       aShellOfThisChatStillRuns:
         'A shell, monitor or scheduled run that this chat started is still there. Wait for it to finish, or stop it, then change the agent.',
     },

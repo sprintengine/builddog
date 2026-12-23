@@ -469,6 +469,27 @@ test('a chat parent is sent the notice when its turn lets go, however late, what
   assert.equal(h.notices.pendingCount(parent), 0)
 })
 
+test('a chat parent that moves to another agent is told once that one has a session', async () => {
+  const h = harness({
+    terminals: [terminal({ sessionId: 'session-scout', agentId: 'agent-scout' })],
+    chats: [chat({ status: 'ready' })],
+  })
+  const parent = { workspaceId: 'ws-1', agentId: 'chat-agent' }
+  h.notices.link({ parent, child: SCOUT })
+  h.chats.length = 0
+  h.notices.onConversationEvent(chatEvent('session_closed', {}, { chatGoesOn: true }))
+  h.notices.onAgentPhase(scoutTurnEnd())
+  await settle()
+  assert.equal(h.notices.pendingCount(parent), 1)
+
+  h.chats.push(chat({ status: 'ready', sessionId: 'chat-moved' }))
+  h.notices.onChatIdle({ sessionId: 'chat-moved', ...parent })
+  await settle()
+  assert.equal(h.turns[0]?.sessionId, 'chat-moved')
+  h.notices.onConversationEvent(chatEvent('session_closed'))
+  assert.equal(h.notices.pendingCount(parent), 0)
+})
+
 test('a chat parent whose last turn failed is still told', async () => {
   const h = harness({
     terminals: [terminal({ sessionId: 'session-scout', agentId: 'agent-scout' })],

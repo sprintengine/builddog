@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { recapMessages } from './conversation-handoff-recap'
 import { ConversationRuntime } from './conversation-runtime'
@@ -60,6 +60,10 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 type Sent = { agent: string; session: string; message: string; before?: string }
 
 type Script = {
+  /** The session that an agent was last started with. */
+  started?: Parameters<ConversationProviderAdapter['startSession']>[0]
+  /** Whether a sub-agent of the chat has not ended. */
+  openSubagents?: boolean
   hold?: Promise<void>
   extra?: (input: MockAdapterSessionInput & { turnId: string }) => ConversationEvent[]
 }
@@ -78,6 +82,7 @@ function agentNamed(id: string, sent: Sent[], script: Script): ConversationProvi
     capabilities: { ...CAPABILITIES, ...(id === 'planner' ? { planMode: true } : {}) },
     listModels: () => ['model'],
     startSession: (input) => {
+      script.started = input
       const text = input.seedFromHistory
         ? input.fallbackHistory?.map((entry) => `${entry.role}: ${entry.content}`).join('\n')
         : undefined
@@ -119,7 +124,7 @@ function agentNamed(id: string, sent: Sent[], script: Script): ConversationProvi
     },
     resolveApproval: () => [],
     interrupt: () => [],
-    stopSession: () => [],
+    stopSession: (input) => [event(input, 'session_closed')],
     rewind: async (input) => {
       const state = states.get(input.sessionId)
       if (state) state.session = input.cursor?.sessionId ?? null
@@ -140,6 +145,7 @@ async function setup(first: string, script: Script = {}) {
       database: testChatDatabase(),
       adapters: ['pointed', 'told', 'planner'].map((id) => agentNamed(id, sent, script)),
       getProviderById: () => undefined,
+      hasOpenSubagents: () => script.openSubagents === true,
       secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
     })
     runtimes.add(runtime)
@@ -269,6 +275,64 @@ test('moved back before any message, the chat goes on in the session it had, wit
   expect(await chat.moves()).toEqual([])
   await chat.restart()
   expect(await chat.send('go on')).toEqual({ agent: 'pointed', session: 'pointed-1', message: 'go on' })
+})
+
+test('only a move is taken back in the old session: after an edit or a fork, that agent is told what stands', async () => {
+  const chat = await setup('pointed')
+  await chat.send('one')
+  await chat.send('two')
+  await chat.move('told')
+  await chat.send('three')
+  const at = await chat.seqOf('two')
+  const fork = { ...chat.key, agentId: 'fork' }
+  expect(await chat.runtime.forkAtTurn({ key: chat.key, newAgentId: 'fork', side: 'user', turnSeq: at })).toEqual({
+    ok: true,
+  })
+  expect(await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: at })).toEqual({ ok: true })
+
+  expect(await chat.runtime.switchAgent({ key: fork, providerId: 'pointed', modelId: 'model' })).toEqual({ ok: true })
+  expect(await chat.move('pointed')).toEqual({ ok: true })
+  for (const agentId of ['agent', 'fork']) {
+    const next = await chat.send('two, again', agentId)
+    expect(next.session).not.toBe('pointed-1')
+    expect(next.before).toContain('user: one')
+    expect(next.before).not.toContain('user: two')
+  }
+})
+
+test('a chat whose sub-agent still works is neither moved nor edited back past its move', async () => {
+  const script: Script = {}
+  const chat = await setup('pointed', script)
+  await chat.send('one')
+  script.openSubagents = true
+  expect(await chat.move('told')).toMatchObject({ ok: false, message: expect.stringContaining('still working') })
+  script.openSubagents = false
+  const closed: unknown[] = []
+  chat.runtime.onEvent((entry) => entry.type === 'session_closed' && closed.push(entry.payload))
+  await chat.move('told')
+  // What the chat launched is told by this that the chat goes on.
+  expect(closed).toEqual([expect.objectContaining({ chatGoesOn: true })])
+  await chat.send('two')
+  script.openSubagents = true
+  expect(await chat.runtime.rewindToTurn({ key: chat.key, turnSeq: await chat.seqOf('one') })).toMatchObject({
+    ok: false,
+    message: expect.stringContaining('still working'),
+  })
+  expect(closed).toHaveLength(1)
+})
+
+test('the recap holds a reply that the agent gave by itself', async () => {
+  const script: Script = {}
+  const chat = await setup('pointed', script)
+  await chat.send('check in the background')
+  const input = script.started!
+  const turn = { turnId: 'by-itself' }
+  input.onSessionEvent!(event(input, 'turn_started', turn))
+  input.onSessionEvent!(event(input, 'content_delta', { ...turn, text: 'Three tests fail.' }))
+  input.onSessionEvent!(event(input, 'turn_completed', turn))
+  await vi.waitFor(async () => expect((await chat.events()).at(-1)?.payload?.turnId).toBe('by-itself'))
+  await chat.move('told')
+  expect((await chat.send('fix them')).before).toContain('assistant: Three tests fail.')
 })
 
 test('moved twice before any message, the chat shows one move, from the agent that answered last', async () => {

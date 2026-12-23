@@ -72,7 +72,7 @@ import type { ConversationAttachedFile } from '../../shared/conversation/attache
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import type { StudioCliRuntimes } from './studio-cli-runtimes'
-import { rowModes, switchPermission } from './conversation-agent-switch'
+import { decideSwitch, rowModes, type SwitchDecision } from './conversation-agent-switch'
 import { leadingCommandFor } from '../../main/conversation-commands/leading-command'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { FileSearchResult } from '../../shared/ipc/filesystem'
@@ -701,7 +701,7 @@ export type ConversationListWorkspace = {
     Record<
       string,
       | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
-          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode'>>)
+          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode'>>)
       | undefined
     >
   >
@@ -1619,6 +1619,7 @@ export function createConversationGatewayHost(
     key: ConversationKey,
     cli: string,
     modelId: string,
+    limit?: ConversationPermissionPreset,
   ): Promise<ConversationGatewayCommandResult> => {
     const words = copy.server.core.conversationHost
     const record = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
@@ -1629,7 +1630,9 @@ export function createConversationGatewayHost(
     if (!providerId || !row || registry.agentInstalled?.(cli) === false)
       return { ok: false, message: words.thisMachineCannotRunThatAgent }
     const label = row.displayName ?? cli
-    const picker = row.catalog?.models as Array<{ id?: unknown }> | undefined
+    const capabilities = runtime.getProviderCapabilities(providerId)
+    // An agent that names its own models takes no other: the row's are its terminal's.
+    const picker = capabilities?.models ? undefined : (row.catalog?.models as Array<{ id?: unknown }> | undefined)
     if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !picker?.some((model) => model.id === modelId)) {
       const models = await modelsFor(providerId, undefined, undefined, key.workspaceRoot)
       if (!models?.options.some((option) => option.id === modelId))
@@ -1637,37 +1640,50 @@ export function createConversationGatewayHost(
     }
     const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId ?? record?.conversation?.providerId
     const sessions = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
-    const running = permissionFor(key, sessions.ok ? sessions.sessions : [])
+    const running = {
+      // A chat that no session is listed for keeps its mode on its record.
+      permissionMode: record?.cliPermissionMode,
+      ...permissionFor(key, sessions.ok ? sessions.sessions : []),
+    }
     const fromCli = from ? cliForConversationProvider(from) : null
     const old = running.permissionMode && fromCli ? await registry.agentClis?.list(fromCli) : undefined
     const readOnly = rowModes(old?.ok ? old.clis[0] : undefined).some(
       (mode) => mode.id === running.permissionMode && mode.readOnly,
     )
-    const capabilities = runtime.getProviderCapabilities(providerId)
-    const permission = switchPermission(
-      { preset: running.permissionPreset, readOnly },
-      row,
-      capabilities?.permissionPresets,
+    const effort = registry.reasoningEffortOf?.(key) ?? undefined
+    const decided: { move?: SwitchDecision } = {}
+    const moved = await runtime.switchAgent(
+      { key, providerId, modelId, ...(record?.conversationMode ? { mode: record.conversationMode } : {}) },
+      (undo, back) => {
+        const move = decideSwitch({
+          now: {
+            preset: running.permissionPreset,
+            ...(running.permissionMode ? { mode: running.permissionMode } : {}),
+            ...(effort ? { effort } : {}),
+          },
+          readOnly,
+          undo,
+          back,
+          row,
+          offered: capabilities?.permissionPresets,
+          efforts: capabilities?.reasoningEfforts,
+          limit,
+        })
+        if (!move) return words.thatAgentHasNoPermissionAsStrict(label)
+        decided.move = move
+        return move.undo
+      },
     )
-    if (!permission) return { ok: false, message: words.thatAgentHasNoPermissionAsStrict(label) }
-    const moved = await runtime.switchAgent({
-      key,
-      providerId,
-      modelId,
-      ...(record?.conversationMode ? { mode: record.conversationMode } : {}),
-    })
     if (!moved.ok) return moved
-    const effort = registry.reasoningEffortOf?.(key)
+    const { permission, restored, effort: nextEffort } = decided.move!
     registry.writeAgentChoice?.(key, {
       conversation: { providerId, modelId },
       cliPermissionPreset: permission.preset,
       cliPermissionMode: permission.mode?.id,
-      ...(effort && !capabilities?.reasoningEfforts?.includes(effort)
-        ? { conversationReasoningEffort: undefined }
-        : {}),
+      ...(nextEffort !== effort ? { conversationReasoningEffort: nextEffort } : {}),
     })
     registry.usageLimits?.update({ workspaceId: key.workspaceId, agentId: key.agentId }, 'dismiss', false)
-    return permission.preset === running.permissionPreset
+    return restored || permission.preset === running.permissionPreset
       ? { ok: true }
       : {
           ok: true,
@@ -2244,7 +2260,7 @@ export function createConversationGatewayHost(
               const from = sessionFor(key)?.providerId ?? (await threadFor(key))?.providerId
               return from !== undefined && cliForConversationProvider(from) === cli
                 ? setModel(key, commandId, modelId, fingerprint, limit)
-                : switchAgent(key, cli, modelId)
+                : switchAgent(key, cli, modelId, limit)
             })
       }
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)

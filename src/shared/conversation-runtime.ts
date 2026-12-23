@@ -459,6 +459,11 @@ export type ConversationSwitchAgentInput = {
   modelId: string
   mode?: ConversationSendTurnInput['mode']
 }
+/** How a chat ran before a move, which picking the old agent again puts back, and what the move `gave` it. */
+export type ConversationSwitchUndo = {
+  had?: { preset: ConversationPermissionPreset; mode?: string; effort?: string }
+  gave?: { preset: ConversationPermissionPreset; mode?: string }
+}
 export type ConversationSwitchAgentResult = { ok: true } | { ok: false; message: string }
 /**
  * Start a new chat, `newAgentId`, holding this one up to a point: through the

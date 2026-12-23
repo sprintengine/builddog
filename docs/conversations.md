@@ -595,18 +595,26 @@ person's next message starts the new agent (`ConversationRuntime.switchAgent`).
 That message carries the latest of the conversation, up to about 48,000
 characters with the older messages shortened, and names a file with all of its
 words. Pictures are not carried, only the words around them. Picking the old
-agent again before a message has gone takes the move back, and that agent goes on
-in the session it had. After a message, it starts a new session and is told what
-the other one did. Edit from here and Fork work on both sides of the line, and
-always leave the chat with the agent that it has now.
+agent again before a message has gone takes the move back: that agent goes on in
+the session it had, with the permission setting and effort that the chat had. A
+setting that the person changed since the move stays, and so does one that is
+looser than the device asking may use. After a message, or after an edit or a fork
+in the old agent's part, it starts a new session and is told what stands. Edit
+from here and Fork work on both sides of the line, and always leave the chat with
+the agent that it has now.
+
+An agent that names its own models is asked for them when the picker opens. A
+chat on another machine, and the phone, offer such an agent at its default alone.
 
 The chat keeps its permission setting where the new agent has it. Elsewhere it
-gets the nearest stricter one, and the chat says so
+gets the nearest stricter one, and the chat says so. Accept edits, for one,
+becomes Manual with an agent that has no such mode
 (`src/server/core/conversation-agent-switch.ts`). A read-only chat moves only to
 an agent with a read-only mode, and a chat kept to Plan or Ask only to one that
 has that mode. The managed policy decides which agents are offered. A chat does
 not move while a turn, a question, an agent, a shell or a monitor is open in it,
-and a sub-agent's chat never does.
+or while a sub-agent that it started has not ended, and a sub-agent's chat never
+does. The agents that it launched still report to it after the move.
 
 Claude can schedule its own next run in a chat: a wakeup, a loop or a cron
 task. Claude Code runs those only while its process does, so BuildDog keeps an

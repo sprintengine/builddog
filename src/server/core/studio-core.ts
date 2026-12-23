@@ -765,6 +765,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     planStore: new ConversationPlanStore(dataDir),
     outbox: new ConversationOutbox(database),
     personAwaitedSince: (chat) => secretAwaitedSince(chat),
+    hasOpenSubagents: ({ workspaceId, agentId }) =>
+      Object.values(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}).some(
+        (agent) => agent?.subagentOf?.agentId === agentId && !agent.subagentEnd,
+      ),
     heldChatMode: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined

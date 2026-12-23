@@ -34,6 +34,9 @@ async function fixture(
     mode?: string
     codex?: Partial<StudioCliRuntime> | null
     codexCan?: Partial<ConversationCapabilities>
+    claude?: Partial<StudioCliRuntime>
+    /** The models that Codex names for its chats, where it names its own. */
+    named?: string[]
     agent?: Record<string, unknown>
   } = {},
 ) {
@@ -51,6 +54,7 @@ async function fixture(
     listModels: () => [model],
     sendTurn: (input) => [
       { ...input, id: '', createdAt: 0, type: 'turn_started', payload: { turnId: input.turnId } },
+      { ...input, id: '', createdAt: 0, type: 'session_updated', payload: { providerSessionId: `${id}-session` } },
       { ...input, id: '', createdAt: 0, type: 'turn_completed', payload: { turnId: input.turnId } },
     ],
   })
@@ -59,8 +63,15 @@ async function fixture(
     adapters: [agent('claude-agent', 'claude-code-model'), agent('codex-agent', 'codex-model', options.codexCan)],
     getProviderById: () => undefined,
   })
+  if (options.named) {
+    const models = options.named.map((id) => ({ id }))
+    vi.spyOn(runtime, 'listAgentModels').mockResolvedValue(models)
+  }
   const rows = [
-    row('claude-code', { permissionModes: [{ id: 'plan', label: 'Plan', preset: 'manual', readOnly: true }] }),
+    row('claude-code', {
+      permissionModes: [{ id: 'plan', label: 'Plan', preset: 'manual', readOnly: true }],
+      ...options.claude,
+    }),
     ...(options.codex === null ? [] : [row('codex', options.codex)]),
   ]
   const choices: AgentChoicePatch[] = []
@@ -69,12 +80,18 @@ async function fixture(
     runtime,
     (id) => (id === key.workspaceId ? workspaceRoot : null),
     () => [{ workspaceRoot, workspaceId: key.workspaceId }],
-    () => 'bypass',
+    // As the chat's record holds it.
+    () => choices.at(-1)?.cliPermissionPreset ?? 'bypass',
     () => null,
     async () => null,
     {},
     {
-      workspaceOf: () => ({ name: 'Chat', createdAt: 1, agents: { agent: options.agent } }) as never,
+      workspaceOf: () =>
+        ({
+          name: 'Chat',
+          createdAt: 1,
+          agents: { agent: { ...options.agent, cliPermissionMode: choices.at(-1)?.cliPermissionMode } },
+        }) as never,
       agentClis: {
         list: async (cli) => {
           const clis = rows.filter((entry) => !cli || entry.id === cli)
@@ -99,8 +116,9 @@ async function fixture(
   })
   if (!started.ok) throw new Error(started.message)
   await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'check the tag' })
-  const move = (modelId = 'codex-model', cli = 'codex') =>
-    host.command(key, 'phone', `switch-${choices.length}`, { kind: 'setModel', modelId, cli })
+  let moves = 0
+  const move = (modelId = 'codex-model', cli = 'codex', limit?: ConversationPermissionPreset) =>
+    host.command(key, 'phone', `switch-${++moves}`, { kind: 'setModel', modelId, cli }, undefined, { limit })
   // The agent that the chat's listing names, which its next message starts.
   const agentOf = async () => {
     const listed = await runtime.listThreads(key)
@@ -187,4 +205,48 @@ test('the permission never gets looser, and an agent’s own settings are never 
   expect(pick('none')).toEqual({ preset: 'manual' })
   expect(pick('auto', false, ['none', 'bypass'])).toBeNull()
   expect(pick('manual', true)).toEqual({ preset: 'manual', mode: { id: 'workspace', label: 'Read only' } })
+})
+
+test.each([
+  ['none' as const, undefined, 'manual' as const],
+  ['auto' as const, 'acceptEdits', 'manual' as const],
+])(
+  'taken back, the move puts back %s (%s) and the effort, but for a caller held below it',
+  async (preset, mode, there) => {
+    const claude: Partial<StudioCliRuntime> = {
+      permissionPresets: ['none', 'auto', 'bypass'],
+      permissionModes: [{ id: 'acceptEdits', label: 'Accept edits', preset: 'auto' }],
+    }
+    const f = await fixture({ preset, mode, claude })
+    expect(await f.move()).toMatchObject({ ok: true, notice: expect.stringContaining('Manual') })
+    expect(f.choices.at(-1)).toMatchObject({ cliPermissionPreset: there, conversationReasoningEffort: undefined })
+    // Manual has nothing as strict there, so a device held to Manual is refused.
+    expect(await f.move('claude-code-model', 'claude-code', 'manual')).toMatchObject({ ok: false })
+    expect(await f.move('claude-code-model', 'claude-code')).toEqual({ ok: true })
+    expect(f.choices.at(-1)).toMatchObject({ cliPermissionPreset: preset, cliPermissionMode: mode })
+    expect(await f.agentOf()).toBe('claude-agent')
+  },
+)
+
+test('a permission that the person set since the move is not loosened by taking it back', async () => {
+  const f = await fixture({ preset: 'bypass' })
+  await f.move()
+  f.choices.push({ cliPermissionPreset: 'manual' })
+  expect(await f.move('claude-code-model', 'claude-code')).toEqual({ ok: true })
+  expect(f.choices.at(-1)).toMatchObject({ cliPermissionPreset: 'manual' })
+})
+
+test('an agent that names its own models takes those, and not its terminal’s', async () => {
+  const f = await fixture({ codexCan: { models: [] }, named: ['named'] })
+  expect(await f.move('codex-model')).toMatchObject({ ok: false, code: 'unsupported_model' })
+  expect(await f.move('named')).toEqual({ ok: true })
+})
+
+test('a mode of the chat’s own goes along where the new agent has it, and is else made stricter', () => {
+  const dontAsk = { id: 'dontAsk', label: 'Don’t ask', preset: 'manual' }
+  const pick = (cli: string, preset: ConversationPermissionPreset, mode: string) =>
+    switchPermission({ preset, mode, readOnly: false }, row(cli, { permissionModes: [dontAsk] }), undefined)
+  expect(pick('grok', 'manual', 'dontAsk')).toEqual({ preset: 'manual', mode: { id: 'dontAsk', label: 'Don’t ask' } })
+  expect(pick('codex', 'manual', 'dontAsk')).toEqual({ preset: 'manual' })
+  expect(pick('codex', 'auto', 'acceptEdits')).toEqual({ preset: 'manual' })
 })

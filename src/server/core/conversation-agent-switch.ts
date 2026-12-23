@@ -1,6 +1,7 @@
 import type { StudioCliRuntime } from '../../../packages/studio-protocol/src/public'
 import { conversationPermissionModes } from '../../shared/conversation-harness'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
+import type { ConversationSwitchUndo } from '../../shared/conversation-runtime'
 
 // What a chat may do once another agent has it (`setModel` with a `cli`): the
 // preset it ran at where that agent has it, else the nearest stricter one.
@@ -26,21 +27,95 @@ export type SwitchPermission = { preset: CliPermissionPreset; mode?: { id: strin
  * `offered` is what a chat with that agent can run at. `none` is never chosen,
  * and never kept: it leaves an agent to its own configuration, and one that
  * asks says nothing of how much the other one asks.
+ *
+ * A mode of the chat's own is stricter in some way than its preset says
+ * (Accept edits sits at Auto, and asks before each command). Where the new
+ * agent has no such mode, the chat gets the next stricter preset.
  */
 export function switchPermission(
-  current: { preset: CliPermissionPreset; readOnly: boolean },
+  current: { preset: CliPermissionPreset; mode?: string; readOnly: boolean },
   row: StudioCliRuntime,
   offered: readonly CliPermissionPreset[] | undefined,
 ): SwitchPermission | null {
-  const has = (preset: CliPermissionPreset) =>
-    (!row.permissionPresets || row.permissionPresets.includes(preset)) && (!offered || offered.includes(preset))
+  const modes = chatModes(row, offered)
+  const picked = ({ preset, id, label }: RowMode): SwitchPermission => ({ preset, mode: { id, label } })
   if (current.readOnly) {
-    // Only a mode that a chat can run: the row lists a terminal's as well.
-    const runs = conversationPermissionModes(row.id)
-    const mode = rowModes(row).find((entry) => entry.readOnly && runs.includes(entry.id) && has(entry.preset))
-    return mode ? { preset: mode.preset, mode: { id: mode.id, label: mode.label } } : null
+    const mode = modes.find((entry) => entry.readOnly)
+    return mode ? picked(mode) : null
   }
-  const strictest: readonly CliPermissionPreset[] = ['bypass', 'auto', 'manual']
-  const preset = strictest.find((entry) => has(entry) && !isLooserCliPermissionPreset(entry, current.preset))
+  const same = modes.find((entry) => entry.id === current.mode && entry.preset === current.preset)
+  if (same) return picked(same)
+  const loosest: readonly CliPermissionPreset[] = ['bypass', 'auto', 'manual']
+  const preset = loosest.find(
+    (entry) =>
+      hasPreset(row, offered, entry) &&
+      // Nothing is stricter than Manual, which asks about each step.
+      (current.mode && entry !== 'manual'
+        ? isLooserCliPermissionPreset(current.preset, entry)
+        : !isLooserCliPermissionPreset(entry, current.preset)),
+  )
   return preset ? { preset } : null
+}
+
+function hasPreset(
+  row: StudioCliRuntime,
+  offered: readonly CliPermissionPreset[] | undefined,
+  preset: CliPermissionPreset,
+): boolean {
+  return (!row.permissionPresets || row.permissionPresets.includes(preset)) && (!offered || offered.includes(preset))
+}
+
+/** The modes that a chat with the agent can run: the row lists a terminal's as well. */
+function chatModes(row: StudioCliRuntime, offered: readonly CliPermissionPreset[] | undefined): RowMode[] {
+  const runs = conversationPermissionModes(row.id)
+  return rowModes(row).filter((mode) => runs.includes(mode.id) && hasPreset(row, offered, mode.preset))
+}
+
+export type SwitchDecision = {
+  permission: SwitchPermission
+  /** The permission is the one that the chat had before the move that this one takes back. */
+  restored: boolean
+  effort: string | undefined
+  /** What taking this move back would put back. */
+  undo: ConversationSwitchUndo
+}
+
+/**
+ * How a chat runs after a move, or null when the new agent has no permission
+ * as strict. A move that takes the last one back (`back`) puts back the
+ * permission and the effort that the chat had, `none` included. The permission
+ * only while the person has not changed it since, the agent still offers it
+ * under this machine's policy, and it is within the caller's own `limit`.
+ */
+export function decideSwitch(input: {
+  now: NonNullable<ConversationSwitchUndo['had']>
+  readOnly: boolean
+  undo: ConversationSwitchUndo | undefined
+  back: boolean
+  row: StudioCliRuntime
+  offered: readonly CliPermissionPreset[] | undefined
+  efforts: readonly string[] | null | undefined
+  limit: CliPermissionPreset | undefined
+}): SwitchDecision | null {
+  const { now, undo, back, row, offered, efforts, limit } = input
+  const gave = undo?.gave
+  const before = undo?.had && gave?.preset === now.preset && gave.mode === now.mode ? undo.had : undefined
+  const mode = before?.mode ? chatModes(row, offered).find((entry) => entry.id === before.mode) : undefined
+  const restored =
+    back &&
+    before !== undefined &&
+    hasPreset(row, offered, before.preset) &&
+    (!before.mode || mode?.preset === before.preset) &&
+    !(limit && isLooserCliPermissionPreset(before.preset, limit))
+  const permission = restored
+    ? { preset: before.preset, ...(mode ? { mode: { id: mode.id, label: mode.label } } : {}) }
+    : switchPermission({ ...now, readOnly: input.readOnly }, row, offered)
+  if (!permission) return null
+  const had = { ...(before ?? now), effort: undo?.had ? undo.had.effort : now.effort }
+  return {
+    permission,
+    restored,
+    effort: back ? had.effort : now.effort && efforts?.includes(now.effort) ? now.effort : undefined,
+    undo: { had, gave: { preset: permission.preset, ...(permission.mode ? { mode: permission.mode.id } : {}) } },
+  }
 }
