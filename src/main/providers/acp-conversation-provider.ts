@@ -2181,6 +2181,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           }
         : { ok: true }
     },
+    // A read inside the folder is let through by `state.input` as it is asked.
+    // MCP servers are named as a session opens, so a change of those ends the
+    // child, and the next turn reopens the session with them.
+    setKnowledgeBase(sessionId, next) {
+      const state = sessions.get(sessionId)
+      if (!state) return
+      const serversChanged = JSON.stringify(state.input.mcpServers ?? []) !== JSON.stringify(next.mcpServers ?? [])
+      state.input.knowledgeBase = next.knowledgeBase
+      state.input.mcpServers = next.mcpServers
+      if (serversChanged) dispose(state)
+    },
     // A preset that is a launch flag (or a launch environment) replaces the
     // child: the next turn starts a new one under the new flags and reloads
     // this session. A turn already running finishes in the child it started

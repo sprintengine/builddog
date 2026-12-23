@@ -596,6 +596,21 @@ test("ACP tells a new session's agent where the knowledge base is, at the top of
     await f.cleanup()
   }
 })
+test("a knowledge base's MCP server set while an ACP chat is open is there from the next turn", async () => {
+  const f = await fixture()
+  try {
+    await turn(f, 'inspect history')
+    f.provider.setKnowledgeBase!('session', {
+      knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+      mcpServers: [{ id: 'docs-search', name: 'docs-search', transport: 'stdio', command: 'docs-mcp' }],
+    })
+    const events = await turn(f, 'inspect history')
+    expect(events.at(-1)?.type).toBe('turn_completed')
+    expect(await readFile(join(f.root, 'mcp-servers.json'), 'utf8')).toContain('docs-mcp')
+  } finally {
+    await f.cleanup()
+  }
+})
 test("ACP holds a file read inside the knowledge base's folder to that folder, and any other to the workspace", () => {
   expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes/README.md')).toBe('/Users/dev/notes')
   expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes-other/a.md')).toBe('/Users/dev/app')

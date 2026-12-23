@@ -224,3 +224,146 @@ test('a chat with no knowledge base marks no step', async () => {
   expect(started).toHaveLength(1)
   expect(started[0]?.payload?.knowledge).toBeUndefined()
 })
+
+// A knowledge base set from inside a chat reaches that chat at its next
+// message: until 2026-12-23 only a session that started afterwards was told.
+async function openChat(options: { resumeTakesInstructions?: boolean } = {}) {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-knowledge-'))
+  roots.add(workspaceRoot)
+  let base: ChatKnowledgeBase | null = null
+  let failNext = false
+  const resolved: string[] = []
+  const sent: string[] = []
+  const given: unknown[] = []
+  const adapter: ConversationProviderAdapter = {
+    id: 'agent-cli',
+    displayName: 'Agent CLI',
+    sessions: 'stateful',
+    acceptsMcpServers: true,
+    ...(options.resumeTakesInstructions ? { resumeTakesInstructions: true } : {}),
+    listModels: () => ['model'],
+    startSession: (input) => [
+      event(input, 'session_started', { providerSessionId: 'native-1' }),
+      event(input, 'session_ready'),
+    ],
+    async *sendTurn(input) {
+      sent.push(input.message)
+      yield event(input, 'turn_started', { turnId: input.turnId })
+      if (failNext) {
+        failNext = false
+        yield event(input, 'turn_failed', { turnId: input.turnId, message: 'offline' })
+        return
+      }
+      yield event(input, 'tool_started', {
+        turnId: input.turnId,
+        toolUseId: `step-${sent.length}`,
+        name: 'Read',
+        input: { file_path: '/Users/dev/notes/a.md' },
+      })
+      yield event(input, 'turn_completed', { turnId: input.turnId })
+    },
+    setKnowledgeBase: (_sessionId, next) => void given.push(next),
+    resolveApproval: () => [],
+    interrupt: () => [],
+    stopSession: () => [],
+  }
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [adapter],
+    getProviderById: () => undefined,
+    secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
+    knowledgeBaseFor: async () => (resolved.push('asked'), base),
+    knowledgeBaseKeyFor: () => (base ? JSON.stringify(base) : null),
+    agentContextFor: async () => [],
+  })
+  runtimes.add(runtime)
+  const events: ConversationEvent[] = []
+  runtime.onEvent((next) => events.push(next))
+  const open = async () => {
+    const started = await runtime.startSession({
+      workspaceRoot,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'agent-cli',
+      modelId: 'model',
+    })
+    if (!started.ok) throw new Error(started.message)
+    return started.session.sessionId
+  }
+  let sessionId = await open()
+  return {
+    sent,
+    given,
+    resolved,
+    events,
+    set: (next: ChatKnowledgeBase | null) => void (base = next),
+    failNext: () => void (failNext = true),
+    send: (message: string) => runtime.sendTurn({ sessionId, message }),
+    reopen: async () => {
+      await runtime.stopSession({ sessionId })
+      sessionId = await open()
+    },
+  }
+}
+const NOTES: ChatKnowledgeBase = {
+  instruction: 'A knowledge base is configured at /Users/dev/notes.',
+  folder: '/Users/dev/notes',
+}
+
+test('a knowledge base set while a chat is open reaches it with its next message, once', async () => {
+  const chat = await openChat()
+  await chat.send('one')
+  chat.set(NOTES)
+  await chat.send('two')
+  await chat.send('three')
+  expect(chat.sent).toEqual(['one', `${NOTES.instruction}\n\ntwo`, 'three'])
+  expect(chat.given).toEqual([{ knowledgeBase: NOTES, mcpServers: [] }])
+  // Made ready at the start and at the change, never at a message in between.
+  expect(chat.resolved).toHaveLength(2)
+  // The person's message is shown as they typed it, and the reads are marked from here on.
+  const said = chat.events.filter((next) => next.type === 'user_message').map((next) => next.payload?.text)
+  expect(said).toEqual(['one', 'two', 'three'])
+  const marks = chat.events
+    .filter((next) => next.type === 'tool_started')
+    .map((next) => Boolean(next.payload?.knowledge))
+  expect(marks).toEqual([false, true, true])
+})
+
+test('its MCP server is given to the open chat, and removing it is said', async () => {
+  const chat = await openChat()
+  const server = { id: 'docs-search', name: 'docs-search', transport: 'stdio' as const, command: 'docs-mcp' }
+  chat.set({ instruction: 'A knowledge base is available through the docs-search MCP server.', mcpServer: server })
+  await chat.send('one')
+  chat.set(null)
+  await chat.send('two')
+  expect(chat.given).toEqual([
+    {
+      knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+      mcpServers: [server],
+    },
+    { mcpServers: [] },
+  ])
+  expect(chat.sent[1]).toBe('This project no longer has a knowledge base.\n\ntwo')
+})
+
+test('a command goes without the line, and a turn that failed leaves it owed', async () => {
+  const chat = await openChat()
+  chat.set(NOTES)
+  await chat.send('/compact')
+  chat.failNext()
+  await chat.send('one')
+  await chat.send('two')
+  await chat.send('three')
+  expect(chat.sent).toEqual(['/compact', `${NOTES.instruction}\n\none`, `${NOTES.instruction}\n\ntwo`, 'three'])
+})
+
+test('a chat reopened after it was set is told in its first message, unless resuming takes the instructions', async () => {
+  for (const resumeTakesInstructions of [false, true]) {
+    const chat = await openChat({ resumeTakesInstructions })
+    await chat.send('one')
+    chat.set(NOTES)
+    await chat.reopen()
+    await chat.send('two')
+    expect(chat.sent[1]).toBe(resumeTakesInstructions ? 'two' : `${NOTES.instruction}\n\ntwo`)
+  }
+})
