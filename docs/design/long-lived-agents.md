@@ -73,6 +73,12 @@ holds only for the container that this desktop made.
 One for each desktop, on this computer's Docker. It is a saved machine as a
 chat's container is (`SavedSshEnvironment.container`), marked
 `residents: true`, and never listed as a machine, a place or a chat container.
+A window still has its connection, and the mark is on that entry
+(`chatContainer.residents`), so that no list of chats shows the agents' chats,
+also when agents are off. `ResidentsComputer`
+(`src/main/environments/container/residents-computer.ts`) owns its life in the
+app's main process. The desktop's server asks it through
+`ResidentsComputerPort`, and starts it for the owner's phone.
 
 - **Image.** A second recipe beside the chat containers': the same base, the
   libraries that Chrome needs, fonts, `agent-browser` and Chrome for Testing,
@@ -81,18 +87,23 @@ chat's container is (`SavedSshEnvironment.container`), marked
 - **Run.** As a chat's container: every capability dropped,
   `no-new-privileges`, no folder of the host. It mounts its own home volume,
   its own logins volume (`builddog-logins-residents`) and the agent cache,
-  read-only. Not the repository cache.
+  read-only. Not the repository cache. The desktop's own agent setups and
+  extensions are not carried into it.
 - **Made** the first time that an agent is made or opened, with the steps said
-  as a chat container's are.
+  as a chat container's are. A making that failed keeps its record, and the next
+  wake makes the container again on it.
 - **Rest.** Stopped after 30 minutes in which no agent worked, no client
-  watched a screen and nobody held control. Before it is stopped the server in
+  watched a screen and nobody held control. A window or a phone that has the
+  agents' chat open keeps it up too. Before it is stopped the server in
   it is asked to close Chrome (`computer.close`), because Chrome writes new
   cookies late: a login made moments before an abrupt stop was lost in the
   trial, and one before a clean close was kept.
 - **Update.** When it starts and this build's image is another one, the
   container is made again from the new image on the same home and logins
   volumes. Files and logins stay. Programs that an agent installed outside its
-  home go, and its instructions say so.
+  home go, and its instructions say so. One that is working is updated at a
+  later wake, and one whose new image could not be built runs on as it was. A
+  policy that changes whether there is a browser makes it again in the same way.
 - **Delete.** Deleting an agent removes its chat, folder and routines. The
   container and its volumes stay until the person presses "Delete the agents'
   computer" in Settings, which first says what goes.
@@ -128,9 +139,9 @@ refuse, so it runs with `--no-sandbox` and the container is the wall around it.
   until the person hands back, or for 30 minutes. What is typed goes only to the page and is
   never logged.
 
-The image tells the server what it is with variables: `BUILDDOG_RESIDENTS=1`,
-`BUILDDOG_RESIDENTS_BROWSER=0` where a policy turned the browser off, and
-`BUILDDOG_RESIDENTS_CHROME` with the path of Chrome when it is not on the PATH
+The server is told what it is with variables. The container is started with
+`BUILDDOG_RESIDENTS=1`, and with `BUILDDOG_RESIDENTS_BROWSER=0` where a policy
+turned the browser off. The image sets `BUILDDOG_RESIDENTS_CHROME` to the path of Chrome when it is not on the PATH
 as `chrome`, `google-chrome` or `chromium`.
 
 ## Routines

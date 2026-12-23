@@ -1042,9 +1042,14 @@ chats and browser, on the server in the container), answered in `src/server/rpc/
 their container (`BUILDDOG_RESIDENTS=1`): `src/server/residents/computer/residents-computer.ts` puts together their chats
 (`resident-chats.ts`), the one Chrome (`chrome.ts`, `shared-browser.ts`), each one's tab with its pictures, control and
 input (`resident-screens.ts`, `input.ts`), the `agent-browser` that they run (`agent-browser-command.ts`) and
-`computer.ask_for_help` (`computer-tools.ts`). Tests: `src/shared/residents.test.ts`,
+`computer.ask_for_help` (`computer-tools.ts`). The container itself, in `src/main/environments/container/`: its image with
+Chrome (`residents-image.ts`), how it is run and its volumes (`residents-container.ts`), and its life
+(`residents-computer.ts`), wired in `src/main/environments/ssh/desktop-ssh.ts` and asked by the desktop's server through
+`src/server/residents/shell-computer-port.ts`; `src/server/desktop/container-relay.ts` carries the owner's phone to it.
+Tests: `src/shared/residents.test.ts`,
 `packages/studio-protocol/test/residents.test.ts`, `src/server/studio-server.residents.test.ts`, the ones beside those
-files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts`.
+files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts` and
+`src/main/environments/container/residents-computer.docker.test.ts`.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
