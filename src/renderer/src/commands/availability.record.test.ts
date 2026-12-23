@@ -28,6 +28,9 @@ test("with another machine's chat in front, commands that need this computer's r
     assert.equal(offered(id, { activeWorkspace: true, chatTerminal: true }), true, id)
     assert.equal(offered(id, recordless), false, id)
   }
+  // What a terminal does with the keyboard in it is the terminal's own, whichever machine runs it.
+  for (const id of ['terminal.find', 'terminal.promptPrevious', 'terminal.promptNext'])
+    assert.equal(offered(id, recordless), true, id)
   // Settle is the chat's machine's, and Close Tab and the pane act on the layer: offered either way.
   for (const id of ['chat.settle', 'layout.tab.close', 'pane.toggle']) assert.equal(offered(id, recordless), true, id)
 })
