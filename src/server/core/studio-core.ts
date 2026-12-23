@@ -838,6 +838,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const instruction = (await dog.instructionFor(chat)) ?? (await residentsComputer?.instructionFor(chat))
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
+    // Dog has his instructions in its place, so none is ever set or removed for him.
+    knowledgeBaseKeyFor: (chat) => (dog.isDogChat(chat) ? null : knowledgeBases.keyForChat(chat)),
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather

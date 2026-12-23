@@ -52,6 +52,7 @@ function stub() {
       set: note('kbSet', { ok: true, view: { projectRoot: HERE, knowledgeBase: null } }),
       repositories: note('kbRepositories', { repositories: [] }),
       forChat: async () => null,
+      keyForChat: () => null,
     },
     newChatMemory: {
       get: (...args: unknown[]) => {

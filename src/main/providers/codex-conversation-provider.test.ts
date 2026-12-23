@@ -2309,6 +2309,34 @@ test("a Codex chat's developer instructions carry the knowledge base's one line,
   })
 })
 
+test("a knowledge base's MCP server set while a Codex chat is open restarts its app-server with it, and a folder does not", async () => {
+  const f = fixture()
+  await runTurn(f, [])
+  const starts = () => f.calls.filter((call) => call.method === 'initialize').length
+  const next = async () => {
+    const before = f.calls.filter((call) => call.method === 'turn/start').length
+    const done = f.send()
+    await vi.waitFor(() =>
+      expect(f.calls.filter((call) => call.method === 'turn/start').length).toBeGreaterThan(before),
+    )
+    await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+    await done
+  }
+  f.adapter.setKnowledgeBase!(f.input.sessionId, {
+    knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+    mcpServers: [],
+  })
+  await next()
+  expect(starts()).toBe(1)
+  f.adapter.setKnowledgeBase!(f.input.sessionId, {
+    knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+    mcpServers: [{ id: 'docs-search', name: 'docs-search', transport: 'stdio', command: 'docs-mcp' }],
+  })
+  await next()
+  expect(starts()).toBe(2)
+  expect(f.connection.args?.join(' ')).toContain('docs-mcp')
+})
+
 test('each Codex app-server holds its own gateway token for its chat, off its command line, until it ends', async () => {
   // A resumed chat, a fork and a restart after a preset change are each a new
   // app-server, so each is a new launch with a token of its own.

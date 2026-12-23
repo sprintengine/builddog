@@ -360,6 +360,9 @@ type SessionState = {
   // The project's knowledge base: its line, appended to the system prompt,
   // and its folder, an extra directory the agent reads without asking.
   knowledgeBase?: ConversationKnowledgeBaseInput
+  // It changed since the live child started, which takes the change at its
+  // next turn (followKnowledgeBase).
+  knowledgeChanged?: { servers: boolean }
   query: Query | null
   // The installed extensions' MCP servers the live child was handed, and
   // which of them ride its command line (claudeMcpLaunch), which only a new
@@ -1571,6 +1574,36 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     disposeChild(state, 'setting-changed')
   }
 
+  // A knowledge base set while the chat is open reaches the live child over
+  // its control channel: its folder becomes readable without asking, and its
+  // MCP server connects. The child goes on, with its background work and its
+  // cached context; the runtime's message tells the agent. A child that will
+  // not take it is replaced, unless background work runs in it: then a read of
+  // the folder asks, and the next child has it all.
+  async function followKnowledgeBase(state: SessionState): Promise<void> {
+    const changed = state.knowledgeChanged
+    if (!changed) return
+    delete state.knowledgeChanged
+    const q = state.query
+    if (!q) return
+    const extensionServers = options.extensionContributions?.().mcpServers ?? []
+    const launch = claudeMcpLaunch(null, state.mcpServers ?? [], extensionServers)
+    const onCommandLine = state.extensionServers?.commandLine
+    let taken =
+      typeof q.applyFlagSettings === 'function' &&
+      (!changed.servers || Object.keys(launch.commandLine).every((id) => onCommandLine?.has(id) === true))
+    if (taken)
+      taken = await answeredWithin(
+        Promise.resolve()
+          .then(() => q.applyFlagSettings({ permissions: { allow: readableDirectoryRules(state) } }))
+          .then(() => (changed.servers ? q.setMcpServers(launch.control) : undefined)),
+        mcpRegistrationTimeoutMs,
+        { rejectAsUnanswered: true },
+      )
+    if (state.query !== q || taken) return
+    if (!backgroundWorkRunning(state)) disposeChild(state, 'setting-changed')
+  }
+
   // The SDK would put these on the child's command line, one `--mcp-config`
   // argument that every user of the machine can read (`ps`). A connector's
   // server carries its secrets there: an API key in its `env`, a token in its
@@ -1940,6 +1973,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     },
     sessions: 'stateful',
     acceptsMcpServers: true,
+    resumeTakesInstructions: true,
     listModels: () => [...CLAUDE_AGENT_MODELS],
 
     startSession(input: MockAdapterSessionInput) {
@@ -2076,6 +2110,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           }
         }
         await refreshProjectCommands(state, waiting)
+        await followKnowledgeBase(state)
         await followExtensionServers(state)
         await reconcilePresetWhileBusy(state)
         await ensureQuery(state)
@@ -2251,6 +2286,14 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return []
     },
 
+    setKnowledgeBase(sessionId, next) {
+      const state = sessions.get(sessionId)
+      if (!state) return
+      const servers = JSON.stringify(state.mcpServers ?? []) !== JSON.stringify(next.mcpServers ?? [])
+      state.knowledgeBase = next.knowledgeBase
+      state.mcpServers = next.mcpServers
+      if (state.query) state.knowledgeChanged = { servers: servers || state.knowledgeChanged?.servers === true }
+    },
     // Live permission switch. The preset is recorded and pushed into a running
     // child through the SDK's `setPermissionMode`, which takes effect at once,
     // mid-reply included: Manual is the child's 'default' (and the hook in
