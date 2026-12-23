@@ -164,7 +164,7 @@ export function renameDesktop(
   return ask(
     target,
     async (client) => {
-      if (!may(client, "machine-marks-sync", "launchSettings.update") || !studioGrantAllows(client.welcome.grant, "launchSettings.get")) return false;
+      if (!may(client, "home-machine", "launchSettings.update") || !studioGrantAllows(client.welcome.grant, "launchSettings.get")) return false;
       const { settings } = await client.rpc["launchSettings.get"]({});
       const commandId = `rename-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
       const mark = { ...settings.machineMarks.local, name };
