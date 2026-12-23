@@ -405,6 +405,12 @@ export type NewAgentPanelProps = {
    */
   remoteProject?: RemoteSeed | null
   /**
+   * Open on this machine of this computer's (a WSL distribution), for the
+   * folder the door opens on: New chat over a chat that runs there. It leads
+   * the machine picked last, and a pick made in the door leads it.
+   */
+  initialHostId?: ExecutionHostId | null
+  /**
    * Opened by New chat without a worktree (`chat.newWithoutWorktree`): the
    * worktree chip starts off, whatever the project remembers, and stays as the
    * person then sets it.
@@ -651,6 +657,7 @@ export default function NewAgentPanel({
   showCloseButton = false,
   onLaunchRemote,
   remoteProject = null,
+  initialHostId = null,
   startsWithoutWorktree = false,
   onCloneProject,
   draftKey,
@@ -723,9 +730,10 @@ export default function NewAgentPanel({
   // wins over the folder's own default (a folder inside Ubuntu on This PC, a
   // `C:\` folder on WSL) until the folder changes; a scheduled agent being
   // edited opens on the machine it was saved with.
-  const [chosenHost, setChosenHost] = React.useState<{ hostId: ExecutionHostId; folder: string | null } | null>(() =>
-    editing?.hostId ? { hostId: editing.hostId, folder: folderPath ?? null } : null,
-  )
+  const [chosenHost, setChosenHost] = React.useState<{ hostId: ExecutionHostId; folder: string | null } | null>(() => {
+    const opensOn = editing?.hostId ?? initialHostId
+    return opensOn ? { hostId: opensOn, folder: folderPath ?? null } : null
+  })
   // A remembered pick counts only while that machine is still offered and
   // answering: one turned off in Settings, or gone from WSL, falls back to
   // this machine rather than launching somewhere the dropdown no longer shows.
@@ -782,7 +790,7 @@ export default function NewAgentPanel({
     const editedOn = editingRemote && editing ? { route: editingRemote.route, folderPath: editing.folderPath } : null
     const folderSeed = farFolderOf(scopeFolder)
     const askedRoute = editedOn?.route ?? remoteProject?.route ?? folderSeed?.route ?? null
-    const route = askedRoute ?? rememberedEnvironment.route
+    const route = askedRoute ?? (initialHostId ? null : rememberedEnvironment.route)
     const entry = route
       ? environments.find(
           (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === route,
@@ -1110,8 +1118,9 @@ export default function NewAgentPanel({
   const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
   const remoteCapable = Boolean(onLaunchRemote)
   // The remembered machine is applied once: in the first render when the
-  // panel opened on it, else when the list first arrives.
-  const rememberedApplied = React.useRef(opening !== null)
+  // panel opened on it, else when the list first arrives. A door opened on a
+  // machine of this computer's has its machine already.
+  const rememberedApplied = React.useRef(opening !== null || initialHostId !== null)
   const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
   // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,

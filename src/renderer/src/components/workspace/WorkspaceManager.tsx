@@ -307,6 +307,7 @@ import {
   getWorkspaceActivity,
   newChatInheritedScope,
   newChatInheritedRemoteProject,
+  newChatInheritedWslProject,
   activeLayerOf,
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
@@ -858,6 +859,8 @@ export default function WorkspaceManager() {
     // or header): the panel starts on that machine and project. A chat that
     // machine refused reopens it on the folder or on no project it was sent to.
     remoteProject?: RemoteSeed | null
+    // Opened over a chat in a WSL distribution: the distribution it starts on.
+    hostId?: ExecutionHostId
     // Opened by `chat.newWithoutWorktree`: the worktree chip starts off.
     worktreeOff?: boolean
   } | null>(null)
@@ -3285,18 +3288,24 @@ export default function WorkspaceManager() {
         clearNewChatDraft(workspaceWindowId)
         parked = null
       }
-      // Always a project, never the open chat's worktree (newChatInheritedScope).
-      const resolved = newChatInheritedScope(folderPath, parked?.folderPath, {
-        folderPath: activeFolderPath,
-        worktree: activeWorktreeRepoRoot ? { repoRoot: activeWorktreeRepoRoot } : null,
-      })
-      rescopeNewChatDraft(workspaceWindowId, resolved)
-      // A chat on a paired machine hands on its project over there instead.
-      const remoteProject = newChatInheritedRemoteProject(
+      const chatInFront = activeChatId === null ? null : { route: activeChatRoute, chatId: activeChatId }
+      // A chat in a WSL distribution hands on its folder, and its distribution with it.
+      const wslProject = newChatInheritedWslProject(
         folderPath,
         parked?.folderPath,
-        activeChatId === null ? null : { route: activeChatRoute, chatId: activeChatId },
+        chatInFront,
+        activeChatRoute === null ? [] : environmentChatsNow(useWorkspaceStore.getState()),
       )
+      // Always a project, never the open chat's worktree (newChatInheritedScope).
+      const resolved = wslProject
+        ? wslProject.folderPath
+        : newChatInheritedScope(folderPath, parked?.folderPath, {
+            folderPath: activeFolderPath,
+            worktree: activeWorktreeRepoRoot ? { repoRoot: activeWorktreeRepoRoot } : null,
+          })
+      rescopeNewChatDraft(workspaceWindowId, resolved)
+      // A chat on any other machine hands on its project over there instead.
+      const remoteProject = newChatInheritedRemoteProject(folderPath, parked?.folderPath, chatInFront)
       setStartingInFront(null)
       setNewChatPanelState({
         folderPath: resolved,
@@ -3304,6 +3313,7 @@ export default function WorkspaceManager() {
         connector: connector ?? null,
         forcedSelection,
         ...(remoteProject ? { remoteProject } : {}),
+        ...(wslProject ? { hostId: wslProject.hostId } : {}),
         // The draft keeps its kind: a scheduled agent's reopens as one, with
         // its schedule chip and its Schedule button.
         ...(parked?.schedule ? { mode: 'scheduled' as const } : {}),
@@ -5459,8 +5469,9 @@ export default function WorkspaceManager() {
                         open panel must remount; keyed on identity, so removing
                         the chip never does. */}
                             <NewAgentPanel
-                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatPanelState.worktreeOff ? 'no-worktree' : ''}:${newChatDraftGeneration}`}
+                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatPanelState.hostId ?? ''}:${newChatPanelState.worktreeOff ? 'no-worktree' : ''}:${newChatDraftGeneration}`}
                               remoteProject={newChatPanelState.remoteProject ?? null}
+                              initialHostId={newChatPanelState.hostId ?? null}
                               startsWithoutWorktree={newChatPanelState.worktreeOff === true}
                               initialMcpServers={newChatPanelState.connector ? [newChatPanelState.connector] : null}
                               workspaceId={windowActiveWorkspaceId ?? ''}

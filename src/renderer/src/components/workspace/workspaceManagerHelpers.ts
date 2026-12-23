@@ -15,7 +15,6 @@ import { sortWorkspacesByUserMessage, workspaceLastUserMessageAt } from '../../u
 import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import { deriveWorkspaceDisplayActivity, isLiveTerminal } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
-import { pairedConnectionOf } from '../../studio/environmentStudio'
 import type { RemoteConversation } from './otherMachines/remoteSessionsModel'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
@@ -570,24 +569,47 @@ export function newChatInheritedScope(
   return projectlessScopeOf(inherited) ?? workspaceProjectRootOf({ folderPath: inherited }) ?? inherited
 }
 
+/** The address of the chat in front: its route (null for this computer's) and its id there. */
+type ChatInFront = { route: string | null; chatId: string } | null | undefined
+
 /**
- * The paired machine's project a plain New chat opens on, when the open chat
- * runs on one. That chat has no record here — its project is a folder on the
- * other machine — so `newChatInheritedScope` finds nothing, and the door used to open on the machine with its project unpicked.
- * The open chat's own id seats the pick: the panel resolves it to the project
- * that chat stands in. A folder handed in on purpose, or a parked draft scoped
- * to a project here, is a local choice and wins.
+ * The project on another machine that a plain New chat opens on, when the
+ * open chat runs there: a paired desktop, an SSH machine, a container, or a
+ * machine that a paired desktop carries this window to. That chat has no
+ * record here, so `newChatInheritedScope` finds nothing for it. The open
+ * chat's own id seats the pick: the panel resolves it to the project that chat
+ * stands in. A folder handed in on purpose, or a parked draft scoped to a
+ * project here, is a local choice and wins. A WSL distribution is picked by a
+ * folder of this computer's instead (`newChatInheritedWslProject`).
  */
 export function newChatInheritedRemoteProject(
   explicit: string | null | undefined,
   parkedFolder: string | null | undefined,
-  /** The address of the chat in front: its route (null for this computer's) and its id there. */
-  active: { route: string | null; chatId: string } | null | undefined,
+  active: ChatInFront,
 ): { route: string; workspaceId: string } | null {
-  if (explicit !== undefined || parkedFolder) return null
-  const connectionId = pairedConnectionOf(active?.route ?? null) // chat-locality-allow: New chat there seats by its pairing
-  if (!connectionId || !active?.route) return null
+  if (explicit !== undefined || parkedFolder || !active?.route || isWslHostId(active.route)) return null
   return { route: active.route, workspaceId: active.chatId }
+}
+
+/**
+ * The project and machine that a plain New chat opens on when the open chat
+ * runs in a WSL distribution, read from its listed row: its folder as this
+ * computer spells it, and the distribution beside it, because a folder on a
+ * Windows drive does not name one. Null wherever
+ * `newChatInheritedRemoteProject` would be, and for a chat of any other machine.
+ */
+export function newChatInheritedWslProject(
+  explicit: string | null | undefined,
+  parkedFolder: string | null | undefined,
+  active: ChatInFront,
+  rows: readonly Pick<RemoteConversation, 'route' | 'workspaceId' | 'projectFolder' | 'workspaceRoot'>[],
+): { folderPath: string | null; hostId: ExecutionHostId } | null {
+  if (explicit !== undefined || parkedFolder || !active?.route || !isWslHostId(active.route)) return null
+  const row = rows.find((entry) => entry.route === active.route && entry.workspaceId === active.chatId)
+  return {
+    folderPath: newChatInheritedScope(undefined, row?.projectFolder, { folderPath: row?.workspaceRoot }),
+    hostId: active.route,
+  }
 }
 
 /**

@@ -2656,6 +2656,39 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check('New chat over a WSL chat on a Windows folder opens on that distribution, not on This PC', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      try {
+        const door = {
+          initialSelection: { kind: 'conversation' },
+          folderPath: 'C:\\code\\app',
+          projectOptions: [],
+          onSelectProject: () => {},
+          onLaunchRemote: async () => {},
+        }
+        const view = await render({ ...door, initialHostId: 'wsl:Ubuntu' })
+        await settle()
+        assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
+        view.unmount()
+        const plain = await render(door)
+        await settle()
+        assert.notEqual(machineTrigger(plain)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder alone names no machine')
+        plain.unmount()
+      } finally {
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+      }
+    })
+
     await check(
       'a Claude Code chat on a WSL machine is started by that distribution, never as a chat here',
       async () => {
