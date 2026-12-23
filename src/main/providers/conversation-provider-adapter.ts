@@ -211,6 +211,9 @@ export type MockAdapterSessionInput = {
   // is not a command points the new session at this file of the
   // conversation's messages.
   handoffPath?: string
+  // What that message opens with instead of the adapter's own pointer to the
+  // file, for a chat that moved here from another agent (`switchAgent`).
+  handoffSeed?: string
   // The tool call that first spawned each agent the chat has seen, by task, as
   // its transcript and earlier sessions recorded them: an agent resumed after a
   // restart goes on in the lane it started in.
