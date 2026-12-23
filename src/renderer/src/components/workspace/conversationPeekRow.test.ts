@@ -469,6 +469,13 @@ test('conversationPeekRow', async () => {
       'working, and for how long, which the card counts while it is open',
     )
     assert.equal(identity?.agent.activeSubagents, 4)
+    assert.equal(identity?.checkoutPath, undefined, 'its folder is on that machine, so nothing is read here')
+    const [changed] = remoteConversationPeekIdentities({
+      name: 'A chat',
+      machineName: 'mac-mini',
+      agents: [{ ...row, pullRequests: [], changes: { added: 3, updated: 2, removed: 1, scope: 'worktree' } }],
+    })
+    assert.deepEqual(changed?.changes, { files: { added: 3, updated: 2, removed: 1 }, scope: 'worktree' })
     assert.equal(identity?.agent.model, 'opus')
     assert.deepEqual(
       identity?.agent.pullRequests.map((pr) => pr.number),
