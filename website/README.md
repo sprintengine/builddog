@@ -79,17 +79,19 @@ it.
 
 ## Downloads
 
-Every Download button links to a route on this site. Each route sends the
-visitor straight to an installer attached to a GitHub release of
-`sprintengine/builddog`.
+Every Download button, and the "Nightly build" link at the foot of the
+homepage, goes to a route on this site. Each route sends the visitor straight
+to an installer attached to a GitHub release of `sprintengine/builddog`, or of
+`sprintengine/bark` for Bark.
 
 | Route | Installer |
 | --- | --- |
 | `/download` | The visitor's platform from the latest stable release. A Mac gets the Apple Silicon build. A phone, or a platform the Worker can't tell, goes to the release page. |
 | `/download/<platform>` | One installer from the latest stable release. The platform is `mac-arm64`, `mac-x64`, `windows` or `linux`. |
 | `/download/nightly` and `/download/nightly/<platform>` | The same, from the newest nightly. |
+| `/download/bark`, with `/nightly` and `/<platform>` after it as above | The same for Bark. It has no `mac-x64` build. |
 
-The repo is public, so these routes redirect to each asset's public URL. The
+Both repos are public, so these routes redirect to each asset's public URL. The
 GitHub API lookup is cached for ten minutes in each data centre.
 
 ## Running and deploying
