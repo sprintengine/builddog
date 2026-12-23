@@ -10,6 +10,23 @@ import type { NewChatStart } from "./folderPickLogic";
 /** Where a desktop lets this phone start a chat, other than in one of its open projects. */
 export type StartsIn = { noProject: boolean; folder: boolean; newProject: boolean; gitClone: boolean };
 
+/**
+ * The desktops that New lists: each that it may start a chat on, and each that
+ * is not answering. `trouble` is what another state than those two has to say.
+ */
+export function newChatDesktops<D extends { deviceId: string; canStart: boolean }>(
+  desktops: readonly D[],
+  statusOf: (deviceId: string) => { kind: string; words: string } | null,
+): { desktop: D; offline: boolean; trouble: string | null }[] {
+  return desktops
+    .map((desktop) => {
+      const status = statusOf(desktop.deviceId);
+      const offline = status?.kind === "offline";
+      return { desktop, offline, trouble: status && !offline && status.kind !== "ready" ? status.words : null };
+    })
+    .filter(({ desktop, offline }) => desktop.canStart || offline);
+}
+
 /** A way to bring in a place that is not listed: a folder there, a repository, or a new project. */
 export type ProjectPlace = "folder" | "git" | "new";
 
@@ -52,17 +69,14 @@ export function projectRows(input: {
 /**
  * The key of the project that New is on, as the list spells it
  * (`PickableProject.key`), or null while the list that says is not read.
- * `movedTo` is the project's folder on a machine that New moved to.
  */
 export function currentProjectKey(
   workspaces: readonly Pick<DesktopWorkspace, "workspaceId" | "folderPath" | "projectFolder">[],
   start: NewChatStart,
-  movedTo?: string | null,
 ): string | null {
   if (start.kind === "none") return "none";
   const own = start.kind === "project" ? workspaces.find((entry) => entry.workspaceId === start.workspaceId) : undefined;
   const folder =
-    movedTo?.trim() ||
     (start.folder ? projectFolderOf(start.folder) : null) ||
     own?.projectFolder?.trim() ||
     own?.folderPath?.trim();

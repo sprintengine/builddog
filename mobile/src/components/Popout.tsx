@@ -26,7 +26,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { copy } from "../../../src/shared/copy";
-import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
+import { useThemedStyles } from "../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
 import { useKeyboardCover } from "./KeyboardRoom";
@@ -403,63 +403,6 @@ export function PopoutDivider() {
   return <View style={styles.divider} />;
 }
 
-/**
- * The switch at the top of a pop-out, between desktops or between providers: a
- * well with the chosen one raised on it. Its segments share the width, and
- * scroll sideways when there are too many for it.
- */
-export function PopoutSwitch<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: T; label: string; icon: ReactNode }[];
-  /** Null while none is chosen, as under a search that reaches past them all. */
-  value: T | null;
-  onChange: (next: T) => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  return (
-    <View style={styles.well}>
-      <ScrollView
-        accessibilityLabel={label}
-        accessibilityRole="radiogroup"
-        alwaysBounceHorizontal={false}
-        contentContainerStyle={styles.segments}
-        horizontal
-        keyboardShouldPersistTaps="always"
-        showsHorizontalScrollIndicator={false}
-      >
-        {options.map((option) => {
-          const on = option.value === value;
-          return (
-            <Pressable
-              accessibilityLabel={option.label}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              key={option.value}
-              onPress={() => onChange(option.value)}
-              style={({ pressed }) => [
-                styles.segment,
-                on ? styles.segmentOn : null,
-                pressed && !on ? { backgroundColor: colors.bgHover } : null,
-              ]}
-            >
-              {option.icon}
-              <Text numberOfLines={1} style={[styles.segmentText, on ? styles.segmentTextOn : null]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
 const createStyles = ({ colors, depth }: Theme) =>
   StyleSheet.create({
     panel: {
@@ -514,35 +457,5 @@ const createStyles = ({ colors, depth }: Theme) =>
       marginHorizontal: space.lg,
       marginVertical: space.xs,
       backgroundColor: colors.borderDefault,
-    },
-    well: {
-      padding: space["3xs"],
-      borderRadius: radius.overlay,
-      backgroundColor: colors.bgWell,
-    },
-    segments: {
-      flexGrow: 1,
-    },
-    segment: {
-      flexGrow: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: space.xs,
-      minHeight: 44,
-      paddingHorizontal: space.lg,
-      borderRadius: radius.overlay - space["3xs"],
-    },
-    segmentOn: {
-      backgroundColor: colors.thumbFill,
-      boxShadow: depth.thumb,
-    },
-    segmentText: {
-      ...typography.meta,
-      fontWeight: fontWeight.medium,
-      color: colors.textMuted,
-    },
-    segmentTextOn: {
-      color: colors.textPrimary,
     },
   });

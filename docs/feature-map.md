@@ -201,7 +201,7 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
-Git, New project and No project, in the project pill's pop-out
+Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
 (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
 field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the

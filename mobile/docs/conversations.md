@@ -167,10 +167,12 @@ so nothing jumps when the chat starts, and the screen of a chat that is
 starting stands on the same painting. The keyboard opens when the box is
 tapped, not on arrival.
 
-Over the box, a row of raised pills says where the chat runs: the machine, the
-project, Worktree, and the branch (`ComposerStrip.tsx`). It is one line. What
-does not fit goes into a "⋮" at its end: the branch first, then the machine,
-then Worktree, and the project last (`composerStripLogic.ts`).
+Over the box, a row of raised pills says where the chat runs: the project,
+Worktree, and the branch (`ComposerStrip.tsx`). The project's pill leads with
+the desktop's mark when there is more than one desktop, and with the
+container's mark while a fresh container is picked. The row is one line. What
+does not fit goes into a "⋮" at its end: the branch first, then Worktree, and
+the project last (`composerStripLogic.ts`).
 
 The "+", the project, the "⋮" and the model each open a small pop-out just
 above the button (`src/components/Popout.tsx`, placed by
@@ -185,16 +187,17 @@ used, and the message box gets it back. A deeper page slides in from the right
 and an earlier one from the left, while the height eases between the two. With
 reduced motion the page changes at once.
 
-The "⋮" lists what has left the row: the desktops with the current one ticked,
-the project, a Worktree switch, and the branch, which only says what it is. A
-desktop pill that is still in the row opens the same desktops
-(`DesktopRows.tsx`). Choosing a desktop moves New to the project of the same
-name there, or says why it cannot.
+The "⋮" lists what has left the row: the project, a Worktree switch, and the
+branch, which only says what it is.
 
-The project pill opens a desktop's projects with the current one ticked
-(`ProjectPopout.tsx`). At the top is a switch between desktops, when more than
-one can start a chat, and then Open folder, From Git and New, each where the
-desktop allows it. No project comes last, and is not offered to a schedule.
+The project pill opens the projects of the desktop that New is on, with the
+current one ticked (`ProjectPopout.tsx`). With more than one desktop, the top
+row names the one that is shown, and tapping it goes back to the list of
+desktops. One that is not answering is listed there as Offline, and can be
+opened only where this phone already knows that it may start a chat on it.
+Looking at another desktop moves nothing until a place on it is chosen. Under
+the top row are Open folder, From Git and New, each where the desktop allows
+it. No project comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
 the same New with its words kept. The Choose project screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to

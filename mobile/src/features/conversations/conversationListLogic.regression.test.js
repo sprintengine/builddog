@@ -603,7 +603,7 @@ test("a chat started outside New's project list makes its project the one the + 
     return pickableProjects(workspaces, picks.studio).find((project) => project.key === pick.projectKey)?.projectName;
   };
   const picked = recordProjectPick({}, "studio", projectFolderKey("/code/bar"), 10);
-  const started = (start, movedTo) => recordProjectPick(picked, "studio", startedProjectKey(start, movedTo), 20);
+  const started = (start) => recordProjectPick(picked, "studio", startedProjectKey(start), 20);
   const bar = workspace("ws-bar", "bar", "/code/bar");
   // Its first chat runs in a worktree, which the list files under the project.
   const foo = workspace("ws-foo", "foo", "/code/.builddog-worktrees/foo/pool-01", { projectFolder: "/code/Foo", worktree: "pool-01" });
@@ -615,8 +615,6 @@ test("a chat started outside New's project list makes its project the one the + 
     "foo",
     "a worktree opened as a folder is its project's",
   );
-  // New found the project on this machine.
-  assert.equal(opensOn(started({ kind: "project", workspaceId: "ws-foo" }, "/code/Foo"), [bar, foo]), "foo");
   // A project picked from the list was remembered then, and no project is none.
   assert.equal(startedProjectKey({ kind: "project", workspaceId: "ws-bar" }), null);
   assert.equal(startedProjectKey({ kind: "none" }), null);
