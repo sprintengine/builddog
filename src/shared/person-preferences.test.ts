@@ -15,7 +15,7 @@ import {
   writePersonPreferences,
   type PreferenceSources,
 } from './person-preferences'
-import { PERSON_LAUNCH_FIELDS } from './person-settings'
+import { DESKTOP_LAUNCH_FIELDS } from './person-settings'
 import { normalizeTextGenerationSettings } from './text-generation/contract'
 import { normalizeSettledChatsSettings } from './workspace-settlement'
 
@@ -68,13 +68,15 @@ test('a desktop where nothing was chosen has no preferences', () => {
   assert.deepEqual([...readPersonPreferences(sources)], [])
 })
 
-test('every setting that is the person’s has a preference, and the agents’ setup has none', () => {
+test('every setting that is the person’s has a preference, and the agents’ setup and the last agent used have none', () => {
   const fields = [...readPersonPreferences(chosen()).keys()]
-  for (const field of PERSON_LAUNCH_FIELDS) assert.ok(fields.includes(field), field)
+  for (const field of DESKTOP_LAUNCH_FIELDS) assert.ok(fields.includes(field), field)
   for (const field of ['cliRuntimes/codex/models', 'textGeneration/engine', 'settledChats/autoSettleAfterDays'])
     assert.ok(fields.includes(field), field)
   assert.ok(fields.every(isPersonPreference))
   assert.equal(isPersonPreference('agentSetup'), false)
+  assert.equal(isPersonPreference('lastSelectedCli'), false)
+  assert.equal(fields.includes('lastSelectedCli'), false)
   assert.equal(isPersonPreference('cliRuntimes/codex/command'), false)
 })
 

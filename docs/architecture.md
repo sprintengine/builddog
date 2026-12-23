@@ -114,7 +114,7 @@ The person's other desktops keep the same settings through **the home
 machine**, which is the one desktop that the person chose. (Record 0003.) Its
 copy counts. Every other desktop sends it what changed there and takes the
 rest: the agents' setups, the names of machines, the saved layouts and the
-preferences above, except for which setup the agents read. Where both changed
+preferences above, except for which setup the agents read and the last agent used. Where both changed
 the same thing, the home machine wins, and the other desktop keeps a backup.
 Two desktops that are not the home machine trade only the choice of which
 machine is home. While it is away, a desktop works from its own copy and its

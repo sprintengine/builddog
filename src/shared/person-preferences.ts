@@ -1,7 +1,7 @@
 import type { AgentLaunchCliRuntimeSettings } from '../../packages/studio-protocol/src/public'
 import type { AgentLaunchSettings, AgentLaunchSettingsPatch } from './launch-settings'
 import { emptyAgentLaunchSettings } from './launch-settings'
-import { PERSON_LAUNCH_FIELDS, replacedEntries, type PersonSettingsSources } from './person-settings'
+import { DESKTOP_LAUNCH_FIELDS, replacedEntries, type PersonSettingsSources } from './person-settings'
 import { applySpeechSettingsPatch } from './speech/settings'
 import { normalizeTextGenerationSettings, type TextGenerationSettings } from './text-generation/contract'
 import { normalizeSettledChatsSettings, type SettledChatsSettings } from './workspace-settlement'
@@ -11,7 +11,8 @@ import { normalizeSettledChatsSettings, type SettledChatsSettings } from './work
 // the person's is said in `person-settings.ts`. Here each of them has a name
 // of its own, so that two desktops that change different ones never conflict:
 //
-// - a launch setting by its field, as `worktreeBranchPrefix`
+// - a launch setting by its field, as `worktreeBranchPrefix`, but for the last
+//   agent used, which each desktop keeps
 // - what the person did to a CLI's models, as `cliRuntimes/codex/models`
 // - a member of the titles and writing style, or of Settled chats, as
 //   `textGeneration/engine` or `settledChats/autoSettleAfterDays`
@@ -46,7 +47,7 @@ const SETTLED_CHATS_MEMBERS = Object.keys(SETTLED_CHATS_DEFAULTS) as Array<keyof
 
 /** Every preference whose name is known beforehand, which is all of them but the CLIs' models. */
 const FIXED = new Set<string>([
-  ...PERSON_LAUNCH_FIELDS,
+  ...DESKTOP_LAUNCH_FIELDS,
   ...TEXT_GENERATION_MEMBERS.map((member) => `textGeneration/${member}`),
   ...SETTLED_CHATS_MEMBERS.map((member) => `settledChats/${member}`),
   'usageLimitAutoResume',
@@ -75,7 +76,7 @@ export function readPersonPreferences(sources: PreferenceSources): Map<string, u
     if (value !== undefined && value !== null && stableJson(value) !== stableJson(fallback)) found.set(field, value)
   }
   const { launch, textGeneration, settledChats } = sources
-  for (const field of PERSON_LAUNCH_FIELDS) add(field, launch[field], LAUNCH_DEFAULTS[field])
+  for (const field of DESKTOP_LAUNCH_FIELDS) add(field, launch[field], LAUNCH_DEFAULTS[field])
   for (const [cli, runtime] of Object.entries(launch.cliRuntimes))
     for (const member of RUNTIME_MEMBERS)
       if (RUNTIME.test(`cliRuntimes/${cli}/${member}`)) add(`cliRuntimes/${cli}/${member}`, runtime[member], [])

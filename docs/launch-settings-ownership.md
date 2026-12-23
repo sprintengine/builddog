@@ -202,9 +202,11 @@ How it moves:
 The person's other desktops keep the same settings through the home machine
 (`docs/design/home-machine.md`). Each setting that is the person's is an item
 there under a name of its own (`src/shared/person-preferences.ts`), so two
-desktops that change different settings never conflict. The one exception is
-which setup the agents read. It travels in the push above and not to another
-desktop, because a desktop in the global setup shares no setup files. What a
+desktops that change different settings never conflict. Two
+settings travel in the push above and not to another desktop. Which setup the
+agents read does not, because a desktop in the global setup shares no setup
+files. `lastSelectedCli` does not, because it changes with every use and can
+name an agent that the other desktop lacks. What a
 desktop takes from the home machine it writes to its own stores, so the push
 then carries it on to the servers that it owns.
 

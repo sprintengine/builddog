@@ -17,7 +17,8 @@
  * whether it travels. The reaches are:
  *
  * - `person`: the person's choice, carried to every server that the desktop
- *   owns, and to the person's other desktops through the home machine.
+ *   owns, and to the person's other desktops through the home machine. Two are
+ *   not sent to another desktop: `lastSelectedCli` and `agentSetup`.
  * - `machine`: about this machine, its folders or its own desktop, and kept there.
  * - `distribution`: kept on the desktop about one WSL distribution, and handed
  *   to that distribution's server alone, which takes it as its own.
@@ -58,6 +59,11 @@ export const LAUNCH_SETTINGS_REACH = {
   mcp: 'pending',
   // Keyed by a project's folder on this machine.
   projectKnowledgeRoots: 'machine',
+  // A desktop hands it to its own servers, but the home machine never sends it to
+  // another desktop (`DESKTOP_LAUNCH_FIELDS`). It changes with every use, so two
+  // desktops in use would clash over it all day, and the backups of those
+  // clashes would push out the ones that matter. It can also name an agent
+  // that the other desktop does not have.
   lastSelectedCli: 'person',
   // The permission level that a spawn defaults to, overall and for each CLI,
   // is the person's choice in the same way as the CLI is: a chat that an
@@ -148,6 +154,9 @@ void launchFieldsMatch
 export const PERSON_LAUNCH_FIELDS = (Object.keys(LAUNCH_SETTINGS_REACH) as Array<keyof AgentLaunchSettings>).filter(
   (field): field is PersonLaunchKey => LAUNCH_SETTINGS_REACH[field] === 'person',
 )
+
+/** The ones that the home machine keeps the same on the person's desktops too. */
+export const DESKTOP_LAUNCH_FIELDS = PERSON_LAUNCH_FIELDS.filter((field) => field !== 'lastSelectedCli')
 
 /** What the desktop reads the person's settings from. */
 export type PersonSettingsSources = {
