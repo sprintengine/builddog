@@ -37,6 +37,8 @@ import {
   acpErrorFailure,
   acpErrorText,
   acpRetryReason,
+  withoutValues,
+  type CleanText,
   acpSignInRequired,
   acpUnfinishedReply,
   cursorReplyFailure,
@@ -175,9 +177,12 @@ export type AcpProfile = {
   // failed sign-in, and whether BuildDog can open it in a terminal. In place
   // of `authHint`, and said only when a sign-in is what failed.
   handshakeSignIn?: {
-    offered: (methods: readonly OfferedSignIn[]) => void
+    offered: (methods: readonly OfferedSignIn[], clean: CleanText) => void
     failure: () => { hint: string; terminal: boolean }
   }
+  // The variables of its environment whose values are secret: no failure that
+  // the agent reports is shown or stored with one of them in it.
+  secretEnv?: readonly string[]
   authenticate?: string
   // The sign-in method to name when the agent refuses a session for want of one,
   // from those its handshake offers and what its environment holds. Only one
@@ -822,10 +827,14 @@ const STDERR_TAIL_CHARS = 4000
  * the line refusing its permission setting when there is one, however much
  * usage text came after it, else its last lines (`cliStderrSummary`).
  */
-function withStderrTail(message: string, stderrTail: string): string {
-  const tail = cliStderrSummary(stderrTail)
+function withStderrTail(message: string, stderrTail: string, secrets: readonly string[]): string {
+  const tail = cliStderrSummary(withoutValues(stderrTail, secrets, stderrTail.length >= STDERR_TAIL_CHARS))
   return tail ? `${message} (${tail})` : message
 }
+
+/** The secret values that a process of the agent was started with (`AcpProfile.secretEnv`). */
+const secretValues = (profile: AcpProfile, env: NodeJS.ProcessEnv): string[] =>
+  (profile.secretEnv ?? []).flatMap((name) => env[name] ?? [])
 
 type AcpSdk = typeof import('@agentclientprotocol/sdk/unstable')
 
@@ -965,6 +974,8 @@ type State = {
   // The child's second channel, while it is open (`AcpProfile.sideChannel`).
   side?: AcpSideChannel
   starting?: Promise<void>
+  // Takes the secret values that the child was started with out of what it says of a failure.
+  clean?: CleanText
   nativeId?: string
   closed: boolean
   loading: boolean
@@ -1331,7 +1342,9 @@ async function probeAcpModelsWith(
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
         throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
       options.onHandshake(hello)
-      profile.handshakeSignIn?.offered(hello.authMethods ?? [])
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [], (text) =>
+        withoutValues(text, secretValues(profile, env)),
+      )
       if (hello.agentCapabilities?.auth?.status) {
         const status = await answer(connection.authStatus()).catch(() => null)
         if (status?.state === 'unauthenticated') throw signedOutError(profile)
@@ -2170,6 +2183,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     ))
       env[key] = mergeJsonEnvValue(env[key], value)
     for (const [key, value] of Object.entries(side?.env ?? {})) env[key] = mergeJsonEnvValue(env[key], value)
+    const secrets = secretValues(profile, env)
+    const clean: CleanText = (text) => withoutValues(text, secrets)
+    state.clean = clean
     const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
     if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
     const sdk = await import('@agentclientprotocol/sdk/unstable')
@@ -2227,7 +2243,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       // The runtime clears the list of what was running with the child.
       state.leftRunning.clear()
       const exited = {
-        message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
+        message: withStderrTail(
+          copy.server.acpConversationProvider.processExited(profile.displayName),
+          stderrTail,
+          secrets,
+        ),
       }
       endContinuation(state, 'turn_failed', exited)
       cancelPermissions(state)
@@ -2292,7 +2312,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       })
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
         throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
-      profile.handshakeSignIn?.offered(hello.authMethods ?? [])
+      profile.handshakeSignIn?.offered(hello.authMethods ?? [], clean)
       const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
       if (tooOld) throw new AcpAgentVersionError(tooOld)
       if (profile.sideChannel && !profile.sideChannel.speaks(hello.agentInfo?.version ?? undefined)) {
@@ -2487,7 +2507,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         throw error
       // What it printed as it went is all read once it has closed.
       await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
-      const message = withStderrTail(acpErrorText(error), stderrTail)
+      const message = withStderrTail(acpErrorText(error, clean), stderrTail, secrets)
       // Nor is an agent that took too long.
       if (error instanceof AcpRequestTimeoutError)
         throw new AgentFailureError(message, { kind: 'unknown', retryable: true, cli: profile.cli })
@@ -2734,9 +2754,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           // One that comes from the start of a new child already says how to sign in.
           const told = error instanceof AgentFailureError || !profile.handshakeSignIn
           const kind = state.cancelled ? null : acpErrorFailure(error, profile)
-          const { message, failure } = told
-            ? { message: acpErrorText(error), failure: kind }
-            : withSignIn(acpErrorText(error), kind)
+          const said = acpErrorText(error, state.clean)
+          const { message, failure } = told ? { message: said, failure: kind } : withSignIn(said, kind)
           emit(state, 'turn_failed', {
             message: state.cancelled ? 'interrupted' : message,
             ...(failure ? { failure } : {}),

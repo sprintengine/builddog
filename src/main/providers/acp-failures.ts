@@ -12,19 +12,51 @@ export type AcpReplyFailure = { message: string; kind?: AgentFailure['kind'] }
 
 const MAX_REASON_CHARS = 500
 
+/** Takes out of an agent's words what must not be shown. */
+export type CleanText = (text: string) => string
+
+const asSaid: CleanText = (text) => text
+
+/**
+ * A text without the values of an agent's saved variables, wherever it repeats
+ * one. Every text that such an agent prints or answers with a failure goes
+ * through here before it is shown, stored or shortened. `cut` says that the
+ * text is the end of a longer one, whose first characters can be the second
+ * half of a value.
+ */
+export function withoutValues(text: string, values: readonly string[], cut = false): string {
+  // The longest first, or a value that is part of another would leave the rest of it.
+  const known = [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) => b.length - a.length)
+  let rest = text
+  if (cut) {
+    const half = Math.max(0, ...known.map((value) => endOfValueAtStart(text, value)))
+    if (half > 0) rest = `•••${text.slice(half)}`
+  }
+  return known.reduce((said, value) => said.replaceAll(value, '•••'), rest)
+}
+
+/** How many of a text's first characters are the end of a value whose beginning was cut off. */
+function endOfValueAtStart(text: string, value: string): number {
+  for (let length = Math.min(value.length - 1, text.length); length > 0; length--)
+    if (text.startsWith(value.slice(-length))) return length
+  return 0
+}
+
 /**
  * An error in the agent's own words. JSON-RPC leaves the reason to `data`,
  * and the protocol's SDKs put it there behind a bare "Internal error": as a
  * string, as `details`, or as `message` (Grok). It follows the message unless
- * the message already says it.
+ * the message already says it. `clean` takes out what must not be shown, before
+ * a long reason is cut, so that no part of it is left at the cut.
  */
-export function acpErrorText(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
+export function acpErrorText(error: unknown, clean: CleanText = asSaid): string {
+  const message = clean(error instanceof Error ? error.message : String(error))
   const data = (error as { data?: unknown } | null)?.data
   const { details, message: inner } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
-  const reason = [data, details, inner]
-    .find((value): value is string => typeof value === 'string' && value.trim() !== '')
-    ?.trim()
+  const given = [data, details, inner].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== '',
+  )
+  const reason = given === undefined ? undefined : clean(given.trim())
   if (!reason || message.includes(reason)) return message
   const said = reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS)}…` : reason
   return `${message.trim().replace(/[.:]$/u, '')}: ${said}`

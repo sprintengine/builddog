@@ -24,6 +24,12 @@ const AGENT = `
 const has = (flag) => process.argv.includes(flag)
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
 if (has('--broken')) { console.error('config: no provider for token ' + process.env.TOKEN); process.exit(3) }
+// Works until its file is there, as an agent does whose key is turned off later. It prints what the file holds last.
+const revoked = has('--revoked') && process.argv[process.argv.indexOf('--revoked') + 1]
+if (revoked && require('node:fs').existsSync(revoked)) {
+  console.error('401 invalid api key: ' + process.env.TOKEN + require('node:fs').readFileSync(revoked, 'utf8'))
+  process.exit(1)
+}
 if (has('--silent')) setInterval(() => {}, 1000)
 else {
   console.error('ready with ' + process.env.TOKEN)
@@ -34,6 +40,7 @@ else {
   })
   process.stdin.on('end', () => process.exit(0))
 }
+const model = process.argv[process.argv.indexOf('--model') + 1]
 let asked = 0
 function answer(m) {
   if (m.id === 'write' ) return finish(m.result.outcome.optionId ?? 'refused')
@@ -50,9 +57,11 @@ function answer(m) {
   if (m.method === 'session/new')
     return has('--signed-out') || has('--terminal-login')
       ? send({ id: m.id, error: { code: -32000, message: 'Authentication required' } })
-      : result({ sessionId: 's1' })
+      : result({ sessionId: 's1', ...(has('--model') ? { models: { currentModelId: model, availableModels: [{ modelId: model, name: model }] } } : {}) })
   if (m.method === 'session/prompt') {
     asked = m.id
+    if (m.params.prompt.some((part) => part.text.includes('refuse')))
+      return send({ id: asked, error: { code: -32603, message: 'Internal error', data: 'the key ' + process.env.TOKEN + ' was refused' } })
     if (m.params.prompt.some((part) => part.text.includes('write')))
       return send({ id: 'write', method: 'session/request_permission', params: { sessionId: 's1',
         toolCall: { toolCallId: 'w', title: 'Write notes.txt', kind: 'edit' },
@@ -211,6 +220,33 @@ test('an agent that nobody is signed in to is saved, and says how to sign in, in
   assert.match(started.ok ? '' : started.message, /Put your key in ~\/\.tiny\/key/)
   assert.equal(failure?.kind, 'auth_expired')
   assert.equal(failure?.terminalSignIn, undefined)
+})
+
+test('what an agent says as it fails reaches the chat and its transcript without the values that it was given', async () => {
+  const flag = join(root, 'revoked')
+  assert.ok((await service.save(tiny(['--revoked', flag]))).ok)
+  const started = await chat('none')
+  assert.ok(started.ok)
+  const { sessionId } = started.session
+  const failure = async (message: string): Promise<string> => {
+    const from = events.length
+    await runtime.sendTurn({ sessionId, message })
+    return String(events.slice(from).find((event) => event.type === 'turn_failed')?.payload?.message)
+  }
+  assert.match(await failure('refuse this'), /the key ••• was refused/)
+  await writeFile(flag, '')
+  // The program is started again by the next message once its process has gone.
+  await runtime.suspendSession({ sessionId })
+  assert.match(await failure('hello'), /401 invalid api key: •••/)
+  const again = await chat('none', 'a2')
+  assert.match(again.ok ? '' : again.message, /401 invalid api key: •••/)
+  // The last 4,000 characters of this begin in the middle of the value.
+  await writeFile(flag, `\n${'x'.repeat(3993)}`)
+  const cut = await chat('none', 'a3')
+  assert.match(cut.ok ? '' : cut.message, /•••\nx+/)
+
+  const transcript = await runtime.readTranscript({ workspaceId: 'w1', agentId: 'a1', workspaceRoot: root })
+  assert.doesNotMatch(JSON.stringify([transcript, events, again, cut]), /sesame|1234/)
 })
 
 test('an agent that signs in in a terminal is opened there with its own arguments, each quoted', async () => {

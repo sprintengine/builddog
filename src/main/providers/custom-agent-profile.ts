@@ -9,6 +9,7 @@ import { copy } from '../../shared/copy'
 import { customAgentNameFromId, customAgentProviderId, type CustomAgent } from '../../shared/custom-agents'
 import { customAgentStore } from '../../server/custom-agents/custom-agent-store'
 import { acpEnvironment, type AcpProfile } from './acp-conversation-provider'
+import type { CleanText } from './acp-failures'
 
 /** One way to sign in that an agent's handshake named. */
 export type OfferedSignIn = {
@@ -31,21 +32,25 @@ const signIns = new Map<string, SignIn>()
  * itself in a terminal comes first, since BuildDog can open that for the
  * person. An agent with saved variables is not opened there: a terminal's
  * command line would have to spell their values out. Any other method is told
- * in the agent's own words.
+ * in the agent's own words, which `clean` takes the values out of.
  */
-export function readOfferedSignIn(agent: CustomAgent, methods: readonly OfferedSignIn[]): SignIn | null {
+export function readOfferedSignIn(
+  agent: CustomAgent,
+  methods: readonly OfferedSignIn[],
+  clean: CleanText,
+): SignIn | null {
   const words = (method: OfferedSignIn) => method.description?.trim() || method.name.trim()
   const terminal = methods.find((method) => method.type === 'terminal')
   if (terminal) {
     const args = terminal.args ?? []
     const command = [agent.command, ...agent.args, ...args].join(' ')
     return {
-      hint: copy.server.customAgents.signInWithCommand(words(terminal), command),
+      hint: clean(copy.server.customAgents.signInWithCommand(words(terminal), command)),
       terminal: agent.envNames.length === 0 ? { args, env: terminal.env ?? {} } : null,
     }
   }
   const said = methods.map(words).filter(Boolean)
-  return said.length > 0 ? { hint: copy.server.customAgents.signInInItsWords(said), terminal: null } : null
+  return said.length > 0 ? { hint: clean(copy.server.customAgents.signInInItsWords(said)), terminal: null } : null
 }
 
 /** The sign-in that an agent named when it last started here, or null when it named none. */
@@ -71,6 +76,9 @@ export function customAgentProfile(cli: string, draft?: CustomAgent): AcpProfile
     get argv() {
       return agent()?.args ?? []
     },
+    get secretEnv() {
+      return agent()?.envNames ?? []
+    },
     // Bypass is BuildDog's own answer to what the agent asks. There is no flag
     // to pass, since nothing says how this agent would take one.
     presets: { bypass: {} },
@@ -82,9 +90,9 @@ export function customAgentProfile(cli: string, draft?: CustomAgent): AcpProfile
     },
     authHint: '',
     handshakeSignIn: {
-      offered(methods) {
+      offered(methods, clean) {
         const current = agent()
-        const read = current && readOfferedSignIn(current, methods)
+        const read = current && readOfferedSignIn(current, methods, clean)
         if (read) signIns.set(cli, read)
         else signIns.delete(cli)
       },

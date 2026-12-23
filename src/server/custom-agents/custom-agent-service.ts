@@ -17,7 +17,7 @@ import {
 } from '../../main/cli-runtime-install'
 import { getPluginRegistry } from '../../main/plugin-registry-instance'
 import { acpEnvironment, probeAcpModels } from '../../main/providers/acp-conversation-provider'
-import { acpErrorText, acpSignInRequired } from '../../main/providers/acp-failures'
+import { acpErrorText, acpSignInRequired, withoutValues } from '../../main/providers/acp-failures'
 import {
   customAgentProfile,
   customAgentSignIn,
@@ -59,6 +59,8 @@ export type CustomAgentServiceDeps = {
 const TEST_TIMEOUT_MS = 30_000
 const OUTPUT_LINES = 12
 const OUTPUT_CHARS = 2_000
+// How much of what a tried program printed is kept.
+const PRINTED_CHARS = 20_000
 
 const words = copy.server.customAgents
 const refused = (message: string, output?: string): CustomAgentSaveResult => ({
@@ -90,14 +92,11 @@ function problemWith(input: CustomAgentInput, takenNames: readonly string[]): st
 
 /** What the program printed last, without the protocol's own messages and without the values it was given. */
 function lastPrinted(printed: string, values: readonly string[]): string {
-  const lines = ansiPlainText(printed)
+  // The values go first: a line or a length that is cut could leave part of one.
+  const lines = withoutValues(ansiPlainText(printed), values, printed.length >= PRINTED_CHARS)
     .split(/\r?\n/)
     .filter((line) => line.trim() && !/^\s*\{.*"jsonrpc"/.test(line))
-  return withoutValues(lines.slice(-OUTPUT_LINES).join('\n'), values).slice(-OUTPUT_CHARS)
-}
-
-function withoutValues(text: string, values: readonly string[]): string {
-  return values.filter((value) => value.trim()).reduce((rest, value) => rest.replaceAll(value, '•••'), text)
+  return lines.slice(-OUTPUT_LINES).join('\n').slice(-OUTPUT_CHARS)
 }
 
 export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAgentService {
@@ -130,18 +129,18 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
           version = hello.agentInfo?.version?.trim().slice(0, 100) || undefined
         },
         onOutput: (_stream, text) => {
-          printed = `${printed}${text}`.slice(-20_000)
+          printed = `${printed}${text}`.slice(-PRINTED_CHARS)
         },
       })
       if (models) signedIn = true
     } catch (error) {
       // What it was asked after its handshake (its models) is no reason to turn it away.
       if (!answered) {
-        const why = acpErrorText(error)
+        const why = acpErrorText(error, (text) => withoutValues(text, secrets))
         // The protocol library's words for a program that ended.
         const said = /connection closed/i.test(why)
           ? copy.server.acpConversationProvider.exitedBeforeAnswering(agent.name)
-          : withoutValues(why, secrets)
+          : why
         return refused(said, lastPrinted(printed, secrets) || undefined)
       }
       if (acpSignInRequired(error)) signedIn = false
@@ -153,7 +152,7 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
       ok: true,
       agent: { ...agent, ...(version ? { version } : {}) },
       ...(signedIn === undefined ? {} : { signedIn }),
-      ...(hint ? { signInHint: withoutValues(hint, secrets) } : {}),
+      ...(hint ? { signInHint: hint } : {}),
     }
   }
 
