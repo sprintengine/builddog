@@ -57,7 +57,7 @@ export type PhoneChatOffers = ChatCapabilities & {
   linkedFiles: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
   manage: boolean;
-  /** A chat is handed off to a fresh session there (`conversation.handoff`): the "+" sheet's Hand off. */
+  /** A chat is handed off to a fresh session there (`conversation.handoff`): the "+"'s Hand off. */
   handoff: boolean;
   /** A chat is taken back to before one of its messages there (`conversation.rewind`): Rewind to…. */
   rewind: boolean;

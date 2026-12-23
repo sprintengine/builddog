@@ -611,7 +611,7 @@ test("a chat started outside New's project list makes its project the one the + 
     "foo",
     "a worktree opened as a folder is its project's",
   );
-  // "Run on" found the project on this machine.
+  // New found the project on this machine.
   assert.equal(opensOn(started({ kind: "project", workspaceId: "ws-foo" }, "/code/Foo"), [bar, foo]), "foo");
   // A project picked from the list was remembered then, and no project is none.
   assert.equal(startedProjectKey({ kind: "project", workspaceId: "ws-bar" }), null);

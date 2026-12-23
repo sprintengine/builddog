@@ -6,7 +6,7 @@ import { ContextRing, PullRequestGlyph, RowButton, Section, TruncatedText, Worki
 import { formatRelativeMs } from '../../utils/relativeTime'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import type { AgentCli } from '../../../../shared/workspace'
-import type { SessionContextUsage } from '../../../../shared/electron-api'
+import type { ChangedFileCounts, SessionContextUsage } from '../../../../shared/electron-api'
 import { PULL_REQUEST_TONE_VAR, pullRequestTone, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
 import { openPullRequestExternally, pullRequestMenuGroups } from './PullRequestMark'
@@ -14,6 +14,7 @@ import { localServerStateWord } from './LocalServersMenu'
 import { labelForCliRuntime } from './newWorkspace/cliRuntimeOptions'
 import { formatTokenCount } from '../../utils/tokenFormat'
 import { copy as appCopy } from '../../../../shared/copy'
+import type { TerminalDiffScope } from './terminalLines'
 
 // The conversation peek — one hover surface for "what is this chat", opened
 // from a sidebar row and from an agent tab.
@@ -37,6 +38,12 @@ import { copy as appCopy } from '../../../../shared/copy'
 // ONE AGENT PER CARD (owner, 2026-09-09). The sidebar already lists a chat's
 // agents as its own sub-lines, so the person points at the one they mean and
 // the card is that agent's.
+//
+// WHAT CHANGED (owner, 2026-12-22). The row's green and red numbers count
+// files, and green holds the added and the updated ones together. The card
+// says each count in words, under a title that says whether they are waiting
+// for a commit or are the branch's work. The row's own tooltips are off while
+// it has a card, so this is the only place that the numbers are explained.
 //
 // WHAT THE CHAT HOLDS (owner, 2026-11-15). Below the facts, the card lists
 // what the chat has out in the world, each a short section that is not drawn
@@ -137,6 +144,9 @@ export type ConversationPeekPlace = {
 /** A local server one of the chat's agents started, as the card lists it. */
 export type ConversationPeekServer = Pick<StudioLocalServer, 'id' | 'url' | 'title' | 'state'>
 
+/** The files that a chat's checkout carries, and whose changes they are (`lineDiffOf`). */
+export type ConversationPeekChanges = { files: ChangedFileCounts; scope: TerminalDiffScope }
+
 export type ConversationPeekIdentity = {
   /** The chat's name — the tab's or the row's title. */
   name: string
@@ -158,6 +168,14 @@ export type ConversationPeekIdentity = {
    * window, whose header already says the machine and branch.
    */
   place?: ConversationPeekPlace | null
+  /** The files its checkout carries. Absent or null draws no section: nobody could say. */
+  changes?: ConversationPeekChanges | null
+  /**
+   * The folder on this computer that the agent works in, which the shell reads
+   * `changes` from while the card is open. Absent for a chat on another
+   * machine, whose list already carries the counts.
+   */
+  checkoutPath?: string | null
   /** The corner's state; null to omit it entirely. */
   status: ConversationPeekStatus | null
   /** The one agent whose conversation this card shows. */
@@ -332,6 +350,44 @@ function SectionRow({
         </div>
       )}
     </li>
+  )
+}
+
+/**
+ * How many files were added, updated and removed, one line each and only the
+ * kinds there are. The title says whose changes they are: the branch's work,
+ * or what is not committed yet, which is what the numbers mean once a pull
+ * request holds the rest.
+ */
+function ChangesSection({ changes }: { changes: ConversationPeekChanges }) {
+  const words = appCopy.workspace.conversationPeekCard
+  const { files, scope } = changes
+  const rows = [
+    { mark: '+', ink: 'text-[color:var(--tone-good)]', count: files.added, text: words.filesAdded(files.added) },
+    {
+      mark: '~',
+      ink: 'text-[color:var(--text-subtle)]',
+      count: files.updated,
+      text: words.filesUpdated(files.updated),
+    },
+    { mark: '−', ink: 'text-[color:var(--tone-error)]', count: files.removed, text: words.filesRemoved(files.removed) },
+  ].filter((row) => row.count > 0)
+  if (rows.length === 0) return null
+  const title = scope === 'worktree' || scope === 'branch' ? words.changedOnThisBranch : words.notCommittedYet
+  return (
+    <Section title={title} inset={false}>
+      <SectionList label={title}>
+        {rows.map((row) => (
+          <SectionRow
+            key={row.mark}
+            glyph={<span className={`font-mono ${row.ink}`}>{row.mark}</span>}
+            ariaLabel={row.text}
+          >
+            <span className="min-w-0 flex-1 truncate text-[color:var(--text-muted)]">{row.text}</span>
+          </SectionRow>
+        ))}
+      </SectionList>
+    </Section>
   )
 }
 
@@ -566,6 +622,7 @@ export function ConversationPeekCard({
       </ul>
 
       <div className="flex flex-col pb-1.5 empty:hidden">
+        {identity.changes ? <ChangesSection changes={identity.changes} /> : null}
         <AgentsSection identity={identity} roster={roster ?? [identity]} />
         <PullRequestsSection pullRequests={agent.pullRequests} now={now} />
         <ServersSection servers={identity.servers ?? []} openServer={identity.openServer ?? null} />

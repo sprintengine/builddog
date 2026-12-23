@@ -251,6 +251,23 @@ export function WorktreeGlyph({ tone, size = iconSize.xs, label }: AppGlyphProps
   );
 }
 
+/** A git branch. Desktop `glyphs/git-branch.svg`. */
+export function BranchGlyph({ tone, size = iconSize.xs, label }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
+      <Circle cx="4.5" cy="4" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
+      <Circle cx="4.5" cy="12" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
+      <Circle cx="11.5" cy="5.5" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
+      <Path
+        d="M4.5 5.7v4.6M11.5 7.2c0 2.4-3.2 2.3-7 2.9"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+      />
+    </GlyphFrame>
+  );
+}
+
 /** A half-filled disc — the appearance row. */
 export function AppearanceIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
   return (
@@ -320,7 +337,7 @@ export function LibraryGlyph({ tone, size = iconSize.xs, label, ink }: AppGlyphP
 }
 
 /**
- * A node joined to four around it: a knowledge base. The "+" sheet's
+ * A node joined to four around it: a knowledge base. The "+"'s
  * Knowledge base row. Desktop `KnowledgeGlyph`, coordinate for coordinate.
  */
 /** Two steps joined into a third: a workflow, as the desktop's (`design-system/glyphs/workflow.svg`). */

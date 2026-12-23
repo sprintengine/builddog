@@ -8924,7 +8924,6 @@ export const en = {
       knowledgeBase: 'Knowledge base',
       kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
       dontUse: "Don't use a knowledge base",
-      back: 'Back',
       recent: 'Recent',
       folderOnDesktop: 'A folder on the desktop',
       repositoryPlaceholder: 'owner/name or a GitHub link',
@@ -9071,6 +9070,10 @@ export const en = {
       // mobile/src/components/BottomSheet.tsx
       bottomSheet: {
         close: (title: unknown) => `Close ${title}`,
+      },
+      // mobile/src/components/Popout.tsx
+      popout: {
+        backFrom: (page: string) => `Back from ${page}`,
       },
       // mobile/src/components/Chip.tsx
       chip: {
@@ -9357,13 +9360,15 @@ export const en = {
         readingTheDesktopsProjects: "Reading the desktops' projects",
         noProjectsOpenOnA: 'None of your paired desktops has a project open. Open one in BuildDog to see it here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
-        openAFolder: 'Open a folder',
-        newProject: 'New project',
+        openFolder: 'Open folder',
+        fromGit: 'From Git',
+        new: 'New',
         noProject: 'No project',
+        desktop: 'Desktop',
+        noProjectsOpenOn: (name: string) => `No projects open on ${name}.`,
         openAFolderOn: (name: string) => `Open a folder on ${name}`,
         newProjectOn: (name: string) => `New project on ${name}`,
         noProjectOn: (name: string) => `No project, on ${name}`,
-        importFromGit: 'Import from Git',
         importFromGitOn: (name: string) => `Import from Git on ${name}`,
       },
       // mobile/src/features/conversations/ChooseFolderScreen.tsx
@@ -9517,7 +9522,6 @@ export const en = {
         rewind: 'Rewind',
         cancel: 'Cancel',
         forked: (name: string) => `Forked as ${name}`,
-        back: 'Back',
       },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
@@ -10050,10 +10054,8 @@ export const en = {
         access: (label: unknown) => `Access, ${label}`,
         desktopDefault: 'Desktop default',
         desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
-        done: 'Done',
         agentAndModel: 'Agent and model',
         access2: 'Access',
-        runOn: 'Run on',
         lookingFor: (project: string) => `Looking for ${project} there…`,
         scheduledOn: (desktop: string, schedule: string | undefined) =>
           `Scheduled on ${desktop} · ${schedule ?? 'on its schedule'}`,
@@ -10317,11 +10319,6 @@ export const en = {
         noneRunning: 'None running',
         limitReached: 'Limit reached',
         inUse: 'In use',
-      },
-      // mobile/src/features/conversations/ChatMarkViews.tsx
-      chatMarkViews: {
-        options: 'Options',
-        attach: 'Attach',
       },
       // mobile/src/features/conversations/cacheSaveHealth.ts
       cacheSaveHealth: {
@@ -10677,7 +10674,6 @@ export const en = {
         startThisChatLater: 'Start this chat later',
         custom: 'Custom…',
         dontSchedule: "Don't schedule",
-        back: 'Back',
       },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
@@ -18638,6 +18634,11 @@ export const en = {
       context: 'Context',
       ofContextUsed: (percentage: unknown) => `${percentage}% of context used`,
       defaultModel: 'Default model',
+      changedOnThisBranch: 'Changed on this branch',
+      notCommittedYet: 'Not committed yet',
+      filesAdded: (count: number) => `${count} file${count === 1 ? '' : 's'} added`,
+      filesUpdated: (count: number) => `${count} file${count === 1 ? '' : 's'} updated`,
+      filesRemoved: (count: number) => `${count} file${count === 1 ? '' : 's'} removed`,
     },
     // src/renderer/src/components/workspace/ConversationPeekPopover.tsx
     conversationPeekPopover: {

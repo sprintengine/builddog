@@ -490,7 +490,7 @@ export function latestProjectPick(
  * The key that a start is remembered under, the one its project has on New's
  * list (`PickableProject.key`), or null where there is nothing to add: no
  * project, or a project picked from the list, which was remembered then.
- * `movedTo` is the project's folder on the machine that "Run on" moved New to.
+ * `movedTo` is the project's folder on the machine that New moved to.
  * A folder that is a worktree is its project's.
  */
 export function startedProjectKey(start: NewChatStart, movedTo?: string | null): string | null {

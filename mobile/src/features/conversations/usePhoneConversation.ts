@@ -285,7 +285,7 @@ export function usePhoneConversation(
   // Agents being stopped by their own Stop (`stopSubagent`), by command id.
   const agentStops = useRef(new Map<string, { laneId: string; settle: (result: StopAgentResult) => void }>());
   const agentMessages = useRef(new Map<string, (result: StopAgentResult) => void>());
-  // The chat's own actions from the "+" sheet (hand off, rewind, fork) waiting
+  // The chat's own actions from the "+" (hand off, rewind, fork) waiting
   // on their answer, by command id.
   const chatActionAnswers = useRef(new Map<string, (result: ChatActionResult) => void>());
   // The lanes whose Stop is on its way or taken, until the agent reports its
@@ -1637,9 +1637,9 @@ export function usePhoneConversation(
       }),
     [],
   );
-  // One of the chat's own actions from the "+" sheet, or one on its MCP
-  // servers, answered when the desktop has carried it out: the answer's
-  // members for a fork (where it is) and a sign-in (its page).
+  // One of the chat's own actions from the "+", or one on its MCP servers,
+  // answered when the desktop has carried it out: the answer's members for a
+  // fork (where it is) and a sign-in (its page).
   const chatAction = useCallback(
     (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" | "mcpServerAction" }>): Promise<ChatActionResult> =>
       new Promise<ChatActionResult>((resolve) => {
@@ -1874,7 +1874,7 @@ export function usePhoneConversation(
     stopAgent,
     messagesAgents,
     messageAgent,
-    /** Hand off, rewind or fork the chat, as the "+" sheet's This chat group asks. */
+    /** Hand off, rewind or fork the chat, as the "+"'s This chat group asks. */
     chatAction,
     /** Lanes whose Stop is on its way or taken, while the agent still runs. */
     stoppingAgentIds,

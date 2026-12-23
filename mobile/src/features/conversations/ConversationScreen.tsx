@@ -323,7 +323,7 @@ export function ConversationScreen({
   onOpenSubagent,
   onOpenChat,
 }: {
-  /** Another chat of the same desktop, by its ids there: a fork made from the "+" sheet opens in it. */
+  /** Another chat of the same desktop, by its ids there: a fork made from the "+" opens in it. */
   onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
   onOpenSubagent?: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
@@ -1365,7 +1365,7 @@ export function ConversationScreen({
   const worktree = checkout?.worktree ?? null;
   const ring = contextRingValue(chat.context);
   const ringLabel = ring ? contextRingLabel(ring) : null;
-  // ── What can be done to the chat as a whole: the "+" sheet's This chat ──
+  // ── What can be done to the chat as a whole: the "+"'s This chat ──
   // (ChatActionsSheet.tsx). The same actions the desktop's "+" offers for the
   // chat, as far as this desktop serves them to this pairing; each runs there.
   const actionEntries = chat.pills.entries;
