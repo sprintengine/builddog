@@ -95,6 +95,8 @@ export type HomeMachineNamedItem = { id: string; name: string }
 export type HomeMachineWaitingReason =
   /** The home machine did not answer. */
   | 'away'
+  /** The home machine answered, but its BuildDog is too old to share settings. */
+  | 'needs_update'
   /** This desktop has no pairing of the owner's own to the home machine, so it cannot ask it. */
   | 'not_paired'
   /** A setup is past the size limits, here or on the home machine. */

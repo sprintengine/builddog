@@ -200,6 +200,7 @@ for (const [name, waiting, title, detail] of [
     "build-box can’t reach mac-mini",
     "Dictation, Branch prefix, Settled chats and 2 more are waiting. Turn on mac-mini and check that Tailscale is connected on both.",
   ],
+  ["a home machine that is too old", { reason: "needs_update" }, "BuildDog on mac-mini is too old to share settings", "Update it there."],
   [
     "not paired",
     { reason: "not_paired", count: 1, items: items("Dictation") },

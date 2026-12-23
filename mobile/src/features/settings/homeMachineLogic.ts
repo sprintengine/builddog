@@ -48,7 +48,9 @@ export function homeMachineWaitingLine(
   const which = waiting.count > 0 ? words.named(names, waiting.count) : null;
   switch (waiting.reason) {
     case "away":
-      return line(words.away(desktopName, home), held, waiting.message, words.awayNext(home));
+      return line(words.away(desktopName, home), held, words.awayNext(home));
+    case "needs_update":
+      return line(words.homeTooOld(home), words.homeTooOldNext);
     case "not_paired":
       return line(words.notPaired(desktopName, home), held, waiting.message, words.notPairedNext(desktopName, home));
     case "too_large":

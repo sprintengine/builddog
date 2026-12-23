@@ -10921,6 +10921,8 @@ export const en = {
         named: (names: string[], count: number) => `${namesOf(names, count)}.`,
         away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
         awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,
+        homeTooOld: (home: string) => `BuildDog on ${home} is too old to share settings`,
+        homeTooOldNext: 'Update it there.',
         notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
         notPairedNext: (desktop: string, home: string) =>
           `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,
