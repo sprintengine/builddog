@@ -76,6 +76,8 @@ export type StudioScheduledMessagesDeps = {
   }
   /** A workspace's record: the agents (chats) it holds. */
   workspaceRecord: (workspaceId: string) => { agents: Record<string, unknown> } | null
+  /** Whether work that a restart cut short is still to be sent on in the chat, ahead of its held messages. */
+  resumesFirst?: (chat: { workspaceId: string; agentId: string }) => boolean
   /** A conversation host whose sends are recorded as the person's. */
   createHost: () => Pick<ConversationGatewayHost, 'resolveKey' | 'command'>
   /** Where the messages are kept: the data folder's database (`createSnapshotStorage`). */
@@ -94,6 +96,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
     },
     onConversationEvent: (listener) => deps.conversations.onEvent(listener),
     rateLimit: (provider, now) => usageRateLimit(provider, now),
+    ...(deps.resumesFirst ? { resumesFirst: deps.resumesFirst } : {}),
     chatExists: ({ workspaceId, agentId }) => {
       const record = deps.workspaceRecord(workspaceId)
       return Boolean(record && Object.hasOwn(record.agents, agentId))

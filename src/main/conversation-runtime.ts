@@ -572,6 +572,11 @@ type EmitOptions = {
   records?: ConversationLogRecord[]
   /** Hears an event that went out ahead of the one emitted: text held back until it was known to hold no secret. */
   ahead?: (stamped: ConversationEvent | null) => void
+  /**
+   * A permission request as the provider sent it. What answers it reads this,
+   * since a masked path no longer says where it is. It is never recorded.
+   */
+  asked?: ConversationEvent['payload']
 }
 
 /**
@@ -2533,7 +2538,11 @@ export class ConversationRuntime {
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
       const request = session.approvalRequests.get(input.requestId)
-      if (!request || (request.requestKind && request.requestKind !== 'tool')) {
+      if (
+        !request ||
+        (request.requestKind && request.requestKind !== 'tool') ||
+        this.keepsSecret(request, session.workspaceRoot)
+      ) {
         session.answeredApprovals.delete(input.requestId)
         return { ok: false, message: copy.main.conversationRuntime.thisRequestCanOnlyBe }
       }
@@ -3855,9 +3864,11 @@ export class ConversationRuntime {
         const events = this.secretStream?.take(path, event) ?? [event]
         let last: ConversationEvent | null = null
         for (const [index, each] of events.entries()) {
-          const stamped = await this.emitNow(session, each, options)
-          if (index < events.length - 1) options.ahead?.(stamped)
-          else last = stamped
+          const isLast = index === events.length - 1
+          const asked = isLast && event.type === 'approval_requested' ? { asked: event.payload } : {}
+          const stamped = await this.emitNow(session, each, { ...options, ...asked })
+          if (isLast) last = stamped
+          else options.ahead?.(stamped)
         }
         return last
       })
@@ -3949,15 +3960,17 @@ export class ConversationRuntime {
     let automaticRequestId: string | undefined
     if (isOpenQuestion(stamped)) stamped.payload = { ...stamped.payload, ...session.lastTurnRan }
     else if (stamped.type === 'approval_requested' && typeof stamped.payload?.requestId === 'string') {
+      const asked = options.asked ?? stamped.payload
+      // Unmasked, so nothing made from it is recorded or published unmasked.
       const request: PermissionModeRequest & { turnId?: string } = {
         turnId: eventTurnId,
-        action: String(stamped.payload.action ?? ''),
-        input: stamped.payload.input,
-        toolKind: stamped.payload.toolKind as PermissionModeRequest['toolKind'],
-        requestKind: String(stamped.payload.kind ?? 'tool'),
-        defaultToNo: stamped.payload.defaultToNo === true,
-        suppressAlwaysAllowRule: stamped.payload.suppressAlwaysAllowRule === true,
-        mustAsk: stamped.payload.mustAsk === true,
+        action: String(asked.action ?? ''),
+        input: asked.input,
+        toolKind: asked.toolKind as PermissionModeRequest['toolKind'],
+        requestKind: String(asked.kind ?? 'tool'),
+        defaultToNo: asked.defaultToNo === true,
+        suppressAlwaysAllowRule: asked.suppressAlwaysAllowRule === true,
+        mustAsk: asked.mustAsk === true,
       }
       const requestId = stamped.payload.requestId
       session.approvalRequests.set(requestId, request)
@@ -3965,11 +3978,11 @@ export class ConversationRuntime {
       // this app's own menu uses: a client on another machine has no
       // workspace root to work either out from.
       if (request.requestKind === 'tool') {
-        const candidate = approvalRuleCandidate(request, session.workspaceRoot)
+        const candidate = this.rememberable(request, session.workspaceRoot)
         stamped.payload = {
           ...stamped.payload,
           rememberable: candidate !== null,
-          ...(candidate ? { rememberLabel: approvalRememberLabels(candidate).conversation } : {}),
+          ...(candidate ? { rememberLabel: this.masked(approvalRememberLabels(candidate).conversation) } : {}),
         }
       }
       // Decide whether a human is needed before publication, so remembered
@@ -3984,7 +3997,7 @@ export class ConversationRuntime {
         .finally(() => session.unpublishedApprovals.delete(requestId))
       const mode = session.permissionPreset
       const label =
-        rule?.label ??
+        (rule && this.masked(rule.label)) ??
         (permissionModeAllows(mode, request, session.workspaceRoot) ? permissionModeApprovalLabel(mode!) : null)
       if (
         label &&
@@ -4057,6 +4070,25 @@ export class ConversationRuntime {
         decision: 'once',
       }).catch(() => undefined)
     return stamped
+  }
+
+  private masked<T>(value: T): T {
+    return this.secretMask?.deep(value) ?? value
+  }
+
+  /** Whether a rule for `request` would write a saved secret to disk, as a command's first word or a tool's name. */
+  private keepsSecret(request: PermissionModeRequest, workspaceRoot: string): boolean {
+    const rule = approvalRuleCandidate(request, workspaceRoot)
+    if (!rule) return false
+    // The tool's name can be a whole command, and the label is made from these
+    // two. A rule for files matches the chat's own folder, which is no secret.
+    const written = [rule.toolName, rule.matcher.type === 'path' ? null : rule.matcher]
+    return this.masked(written) !== written
+  }
+
+  /** The rule that "allow for this conversation" would keep, or null when there is none. */
+  private rememberable(request: PermissionModeRequest, workspaceRoot: string) {
+    return this.keepsSecret(request, workspaceRoot) ? null : approvalRuleCandidate(request, workspaceRoot)
   }
 
   private updateExcerpts(session: RuntimeSession, event: ConversationEvent): void {
@@ -5484,7 +5516,12 @@ export class ConversationRuntime {
   }
   async listApprovalRules() {
     try {
-      return { ok: true as const, rules: await this.approvalRules.list() }
+      // The id and the folder are what a client names a rule by.
+      const rules = (await this.approvalRules.list()).map((rule) => {
+        const { id, workspaceRoot } = rule
+        return { ...this.masked(rule), id, workspaceRoot }
+      })
+      return { ok: true as const, rules }
     } catch (error) {
       return {
         ok: false as const,

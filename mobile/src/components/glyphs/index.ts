@@ -33,6 +33,7 @@ export { FileTypeGlyph } from './FileTypeGlyph'
 export {
   AppearanceIcon,
   BellIcon,
+  BranchGlyph,
   CheckIcon,
   CopyIcon,
   FolderGlyph,

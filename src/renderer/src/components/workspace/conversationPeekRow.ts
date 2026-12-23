@@ -2,7 +2,7 @@ import { isSessionWorking } from '../../hooks/useTerminalSessions'
 import { formatRelativeMs } from '../../utils/relativeTime'
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
-import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
+import { agentDisplayTitle, chatAgentTitle, conversationWorkingRoot } from '../../../../shared/agent-state'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import type { AgentCli, AgentState, Workspace } from '../../../../shared/workspace'
 import type {
@@ -16,6 +16,7 @@ import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { executionHostLabel, isWslHostId, LOCAL_HOST_ID } from '../../../../shared/execution-host'
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import type { RemoteSessionRow } from './otherMachines/remoteSessionsModel'
+import { remoteFileCountsOf, sessionCheckoutPath } from './terminalLines'
 import { copy } from '../../../../shared/copy'
 
 // What a SIDEBAR ROW knows about the conversations behind it.
@@ -164,7 +165,9 @@ export function peekPlaceOf(
  * signal to draw no card at all.
  */
 export function rowConversationPeekIdentities(input: {
-  workspace: Pick<Workspace, 'name'> & PlaceWorkspace & { agents?: Record<string, AgentState> }
+  workspace: Pick<Workspace, 'name'> &
+    PlaceWorkspace &
+    Partial<Pick<Workspace, 'folderPath'>> & { agents?: Record<string, AgentState> }
   sessions: ReadonlyArray<TerminalSessionSnapshot>
   conversations?: ReadonlyArray<ConversationSessionSummary>
   status: ConversationPeekStatus
@@ -196,6 +199,7 @@ export function rowConversationPeekIdentities(input: {
     ...(input.openServer ? { openServer: input.openServer } : {}),
   }
   const agents = input.workspace.agents
+  const folderPath = input.workspace.folderPath ?? null
   const byId = new Map<string, { identity: ConversationPeekIdentity; live: boolean; at: number }>()
   // Which agents already have a session on the list. Deduplicating by session
   // id alone is not enough: an agent record's `cliSessionId` is the id it was
@@ -216,6 +220,7 @@ export function rowConversationPeekIdentities(input: {
         // card opened from an agent line still names the chat).
         name: input.workspace.name,
         place: peekPlaceOf(input.workspace, session, input.platform),
+        checkoutPath: sessionCheckoutPath({ ...input.workspace, folderPath, agents: agents ?? {} }, session),
         status: agentStatusOf(session, input.now),
         open: openOf(session.agentId ?? record?.id, agentName ?? input.workspace.name),
         ...held,
@@ -247,6 +252,7 @@ export function rowConversationPeekIdentities(input: {
       identity: {
         name: input.workspace.name,
         place: peekPlaceOf(input.workspace, null, input.platform),
+        checkoutPath: conversationWorkingRoot(agents?.[session.agentId], folderPath),
         open: openOf(session.agentId, agentName ?? input.workspace.name),
         ...held,
         status:
@@ -346,7 +352,7 @@ export type RemotePeekAgent = Pick<
   RemoteSessionRow,
   'sessionId' | 'title' | 'cli' | 'phase' | 'activity' | 'since' | 'branch' | 'pullRequests' | 'lastTurnEndedAt'
 > &
-  Partial<Pick<RemoteSessionRow, 'modelId' | 'localServers' | 'backgroundAgents'>>
+  Partial<Pick<RemoteSessionRow, 'modelId' | 'localServers' | 'backgroundAgents' | 'changes'>>
 
 /** A listed agent's state, in the corner's words: the phase its machine listed, as a local chat's card says it. */
 function remoteStatusOf(row: RemotePeekAgent): ConversationPeekStatus {
@@ -393,6 +399,7 @@ export function remoteConversationPeekIdentities<Row extends RemotePeekAgent>(in
     name: input.name,
     place: { machine: { label: input.machineName, kind: 'remote' }, branch: row.branch?.trim() || null },
     status: remoteStatusOf(row),
+    changes: remoteFileCountsOf(row.changes ?? null, row.pullRequests),
     open: input.openAgent ? () => input.openAgent?.(row) : null,
     ...(row.localServers && row.localServers.length > 0 ? { servers: row.localServers } : {}),
     agent: {

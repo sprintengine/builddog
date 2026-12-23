@@ -284,3 +284,23 @@ test('saved values that cannot be read are never written over', async () => {
   expect(readFileSync(file, 'utf8')).toBe('{"version":1,"servers":{"other":')
   expect(f.settings.get().mcp.servers).toEqual({})
 })
+
+test('a saved value that is a folder here or a bare address is left readable in chats, and any other is masked', async () => {
+  const plain = [dir, 'https://example.com', 'http://localhost:8080/']
+  const secret = [
+    join(dir, 'not-there'),
+    '/made+up/key0123456789==',
+    'https://hooks.example.com/services/made-up',
+    'https://user:made-up@example.com',
+    'https://example.com/?key=made-up',
+    KEY,
+  ]
+  const env = [...plain, ...secret].map((value, index) => ({ name: `V${index}`, value, secret: true }))
+  const f = open()
+  await f.form.save(input({ env }))
+  expect(f.masked).toEqual(secret)
+  expect(f.given('my-notes').env).toMatchObject({ V0: dir })
+  const again = open()
+  await again.values.open()
+  expect(again.masked).toEqual(secret)
+})

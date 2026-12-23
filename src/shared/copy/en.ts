@@ -8924,7 +8924,6 @@ export const en = {
       knowledgeBase: 'Knowledge base',
       kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
       dontUse: "Don't use a knowledge base",
-      back: 'Back',
       recent: 'Recent',
       folderOnDesktop: 'A folder on the desktop',
       repositoryPlaceholder: 'owner/name or a GitHub link',
@@ -9071,6 +9070,10 @@ export const en = {
       // mobile/src/components/BottomSheet.tsx
       bottomSheet: {
         close: (title: unknown) => `Close ${title}`,
+      },
+      // mobile/src/components/Popout.tsx
+      popout: {
+        backFrom: (page: string) => `Back from ${page}`,
       },
       // mobile/src/components/Chip.tsx
       chip: {
@@ -9357,13 +9360,15 @@ export const en = {
         readingTheDesktopsProjects: "Reading the desktops' projects",
         noProjectsOpenOnA: 'None of your paired desktops has a project open. Open one in BuildDog to see it here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
-        openAFolder: 'Open a folder',
-        newProject: 'New project',
+        openFolder: 'Open folder',
+        fromGit: 'From Git',
+        new: 'New',
         noProject: 'No project',
+        desktop: 'Desktop',
+        noProjectsOpenOn: (name: string) => `No projects open on ${name}.`,
         openAFolderOn: (name: string) => `Open a folder on ${name}`,
         newProjectOn: (name: string) => `New project on ${name}`,
         noProjectOn: (name: string) => `No project, on ${name}`,
-        importFromGit: 'Import from Git',
         importFromGitOn: (name: string) => `Import from Git on ${name}`,
       },
       // mobile/src/features/conversations/ChooseFolderScreen.tsx
@@ -9517,7 +9522,6 @@ export const en = {
         rewind: 'Rewind',
         cancel: 'Cancel',
         forked: (name: string) => `Forked as ${name}`,
-        back: 'Back',
       },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
@@ -10050,10 +10054,8 @@ export const en = {
         access: (label: unknown) => `Access, ${label}`,
         desktopDefault: 'Desktop default',
         desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
-        done: 'Done',
         agentAndModel: 'Agent and model',
         access2: 'Access',
-        runOn: 'Run on',
         lookingFor: (project: string) => `Looking for ${project} there…`,
         scheduledOn: (desktop: string, schedule: string | undefined) =>
           `Scheduled on ${desktop} · ${schedule ?? 'on its schedule'}`,
@@ -10317,11 +10319,6 @@ export const en = {
         noneRunning: 'None running',
         limitReached: 'Limit reached',
         inUse: 'In use',
-      },
-      // mobile/src/features/conversations/ChatMarkViews.tsx
-      chatMarkViews: {
-        options: 'Options',
-        attach: 'Attach',
       },
       // mobile/src/features/conversations/cacheSaveHealth.ts
       cacheSaveHealth: {
@@ -10677,7 +10674,6 @@ export const en = {
         startThisChatLater: 'Start this chat later',
         custom: 'Custom…',
         dontSchedule: "Don't schedule",
-        back: 'Back',
       },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
@@ -14666,9 +14662,17 @@ export const en = {
       fetchFailed: 'The request could not be made.',
       localOnly: (toolName: string) =>
         `"${toolName}" asks in the calling agent's own chat, and a paired device is not an agent. A person answers from a paired device on the card in the chat instead.`,
-      toldSavedSite: (title: string) => `I saved “${title}”. Use it with secret.fetch.`,
-      toldSavedFile: (title: string) => `I saved “${title}” for your commands.`,
-      toldDeclined: (title: string) => `I don’t want to give you “${title}”.`,
+      // These three are the person's own message in the chat. No punctuation touches an address, so that it links whole.
+      toldSavedSite: (title: string, name: string, sites: readonly string[]) =>
+        `I saved “${title}” as the secret "${name}". You can use it on ${sites.join(' and ')} with secret.fetch.`,
+      toldSavedFile: (title: string, name: string, files: ReadonlyArray<readonly [field: string, path: string]>) =>
+        `I saved “${title}” as the secret "${name}". ${
+          files.length === 1
+            ? `Your commands can read it from the file "${files[0]![1]}".`
+            : `Your commands can read ${files.map(([field, path]) => `"${field}" from the file "${path}"`).join(' and ')}.`
+        }`,
+      toldDeclined: (title: string, name: string) =>
+        `I don’t want to give you “${title}”, which you asked for as the secret "${name}".`,
       askGone: 'This request is no longer in the chat.',
       alreadyAnswered: 'This has already been answered.',
       empty: 'Type something first.',
@@ -18630,6 +18634,11 @@ export const en = {
       context: 'Context',
       ofContextUsed: (percentage: unknown) => `${percentage}% of context used`,
       defaultModel: 'Default model',
+      changedOnThisBranch: 'Changed on this branch',
+      notCommittedYet: 'Not committed yet',
+      filesAdded: (count: number) => `${count} file${count === 1 ? '' : 's'} added`,
+      filesUpdated: (count: number) => `${count} file${count === 1 ? '' : 's'} updated`,
+      filesRemoved: (count: number) => `${count} file${count === 1 ? '' : 's'} removed`,
     },
     // src/renderer/src/components/workspace/ConversationPeekPopover.tsx
     conversationPeekPopover: {

@@ -23,6 +23,7 @@ import {
   type CustomAgentSource,
 } from '../../shared/custom-agents'
 import { isRecord } from '../../shared/records'
+import { maskSavedValues, type SecretMask } from '../agent-secrets/secret-mask'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { installedStudioPlatform } from '../platform/platform'
 import { openSecret, sealSecret, type SecretCipher } from '../platform/secret-cipher'
@@ -74,8 +75,17 @@ function storedAgent(value: unknown): StoredAgent | null {
  * That one read blocks, because the catalogue that lists the agents answers
  * at once.
  */
-export function createCustomAgentStore(options: { path: string; cipher: SecretCipher | null }): CustomAgentStore {
+export function createCustomAgentStore(options: {
+  path: string
+  cipher: SecretCipher | null
+  /** Hides the values in what a chat records. */
+  mask?: Pick<SecretMask, 'add'>
+}): CustomAgentStore {
   const { path, cipher } = options
+  const masked = async (values: Record<string, string>) => {
+    if (options.mask) await maskSavedValues(options.mask, Object.values(values))
+    return values
+  }
   let agents: Map<string, StoredAgent>
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as { agents?: unknown }
@@ -115,17 +125,19 @@ export function createCustomAgentStore(options: { path: string; cipher: SecretCi
       if (!cipher || !sealsValues()) throw unreadable()
       try {
         const opened: unknown = JSON.parse(await openSecret(cipher, Buffer.from(agent.sealedEnv, 'base64')))
-        return Object.fromEntries(
+        const values = Object.fromEntries(
           Object.entries(opened as Record<string, unknown>).filter(
             (entry): entry is [string, string] => typeof entry[1] === 'string',
           ),
         )
+        return await masked(values)
       } catch {
         throw unreadable()
       }
     },
     sealsValues,
     async put(agent, values) {
+      await masked(values)
       const sealed =
         cipher && Object.keys(values).length > 0
           ? { sealedEnv: (await sealSecret(cipher, JSON.stringify(values))).toString('base64') }
@@ -153,13 +165,23 @@ const NONE: CustomAgentStore = {
 }
 
 let store: CustomAgentStore | null = null
+let chatMask: Pick<SecretMask, 'add'> | null = null
+
+/** The mask of this server's chats. The store can be made first: it opens values only when an agent starts. */
+export function maskCustomAgentValues(mask: Pick<SecretMask, 'add'>): void {
+  chatMask = mask
+}
 
 /** This machine's agents. Without a platform (a plain test) there are none. */
 export function customAgentStore(): CustomAgentStore {
   if (store) return store
   const platform = installedStudioPlatform()
   if (!platform) return NONE
-  store = createCustomAgentStore({ path: join(platform.paths.dataDir(), FILE_NAME), cipher: platform.secrets })
+  store = createCustomAgentStore({
+    path: join(platform.paths.dataDir(), FILE_NAME),
+    cipher: platform.secrets,
+    mask: { add: (value) => chatMask?.add(value) },
+  })
   return store
 }
 

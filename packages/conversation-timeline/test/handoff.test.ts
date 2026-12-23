@@ -180,3 +180,33 @@ test('a move to another agent names it, and drops what the one before it reporte
     movedTo: 'Codex',
   })
 })
+
+test('a move taken back before anything was sent leaves no line, and what the agent had reported comes back', () => {
+  const before = [
+    ...handedOff.slice(0, 5),
+    event('session_updated', 6, { apiKeySource: 'none', agents: [{ name: 'scout', description: 'Looks around' }] }),
+  ]
+  const move = (at: number, agentName: string) =>
+    event('context_handed_off', at, { path: FILE, from: { providerId: 'claude-agent', modelId: 'opus' }, agentName })
+  const back = (at: number, from: number) =>
+    event('session_updated', at, { rewoundFromSeq: from, providerSessionId: 'thread-1' })
+  const stayed = projectConversation(before)
+  // There and back, and again by way of a third agent.
+  const returned = [...before, move(7, 'Codex'), back(8, 7), move(9, 'Codex'), back(10, 9), move(11, 'Gemini')]
+  const moved = projectConversation(returned)
+  expect(moved.entries.flatMap((entry) => (entry.kind === 'handoff' ? [entry.movedTo] : []))).toEqual(['Gemini'])
+  expect(moved.usage).toBeNull()
+
+  const home = [...returned, back(12, 11)]
+  const projection = projectConversation(home)
+  expect(projection.entries).toEqual(stayed.entries)
+  expect(projection.usage).toEqual(stayed.usage)
+  expect(projection.promptCache).toEqual(stayed.promptCache)
+  expect(projection.apiKeySource).toEqual(stayed.apiKeySource)
+  expect(projection.agentTypes).toEqual({ scout: 'Looks around' })
+  expect(deriveConversationRows(projection).rows.some((row) => row.kind === 'handoff')).toBe(false)
+
+  let state = createConversationProjectionState()
+  for (const each of home) state = applyEvent(state, each)
+  expect(state.projection).toEqual(projection)
+})

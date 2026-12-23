@@ -63,7 +63,7 @@ import type { StudioFileSystem } from '../../server/files/studio-file-system'
 import type { StudioGit } from '../../server/git/studio-git-types'
 import type { StudioWorktrees } from '../../server/worktrees/studio-worktrees-types'
 import type { StudioWorkspaceSync } from '../../server/workspaces/studio-workspace-sync'
-import type { StudioExtensions } from '../../server/extensions/extensions-domain'
+import type { StudioCliCatalogue, StudioExtensions } from '../../server/extensions/extensions-domain'
 import type { StudioPullRequests } from '../../server/pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../../server/local-servers/local-server-domain'
 import type { StudioProcesses } from '../../server/processes/agent-process-domain'
@@ -231,8 +231,10 @@ export type StudioRpcServiceOptions = {
   worktrees?: StudioWorktrees
   /** The desktop's own windows' workspace registry (`workspace-sync`). */
   workspaceSync?: StudioWorkspaceSync
-  /** The marketplace, the CLI catalogue, the scaffold and the feeds (`extensions`). */
+  /** The marketplace, the scaffold and the feeds (`extensions`). */
   extensions?: StudioExtensions
+  /** The agent CLIs' catalogue (`cliPlugins.*`), for a server without `extensions`. */
+  cliCatalogue?: StudioCliCatalogue
   /** The pull requests the conversations opened, for owners (`pull-requests`). */
   pullRequests?: StudioPullRequests
   /** A chat's "Create PR" in its checkout here, for owners (`pull-request-create`). */
@@ -569,6 +571,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.worktrees ? { worktrees: options.worktrees } : {}),
       ...(options.workspaceSync ? { workspaceSync: options.workspaceSync } : {}),
       ...(options.extensions ? { extensions: options.extensions } : {}),
+      ...(options.cliCatalogue ? { cliCatalogue: options.cliCatalogue } : {}),
       ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
       ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
       ...(options.localServers ? { localServers: options.localServers } : {}),

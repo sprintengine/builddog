@@ -1,4 +1,4 @@
-// The knowledge base's pages in the phone's "+" sheet, as the desktop's "+"
+// The knowledge base's pages in the phone's "+", as the desktop's "+"
 // menu slides them (owner ruling 2026-12-03): the kinds (Folder, GitHub
 // repository, MCP server, and "Don't use a knowledge base" once one is set),
 // then each kind's choices. Picking one sets it on the desktop, the project's

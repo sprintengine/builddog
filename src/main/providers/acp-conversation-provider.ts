@@ -1365,7 +1365,11 @@ async function probeAcpModelsWith(
       }),
     ).catch((error: unknown) => {
       // The child may have refused the channel's own options.
-      throw side ? new AcpSideChannelError() : error
+      if (side) throw new AcpSideChannelError()
+      // A child that ends at once can be gone before the question is written, which is heard before its exit is.
+      throw (error as NodeJS.ErrnoException | null)?.code === 'EPIPE'
+        ? new Error(copy.server.acpConversationProvider.exitedBeforeAnswering(profile.displayName))
+        : error
     })
     if (options.onHandshake) {
       if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)

@@ -40,7 +40,14 @@ function memoryStorage(initial: string | null = null): ScheduledMessagesStorage 
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-function harness(options: { storage?: ScheduledMessagesStorage; now?: number; idPrefix?: string } = {}) {
+function harness(
+  options: {
+    storage?: ScheduledMessagesStorage
+    now?: number
+    idPrefix?: string
+    resumesFirst?: () => boolean
+  } = {},
+) {
   let now = options.now ?? T0
   const timers: Array<{ at: number; callback: () => void; cleared: boolean }> = []
   const eventListeners = new Set<(event: ConversationEvent) => void>()
@@ -67,6 +74,7 @@ function harness(options: { storage?: ScheduledMessagesStorage; now?: number; id
       eventListeners.add(listener)
       return () => eventListeners.delete(listener)
     },
+    ...(options.resumesFirst ? { resumesFirst: options.resumesFirst } : {}),
     chatExists: (chat) => chats.has(`${chat.workspaceId}/${chat.agentId}`),
     rateLimit: (provider) => {
       limitAsks.push(provider)
@@ -148,6 +156,33 @@ async function started(h: ReturnType<typeof harness>) {
   await h.scheduled.start()
   await h.advance(MINUTE)
 }
+
+test('after a restart the held messages follow the work that it cut short, in order', async () => {
+  const storage = memoryStorage()
+  const before = harness({ storage })
+  await started(before)
+  before.working()
+  before.scheduled.hold(CHAT, 'First.', 'one')
+  before.scheduled.hold(CHAT, 'Second.', 'two')
+  await before.scheduled.dispose()
+
+  let due = true
+  const h = harness({ storage, now: T0 + 2 * MINUTE, resumesFirst: () => due })
+  await started(h)
+  assert.equal(h.sent.length, 0, 'one that went first would take the place of the interrupted work')
+  // The interrupted work goes in as a turn of the chat's, and ends.
+  due = false
+  h.working()
+  await h.advance(5 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  h.idle()
+  h.emit({ type: 'turn_completed' })
+  await h.advance(MINUTE)
+  assert.deepEqual(
+    h.sent.map((entry) => entry.text),
+    ['First.', 'Second.'],
+  )
+})
 
 test('a scheduled message waits for its time, then goes into its chat as the person wrote it', async () => {
   const storage = memoryStorage()

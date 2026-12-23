@@ -461,6 +461,7 @@ export function createStudioRpc(
     // What a desktop's Studio is extended with: its marketplace, the CLI
     // catalogue, the extension scaffold and the hosted feeds.
     ...(core.extensions ? { extensions: core.extensions } : {}),
+    cliCatalogue: core.cliCatalogue,
     // What the conversations' branches have on GitHub, which every client
     // displays and none decides.
     pullRequests: core.pullRequests,

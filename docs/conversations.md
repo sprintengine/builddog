@@ -1663,6 +1663,7 @@ each is reached only from the desktop that holds it.
   ends, fails or meets a usage limit holds nothing, nor does an agent's
   interrupt, and a message scheduled for a time goes at its time. A Stop between
   turns, which ends background work, finds nothing waiting and so holds nothing.
+  A turn that a restart cut short is carried on first, and what waits follows it.
   An answer to a question that the agent did not wait for goes as the person's
   message, so it lets the queue go on, and a dismissal does not. Such a question
   does not keep the queue from going on by itself either, though it stays open

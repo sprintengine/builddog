@@ -34,16 +34,62 @@ import type { StudioPaths } from '../platform/studio-paths'
 // `plugin.*` tools go through it too, so a window and a tool reach one
 // marketplace and one scaffold.
 
-export type StudioExtensions = {
-  readonly marketplace: StudioMarketplace
-  readonly scaffold: ReturnType<typeof createExtensionScaffoldHandlers>
-  readonly feeds: HostedFeeds
+export type StudioCliCatalogue = {
   cliPlugins(): PluginRegistryListResult
   cliAvailability(input: PluginDetectAvailabilityInput): Promise<PluginAvailabilityResult>
   launchPreview(input: AgentLaunchPreviewInput): AgentLaunchPreviewResult
+}
+
+export type StudioExtensions = StudioCliCatalogue & {
+  readonly marketplace: StudioMarketplace
+  readonly scaffold: ReturnType<typeof createExtensionScaffoldHandlers>
+  readonly feeds: HostedFeeds
   /** Studio's own plugin in a workspace; null where no process here installs it. */
   studioPluginStatus(workspaceRoot: string | null): Promise<StudioPluginStatus> | null
   sourcesFeed(): Promise<HostedSourcesFeedReadResult>
+}
+
+/**
+ * The agent CLIs' catalogue as a window's pickers read it, with the agents
+ * that the person added. It needs nothing of what only a desktop holds, so
+ * every BuildDog serves it.
+ */
+export function createStudioCliCatalogue(): StudioCliCatalogue {
+  return {
+    cliPlugins() {
+      try {
+        return { ok: true, plugins: listPluginRegistryEntries() }
+      } catch (error) {
+        return failed(error)
+      }
+    },
+    async cliAvailability(input) {
+      try {
+        return { ok: true, availability: await detectAgentCliAvailability(input) }
+      } catch (error) {
+        return failed(error)
+      }
+    },
+    // A launch's receipt line, rendered by the launch's own function so it
+    // cannot drift from what the launch runs; a client's catalogue withholds argv.
+    launchPreview(input) {
+      try {
+        const { cliPermissionMode, ...rest } = input
+        const preset = rest.cliPermissionPreset
+        return {
+          ok: true,
+          preview: renderAgentLaunchPreview({
+            ...rest,
+            ...(preset
+              ? { cliPermissionPreset: permissionRenderKey(getPluginManifest(input.cli), preset, cliPermissionMode) }
+              : {}),
+          }),
+        }
+      } catch (error) {
+        return failed(error)
+      }
+    },
+  }
 }
 
 export type StudioExtensionsDeps = {
@@ -79,39 +125,7 @@ export function createStudioExtensions(deps: StudioExtensionsDeps): StudioExtens
     marketplace,
     scaffold: createExtensionScaffoldHandlers(),
     feeds,
-    cliPlugins() {
-      try {
-        return { ok: true, plugins: listPluginRegistryEntries() }
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    async cliAvailability(input) {
-      try {
-        return { ok: true, availability: await detectAgentCliAvailability(input) }
-      } catch (error) {
-        return failed(error)
-      }
-    },
-    // A launch's receipt line, rendered by the launch's own function so it
-    // cannot drift from what the launch runs; a client's catalogue withholds argv.
-    launchPreview(input) {
-      try {
-        const { cliPermissionMode, ...rest } = input
-        const preset = rest.cliPermissionPreset
-        return {
-          ok: true,
-          preview: renderAgentLaunchPreview({
-            ...rest,
-            ...(preset
-              ? { cliPermissionPreset: permissionRenderKey(getPluginManifest(input.cli), preset, cliPermissionMode) }
-              : {}),
-          }),
-        }
-      } catch (error) {
-        return failed(error)
-      }
-    },
+    ...createStudioCliCatalogue(),
     studioPluginStatus: (workspaceRoot) => deps.studioPluginStatus?.(workspaceRoot) ?? null,
     sourcesFeed: () => feeds.sourcesFeed().catch(sourcesFeedFailure),
   }

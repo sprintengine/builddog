@@ -14,6 +14,7 @@ import { createConversationService } from '../../main/conversation-service'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { CustomAgentInput } from '../../shared/custom-agents'
 import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
+import { createSecretMask } from '../agent-secrets/secret-mask'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import type { SecretCipher } from '../platform/secret-cipher'
@@ -21,7 +22,7 @@ import { openStudioDatabase, type StudioDatabase } from '../db/database'
 import { createAgentInstaller } from './agent-installer'
 import { createAgentRegistry } from './agent-registry'
 import { createCustomAgentService, type CustomAgentService } from './custom-agent-service'
-import { __setCustomAgentStoreForTest, customAgentStore } from './custom-agent-store'
+import { __setCustomAgentStoreForTest, customAgentStore, maskCustomAgentValues } from './custom-agent-store'
 
 // An agent of our own that speaks the protocol. Its arguments say how it behaves,
 // so that each test runs the whole path: a real program, found and started.
@@ -309,6 +310,25 @@ test('what an agent says as it fails reaches the chat and its transcript without
 
   const transcript = await runtime.readTranscript({ workspaceId: 'w1', agentId: 'a1', workspaceRoot: root })
   assert.doesNotMatch(JSON.stringify([transcript, events, again, cut]), /sesame|1234/)
+})
+
+test('a key saved for an agent is masked when the agent prints it, once it is saved and after a restart', async () => {
+  for (const restarted of [false, true]) {
+    await runtime.shutdown()
+    const secretMask = createSecretMask()
+    maskCustomAgentValues(secretMask)
+    runtime = new ConversationRuntime({ database, secretMask })
+    runtime.onEvent((event) => void events.push(event))
+    build()
+    if (!restarted) {
+      assert.ok((await service.save(tiny())).ok)
+      assert.equal(secretMask.text('sesame-1234'), '[redacted]')
+    }
+    const started = await chat('none', restarted ? 'a2' : 'a1')
+    assert.ok(started.ok)
+    assert.match(await reply(started.session.sessionId, 'hello'), /^token \[redacted\] args/)
+  }
+  assert.doesNotMatch(JSON.stringify(events), /sesame-1234/)
 })
 
 test("it is handed the person's MCP servers, and a server's key that it repeats as it fails is not shown", async () => {

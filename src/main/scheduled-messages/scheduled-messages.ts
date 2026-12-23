@@ -76,6 +76,8 @@ import { copy } from '../../shared/copy'
 // takes the rest along after it. Send now on one sends that one alone. The hold
 // is on each message and in the file, so a restart keeps it. Nothing else holds
 // a queue: a turn that ended, failed or met a usage limit lets the next one go.
+// A turn that a restart cut short goes on first (`resumesFirst`), and the held
+// messages follow it: one that went before it would take its place.
 //
 // A paired machine may schedule a message into a chat here too
 // (`scheduleFrom`): the person picked a time in that machine's composer, and
@@ -181,6 +183,11 @@ export type ScheduledMessagesDeps = {
    * may hold the provider back past the reset it was scheduled for.
    */
   rateLimit?: (provider: UsageLimitProvider, now: number) => { limited: boolean; resetsAt: number | null }
+  /**
+   * Whether work that a restart cut short is still to be sent on in the chat
+   * (usage-limits/resume.ts). Its held messages follow that work.
+   */
+  resumesFirst?: (chat: ScheduledMessageChat) => boolean
   /** Whether the chat is still there; false for one deleted. */
   chatExists: (chat: ScheduledMessageChat) => boolean
   /**
@@ -437,6 +444,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
         if (when !== null && when <= at && (due === null || when < dueAt(due)!)) due = entry
       }
       if (due) {
+        // Here and not in `fire`, which "Send now" calls: that one goes at once.
+        if (due.queued && deps.resumesFirst?.(due)) return wait(due, at, BUSY_RETRY_MS)
         // Every way out of `fire` says what changed, and arms again.
         fire(due, at)
         return

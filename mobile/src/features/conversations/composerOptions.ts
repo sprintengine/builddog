@@ -70,7 +70,7 @@ export function chatAttach(
 }
 
 /**
- * The "+" sheet's rows, top to bottom.
+ * The "+"'s rows, top to bottom.
  *
  * `attach` is null where the composer takes nothing (`chatAttach`); then the
  * rows are not drawn, rather than drawn and refused. Within it,

@@ -43,6 +43,13 @@ for `engines.studio` `>=0.15.0`.
   agent holds a tool call open, where BuildDog set that limit. A tool that
   waits can answer inside it.
 
+### A rail icon in the app's own ink
+
+- A door's `railIcon` that is drawn in one colour, with a `fill` on its
+  `<svg>`, is shown in the ink of BuildDog's own rail glyphs, so it fits every
+  theme. An icon with more colours is shown in the colours that it holds, as
+  before.
+
 ### The layout that a scheduled agent's runs open with
 
 - `ScheduledAgent` and `ScheduledAgentDraft` have an optional

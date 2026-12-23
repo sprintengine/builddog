@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (the agent CLIs' catalogue is on every Studio)
+
+- `cliPlugins.list`, `cliPlugins.availability` and `cliPlugins.launchPreview`
+  are offered under `agent-runtimes` and no longer under `extensions`, so a
+  Studio that holds no extensions answers them too. One from before that does
+  not hold any refuses them with `unavailable`.
+
 ### Added (the faster speed of a model)
 
 - `conversation.setFastMode` (`{ key, commandId, on }`) turns the faster speed of
