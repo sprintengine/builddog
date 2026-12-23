@@ -819,7 +819,10 @@ machine here (`ssh://<id>/…`, a WSL share, a paired desktop's `paired://<pairi
 `src/shared/machine-paths.ts` and `src/shared/machine-spelling.ts`), and its files, git and change streams are asked
 of that machine's own server over the connection its chats use (`src/renderer/src/studio/paneStudio.ts`,
 `followMachinePush`). A save is conditional on the text the editor last read (`ifTextHash`, the hash in
-`src/shared/text-hash.ts`), checked by the server that holds the file. Tests:
+`src/shared/text-hash.ts`), checked by the server that holds the file. Go to file and Search in files
+(`src/renderer/src/components/ui/CommandPalette.tsx`) look in the folder of the chat in front, on that chat's machine
+(`usePaneFolder` in `src/renderer/src/components/panels/agentChat/paneFolder.ts`). Tests:
+`src/renderer/src/components/ui/CommandPalette.machineChat.test.tsx`,
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
