@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
+import { createSecretMask } from '../server/agent-secrets/secret-mask'
 import { ConversationRuntime } from './conversation-runtime'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/conversation-provider-adapter'
 import type {
@@ -109,7 +110,12 @@ function askingProvider() {
   return { adapter, answers, presets, started, ask, finish }
 }
 
-async function setup(permissionPreset: ConversationPermissionPreset, options: { hostId?: 'wsl:Ubuntu' } = {}) {
+async function setup(
+  permissionPreset: ConversationPermissionPreset,
+  options: { hostId?: 'wsl:Ubuntu'; secrets?: string[] } = {},
+) {
+  const secretMask = createSecretMask()
+  for (const secret of options.secrets ?? []) secretMask.add(secret)
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-modes-'))
   roots.add(workspaceRoot)
   const provider = askingProvider()
@@ -117,6 +123,7 @@ async function setup(permissionPreset: ConversationPermissionPreset, options: { 
     database: testChatDatabase(),
     adapters: [provider.adapter],
     getProviderById: () => undefined,
+    secretMask,
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
   })
   runtimes.add(runtime)
@@ -330,5 +337,34 @@ test('a WSL host id means nothing to a chat: the CLI runs here, and Auto still p
   await chat.ask('edit', editIn(chat.workspaceRoot))
   await until(() => Boolean(chat.resolved('edit')), 'the edit to be answered')
   assert.equal(chat.requested('edit')?.payload?.autoApproved, true)
+  await chat.done()
+})
+
+test('a saved secret in a request is masked in what is recorded, and never changes who answers it', async () => {
+  const chat = await setup('auto', { secrets: ['/opt/notes', 'made-up-key-1'] })
+  await chat.ask('outside', { action: 'Edit', toolKind: 'file_edit', input: { file_path: '/opt/notes/todo.md' } })
+  await chat.ask('inside', editIn(chat.workspaceRoot))
+  await until(() => Boolean(chat.resolved('inside')), 'the edit in the workspace to be answered')
+  assert.deepEqual(chat.provider.answers, [{ requestId: 'inside', approved: true }])
+  assert.deepEqual(chat.requested('outside')?.payload?.input, { file_path: '[redacted]/todo.md' })
+
+  // A rule names a command's first word, so one that is a secret is not kept.
+  await chat.ask('keyed', { ...bash, input: { command: 'deploy made-up-key-1' } })
+  assert.equal(chat.requested('keyed')?.payload?.rememberable, false)
+  const { sessionId } = chat
+  const kept = { sessionId, requestId: 'keyed', approved: true, decision: 'always' as const }
+  assert.equal((await chat.runtime.respondToRequest(kept)).ok, false)
+
+  await chat.ask('plain', { ...bash, input: { command: 'deploy staging --key made-up-key-1' } })
+  assert.equal(chat.requested('plain')?.payload?.rememberable, true)
+  assert.ok(
+    (await chat.runtime.respondToRequest({ sessionId, requestId: 'plain', approved: true, decision: 'conversation' }))
+      .ok,
+  )
+  await chat.ask('again', { ...bash, input: { command: 'deploy staging' } })
+  await until(() => Boolean(chat.resolved('again')), 'the rule to answer')
+  assert.doesNotMatch(JSON.stringify(chat.events), /made-up-key-1|opt\/notes/u)
+  for (const requestId of ['outside', 'keyed'])
+    await chat.runtime.respondToRequest({ sessionId, requestId, approved: false })
   await chat.done()
 })
