@@ -20,7 +20,11 @@ export function ResidentsRailButton({
   onOpen: () => void
   onSelectDog: (layerId: string) => void
 }): JSX.Element {
-  const on = shownResidentDesktops(useResidentDesktops()).length > 0
+  // A paired desktop with none yet does not take Dog's button away. This
+  // desktop's own switch does, since the page is where the first one is made.
+  const on = shownResidentDesktops(useResidentDesktops()).some(
+    ({ name, snapshot }) => name === null || snapshot.residents.length > 0,
+  )
   return on ? <AgentsGlyph active={active} onOpen={onOpen} /> : <DogSidebarButton onSelect={onSelectDog} />
 }
 

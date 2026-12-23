@@ -73,14 +73,17 @@ type Key = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey'
 
 /**
  * A key as the page takes it, or null for one that stays here: a paste, which
- * arrives as text, and any other Command shortcut, which is this app's.
+ * arrives as text, any other Command shortcut, which is this app's, and a
+ * character made with Option on a Mac or with AltGr. The page gives a key that
+ * is held with Alt or Control no text, so such a character goes as text too.
  */
-export function computerKey(type: 'down' | 'up', event: Key): ComputerInput | null {
+export function computerKey(type: 'down' | 'up', event: Key, mac: boolean): ComputerInput | null {
   const { key, code } = event
   if (!key || key === 'Dead' || key === 'Process' || key === 'Unidentified' || key === 'Meta') return null
   const lower = key.toLowerCase()
   if (lower === 'v' && (event.metaKey || event.ctrlKey)) return null
   if (event.metaKey && !COMMAND_KEYS.has(lower)) return null
+  if (event.altKey && !event.metaKey && (event.ctrlKey || mac) && [...key].length === 1) return null
   const modifiers =
     (event.altKey ? MODIFIERS.alt : 0) |
     (event.ctrlKey || event.metaKey ? MODIFIERS.control : 0) |

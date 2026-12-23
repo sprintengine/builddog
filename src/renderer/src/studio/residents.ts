@@ -186,6 +186,18 @@ export function useResidentDesktops(): readonly ResidentDesktop[] {
   return useSyncExternalStore(subscribe, () => desktops)
 }
 
+/** The agent that this window shows whose chat is at this address, as a notice or a link names it; null for any other. */
+export function residentOfChat(address: {
+  environmentId: string | null
+  chatId: string
+}): { route: string; id: string } | null {
+  for (const { target, snapshot } of shownResidentDesktops(desktops))
+    for (const { id, chat } of snapshot.residents)
+      if (chat && chat.environmentId === address.environmentId && chat.workspaceId === address.chatId)
+        return { route: target.route, id }
+  return null
+}
+
 /** The desktops whose agents this window shows: none where this desktop's own policy does not allow agents. */
 export function shownResidentDesktops(all: readonly ResidentDesktop[]): readonly ResidentDesktop[] {
   if (all.some((desktop) => desktop.name === null && desktop.snapshot.availability === 'policy')) return []

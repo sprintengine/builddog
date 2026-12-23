@@ -144,6 +144,7 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
+import { goToResidentOfLink } from '../residents/residentsPlace'
 import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
@@ -5044,6 +5045,12 @@ export default function WorkspaceManager() {
       })
     })
     const openLink = (link: ChatLink) => {
+      // An agent's chat is on the Agents page and in no list of chats.
+      if (goToResidentOfLink(link)) {
+        setNarrowSidebarShown(false)
+        openGlobalSurface(RESIDENTS_SURFACE_ID)
+        return
+      }
       // The machines as this window last read them (the sidebar keeps the
       // list), for which environment is this one and which machine a
       // paired row is on. Before the first read lands, the link is matched
@@ -5103,7 +5110,14 @@ export default function WorkspaceManager() {
       disposed = true
       unsubscribe?.()
     }
-  }, [workspaceWindowId, moveWorkspaceToWindow, openWorkspaceInWindow, sidebarSelectWorkspace, openEnvironmentChatAt])
+  }, [
+    workspaceWindowId,
+    moveWorkspaceToWindow,
+    openWorkspaceInWindow,
+    sidebarSelectWorkspace,
+    openEnvironmentChatAt,
+    openGlobalSurface,
+  ])
   const sidebarMoveToNewWindow = useStableCallback(
     (id: WorkspaceId, placement: Parameters<typeof moveWorkspaceToNewWindow>[1]) =>
       void moveWorkspaceToNewWindow(id, placement),

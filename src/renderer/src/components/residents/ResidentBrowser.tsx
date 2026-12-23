@@ -45,6 +45,8 @@ export function ResidentBrowser({
   const mine = view?.control === 'you'
   const [size, setSize] = useState<PageSize>({ width: 1280, height: 800 })
   const [busy, setBusy] = useState(false)
+  // A page that the person took to nowhere is still theirs to steer and to hand back.
+  const shown = view !== null && (mine || view.open || view.help !== null)
   const stage = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState<PageSize | null>(null)
 
@@ -60,7 +62,7 @@ export function ResidentBrowser({
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [view?.open])
+  }, [shown])
   // As wide as fits with the page's own shape under its address bar.
   const width = room
     ? Math.floor(Math.min(room.width, Math.max(0, room.height - ADDRESS_BAR_HEIGHT) * (size.width / size.height)))
@@ -88,7 +90,7 @@ export function ResidentBrowser({
   const go = (to: ComputerDestination): void =>
     void ask(words.couldNotOpenPage, () => computerApi.navigate(target, id, to))
 
-  if (!view?.open && !view?.help) {
+  if (!shown) {
     return (
       <p className="m-auto max-w-80 rounded-md bg-[color:var(--bg-surface-raised)] px-4 py-3 text-center text-body text-[color:var(--text-default)]">
         {view === null ? words.connecting(name) : view.available ? words.noPage(name) : words.noBrowser}
@@ -276,7 +278,7 @@ function Hands({
   const key = (type: 'down' | 'up', event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
     // An input method is still making the word, which arrives whole.
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-    const input = computerKey(type, event)
+    const input = computerKey(type, event, window.api.platform === 'darwin')
     if (!input) return
     // Tab and Escape too: they are the page's while the person has control.
     event.preventDefault()

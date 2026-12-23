@@ -20,7 +20,7 @@ import { DogThreadRow } from '../panels/agentChat/dogThreadRow'
 import { CONTAINER, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } from './residents.double'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
-import { goToResidentsPlace } from './residentsPlace'
+import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
 
 // The pages of the long-lived agents, over doubles of the protocol: this
 // desktop, the server in the agents' container, and a paired desktop. The chat
@@ -155,6 +155,48 @@ test('the rail has the Agents glyph while they are on, only Dog’s own button w
     }),
   )
   expect(railLabels()).toEqual([])
+})
+
+test('a paired desktop takes Dog’s place on the rail only once it has an agent', async () => {
+  dogOn()
+  serve([OWN, PAIRED])
+  studio.answers['residents.list'] = (_params, connection) =>
+    snapshotOf({ availability: connection === 'local' ? 'off' : 'on', residents: [] })
+  await show(rail)
+  expect(railLabels()).toEqual(['Open Dog chat'])
+  // This desktop's own switch is enough, since the page is where the first one is made.
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  await push('residents.changed', snapshotOf({ residents: [] }))
+  expect(railLabels()).toEqual(['Agents'])
+})
+
+test('a notice about an agent’s chat goes to that agent, and any other chat’s does not', async () => {
+  studio.answers['residents.list'] = () =>
+    snapshotOf({
+      residents: [
+        residentOf(),
+        residentOf({
+          id: 'r-2',
+          name: 'Pepper',
+          painting: 'night',
+          chat: { environmentId: 'env-agents', workspaceId: 'w-2', agentId: 'a-2' },
+        }),
+      ],
+    })
+  await show()
+  const follow = async (environmentId: string, chatId: string) => {
+    let went = false
+    await act(async () => {
+      went = goToResidentOfLink({ environmentId, chatId })
+    })
+    await settle()
+    return went
+  }
+  const painting = () => host.querySelector('[data-resident-ground]')!.getAttribute('data-resident-ground')
+  expect(await follow('env-elsewhere', 'w-2')).toBe(false)
+  expect(painting()).toBe('field')
+  expect(await follow('env-agents', 'w-2')).toBe(true)
+  expect(painting()).toBe('night')
 })
 
 test('a policy against agents on this desktop hides a paired desktop’s too', async () => {
@@ -317,6 +359,31 @@ test('the mouse, keys and a paste reach the page only while the person has contr
   ])
   await press('Back to the chat')
   expect(asked('computer.handBack')).toHaveLength(1)
+})
+
+test('a character made with Option reaches the page as text', async () => {
+  await watch()
+  await press('Take control')
+  const hands = named('Type on the page')[0] as HTMLTextAreaElement
+  const down = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '#', code: 'Digit3', altKey: true })
+  await act(async () => hands.dispatchEvent(down))
+  expect(down.defaultPrevented).toBe(false)
+  await type('Type on the page', '#')
+  await settle()
+  expect(asked('computer.input').flatMap((call) => call.params.events)).toEqual([{ kind: 'text', text: '#' }])
+  expect(hands.value).toBe('')
+})
+
+test('going to no page keeps the address and Hand back while the person has control', async () => {
+  await watch()
+  await press('Take control')
+  await push('computer.changed', viewOf({ control: 'you', open: false, url: null, title: null }))
+  expect(named('Hand back')).toHaveLength(1)
+  expect(named('Address')).toHaveLength(1)
+  await press('Hand back')
+  await push('computer.changed', viewOf({ open: false, url: null, title: null }))
+  expect(named('Address')).toHaveLength(0)
+  expect(host.querySelector('.resident-frame')).toBeNull()
 })
 
 test('pictures stop while the window is hidden', async () => {

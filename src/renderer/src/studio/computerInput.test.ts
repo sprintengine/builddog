@@ -34,7 +34,7 @@ test('a run of moves or wheel turns becomes one, and long text is cut to what on
 })
 
 test('keys go to the page with their modifiers; a paste and the app’s own shortcuts do not', () => {
-  expect(computerKey('down', { key: 'A', code: 'KeyA', ...none, shiftKey: true })).toEqual({
+  expect(computerKey('down', { key: 'A', code: 'KeyA', ...none, shiftKey: true }, true)).toEqual({
     kind: 'key',
     type: 'down',
     key: 'A',
@@ -42,10 +42,23 @@ test('keys go to the page with their modifiers; a paste and the app’s own shor
     modifiers: 8,
   })
   // Select all on a Mac is Control A on the agents' computer.
-  expect(computerKey('down', { key: 'a', code: 'KeyA', ...none, metaKey: true })).toMatchObject({ modifiers: 2 })
-  expect(computerKey('down', { key: 'v', code: 'KeyV', ...none, metaKey: true })).toBeNull()
-  expect(computerKey('down', { key: 'k', code: 'KeyK', ...none, metaKey: true })).toBeNull()
-  expect(computerKey('down', { key: 'Dead', code: 'KeyE', ...none })).toBeNull()
+  expect(computerKey('down', { key: 'a', code: 'KeyA', ...none, metaKey: true }, true)).toMatchObject({ modifiers: 2 })
+  expect(computerKey('down', { key: 'v', code: 'KeyV', ...none, metaKey: true }, true)).toBeNull()
+  expect(computerKey('down', { key: 'k', code: 'KeyK', ...none, metaKey: true }, true)).toBeNull()
+  expect(computerKey('down', { key: 'Dead', code: 'KeyE', ...none }, true)).toBeNull()
+})
+
+test('a character made with Option or AltGr is left to arrive as text', () => {
+  const option = { key: '#', code: 'Digit3', ...none, altKey: true }
+  expect(computerKey('down', option, true)).toBeNull()
+  expect(computerKey('up', option, true)).toBeNull()
+  const altGr = { key: '@', code: 'KeyQ', ...none, altKey: true, ctrlKey: true }
+  expect(computerKey('down', altGr, false)).toBeNull()
+  // Alt alone elsewhere is the page's own shortcut, and a named key makes no character.
+  expect(computerKey('down', { key: 'f', code: 'KeyF', ...none, altKey: true }, false)).toMatchObject({ modifiers: 1 })
+  expect(computerKey('down', { key: 'ArrowLeft', code: 'ArrowLeft', ...none, altKey: true }, true)).toMatchObject({
+    modifiers: 1,
+  })
 })
 
 test('an address is opened on the web and nowhere else', () => {
