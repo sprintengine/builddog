@@ -593,15 +593,17 @@ export function NewChatScreen({
     onScheduled?.();
   };
 
+  // The model picker leads with what chats were started with. One that was refused is not among them.
+  const rememberSetup = () => {
+    if (!selection.cli) return;
+    void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, access: preset });
+  };
+
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
     // The chat list's + opens New here next, however New came to this place.
     const startedKey = startedProjectKey(startIn);
     if (startedKey) void rememberProjectPick(target.deviceId, startedKey);
-    // The model picker leads with what chats were started with.
-    if (selection.cli) {
-      void rememberRecentSetup({ cli: selection.cli, model: selection.model, effort: pickedEffort, access: preset });
-    }
     if (inContainer) {
       await startInContainer(paired, text);
       return;
@@ -684,6 +686,7 @@ export function NewChatScreen({
       conversation = result.conversation;
     }
     photoLaunch.current = null;
+    rememberSetup();
     const thread =
       (await listedThread(paired, conversation)) ??
       threadFromLaunch(conversation, { now: Date.now(), permissionPreset: preset ?? undefined });
@@ -717,6 +720,7 @@ export function NewChatScreen({
       setState({ status: "error", message: [result.title, result.message].filter(Boolean).join(" ") });
       return;
     }
+    rememberSetup();
     const environmentId = result.conversation.container?.environmentId;
     if (!environmentId) {
       setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.didNotSayWhereItsContainer(target.desktopName) });
