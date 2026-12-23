@@ -6,8 +6,8 @@ import { onDisk } from '../agent-sync/runtime-setups'
 import { setupFileOf } from './items'
 
 // What this desktop had when the home machine's copy won over a change of its
-// own. It is kept in BuildDog's data folder, in one folder for each sync that
-// wrote over something: each setup file under its runtime's folder, and the
+// own, and what a sync deleted here, on the home machine too. It is kept in BuildDog's data folder, in one folder for each sync that
+// wrote over or deleted something: each setup file under its runtime's folder, and the
 // settings together in one file. A setup can hold the keys of MCP servers, so
 // only the person's own account can read them.
 

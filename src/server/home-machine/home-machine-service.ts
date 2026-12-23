@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { dirname } from 'node:path'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
@@ -44,6 +45,10 @@ import { createReplacedItems, type ReplacedItems } from './replaced-items'
 // changed is kept in a backup folder first (`replaced-items.ts`). What was
 // agreed is written down only after the content is in place, so a sync that
 // stops part way is finished by the next one.
+//
+// Whatever a sync removes is kept in the backup folder of the machine that
+// removes it, too. A setup that is gone whole was not deleted file by file: its
+// folder was emptied, by a new install for one, and it is filled again.
 
 /** A paired machine, as the mesh holds it. */
 export type HomeMachinePeer = {
@@ -185,6 +190,8 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
   const store = createHomeMachineStore(options.dataDir, options.log)
   const changed = new Set<(state: HomeMachineState) => void>()
   const replaced = new Set<(replaced: HomeMachineReplaced) => void>()
+  /** What syncs wrote over while nobody was listening. */
+  let untold: { homeName: string; folders: Set<string>; items: Map<string, HomeMachineNamedItem> } | null = null
   const stops: Array<() => void> = []
   let stopped = false
   /** How the last sync ended; null before the first one. On the home machine, only what is too large there. */
@@ -253,6 +260,35 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       for (const listener of changed) listener(next)
     }
     return next
+  }
+
+  /**
+   * Say what a sync wrote over. While no window follows it, as when BuildDog
+   * starts, it is held for the first one that does, joined with what is held.
+   */
+  const tellReplaced = (homeName: string, wroteOver: readonly HomeMachineNamedItem[], folder: string): void => {
+    // not-copy: only the log has this. The window has words of its own.
+    options.log?.(`${homeName} replaced ${wroteOver.map(({ name }) => name).join(', ')}. The backup is in ${folder}`)
+    untold = {
+      homeName,
+      folders: new Set(untold?.folders).add(folder),
+      items: new Map([...(untold?.items ?? []), ...wroteOver.map((item) => [item.id, item] as const)]),
+    }
+    tellHeld()
+  }
+  const tellHeld = (): void => {
+    if (!untold || replaced.size === 0) return
+    const { homeName, folders, items: held } = untold
+    untold = null
+    const [first] = folders
+    const said: HomeMachineReplaced = {
+      homeName,
+      count: held.size,
+      items: [...held.values()].slice(0, HOME_MACHINE_MAX_NAMED),
+      // Several backups are opened at the folder that holds them all.
+      backupFolder: folders.size === 1 ? first! : dirname(first!),
+    }
+    for (const listener of replaced) listener(said)
   }
 
   // ── Which machine is home ───────────────────────────────────────────────
@@ -362,8 +398,27 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
       if (checksum !== base) answers.push({ id, result: 'changed', checksum })
       else taken.set(id, content)
     }
+    // What is deleted here is kept first. A file that cannot be kept is not deleted.
+    const losing = new Map<string, HomeMachineContent>()
+    for (const [id, content] of taken) {
+      const held = content === null ? before.items.get(id)?.content() : undefined
+      if (held) losing.set(id, held)
+    }
+    const backup = losing.size > 0 ? createReplacedItems(options.dataDir(), now()) : null
+    try {
+      await backup?.keep(losing)
+    } catch (error) {
+      for (const id of losing.keys()) {
+        taken.delete(id)
+        answers.push({ id, result: 'failed', message: messageOf(error) })
+      }
+      losing.clear()
+    }
     if (taken.size === 0) return answers
-    const failed = await items.apply(taken, sent.home)
+    const failed = await items.apply(taken, sent.home, before)
+    await backup
+      ?.finish([...losing.keys()].some((id) => !failed.has(id)))
+      .catch((error: unknown) => options.log?.(messageOf(error)))
     const after = await items.snapshot()
     for (const id of taken.keys()) {
       const message = failed.get(id)
@@ -413,6 +468,15 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     const agree = (id: string, checksum: Checksum, home: Checksum): void => {
       if (checksum === null && home === null) bases.delete(id)
       else bases.set(id, { own: checksum, home })
+    }
+    // A setup that one side has nothing of was emptied, not deleted file by
+    // file. That side joins again, so it is filled from the other one.
+    for (const { prefix } of own.groups) {
+      if (isSetting(prefix)) continue
+      const holds = (ids: Iterable<string>): boolean => [...ids].some((id) => id.startsWith(prefix))
+      if (holds(own.items.keys()) && holds(atHome.keys())) continue
+      for (const id of [...bases.keys()])
+        if (id.startsWith(prefix) && covers(own.groups, id) && covers(list.groups, id)) bases.delete(id)
     }
     const save = (): Promise<void> => {
       going()
@@ -467,7 +531,10 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     }
 
     const wroteOver: HomeMachineNamedItem[] = []
+    /** What this sync's own writes left here, by item. */
+    const wrote = new Map<string, Checksum>()
     let backup: ReplacedItems | null = null
+    let backedUp = false
     takes.sort((a, b) => Number(atHome.has(a)) - Number(atHome.has(b)))
     try {
       for (const batch of batches(takes, (id) => atHome.get(id)?.bytes ?? 0)) {
@@ -480,6 +547,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
         const fresh = await items.snapshot()
         const arrived = new Map<string, HomeMachineItem>()
         const losing = new Map<string, HomeMachineContent>()
+        const contested = new Set<string>()
         for (const item of read.items) {
           if (!asked.has(item.id) || !covers(fresh.groups, item.id)) continue
           const here = mine(fresh, item.id)
@@ -490,7 +558,8 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
           else {
             arrived.set(item.id, item)
             const content = fresh.items.get(item.id)?.content()
-            if (step === 'replace' && content) losing.set(item.id, content)
+            if (content && (step === 'replace' || item.content === null)) losing.set(item.id, content)
+            if (content && step === 'replace') contested.add(item.id)
           }
         }
         if (losing.size > 0) {
@@ -498,36 +567,41 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
           await backup.keep(losing)
         }
         going()
-        const failed = await items.apply(new Map([...arrived].map(([id, item]) => [id, item.content])), read.home)
+        const failed = await items.apply(
+          new Map([...arrived].map(([id, item]) => [id, item.content])),
+          read.home,
+          fresh,
+        )
         const after = await items.snapshot()
         for (const [id, item] of arrived) {
           const named = { id, name: itemName(id, item.content ?? losing.get(id)) }
           const message = failed.get(id)
+          wrote.set(id, mine(after, id))
           if (message !== undefined) {
             failedHere.push({ ...named, message })
             continue
           }
           agree(id, mine(after, id), item.checksum)
-          if (losing.has(id)) wroteOver.push(named)
+          if (losing.has(id)) backedUp = true
+          // A delete that only the home machine made is kept, and is nothing to tell the person.
+          if (contested.has(id)) wroteOver.push(named)
         }
         if ([...arrived.keys()].some((id) => !isSetting(id) && !failed.has(id))) options.onSetupsWritten?.()
         await save()
       }
     } finally {
-      await backup?.finish(wroteOver.length > 0).catch((error: unknown) => options.log?.(messageOf(error)))
-      if (backup && wroteOver.length > 0) {
-        const said: HomeMachineReplaced = {
-          homeName: choice.name,
-          count: wroteOver.length,
-          items: wroteOver.slice(0, HOME_MACHINE_MAX_NAMED),
-          backupFolder: backup.folder,
-        }
-        for (const listener of replaced) listener(said)
-      }
+      await backup?.finish(backedUp).catch((error: unknown) => options.log?.(messageOf(error)))
+      if (backup && wroteOver.length > 0) tellReplaced(choice.name, wroteOver, backup.folder)
     }
 
     const end = await items.snapshot()
     noted(end)
+    // What was edited here since this sync read it has not been sent, so the sync runs again.
+    for (const id of new Set([...own.items.keys(), ...end.items.keys()])) {
+      const before = mine(own, id)
+      const ends = mine(end, id)
+      if (ends !== before && ends !== (wrote.get(id) ?? (wrote.has(id) ? null : before))) again = true
+    }
     going()
     await store.write({ lastSyncedAt: now() })
     const bare = ({ id, name }: HomeMachineNamedItem): HomeMachineNamedItem => ({ id, name })
@@ -658,6 +732,7 @@ export function createHomeMachineService(options: HomeMachineServiceOptions): Ho
     },
     onReplaced(listener) {
       replaced.add(listener)
+      tellHeld()
       return () => replaced.delete(listener)
     },
     start() {

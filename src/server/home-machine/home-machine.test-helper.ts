@@ -48,6 +48,10 @@ export type Desktop = {
   /** Runs as this desktop asks, before the other one answers. It may throw, as a lost connection does. */
   onAsk: ((method: string, params: Record<string, unknown>) => void | Promise<void>) | null
   replaced: HomeMachineReplaced[]
+  /** The desktop's window, which hears what was replaced. It is open unless a test closes it. */
+  openWindow(): void
+  closeWindow(): void
+  logged: string[]
   file(path: string): string
   write(path: string, text: string | Buffer): void
   read(path: string): string | null
@@ -144,6 +148,9 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
       asked: [],
       onAsk: null,
       replaced: [],
+      openWindow: () => undefined,
+      closeWindow: () => undefined,
+      logged: [],
       file: (path) => join(agents, path),
       write(path, text) {
         const file = join(agents, path)
@@ -226,9 +233,13 @@ export function desktops<const N extends string>(...names: N[]): Record<N, Deskt
         return () => stops.forEach((stop) => stop())
       },
       settleMs: 1,
+      log: (message) => void desktop.logged.push(message),
       now: () => (clock += 1_000),
     })
-    service.onReplaced((said) => desktop.replaced.push(said))
+    desktop.openWindow = () => {
+      desktop.closeWindow = service.onReplaced((said) => desktop.replaced.push(said))
+    }
+    desktop.openWindow()
     return service
   }
 

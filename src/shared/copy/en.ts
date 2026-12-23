@@ -15232,11 +15232,12 @@ export const en = {
       setupName: (runtime: string) => `${runtime} setup`,
       notUnderstood: 'This version of BuildDog can’t read this setting. Update BuildDog on this machine.',
       notSaved: 'The setting couldn’t be saved to disk.',
+      sameNameInOtherCase: (file: string, other: string) =>
+        `${file} and ${other} differ only in capital letters, and many computers can’t keep both. Rename one of them.`,
       machineName: (machine: string) => `Name of ${machine}`,
       layoutName: (name: string) => `Layout “${name}”`,
       savedLayout: 'A saved layout',
       preferences: {
-        lastSelectedCli: 'Last agent used',
         lastAgentSpawnPermissionPreset: 'Default permission level',
         cliPermissionPresets: 'Permission level for each agent',
         cliPermissionModes: 'Permission mode for each agent',

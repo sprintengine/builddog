@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readdirSync, readFileSync, statSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  chmodSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { test } from 'vitest'
 
@@ -10,6 +19,7 @@ import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { HOME_MACHINE_FILE } from './home-store'
+import { HOME_MACHINE_REPLACED_FOLDER } from './replaced-items'
 import { desktops, makeHome, synced, until } from './home-machine.test-helper'
 
 const CLAUDE = 'claude/CLAUDE.md'
@@ -87,6 +97,8 @@ test('a delete travels both ways, and brings nothing back', async () => {
   const { a, b, c } = desktops('a', 'b', 'c')
   a.write('claude/commands/one.md', 'one\n')
   a.write('claude/commands/two.md', 'two\n')
+  // A setup that lost its last file reads as one that was emptied, so one file stays.
+  a.write(CLAUDE, 'stays\n')
   await makeHome(a, b, c)
   b.remove('claude/commands/one.md')
   a.remove('claude/commands/two.md')
@@ -94,8 +106,183 @@ test('a delete travels both ways, and brings nothing back', async () => {
   for (const desktop of [a, b, c]) {
     assert.equal(desktop.read('claude/commands/one.md'), null)
     assert.equal(desktop.read('claude/commands/two.md'), null)
-    assert.deepEqual(desktop.backups(), {})
+    // Nobody disagreed, so nothing is said.
+    assert.deepEqual(desktop.replaced, [])
   }
+  // Each desktop that a sync deleted a file on kept it first, the home machine too.
+  assert.deepEqual(a.backups(), { 'claude/commands/one.md': 'one\n' })
+  assert.deepEqual(b.backups(), { 'claude/commands/two.md': 'two\n' })
+  assert.deepEqual(c.backups(), { 'claude/commands/one.md': 'one\n', 'claude/commands/two.md': 'two\n' })
+})
+
+test('a layout, a name and a preference that a sync deletes are kept on the desktop that it deletes them on', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.launch.update({ machineMarks: { 'tailnet:b': { name: 'Laptop' } }, worktreeBranchPrefix: 'dev' }, 'ui')
+  await makeHome(a, b)
+  b.launch.update({ machineMarks: { local: null }, worktreeBranchPrefix: null }, 'ui')
+  await synced(b)
+  assert.deepEqual(a.launch.get().machineMarks, {})
+  assert.deepEqual(JSON.parse(a.backups()['settings.json']!), {
+    'name/tailnet:b': { name: 'Laptop' },
+    'preference/worktreeBranchPrefix': 'dev',
+  })
+  assert.deepEqual(b.backups(), {})
+})
+
+test('a delete that cannot be kept first is not made', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  a.write('claude/commands/one.md', 'one\n')
+  await makeHome(a, b)
+  // A file stands where the folder of backups would be made.
+  writeFileSync(join(a.dataDir, HOME_MACHINE_REPLACED_FOLDER), '')
+  b.remove('claude/commands/one.md')
+  b.write(CLAUDE, 'from b\n')
+  await b.look()
+  const [waiting] = (await b.service.state()).waiting
+  assert.equal(waiting?.reason, 'cannot_write')
+  assert.equal(waiting?.onHome, true)
+  assert.equal(a.read('claude/commands/one.md'), 'one\n')
+  assert.equal(a.read(CLAUDE), 'from b\n')
+})
+
+// ── A setup that was emptied ────────────────────────────────────────────────
+
+for (const emptied of ['the home machine', 'another desktop'] as const)
+  test(`a setup folder that is emptied on ${emptied} is filled again, and deletes nothing`, async () => {
+    const { a, b, c } = desktops('a', 'b', 'c')
+    b.write(CLAUDE, 'mine\n')
+    b.write('claude/skills/x/SKILL.md', 'skill\n')
+    a.write(CODEX, 'codex\n')
+    await makeHome(a, b, c)
+    const one = emptied === 'the home machine' ? a : b
+    one.remove('claude')
+    // An edit made elsewhere meanwhile counts.
+    c.write(CLAUDE, 'edited on c\n')
+    await synced(...(one === a ? [c, b] : [b, c, b]))
+    for (const desktop of [a, b, c]) {
+      assert.equal(desktop.read(CLAUDE), 'edited on c\n')
+      assert.equal(desktop.read('claude/skills/x/SKILL.md'), 'skill\n')
+      assert.equal(desktop.read(CODEX), 'codex\n')
+      assert.deepEqual(desktop.backups(), {})
+      assert.deepEqual(desktop.replaced, [])
+    }
+  })
+
+for (const switched of ['the home machine', 'another desktop'] as const)
+  test(`${switched} deletes its unused folder while in the global setup, and gets it back`, async () => {
+    const { a, b } = desktops('a', 'b')
+    a.write(CLAUDE, 'mine\n')
+    b.write('claude/commands/b.md', 'only b\n')
+    await makeHome(a, b)
+    const one = switched === 'the home machine' ? a : b
+    one.setup = 'global'
+    await a.look()
+    await synced(b)
+    one.remove('claude')
+    one.setup = 'builddog'
+    await a.look()
+    await synced(b)
+    for (const desktop of [a, b]) {
+      assert.equal(desktop.read(CLAUDE), 'mine\n')
+      assert.equal(desktop.read('claude/commands/b.md'), 'only b\n')
+    }
+  })
+
+// ── Names that differ only in case ──────────────────────────────────────────
+
+test('two files whose names differ only in case never write over each other, on either side', async () => {
+  const { a, b } = desktops('a', 'b')
+  const [Upper, lower] = ['claude/skills/Review/SKILL.md', 'claude/skills/review/SKILL.md']
+  a.write(Upper, 'from home\n')
+  b.write(lower, 'from b\n')
+  await a.service.choose(a.environmentId)
+  await until(async () => (await b.service.state()).home !== null)
+  await b.look()
+  assert.equal(a.read(Upper), 'from home\n')
+  assert.equal(b.read(lower), 'from b\n')
+  const { waiting, upToDate } = await b.service.state()
+  assert.equal(upToDate, false)
+  assert.deepEqual(
+    waiting.map(({ reason, onHome, items }) => ({ reason, onHome, names: items.map((item) => item.name) })),
+    [
+      { reason: 'cannot_write', onHome: undefined, names: [Upper] },
+      { reason: 'cannot_write', onHome: true, names: [lower] },
+    ],
+  )
+  for (const each of waiting) for (const name of [Upper, lower]) assert.ok(each.message?.includes(name), each.message)
+  // The person renames one of them, and both desktops hold both.
+  renameSync(dirname(b.file(lower)), b.file('claude/skills/review-2'))
+  await synced(b)
+  for (const desktop of [a, b]) {
+    assert.equal(desktop.read(Upper), 'from home\n')
+    assert.equal(desktop.read('claude/skills/review-2/SKILL.md'), 'from b\n')
+  }
+})
+
+for (const renames of ['the home machine', 'another desktop'] as const)
+  test(`a file that is renamed only in case on ${renames} is renamed on the other`, async () => {
+    const { a, b } = desktops('a', 'b')
+    a.write('claude/skills/Review/SKILL.md', 'the skill\n')
+    await makeHome(a, b)
+    const [one, other] = renames === 'the home machine' ? [a, b] : [b, a]
+    renameSync(one.file('claude/skills/Review'), one.file('claude/skills/review'))
+    await synced(b)
+    assert.deepEqual(readdirSync(other.file('claude/skills')), ['review'])
+    assert.equal(other.read('claude/skills/review/SKILL.md'), 'the skill\n')
+    await synced(b)
+    assert.deepEqual(readdirSync(one.file('claude/skills')), ['review'])
+  })
+
+test('two new files that differ only in case are not both written', async () => {
+  const { a } = desktops('a')
+  await a.service.choose(a.environmentId)
+  const send = (path: string, text: string) => ({
+    id: `setup/claude-code/${path}`,
+    base: null,
+    content: { data: Buffer.from(text).toString('base64') },
+  })
+  const answers = await a.service.receive({
+    home: a.home,
+    items: [send('commands/Go.md', 'one\n'), send('commands/go.md', 'two\n')],
+  })
+  assert.deepEqual(
+    answers!.map((answer) => answer.result),
+    ['taken', 'failed'],
+  )
+  assert.equal(a.read('claude/commands/Go.md'), 'one\n')
+})
+
+// ── Telling the person ──────────────────────────────────────────────────────
+
+test('what was replaced while no window was open is told once, to the first that opens', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.write(CLAUDE, 'start\n')
+  a.write(CODEX, 'start\n')
+  await makeHome(a, b)
+  b.closeWindow()
+  for (const path of [CLAUDE, CODEX]) {
+    a.write(path, 'from home\n')
+    b.write(path, 'from b\n')
+    await synced(b)
+  }
+  assert.equal(b.replaced.length, 0)
+  const log = b.logged.filter((line) => line.includes(HOME_MACHINE_REPLACED_FOLDER))
+  assert.equal(log.length, 2)
+  assert.ok(log[0]!.includes(CLAUDE) && log[1]!.includes(CODEX))
+
+  b.openWindow()
+  assert.equal(b.replaced.length, 1)
+  assert.equal(b.replaced[0]!.count, 2)
+  assert.deepEqual(
+    b.replaced[0]!.items.map((item) => item.name),
+    [CLAUDE, CODEX],
+  )
+  // Two syncs kept a backup each, so what opens is the folder that holds both.
+  assert.equal(b.replaced[0]!.backupFolder, join(b.dataDir, HOME_MACHINE_REPLACED_FOLDER))
+  b.closeWindow()
+  b.openWindow()
+  assert.equal(b.replaced.length, 1)
 })
 
 test('edits made while the home machine is away wait, say so, and go when it is back', async () => {
@@ -255,6 +442,26 @@ test('an edit made here while the sync runs is not written over', async () => {
   assert.deepEqual(b.backups(), { [CLAUDE]: 'from b, just now\n' })
 })
 
+for (const during of ['uploads.begin', 'homeMachine.read'] as const)
+  test(`a setting that is changed here during ${during} is sent as well`, async () => {
+    const { a, b } = desktops('a', 'b')
+    await makeHome(a, b)
+    // The home machine cannot reach this desktop, so nothing else tells it to sync again.
+    a.scopes.set('b', [])
+    a.launch.update({ cliPermissionPresets: { codex: 'bypass' } }, 'ui')
+    b.launch.update({ worktreeBranchPrefix: 'dev' }, 'ui')
+    b.onAsk = (method) => {
+      if (method !== during) return
+      b.onAsk = null
+      b.launch.update({ autoCompactChats: true }, 'ui')
+    }
+    await synced(b)
+    assert.equal(b.onAsk, null)
+    assert.equal(a.launch.get().worktreeBranchPrefix, 'dev')
+    assert.equal(a.launch.get().autoCompactChats, true)
+    assert.deepEqual(b.launch.get().cliPermissionPresets, { codex: 'bypass' })
+  })
+
 test('two desktops that send the same file at once: one is taken, and the other keeps a backup', async () => {
   const { a, b, c } = desktops('a', 'b', 'c')
   a.write(CLAUDE, 'start\n')
@@ -402,8 +609,8 @@ test('a file that is read back differently settles after one sync, and is not se
   await makeHome(a, b)
   // b writes the file in its own way, so what it reads back is not what the home machine has.
   const real = b.items.apply
-  b.items.apply = async (changes, from) => {
-    const failed = await real(changes, from)
+  b.items.apply = async (changes, from, listed) => {
+    const failed = await real(changes, from, listed)
     if (changes.has('setup/claude-code/CLAUDE.md')) b.write(CLAUDE, 'from home, as b writes it\n')
     return failed
   }
@@ -450,6 +657,7 @@ test.skipIf(process.platform === 'win32')(
 test('deleting a shaped file takes out what is synced and leaves this machine’s own parts', async () => {
   const { a, b } = desktops('a', 'b')
   a.write('codex/config.toml', 'model = "one"\n')
+  a.write(CODEX, 'stays\n')
   b.write('codex/config.toml', '[projects."/Users/dev/repo"]\ntrust_level = "trusted"\n')
   await makeHome(a, b)
   assert.match(b.read('codex/config.toml')!, /model = "one"/u)
@@ -574,8 +782,9 @@ for (const stops of ['the follower', 'the home machine'] as const) {
       assert.equal(desktop.read(CODEX), 'new while apart\n')
       // This one the person did delete.
       assert.equal(desktop.read('claude/commands/one.md'), null)
-      assert.deepEqual(desktop.backups(), {})
     }
+    assert.deepEqual(one.backups(), { 'claude/commands/one.md': 'one\n' })
+    assert.deepEqual(other.backups(), {})
   })
 }
 
@@ -607,6 +816,17 @@ test('names, layouts and preferences sync, each on its own', async () => {
   }
   // A CLI's command is a path on one machine.
   assert.equal(a.launch.get().cliRuntimes.codex?.command, '')
+})
+
+test('the last agent used stays on its desktop', async () => {
+  const { a, b } = desktops('a', 'b')
+  a.launch.update({ lastSelectedCli: 'codex' }, 'ui')
+  await makeHome(a, b)
+  b.launch.update({ lastSelectedCli: 'grok' }, 'ui')
+  await synced(b)
+  assert.equal(a.launch.get().lastSelectedCli, 'codex')
+  assert.equal(b.launch.get().lastSelectedCli, 'grok')
+  assert.deepEqual(b.replaced, [])
 })
 
 test('a setting that is put back to its default is reset on the other desktops', async () => {

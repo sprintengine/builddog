@@ -37,6 +37,11 @@ ones) is not synced, though a desktop does hand it to the servers that it owns.
 A desktop in global mode shares no setup files, so one desktop's choice would
 silently stop, or start, the sync of every other one's agents.
 
+The last agent used (`lastSelectedCli`) is not synced either, though a desktop
+hands it to its own servers too. It changes with every use, so two desktops in
+use would clash over it all day, and the backups of those clashes would push out
+the ones that matter. It can also name an agent that the other desktop lacks.
+
 The server keeps the titles setting, the writing style and Settled chats. A
 window shows what its server holds (`personSettings.held` and the push
 `personSettings.changed`), and it sends the server a copy of its own only when
@@ -54,7 +59,11 @@ day that it is covered again.
 - A machine whose agents use the person's own global folders covers no
   `setup/` group. It still syncs the rest.
 - A setup that is past the size limits (8 MB or 4000 files) is a group that is
-  marked `tooLarge`. None of its files travel, and the desktop says so.
+  marked `tooLarge`. None of its files travel, and the desktop says so. A
+  desktop that joins can push the home machine's setup past the limits, because
+  the two setups are put together there. Nothing is lost: that setup stops
+  syncing, and the desktops say that it is too large on the home machine, until
+  the person removes something from it.
 - A group names the paths that the machine keeps to itself (`apart`): a
   symbolic link, a skill that BuildDog copied in, and a file or a folder that
   could not be read just now. A file that is only unreadable is not a delete.
@@ -95,6 +104,32 @@ A take that stops part way must not look like an edit. The base is written only
 after the content is, and an item whose own copy already matches the home
 machine's needs no work, so running the sync again finishes it.
 
+## What a sync deletes
+
+Whatever a sync deletes is copied to the backup folder first, on the machine
+that deletes it, which can be the home machine. A file that cannot be copied is
+not deleted. Nobody disagreed about a delete, so it is not told in a toast.
+
+A setup of which one side has no files at all, while the bases have some, was
+emptied and not deleted file by file. A new install does that, and so does
+removing the unused folder while the agents use the global setup. The bases of
+that setup are dropped, so the empty side joins again and gets its files back
+from the other one, whichever of the two is the home machine. The cost is that
+deleting the last file of a setup does not travel: the file comes back.
+
+The backup folder is `home-machine-replaced` in the data folder. It holds a
+folder for each sync that wrote over or deleted something, and the last ten are
+kept.
+
+## Names that differ only in case
+
+`skills/Review/SKILL.md` and `skills/review/SKILL.md` are two items, and one
+file on the disk of most Macs and Windows PCs. So a machine does not write a new
+setup file while it lists another one whose name differs only in case. The item
+waits as `cannot_write`, on the side that could not write it, with a message
+that names both files, so that the person can rename one. A file that is only
+renamed in case still travels, because its old name is deleted by the same sync.
+
 ## When it runs
 
 A desktop syncs with the home machine when it starts, each time the mesh finds
@@ -102,7 +137,8 @@ the home machine reachable, just after a synced setting changes on it, before
 it launches an agent (without holding the launch up), and once a day. The home
 machine tells each desktop that it can reach that something changed, and that
 desktop then syncs. The message carries no content. One sync runs at a time,
-and one that is asked for meanwhile runs after it.
+and one that is asked for meanwhile runs after it. It also runs again when
+something here was edited while it ran.
 
 The desktop always makes the request, so it has to be paired to reach the home
 machine. Only a pairing that is the owner's own may read or send.
@@ -136,7 +172,9 @@ Something can wait for one of these reasons (`HomeMachineWaitingReason`):
 Settings ▸ Machines says which machine is home and lets the person choose
 another. It says, for this desktop and for each paired one, whether it is up to
 date, or what is waiting and why. A sync that wrote over something says so once
-in a toast, which opens the backup folder. There are no questions to answer.
+in a toast, which opens the backup folder. One that no window was open to hear is
+held until one is, joined with any others, and the log names every file and the
+folder. There are no questions to answer.
 The phone shows the same and can choose the home machine.
 
 ## What this replaces

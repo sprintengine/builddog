@@ -86,9 +86,15 @@ export type MachineItems = {
   snapshot(only?: 'settings'): Promise<ItemSnapshot>
   /**
    * Put items in place, where null content removes one. An item that cannot be
-   * written stops none of the others. Answers why each one that failed did.
+   * written stops none of the others, and neither does one whose file name is
+   * taken here in other letter case. `listed` is what this machine has now.
+   * Answers why each one that failed did.
    */
-  apply(changes: ReadonlyMap<string, HomeMachineContent | null>, fromHome: string): Promise<Map<string, string>>
+  apply(
+    changes: ReadonlyMap<string, HomeMachineContent | null>,
+    fromHome: string,
+    listed: ItemSnapshot,
+  ): Promise<Map<string, string>>
 }
 
 /** Whether an item is in one of the groups that a machine covers, and not kept apart there. */
@@ -124,6 +130,29 @@ export function itemName(id: string, content?: HomeMachineContent | null): strin
   if (id.startsWith(PREFERENCES)) return words.preferences[id.slice(PREFERENCES.length).split('/')[0]!] ?? id
   const file = setupFileOf(id)
   return file ? `${file.entry.folder}/${file.path}` : id
+}
+
+/**
+ * The setup files among `changes` that would land on another file of this
+ * machine's, and why. `Review.md` and `review.md` are two items, and one file
+ * on the disk of most Macs and Windows PCs, where one would silently write
+ * over the other. A file that this machine lists under that very name is its
+ * own, and one that these changes remove is out of the way.
+ */
+function nameClashes(
+  changes: ReadonlyMap<string, HomeMachineContent | null>,
+  listed: ItemSnapshot,
+): Map<string, string> {
+  const clashes = new Map<string, string>()
+  const taken = new Map<string, string>()
+  for (const id of listed.items.keys()) if (setupFileOf(id) && changes.get(id) !== null) taken.set(id.toLowerCase(), id)
+  for (const [id, content] of changes) {
+    if (content === null || !setupFileOf(id) || listed.items.has(id)) continue
+    const other = taken.get(id.toLowerCase())
+    if (other) clashes.set(id, copy.server.homeMachine.sameNameInOtherCase(itemName(id), itemName(other)))
+    else taken.set(id.toLowerCase(), id)
+  }
+  return clashes
 }
 
 function valueItem(value: unknown): Item {
@@ -247,13 +276,13 @@ export function createMachineItems(options: MachineItemsOptions): MachineItems {
       await readSettings(read)
       return read
     },
-    async apply(changes, fromHome) {
-      const failed = new Map<string, string>()
+    async apply(changes, fromHome, listed) {
+      const failed = nameClashes(changes, listed)
       const context = options.context()
       const settings = new Map<string, HomeMachineContent | null>()
       const setups = new Map<SyncRuntime, Map<string, { data: string; executable?: boolean } | null>>()
       for (const [id, content] of changes) {
-        if (!isKnownItem(id)) continue
+        if (!isKnownItem(id) || failed.has(id)) continue
         const file = setupFileOf(id)
         if (!file) settings.set(id, content)
         else if (content === null || 'data' in content)
