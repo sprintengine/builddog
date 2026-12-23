@@ -31,7 +31,11 @@ function harness() {
   const browser: Browser = {
     async send(method, params, session) {
       sent.push({ method, ...(params ? { params } : {}), ...(session ? { session } : {}) })
-      return method === 'Target.attachToTarget' ? { sessionId: `s${++sessions}` } : {}
+      if (method === 'Target.attachToTarget') return { sessionId: `s${++sessions}` }
+      if (method === 'Page.getFrameTree')
+        return { frameTree: { frame: { id: 'main' }, childFrames: [{ frame: { id: 'inner' } }] } }
+      if (method === 'CSS.createStyleSheet') return { styleSheetId: `style of ${String(params?.frameId)}` }
+      return {}
     },
     pages,
     settled: async () => undefined,
@@ -72,7 +76,9 @@ function harness() {
       sessionId: session,
       params: { data, sessionId: 1, metadata: { deviceWidth: 1280, deviceHeight: 813 } },
     })
-  return { screens, sent, ran, at, pages, openPage, closePage, picture }
+  const navigated = (session: string, frame: string) =>
+    events.fromSession({ method: 'Page.frameNavigated', sessionId: session, params: { frame: { id: frame } } })
+  return { screens, sent, ran, at, pages, openPage, closePage, picture, navigated }
 }
 
 const me = { connectionId: 'me' }
@@ -115,6 +121,38 @@ test('one client has control at a time, and the agent’s commands wait for it',
   assert.ok((await screens.begin('a')).ok)
   const nobody = await screens.take('nobody', me)
   assert.equal(!nobody.ok && nobody.error.code, 'not_found')
+})
+
+test('drop-down lists are drawn in the page while the person has control, and no longer', async () => {
+  const { screens, sent, navigated } = harness()
+  await screens.begin('a')
+  const styled = () =>
+    sent
+      .filter((each) => each.method === 'CSS.setStyleSheetText')
+      .map((each) => [each.params?.styleSheetId, each.params?.text !== ''])
+  await settle()
+  assert.deepEqual(styled(), [])
+  await screens.take('a', me)
+  await settle()
+  assert.deepEqual(styled(), [
+    ['style of main', true],
+    ['style of inner', true],
+  ])
+  const hand = sent.find((each) => each.method === 'CSS.enable')!.session!
+  navigated(hand, 'later')
+  await settle()
+  assert.deepEqual(styled().at(-1), ['style of later', true])
+  await screens.handBack('a', me)
+  await settle()
+  assert.deepEqual(styled().slice(3), [
+    ['style of main', false],
+    ['style of inner', false],
+    ['style of later', false],
+  ])
+  assert.equal(sent.at(-1)?.method, 'Target.detachFromTarget')
+  navigated(hand, 'after')
+  await settle()
+  assert.equal(styled().length, 6)
 })
 
 test('the newest picture alone is sent, each after the last was seen, and nothing after stopping', async () => {

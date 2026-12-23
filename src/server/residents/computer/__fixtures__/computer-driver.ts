@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { readlinkSync } from 'node:fs'
+import { readFileSync, readlinkSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { homedir } from 'node:os'
@@ -31,6 +31,10 @@ const PAGES: Record<string, string> = {
     '<title>Form</title><input id=field style="position:absolute;left:20px;top:20px;width:300px;height:40px">' +
     '<a target=_blank href=/window style="position:absolute;left:20px;top:100px;width:200px;height:40px">Sign in</a>' +
     '<button onclick="window.open(\'/window\',\'w\')" style="position:absolute;left:20px;top:200px;width:200px;height:40px">Open</button>',
+  '/list':
+    '<title>List</title><style>option { background: rgb(255, 0, 0); height: 60px }</style>' +
+    '<select id=list style="appearance:none;position:absolute;left:20px;top:20px;width:400px;height:40px">' +
+    '<option>One<option>Two<option>Three</select>',
   '/window':
     '<title>Window</title><button onclick="window.close()" style="position:absolute;left:0;top:0;width:200px;height:100px">Close</button>',
 }
@@ -186,6 +190,56 @@ async function main(): Promise<Record<string, unknown>> {
   stopView()
   watched.stop()
   await computer.handBack('a', me)
+
+  // The choices of a drop-down are in the picture while the person has control, and one can be picked.
+  await agent('a', 'open', `${at}/list`)
+  const shot = async (file: string) => {
+    await agent('a', 'screenshot', file)
+    return readFileSync(file).toString('base64')
+  }
+  const before = await shot('/tmp/before.png')
+  await computer.take('a', me)
+  await pause(300)
+  await computer.handBack('a', me)
+  found.looksAsBefore = (await shot('/tmp/after.png')) === before
+  await computer.take('a', me)
+  // A page that comes while the person has control has it too.
+  await computer.navigate('a', { url: `${at}/list?again` }, me)
+  await pause(500)
+  await click(60, 40)
+  await pause(300)
+  const list = watch('a')
+  await until('a picture of the list', () => list.frames.length > 0)
+  list.stop()
+  // The other agent's page counts the red of the choices.
+  found.redOfTheChoices = Number(
+    (
+      await agent(
+        'b',
+        'eval',
+        `(async () => {
+          const image = new Image()
+          image.src = 'data:image/jpeg;base64,${list.frames[0]!.jpeg}'
+          await image.decode()
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
+          canvas.drawImage(image, 0, 0)
+          const { data } = canvas.getImageData(0, 0, image.width, image.height)
+          let red = 0
+          for (let at = 0; at < data.length; at += 4) if (data[at] > 200 && data[at + 1] < 60 && data[at + 2] < 60) red += 1
+          return red
+        })()`,
+      )
+    ).said,
+  )
+  await click(100, 150)
+  await computer.handBack('a', me)
+  found.picked = (await agent('a', 'get', 'value', '#list')).said
+  found.listStyleAfter = (await agent('a', 'eval', "getComputedStyle(document.querySelector('#list')).appearance")).said
+
+  // Its guide tells an agent to name a session, which must not take it to a tab that nobody sees.
+  await agent('a', '--session', 'task-1', 'open', `${at}/form?named`)
+  await agent('a', 'fill', '#field', '--session is a word', '--session', 'task-1', '--profile', '/tmp/other')
+  found.named = [(await viewNow('a')).url?.replace(at, ''), (await agent('a', 'get', 'value', '#field')).said]
 
   // The agent closes its only tab: it gets a new one, never the other agent's.
   await agent('a', 'tab', 'close')

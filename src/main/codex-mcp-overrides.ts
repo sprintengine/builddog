@@ -19,7 +19,7 @@ import { MCP_SECRET_ENV_PREFIX } from '../shared/studio-env'
 /** The fields of a server this file renders; both the chat and the terminal launch shapes have them. */
 export type CodexMcpServerFields = Pick<
   ConversationMcpServer,
-  'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames'
+  'transport' | 'command' | 'args' | 'env' | 'url' | 'headers' | 'envVarNames' | 'toolTimeoutMs'
 >
 
 /**
@@ -96,6 +96,7 @@ export function codexMcpServerFields(
   options: { inlineEnv?: boolean } = {},
 ): Array<[string, string]> {
   const fields: Array<[string, string]> = []
+  if (server.toolTimeoutMs) fields.push(['tool_timeout_sec', String(Math.ceil(server.toolTimeoutMs / 1_000))])
   if (server.transport === 'stdio') {
     fields.push(['command', tomlString(server.command ?? '')])
     if (server.args?.length) fields.push(['args', tomlList(server.args)])
