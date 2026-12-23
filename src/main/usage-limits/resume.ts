@@ -347,6 +347,8 @@ export type UsageLimitResumer = {
    * whose resume was itself under way when that happened is not sent again.
    */
   noteInterruptedTurns(chats: readonly UsageLimitResumeInterruptedChat[]): void
+  /** Whether work that a restart cut short is still to be sent on in this chat: scheduled, or being handed over now. */
+  restartResumeDue(chat: UsageLimitResumeChat): boolean
   /** Settles once every change made so far is written to the file. */
   flush(): Promise<void>
   /** Stop the timer and the listeners, and let the last write land. */
@@ -389,6 +391,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   let loaded = false
   // No resume goes out before this: the start's grace, then the stagger.
   let quietUntil = 0
+  /** The chats whose resume is on its way in: marked, and not yet taken by the chat. */
+  const leaving = new Set<string>()
   let writing: Promise<void> = Promise.resolve()
   // The saved resumes could not be read: nothing is written over them.
   let unreadable = false
@@ -893,10 +897,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     changed()
     // Sent only once the mark is written: a crash after the send then finds
     // the resume under way, and does not send it again.
-    void writing.then(() => launch(entry))
+    leaving.add(key)
+    void writing.then(() => launch(entry)).finally(() => leaving.delete(key))
   }
 
-  function launch(entry: PendingResume): void {
+  async function launch(entry: PendingResume): Promise<void> {
     const key = chatKey(entry)
     // Something changed while the mark was being written: the app began to
     // stop, or the person took the chat's next step.
@@ -919,7 +924,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       entry.round = round
       persist()
     }
-    void send(entry, message)
+    await send(entry, message)
   }
 
   function resumeMessageOf(entry: PendingResume): string {
@@ -1122,6 +1127,10 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     update,
     recordRestart,
     noteInterruptedTurns,
+    restartResumeDue(chat) {
+      const entry = pending.get(chatKey(chat))
+      return entry?.reason === 'restart' && (entry.fireAt !== null || leaving.has(chatKey(chat)))
+    },
     onChanged(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

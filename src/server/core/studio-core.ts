@@ -2119,6 +2119,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: () => createConversationHost(),
+    resumesFirst: (chat) => usageLimitResumes.restartResumeDue(chat),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Scheduled messages', message })
     },
