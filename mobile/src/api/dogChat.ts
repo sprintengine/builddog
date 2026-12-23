@@ -22,7 +22,8 @@ import { copy } from "../../../src/shared/copy";
 // him, and he is turned on there (`DogSettings.enabled`, which the desktop's
 // own Dog switch writes). The phone has no Dog switch of its own.
 
-function commandId(): string {
+/** An id for one command, so that a desktop carries it out once. */
+export function commandId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 

@@ -1054,6 +1054,15 @@ browser's page and pictures) and `computerInput.ts` (the person's mouse, keys an
 styles are `src/renderer/src/assets/residents.css`, and Settings' page is `src/renderer/src/components/settings/ResidentsSettingsTab.tsx`. Tests:
 `src/renderer/src/components/residents/residents.test.tsx`,
 `src/renderer/src/components/settings/ResidentsSettingsTab.test.tsx` and `src/renderer/src/studio/computerInput.test.ts`.
+On the phone:
+`mobile/src/api/residents.ts` (its client, and the shared feed of each desktop's agents) and
+`mobile/src/features/residents/`: `AgentsButton.tsx` (in Dog's place), `ResidentsScreen.tsx` (the list),
+`ResidentMakerScreen.tsx`, `ResidentChatScreen.tsx` (around `mobile/src/features/conversations/ConversationScreen.tsx`),
+`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
+fingers on the page's picture mean and `ResidentFigure.tsx` for the face, which moves through
+`mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through
+`mobile/src/features/notices/noticesLogic.ts`. Tests: `mobile/src/api/residents.regression.test.js`,
+`mobile/src/features/residents/touch.regression.test.js` and `residentLines.regression.test.js` beside it.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
