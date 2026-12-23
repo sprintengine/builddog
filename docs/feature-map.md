@@ -426,7 +426,9 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. With `worktree: true` it works in a worktree of
+its own, cut by `src/main/conversation-launch-service.ts` and brought back by
+`src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
 resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
 and its row says until when it waits. One whose CLI is not signed in has that CLI's sign-in in the chat that started

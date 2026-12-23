@@ -651,3 +651,40 @@ test('a branch or base a hook names for a worktree that already exists is not ta
   assert.deepEqual(h.worktreeAsks, [])
   assert.equal(w.after[0]?.branch, 'agent/login-fix')
 })
+
+test('a sub-agent asked for a worktree works in one of its own, and the chat stays in its folder', async () => {
+  const h = harness()
+  const result = await h.service.launch({
+    workspaceId: 'ws-app',
+    cli: 'codex',
+    newWorktree: true,
+    worktreeName: 'fix-login',
+    subagentOf: { agentId: 'agent-1', startedAt: 5 },
+  })
+  assert.equal(result.ok, true, result.ok ? '' : result.message)
+  if (!result.ok) return
+  const path = '/Users/dev/.builddog-worktrees/app/fix-login-k7qz'
+  assert.equal(result.workspaceId, 'ws-app')
+  assert.equal(h.starts[0]?.workspaceRoot, path)
+  const record = h.registry.getRecord('ws-app')
+  assert.equal(record?.folderPath, '/Users/dev/app')
+  assert.equal(record?.worktree, undefined)
+  assert.deepEqual(record?.agents[result.agentId]?.execution, {
+    mode: 'worktree',
+    worktreeId: null,
+    cwd: path,
+    branch: 'agent/fix-login-k7qz',
+  })
+})
+
+test('a sub-agent whose worktree cannot be made is refused, never started in the shared folder', async () => {
+  const h = harness({ worktree: { ok: false, message: 'disk full' } })
+  const result = await h.service.launch({
+    workspaceId: 'ws-app',
+    cli: 'codex',
+    newWorktree: true,
+    subagentOf: { agentId: 'agent-1', startedAt: 5 },
+  })
+  assert.equal(!result.ok && result.code, 'worktree_unavailable')
+  assert.deepEqual(h.starts, [])
+})

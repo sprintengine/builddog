@@ -77,6 +77,9 @@ function harness(
         ...(request.mode ? { conversationMode: request.mode } : {}),
         ...(request.subagentOf ? { subagentOf: request.subagentOf } : {}),
         ...(request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),
+        ...(request.newWorktree
+          ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: '/wt/child', branch: 'agent/child' } }
+          : {}),
       })
       return (
         answer ?? {
@@ -682,4 +685,34 @@ test('a wait runs its whole length for a CLI that holds the call open', async ()
     h.call('subagent.start', { task: 'Slow', wait: true, timeoutMs: 600_000 }),
   )
   assert.ok(h.now() - 1_000 >= 600_000)
+})
+
+test('worktree: true gives the sub-agent a worktree of its own, and the parent its path and branch', async () => {
+  const h = harness()
+  const own = await h.call('subagent.start', { task: 'fix it', name: 'Fix the login', worktree: true })
+  assert.equal(h.requests[0]?.newWorktree, true)
+  assert.equal(h.requests[0]?.worktreeName, 'fix-the-login')
+  assert.deepEqual(body(own).worktree, { path: '/wt/child', branch: 'agent/child' })
+  const status = await h.call('subagent.status', { subagentId: String(body(own).subagentId) })
+  assert.deepEqual(body(status).worktree, { path: '/wt/child', branch: 'agent/child' })
+
+  const shared = await h.call('subagent.start', { task: 'read it' })
+  assert.equal(h.requests[1]?.newWorktree, undefined)
+  assert.equal('worktree' in body(shared), false)
+  assert.equal(code(await h.call('subagent.start', { task: 'x', worktree: 'yes' })), 'invalid_arguments')
+
+  const refused = harness({
+    launched: () => ({ ok: false, code: 'worktree_unavailable', message: 'not a repository' }),
+  })
+  assert.equal(code(await refused.call('subagent.start', { task: 'x', worktree: true })), 'worktree_unavailable')
+})
+
+test("worktree: true wins over the parent's own worktree, which a sub-agent shares by default", async () => {
+  const h = harness()
+  h.agents[PARENT] = chatRecord({ execution: { mode: 'worktree', worktreeId: null, cwd: '/wt/parent' } })
+  await h.call('subagent.start', { task: 'a' })
+  await h.call('subagent.start', { task: 'b', worktree: true })
+  assert.equal(h.requests[0]?.worktreePath, '/wt/parent')
+  assert.equal(h.requests[1]?.worktreePath, undefined)
+  assert.equal(h.requests[1]?.newWorktree, true)
 })

@@ -83,6 +83,7 @@ export function agentWorktreeCleanupPlan(
       const execution = agent?.execution
       if (!execution) continue
       if (execution.cwd) protectedPaths.add(execution.cwd)
+      if (execution.branch) keepBranches.add(execution.branch)
       const entry = execution.worktreeId ? entries[execution.worktreeId] : undefined
       if (entry?.path) protectedPaths.add(entry.path)
     }

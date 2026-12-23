@@ -130,7 +130,9 @@ export type ConversationLaunchRequest = {
    * chat cuts one with Worktree on: from the worktree pool where this process
    * keeps one, on the default branch, under the project's worktree container,
    * with the new workspace marked as a worktree of the project it was cut from.
-   * Read only beside `newChat`. A project that is not a git repository refuses
+   * Read only beside `newChat`, or beside `subagentOf`: then the worktree is
+   * the sub-agent's alone, on its record with its branch, and its parent's chat
+   * stays in its own folder. A project that is not a git repository refuses
    * the launch (`worktree_unavailable`) rather than starting the chat in the
    * checkout it was asked to keep clean.
    */
@@ -706,7 +708,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }
     }
     const reasoningEffort = requestedEffort && effortLevels.length > 0 ? requestedEffort : undefined
-    if (request.newWorktree === true && request.newChat !== true) {
+    if (request.newWorktree === true && request.newChat !== true && !request.subagentOf) {
       return {
         ok: false,
         code: 'invalid_arguments',
@@ -826,14 +828,18 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     if (planned) {
       const cut = await cutNewChatWorktree(planned, worktreeBranch ?? planned.branchName, worktreeBase)
       if (!cut.ok) return { ok: false, code: 'worktree_unavailable', message: cut.message }
-      chatFolder = cut.folderPath
-      chatWorktree = cut.worktree
+      if (newChat) {
+        chatFolder = cut.folderPath
+        chatWorktree = cut.worktree
+      }
       installing = cut.dependencyInstall ?? null
       launchedWorktree = { path: cut.folderPath, branch: cut.worktree.branch ?? null }
     }
     // The run worktree when there is one: the session starts there, so the
     // agent's edits, its transcript and the skills below all stay inside it.
-    const worktreePath = request.worktreePath?.trim() || undefined
+    // A sub-agent's own worktree is its alone, and the chat stays in its folder.
+    const ownWorktree = newChat ? null : launchedWorktree
+    const worktreePath = ownWorktree?.path ?? (request.worktreePath?.trim() || undefined)
     const workingRoot = worktreePath ?? chatFolder
 
     // Skills first, before anything is written: an id nothing answers to is
@@ -893,7 +899,16 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ...(request.fast ? { conversationFast: true as const } : {}),
       // Where a window's chat view finds the session: a worktree chat is keyed
       // by the worktree, not the workspace folder (`conversationWorkingRoot`).
-      ...(worktreePath ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: worktreePath } } : {}),
+      ...(worktreePath
+        ? {
+            execution: {
+              mode: 'worktree' as const,
+              worktreeId: null,
+              cwd: worktreePath,
+              ...(ownWorktree?.branch ? { branch: ownWorktree.branch } : {}),
+            },
+          }
+        : {}),
       ...(skills.length > 0 ? { conversationSkills: skills } : {}),
       ...(subagentOf ? { subagentOf } : {}),
       ...(subagentOf && request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),

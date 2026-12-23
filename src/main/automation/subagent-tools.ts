@@ -4,6 +4,7 @@ import { LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE, launchPromptReadsAsOption } from
 import type { AgentStarter, AgentState } from '../../shared/agent-state'
 import { parseCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
+import { slugifyWorktreeName } from '../../shared/worktree-paths'
 import {
   subagentAwaitsSignIn,
   subagentEnded,
@@ -41,8 +42,8 @@ import { conversationSignInName } from '../conversation-sign-in-name'
 /**
  * Sub-agents: a chat starts another chat that belongs to it, on any CLI that
  * has a chat runtime, for one task. The child gets the task and nothing else
- * from the parent, works in the parent's workspace, and its final reply comes
- * back as text. It may run read-only, and it is one level deep: a sub-agent
+ * from the parent, works in the parent's workspace (in its folder, or with
+ * `worktree` in a worktree of its own), and its final reply comes back as text. It may run read-only, and it is one level deep: a sub-agent
  * cannot start sub-agents.
  *
  * These are the local socket's alone (tailnet-scopes.ts). A paired device has
@@ -227,6 +228,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
       readOnly: agent?.subagentReadOnly === true,
       mode: agent?.conversationMode ?? 'default',
       permissionPreset: summary?.permissionPreset ?? agent?.cliPermissionPreset ?? null,
+      // A worktree of its own, for the parent to read and merge from.
+      ...(agent?.execution?.cwd && agent.execution.branch
+        ? { worktree: { path: agent.execution.cwd, branch: agent.execution.branch } }
+        : {}),
       status,
       result: result?.text ?? null,
       resultTruncated: result?.truncated === true,
@@ -318,7 +323,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
       name: 'subagent.start',
       description:
         'Start a sub-agent of this chat: another agent, on any CLI with a chat runtime and any of its models, for ' +
-        'one task. It gets `task` and nothing else from this chat, works in the same folder, and its final reply ' +
+        'one task. It gets `task` and nothing else from this chat, works in the same folder unless `worktree` gives it one of its own, and its final reply ' +
         'comes back as text. With `wait`, the call answers when it finishes, stops on a question or an approval ' +
         'for the person (`status: "needs_input"`), or `timeoutMs` passes, which never cancels it: the answer says ' +
         '`waitTimedOut`, and subagent.status with `wait` keeps waiting. A wait ends sooner, in the same way, where ' +
@@ -363,6 +368,16 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
               "Its permission preset; this chat's own when omitted. A looser one than this chat's is refused " +
               'with "permission_escalation".',
           },
+          worktree: {
+            type: 'boolean',
+            description:
+              'Run it in a git worktree of its own, on a new branch from the default branch, so that agents that ' +
+              "edit at the same time do not touch each other's files. It does not see what this chat has not " +
+              'merged. The answer gives the `path` and the `branch`: ask in `task` for a commit, and merge the ' +
+              'branch yourself. BuildDog takes the worktree back only once its work is committed and also on a ' +
+              'remote or the default branch, or once this chat is settled or deleted, and it keeps the branch and any ' +
+              'uncommitted changes then. Defaults to false, the folder that this chat works in.',
+          },
           role: {
             type: 'string',
             enum: [...SUBAGENT_ROLES],
@@ -400,7 +415,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             return toolError('invalid_arguments', copy.main.automation.subagentTools.mustBeAStringWhen(key))
           }
         }
-        for (const key of ['readOnly', 'wait'] as const) {
+        for (const key of ['readOnly', 'wait', 'worktree'] as const) {
           if (args[key] !== undefined && typeof args[key] !== 'boolean') {
             return toolError('invalid_arguments', copy.main.automation.subagentTools.mustBeABooleanWhen(key))
           }
@@ -510,8 +525,12 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             name: title,
             ...(cliModel ? { cliModel } : {}),
             ...(typeof args.effort === 'string' && args.effort.trim() ? { reasoningEffort: args.effort.trim() } : {}),
-            // Where the parent works, when that is a worktree of its own.
-            ...(parentWorktree ? { worktreePath: parentWorktree } : {}),
+            // One of its own, or where the parent works when that is a worktree.
+            ...(args.worktree === true
+              ? { newWorktree: true, worktreeName: slugifyWorktreeName(name).slice(0, 40) || 'subagent' }
+              : parentWorktree
+                ? { worktreePath: parentWorktree }
+                : {}),
             ...(permissionPreset ? { permissionPreset } : {}),
             ...(readOnlyRun?.mode ? { mode: readOnlyRun.mode } : {}),
             subagentOf: { agentId: parent.agentId, startedAt, task: taskLine(args.task) },
@@ -538,7 +557,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (!launched.ok && !signedOut) {
           // A refusal the caller can act on stays itself; a start that failed
           // has already taken its record back out.
-          const named = launched.code === 'unsupported_effort' || launched.code === 'cli_not_conversational'
+          const named = ['unsupported_effort', 'cli_not_conversational', 'worktree_unavailable'].includes(launched.code)
           return toolError(named ? launched.code : 'launch_failed', launched.message)
         }
         const started = launched.ok

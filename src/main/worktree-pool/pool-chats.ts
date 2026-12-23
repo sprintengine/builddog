@@ -43,11 +43,13 @@ export function poolChatsOf(
     const onScreen = open.has(workspace.id)
     if (isSettledWorkspace(workspace) && !onScreen) continue
     const paths = new Set<string>()
+    const agentWorktrees: Array<{ path: string; branch: string }> = []
     const entries = workspace.worktreeState?.entries ?? {}
     for (const agent of Object.values(workspace.agents ?? {})) {
       const execution = agent?.execution
       if (!execution) continue
       if (execution.cwd) paths.add(execution.cwd)
+      if (execution.cwd && execution.branch) agentWorktrees.push({ path: execution.cwd, branch: execution.branch })
       const entry = execution.worktreeId ? entries[execution.worktreeId] : undefined
       if (entry?.path) paths.add(entry.path)
     }
@@ -70,6 +72,7 @@ export function poolChatsOf(
       folderPath,
       branch: workspace.worktree?.branch ?? null,
       otherPaths: [...paths].filter(Boolean),
+      ...(agentWorktrees.length > 0 ? { agentWorktrees } : {}),
       open: onScreen,
       lastActiveAt: times.length > 0 ? Math.max(...times) : null,
       name: workspace.name ?? null,

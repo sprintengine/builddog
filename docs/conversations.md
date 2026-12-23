@@ -1802,6 +1802,17 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   rewind or checkpoint revert, and its preset cannot be raised past its parent's,
   which the runtime refuses by any path (`subagentPresetCeiling`). A row reads its
   live status, so a person's follow-up does not say Done.
+- It works in its parent's folder. Started with `worktree: true`, it works in a
+  git worktree of its own, cut from the worktree pool on a new branch from the
+  default branch, and the answers of `subagent.start` and `subagent.status` name
+  the worktree's path and branch for the parent to merge. A worktree that cannot
+  be made refuses the start (`worktree_unavailable`). The path and the branch are
+  on its record (`AgentExecution.cwd` and `branch`). The pool takes the worktree
+  back only when it is clean and its commits are on a remote or on the default
+  branch, and it has sat unused for the idle period (`pool-idle.ts`). The next
+  message to the sub-agent brings it back at the same path (`chat-folder-guard.ts`).
+  Once the parent's chat is settled or deleted, the pool keeps a worktree with
+  uncommitted changes for the person, and every branch stays.
 - Its parent can give one that has ended another task (`subagent.resume`), so a
   second review round goes to the reviewer that did the first and keeps what it
   read. It is the chat's ordinary send to a resting chat, as BuildDog's message:
