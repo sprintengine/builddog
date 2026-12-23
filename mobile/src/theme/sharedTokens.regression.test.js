@@ -165,7 +165,7 @@ test("the BuildDog themes carry their theme files' colours, and the marks of the
     // The hues that no theme file sets are the scheme's own, as on the desktop.
     const pairs = new Map(
       colourTokens
-        .filter(([, phone]) => /^(mark|pill|chart|quote|toneMerged)/u.test(phone) && phone in colors)
+        .filter(([, phone]) => /^(mark|pill|chart|quote|toneMerged|timeline)/u.test(phone) && phone in colors)
         .map(([desktop, phone]) => [phone, [phone, colors[phone], resolve(`sem.color.${desktop}`, file.scheme)]]),
     );
     for (const [key, value] of Object.entries(file.colors)) {

@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Svg, { Line, Path } from "react-native-svg";
+
+import type { TimelineItemData } from "../../../../../packages/extension-sdk/src/components/catalog";
+import type { ComponentNode } from "../../../../../packages/extension-sdk/src/components/tree";
+import { copy } from "../../../../../src/shared/copy";
+import {
+  timelineEntries,
+  timelineFoldedAround,
+  timelineList,
+  timelineModel,
+  type TimelineListRow,
+  type TimelineStroke,
+} from "../../../../../src/shared/timeline-layout";
+import { ChevronIcon, LifecycleGlyph } from "../../../components/glyphs";
+import { useSecondsClock } from "../../../components/useNow";
+import { WorkingMark } from "../../../components/WorkingMark";
+import { useTheme } from "../../../theme/ThemeProvider";
+import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
+import { formatElapsed } from "../../conversations/subagentLogic";
+import { MAX_HEIGHT_POINTS, callbackOf } from "../panelLogic";
+import { atEnd, timelineCountsFrom, timelineHasQuietLine, timelineSpoken, timelineTook } from "../timelineLogic";
+import { editAckOf, useHostValue, usePanelView } from "./context";
+import { PanelIcon } from "./icons";
+
+// A surface panel's Timeline on the phone: always the list, whose branches
+// are indented under their headers. The order, the indents and the lines are
+// the window's (src/shared/timeline-layout.ts), so both show the same
+// structure. It scrolls in a box of its own, because only a list that scrolls
+// itself can leave out the rows that nobody sees, and a timeline may hold
+// thousands.
+
+const words = copy.ui.timeline;
+const NO_ITEMS: TimelineItemData[] = [];
+
+const INDENT = 22;
+const RAIL = 11;
+const GAP = space.lg;
+const HEADER_HEIGHT = controlSize.xs;
+const CARD_PADDING = space.md;
+const LINE = 1.5;
+const BEND = 8;
+/** How much of the screen a timeline takes at most, when its panel sets no height. */
+const SCREEN_SHARE = 0.75;
+/** How many rows show above one that the list was started beside. */
+const LEAD = 2;
+/** How long rows that were just drawn take to be measured. */
+const MEASURE_MS = 50;
+
+export function TimelineView({ node }: { node: ComponentNode; path: string }) {
+  const view = usePanelView();
+  const screen = useWindowDimensions();
+  const items = (node.props.items as TimelineItemData[] | undefined) ?? NO_ITEMS;
+  const selection = useHostValue<string>({
+    value: typeof node.props.selected === "string" ? node.props.selected : undefined,
+    defaultValue: typeof node.props.defaultSelected === "string" ? node.props.defaultSelected : undefined,
+    fallback: "",
+    acked: editAckOf(node),
+    callback: callbackOf(node.props.onSelect),
+    send: (callback, key, edit) => view.send(callback, [{ key }], edit),
+  });
+  const selected = selection.value;
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const model = useMemo(() => timelineModel(items), [items]);
+  const rows = useMemo(() => timelineList(timelineEntries(model, folded)), [model, folded]);
+
+  // What a selection from outside hides behind is opened before it is shown.
+  const [shown, setShown] = useState(selected);
+  if (shown !== selected) {
+    setShown(selected);
+    setFolded(timelineFoldedAround(model, folded, selected));
+  }
+
+  const list = useRef<FlatList<TimelineListRow>>(null);
+  const scroll = useRef({ offset: 0, height: 0, content: 0 });
+  const following = useRef(false);
+  const [start, setStart] = useState({ at: 0, times: 0 });
+  /** The selection that is already where the person sees it: the first one, and any that they pressed. */
+  const seen = useRef(selected);
+  const begin = Math.min(start.at, Math.max(0, rows.length - 1));
+  const at = rows.findIndex((row) => row.entry.item.key === selected);
+  useEffect(() => {
+    if (seen.current === selected) return;
+    seen.current = selected;
+    if (at < 0) return;
+    following.current = false;
+    list.current?.scrollToIndex({ index: at, viewPosition: 0.5, animated: false });
+  }, [selected, at]);
+
+  const select = (key: string) => {
+    if (view.inert || selection.readOnly) return;
+    seen.current = key;
+    selection.change(key);
+  };
+  const fold = (key: string) => {
+    // The person is looking at the header that they pressed, not at the end.
+    following.current = false;
+    setFolded((now) => {
+      const next = new Set(now);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  };
+
+  return (
+    <FlatList
+      key={start.times}
+      ref={list}
+      initialScrollIndex={begin}
+      accessibilityLabel={String(node.props.label ?? "")}
+      data={rows}
+      keyExtractor={(row) => row.entry.item.key}
+      renderItem={({ item: row, index }) => (
+        <Row row={row} first={index === 0} selected={row.entry.item.key === selected} onSelect={select} onFold={fold} />
+      )}
+      extraData={selected}
+      nestedScrollEnabled
+      // Someone who has scrolled up stays where they are when a branch above them grows.
+      maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+      style={{ maxHeight: MAX_HEIGHT_POINTS[String(node.props.maxHeight ?? "none")] ?? screen.height * SCREEN_SHARE }}
+      scrollEventThrottle={32}
+      onScroll={({ nativeEvent }) => {
+        scroll.current.offset = nativeEvent.contentOffset.y;
+        following.current = atEnd(scroll.current);
+      }}
+      onLayout={({ nativeEvent }) => {
+        scroll.current.height = nativeEvent.layout.height;
+        following.current = atEnd(scroll.current);
+      }}
+      onContentSizeChange={(_, content) => {
+        scroll.current.content = content;
+        if (following.current) list.current?.scrollToEnd({ animated: false });
+      }}
+      // The row is too far away to have been measured. Walking there would draw every row between, so the
+      // list starts again beside it.
+      onScrollToIndexFailed={({ index }) => {
+        // The row is too far away to have been measured. Walking there would draw every row between, so the
+        // list starts again beside it.
+        if (index !== begin) setStart(({ times }) => ({ at: Math.max(0, index - LEAD), times: times + 1 }));
+        // The list has just started there, and its rows are being measured now.
+        else setTimeout(() => list.current?.scrollToIndex({ index, animated: false }), MEASURE_MS);
+      }}
+    />
+  );
+}
+
+/** A row's own piece of the lines. */
+function Lines({ row, first }: { row: TimelineListRow; first: boolean }) {
+  const { colors } = useTheme();
+  const { entry, indent, rails, above, bend } = row;
+  const header = entry.item.kind === "branch";
+  const gap = first ? 0 : GAP;
+  const x = (step: number) => step * INDENT + RAIL;
+  const ink = (stroke: TimelineStroke, main: boolean) => ({
+    stroke: main ? colors.borderStrong : colors.timelineBranch,
+    strokeWidth: LINE,
+    strokeOpacity: main ? 1 : 0.65,
+    fill: "none",
+    ...(stroke === "dashed" ? { strokeDasharray: [4, 3] } : {}),
+  });
+  // The middle of the title's first line, which the bend runs into.
+  const into = gap + (header ? HEADER_HEIGHT / 2 : CARD_PADDING + typography.body.lineHeight / 2);
+  const from = x(indent - 1);
+  const end = indent * INDENT + (header ? 2 : 0);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        {rails.map((stroke, step) =>
+          stroke === "none" ? null : <Line key={step} x1={x(step)} x2={x(step)} y1={0} y2="100%" {...ink(stroke, step === 0)} />,
+        )}
+        {above === "none" ? null : <Line x1={x(indent)} x2={x(indent)} y1={0} y2={gap} {...ink(above, indent === 0)} />}
+        {bend === "none" ? null : (
+          <Path
+            d={`M${from} 0V${into - BEND}Q${from} ${into} ${from + BEND} ${into}H${end}`}
+            {...ink(bend, !header && indent === 1)}
+          />
+        )}
+        {header && entry.open ? (
+          <Line
+            x1={x(indent)}
+            x2={x(indent)}
+            y1={gap + HEADER_HEIGHT - space["2xs"]}
+            y2="100%"
+            {...ink(entry.item.state === "abandoned" ? "dashed" : "line", false)}
+          />
+        ) : null}
+      </Svg>
+    </View>
+  );
+}
+
+function Row({
+  row,
+  first,
+  selected,
+  onSelect,
+  onFold,
+}: {
+  row: TimelineListRow;
+  first: boolean;
+  selected: boolean;
+  onSelect(key: string): void;
+  onFold(key: string): void;
+}) {
+  const { colors } = useTheme();
+  const { item, folds, open } = row.entry;
+  const abandoned = item.state === "abandoned";
+  const title = (
+    <Text
+      numberOfLines={2}
+      style={[
+        styles.title,
+        {
+          color: abandoned || item.state === "pending" ? colors.textMuted : item.kind === "branch" ? colors.timelineBranch : colors.textPrimary,
+        },
+        abandoned ? styles.struck : null,
+      ]}
+    >
+      {item.title}
+    </Text>
+  );
+  const quiet = timelineHasQuietLine(item) ? <Quiet item={item} /> : null;
+  const states = { selected, ...(folds ? { expanded: open } : {}) };
+  return (
+    <View style={{ paddingTop: first ? 0 : GAP, paddingLeft: row.indent * INDENT }}>
+      <Lines row={row} first={first} />
+      {item.kind === "branch" ? (
+        <View style={[styles.header, selected ? { backgroundColor: colors.bgSelected } : null]}>
+          {folds ? (
+            <Pressable
+              accessibilityLabel={open ? words.collapse(item.title) : words.expand(item.title)}
+              accessibilityRole="button"
+              hitSlop={space["2xs"]}
+              onPress={() => onFold(item.key)}
+              style={styles.chevron}
+            >
+              <ChevronIcon direction={open ? "down" : "right"} size={iconSize.xs} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityLabel={timelineSpoken(item)}
+            accessibilityRole="button"
+            accessibilityState={states}
+            onPress={() => onSelect(item.key)}
+            style={[styles.headerWords, folds ? null : styles.unfolding]}
+          >
+            <Mark item={item} />
+            {title}
+            {quiet}
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityLabel={timelineSpoken(item)}
+          accessibilityRole="button"
+          accessibilityState={states}
+          onPress={() => onSelect(item.key)}
+          style={({ pressed }) => [
+            styles.card,
+            item.kind === "note"
+              ? { backgroundColor: colors.bgWell, borderColor: "transparent" }
+              : { backgroundColor: abandoned ? "transparent" : colors.composerSurface, borderColor: abandoned ? colors.borderStrong : colors.borderDefault },
+            abandoned ? styles.dashed : null,
+            pressed ? { backgroundColor: colors.bgHover } : null,
+            selected ? { backgroundColor: colors.bgSelected, borderColor: colors.borderStrong } : null,
+          ]}
+        >
+          {quiet ? (
+            title
+          ) : (
+            <View style={styles.titleRow}>
+              <Mark item={item} />
+              {title}
+            </View>
+          )}
+          {quiet}
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** How an item stands takes the place of its glyph: one mark, not two. */
+function Mark({ item }: { item: TimelineItemData }) {
+  const { colors } = useTheme();
+  if (item.state === "running") return <WorkingMark />;
+  if (item.state === "failed") return <LifecycleGlyph state="failed" />;
+  if (item.state === "pending") return <LifecycleGlyph state="todo" />;
+  if (!item.icon) return null;
+  const ink = item.kind === "branch" && item.state !== "abandoned" ? colors.timelineBranch : colors.textMuted;
+  return <PanelIcon name={item.icon} color={ink} size={iconSize.sm} />;
+}
+
+/** Under a title, the quiet line: what was done, what changed, and how long it took. Beside it, on a header. */
+function Quiet({ item }: { item: TimelineItemData }) {
+  const { colors } = useTheme();
+  const took = timelineTook(item);
+  const since = timelineCountsFrom(item);
+  const lines = Boolean(item.added || item.removed);
+  const quiet = [typography.meta, { color: colors.textMuted }];
+  return (
+    <View style={styles.quiet}>
+      {item.kind === "branch" ? null : <Mark item={item} />}
+      {item.state === "failed" ? <Text style={[typography.meta, { color: colors.toneError }]}>{words.state.failed}</Text> : null}
+      {item.description ? (
+        <Text numberOfLines={1} style={[quiet, styles.shrink]}>
+          {item.description}
+        </Text>
+      ) : null}
+      {lines ? (
+        <Text style={[typography.meta, styles.digits]}>
+          {item.added ? <Text style={{ color: colors.toneGood }}>+{item.added}</Text> : null}
+          {item.added && item.removed ? " " : null}
+          {item.removed ? <Text style={{ color: colors.toneError }}>−{item.removed}</Text> : null}
+        </Text>
+      ) : null}
+      {took || since !== undefined ? (
+        <Text style={[quiet, styles.digits, styles.took]}>{since === undefined ? took : <Counting since={since} />}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Counting({ since }: { since: number }) {
+  const now = useSecondsClock(true);
+  return <>{formatElapsed(now - since)}</>;
+}
+
+const styles = StyleSheet.create({
+  title: { ...typography.body, fontWeight: fontWeight.medium, flexShrink: 1 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  struck: { textDecorationLine: "line-through" },
+  header: { flexDirection: "row", alignItems: "center", minHeight: HEADER_HEIGHT, borderRadius: radius.control },
+  chevron: { width: INDENT, minHeight: HEADER_HEIGHT, alignItems: "center", justifyContent: "center" },
+  headerWords: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: HEADER_HEIGHT, paddingHorizontal: space["2xs"] },
+  unfolding: { paddingLeft: space.sm },
+  card: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.lg, paddingVertical: CARD_PADDING - 1, gap: space["2xs"], minHeight: controlSize.md },
+  dashed: { borderStyle: "dashed" },
+  quiet: { flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  digits: { fontVariant: ["tabular-nums"] },
+  took: { marginLeft: "auto" },
+});
