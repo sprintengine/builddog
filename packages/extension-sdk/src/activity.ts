@@ -1,6 +1,6 @@
 // The person's own agent activity, read-only: token usage across every agent
-// session on this machine (`usage:read`), and the chats and prompts of their
-// Studio chats (`conversation:read`). Both are broad reads the person
+// session on this machine (`usage:read`), and their Studio chats, with what was
+// said and done in them (`conversation:read`). Both are broad reads the person
 // consents to at install; neither lets a module change anything. Beside them
 // are the usage limits of the person's plans (`limits:read`), which say
 // whether an agent can run now rather than what anyone did.
@@ -257,7 +257,7 @@ export function usageLimitFor(
 
 // ── Activity (permission `conversation:read`) ────────────────────────────
 
-/** A Studio chat, summarised. Never its tool output. */
+/** A Studio chat, summarised. */
 export type ActivityChatSummary = {
   workspaceId: string
   agentId: string
@@ -301,22 +301,256 @@ export type ActivityPromptsInput = {
   limit?: number
 }
 
-export type ModuleActivityErrorCode = 'not_permitted' | 'approval_required' | 'invalid_input' | 'unavailable'
+/** `not_found`: no chat, or no call, of that id can be read here. */
+export type ModuleActivityErrorCode =
+  'not_permitted' | 'approval_required' | 'invalid_input' | 'not_found' | 'unavailable'
 
 export type ModuleActivityResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; code: ModuleActivityErrorCode; message: string }
 
+// ── A chat's steps (permission `conversation:read`) ─────────────────────────
+
+/** A chat, by its workspace and agent, as `listChats` names it. */
+export type ActivityChatRef = { workspaceId: string; agentId: string }
+
+/** What kind of work a tool call was, whichever agent made it. */
+export type ActivityCallKind =
+  | 'command'
+  | 'file_read'
+  | 'file_edit'
+  | 'file_write'
+  | 'search'
+  | 'list'
+  | 'web'
+  | 'mcp'
+  | 'subagent'
+  | 'todo'
+  | 'other'
+
+/**
+ * A file that a call read or changed. The line counts are there only for a
+ * change that went through and whose lines are known.
+ */
+export type ActivityCallFile = { path: string; added?: number; removed?: number }
+
+/**
+ * One tool call. `id` is the call's id in the chat: `stepDetail` takes it, and
+ * a lane that the call started has the same id. `summary` is the line that the
+ * chat shows for it ("Edited app.ts"). `failed` is true for a call that the
+ * chat marks as gone wrong, a command that exited non-zero included.
+ * `outputCut` says that the chat's log keeps only part of its output; its
+ * detail has more.
+ */
+export type ActivityCall = {
+  id: string
+  name: string
+  kind: ActivityCallKind
+  summary: string
+  status: 'running' | 'ok' | 'error' | 'declined' | 'stopped'
+  failed: boolean
+  startedAt?: number
+  endedAt?: number
+  /** At most 100. */
+  files: ActivityCallFile[]
+  added?: number
+  removed?: number
+  outputCut?: true
+}
+
+/**
+ * One run of work: the words that came before it, and the tool calls that the
+ * agent made until it next said something.
+ *
+ * - `id` is the id of its first call, so it stays the same as calls join it.
+ * - `turnId` is the turn that the chat draws it in; null for the step of a
+ *   lane whose start is on an earlier page.
+ * - `laneId` is null for the chat's own agent, otherwise its sub-agent's lane.
+ * - `said` is what the agent wrote before the calls, as the chat shows it.
+ *   `thought` is what the chat shows there as the agent's thinking. Some models
+ *   put the sentence that explains the next calls in one, some in the other, so
+ *   `said ?? thought` is the reason for the step. Both are absent when the
+ *   agent gave none. Each is at most 32,768 characters (`saidCut`,
+ *   `thoughtCut`).
+ * - `summary` is what the step did in the app's words: "Edited 2 files".
+ * - `added` and `removed` sum the calls whose lines are known; absent when none
+ *   are. `failed` counts the calls that went wrong.
+ * - `state` is `running` until the agent says something else or its turn ends,
+ *   and for as long as one of the calls runs. `endedAt` is there once it is done.
+ */
+export type ActivityStep = {
+  id: string
+  turnId: string | null
+  laneId: string | null
+  said?: string
+  saidCut?: true
+  thought?: string
+  thoughtCut?: true
+  summary: string
+  calls: ActivityCall[]
+  added?: number
+  removed?: number
+  failed: number
+  state: 'running' | 'done'
+  startedAt?: number
+  endedAt?: number
+}
+
+/**
+ * A message that the person sent, at the time they sent it. One sent while the
+ * agent was working is here too. Messages that BuildDog sent by itself are not.
+ *
+ * - `id` is the message's id in the chat, and `seq` its place in the chat's log.
+ * - `turnId` is the turn it opened; null while no turn has taken it.
+ * - `laneId` is the sub-agent that the person wrote to; null for the chat.
+ * - `text` is at most 32,768 characters (`textCut`). `images` counts the
+ *   pictures sent with it.
+ */
+export type ActivityMessage = {
+  id: string
+  seq?: number
+  turnId: string | null
+  laneId: string | null
+  at?: number
+  text: string
+  textCut?: true
+  images?: number
+}
+
+/**
+ * A sub-agent. `id` is the id of the call that started it. `parentId` is the
+ * lane that started it, null for the chat's own agent, and `stepId` the step
+ * that did. `name` is what it was sent to do, `kind` the type of agent
+ * ("Explore"). `unknown` is one whose end was never recorded. `reply` is what
+ * it came back with, or, while it runs, what it said since its last call; it
+ * is the start of a long one (`replyCut`), and `stepDetail` of the lane's id
+ * has more.
+ *
+ * A lane with no `startedAt` started on an earlier page: `parentId` and
+ * `stepId` are null, and the page that has its start says the rest.
+ */
+export type ActivityLane = {
+  id: string
+  parentId: string | null
+  stepId: string | null
+  turnId: string | null
+  name?: string
+  kind?: string
+  state: 'running' | 'completed' | 'failed' | 'stopped' | 'unknown'
+  startedAt?: number
+  endedAt?: number
+  reply?: string
+  replyCut?: true
+  error?: string
+}
+
+/**
+ * One turn of the chat. `reply` is what the agent said after its last call:
+ * the final reply once the turn has ended. While the turn runs it is the words
+ * so far, which become a step's `said` if another call follows. `thought` is
+ * the thinking there, in the same way. `error` says why a failed turn failed.
+ * `steered` marks a turn that ended because the person's next message joined
+ * the work: the work goes on in the next turn.
+ */
+export type ActivityTurn = {
+  id: string
+  state: 'running' | 'completed' | 'failed' | 'interrupted'
+  model?: string
+  startedAt?: number
+  endedAt?: number
+  reply?: string
+  replyCut?: true
+  thought?: string
+  thoughtCut?: true
+  error?: string
+  steered?: true
+}
+
+/** What a stretch of a chat holds, each list in the order that it happened. */
+export type ActivityStepItems = {
+  turns: ActivityTurn[]
+  messages: ActivityMessage[]
+  steps: ActivityStep[]
+  lanes: ActivityLane[]
+}
+
+/**
+ * A page of a chat, whole turns where it can be. `before` is what `steps`
+ * takes to read the page of earlier turns; null when `hasMore` is false.
+ */
+export type ActivityStepsPage = ActivityStepItems & { hasMore: boolean; before: number | null }
+
+/** `turnLimit` is 1 to 100 of the person's messages, 10 when absent. */
+export type ActivityStepsOptions = { before?: number; turnLimit?: number }
+
+/**
+ * Where `followSteps` starts: after `afterSeq`, in the log `generation` it was
+ * read from. Absent, or a cursor that cannot be vouched for, starts from a
+ * snapshot of the last `turnLimit` turns.
+ */
+export type ActivityFollowStepsOptions = { afterSeq?: number; generation?: string; turnLimit?: number }
+
+/**
+ * What `followSteps` delivers. First a `snapshot`, or, for a cursor that can be
+ * vouched for, the `changed` items since it, when there are some. Then one `synchronized`
+ * fence, then `changed` as the chat goes on. A `changed` frame holds whole
+ * items, new or changed: put each in place of the one with its id. A snapshot
+ * with `reset: true` replaces everything held. The cursor to come back with is
+ * the last `seq` heard and the last `generation`. An `error` ends the stream.
+ */
+export type ActivityStepsFrame =
+  | { type: 'snapshot'; page: ActivityStepsPage; reset?: true; generation?: string }
+  | ({ type: 'changed'; seq: number } & ActivityStepItems)
+  | { type: 'synchronized'; seq: number; generation?: string }
+  | { type: 'error'; message: string }
+
+/**
+ * One call's input and output as BuildDog keeps them. Text comes back as a
+ * string, anything else as its JSON. `cut` says that they were too long to
+ * keep whole (over 5 MB together).
+ */
+export type ActivityStepDetail = {
+  input: unknown
+  output: unknown
+  status: 'ok' | 'error' | 'declined' | 'stopped'
+  exitCode?: number
+  mime?: string
+  cut: boolean
+}
+
 /**
  * The person's Studio chats in every open workspace, read-only, obtained via
- * `getActivityService(host)`. What it returns is summaries and the person's
- * own prompts with the tail of each reply — never tool calls, tool output,
- * attachments or anything secret-shaped. Chats in closed workspaces and agent
- * sessions outside Studio are not covered. Declare `conversation:read`:
- * the consent prompt flags it as a broad scope.
+ * `getActivityService(host)`: a summary of each, the person's prompts with the
+ * tail of each reply, and each chat's steps, live and from its history, with
+ * the input and the output of every tool call. It covers every chat on this
+ * machine, whichever agent it runs on. Fields with a secret-shaped name are
+ * redacted, as in the app's own transcripts; a secret inside a text, such as
+ * a file that a command printed, is not. Chats in closed workspaces and agent
+ * sessions outside Studio are not covered. Declare `conversation:read`: the
+ * consent prompt flags it as a broad scope. Check
+ * `host.supports('activity-steps')` before `steps`, `followSteps` and
+ * `stepDetail`.
  */
 export type ModuleActivityService = {
   listChats(input?: ActivityListChatsInput): Promise<ModuleActivityResult<{ chats: ActivityChatSummary[] }>>
   prompts(input: ActivityPromptsInput): Promise<ModuleActivityResult<{ prompts: ActivityPrompt[]; truncated: boolean }>>
+  /** A page of a chat's steps: the newest turns, or those before `before`. Items are oldest first. */
+  steps(
+    ref: ActivityChatRef,
+    options?: ActivityStepsOptions,
+  ): Promise<ModuleActivityResult<{ page: ActivityStepsPage }>>
+  /**
+   * A chat's steps, then its changes as they happen, at most four times a
+   * second. A chat that is not known yet is followed from the moment it is.
+   * Returns the unsubscriber; call it in `onShutdown`. Throws on a malformed
+   * ref or cursor.
+   */
+  followSteps(
+    ref: ActivityChatRef,
+    options: ActivityFollowStepsOptions | undefined,
+    onFrame: (frame: ActivityStepsFrame) => void,
+  ): () => void
+  /** One call's input and output, by the call's id. `not_found` where none was kept. */
+  stepDetail(ref: ActivityChatRef, callId: string): Promise<ModuleActivityResult<{ detail: ActivityStepDetail }>>
 }
 
 type ModuleActivityRegistry = {
@@ -333,10 +567,27 @@ const activityModuleServiceToken: ServiceToken<ModuleActivityRegistry> = { key: 
  * says whether this host has it.
  */
 export function getActivityService(host: MainHost): ModuleActivityService {
-  const registry = host.requireService(activityModuleServiceToken)
+  // Partial: a host older than the SDK lacks the methods added since.
+  const registry: Pick<ModuleActivityRegistry, 'listChats' | 'prompts'> & Partial<ModuleActivityRegistry> =
+    host.requireService(activityModuleServiceToken)
   const moduleId = host.moduleId
+  const missing = (method: string) =>
+    `This version of the app has no "${method}"; check host.supports('activity-steps').`
   return {
     listChats: (input) => registry.listChats(moduleId, input),
     prompts: (input) => registry.prompts(moduleId, input),
+    steps: async (ref, options) =>
+      registry.steps
+        ? registry.steps(moduleId, ref, options)
+        : { ok: false, code: 'unavailable', message: missing('steps') },
+    followSteps: (ref, options, onFrame) => {
+      if (registry.followSteps) return registry.followSteps(moduleId, ref, options, onFrame)
+      onFrame({ type: 'error', message: missing('followSteps') })
+      return () => {}
+    },
+    stepDetail: async (ref, callId) =>
+      registry.stepDetail
+        ? registry.stepDetail(moduleId, ref, callId)
+        : { ok: false, code: 'unavailable', message: missing('stepDetail') },
   }
 }

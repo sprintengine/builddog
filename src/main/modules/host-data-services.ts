@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import type { StudioCore } from '../../server/core/studio-core'
+import { ConversationSessionApi } from '../conversation-session-api'
 import type { MainHost } from '../module-host/main-host'
 import { createModuleActivityRegistry } from '../module-host/module-activity'
 import { createModulePullRequestRegistry, type ModulePullRequestDeps } from '../module-host/module-pull-requests'
@@ -54,10 +55,14 @@ export function provideHostDataServices(
   host.provideService(UsageLimitsModuleServiceToken, () =>
     createModuleUsageLimitsRegistry({ store: usageLimitsStore() }),
   )
-  host.provideService(ActivityModuleServiceToken, () =>
-    createModuleActivityRegistry({
+  host.provideService(ActivityModuleServiceToken, () => {
+    const activity = createModuleActivityRegistry({
       getWorkspaces: workspaces,
       runtime: services.conversations,
-    }),
-  )
+      sessions: new ConversationSessionApi(services.conversations),
+      onWorkspacesChanged: (listener) => services.workspaceSyncService.subscribeEvents(() => listener()),
+    })
+    host.onShutdown(() => activity.dispose())
+    return activity.registry
+  })
 }

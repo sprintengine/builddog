@@ -117,6 +117,7 @@ test('every callable a service hands back has a row: a function, and each member
   stop('conversation.module-service', 'subscribe', { workspaceId: 'ws-app', agentId: 'a' }, () => {})
   stop('conversation.module-service', 'follow', { workspaceId: 'ws-app', agentId: 'a' }, undefined, () => {})
   stop('conversation.module-service', 'watch', undefined, () => {})
+  stop('activity.module-service', 'followSteps', { workspaceId: 'ws-app', agentId: 'a' }, undefined, () => {})
   stop('scheduled-agents.module-service', 'onChanged', () => {})
   stop('scheduled-agents.module-service', 'onRun', () => {})
   stop('usage.module-service', 'onChanged', () => {})

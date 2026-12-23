@@ -197,7 +197,7 @@ its own data.
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
 | `getUsageLimitsService(studio)` | `limits:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
-| `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats and prompts, read-only — below |
+| `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats, their prompts and what the agents did, read-only — below |
 | `getPullRequestService(studio)` | `pull-requests:read` | A GitHub pull request's state, title, checks and merge time, and a watch that hears it move — below |
 
 ## Settings in the worker
@@ -590,9 +590,73 @@ when the extension holds `limits:read`.
 
 **Activity.** `getActivityService(studio)`: `listChats({ from?, to?,
 workspaceId? })` and `prompts({ from, to, workspaceId?, limit? })` — the
-person's messages with the tail of each reply, never tool output. Open
+person's messages with the tail of each reply. Open
 workspaces only. `conversation:read` is flagged broad in the consent
 prompt; ask for it only when reading the person's chats is the extension's point.
+
+**What the agent did in a chat.** The same service reads any chat's *steps*,
+live and from its history. A step is one run of work: the words that the agent
+wrote before it, then its tool calls until it next said something. Check
+`supports('activity-steps')`.
+
+```ts
+import { getActivityService, type ActivityStep, type MainHost } from '@builddog/extension-sdk'
+
+export function activate(studio: MainHost): void {
+  if (!studio.supports('activity-steps')) return
+  const activity = getActivityService(studio)
+  const steps = new Map<string, ActivityStep>()
+  const stop = activity.followSteps({ workspaceId: 'ws', agentId: 'chat' }, { turnLimit: 20 }, (frame) => {
+    if (frame.type === 'snapshot') steps.clear()
+    const items = frame.type === 'snapshot' ? frame.page : frame.type === 'changed' ? frame : null
+    for (const step of items?.steps ?? []) steps.set(step.id, step)
+  })
+  studio.onShutdown(stop)
+}
+```
+
+- `steps(ref, { before?, turnLimit? })` answers `{ ok, page }`: the newest
+  turns, oldest first. `page.before` reads the page of turns before it, and is
+  null when there are none. A page can be empty and still have a `before`.
+- `followSteps(ref, { afterSeq?, generation?, turnLimit? }, onFrame)` sends a
+  `snapshot`, a `synchronized` fence, then `changed` frames of whole items: put
+  each in place of the one with its id. Come back with the last `seq` and
+  `generation` and it sends only what changed since, or a snapshot with
+  `reset: true`, which replaces everything you hold. Changes go out at most
+  four times a second. An `error` frame ends the stream. It returns what stops
+  it.
+- `stepDetail(ref, callId)` answers `{ ok, detail }`: one call's `input` and
+  `output`.
+
+A page, and a `changed` frame, hold four lists:
+
+- `steps`: `said` (the agent's words, as the chat shows them), `thought` (what
+  the chat shows there as thinking), `summary` ("Edited 2 files"), `calls`,
+  `added` and `removed` lines, `failed`, `state`, `startedAt`, `endedAt`. Some
+  models put the sentence that explains the next calls in their thinking, so
+  read `said ?? thought` for the reason. Neither is there when the agent gave
+  none.
+- `messages`: what the person sent, in its place in time, also while the agent
+  was working.
+- `lanes`: the sub-agents. A step's `laneId` is its lane, null for the chat's
+  own agent. A lane has its `parentId`, and the `stepId` that started it.
+- `turns`: how each turn ended, and its `reply`.
+
+A field that an agent does not report is absent. The ids are the chat's own:
+a message's, a turn's and a call's id, with a step named by its first call and
+a lane by the call that started it. A lane or a turn with no `startedAt` began
+on an earlier page. When you hold both pages, the newer one says how it goes
+on, and the older one says where it began (`turnId`, `parentId`, `stepId`).
+
+The limits: `turnLimit` is 1 to 100 (10 when absent) and counts messages; a
+page reads at most about 8 MB of the chat's log; each text is at most 32,768
+characters and says when it was cut (`saidCut`, `replyCut`); a call lists at
+most 100 files; a detail keeps at most 5 MB (`cut`). Fields with a
+secret-shaped name are redacted, but a secret inside a text is not: a command
+that printed one has it in its output.
+
+In a test, `activity.setSteps(ref, items)`, `changeSteps(ref, items)` and
+`setStepDetail(ref, callId, detail)` arrange a chat and tell its followers.
 
 ## Pull requests
 
