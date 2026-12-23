@@ -35,6 +35,8 @@ export function useConversationSearchJump(input: {
   items: {
     /** Everything that the chat's machine holds now has arrived, so an item that is not here may be missing. */
     caughtUp: boolean
+    /** Draw what a chat that nobody can see holds back (`useConversationSession`), which may be the item. */
+    catchUp: () => void
     /** Whether the view keeps to the end, and the way back to that for a jump that found nothing. */
     following: () => boolean
     resumeFollowing: () => void
@@ -49,6 +51,8 @@ export function useConversationSearchJump(input: {
   const pending = usePendingConversationJump(input.workspaceId, input.agentId)
   const [flashRowId, setFlashRowId] = useState<string | null>(null)
   const [fetching, setFetching] = useState(false)
+  // The jump that the held back events were already drawn for: once for each, however fast the chat streams.
+  const [caughtUpFor, setCaughtUpFor] = useState<typeof pending>(null)
   const latest = useRef(input)
   latest.current = input
   // Set while a jump to an item loads earlier pages, which lets go of the end.
@@ -90,6 +94,11 @@ export function useConversationSearchJump(input: {
         return
       }
       if (!input.items.caughtUp) return
+      if (caughtUpFor !== pending) {
+        latest.current.items.catchUp()
+        setCaughtUpFor(pending)
+        return
+      }
     } else {
       const index = conversationJumpIndex(input.rows, pending as number)
       if (index >= 0) {
@@ -125,6 +134,7 @@ export function useConversationSearchJump(input: {
     pending,
     item,
     fetching,
+    caughtUpFor,
     input.workspaceId,
     input.agentId,
     input.rows,

@@ -12,7 +12,7 @@ import { cliForConversationProvider } from '../../../../../shared/conversation-h
 import { ConversationLinkProvider, useConversationLinkContext } from './conversationLinks'
 import { useConversationSearchJump } from './conversationSearchJump'
 import { setConversationDisclosures } from './conversationViewState'
-import { laneJumpAgent } from '../../../utils/conversationHistoryNavigation'
+import { laneJumpAgent, usePendingConversationJump } from '../../../utils/conversationHistoryNavigation'
 import { ConversationRowFrame } from './conversationRowFrame'
 import { ConversationPendingDock, coversComposer } from './pendingDock'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
@@ -52,6 +52,7 @@ import { copy } from '../../../../../shared/copy'
 
 const LANE_REFRESH_MS = 400
 const isEmpty = (events: readonly unknown[]): boolean => events.length === 0
+const always = (): boolean => true
 function noop(): void {}
 
 // A draft is kept while the person looks elsewhere, as a chat's is. Session only.
@@ -117,7 +118,11 @@ function LaneBody({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const seen = useChatViewActive(rootRef)
   const session = useConversationSession(root, workspaceId, owner, { active: seen })
-  const events = useDeferredValue(useThrottledValue(session.events, LANE_REFRESH_MS, seen, isEmpty))
+  // A jump to one of its steps cannot wait for the next refresh: the step may be newer than what is drawn.
+  const jumping = usePendingConversationJump(workspaceId, laneJumpAgent(owner, view.laneId)) !== null
+  const events = useDeferredValue(
+    useThrottledValue(session.events, LANE_REFRESH_MS, seen || jumping, jumping ? always : isEmpty),
+  )
   const projection = useMemo(() => projectConversation(events), [events])
   const lanes = useMemo(() => collectAgentLanes(projection.entries), [projection.entries])
   const lane = lanes.find((candidate) => candidate.id === view.laneId)
@@ -211,6 +216,8 @@ function LaneBody({
               <LaneConversation
                 lane={lane}
                 entries={projection.entries}
+                caughtUp={events === session.events}
+                catchUp={session.catchUp}
                 name={name}
                 cli={cli}
                 workspaceId={workspaceId}
@@ -263,6 +270,8 @@ function LaneBody({
 function LaneConversation({
   lane,
   entries,
+  caughtUp,
+  catchUp,
   name,
   cli,
   workspaceId,
@@ -278,6 +287,9 @@ function LaneConversation({
 }: {
   lane: TranscriptToolEntry
   entries: readonly TranscriptEntry[]
+  /** Whether what is drawn is all that the chat's session has given, and the way to ask it for what it holds back. */
+  caughtUp: boolean
+  catchUp: () => void
   name: string
   cli: AgentCli | null
   workspaceId: string
@@ -328,7 +340,8 @@ function LaneConversation({
     scrollToRow: (index) => scroller.ref.current?.children[index]?.scrollIntoView({ block: 'start' }),
     reportError: noop,
     items: {
-      caughtUp: true,
+      caughtUp,
+      catchUp,
       following: scroller.isFollowing,
       resumeFollowing: () => scroller.follow(true),
       uncover: noop,

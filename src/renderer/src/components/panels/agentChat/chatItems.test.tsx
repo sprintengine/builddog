@@ -56,9 +56,10 @@ const EARLIER = [user('m1'), turn('t1', [tool('old-1'), tool('old-2')])]
 
 let host: HTMLElement
 let unmount: () => void
-const seen = { lanes: [] as string[], uncovered: 0, following: true, loads: 0, scrolled: [] as string[] }
+const seen = { lanes: [] as string[], uncovered: 0, caughtUp: 0, following: true, loads: 0, scrolled: [] as string[] }
 
-function Chat({ more }: { more: boolean }) {
+/** `held` is a turn that the chat holds back while nobody can see it. */
+function Chat({ more, held }: { more: boolean; held?: ConversationTimelineRow }) {
   const [rows, setRows] = useState<ConversationTimelineRow[]>(RECENT)
   const [hasMore, setHasMore] = useState(more)
   const root = useRef<HTMLDivElement>(null)
@@ -82,6 +83,10 @@ function Chat({ more }: { more: boolean }) {
     reportError: () => undefined,
     items: {
       caughtUp: true,
+      catchUp: () => {
+        seen.caughtUp += 1
+        if (held) setRows((now) => [...now, held])
+      },
       following: () => seen.following,
       resumeFollowing: () => (seen.following = true),
       uncover: () => (seen.uncovered += 1),
@@ -126,8 +131,8 @@ const settle = async () => {
 const flashed = () => host.querySelector<HTMLElement>('[data-flash]')!.dataset.flash
 const lit = () => host.querySelector('.attention-row-pulse')?.getAttribute('data-chat-item') ?? null
 
-async function jump(item: string, more = false) {
-  act(() => createdRoot.render(<Chat more={more} />))
+async function jump(item: string, more = false, held?: ConversationTimelineRow) {
+  act(() => createdRoot.render(<Chat more={more} held={held} />))
   let end: string | undefined
   act(() => void requestConversationItem('ws', 'agent', item).then((how) => (end = how)))
   await settle()
@@ -140,7 +145,7 @@ beforeEach(() => {
   Object.assign(window, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
   // jsdom lays nothing out, and a jump waits for a view that has a height.
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
-  Object.assign(seen, { lanes: [], uncovered: 0, following: true, loads: 0, scrolled: [] })
+  Object.assign(seen, { lanes: [], uncovered: 0, caughtUp: 0, following: true, loads: 0, scrolled: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
   createdRoot = createRoot(host)
@@ -179,6 +184,13 @@ test('an item from earlier in the history is loaded first', async () => {
   expect(await jump('old-2', true)).toBe('shown')
   expect(seen.loads).toBe(1)
   expect(lit()).toBe('old-2')
+})
+
+test('a step that a covered chat holds back is brought in before the chat answers', async () => {
+  expect(await jump('new-1', false, turn('t3', [tool('new-1')]))).toBe('shown')
+  expect(lit()).toBe('new-1')
+  expect(seen.uncovered).toBe(1)
+  expect(seen.caughtUp).toBe(1)
 })
 
 test('a lane goes to its card, and a step inside it to the sub-agent’s own view', async () => {

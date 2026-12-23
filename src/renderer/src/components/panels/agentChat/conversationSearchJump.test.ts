@@ -93,6 +93,7 @@ test('a jump walks multiple earlier pages before scrolling and stops after the m
       reportError,
       items: {
         caughtUp: true,
+        catchUp: () => undefined,
         following: () => false,
         resumeFollowing: () => undefined,
         uncover: () => undefined,

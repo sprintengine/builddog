@@ -857,6 +857,7 @@ function ConversationChatBodyAt({
     replayThroughSeq,
     announcement,
     restoreClipped,
+    catchUp,
     lastKnown,
   } = useConversationSession(binding.sessionRoot ?? workspaceRoot, workspaceId, agentId, { active: viewActive })
   // The chat's last-known conversation, drawn while its machine is not
@@ -1485,6 +1486,7 @@ function ConversationChatBodyAt({
     reportError: setActionError,
     items: {
       caughtUp,
+      catchUp,
       following: () => atBottomRef.current,
       resumeFollowing: () => {
         void listRef.current?.scrollToEnd({ animated: false })
