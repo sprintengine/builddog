@@ -99,9 +99,11 @@ export function useClipMotion({
     };
   }, [clip, progress, reduced, still]);
 
-  return (name, children, key) => (
-    <Animated.View key={key} style={[StyleSheet.absoluteFill, partStyle(clip, name, size, box, progress)]}>
-      {children}
-    </Animated.View>
-  );
+  return function MovingPart(name, children, key) {
+    return (
+      <Animated.View key={key} style={[StyleSheet.absoluteFill, partStyle(clip, name, size, box, progress)]}>
+        {children}
+      </Animated.View>
+    );
+  };
 }

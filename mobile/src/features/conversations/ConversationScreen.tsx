@@ -41,6 +41,8 @@ import { WorkingMark } from "../../components/WorkingMark";
 import { ChatDog } from "../dog/ChatDog";
 import { ResidentFigure } from "../residents/ResidentFigure";
 import { onBubble } from "../residents/residentLines";
+import { RoutineMessage } from "../residents/RoutineMessage";
+import { readResidentRoutineMessage } from "../../../../src/shared/residents";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
@@ -1679,7 +1681,9 @@ export function ConversationScreen({
         />
       );
       // On an agent's painting nothing stands bare: what is not a bubble or a card already is put on one.
-      const placed = onPaper && onBubble(item) ? <View style={styles.paper}>{drawn}</View> : drawn;
+      const routine =
+        onPaper && item.kind === "message" && item.role === "user" ? readResidentRoutineMessage(item.text) : null;
+      const placed = routine ? <RoutineMessage {...routine} /> : onPaper && onBubble(item) ? <View style={styles.paper}>{drawn}</View> : drawn;
       // The divider rides the row it stands above, so it scrolls with it and
       // landing on the row lands on the divider.
       return item.id === unreadRowId ? (
@@ -2929,7 +2933,8 @@ function QueuedEntry({
   const failed = bubble.where === "desktop" && bubble.failure !== undefined;
   const uploads = bubble.where === "desktop" ? [] : (bubble.uploads ?? []);
   const carries = bubble.where === "desktop" ? queuedCarryLine(bubble.carries) : null;
-  const text = bubble.text || (uploads.length ? attachmentsOnlyText(uploads) : (carries ?? ""));
+  // One that waits from an agent's routine goes by the routine's title.
+  const text = readResidentRoutineMessage(bubble.text)?.title || bubble.text || (uploads.length ? attachmentsOnlyText(uploads) : (carries ?? ""));
   return (
     <View pointerEvents="box-none" style={styles.queuedItem}>
       <View style={styles.queuedBubble}>

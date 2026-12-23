@@ -21,6 +21,7 @@ export function typed(before: string, after: string): ComputerInput[] {
   const is = Array.from(after);
   let same = 0;
   while (same < was.length && same < is.length && was[same] === is[same]) same += 1;
+  // not-copy: the name of a key that the page is sent.
   const events = was.slice(same).flatMap(() => keyPress("Backspace"));
   let text = "";
   for (const character of is.slice(same)) {

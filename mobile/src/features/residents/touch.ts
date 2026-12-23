@@ -47,8 +47,9 @@ export function heldZoom(zoom: Zoom, frame: Size, space: Size): Zoom {
   };
   return {
     scale,
-    x: along(zoom.x, fit.x, frame.width, space.width),
-    y: along(zoom.y, fit.y, frame.height, space.height),
+    // Adding nothing turns a minus zero into a plain one.
+    x: along(zoom.x, fit.x, frame.width, space.width) + 0,
+    y: along(zoom.y, fit.y, frame.height, space.height) + 0,
   };
 }
 
@@ -114,9 +115,9 @@ export function touched(touching: Touching, fingers: readonly Point[], context: 
       return still({ kind: "press", from: first });
     case "press":
       if (Math.hypot(first.x - touching.from.x, first.y - touching.from.y) <= TAP_SLOP) return still(touching);
-      return dragged(touching.from, touching.from, first, context);
+      return dragged(touching.from, touching.from, first);
     case "drag":
-      return dragged(touching.from, touching.at, first, context);
+      return dragged(touching.from, touching.at, first);
     // One of two fingers was lifted: the other does not start to scroll the page.
     case "pinch":
       return still({ kind: "spent" });
@@ -124,10 +125,10 @@ export function touched(touching: Touching, fingers: readonly Point[], context: 
       return still(touching);
   }
 
-  function dragged(from: Point, before: Point, at: Point, { control: working }: TouchContext): TouchStep {
+  function dragged(from: Point, before: Point, at: Point): TouchStep {
     const moved = { x: at.x - before.x, y: at.y - before.y };
     const next: Touching = { kind: "drag", from, at };
-    if (!working)
+    if (!control)
       return {
         touching: next,
         zoom: heldZoom({ ...zoom, x: zoom.x + moved.x, y: zoom.y + moved.y }, frame, space),

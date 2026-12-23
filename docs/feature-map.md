@@ -1044,7 +1044,15 @@ chats and browser, on the server in the container), answered in `src/server/rpc/
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
 are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
 `computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
-`src/server/residents/residents-service.test.ts`.
+`src/server/residents/residents-service.test.ts`. On the phone:
+`mobile/src/api/residents.ts` (its client, and the shared feed of each desktop's agents) and
+`mobile/src/features/residents/`: `AgentsButton.tsx` (in Dog's place), `ResidentsScreen.tsx` (the list),
+`ResidentMakerScreen.tsx`, `ResidentChatScreen.tsx` (around `mobile/src/features/conversations/ConversationScreen.tsx`),
+`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
+fingers on the page's picture mean and `ResidentFigure.tsx` for the face, which moves through
+`mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through
+`mobile/src/features/notices/noticesLogic.ts`. Tests: `mobile/src/api/residents.regression.test.js`,
+`mobile/src/features/residents/touch.regression.test.js` and `residentLines.regression.test.js` beside it.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this

@@ -276,8 +276,11 @@ Coordinates are in the page's own pixels, as `width` and `height` of the frame.
   fills the main area. It has the page, Take control, and Hand back. While the
   person has control the frame is ringed in the accent.
 - **Phone.** The same list, maker, chat, routines and browser. In the browser a
-  tap is a click, a drag scrolls, two fingers zoom the picture, and a button
-  brings up the keyboard.
+  tap is a click, a press that is held is a right click, a drag scrolls, two
+  fingers zoom the picture, and a button brings up the keyboard. Leaving the
+  browser hands the page back. Pressing the site's name while in control offers
+  going back a page and reloading it. An agent that needs the person is on the
+  phone's bell while the app is connected.
 
 ## Threat model
 

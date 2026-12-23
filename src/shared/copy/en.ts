@@ -10313,7 +10313,6 @@ export const en = {
         notListedYet: "The chat isn't ready yet. Try again.",
         gone: 'This agent isn’t on your desktop any more.',
         routines: 'Routines',
-        browser: 'Browser',
         watchBrowser: (site: string | null) => (site ? `Watch the browser, on ${site}` : 'Watch the browser'),
         takeControl: 'Take control',
         pet: (name: string) => `Pet ${name}`,
@@ -10339,6 +10338,7 @@ export const en = {
         started: 'Started',
         notDone: "Couldn't change the routine",
         cannotRead: 'Choose another time',
+        gone: 'This routine was deleted.',
       },
       browser: {
         back: 'Back to the chat',
@@ -10358,6 +10358,9 @@ export const en = {
         notHandedBack: "Couldn't hand back",
         notSent: "That didn't reach the page",
         connecting: 'Connecting to the browser',
+      },
+      notice: {
+        needsYou: (name: string) => `${name} needs you`,
       },
     },
     fleet: {

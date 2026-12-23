@@ -336,9 +336,11 @@ function PageKeyboard({ onEvents }: { onEvents: (events: TouchStep["events"]) =>
         }}
         onKeyPress={({ nativeEvent }) => {
           // An empty field has no words to lose, but the page's field may.
+          // not-copy: the name of a key that the page is sent.
           if (nativeEvent.key === "Backspace" && before.current === "") onEvents(keyPress("Backspace"));
         }}
         onSubmitEditing={() => {
+          // not-copy: the name of a key that the page is sent.
           onEvents(keyPress("Enter"));
           before.current = "";
           field.current?.clear();
