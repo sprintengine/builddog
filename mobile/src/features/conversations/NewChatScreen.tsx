@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   createConversation,
@@ -19,16 +19,15 @@ import { createDesktopConversationsApi } from "../../api/desktopConversations";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
-import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
+import { BoltIcon, BranchGlyph, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { CircleButton } from "../../components/CircleButton";
 import { KeyboardRoom } from "../../components/KeyboardRoom";
 import { Painting } from "../../components/Painting";
+import { PopoutHost } from "../../components/Popout";
 import { useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
-import { SkeletonRows } from "../../components/Skeleton";
-import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { canOperateSchedules, createScheduledAgentsApi } from "../../api/scheduledAgents";
 import { useToast } from "../../components/Toast";
@@ -46,7 +45,7 @@ import { MachineGlyph } from "../../components/glyphs/MachineGlyph";
 import { containerChatDeviceId } from "./containerChats";
 import { ChatComposer } from "./ChatComposer";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
-import { ComposerStrip, STRIP_ITEM_HEIGHT, type ComposerStripEntry } from "./ComposerStrip";
+import { ComposerStrip, STRIP_ITEM_HEIGHT, StripNote, type ComposerStripEntry } from "./ComposerStrip";
 import { STRIP_DROP_ORDER } from "./composerStripLogic";
 import { useChats } from "./ChatsContext";
 import {
@@ -70,7 +69,11 @@ import {
   type PermissionPreset,
 } from "./launchLogic";
 import { NewChatGreeting } from "./NewChatGreeting";
-import { ModelPickerSheet } from "./ModelPickerSheet";
+import { ModelPickerPopout } from "./ModelPickerPopout";
+import { DesktopPopout, DesktopRows } from "./DesktopRows";
+import { ProjectPopout } from "./ProjectPopout";
+import type { PlaceDesktop, ProjectPlaceRoutes } from "./ProjectPlaceButtons";
+import type { ProjectChoice } from "./useProjectChoices";
 import { rememberSentPhoto } from "./sentPhotos";
 import {
   DESKTOP_DEFAULT_LABEL,
@@ -96,7 +99,6 @@ import {
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
-import { desktopStatus } from "../fleet/fleetLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 /**
@@ -119,13 +121,13 @@ const TAG_BUTTON_HEIGHT = 32;
  * ground. The keyboard waits for a tap on the box.
  *
  * Over the box a row of pills says where the chat runs: the machine in its
- * mark (opening "Run on" where more than one desktop is paired), the project
+ * mark (opening the desktops where more than one can start a chat), the project
  * in its hue, the Worktree switch where the desktop can cut one (on at the
  * door, as the desktop's New chat opens), and the branch: "from main" while
  * the chat is to have a worktree of its own, else the branch the folder is on,
  * with the worktree's mark when it is one. One line always (`ComposerStrip`).
  *
- * The model is the desktop's picker (`ModelPickerSheet`): its CLIs as a rail,
+ * The model is the desktop's picker (`ModelPickerPopout`): its CLIs as a rail,
  * a row per model, the context window on a model that has more than one, the
  * effort ramp where the CLI declares levels and the desktop takes one, and
  * the access. Each is sent only where the desktop advertises it.
@@ -161,7 +163,9 @@ export function NewChatScreen({
   initialScheduled = false,
   choice,
   onCancel,
-  onChooseProject,
+  onOpenFolder,
+  onImportFromGit,
+  onNewProject,
   onStarted,
   onStarting,
   onStartRefused,
@@ -175,9 +179,7 @@ export function NewChatScreen({
   projectName: string;
   /** Changes when a place is chosen: New then moves to `start`, even back to the place it opened on. */
   choice: object;
-  /** The project pill: choose another place. No project is not offered while New is scheduling. */
-  onChooseProject: (scheduled: boolean) => void;
-  /** Opens with the model sheet up, for a link that asks for it. */
+  /** Opens with the model picker open, for a link that asks for it. */
   initialSheet?: "model";
   onCancel: () => void;
   onStarted: (deviceId: string, thread: ConversationThread, opening?: ChatOpening) => void;
@@ -193,7 +195,7 @@ export function NewChatScreen({
   initialScheduled?: boolean;
   /** A schedule was made. Absent, the "+" offers no Schedule. */
   onScheduled?: () => void;
-}) {
+} & ProjectPlaceRoutes) {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
@@ -205,14 +207,14 @@ export function NewChatScreen({
     if (desktops.length > 0) keepNewChatPlacesFor(desktops.map((desktop) => desktop.deviceId));
   }, [desktops]);
 
-  // Where it runs. Starts as the place the person chose; "Run on" may move
+  // Where it runs. Starts as the place the person chose; the desktops in the strip may move
   // it to the same project on another machine, or under no project there.
   const [target, setTarget] = useState<{
     deviceId: string;
     desktopName: string;
     start: NewChatStart;
     projectName: string;
-    /** The project's own folder on a machine that "Run on" moved to. */
+    /** The project's own folder on a machine that New moved to. */
     movedTo?: string;
   }>({ deviceId, desktopName, start: initialStart, projectName });
   const startIn = target.start;
@@ -288,7 +290,8 @@ export function NewChatScreen({
   const pendingWorktreeTurn = useRef<{ place: string; on: boolean } | null>(null);
   const placeKey = `${target.deviceId}\n${newChatStartKey(startIn)}`;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
-  const [sheet, setSheet] = useState<"model" | "access" | "machine" | "schedule" | null>(initialSheet ?? null);
+  const [sheet, setSheet] = useState<"model" | "access" | "schedule" | null>(initialSheet ?? null);
+  const modelButton = useRef<View>(null);
   // The schedule while New is a scheduled agent; null while it starts a chat.
   // Written in this phone's zone, which is the person's.
   const [timezone] = useState(localTimeZone);
@@ -320,18 +323,6 @@ export function NewChatScreen({
   useEffect(() => {
     if (initialSheet) setSheet(initialSheet);
   }, [initialSheet]);
-  // The access sheet is reached from the model sheet's Access row and from its
-  // tag; closing it goes back to wherever it came from.
-  const [accessReturn, setAccessReturn] = useState<"model" | null>(null);
-  // One sheet opens from another only once that one has gone.
-  const sheetHandoff = useSheetHandoff();
-  const closeAccess = () => {
-    setSheet(null);
-    if (accessReturn) sheetHandoff.after(() => setSheet(accessReturn));
-  };
-  const [machineState, setMachineState] = useState<{ status: "idle" } | { status: "finding" } | { status: "error"; message: string }>({
-    status: "idle",
-  });
   const [state, setState] = useState<
     { status: "editing" } | { status: "pending" } | { status: "error"; message: string; code?: string }
   >({
@@ -800,18 +791,15 @@ export function NewChatScreen({
     }
   };
 
-  const chooseMachine = async (next: { deviceId: string; name: string }) => {
-    if (next.deviceId === target.deviceId) {
-      setSheet(null);
-      return;
-    }
+  /** Moves New to the same project on another desktop, or says why it cannot. */
+  const chooseMachine = async (next: { deviceId: string; name: string }): Promise<string | null> => {
+    if (next.deviceId === target.deviceId) return null;
     // No project is no project on any machine.
     if (startIn.kind === "none") {
       setTarget({ ...target, deviceId: next.deviceId, desktopName: next.name });
       movedMachine();
-      return;
+      return null;
     }
-    setMachineState({ status: "finding" });
     // Same project, other machine: the workspace id is the desktop's own, so
     // the project's name is the only thing the two machines share. One in
     // the project's own folder over one in a worktree of it. A folder's path
@@ -824,13 +812,9 @@ export function NewChatScreen({
       : [];
     const match = named.find((workspace) => !workspace.worktree) ?? named[0];
     if (!match) {
-      setMachineState({
-        status: "error",
-        message: result?.ok
-          ? appCopy.phone.conversations.newChatScreen.isnTOpenOnOpen(target.projectName, next.name)
-          : appCopy.phone.conversations.newChatScreen.didnTAnswerIsTailscale(next.name),
-      });
-      return;
+      return result?.ok
+        ? appCopy.phone.conversations.newChatScreen.isnTOpenOnOpen(target.projectName, next.name)
+        : appCopy.phone.conversations.newChatScreen.didnTAnswerIsTailscale(next.name);
     }
     // A project open there only through worktree chats is asked for by its
     // folder, never by one of those chats (`projectNewChatStart`).
@@ -851,6 +835,7 @@ export function NewChatScreen({
       movedTo,
     });
     movedMachine();
+    return null;
   };
 
   const movedMachine = () => {
@@ -860,8 +845,6 @@ export function NewChatScreen({
     setRuntimes([]);
     setSelection({ cli: null, model: null });
     setEffort(null);
-    setMachineState({ status: "idle" });
-    setSheet(null);
     if (state.status === "error") setState({ status: "editing" });
   };
 
@@ -872,18 +855,25 @@ export function NewChatScreen({
   // of its worktrees.
   const cutting = worktreeOffered && worktreeOn && !inContainer;
   const fromBranch = cutting ? (place.checkout?.mainBranch ?? null) : null;
-  // A place chosen from the project pill, with the words kept.
+  const moveTo = (next: ProjectChoice) => {
+    setTarget(next);
+    if (next.deviceId !== target.deviceId) movedMachine();
+    else if (state.status === "error") setState({ status: "editing" });
+  };
+  // A place that a screen over New came back with: a folder, a clone or a new project. The words are kept.
   const chosen = useRef(choice);
   useEffect(() => {
     if (chosen.current === choice) return;
     chosen.current = choice;
-    setTarget({ deviceId, desktopName, start: initialStart, projectName });
-    if (deviceId !== target.deviceId) movedMachine();
-    else if (state.status === "error") setState({ status: "editing" });
+    moveTo({ deviceId, desktopName, start: initialStart, projectName });
     // Only a choice moves New; what it holds then is read as it stands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choice]);
-  const pickProject = () => onChooseProject(scheduled !== null);
+  /** A screen opens over New, and the keyboard does not stay over it. */
+  const leaveFor = (open: (desktop: PlaceDesktop) => void) => (desktop: PlaceDesktop) => {
+    Keyboard.dismiss();
+    open(desktop);
+  };
   const toggleWorktree = () => {
     const next = !worktreeOn;
     setWorktreeOn(next);
@@ -894,12 +884,8 @@ export function NewChatScreen({
     else pendingWorktreeTurn.current = { place: placeKey, on: next };
     if (state.status === "error" && state.code === "worktree_unavailable") setState({ status: "editing" });
   };
-  const pickMachine = () => {
-    setMachineState({ status: "idle" });
-    setSheet("machine");
-  };
   // The context strip says where the chat runs: the machine in its mark
-  // (opening "Run on" where more than one desktop is paired), the project in
+  // (opening the desktops where more than one can start a chat), the project in
   // its hue, Worktree where the desktop can cut one, and the branch: the one
   // the worktree is cut from while Worktree is on, else the folder's, with
   // the worktree's mark where the folder is one. One line: the branch shrinks
@@ -913,22 +899,34 @@ export function NewChatScreen({
     ) : (
       <DesktopGlyph desktop={desktop} {...(size ? { size } : {})} />
     );
+  const desktopRows = {
+    chosen: target.deviceId,
+    desktops: machines,
+    onChoose: chooseMachine,
+    projectName: target.projectName,
+  };
   const stripEntries: ComposerStripEntry[] = [
     {
       id: "machine",
       drop: STRIP_DROP_ORDER.machine,
       overflowLabel: appCopy.phone.conversations.newChatScreen.runsOn(machineName),
-      overflowIcon: machineGlyph(iconSize.sm),
-      onOverflowPress: machines.length > 1 ? pickMachine : undefined,
-      render: () =>
+      overflow: ({ close }) =>
+        machines.length > 1 ? (
+          <DesktopRows {...desktopRows} onClose={close} />
+        ) : (
+          <StripNote icon={machineGlyph(iconSize.sm)} label={machineName} />
+        ),
+      popout: machines.length > 1 ? (place) => <DesktopPopout {...desktopRows} {...place} /> : undefined,
+      render: (_, popout) =>
         machines.length > 1 ? (
           <Pressable
             accessibilityHint={appCopy.phone.conversations.newChatScreen.chooseTheMachineItRuns}
             accessibilityLabel={appCopy.phone.conversations.newChatScreen.runsOn(machineName)}
             accessibilityRole="button"
+            accessibilityState={{ expanded: popout.open }}
             hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
-            onPress={pickMachine}
-            style={({ pressed }) => [styles.stripItem, pressed ? styles.controlPressed : null]}
+            onPress={popout.onOpen}
+            style={({ pressed }) => [styles.stripItem, pressed || popout.open ? styles.controlPressed : null]}
           >
             {machineGlyph()}
             <Text numberOfLines={1} style={styles.stripText}>
@@ -949,17 +947,36 @@ export function NewChatScreen({
       id: "project",
       drop: STRIP_DROP_ORDER.project,
       overflowLabel: appCopy.phone.conversations.newChatScreen.project(target.projectName),
-      overflowIcon:
-        startIn.kind === "none" ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={projectInk} size={iconSize.sm} />,
-      onOverflowPress: pickProject,
-      render: () => (
+      overflow: ({ open }) => (
+        <SheetOption
+          disabled={state.status === "pending"}
+          icon={startIn.kind === "none" ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={projectInk} size={iconSize.sm} />}
+          label={target.projectName}
+          onPress={open}
+          opens
+          readAs={appCopy.phone.conversations.newChatScreen.project(target.projectName)}
+        />
+      ),
+      popout: (place) => (
+        <ProjectPopout
+          {...place}
+          current={target}
+          onChoose={moveTo}
+          onImportFromGit={leaveFor(onImportFromGit)}
+          onNewProject={leaveFor(onNewProject)}
+          onOpenFolder={leaveFor(onOpenFolder)}
+          scheduled={scheduled !== null}
+        />
+      ),
+      render: (_, popout) => (
         <Pressable
           accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)}
           accessibilityRole="button"
+          accessibilityState={{ expanded: popout.open, disabled: state.status === "pending" }}
           disabled={state.status === "pending"}
           hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
-          onPress={pickProject}
-          style={({ pressed }) => [styles.stripItem, pressed ? styles.controlPressed : null]}
+          onPress={popout.onOpen}
+          style={({ pressed }) => [styles.stripItem, pressed || popout.open ? styles.controlPressed : null]}
         >
           {startIn.kind === "none" ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
           <Text numberOfLines={1} style={styles.stripText}>
@@ -975,8 +992,14 @@ export function NewChatScreen({
             id: "worktree",
             drop: STRIP_DROP_ORDER.worktree,
             overflowLabel: worktreeOn ? appCopy.phone.conversations.newChatScreen.worktree : appCopy.phone.conversations.newChatScreen.noWorktree,
-            overflowIcon: <WorktreeGlyph size={iconSize.sm} tone="textMuted" />,
-            onOverflowPress: toggleWorktree,
+            overflow: () => (
+              <SheetOption
+                icon={<WorktreeGlyph size={iconSize.sm} tone="textMuted" />}
+                label={appCopy.phone.conversations.newChatScreen.worktree}
+                onPress={toggleWorktree}
+                switchedOn={worktreeOn}
+              />
+            ),
             // The desktop's switch, in its words: "Worktree" while the chat is
             // to run in one of its own, "No worktree" once turned off.
             render: () => (
@@ -1015,6 +1038,12 @@ export function NewChatScreen({
               drop: STRIP_DROP_ORDER.branch,
               branch: fromBranch,
               overflowLabel: appCopy.phone.conversations.newChatScreen.from(fromBranch),
+              overflow: () => (
+                <StripNote
+                  icon={<BranchGlyph size={iconSize.sm} tone="textMuted" />}
+                  label={`${appCopy.phone.conversations.newChatScreen.fromLabel} ${fromBranch}`}
+                />
+              ),
               render: (label: string) => (
                 <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.aNewWorktreeFrom(fromBranch)} style={styles.stripItem}>
                   <Text style={styles.stripText}>{appCopy.phone.conversations.newChatScreen.fromLabel}</Text>
@@ -1033,6 +1062,12 @@ export function NewChatScreen({
             drop: STRIP_DROP_ORDER.branch,
             branch,
             overflowLabel: worktree ? appCopy.phone.conversations.newChatScreen.branchWorktree(branch, worktree) : appCopy.phone.conversations.newChatScreen.branch(branch),
+            overflow: () => (
+              <StripNote
+                icon={<BranchGlyph size={iconSize.sm} tone="textMuted" />}
+                label={worktree ? appCopy.phone.conversations.newChatScreen.branchWorktree(branch, worktree) : branch}
+              />
+            ),
             render: (label: string) => (
               <View
                 accessible
@@ -1052,8 +1087,34 @@ export function NewChatScreen({
       : []),
   ];
 
+  // The access presets, for the model picker's page and for the tag's sheet.
+  const accessRows = (done: () => void) => (
+    <>
+      <SheetOption
+        label={appCopy.phone.conversations.newChatScreen.desktopDefault}
+        onPress={() => {
+          setPreset(null);
+          done();
+        }}
+        selected={preset === null}
+      />
+      {presetOptions.map((entry) => (
+        <SheetOption
+          key={entry.id}
+          label={entry.label}
+          onPress={() => {
+            setPreset(entry.id);
+            done();
+          }}
+          selected={entry.id === preset}
+          sub={entry.hint}
+        />
+      ))}
+    </>
+  );
+
   return (
-    <View style={styles.root}>
+    <PopoutHost style={styles.root}>
       <Painting kind="scene" />
       <KeyboardRoom style={styles.body}>
         <NewChatGreeting session={session} />
@@ -1183,11 +1244,13 @@ export function NewChatScreen({
                 .filter(Boolean)
                 .join(", "),
               onPress: () => setSheet("model"),
+              anchor: modelButton,
+              open: sheet === "model",
             }}
             strip={<ComposerStrip entries={stripEntries} />}
             tags={
               // A tag for each choice that is not the default: the schedule,
-              // and the access chosen in the model sheet. Tap one to change it.
+              // and the access chosen in the model picker. Tap one to change it.
               <>
               {scheduled ? (
                 <ScheduleTag
@@ -1202,10 +1265,7 @@ export function NewChatScreen({
                   accessibilityLabel={appCopy.phone.conversations.newChatScreen.access(presetMeta.label)}
                   accessibilityRole="button"
                   hitSlop={touchSlop(TAG_BUTTON_HEIGHT)}
-                  onPress={() => {
-                    setAccessReturn(null);
-                    setSheet("access");
-                  }}
+                  onPress={() => setSheet("access")}
                   style={({ pressed }) => [styles.tagButton, pressed ? styles.controlPressed : null]}
                 >
                   <BoltIcon size={iconSize.xs} tone="textMuted" />
@@ -1228,70 +1288,36 @@ export function NewChatScreen({
         />
       </View>
 
-      <ModelPickerSheet
-        access={{
-          label: presetMeta?.label ?? appCopy.phone.conversations.newChatScreen.desktopDefault,
-          onPress: () => {
-            setAccessReturn("model");
-            setSheet(null);
-            sheetHandoff.after(() => setSheet("access"));
-          },
-        }}
-        effort={
-          provider?.levels.length
-            ? {
-                levels: provider.levels,
-                value: pickedEffort,
-                defaultLevel: provider.defaultLevel,
-                onChange: (value: string | null) => pickModel(selection, value),
-              }
-            : null
-        }
-        footer={
-          <View style={styles.done}>
-            <PrimaryButton label={appCopy.phone.conversations.newChatScreen.done} onPress={() => setSheet(null)} />
-          </View>
-        }
-        leading={
-          // The phone's one choice the desktop's picker has no row for: no
-          // CLI at all, which leaves it to the desktop's last-used one.
-          <SheetOption
-            label={DESKTOP_DEFAULT_LABEL}
-            onPress={() => pickModel({ cli: null, model: null }, null)}
-            selected={selection.cli === null}
-            sub={appCopy.phone.conversations.newChatScreen.desktopDefaultModel}
-          />
-        }
-        onClose={() => setSheet(null)}
-        onDismiss={sheetHandoff.onDismiss}
-        onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
-        providers={providers}
-        selection={selection}
-        title={appCopy.phone.conversations.newChatScreen.agentAndModel}
-        visible={sheet === "model"}
-      />
-
-      <BottomSheet onClose={closeAccess} onDismiss={sheetHandoff.onDismiss} title={appCopy.phone.conversations.newChatScreen.access2} visible={sheet === "access"}>
-        <SheetOption
-          label={appCopy.phone.conversations.newChatScreen.desktopDefault}
-          onPress={() => {
-            setPreset(null);
-            closeAccess();
+      {sheet === "model" ? (
+        <ModelPickerPopout
+          access={{
+            label: presetMeta?.label ?? appCopy.phone.conversations.newChatScreen.desktopDefault,
+            rows: accessRows,
           }}
-          selected={preset === null}
+          anchor={() => modelButton.current}
+          effort={
+            provider?.levels.length
+              ? {
+                  levels: provider.levels,
+                  value: pickedEffort,
+                  defaultLevel: provider.defaultLevel,
+                  onChange: (value) => pickModel(selection, value),
+                }
+              : null
+          }
+          onClose={() => setSheet(null)}
+          onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
+          providers={providers}
+          selection={selection}
         />
-        {presetOptions.map((entry) => (
-          <SheetOption
-            key={entry.id}
-            label={entry.label}
-            onPress={() => {
-              setPreset(entry.id);
-              closeAccess();
-            }}
-            selected={entry.id === preset}
-            sub={entry.hint}
-          />
-        ))}
+      ) : null}
+
+      <BottomSheet
+        onClose={() => setSheet(null)}
+        title={appCopy.phone.conversations.newChatScreen.access2}
+        visible={sheet === "access"}
+      >
+        {accessRows(() => setSheet(null))}
       </BottomSheet>
 
       {scheduled ? (
@@ -1304,31 +1330,7 @@ export function NewChatScreen({
           visible={sheet === "schedule"}
         />
       ) : null}
-
-      <BottomSheet onClose={() => setSheet(null)} title={appCopy.phone.conversations.newChatScreen.runOn} visible={sheet === "machine"}>
-        {machines.map((candidate) => {
-          const paired = sessions.find((entry) => entry.deviceId === candidate.deviceId) ?? null;
-          const status = paired ? desktopStatus(paired) : null;
-          return (
-            <SheetOption
-              icon={<DesktopGlyph desktop={candidate} size={iconSize.sm} />}
-              key={candidate.deviceId}
-              label={candidate.name}
-              onPress={() => void chooseMachine({ deviceId: candidate.deviceId, name: candidate.name })}
-              selected={candidate.deviceId === target.deviceId}
-              sub={status && status.kind !== "ready" ? status.words : undefined}
-            />
-          );
-        })}
-        {machineState.status === "finding" ? (
-          <SkeletonRows count={1} label={appCopy.phone.conversations.newChatScreen.lookingFor(target.projectName)} />
-        ) : machineState.status === "error" ? (
-          <Text accessibilityRole="alert" style={styles.sheetError}>
-            {machineState.message}
-          </Text>
-        ) : null}
-      </BottomSheet>
-    </View>
+    </PopoutHost>
   );
 }
 
@@ -1450,15 +1452,6 @@ const createStyles = (theme: Theme) => {
     setupCurrentText: {
       ...typography.meta,
       color: colors.textPrimary,
-    },
-    sheetError: {
-      ...typography.meta,
-      color: colors.toneError,
-      paddingHorizontal: space.xs,
-      paddingTop: space.sm,
-    },
-    done: {
-      paddingTop: space.xl,
     },
   });
 };

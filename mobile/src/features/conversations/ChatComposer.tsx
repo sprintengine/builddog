@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,10 +17,9 @@ import { IconButton } from "../../components/IconButton";
 import { KeyboardRoom, useFootInset } from "../../components/KeyboardRoom";
 import { useReducedMotion } from "../../components/motion";
 import { SendButton } from "../../components/SendButton";
-import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
-import { ComposerOptionsSheet } from "./ChatMarkViews";
+import { ComposerOptionsPopout } from "./ComposerOptionsPopout";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
@@ -68,7 +67,7 @@ type ComposerInput = {
  * them the controls. Left to right: the "+" (pictures, where the chat takes
  * them), an open chat's MCP and Skills buttons, a tag for each choice that is
  * not the default, New's model picker
- * (the access lives in its sheet, as the desktop's engine picker keeps it; an
+ * (the access lives in its pop-out, as the desktop's engine picker keeps it; an
  * open chat's model is on its page), the microphone, and a small round send in the accent, or stop while a reply
  * runs. Every control but the send is a raised neutral one. While a reply runs and words
  * are in the box, the send queues or steers them (drawn as which) and a neutral
@@ -120,7 +119,7 @@ export function ChatComposer({
     schedule?: PhoneScheduleMenu | null;
     /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
     thisChat?: PhoneThisChat | null;
-    /** The project's knowledge base on the desktop, set from the sheet's pages. */
+    /** The project's knowledge base on the desktop, set from the pop-out's pages. */
     knowledge?: PhoneKnowledgeBase | null;
   } | null;
   tags?: ReactNode;
@@ -135,6 +134,9 @@ export function ChatComposer({
     label: string;
     accessibilityLabel: string;
     onPress?: () => void;
+    /** The host's handle on the button, for the pop-out that stands over it, and whether that is open. */
+    anchor?: RefObject<View | null>;
+    open?: boolean;
     disabled?: boolean;
     /**
      * The CLI's mark and the chevron alone, the model's name left to the
@@ -164,9 +166,12 @@ export function ChatComposer({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [optionsOpen, setOptionsOpen] = useState(false);
-  // The picker opens once the sheet it was chosen from has gone.
-  const handoff = useSheetHandoff();
+  const plus = useRef<View>(null);
   const rows = options?.rows ?? [];
+  const optionsLabel =
+    options?.thisChat || options?.knowledge
+      ? copy.workspace.agentComposer.composerPlusMenu.options
+      : composerOptionsLabel(rows);
   // Whether the words have outgrown the box, and whether they are open full screen.
   const [overflowing, setOverflowing] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -251,19 +256,14 @@ export function ChatComposer({
           <View style={styles.leading}>
             {(rows.length || options?.thisChat || options?.knowledge) && options ? (
               <Pressable
-                accessibilityLabel={
-                  options.busy
-                    ? copy.phone.conversations.chatComposer.addingAPicture
-                    : options.thisChat || options.knowledge
-                      ? copy.workspace.agentComposer.composerPlusMenu.options
-                      : composerOptionsLabel(rows)
-                }
+                accessibilityLabel={options.busy ? copy.phone.conversations.chatComposer.addingAPicture : optionsLabel}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: options.disabled }}
+                accessibilityState={{ disabled: options.disabled, expanded: optionsOpen }}
                 disabled={options.disabled}
                 hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
                 onPress={() => setOptionsOpen(true)}
-                style={({ pressed }) => [styles.round, pressed ? styles.pressed : null]}
+                ref={plus}
+                style={({ pressed }) => [styles.round, pressed || optionsOpen ? styles.pressed : null]}
               >
                 <PlusIcon size={iconSize.sm} tone="textMuted" />
               </Pressable>
@@ -275,11 +275,12 @@ export function ChatComposer({
             <Pressable
               accessibilityLabel={picker.accessibilityLabel}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !picker.onPress || !!picker.disabled }}
+              accessibilityState={{ disabled: !picker.onPress || !!picker.disabled, expanded: !!picker.open }}
               disabled={!picker.onPress || picker.disabled}
               hitSlop={touchSlop(CONTROL_SIZE)}
               onPress={picker.onPress}
-              style={({ pressed }) => [styles.picker, picker.compact ? styles.pickerCompact : null, pressed ? styles.pressed : null]}
+              ref={picker.anchor}
+              style={({ pressed }) => [styles.picker, picker.compact ? styles.pickerCompact : null, pressed || picker.open ? styles.pressed : null]}
             >
               <CliLogo cli={picker.cli} size={picker.compact ? iconSize.sm : iconSize.xs} />
               {picker.compact ? null : (
@@ -322,27 +323,24 @@ export function ChatComposer({
         </View>
       </View>
       <ComposerEditor action={action} input={input} onCollapse={() => setExpanded(false)} visible={expanded} />
-      {options ? (
-        <ComposerOptionsSheet
+      {options && optionsOpen ? (
+        <ComposerOptionsPopout
+          anchor={() => plus.current}
+          knowledge={options.knowledge}
+          label={optionsLabel}
           onAttach={(source) => {
             setOptionsOpen(false);
-            handoff.after(() => options.onAttach(source));
-          }}
-          onSchedule={() => {
-            setOptionsOpen(false);
-            handoff.after(() => options.onSchedule?.());
-          }}
-          onContainer={() => {
-            setOptionsOpen(false);
-            options.onContainer?.();
+            options.onAttach(source);
           }}
           onClose={() => setOptionsOpen(false)}
-          onDismiss={handoff.onDismiss}
-          knowledge={options.knowledge}
+          onContainer={options.onContainer}
+          onSchedule={() => {
+            setOptionsOpen(false);
+            options.onSchedule?.();
+          }}
           rows={rows}
           schedule={options.schedule}
           thisChat={options.thisChat}
-          visible={optionsOpen}
         />
       ) : null}
     </View>

@@ -17,20 +17,19 @@ import {
   type ChatActionMessage,
   type ChatCommand,
 } from "./chatActionsLogic";
-import { ActionsGlyph, ChevronLeftGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
+import { ActionsGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
 
-// The phone's "This chat" in the composer's "+" sheet, as the desktop's "+"
+// The phone's "This chat" in the composer's "+", as the desktop's "+"
 // menu has it (app-shell redesign, owner 2026-12-03): Compact and Hand off
-// are one tap; Fork from… and Rewind to… page the sheet to the person's
-// messages; "All actions for this chat…" pages it to every action the chat
+// are one tap; Fork from… and Rewind to… lead to the person's
+// messages; "All actions for this chat…" leads to every action the chat
 // has here, with what each does, and under them every command its agent runs,
 // each of which goes into the box. The desktop's Actions card floats above the
-// box; on the phone a card there would sit under the thumb and the keyboard,
-// so it is a page of the same sheet, as the phone's pills open sheets.
+// box; on the phone it is a page of the same pop-out (`ComposerOptionsPopout`).
 
 const words = copy.panels.agentChat.chatActions;
 
-/** What the "+" sheet's This chat group reads and does. */
+/** What the "+"'s This chat group reads and does. */
 export type PhoneThisChat = {
   offered: readonly ChatActionId[];
   messages: readonly ChatActionMessage[];
@@ -95,16 +94,13 @@ export function ThisChatGroup({
   onPage: (page: ChatActionsPage) => void;
   onDone: () => void;
 }) {
-  const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const waits = model.running ? words.afterThisTurn : undefined;
   return (
-    <View accessibilityLabel={words.thisChat} style={styles.group}>
-      <Text accessibilityRole="header" style={styles.groupLabel}>
-        {words.thisChat}
-      </Text>
+    <View accessibilityLabel={words.thisChat}>
       {phoneMenuActions(model.offered).map((id) => (
         <SheetOption
+          opens={id === "fork" || id === "rewind"}
           disabled={(id === "fork" || id === "rewind") && model.running}
           icon={<ActionGlyph color={colors.textMuted} id={id} />}
           key={id}
@@ -126,6 +122,7 @@ export function ThisChatGroup({
           model.onOpenActions();
           onPage("actions");
         }}
+        opens
       />
     </View>
   );
@@ -137,30 +134,19 @@ export function ChatActionsPageView({
   model,
   onPage,
   onDone,
-  onBack,
 }: {
   page: ChatActionsPage;
   model: PhoneThisChat;
   onPage: (page: ChatActionsPage) => void;
   onDone: () => void;
-  /** Back a page; iOS has no system back, and a tap outside closes the sheet. */
-  onBack: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
-  const backRow = (
-    <SheetOption
-      icon={<ChevronLeftGlyph color={colors.textMuted} />}
-      label={copy.phone.conversations.chatActions.back}
-      onPress={onBack}
-    />
-  );
   if (page === "actions") {
     const rows = actionsPageRows(model.offered, model.commands, query, words.name);
     return (
       <View>
-        {backRow}
         {/* A few actions need no search; an agent's commands run to dozens. */}
         {model.commands.length > 0 ? (
           <SearchField onChangeText={setQuery} placeholder={words.search} value={query} />
@@ -202,18 +188,12 @@ export function ChatActionsPageView({
     );
   }
   if (model.messages.length === 0)
-    return (
-      <View>
-        {backRow}
-        <Text style={styles.lead}>{words.noMessagesYet}</Text>
-      </View>
-    );
+    return <Text style={styles.lead}>{words.noMessagesYet}</Text>;
   // Read as the page opens: a page open across midnight keeps its words.
   const now = Date.now();
   const phoneWords = copy.phone.conversations.chatActions;
   return (
     <View>
-      {backRow}
       {model.messages.map((message) => {
         // The row is the message's words and its time, nothing more (owner,
         // round 11). A message with pictures or files is listed as it is, and
@@ -248,15 +228,6 @@ export function ChatActionsPageView({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    group: {
-      paddingTop: space.sm,
-    },
-    groupLabel: {
-      ...typography.micro,
-      color: colors.textMuted,
-      paddingHorizontal: space.xs,
-      paddingBottom: space["2xs"],
-    },
     // The agent's commands sit apart from the app's actions by space.
     gap: {
       height: space.sm,

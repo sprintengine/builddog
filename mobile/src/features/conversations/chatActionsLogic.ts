@@ -1,4 +1,4 @@
-// What can be done to a chat as a whole from the phone's "+" sheet: its
+// What can be done to a chat as a whole from the phone's "+": its
 // "This chat" group (Compact, Hand off, Fork from…, Rewind to…) and the
 // "All actions for this chat…" page, as the desktop's "+" menu offers them.
 // The rule for which actions a chat has is the timeline package's
@@ -62,7 +62,7 @@ export function phoneChatActions(input: {
   });
 }
 
-/** The actions on the "+" sheet's first page: the menu's four, as far as the chat has them. */
+/** The actions on the "+"'s first page: the menu's four, as far as the chat has them. */
 export function phoneMenuActions(offered: readonly ChatActionId[]): ChatActionId[] {
   return CHAT_MENU_ACTIONS.filter((id) => offered.includes(id));
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { loadProjectPicks } from "../../storage/projectPicks";
 import { useChats } from "./ChatsContext";
-import type { ProjectChoice } from "./ChooseProjectScreen";
+import type { ProjectChoice } from "./useProjectChoices";
 import { latestProjectPick, pickableProjects, projectNewChatStart } from "./conversationListLogic";
 
 /**

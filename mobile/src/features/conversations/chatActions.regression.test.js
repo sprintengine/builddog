@@ -18,7 +18,7 @@ const {
   path.join(buildRoot, "src/features/conversations/chatActionsLogic.js"),
 );
 
-// The "+" sheet's This chat on the phone, per runtime: the same rule as the
+// The "+"'s This chat on the phone, per runtime: the same rule as the
 // desktop's "+" menu (the timeline package's), less what the phone cannot
 // carry (a side question, a terminal), and only what the desktop serves.
 
