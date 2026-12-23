@@ -1642,7 +1642,14 @@ function ConversationChatBodyAt({
     openingRef.current = opening
   }, [opening])
   useEffect(() => {
-    if (!opening || landedOpening === opening || !hydrated || seeksSeenReply) return
+    if (!opening || landedOpening === opening || !hydrated) return
+    // A jump owns the position for this opening. It may be over before the
+    // chat has caught up, so the opening is spent now, ahead of both waits.
+    if (searching) {
+      setLandedOpening(opening)
+      return
+    }
+    if (seeksSeenReply) return
     const index = unreadRowIndex
     // A kept chat opened again draws what it held at once, and what was written
     // since arrives behind this join's fence: the reply nobody has seen may be
@@ -1650,7 +1657,7 @@ function ConversationChatBodyAt({
     // the opening waits for it rather than being spent on the end.
     if (index < 0 && !caughtUp) return
     setLandedOpening(opening)
-    if (index < 0 || searching) return
+    if (index < 0) return
     atBottomRef.current = false
     setAtBottom(false)
     setAnchoredUserId(null)
@@ -1666,10 +1673,10 @@ function ConversationChatBodyAt({
   }, [opening, landedOpening, hydrated, caughtUp, seeksSeenReply, unreadRowIndex, searching, atBottomRef, setAtBottom])
   // The page back the divider waits for, one at a time.
   useEffect(() => {
-    if (!seeksSeenReply || !caughtUp || loadingEarlier) return
+    if (!seeksSeenReply || searching || !caughtUp || loadingEarlier) return
     dividerPagesRef.current.pages += 1
     void fetchEarlier().catch(() => undefined)
-  }, [seeksSeenReply, caughtUp, loadingEarlier, fetchEarlier])
+  }, [seeksSeenReply, searching, caughtUp, loadingEarlier, fetchEarlier])
   const followedInitialSnapshot = useRef(false)
   useEffect(() => {
     if (!hydrated) return
