@@ -19851,6 +19851,8 @@ export const en = {
       startedInTheBackground: 'Started in the background',
       open: 'Open',
       couldNotStartAChat: (machineName: unknown) => `Couldn’t start a chat on ${machineName}`,
+      couldNotStartAnAgent: (machineName: unknown) => `Couldn’t start an agent on ${machineName}`,
+      agentStartedWithoutItsMessage: 'The agent started, but your message wasn’t sent',
       chatNotStarted: 'Chat not started',
       aChatAgentInWslStartsThere: (machineName: unknown) =>
         `To start a chat in ${machineName}, open New chat and pick ${machineName} there. Or start a terminal agent here.`,

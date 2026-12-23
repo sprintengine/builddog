@@ -405,6 +405,12 @@ export type NewAgentPanelProps = {
    */
   remoteProject?: RemoteSeed | null
   /**
+   * The tab strip's "+" beside a chat that another machine holds: the agent
+   * joins that chat there, in its folder. The machine and the project are then
+   * facts rather than choices, and a chat agent goes to `onLaunchRemote`.
+   */
+  inChat?: { target: EnvironmentTarget; project: RemoteProject } | null
+  /**
    * Opened by New chat without a worktree (`chat.newWithoutWorktree`): the
    * worktree chip starts off, whatever the project remembers, and stays as the
    * person then sets it.
@@ -651,6 +657,7 @@ export default function NewAgentPanel({
   showCloseButton = false,
   onLaunchRemote,
   remoteProject = null,
+  inChat = null,
   startsWithoutWorktree = false,
   onCloneProject,
   draftKey,
@@ -769,6 +776,23 @@ export default function NewAgentPanel({
   // A machine that is not listed yet, or a door that cannot start a chat on
   // another machine, opens on this one and is settled further down, as before.
   const [opening] = React.useState(() => {
+    // Beside another machine's chat there is nothing to work out: it runs there.
+    if (inChat)
+      return {
+        target: inChat.target,
+        keep: null,
+        typedFolder: '',
+        state: {
+          target: inChat.target,
+          workspaces: null,
+          projects: null,
+          error: null,
+          picked: inChat.project,
+          checkout: savedCheckout(inChat.target.route, inChat.project.workspaceId),
+          reached: true,
+          takesFolder: false,
+        } satisfies RemoteTargetState,
+      }
     const openingSelection =
       editing || initialMode === 'scheduled' ? null : (forceSelection ?? draft?.selection ?? initialSelection)
     if (
@@ -820,7 +844,14 @@ export default function NewAgentPanel({
       state: answered ? remoteTargetAnswered(unanswered, answered, asked, false) : unanswered,
     }
   })
-  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(() => opening?.state ?? null)
+  const [pickedRemoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(() => opening?.state ?? null)
+  // The chat's own project, as its machine lists it now: a tab that was open
+  // before that machine answered learns its folder when it does.
+  const inChatProject = inChat?.project ?? null
+  const remoteTarget = React.useMemo(
+    () => (pickedRemoteTarget && inChatProject ? { ...pickedRemoteTarget, picked: inChatProject } : pickedRemoteTarget),
+    [pickedRemoteTarget, inChatProject],
+  )
   // Whether the project on another machine is one that the person picked,
   // which no answer from that machine moves. A project that the panel picked
   // from an answer follows the next answer.
@@ -1109,6 +1140,7 @@ export default function NewAgentPanel({
   // shown in the space above the box from the Enter that starts it.
   const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
   const remoteCapable = Boolean(onLaunchRemote)
+  const joinsChat = Boolean(inChat)
   // The remembered machine is applied once: in the first render when the
   // panel opened on it, else when the list first arrives.
   const rememberedApplied = React.useRef(opening !== null)
@@ -1140,7 +1172,9 @@ export default function NewAgentPanel({
   // new scheduled agent may be made on another machine, run there by its
   // scheduler; one being edited stays on the machine it was saved on.
   const remoteSchedulable = scheduled && (editing === null || editingRemote !== null)
-  const remoteChosenAway = !remoteSelectable || selection.kind !== 'conversation' || (chatOnly && !remoteSchedulable)
+  // Beside another machine's chat, a shell opens on that machine too.
+  const remoteChosenAway =
+    !inChat && (!remoteSelectable || selection.kind !== 'conversation' || (chatOnly && !remoteSchedulable))
   React.useEffect(() => {
     if (remoteChosenAway) setRemoteTarget(null)
   }, [remoteChosenAway])
@@ -1333,8 +1367,8 @@ export default function NewAgentPanel({
   const refreshRemoteTargetRef = React.useRef(refreshRemoteTarget)
   refreshRemoteTargetRef.current = refreshRemoteTarget
   React.useEffect(() => {
-    if (opening) refreshRemoteTargetRef.current(opening.target, opening.keep)
-  }, [opening])
+    if (opening && !joinsChat) refreshRemoteTargetRef.current(opening.target, opening.keep)
+  }, [opening, joinsChat])
   // Where on another machine the chat runs, picked on that machine's page of
   // the machine chip or in the project chip while it is the machine aimed at:
   // one of its projects, no project, or a folder typed for it. The machine
@@ -1552,7 +1586,7 @@ export default function NewAgentPanel({
   // through the distribution's view of this computer's drives.
   const filesAsCards =
     clientSupports('drag-paths') &&
-    (hostChoosable || tabWorkspaceRunsHere) &&
+    (hostChoosable || joinsChat || tabWorkspaceRunsHere) &&
     ((!remoteTarget && hostId === LOCAL_HOST_ID) ||
       scheduled ||
       remoteTarget !== null ||
@@ -1867,6 +1901,8 @@ export default function NewAgentPanel({
   // git repository there.
   const remoteWorktreeOffered =
     !extensionMode &&
+    // An agent that joins a chat runs in the chat's folder.
+    !joinsChat &&
     (typingFolder
       ? typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git
       : remoteTarget?.checkout?.git === true)
@@ -2625,7 +2661,8 @@ export default function NewAgentPanel({
         .catch(() => {})
       return
     }
-    if (remoteTarget) {
+    // A shell beside another machine's chat is the host's to open, on that machine.
+    if (remoteTarget && selection.kind !== 'terminal') {
       if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
       const confirm = buildLaunchConfirm(selection)
       if (confirm.kind !== 'conversation') return
@@ -3139,11 +3176,13 @@ export default function NewAgentPanel({
     const kinds = new Set<StartAs>()
     if (chatAvailable) kinds.add('conversation')
     if (!extensionMode && !editing && clientSupports('terminals')) {
-      kinds.add('general')
+      // Another machine runs chat agents and shells; a CLI in a terminal here
+      // would need a record of that machine's chat on this computer.
+      if (!joinsChat) kinds.add('general')
       kinds.add('terminal')
     }
     return kinds
-  }, [chatAvailable, editing, extensionMode])
+  }, [chatAvailable, editing, extensionMode, joinsChat])
   // Everything handed to the "+" is held steady across renders: the menu is
   // memoized, and a fresh callback or object on each keystroke redrew it with
   // every letter typed.
@@ -3417,7 +3456,7 @@ export default function NewAgentPanel({
         : farOffered,
     ),
   )
-  const machinePickerShown = !editingRemote && pickerEnvironments.length > 1
+  const machinePickerShown = !editingRemote && !joinsChat && pickerEnvironments.length > 1
   // Why a machine cannot be picked now: one not answering, refusing this
   // computer or speaking another protocol says so (`environmentStatus`), and
   // a WSL distribution cannot open a folder inside another.
@@ -3475,6 +3514,17 @@ export default function NewAgentPanel({
         {remoteProjectOfFolder([], editing.folderPath)?.name ?? appCopy.workspace.agentComposer.newAgentPanel.project}
       </span>
     </span>
+  ) : inChatProject ? (
+    // Beside another machine's chat: its project, as beside a chat here.
+    inChatProject.name ? (
+      <span
+        data-project-line="true"
+        className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
+      >
+        <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={scopeProjectColor} />
+        <span className="min-w-0 truncate">{inChatProject.name}</span>
+      </span>
+    ) : null
   ) : remoteTarget ? (
     <RemoteProjectPicker
       // One per machine, so that what was typed for a clone on one machine,
@@ -3573,10 +3623,14 @@ export default function NewAgentPanel({
   // The template picked, when it is not Conversation only: then its glyph is on the strip.
   const layoutTemplateShown =
     layoutTemplateById(pickedLayoutTemplateId, savedLayoutTemplates).id !== CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID
+  // The one machine it can run on: a paired machine's schedule's, or the chat's.
+  const fixedMachine = editingRemote
+    ? { route: editingRemote.route, name: editingRemote.machineName }
+    : (inChat?.target ?? null)
   const stripShown =
     (layoutTemplateOffered && layoutTemplateShown) ||
     machinePickerShown ||
-    editingRemote !== null ||
+    fixedMachine !== null ||
     projectControl !== null ||
     worktreeOffered ||
     Boolean(stripBranch) ||
@@ -4154,11 +4208,11 @@ export default function NewAgentPanel({
             {/* One machine dropdown, this computer first (owner ruling
                 2026-09-03 — no separate Local/Remote switch). Shown whenever
                 there is another machine to pick. */}
-            {editingRemote ? (
+            {fixedMachine ? (
               <FixedMachineLine
-                machineName={editingRemote.machineName}
+                machineName={fixedMachine.name}
                 machine={
-                  environments.find((entry) => environmentRouteOf(entry) === editingRemote.route)?.machine ?? null
+                  environments.find((entry) => environmentRouteOf(entry) === fixedMachine.route)?.machine ?? null
                 }
               />
             ) : null}

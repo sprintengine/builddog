@@ -3,6 +3,7 @@ import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { startingEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import { startEnvironmentNewAgent } from './manager/environmentNewAgent'
 import { startEnvironmentNewChat, type StartingInFront } from './manager/environmentNewChat'
 import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
 import { takeDockedFile } from '../../utils/openFileSurface'
@@ -185,7 +186,7 @@ import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
 import { machineNameOfRoute, paneReachNow, paneTerminalsNow, useChatShells } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
-import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
+import { useListedChatTitle, useNewAgentPlaceIn, useWorkingLayerIds } from './otherMachines/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -4712,7 +4713,10 @@ export default function WorkspaceManager() {
   // Opens the tab the agent will run in. Standard workspaces only: a module's
   // workspace type (the automations host) runs its own agents and would read a
   // hand-spawned terminal in that strip as one of its own.
-  const canOpenNewAgentTab = Boolean(windowActiveWorkspaceId) && activeWorkspace?.mode === 'standard'
+  // Another machine's chat has no record here, and its new agent is made on
+  // that machine (`environmentNewAgent.ts`).
+  const newAgentPlace = useNewAgentPlaceIn(activeWorkspace ? null : activeChatRoute, activeChatId)
+  const canOpenNewAgentTab = activeWorkspace ? activeWorkspace.mode === 'standard' : newAgentPlace?.allowed === true
 
   // The spawn paths close over most of this component and are rebuilt every
   // render. The two layout props below reach them through this ref, so their
@@ -4740,6 +4744,14 @@ export default function WorkspaceManager() {
   // The launch surface, rendered inside that tab. It creates nothing: a confirm
   // plus the typed prompt comes back here, and the spawn retypes `tabId` in
   // place so the terminal lands exactly where the surface was.
+  const newAgentProject = newAgentPlace?.project ?? null
+  const newAgentInChat = useMemo(
+    () =>
+      activeChatRoute && newAgentProject
+        ? { target: { route: activeChatRoute, name: machineNameOfRoute(activeChatRoute) }, project: newAgentProject }
+        : null,
+    [activeChatRoute, newAgentProject],
+  )
   const renderNewAgentPanel = useCallback(
     (tabId: string, agentName?: string) => (
       <React.Suspense fallback={null}>
@@ -4752,13 +4764,27 @@ export default function WorkspaceManager() {
           onLaunch={({ prompt, images, files, ...confirm }) =>
             runComposerSpawnRef.current(confirm, { tabId, prompt, images, files, agentName })
           }
+          inChat={newAgentInChat}
+          onLaunchRemote={
+            newAgentInChat && windowActiveWorkspaceId
+              ? (launch) =>
+                  startEnvironmentNewAgent(launch, {
+                    create: createEnvironmentChat,
+                    placeTab: (agentId, name) =>
+                      placeSpawnedAgentTab(windowActiveWorkspaceId, agentId, name, { tabId }),
+                    giveBack: (address, agentId, send) =>
+                      composerDraftStore().getState().putSend(address, agentId, send),
+                    toast: showToast,
+                  })
+              : undefined
+          }
           onClose={() => {
             if (windowActiveWorkspaceId) removeNewAgentTab(windowActiveWorkspaceId, tabId)
           }}
         />
       </React.Suspense>
     ),
-    [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
+    [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent, newAgentInChat],
   )
 
   const openSession = async (item: SessionItem) => {

@@ -2909,6 +2909,118 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check(
+      'beside another machine’s chat, the panel offers that machine’s agents and joins the chat there, and a shell goes to the host',
+      async () => {
+        const codex = {
+          id: 'codex',
+          displayName: 'Codex',
+          source: 'bundled',
+          version: 1,
+          binary: 'codex',
+          resumeSession: true,
+          sessionIdFromCaller: true,
+        }
+        seedStore({
+          plugins: [{ ...codex, id: 'claude-code', displayName: 'Claude Code', binary: 'claude' }, codex],
+        })
+        // This computer has Claude Code alone; the chat's machine has Codex alone.
+        useWorkspaceStore.setState({
+          cliAvailability: {
+            'claude-code': {
+              cli: 'claude-code',
+              binary: 'claude',
+              installed: true,
+              version: null,
+              resolvedPath: null,
+              hostId: 'local',
+              error: null,
+            },
+          } as never,
+          cliAvailabilityStatus: 'ready' as never,
+        })
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air'), machine('m2', 'Studio')]
+        const checkouts: string[] = []
+        const before = machineCheckout
+        machineCheckout = (id, workspaceId) => {
+          checkouts.push(`${id} ${workspaceId}`)
+          return before(id, workspaceId)
+        }
+        pairedStudio.capabilities.add(STUDIO_AGENT_SETTINGS_CAPABILITY)
+        pairedStudio.answers['cliRuntimes.detect'] = (params) => ({
+          cli: params.cli,
+          binary: String(params.cli),
+          installed: params.cli === 'codex',
+          version: null,
+          resolvedPath: null,
+          hostId: 'local',
+          error: null,
+        })
+        const remoteLaunches: Array<Record<string, unknown>> = []
+        const { remoteProjectOfChat } = await import('./remoteProjects')
+        const props = {
+          workspaceId: 'waiting:tailnet:m1|chat-1',
+          initialSelection: { kind: 'conversation' },
+          inChat: {
+            target: { route: 'tailnet:m1', name: 'Air' },
+            project: remoteProjectOfChat('chat-1', workspace('chat-1', 'Fix it', '/srv/alpha') as never),
+          },
+          onLaunchRemote: async (launch: Record<string, unknown>) => void remoteLaunches.push(launch),
+        }
+        try {
+          const view = await render(props)
+          await settle()
+          assert.ok(view.text().includes('Air'), 'it says the machine')
+          assert.ok(view.text().includes('alpha'), 'and the project')
+          assert.equal(machineTrigger(view) ?? null, null, 'neither is a choice')
+          assert.ok(checkouts.includes('m1 chat-1'), 'the branch is the chat’s own')
+          assert.ok(!view.text().includes('Worktree'), 'it runs in the chat’s folder')
+          const menu = await openOptions(view)
+          assert.ok(menu?.querySelector('[data-start-as="terminal"]'), 'a shell is offered')
+          assert.equal(menu?.querySelector('[data-start-as="general"]'), null, 'a CLI in a terminal is not')
+          await act(async () => {
+            dom.window.document.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+            )
+          })
+          const field = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(field, 'Review it')
+          })
+          await act(async () => {
+            field.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.equal(view.launches.length, 0, 'nothing starts on this computer')
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(remoteLaunches[0]?.route, 'tailnet:m1')
+          assert.equal(remoteLaunches[0]?.remoteWorkspaceId, 'chat-1')
+          assert.equal(remoteLaunches[0]?.folder, undefined)
+          assert.equal(remoteLaunches[0]?.worktree, undefined)
+          assert.equal(remoteLaunches[0]?.cli, 'codex', 'the CLI that machine has')
+          view.unmount()
+
+          const shell = await render(props)
+          await settle()
+          await pickKind(shell, 'terminal')
+          await settle()
+          await click(shell.container.querySelector<HTMLElement>('button[aria-label="Open terminal"]')!)
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(shell.launches.at(-1)?.kind, 'terminal', 'the host opens it, on the chat’s machine')
+          shell.unmount()
+        } finally {
+          machineCheckout = before
+          pairedStudio.capabilities.delete(STUDIO_AGENT_SETTINGS_CAPABILITY)
+          delete pairedStudio.answers['cliRuntimes.detect']
+          useWorkspaceStore.setState({ cliAvailability: {} as never })
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
     await check('unreachable, unauthorized and workspace-gap machines say their real reason', async () => {
       seedStore()
       resetRememberedMachineForTests()
