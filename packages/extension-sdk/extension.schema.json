@@ -619,7 +619,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Ss][Vv][Gg])$",
-                "description": "An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.",
+                "description": "An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. An image in one colour, with a `fill` on its `<svg>`, takes the ink of BuildDog’s own glyphs, and one with more colours keeps them. BuildDog draws it as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.",
                 "x-since": "0.13.0",
                 "examples": [
                   "assets/rail.svg"

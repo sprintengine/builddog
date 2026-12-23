@@ -1895,8 +1895,8 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 Settings and the account): `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
 `SidebarAccountBar.tsx` at its foot. A door that names a `railIcon` in its extension.json stands below Dog, in the
 part of the rail that scrolls (`railDoorsOf`, ordered by the extension's name and then by the door's place); the
-window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image
-with an `<img>` from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
+window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image,
+in the rail's own ink when it has one colour and as an `<img>` otherwise, from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
 `extension.content` with kind `railIcon` in `src/main/modules/extension-content.ts`), so it shows in a paired window
 and a browser tab too. The manifest field and its checks are in `packages/extension-sdk/src/extension-manifest.ts`
 and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail in a
