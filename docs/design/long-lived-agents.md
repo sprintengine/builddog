@@ -200,6 +200,9 @@ type ResidentsSnapshot = {
 | `residents.routine.delete`  | `id`                                                  | `{}`                  |
 | `residents.computer.delete` | none                                                  | `{}`                  |
 
+Every method but `residents.list` also takes a `commandId`, and is carried out
+once for it.
+
 Topic `residents.changed` carries the whole snapshot. Every one is an owner's,
 as `dog.chat` is.
 
@@ -222,17 +225,20 @@ type ComputerInput =
   | { kind: 'text'; text: string }
 ```
 
-| Method               | Params                                             | Result              |
-| -------------------- | -------------------------------------------------- | ------------------- |
-| `resident.chat`      | `commandId, id, name, job?, model?`                | the chat, made once |
-| `resident.forget`    | `id`                                               | `{}`                |
-| `computer.state`     | `resident`                                         | `ComputerView`      |
-| `computer.take`      | `resident`                                         | `ComputerView`      |
-| `computer.handBack`  | `resident`                                         | `ComputerView`      |
-| `computer.input`     | `resident, events: ComputerInput[]`                | `{}`                |
-| `computer.navigate`  | `resident, to: { url } or back, forward or reload` | `ComputerView`      |
-| `computer.frameSeen` | `resident, seq`                                    | `{}`                |
-| `computer.close`     | none                                               | `{}`                |
+| Method               | Params                              | Result              |
+| -------------------- | ----------------------------------- | ------------------- |
+| `resident.chat`      | `commandId, id, name, job?, model?` | the chat, made once |
+| `resident.forget`    | `id`                                | `{}`                |
+| `computer.state`     | `resident`                          | `ComputerView`      |
+| `computer.take`      | `resident`                          | `ComputerView`      |
+| `computer.handBack`  | `resident`                          | `ComputerView`      |
+| `computer.input`     | `resident, events: ComputerInput[]` | `{}`                |
+| `computer.navigate`  | `resident, to: { url } or { go }`   | `ComputerView`      |
+| `computer.frameSeen` | `resident, seq`                     | `{}`                |
+| `computer.close`     | none                                | `{}`                |
+
+`resident.chat`, `resident.forget` and `computer.close` take a `commandId`. The
+others belong to the connection that calls them, as a terminal's keys do.
 
 Topics: `computer.changed { resident }` carries a `ComputerView`, and
 `computer.frames { resident, maxWidth }` carries `ComputerFrame`.

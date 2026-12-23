@@ -1033,6 +1033,14 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
 
+**Long-lived agents** (the person's own agents, each with a face, a painting, one chat and routines, on a container
+that they share; design in `docs/design/long-lived-agents.md`; `residents` in code): the contract in
+`packages/studio-protocol/src/residents.ts` (who they are, on the desktop's server) and `resident-computer.ts` (their
+chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
+`studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
+`src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. Tests: `src/shared/residents.test.ts`,
+`packages/studio-protocol/test/residents.test.ts`.
+
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
 computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
