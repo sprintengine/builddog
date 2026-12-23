@@ -42,6 +42,7 @@ export function draw(
     clock?: () => number
     agentRuntimes?: ComponentsViewProps['agentRuntimes']
     overlayRoot?: HTMLElement
+    besideRoot?: HTMLElement
   } = {},
 ): Drawn {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -70,6 +71,7 @@ export function draw(
         locale: 'en',
         ...(options.agentRuntimes ? { agentRuntimes: options.agentRuntimes } : {}),
         ...(options.overlayRoot ? { overlayRoot: options.overlayRoot } : {}),
+        ...(options.besideRoot ? { besideRoot: options.besideRoot } : {}),
         ...(again.run === undefined ? {} : { run: again.run }),
       }
       act(() => root.render(<ComponentsView {...props} />))

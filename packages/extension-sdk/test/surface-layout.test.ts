@@ -214,7 +214,7 @@ test('the reader takes what a layout becomes, ids included', () => {
       version: '1.0',
       createSurface: {
         surfaceId: 'tasks',
-        catalogId: 'builddog/catalog/8',
+        catalogId: 'builddog/catalog/9',
         dataModel: { title: 'Tasks', count: 1, tasks: [{ id: 't1', title: 'One' }] },
       },
     },

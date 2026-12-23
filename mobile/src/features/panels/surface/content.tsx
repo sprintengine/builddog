@@ -5,6 +5,7 @@ import type { RelativeTimeFormat } from "../../../../../packages/extension-sdk/s
 import type { ComponentChild, ComponentNode } from "../../../../../packages/extension-sdk/src/components/tree";
 import { componentGestureId } from "../../../../../packages/surface-reader/src/stationary";
 import { CliLogo } from "../../../components/glyphs";
+import { StackedBar } from "../../../components/StackedBar";
 import { SourceBlock } from "../../../components/document/SourceBlock";
 import { MarkdownDocument } from "../../../components/document/MarkdownDocument";
 import { SkeletonBlock } from "../../../components/Skeleton";
@@ -412,23 +413,15 @@ const amount = (value: unknown): number => (typeof value === "number" && value >
 export function StackedProgressView({ node }: Props) {
   const { colors } = useTheme();
   const label = String(node.props.label ?? "");
-  const parts = [
-    { key: "done", value: amount(node.props.done), color: colors.toneGood },
-    { key: "review", value: amount(node.props.inReview), color: colors.toneWarn },
-    { key: "progress", value: amount(node.props.inProgress), color: colors.toneAccent },
-    { key: "remaining", value: amount(node.props.remaining), color: colors.borderDefault },
-  ];
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
   return (
     <View accessibilityLabel={label} accessibilityRole="progressbar" style={styles.column}>
       {node.props.labelHidden === true ? null : <Text style={[typography.meta, { color: colors.textMuted }]}>{label}</Text>}
-      <View style={[styles.track, styles.stacked, { backgroundColor: colors.borderSubtle }]}>
-        {total > 0
-          ? parts.map((part) =>
-              part.value > 0 ? <View key={part.key} style={{ flexGrow: part.value, flexBasis: 0, backgroundColor: part.color }} /> : null,
-            )
-          : null}
-      </View>
+      <StackedBar
+        done={amount(node.props.done)}
+        inReview={amount(node.props.inReview)}
+        inProgress={amount(node.props.inProgress)}
+        remaining={amount(node.props.remaining)}
+      />
     </View>
   );
 }
@@ -467,6 +460,5 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   track: { height: 6, borderRadius: radius.chip, overflow: "hidden" },
   fill: { height: "100%", borderRadius: radius.chip },
-  stacked: { flexDirection: "row" },
   empty: { alignItems: "center", gap: space.sm, paddingVertical: space["2xl"] },
 });

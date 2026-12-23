@@ -1746,7 +1746,9 @@ export {
   DOOR_NAV_MAX_MENU_ITEMS,
   DOOR_NAV_MAX_TEXT_CHARS,
   EXTENSION_DOOR_NAV_EVENTS,
+  addDoorNavProgress,
   doorNavProblem,
+  doorNavProgressTotal,
   doorNavSelectProblem,
   isExtensionDoorNavEventName,
   normalizeDoorNav,
@@ -1758,6 +1760,7 @@ export {
   type ExtensionDoorNavItem,
   type ExtensionDoorNavMenu,
   type ExtensionDoorNavMenuItem,
+  type ExtensionDoorNavProgress,
   type ExtensionDoorNavSelect,
 } from './door-nav.js'
 

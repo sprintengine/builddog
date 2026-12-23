@@ -23,8 +23,9 @@ export function subagentStatusOf(
   if (phase === 'running') return 'working'
   // A round its parent has just sent, before its session has taken it: the
   // session still says how the last round left it (or, after a restart, is
-  // not listed at all), which is not how this one stands.
-  if (round && (!summary || (summary.lastTurnEndedAt ?? 0) < round.startedAt)) return 'starting'
+  // not listed at all), which is not how this one stands. A last round that
+  // ended in the same millisecond is still the last one.
+  if (round && (!summary || (summary.lastTurnEndedAt ?? 0) <= round.startedAt)) return 'starting'
   if (!summary || !phase) return 'stopped'
   if (phase === 'failed') return 'failed'
   if (summary.status === 'stopped') return 'stopped'

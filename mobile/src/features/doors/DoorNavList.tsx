@@ -7,10 +7,11 @@ import { iconSize, PlusIcon } from "../../components/glyphs";
 import { useListContentStyle } from "../../components/Screen";
 import { SettingsGroupLabel } from "../../components/SettingsRow";
 import { SheetOption } from "../../components/SheetOption";
+import { StackedBar } from "../../components/StackedBar";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space } from "../../theme/tokens";
-import { doorNavGroups, type DoorNav, type DoorNavItem } from "./doorLogic";
+import { doorNavGroups, doorNavShare, doorNavSpoken, type DoorNav, type DoorNavItem } from "./doorLogic";
 
 /**
  * A door's navigation, as the desktop draws it in the window's sidebar: the
@@ -57,11 +58,21 @@ export function DoorNavList({
                   disabled={item.away === true}
                   first={index === 0}
                   key={item.id}
-                  meta={item.detail}
+                  accessibilityLabel={doorNavSpoken(item)}
+                  meta={
+                    item.progress && doorNavShare(item) ? (
+                      <View style={styles.bar}>
+                        <StackedBar {...item.progress} />
+                      </View>
+                    ) : (
+                      item.detail
+                    )
+                  }
                   onLongPress={item.menu && !item.away ? () => setMenuRow(item) : undefined}
                   onPress={() => onSelect(item.id)}
                   selected={item.id === nav.selected}
                   title={item.label}
+                  trailing={doorNavShare(item)}
                 />
               ))}
             </Card>
@@ -88,6 +99,9 @@ export function DoorNavList({
 
 const createStyles = () =>
   StyleSheet.create({
+    bar: {
+      paddingTop: space.xs,
+    },
     group: {
       gap: space.xs,
       paddingTop: space.sm,
