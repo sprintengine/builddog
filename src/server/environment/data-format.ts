@@ -292,6 +292,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'acp-agents',
   'agent-prompts',
   'artifacts',
+  // A chat on its way to or from another machine (chat-transfer-domain.ts), emptied as the server starts.
+  'chat-transfers',
   'cloudflare',
   'conversation-attachments',
   'conversation-first-messages',

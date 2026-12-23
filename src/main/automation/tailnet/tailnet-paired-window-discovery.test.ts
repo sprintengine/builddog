@@ -138,6 +138,7 @@ test('a browse reads its projects, the scopes its grant carries now, and what of
       unwatchPullRequest: false,
       move: false,
       regenerateTitle: false,
+      transfer: false,
     })
   } finally {
     await machine.close()
