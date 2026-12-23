@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { scopeDiagramIds } from '../../../lib/diagram/mermaidDiagram'
 import { GhostButton, IconButton, Tooltip } from '../../ui'
@@ -76,6 +86,30 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
       )}
     </DrawingViewer>
   )
+}
+
+/**
+ * Ends an event's way up React's tree and leaves the browser's own event
+ * alone. `stopPropagation` would end that one as well, and Escape, the zoom
+ * keys and the press that closes a menu are all heard on the document.
+ */
+function endInReact(event: SyntheticEvent): void {
+  event.isPropagationStopped = () => true
+}
+
+// What a person does in the viewer. The viewer is on the body, but in React's
+// tree it is still inside the message or the row that opened it.
+const SEALED = {
+  onClick: endInReact,
+  onDoubleClick: endInReact,
+  onAuxClick: endInReact,
+  onContextMenu: endInReact,
+  onMouseDown: endInReact,
+  onMouseUp: endInReact,
+  onPointerDown: endInReact,
+  onPointerUp: endInReact,
+  onKeyDown: endInReact,
+  onKeyUp: endInReact,
 }
 
 /**
@@ -179,66 +213,68 @@ export function DrawingViewer({
   // becomes the containing block of a fixed scrim — the dialog would open
   // inside the chat column, under the composer, instead of over the window.
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} size="workbench" layout="panel">
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ModalHeader titleId={titleId} title={title} onClose={onClose} />
-        <div
-          className="flex items-center gap-1 px-6 pb-2 pt-3"
-          role="toolbar"
-          aria-label={appCopy.panels.agentChat.diagramViewer.zoom}
-        >
-          {actions}
-          <span className="flex-1" />
-          <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomOut}>
-            <IconButton
-              size="sm"
-              tone="subtle"
-              aria-label={appCopy.panels.agentChat.diagramViewer.zoomOut2}
-              disabled={!size || atLeast}
-              onClick={() => step('out')}
-            >
-              <ZoomOutGlyph className="size-icon-sm" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip content={appCopy.panels.agentChat.diagramViewer.fitToWindow0}>
-            <GhostButton
-              size="sm"
-              tone="subtle"
-              pressed={zoom === 'fit'}
-              disabled={!size}
-              aria-label={appCopy.panels.agentChat.diagramViewer.zoomFitToWindow(diagramZoomLabel(scale))}
-              className="min-w-14 justify-center tabular-nums"
-              onClick={() => step('fit')}
-            >
-              {diagramZoomLabel(scale)}
-            </GhostButton>
-          </Tooltip>
-          <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomIn}>
-            <IconButton
-              size="sm"
-              tone="subtle"
-              aria-label={appCopy.panels.agentChat.diagramViewer.zoomIn2}
-              disabled={!size || atMost}
-              onClick={() => step('in')}
-            >
-              <ZoomInGlyph className="size-icon-sm" />
-            </IconButton>
-          </Tooltip>
-        </div>
-        <div
-          ref={scrollerRef}
-          className="min-h-0 flex-1 overflow-auto border-t border-[color:var(--border-subtle)]"
-          data-diagram-viewer=""
-        >
-          {/* `min-*-full` centres a drawing smaller than the area and lets a
+    <div className="contents" {...SEALED}>
+      <Modal open onClose={onClose} labelledBy={titleId} size="workbench" layout="panel">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader titleId={titleId} title={title} onClose={onClose} />
+          <div
+            className="flex items-center gap-1 px-6 pb-2 pt-3"
+            role="toolbar"
+            aria-label={appCopy.panels.agentChat.diagramViewer.zoom}
+          >
+            {actions}
+            <span className="flex-1" />
+            <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomOut}>
+              <IconButton
+                size="sm"
+                tone="subtle"
+                aria-label={appCopy.panels.agentChat.diagramViewer.zoomOut2}
+                disabled={!size || atLeast}
+                onClick={() => step('out')}
+              >
+                <ZoomOutGlyph className="size-icon-sm" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip content={appCopy.panels.agentChat.diagramViewer.fitToWindow0}>
+              <GhostButton
+                size="sm"
+                tone="subtle"
+                pressed={zoom === 'fit'}
+                disabled={!size}
+                aria-label={appCopy.panels.agentChat.diagramViewer.zoomFitToWindow(diagramZoomLabel(scale))}
+                className="min-w-14 justify-center tabular-nums"
+                onClick={() => step('fit')}
+              >
+                {diagramZoomLabel(scale)}
+              </GhostButton>
+            </Tooltip>
+            <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomIn}>
+              <IconButton
+                size="sm"
+                tone="subtle"
+                aria-label={appCopy.panels.agentChat.diagramViewer.zoomIn2}
+                disabled={!size || atMost}
+                onClick={() => step('in')}
+              >
+                <ZoomInGlyph className="size-icon-sm" />
+              </IconButton>
+            </Tooltip>
+          </div>
+          <div
+            ref={scrollerRef}
+            className="min-h-0 flex-1 overflow-auto border-t border-[color:var(--border-subtle)]"
+            data-diagram-viewer=""
+          >
+            {/* `min-*-full` centres a drawing smaller than the area and lets a
               larger one scroll from its own top-left corner rather than
               overflowing past the start where scrolling cannot reach. */}
-          <div className={`grid min-h-full min-w-full place-items-center p-6${size ? ' w-max' : ''}`}>
-            {children(scale)}
+            <div className={`grid min-h-full min-w-full place-items-center p-6${size ? ' w-max' : ''}`}>
+              {children(scale)}
+            </div>
           </div>
         </div>
-      </div>
-    </Modal>,
+      </Modal>
+    </div>,
     document.body,
   )
 }

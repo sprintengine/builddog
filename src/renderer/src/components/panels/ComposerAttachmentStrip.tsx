@@ -7,14 +7,11 @@
 import { memo, useState } from 'react'
 
 import type { ConversationImageAttachment } from '../../../../shared/conversation-runtime'
-import { showToast } from '../../store/toastStore'
 // The two button modules directly, not the `../ui` barrel: this strip is on the
 // lazily-loaded launch surface's path and should pull in two primitives, not the
 // whole kit.
 import { IconButton } from '../ui/Buttons'
-import { systemViewer, ViewablePicture } from './agentChat/pictureViewer'
-import { ContextMenu, MenuItem } from '../ui/ContextMenu'
-import { writeClipboardImage } from '../../utils/clipboardImage'
+import { PictureMenu, systemViewer, ViewablePicture } from './agentChat/pictureViewer'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
 import { copy } from '../../../../shared/copy'
 
@@ -43,16 +40,6 @@ export function attachmentCountLabel(count: number): string {
 
 function attachmentImageLabel(attachment: ConversationImageAttachment): string {
   return attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage2
-}
-
-/** Puts the picture on the clipboard, and says whether it landed: nothing else on screen would. */
-export async function copyAttachmentImage(attachment: ConversationImageAttachment): Promise<void> {
-  const copied = await writeClipboardImage(attachment)
-  showToast(
-    copied
-      ? { tone: 'good', title: copy.panels.composerAttachmentStrip.imageCopied }
-      : { tone: 'error', title: copy.panels.composerAttachmentStrip.couldNotCopyThatImage },
-  )
 }
 
 // One thumbnail, everywhere an attachment is shown: staged on the composer and
@@ -85,18 +72,7 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
           setMenuAt({ x: event.clientX, y: event.clientY })
         }}
       />
-      {menuAt ? (
-        <ContextMenu x={menuAt.x} y={menuAt.y} ariaLabel={label} onClose={() => setMenuAt(null)}>
-          <MenuItem
-            onClick={() => {
-              setMenuAt(null)
-              void copyAttachmentImage(attachment)
-            }}
-          >
-            {copy.panels.composerAttachmentStrip.copyImage}
-          </MenuItem>
-        </ContextMenu>
-      ) : null}
+      {menuAt ? <PictureMenu at={menuAt} name={label} image={attachment} onClose={() => setMenuAt(null)} /> : null}
     </>
   )
 })

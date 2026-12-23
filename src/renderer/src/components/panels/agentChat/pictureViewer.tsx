@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { IconButton, MediaButton, Tooltip } from '../../ui'
+import { ContextMenu, MenuItem } from '../../ui/ContextMenu'
+import { writeClipboardImage, type ClipboardImage } from '../../../utils/clipboardImage'
 import { OpenInWindowGlyph } from '../../ui/OpenInWindowGlyph'
 import { showToast } from '../../../store/toastStore'
 import { DrawingViewer } from './diagramViewer'
@@ -40,21 +42,58 @@ function picturesAround(image: HTMLImageElement): { pictures: ShownPicture[]; at
   return { pictures: [...pictures.values()], at: [...pictures.keys()].indexOf(image.src) }
 }
 
+/** The picture that a `data:` URL holds, or null for one that is on the web. */
+function pictureBytes(src: string): ClipboardImage | null {
+  const found = /^data:([^;,]+);base64,(.*)$/su.exec(src)
+  return found && { mediaType: found[1], dataBase64: found[2].replace(/\s/gu, '') }
+}
+
+/** Puts the picture on the clipboard, and says whether it landed: nothing else on screen would. */
+async function copyPicture(image: ClipboardImage): Promise<void> {
+  const words = appCopy.panels.composerAttachmentStrip
+  const copied = await writeClipboardImage(image)
+  showToast(copied ? { tone: 'good', title: words.imageCopied } : { tone: 'error', title: words.couldNotCopyThatImage })
+}
+
+/** A picture's own menu, on a right-click. */
+export function PictureMenu({
+  at,
+  name,
+  image,
+  onClose,
+}: {
+  at: { x: number; y: number }
+  name: string
+  image: ClipboardImage
+  onClose: () => void
+}) {
+  return (
+    <ContextMenu x={at.x} y={at.y} ariaLabel={name} onClose={onClose}>
+      <MenuItem
+        onClick={() => {
+          onClose()
+          void copyPicture(image)
+        }}
+      >
+        {appCopy.panels.composerAttachmentStrip.copyImage}
+      </MenuItem>
+    </ContextMenu>
+  )
+}
+
 /** The system's own viewer, for a picture that is a `data:` URL. */
 export function systemViewer(src: string, name?: string): PictureElsewhere {
   return {
     label: appCopy.panels.agentChat.pictureViewer.openInAnotherApp,
     open: () => {
-      const [, mediaType = '', dataBase64 = ''] = /^data:([^;,]+);base64,(.*)$/su.exec(src) ?? []
-      void window.api
-        .openImageAttachment({ mediaType, dataBase64: dataBase64.replace(/\s/gu, ''), name })
-        .catch((error: unknown) =>
-          showToast({
-            tone: 'error',
-            title: appCopy.panels.agentChat.pictureViewer.couldNotOpenThatImage,
-            description: error instanceof Error ? error.message : String(error),
-          }),
-        )
+      const { mediaType, dataBase64 } = pictureBytes(src) ?? { mediaType: '', dataBase64: '' }
+      void window.api.openImageAttachment({ mediaType, dataBase64, name }).catch((error: unknown) =>
+        showToast({
+          tone: 'error',
+          title: appCopy.panels.agentChat.pictureViewer.couldNotOpenThatImage,
+          description: error instanceof Error ? error.message : String(error),
+        }),
+      )
     },
   }
 }
@@ -116,7 +155,10 @@ export function ViewablePicture({
 function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at: number; onClose: () => void }) {
   const [index, setIndex] = useState(at)
   const [loaded, setLoaded] = useState<{ src: string; size: DiagramSize | null }>()
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const closeMenu = useCallback(() => setMenuAt(null), [])
   const picture = pictures[index]
+  const image = menuAt && pictureBytes(picture.src)
   const last = pictures.length - 1
   const size = (loaded?.src === picture.src ? loaded.size : null) ?? picture.size
   const { elsewhere } = picture
@@ -187,16 +229,23 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
       }
     >
       {(scale) => (
-        <img
-          key={picture.src}
-          src={picture.src}
-          alt={picture.name}
-          referrerPolicy="no-referrer"
-          draggable={false}
-          onLoad={(event) => setLoaded({ src: picture.src, size: naturalSize(event.currentTarget) })}
-          className={size ? 'max-w-none' : 'max-w-full'}
-          style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
-        />
+        <>
+          <img
+            key={picture.src}
+            src={picture.src}
+            alt={picture.name}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setMenuAt({ x: event.clientX, y: event.clientY })
+            }}
+            onLoad={(event) => setLoaded({ src: picture.src, size: naturalSize(event.currentTarget) })}
+            className={size ? 'max-w-none' : 'max-w-full'}
+            style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
+          />
+          {menuAt && image ? <PictureMenu at={menuAt} name={picture.name} image={image} onClose={closeMenu} /> : null}
+        </>
       )}
     </DrawingViewer>
   )
