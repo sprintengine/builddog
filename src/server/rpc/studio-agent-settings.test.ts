@@ -106,7 +106,7 @@ function stubs() {
     setTextGenerationSettings: (chosen) => void asked.push(['textGeneration', chosen]),
     applyPersonSettings: (chosen) => void asked.push(['personSettings', chosen]),
     customAgents: {
-      list: () => {
+      list: async () => {
         asked.push(['customAgents', 'list'])
         return []
       },
@@ -117,6 +117,14 @@ function stubs() {
       remove: async (id) => {
         asked.push(['customAgents', id])
         return { removed: true }
+      },
+      registry: async () => {
+        asked.push(['customAgents', 'registry'])
+        return { agents: [] }
+      },
+      install: async (agentId, version) => {
+        asked.push(['customAgents', { agentId, version }])
+        return { ok: false, message: 'It did not start.' }
       },
     },
     chatTitle: async () => ({ ok: true, value: 'A title', ms: 1 }),
@@ -198,6 +206,8 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
     agent: { name: 'Tiny', command: '/opt/tiny', args: ['acp'], env: [{ name: 'TOKEN', value: 'secret' }] },
   },
   'customAgents.remove': { commandId: 'c-agent-remove', id: 'acp-tiny' },
+  'customAgents.registry': {},
+  'customAgents.install': { commandId: 'c-agent-install', agentId: 'tiny', version: '1.0.0' },
   'launchSettings.get': {},
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
   'machineMarks.list': {},

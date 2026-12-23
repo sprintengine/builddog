@@ -342,6 +342,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   let core: ReturnType<typeof createStudioCore>
   try {
     core = createStudioCore(platform, {
+      // The public registry of agents is read through the system's proxy, as the catalogues are.
+      readPublicFile: catalogueFilesThroughShell(rpc),
       // What the shell adds to the agents' skills and cards: its Trash. The
       // GitHub token is this process's own store's.
       agentSkills: {

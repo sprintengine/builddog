@@ -3,7 +3,12 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { CustomAgentInput, CustomAgentListing } from '../../../../../packages/studio-protocol/src/public'
+import type {
+  CustomAgentInput,
+  CustomAgentListing,
+  CustomAgentSaveResult,
+  RegistryAgent,
+} from '../../../../../packages/studio-protocol/src/public'
 import type { ManagedPolicy } from '../../../../shared/policy/policy-schema'
 import { agentSettingsDouble, resetAgentSettingsDouble } from '../../studio/agentSettings.double'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -17,7 +22,13 @@ vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
   useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
 }))
 
-const { CustomAgentsSection } = await import('./CustomAgentsSection')
+const { CustomAgentsSection, useCustomAgentInstall } = await import('./CustomAgentsSection')
+
+/** The section as the Settings panel has it: `shown` is whether its tab is the open one. */
+function Panel({ shown }: { shown: boolean }): React.JSX.Element | null {
+  const run = useCustomAgentInstall()
+  return shown ? <CustomAgentsSection run={run} /> : null
+}
 
 const tiny: CustomAgentListing = {
   id: 'acp-tiny',
@@ -62,11 +73,11 @@ afterEach(() => {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
 
-async function render(): Promise<void> {
+async function render(shown = true): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <CustomAgentsSection />
+        <Panel shown={shown} />
       </ConfirmDialogProvider>,
     ),
   )
@@ -194,4 +205,158 @@ test('under a policy that refuses such agents, nothing can be added, and one tha
   root = createRoot(host)
   await render()
   expect(host.textContent).toBe('')
+})
+
+const goose: RegistryAgent = {
+  id: 'goose',
+  name: 'goose',
+  description: 'An open agent.',
+  version: '1.64.0',
+  publisher: 'Block',
+  installs: true,
+}
+const byHand: RegistryAgent = {
+  id: 'devin',
+  name: 'Devin',
+  description: 'Another agent.',
+  version: '1.0.0',
+  publisher: 'Cognition',
+  page: 'https://devin.example.com/',
+  installs: false,
+}
+const row = (name: string): HTMLButtonElement =>
+  [...host.querySelectorAll('button')].find((each) => each.textContent?.includes(name))!
+const click = async (element: HTMLElement): Promise<void> => {
+  await act(async () => element.click())
+  await settle()
+}
+
+test('an agent of the registry is searched for, asks once whose code it is, and is installed', async () => {
+  const installs: string[][] = []
+  let finish = (_: CustomAgentSaveResult): void => undefined
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: [byHand, goose] })
+  agentSettingsDouble.customAgentsInstall = (id, version) => {
+    installs.push([id, version])
+    return new Promise((resolve) => (finish = resolve))
+  }
+  await render()
+  await press('Add an agent')
+  type('Search for an agent', 'block')
+  expect(row('Devin')).toBeUndefined()
+  await click(row('goose'))
+  expect(document.body.textContent).toContain(
+    'This runs code from Block on this computer, with access to your files and the network.',
+  )
+  expect(installs).toEqual([])
+  await press('Install')
+  expect(installs).toEqual([['goose', '1.64.0']])
+  expect(host.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
+  await click(row('goose'))
+  expect(installs).toHaveLength(1)
+  expect(document.body.textContent).not.toContain('This runs code from')
+  expect(row('Add an agent by its command').disabled).toBe(true)
+  await act(async () => finish({ ok: false, message: 'The download stopped.', output: 'last words' }))
+  await settle()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
+  expect(host.querySelector('pre')?.textContent).toBe('last words')
+  await click(row('goose'))
+  await press('Install')
+  await act(async () => finish({ ok: true, agent: { ...tiny, id: 'acp-goose', name: 'goose' } }))
+  await settle()
+  expect(host.querySelector('[type="search"]')).toBeNull()
+  expect(refreshed).toHaveBeenCalledTimes(2)
+})
+
+test('an agent that cannot be checked opens its own page, and the last row takes a command', async () => {
+  const opened: string[] = []
+  vi.stubGlobal('api', { openExternal: async (url: string) => (opened.push(url), { ok: true }) })
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: [byHand] })
+  await render()
+  await press('Add an agent')
+  expect(row('Devin').textContent).toContain('Another agent. Install it yourself, then add its command.')
+  await click(row('Devin'))
+  expect(opened).toEqual(['https://devin.example.com/'])
+  await press('Add an agent by its command')
+  expect(field('Command').value).toBe('')
+  vi.unstubAllGlobals()
+})
+
+test('a list that cannot be read says so, and a command can still be added', async () => {
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: null, message: 'No connection.' })
+  await render()
+  await press('Add an agent')
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('No connection.')
+  await press('Add an agent by its command')
+  expect(field('Command').value).toBe('')
+})
+
+test('an installed agent of the registry is updated when the person says so, and its form has no command', async () => {
+  const installs: string[][] = []
+  const installed: CustomAgentListing = {
+    ...tiny,
+    source: { kind: 'registry', agentId: 'goose', version: '1.63.0' },
+    update: '1.64.0',
+  }
+  agentSettingsDouble.customAgentsList = async () => [installed]
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: [goose] })
+  agentSettingsDouble.customAgentsInstall = async (id, version) => {
+    installs.push([id, version])
+    return { ok: true, agent: installed }
+  }
+  await render()
+  expect(host.textContent).toContain('Update available · 1.64.0')
+  await press('Update now')
+  expect(installs).toEqual([['goose', '1.64.0']])
+  await click(host.querySelector('li .group') as HTMLElement)
+  expect([...host.querySelectorAll('label')].map((each) => each.textContent)).not.toContain('Command')
+  type('Name', 'Mine')
+  await press('Save')
+  expect(saved[0]?.name).toBe('Mine')
+  await press('Add an agent')
+  expect(host.textContent).toContain('No agent matches your search.')
+})
+
+test('an install that is under way is still there after another tab, and says how it ended', async () => {
+  const installs: string[] = []
+  let finish = (_: CustomAgentSaveResult): void => undefined
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: [byHand, goose] })
+  agentSettingsDouble.customAgentsInstall = (id) => {
+    installs.push(id)
+    return new Promise((resolve) => (finish = resolve))
+  }
+  await render()
+  await press('Add an agent')
+  await click(row('goose'))
+  await press('Install')
+  await render(false)
+  expect(host.textContent).toBe('')
+  await render()
+  expect(host.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
+  await click(row('goose'))
+  expect(document.body.textContent).not.toContain('This runs code from')
+  expect(installs).toEqual(['goose'])
+
+  // It fails while the section is away.
+  await render(false)
+  await act(async () => finish({ ok: false, message: 'The download stopped.' }))
+  await render()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
+
+  // It succeeds after the person has come back, and the agent is in the list at once.
+  await click(row('goose'))
+  await press('Install')
+  await render(false)
+  await render()
+  const added: CustomAgentListing = {
+    ...tiny,
+    id: 'acp-goose',
+    name: 'goose',
+    source: { kind: 'registry', agentId: 'goose', version: '1.64.0' },
+  }
+  agentSettingsDouble.customAgentsList = async () => [tiny, added]
+  await act(async () => finish({ ok: true, agent: added, signedIn: false, signInHint: 'Run goose configure.' }))
+  await settle()
+  expect(host.querySelector('[type="search"]')).toBeNull()
+  expect(host.textContent).toContain('From the public list of agents')
+  expect(host.textContent).toContain('Run goose configure.')
 })

@@ -1193,7 +1193,9 @@ machine's or a chat container's), which takes them as its own; a desktop's
 own server answers it `unavailable`. Every server is the same build, so it
 needs no capability of its own (`docs/launch-settings-ownership.md`).
 `customAgents.list`, `.save` and `.remove`, an owner's under `custom-agents`
-(2026-12-22), are the agents that the person added on that machine. Every other
+(2026-12-22), are the agents that the person added on that machine.
+`customAgents.registry` and `.install`, an owner's under `agent-registry`
+(2026-12-23), install one from the public registry. Every other
 client sees such an agent in `cliRuntimes.list`, with the id `acp-<name>`.
 `workspaceSync.setShownChats`, under `workspace-sync`, is how that desktop
 also tells each of those servers which of its chats the desktop's windows have

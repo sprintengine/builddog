@@ -8,6 +8,17 @@
   at most 20 MiB, and no picture, for a client to play. A larger one is refused
   `too_large`, and a Studio from before this refuses the purpose.
 
+### Added (agents of the public ACP registry)
+
+- `customAgents.registry` (`{}` → `{ agents, message? }`) and
+  `customAgents.install` (`{ commandId, agentId, version }` → the answer of
+  `customAgents.save`), the owner's, under the new capability `agent-registry`,
+  list the agents of the public registry and install one, or bring an installed
+  one to the version that the list has. `agents` is null where there is no list.
+- `CustomAgent.source` can be `{ kind: 'registry', agentId, version, env? }`,
+  and `CustomAgentListing.update` is the registry's version where it is another
+  one than is installed.
+
 ### Added (a secret that an agent or an extension asks for)
 
 - The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or

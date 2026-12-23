@@ -48,6 +48,8 @@ function blank(): Api {
     customAgentsList: async () => null,
     customAgentsSave: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
     customAgentsRemove: async () => undefined,
+    customAgentsRegistry: async () => ({ agents: null }),
+    customAgentsInstall: async () => ({ ok: false, message: copy.studio.agentSettingsDouble.noCustomAgentsHere }),
     launchSettingsGet: async () => {
       throw new Error('No launch settings here.')
     },

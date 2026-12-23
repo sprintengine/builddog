@@ -20,8 +20,14 @@ export const CUSTOM_AGENT_LIMITS = {
   envValue: 16_000,
 } as const
 
-/** Where an agent's program comes from. */
-export type CustomAgentSource = { kind: 'local' }
+/**
+ * Where an agent's program comes from: the person's own command, or the public
+ * ACP registry, whose build BuildDog installed for it. `env` is what the
+ * registry says to start it with. It is public, so it is not one of the
+ * person's variables.
+ */
+export type CustomAgentSource =
+  { kind: 'local' } | { kind: 'registry'; agentId: string; version: string; env?: Record<string, string> }
 
 export type CustomAgent = {
   /** `acp-<slug>`, made from the first name and kept when the agent is renamed. */
@@ -52,6 +58,30 @@ export type CustomAgentInput = {
 export type CustomAgentListing = CustomAgent & {
   /** How many chats have this agent running now. */
   runningChats: number
+  /** The version that the registry had when its list was last read, where it is another one than is installed. */
+  update?: string
+}
+
+/** One agent of the public ACP registry. */
+export type RegistryAgent = {
+  id: string
+  name: string
+  description: string
+  version: string
+  /** Who publishes it, as the registry says. */
+  publisher: string
+  /** Its picture, at the registry's own address. */
+  icon?: string
+  /** Its own page. */
+  page?: string
+  /** False when it has nothing for this computer that can be checked, so the person installs it and adds its command. */
+  installs: boolean
+}
+
+export type RegistryAgentsResult = {
+  /** Null when there is no list: it could not be read, which `message` says, or the machine's policy turns it off. */
+  agents: RegistryAgent[] | null
+  message?: string
 }
 
 export type CustomAgentSaveResult =
@@ -69,6 +99,16 @@ export type CustomAgentSaveResult =
       /** The last lines that the program printed, where it was started and did not answer. */
       output?: string
     }
+
+/** Whether a text is an agent's id in the registry. It names a folder, so nothing else is taken. */
+export function isRegistryAgentId(id: unknown): id is string {
+  return typeof id === 'string' && id.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)
+}
+
+/** Whether a text is a version of an agent in the registry. It names a folder as well. */
+export function isRegistryAgentVersion(version: unknown): version is string {
+  return typeof version === 'string' && /^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,60}[0-9A-Za-z])?$/.test(version)
+}
 
 /** Whether a CLI id is one of an agent that a person added. */
 export function isCustomAgentCli(cli: string | null | undefined): boolean {
