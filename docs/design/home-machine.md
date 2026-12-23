@@ -28,6 +28,15 @@ Full paths in the home folder are rewritten for the machine that takes them,
 and the checksum is taken over the rewritten form, so the same file has the
 same checksum on two machines whose home folders differ.
 
+A file that may be run on the machine that sends it may be run where it
+arrives. Windows does not record that, so a Windows desktop says it of each
+file that starts with `#!`. The checksum leaves it out, so a `chmod` on its own
+does not sync: it travels when that machine next sends an edit of the file. A file that may
+already be run on the machine that takes it stays that way.
+
+The temporary file that a server leaves behind when it is killed during a write
+is never an item.
+
 A preference that is at its default counts as missing. A desktop where nothing
 was ever chosen therefore has nothing to say about it, and a preference that is
 put back to its default travels as a delete.

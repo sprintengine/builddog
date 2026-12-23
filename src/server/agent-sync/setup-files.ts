@@ -149,8 +149,9 @@ export function rewriteHome(bytes: Buffer, from: string, to: string): Buffer {
 
 /**
  * The checksum of a setup: over its files in order of path, each with its
- * path, whether it may be run, and its bytes, where text reads this machine's
- * home folder as one token.
+ * path and its bytes, where text reads this machine's home folder as one
+ * token. Whether a file may be run is left out, so a change of that alone does
+ * not sync.
  */
 export function setupChecksum(files: readonly SetupFile[], home: string): string {
   const hash = createHash('sha256')
@@ -503,6 +504,15 @@ export function createSetupFileCache(now: () => number = Date.now): SetupFileCac
 type CacheRound = { cache: SetupFileCache; kept: Map<string, CachedFile> }
 
 /**
+ * Whether a file may be run. Windows keeps no such bit, so there a file that
+ * starts with `#!` is taken for a script that may, and a script that goes
+ * through a Windows desktop can still be run on a Mac.
+ */
+function mayRun(info: Stats, bytes: Buffer): boolean {
+  return process.platform === 'win32' ? bytes.subarray(0, 2).toString('latin1') === '#!' : (info.mode & 0o111) !== 0
+}
+
+/**
  * A regular file's bytes. For sync a symbolic link is never followed, so sync
  * never reads outside the folder. `follow` reads what a link leads to. With a
  * cache, the bytes that the last read kept are used while the file is the same.
@@ -519,8 +529,10 @@ async function readIfFile(
   try {
     const info = found ?? (await (follow ? stat(path) : lstat(path)))
     if (!info.isFile()) return null
-    const executable = process.platform !== 'win32' && (info.mode & 0o111) !== 0
-    if (!round) return { bytes: await readFile(path), executable }
+    if (!round) {
+      const bytes = await readFile(path)
+      return { bytes, executable: mayRun(info, bytes) }
+    }
     const known = round.cache.files.get(path)
     if (
       known &&
@@ -530,7 +542,7 @@ async function readIfFile(
       known.ino === info.ino
     ) {
       round.kept.set(path, known)
-      return { bytes: known.bytes, executable }
+      return { bytes: known.bytes, executable: mayRun(info, known.bytes) }
     }
     const bytes = await readFile(path)
     const settled = round.cache.now() - Math.max(info.mtimeMs, info.ctimeMs) > UNSETTLED_MS
@@ -542,7 +554,7 @@ async function readIfFile(
         ino: info.ino,
         bytes,
       })
-    return { bytes, executable }
+    return { bytes, executable: mayRun(info, bytes) }
   } catch (error) {
     if (!isMissing(error)) unreadable?.()
     return null
@@ -735,8 +747,8 @@ async function mustStayInside(root: string, path: string): Promise<void> {
 
 /**
  * Write a file. The executable bit is set when it arrives set, and a bit that
- * the file here already has is kept, since a machine without the bit (Windows)
- * says nothing about it.
+ * the file here already has is kept, since a Windows desktop knows only of the
+ * scripts that start with `#!`.
  */
 async function writeBytes(path: string, bytes: Buffer | string, executable: boolean): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
