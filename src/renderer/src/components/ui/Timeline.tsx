@@ -143,12 +143,13 @@ export function Timeline({
   const [shown, setShown] = useState(selected)
   if (shown !== selected) {
     setShown(selected)
-    setCursorKey(null)
+    // Clearing the selection leaves the person where they are, and the keyboard with them.
+    setCursorKey(selected === '' ? (cursorKey ?? shown) : null)
     setFolded(timelineFoldedAround(model, folded, selected))
   }
 
   const letEndGo = useKeepEnd(container, maxHeight !== undefined, items)
-  useReveal(container, cursor?.index, `${selected}\u0000${cursorKey ?? ''}`)
+  useReveal(container, at < 0 ? undefined : cursor?.index, selected, cursorKey ?? selected)
 
   const fold = (key: string, open: boolean) => {
     // The person is looking at the header that they pressed, not at the end.
@@ -293,17 +294,27 @@ function useKeepEnd(container: RefObject<HTMLElement | null>, own: boolean, item
   }, [])
 }
 
-/** Brings the item at the cursor into view when the cursor or the selection moves, and not when the timeline first draws. */
-function useReveal(container: RefObject<HTMLElement | null>, index: number | undefined, moved: string): void {
-  const last = useRef(moved)
+/**
+ * Brings the item at the cursor into view when the cursor moves or an item is
+ * selected. Nothing moves when the timeline first draws, or when the selection
+ * is cleared.
+ */
+function useReveal(
+  container: RefObject<HTMLElement | null>,
+  index: number | undefined,
+  selected: string,
+  cursor: string,
+): void {
+  const last = useRef({ selected, cursor })
   useLayoutEffect(() => {
-    if (last.current === moved) return
-    last.current = moved
-    if (index === undefined) return
+    const was = last.current
+    last.current = { selected, cursor }
+    const moved = was.cursor !== cursor || (was.selected !== selected && selected !== '')
+    if (!moved || index === undefined) return
     container.current
       ?.querySelector<HTMLElement>(`[data-timeline-item="${index}"]`)
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [container, index, moved])
+  }, [container, index, selected, cursor])
 }
 
 // ── Lines ───────────────────────────────────────────────────────────────────

@@ -227,3 +227,19 @@ test('a time stands on the title’s line, unless a card has something to say un
   expect(lines('Ran it')).toEqual(['Ran it', 'Ran 1 command11s'])
   expect(lines('Side line')).toEqual(['Side line11s', 'FailedNo answer'])
 })
+
+test('clearing the selection moves neither the view nor the keyboard', () => {
+  const reveal = vi.fn()
+  HTMLElement.prototype.scrollIntoView = reveal
+  render()
+  render({ selected: 'now' })
+  expect(reveal).toHaveBeenCalledTimes(1)
+  render({ selected: '' })
+  expect(reveal).toHaveBeenCalledTimes(1)
+  expect(active()).toContain('Run again')
+  render({ selected: 'no such item' })
+  expect(reveal, 'an item that is not there cannot be shown').toHaveBeenCalledTimes(1)
+  render({ selected: 'build' })
+  expect(reveal).toHaveBeenCalledTimes(2)
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+})
