@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises'
 
 import type { McpServerConfig } from '../../shared/electron-api'
 import { isRecord } from '../../shared/records'
-import type { SecretMask } from '../agent-secrets/secret-mask'
+import { maskSavedValues, type SecretMask } from '../agent-secrets/secret-mask'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { openSecret, sealSecret, type SecretCipher } from '../platform/secret-cipher'
 
@@ -98,10 +98,14 @@ export function createMcpServerValueStore(options: {
         console.warn('[mcp-servers] The saved values could not be read.')
       }))
   const opened = new Map<string, McpServerValues>()
-  const remember = (id: string, values: McpServerValues) => {
-    opened.set(id, values)
-    for (const value of [...Object.values(values.env), ...Object.values(values.headers)])
-      options.mask?.add(value.replace(/^(?:Bearer|Basic|Token)\s+/iu, ''))
+  /** Before the values are handed to anything that could print them. */
+  const mask = async ({ env, headers }: McpServerValues) => {
+    if (!options.mask) return
+    const all = [...Object.values(env), ...Object.values(headers)]
+    await maskSavedValues(
+      options.mask,
+      all.map((value) => value.replace(/^(?:Bearer|Basic|Token)\s+/iu, '')),
+    )
   }
   const write = (next: Record<string, string>) => {
     writeFileAtomicSync(path, `${JSON.stringify({ version: 1, servers: next }, null, 2)}\n`, { mode: 0o600 })
@@ -122,10 +126,12 @@ export function createMcpServerValueStore(options: {
     for (const [id, body] of Object.entries(sealed)) {
       if (opened.has(id)) continue
       try {
-        const values: unknown = JSON.parse(await openSecret(cipher, Buffer.from(body, 'base64')))
+        const read: unknown = JSON.parse(await openSecret(cipher, Buffer.from(body, 'base64')))
+        if (!isRecord(read)) continue
+        const values = { env: strings(read.env), headers: strings(read.headers) }
+        await mask(values)
         // One saved meanwhile is newer than what was just opened.
-        if (isRecord(values) && sealed[id] === body)
-          remember(id, { env: strings(values.env), headers: strings(values.headers) })
+        if (sealed[id] === body) opened.set(id, values)
       } catch {
         // not-copy: this only goes to the log, which no window shows.
         console.warn(`[mcp-servers] The saved values of "${id}" could not be opened.`)
@@ -152,8 +158,9 @@ export function createMcpServerValueStore(options: {
       // not-copy: the form is refused in words before it comes to this.
       if (!cipher) throw new Error('Nothing here seals a value.')
       const body = (await sealSecret(cipher, JSON.stringify(values))).toString('base64')
+      await mask(values)
       write({ ...sealed, [id]: body })
-      remember(id, values)
+      opened.set(id, values)
     },
     async keepOnly(servers) {
       await read()
