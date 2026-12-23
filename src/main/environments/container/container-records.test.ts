@@ -18,6 +18,7 @@ import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../.
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { ContainerMachines } from './container-machines'
 import { localHostRunner } from './docker-host'
+import { ResidentsComputer } from './residents-computer'
 
 // Containers as saved machines, with a stand-in `docker` on this computer:
 // what is kept when Docker cannot answer, what a forgotten SSH machine does
@@ -555,5 +556,124 @@ test('a container made by hand is never stopped as a chat’s', async () => {
   const { machines } = setup('exit 0', [localContainer('1111222233334444')])
   assert.equal((await machines.stopChatContainer('1111222233334444')).ok, false)
   assert.equal(machines.get('1111222233334444')?.container?.stopped, undefined)
+  machines.shutdown()
+})
+
+test('the long-lived agents’ container is stopped and started by their computer alone, and forgotten by nothing else', async () => {
+  const id = 'fedcba0123456789'
+  const calls = join(scratch, 'residents-calls')
+  const saved = localContainer(id)
+  const { machines } = setup(`echo "$@" >> "${calls}"\ncase "$1" in inspect) echo 1 ;; start) exit 1 ;; esac`, [
+    { ...saved, container: { ...saved.container!, residents: true as const } },
+  ])
+  assert.equal((await machines.stopChatContainer(id)).ok, false)
+  assert.equal((await machines.startChatContainer(id)).ok, false)
+  assert.equal((await machines.stopResidentsContainer(id)).ok, true)
+  // A window's own Connect does not wake it, and neither way to forget a machine takes it.
+  assert.equal((await machines.connect(id)).ok, false)
+  assert.equal((await machines.forget(id)).ok, false)
+  assert.equal((await machines.forget(id, { recordOnly: true })).ok, false)
+  assert.doesNotMatch(readFileSync(calls, 'utf8'), /^(start|rm) /mu)
+  assert.equal(machines.get(id)?.container?.stopped, true)
+  await machines.startResidentsContainer(id, 5_000)
+  assert.match(readFileSync(calls, 'utf8'), /^start builddog-fedcba0123456789$/mu)
+  assert.equal((await machines.forget(id, { recordOnly: true, residents: true })).ok, true)
+  assert.equal(machines.get(id), null)
+  machines.shutdown()
+})
+
+/**
+ * The long-lived agents' computer over real saved machines, with a stand-in
+ * Docker that knows whether the container is there (the file `there`) and
+ * says what Docker says when it is not. Its server's shell answers nothing,
+ * so a start that reaches Docker ends with "the shell is gone".
+ */
+function agents() {
+  const dir = mkdtempSync(join(scratch, 'agents-'))
+  const [calls, there, off, context] = ['calls', 'there', 'off', 'context'].map((name) => join(dir, name)) as [
+    string,
+    string,
+    string,
+    string,
+  ]
+  writeFileSync(context, 'default')
+  const { machines } = setup(`echo "$@" >> "${calls}"
+if [ -e "${off}" ]; then echo "Cannot connect to the Docker daemon." >&2; exit 1; fi
+if [ "$1" = "--context" ]; then shift 2; fi
+case "$1" in
+  version) echo 29.1.3 ;;
+  context) cat "${context}" ;;
+  image) exit 1 ;;
+  run) sleep 0.3; : > "${there}" ;;
+  inspect) if [ -e "${there}" ]; then echo 1; else echo "Error: No such object: $4" >&2; exit 1; fi ;;
+  start) if [ ! -e "${there}" ]; then echo "Error response from daemon: No such container: $2" >&2; echo "failed to start containers: $2" >&2; exit 1; fi ;;
+  exec) case "$*" in *" -w "*) echo "the shell is gone" >&2; exit 1 ;; esac ;;
+esac`)
+  const containers = new ContainerMachines({
+    machines,
+    image: async () => STAND_IN_IMAGE,
+    hostLabel: () => 'this Mac',
+  })
+  const computer = new ResidentsComputer({
+    machines,
+    containers: {
+      ensureBuilt: async () => ({ ok: true, context: null, engine: null }),
+      installAgent: async () => ({ ok: true }),
+    },
+    image: () => STAND_IN_IMAGE,
+    volumes: { loginsVolume: 'builddog-logins-residents', agentsVolume: 'builddog-agents' },
+    availability: () => 'on',
+    browserAllowed: () => true,
+    agent: () => 'claude-code',
+    hostLabel: 'this Mac',
+  })
+  const said = async () => {
+    const woken = await computer.ensure()
+    return woken.ok ? '' : woken.message
+  }
+  return { machines, containers, computer, said, off, context, calls: () => readFileSync(calls, 'utf8') }
+}
+
+test('a window that asks for the agents’ container before Docker has made it does not keep it from being started', async () => {
+  const { machines, computer, said } = agents()
+  // A window follows every machine as soon as it is listed, and asks for a ticket to it.
+  let ticket: Promise<{ ok: boolean }> | null = null
+  let follows = false
+  machines.onChanged(() => {
+    const id = computer.saved()?.id
+    if (!id || follows) return
+    follows = true
+    ticket = machines.windowTicket(id, { windowKey: 'w1', origin: 'app://studio' })
+  })
+  assert.match(await said(), /^The agents' computer didn't start: .*the shell is gone/u)
+  assert.equal((await ticket!).ok, false)
+  machines.shutdown()
+})
+
+test('the agents’ container is asked of Docker again after Docker was off, and after a delete that failed', async () => {
+  const { machines, computer, said, off } = agents()
+  assert.match(await said(), /the shell is gone/u)
+  writeFileSync(off, '')
+  assert.match(await said(), /Cannot connect to the Docker daemon/u)
+  rmSync(off)
+  assert.match(await said(), /the shell is gone/u)
+  writeFileSync(off, '')
+  assert.equal((await computer.remove()).ok, false)
+  rmSync(off)
+  assert.match(await said(), /the shell is gone/u)
+  machines.shutdown()
+})
+
+test('an image for a container made before is built in the Docker that has its volumes', async () => {
+  const { machines, containers, calls, context } = agents()
+  writeFileSync(context, 'desktop-linux')
+  const host = { kind: 'local' } as const
+  await containers.ensureBuilt(host, STAND_IN_IMAGE, () => {}, { context: 'colima' })
+  assert.match(calls(), /^--context colima (?:build|buildx) /mu)
+  assert.doesNotMatch(calls(), /^(?:build|buildx) |--context desktop-linux/mu)
+
+  // The default context is another Docker now, so a new and empty one is not made there.
+  const refused = await containers.ensureBuilt(host, STAND_IN_IMAGE, () => {}, { context: 'default' })
+  assert.match(refused.ok ? '' : refused.message, /Docker now uses desktop-linux/u)
   machines.shutdown()
 })

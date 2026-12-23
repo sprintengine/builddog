@@ -426,7 +426,10 @@ one line a chat's agent is told and how a folder kept before the kinds is read a
 set, the repository's copy and pull in `src/main/knowledge-repositories.ts`, and what each starting
 chat is given), asked by `src/main/conversation-runtime.ts` (`knowledgeBaseFor`) and handed to the
 providers as `knowledgeBase`: Claude's system-prompt append and an extra directory, Codex's developer
-instructions, an ACP agent's first message and reads. The pages are
+instructions, an ACP agent's first message and reads. One set, changed or removed while a chat is open
+reaches that chat with its next message: the runtime compares `knowledgeBaseKeyFor` at each message
+(`followKnowledgeBase`), puts the line ahead of the message, and hands the folder and MCP server to the
+provider's `setKnowledgeBase`. The pages are
 `src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx` and `KnowledgeBaseChip.tsx`
 over `src/renderer/src/studio/knowledgeBases.ts`. A folder on this computer is chosen in the window's own
 folder dialog, and a folder on another machine (WSL, a paired machine) in
@@ -1032,6 +1035,48 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 (`listAllTabs`, `requestClose`), served through `src/server/processes/browser-tabs.ts`; tabs unused for a day are closed
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
+
+**Long-lived agents** (the person's own agents, each with a face, a painting, one chat and routines, on a container
+that they share; design in `docs/design/long-lived-agents.md`; `residents` in code): the contract in
+`packages/studio-protocol/src/residents.ts` (who they are, on the desktop's server) and `resident-computer.ts` (their
+chats and browser, on the server in the container), answered in `src/server/rpc/studio-residents.ts` and
+`studio-resident-computer.ts`. The switch, the policy and their instructions: `src/shared/residents.ts`. Their faces:
+`src/shared/resident-drawing.ts` on `resources/brand/mascot/dog-parts.json`. The server in their container (`BUILDDOG_RESIDENTS=1`): `src/server/residents/computer/residents-computer.ts` puts together their chats
+(`resident-chats.ts`), the one Chrome (`chrome.ts`, `shared-browser.ts`), each one's tab with its pictures, control and
+input (`resident-screens.ts`, `input.ts`), the `agent-browser` that they run (`agent-browser-command.ts`) and
+`computer.ask_for_help` (`computer-tools.ts`). The container itself, in `src/main/environments/container/`: its image with
+Chrome (`residents-image.ts`), how it is run and its volumes (`residents-container.ts`), and its life
+(`residents-computer.ts`), wired in `src/main/environments/ssh/desktop-ssh.ts` and asked by the desktop's server through
+`src/server/residents/shell-computer-port.ts`; `src/server/desktop/container-relay.ts` carries the owner's phone to it.
+Tests: `src/shared/residents.test.ts`,
+`packages/studio-protocol/test/residents.test.ts`, `src/server/studio-server.residents.test.ts`, the ones beside those
+files, and with Docker `src/server/residents/computer/residents-computer.docker.test.ts` and
+`src/main/environments/container/residents-computer.docker.test.ts`.
+What the desktop's server does is in `src/server/residents/`:
+`residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+are taken, and the timer) and `routine-tools.ts` (the agents' `routine.*` tools). It uses the container through
+`computer-port.ts`, and `src/server/desktop/desktop-server.ts` wires it up. Tests:
+`src/server/residents/residents-service.test.ts`.
+The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
+browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
+`src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
+`ResidentRoutines.tsx`, and `ResidentFigure.tsx` (the face, moved by Dog's clips through
+`src/renderer/src/components/dog/useDogClip.ts`). Their
+styles are `src/renderer/src/assets/residents.css`, and Settings' page is `src/renderer/src/components/settings/ResidentsSettingsTab.tsx`. Tests:
+`src/renderer/src/components/residents/residents.test.tsx`,
+`src/renderer/src/components/settings/ResidentsSettingsTab.test.tsx` and `src/renderer/src/studio/computerInput.test.ts`.
+On the phone:
+`mobile/src/api/residents.ts` (its client, and the shared feed of each desktop's agents) and
+`mobile/src/features/residents/`: `AgentsButton.tsx` (in Dog's place), `ResidentsScreen.tsx` (the list),
+`ResidentMakerScreen.tsx`, `ResidentChatScreen.tsx` (around `mobile/src/features/conversations/ConversationScreen.tsx`),
+`ResidentRoutinesScreen.tsx`, `ResidentRoutineScreen.tsx` and `ResidentBrowserScreen.tsx`, with `touch.ts` for what
+fingers on the page's picture mean and `ResidentFigure.tsx` for the face, which moves through
+`mobile/src/features/dog/clipMotion.tsx`. An agent that needs the person is on the bell through
+`mobile/src/features/notices/noticesLogic.ts`. Tests: `mobile/src/api/residents.regression.test.js`,
+`mobile/src/features/residents/touch.regression.test.js`, and beside it `residentLines.regression.test.js` and
+`control.regression.test.js`.
 
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
@@ -1800,7 +1845,10 @@ The files are `mobile/src/assets/paintings/`, cropped from the desktop's. The we
 `mobile/src/components/BuildDogLogo.tsx`, drawn from the brand kit's paths, which
 `mobile/src/components/logoPaths.regression.test.js` holds to `resources/brand/kit/`. The app draws behind the system bars, so
 `mobile/src/components/KeyboardRoom.tsx` makes the room for the keyboard on both platforms, and gives the inset at a
-window's foot. Tests: `mobile/src/theme/tokens.regression.test.js`,
+window's foot. It hears the keyboard's height from `mobile/src/components/keyboardHeight.ts`, which on Android 11 and
+later is the app's own native module, `mobile/modules/keyboard-inset/`, because React Native does not report a height
+that changes while the keyboard is open. Tests: `mobile/src/components/keyboardHeight.regression.test.js`,
+`mobile/src/theme/tokens.regression.test.js`,
 `mobile/src/theme/sharedTokens.regression.test.js`.
 
 **Log and failure toasts** (Settings ▸ Advanced, its last part: the errors and warnings this window keeps, newest
@@ -1892,8 +1940,8 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 Settings and the account): `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
 `SidebarAccountBar.tsx` at its foot. A door that names a `railIcon` in its extension.json stands below Dog, in the
 part of the rail that scrolls (`railDoorsOf`, ordered by the extension's name and then by the door's place); the
-window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image
-with an `<img>` from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
+window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image,
+in the rail's own ink when it has one colour and as an `<img>` otherwise, from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
 `extension.content` with kind `railIcon` in `src/main/modules/extension-content.ts`), so it shows in a paired window
 and a browser tab too. The manifest field and its checks are in `packages/extension-sdk/src/extension-manifest.ts`
 and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail in a

@@ -55,6 +55,8 @@ export type StudioKnowledgeBases = {
   repositories(query?: string): Promise<{ repositories: KnowledgeBaseRepository[]; note?: string }>
   /** The knowledge base of the project a chat runs in, made ready for it (a repository pulled). */
   forChat(chat: { workspaceId: string; workspaceRoot: string }): Promise<ChatKnowledgeBase | null>
+  /** Which knowledge base that is, as one string to compare: null for none. Reads the setting alone, so it is cheap to ask at each message. */
+  keyForChat(chat: { workspaceId: string; workspaceRoot: string }): string | null
 }
 
 export type GitOutcome = { ok: true } | { ok: false; message: string; missing?: boolean }
@@ -200,6 +202,12 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
     return { instruction: knowledgeBaseInstruction(knowledge), folder: knowledge.path }
   }
 
+  function settingForChat(chat: { workspaceId: string; workspaceRoot: string }): KnowledgeBaseSetting | null {
+    const projectRoot = deps.projectRootOfChat(chat.workspaceId)
+    const found = findProjectKnowledge(projectRoot ?? chat.workspaceRoot, deps.settings.get().projectKnowledgeRoots)
+    return found ? knowledgeBaseOf(found.projectRoot, found.value) : null
+  }
+
   return {
     async get(folder) {
       const { projectRoot, found } = projectOf(folder)
@@ -278,11 +286,20 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
     },
 
     async forChat(chat) {
-      const projectRoot = deps.projectRootOfChat(chat.workspaceId)
-      const found = findProjectKnowledge(projectRoot ?? chat.workspaceRoot, deps.settings.get().projectKnowledgeRoots)
-      const knowledge = found ? knowledgeBaseOf(found.projectRoot, found.value) : null
+      const knowledge = settingForChat(chat)
+      return knowledge ? chatKnowledge(knowledge) : null
+    },
+
+    keyForChat(chat) {
+      const knowledge = settingForChat(chat)
       if (!knowledge) return null
-      return chatKnowledge(knowledge)
+      return JSON.stringify(
+        knowledge.kind === 'mcp'
+          ? ['mcp', knowledge.serverId]
+          : knowledge.kind === 'repository'
+            ? ['repository', knowledge.repository]
+            : ['folder', knowledge.path],
+      )
     },
   }
 }

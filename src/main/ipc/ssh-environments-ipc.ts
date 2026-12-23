@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron'
 
-import { parseContainerHost } from '../../shared/containers'
+import { isResidentsContainer, parseContainerHost } from '../../shared/containers'
 import { SSH_ENV_CHANNELS } from '../../shared/ssh-environments'
 import type { ContainerMachines } from '../environments/container/container-machines'
 import { openLearnedSshPlace, type LearnedSshPlace } from '../environments/ssh/learned-ssh'
@@ -47,7 +47,8 @@ export function registerSshEnvironmentsIpc(
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
     ipcMain.handle(channel, (_event, payload) => run(payload))
-  handle(SSH_ENV_CHANNELS.list, () => machines.list())
+  // The long-lived agents' container is not among the machines that a window lists, manages or deletes.
+  handle(SSH_ENV_CHANNELS.list, () => machines.list().filter((machine) => !isResidentsContainer(machine)))
   handle(SSH_ENV_CHANNELS.suggestions, () => machines.suggestions())
   handle(SSH_ENV_CHANNELS.resolve, (payload) => {
     const destination = (payload as { destination?: unknown } | null)?.destination

@@ -39,7 +39,7 @@ class VoiceRecorderModule : Module() {
   private var recording: Recording? = null
 
   override fun definition() = ModuleDefinition {
-    Name("SprintEngineVoiceRecorder")
+    Name("BuildDogVoiceRecorder")
 
     AsyncFunction("start") {
       recording?.cancel()

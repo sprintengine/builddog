@@ -315,11 +315,15 @@ export type RunContainerInput = {
   reposVolume?: string
   /** The host's agent cache, mounted read-only; a suite names one of its own. */
   agentsVolume?: string
+  /** Variables that it is started with beside the logins' own. */
+  env?: Readonly<Record<string, string>>
+  /** False for a container that clones nothing, which does not mount the repository cache. */
+  repos?: boolean
 }
 
 /**
  * Docker's words for starting a container, after `docker` and its context:
- * the four volumes that are made first, each with BuildDog's label, and the
+ * the volumes that are made first, each with BuildDog's label, and the
  * run itself. Every word is a name that BuildDog made or checked, so none
  * needs quoting.
  */
@@ -343,7 +347,7 @@ export function runContainerArgs(input: RunContainerInput): { volumes: string[][
         home,
       ],
       ['volume', 'create', '--label', `${LOGINS_LABEL}=1`, logins],
-      ['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos],
+      ...(input.repos === false ? [] : [['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos]]),
       ['volume', 'create', '--label', `${AGENTS_LABEL}=1`, agents],
     ],
     run: [
@@ -367,15 +371,22 @@ export function runContainerArgs(input: RunContainerInput): { volumes: string[][
       '-v',
       `${logins}:${LOGINS_ROOT}`,
       // Read-only: a container clones from the cache and can never write to it.
-      '-v',
-      `${repos}:${REPOS_ROOT}:ro`,
+      ...(input.repos === false ? [] : ['-v', `${repos}:${REPOS_ROOT}:ro`]),
       // Read-only too: an agent in one container can never change what another one runs.
       '-v',
       `${agents}:${AGENTS_ROOT}:ro`,
       ...Object.entries(LOGINS_ENV).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+      ...Object.entries(input.env ?? {}).flatMap(([name, value]) => ['-e', checkVariable(name, value)]),
       checkImage(input.image),
     ],
   }
+}
+
+/** A variable for a container, spelled so that no shell has anything to read in it. */
+function checkVariable(name: string, value: string): string {
+  // not-copy: The variables are BuildDog's own, so only a programming mistake reaches this.
+  if (!/^[A-Z][A-Z0-9_]*$/u.test(name) || !/^[A-Za-z0-9._/-]*$/u.test(value)) throw new Error(`Not a variable: ${name}`)
+  return `${name}=${value}`
 }
 
 /** The host's logins volume, by the name BuildDog gave it. */
@@ -461,23 +472,29 @@ export function execSessionScript(name: string, options: { context?: string | nu
  * Remove a container, only when it carries Studio's label: anything else on
  * the host is never touched. Docker must answer first: a container is called
  * gone only when Docker says it has no such container, never because Docker
- * was not running. Prints `@@removed yes|absent|not-ours|no-docker|failed`.
+ * was not running. `keepHome` leaves its home volume, for a container that is
+ * made again on it. Prints `@@removed yes|absent|not-ours|no-docker|failed`.
  */
-export function removeContainerScript(name: string, context: string | null = null): string {
+export function removeContainerScript(
+  name: string,
+  context: string | null = null,
+  options: { keepHome?: boolean } = {},
+): string {
   const checked = checkName(name)
   const docker = dockerCommand(context)
+  const removeHome = options.keepHome ? ':' : removeHomeVolume(docker, checked)
   return [
     `if ! ${docker} version --format '{{.Server.Version}}' >/dev/null 2>&1; then echo "@@removed no-docker"; exit 4; fi`,
     `if ! said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${checked} 2>&1)"; then`,
     '  case "$said" in',
     // Docker 29 says it in lower case.
-    `    *[Nn]"o such object"*|*[Nn]"o such container"*) ${removeHomeVolume(docker, checked)}; echo "@@removed absent"; exit 0 ;;`,
+    `    *[Nn]"o such object"*|*[Nn]"o such container"*) ${removeHome}; echo "@@removed absent"; exit 0 ;;`,
     '  esac',
     '  echo "@@removed failed"; echo "$said" >&2; exit 4',
     'fi',
     'if [ "$said" != "1" ]; then echo "@@removed not-ours"; exit 3; fi',
     `${docker} rm -f ${checked} >/dev/null || { echo "@@removed failed"; exit 4; }`,
-    removeHomeVolume(docker, checked),
+    removeHome,
     'echo "@@removed yes"',
   ].join('\n')
 }

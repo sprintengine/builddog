@@ -9,6 +9,9 @@ export type DogPart = keyof typeof drawing.pivots
 
 type Pose = { at: number; x?: number; y?: number; rotate?: number; scaleY?: number }
 
+/** The box that a drawing is made in: left, top, width and height, in its own units. */
+export type DogBox = readonly number[]
+
 const [, , WIDTH, HEIGHT] = drawing.viewBox
 
 /** How tall he is for his width. */
@@ -25,21 +28,25 @@ export function dogClipTiming(clip: DogClip): { durationMs: number; restMs: numb
   return drawing.clips[clip]
 }
 
-/** The point that a part turns about, as a CSS transform origin. */
-export function dogPivot(part: DogPart): string {
-  const [left, top] = drawing.viewBox
+/** The point that a part turns about, as a CSS transform origin in a drawing's box. */
+export function dogPivot(part: DogPart, box: DogBox = drawing.viewBox): string {
+  const [left, top, width, height] = box
   const [x, y] = drawing.pivots[part]
-  return `${((x - left) / WIDTH) * 100}% ${((y - top) / HEIGHT) * 100}%`
+  return `${((x - left) / width) * 100}% ${((y - top) / height) * 100}%`
 }
 
 /** A part's poses through a clip as keyframes, or null when the clip does not move it. */
-export function dogKeyframes(clip: DogClip, part: DogPart): { offset: number; transform: string }[] | null {
+export function dogKeyframes(
+  clip: DogClip,
+  part: DogPart,
+  [, , width, height]: DogBox = drawing.viewBox,
+): { offset: number; transform: string }[] | null {
   const moves: Partial<Record<DogPart, Pose[]>> = drawing.clips[clip].moves
   // Percentages are of the part's own box, which is the whole drawing's.
   return (
     moves[part]?.map(({ at, x = 0, y = 0, rotate = 0, scaleY = 1 }) => ({
       offset: at,
-      transform: `translate(${(x / WIDTH) * 100}%, ${(y / HEIGHT) * 100}%) rotate(${rotate}deg) scaleY(${scaleY})`,
+      transform: `translate(${(x / width) * 100}%, ${(y / height) * 100}%) rotate(${rotate}deg) scaleY(${scaleY})`,
     })) ?? null
   )
 }

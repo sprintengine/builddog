@@ -131,6 +131,7 @@ import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../sh
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
 import { DogSettingsTab } from './DogSettingsTab'
+import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
 import { agentSkillsApi } from '../../studio/agentSkills'
@@ -182,6 +183,7 @@ const SETTINGS_TAB_IDS = [
   'shortcuts',
   'agents',
   'dog',
+  'residents',
   'browser',
   'worktrees',
   'git',
@@ -224,6 +226,8 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
   // Dog, the app's orchestrator: whether he shows, his model and his compaction.
   { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogGlyph },
+  // The long-lived agents: whether they are on, their model and their computer.
+  { id: 'residents', label: appCopy.settings.residentsSettingsTab.yourAgents, icon: DogGlyph },
   // The built-in browser that agents use.
   { id: 'browser', label: appCopy.settings.settingsPanel.browser, icon: BrowserSettingsIcon },
   // Every worktree the agents work in and the pool they come from (owner,
@@ -252,7 +256,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'appearance', 'sidebar', 'chats', 'dictation', 'shortcuts'] },
-  { label: 'agents', ids: ['agents', 'dog', 'browser', 'worktrees'] },
+  { label: 'agents', ids: ['agents', 'dog', 'residents', 'browser', 'worktrees'] },
   { label: 'workspace', ids: ['git', 'knowledge', 'modules'] },
   { label: 'reach', ids: ['machines', 'remote'] },
   { label: 'advanced', ids: ['advanced'] },
@@ -1637,6 +1641,8 @@ export default function SettingsPanel({
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 
       {activeSettingsTab === 'dog' ? <DogSettingsTab /> : null}
+
+      {activeSettingsTab === 'residents' ? <ResidentsSettingsTab /> : null}
 
       {activeSettingsTab === 'dictation' ? <DictationSettingsTab /> : null}
 

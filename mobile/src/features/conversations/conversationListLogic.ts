@@ -1,5 +1,6 @@
 import type { ConversationListedThread as ConversationThread } from "../../../../packages/conversation-protocol/src/public";
 import type { PhoneChatOffers } from "../../api/chatOffers";
+import { pairingMay } from "../../api/pairingGrant";
 import type { MobileSession } from "../../api/types";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import type { NewChatStart } from "./folderPickLogic";
@@ -267,8 +268,8 @@ export function buildChatRows(input: {
   const listed: ChatListRow[] = [];
   for (const thread of input.threads) {
     const workspace = byId.get(thread.workspaceId);
-    // Dog's own chat is not one of the conversations, so it has no row.
-    if (workspace?.settledAt != null || workspace?.dog) continue;
+    // Dog's own chat is not one of the conversations, so it has no row, and neither has a long-lived agent's.
+    if (workspace?.settledAt != null || workspace?.dog || workspace?.resident) continue;
     listed.push({
       deviceId: input.deviceId,
       desktopName: input.desktopName,
@@ -366,7 +367,7 @@ export function pickableProjects(
     DesktopWorkspace,
     "workspaceId" | "projectName" | "folderPath" | "projectFrecency" | "projectLastUsedAt"
   > &
-    Partial<Pick<DesktopWorkspace, "projectFolder" | "worktree" | "projectless" | "dog">>)[],
+    Partial<Pick<DesktopWorkspace, "projectFolder" | "worktree" | "projectless" | "dog" | "resident">>)[],
   picks?: Readonly<Record<string, number>> | null,
 ): PickableProject[] {
   const byFolder = new Map<string, PickableProject>();
@@ -376,7 +377,7 @@ export function pickableProjects(
     // A chat started without a project is one chat's folder, not a project:
     // New starting there would start a chat inside another chat's files.
     // Dog's own chat has no project either: its folder is where his CLI runs.
-    if (!folderPath || workspace.projectless || workspace.dog) continue;
+    if (!folderPath || workspace.projectless || workspace.dog || workspace.resident) continue;
     const projectFolder = workspace.projectFolder?.trim() || folderPath;
     const worktree = workspace.worktree ?? null;
     const key = projectFolderKey(projectFolder);
@@ -857,12 +858,11 @@ export function chatOpenedKey(deviceId: string, agentId: string): string {
 
 /**
  * Whether this pairing may read the desktop's projects (`workspace.list`,
- * `cli.runtime.list`). The gateway's rule is that operate implies read within
- * a family, so either grant will do.
+ * `cli.runtime.list`).
  */
 export function canReadWorkspaces(session: Pick<MobileSession, "status" | "tailnetScopes">): boolean {
   if (session.status === "revoked") return false;
-  return session.tailnetScopes.includes("workspace:read") || session.tailnetScopes.includes("workspace:operate");
+  return pairingMay(session, "workspace:read");
 }
 
 /**

@@ -15,11 +15,16 @@ it.
     - The hero (`hero.js`). A BuildDog cube drops into a painted field,
       extensions snap on to it, and it becomes a dog that walks about. A click
       on a part swaps it for another.
-    - "Ask for a tool" and "Your remote machines feel local". Each shows the
-      app's window, which `mb-scene.js` and `mb-scene.css` draw and play. On a
-      phone the view crops the window to the work beside the chat list.
-    - "Your agent can hand you a screen" (`reply.js`): four small answers that
-      work when you use them.
+    - "Now make your whole setup yours" (`extensions.js`). The app's window
+      shows five extensions. Each one starts as the chat that asked for it, is
+      approved, and then opens and plays. An icon in the window's own rail
+      opens its page without the chat.
+    - "Write it once" and "Change your tools from your phone" (`devices.js` and
+      `devices.css`). The first is one page on three devices, beside its code,
+      and a tick on one is a tick on all of them. The second is three phones
+      that play one story.
+    - "Your remote machines feel local" (`terminals.js`): four terminals in the
+      app's window.
     - The agents (`agents.js` and `agents.css`). Each one is a painted cube
       that can be thrown. Its mark is drawn on top, flat and unpainted, so that
       nobody's logo is altered.
@@ -53,16 +58,19 @@ it.
   - `art/` holds the paintings, each in two sizes. A phone loads the small one.
     The `-quiet` ones are faded copies for the sidebar of Bark's window.
   - `vendor/` holds three.js r180 with its licence, copied from the npm
-    package. The import map in each page says where `three` is.
-  - The `app-clone*` files draw the clone of the app, in the BuildDog Dark
-    theme. `app-clone.js` writes the rail and the chat list, and
-    `app-clone-term.js` writes the terminals. `app-clone-motion.js` is the
-    clock that the scenes play by. A scene plays only while it is on screen
-    and the page is in view. `app-clone-tokens.css` copies the app's light and
-    dark tokens from `design-system/`, because the site can't load files from
-    outside `public/`. When those tokens change, copy them here again.
-  - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
-    itself, with their licences.
+    package. The import map in each page says where `three` is. It also holds
+    rough.js 4.6.6, which draws the Canvas board and loads only when that
+    example plays.
+  - `window.js` and `window.css` draw the app's window, in BuildDog Dark and
+    BuildDog Light, and `icons.js` holds the app's own icons. `window.js` also
+    has the clock that the scenes play by. A scene plays only while it is on
+    screen and the page is in view, and with reduced motion it goes straight to
+    its end. The window is drawn at one size and scaled to its place. On a
+    phone it has a layout of its own (`.slim`), with no chat list. When the
+    app's themes change, change the colours at the top of `window.css` too.
+  - `fonts/` holds Inter, JetBrains Mono for code, and Excalifont for the
+    Canvas board, served from the site itself, with their licences. `fonts.css`
+    loads the first two.
   - `brand/` holds the marks from the brand kit in `resources/brand/kit`,
     and Bark's mark.
 - `worker.js` answers the download routes, and sends `/tour` to the homepage,

@@ -133,6 +133,7 @@ export function meshWorkspaceOf(entry: unknown): MeshWorkspace[] {
       settledAt: typeof record.settledAt === 'number' && Number.isFinite(record.settledAt) ? record.settledAt : null,
       row: meshWorkspaceRowOf(record),
       ...(record.dog === true ? { dog: 'marked' as const } : {}),
+      ...(record.resident === true ? { resident: true as const } : {}),
     },
   ]
 }

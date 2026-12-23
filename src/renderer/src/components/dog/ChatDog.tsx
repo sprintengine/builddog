@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState, type JSX } from 'react'
 import { GhostButton } from '../ui/Buttons'
 import { copy } from '../../../../shared/copy'
 import { DogFigure } from './DogFigure'
+import { ResidentFigure } from '../residents/ResidentFigure'
+import type { ResidentLook } from '../../../../../packages/studio-protocol/src/public'
 import { DOG_SLEEP_AFTER_MS, dogMoodOf } from '../../../../../packages/conversation-timeline/src/public'
 import type { TranscriptEntry } from '../panels/agentChat/conversationProjection'
 
@@ -18,6 +20,7 @@ export function ChatDog({
   backgroundAgents = 0,
   size,
   className,
+  face,
 }: {
   activeTurn: boolean
   awaitingApproval: boolean
@@ -27,6 +30,8 @@ export function ChatDog({
   /** How wide he is, in pixels. */
   size: number
   className?: string
+  /** The long-lived agent whose chat this is, who sits here in his place. */
+  face?: { name: string; look: ResidentLook }
 }): JSX.Element {
   const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents })
   const [asleep, setAsleep] = useState(false)
@@ -54,12 +59,22 @@ export function ChatDog({
     <GhostButton
       size="inline"
       tone="ink"
-      aria-label={copy.dog.chatDog.petDog}
+      aria-label={face ? copy.dog.chatDog.pet(face.name) : copy.dog.chatDog.petDog}
       onClick={pet}
       data-chat-dog={clip}
       className={className}
     >
-      <DogFigure key={petting ? `pet-${pets}` : 'mood'} clip={clip} size={size} onClipEnd={petted} />
+      {face ? (
+        <ResidentFigure
+          key={petting ? `pet-${pets}` : 'mood'}
+          look={face.look}
+          clip={clip}
+          size={size}
+          onClipEnd={petted}
+        />
+      ) : (
+        <DogFigure key={petting ? `pet-${pets}` : 'mood'} clip={clip} size={size} onClipEnd={petted} />
+      )}
     </GhostButton>
   )
 }

@@ -10,7 +10,7 @@ import { useNow } from "../../components/useNow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { formatChatSettledAt, type ChatListRow } from "../conversations/conversationListLogic";
-import { buildNotices, splitNotices, type Notice, type NoticeLane } from "./noticesLogic";
+import { buildNotices, splitNotices, type Notice, type NoticeBuildInput, type NoticeLane } from "./noticesLogic";
 import { copy } from "../../../../src/shared/copy";
 
 /**
@@ -28,6 +28,7 @@ import { copy } from "../../../../src/shared/copy";
  */
 export function NoticesScreen({
   chats,
+  residents,
   openedAt,
   desktopName,
   readIds,
@@ -37,6 +38,7 @@ export function NoticesScreen({
   onPruneRead,
 }: {
   chats: readonly ChatListRow[];
+  residents: NoticeBuildInput["residents"];
   openedAt: Record<string, number>;
   desktopName: string | null;
   readIds: string[];
@@ -51,7 +53,7 @@ export function NoticesScreen({
   const now = useNow(false);
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
-  const notices = useMemo(() => buildNotices({ chats, openedAt, now }), [chats, now, openedAt]);
+  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now }), [chats, residents, now, openedAt]);
   // The read set is pruned against the notices that still exist — here rather
   // than on every poll, because this is the only screen that has the full list
   // and the only one where the cost of a stale id is visible.

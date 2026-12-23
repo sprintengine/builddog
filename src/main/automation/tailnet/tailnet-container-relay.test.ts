@@ -59,6 +59,8 @@ type RigOptions = {
   serverId?: string
   deviceTickets?: boolean
   handMade?: boolean
+  /** The container is the one that the long-lived agents share. */
+  residents?: boolean
   /** The server is a WSL distribution's or an SSH machine's of this desktop's, not a container's. */
   machine?: CarriedMachine
   /** Whether that machine's server runs now. */
@@ -112,10 +114,11 @@ async function rig(options: RigOptions = {}) {
         {
           machine: MACHINE,
           environmentId: CONTAINER_ENV,
-          workspaceId: options.handMade ? null : 'chat-1',
+          workspaceId: options.handMade || options.residents ? null : 'chat-1',
           stopped: options.stopped ?? false,
           place: 'build-box',
           ...(options.handMade ? { chat: false as const } : {}),
+          ...(options.residents ? { chat: false as const, residents: true as const } : {}),
         },
       ]
   // The owner connection to the container's server, as the desktop holds it.
@@ -474,6 +477,23 @@ test('a container made by hand carries only the owner’s own device, and one th
   assert.equal(asleep.status, 503)
   assert.ok(asleep.body.error?.message)
   assert.deepEqual(stopped.seen.started, [])
+})
+
+test("the owner's phone opens a chat of a long-lived agent through this desktop, which wakes their container; a guest does not", async () => {
+  const r = await rig({ residents: true, stopped: true })
+  const guest = r.pair(['conversation:operate'])
+  assert.equal((await ticketFor(r.port(), guest.token, { environmentId: CONTAINER_ENV })).status, 404)
+  assert.deepEqual(r.seen.started, [])
+
+  const phone = r.pair(['conversation:operate', 'machine:operate'])
+  const client = await carriedClient(r, phone.token)
+  assert.deepEqual(r.seen.started, [MACHINE])
+  assert.equal(client.grant.owner, true)
+  assert.deepEqual(r.seen.windowRoutes, [`ssh:${MACHINE}`])
+  // Its socket keeps their computer awake, as one to a chat's container does.
+  assert.deepEqual(r.seen.used, [MACHINE])
+  const { conversations } = await client.request('conversation.list', {})
+  assert.ok(Array.isArray(conversations))
 })
 
 test('a device removed, or its grant changed, while its socket is open loses the socket; a ticket minted before the removal opens nothing', async () => {

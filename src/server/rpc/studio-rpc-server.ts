@@ -1,6 +1,8 @@
 import { welcomePolicy } from '../policy/machine-policy'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioDog } from '../core/studio-dog'
+import type { StudioResidents } from './studio-residents'
+import type { StudioResidentComputer } from './studio-resident-computer'
 import type { FileViews } from '../file-views/file-views'
 import type { EditorStates } from '../editor-state/editor-state'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
@@ -79,6 +81,8 @@ import {
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
+  STUDIO_RESIDENTS_CAPABILITY,
+  STUDIO_RESIDENT_COMPUTER_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
@@ -276,6 +280,10 @@ export type StudioRpcServerOptions = {
   editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
+  /** The person's long-lived agents. Advertised as `residents` only when given. */
+  residents?: StudioResidents
+  /** Those agents' chats and browser, in their container. Advertised as `resident-computer` only when given. */
+  residentComputer?: StudioResidentComputer
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
   agentSync?: AgentSyncService
   /** Which setup the agents here read. Advertised as `agent-sync-setup` only when given. */
@@ -436,6 +444,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_EDITOR_STATE_CAPABILITY ||
           (options.fileViews !== undefined && options.editorStates !== undefined)) &&
         (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
+        (capability !== STUDIO_RESIDENTS_CAPABILITY || options.residents !== undefined) &&
+        (capability !== STUDIO_RESIDENT_COMPUTER_CAPABILITY || options.residentComputer !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
@@ -521,6 +531,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
     ...(options.editorStates ? { editorStates: options.editorStates } : {}),
     ...(options.dog ? { dog: options.dog } : {}),
+    ...(options.residents ? { residents: options.residents } : {}),
+    ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.homeMachine ? { homeMachine: options.homeMachine } : {}),
@@ -578,6 +590,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
+        ...(options.residents ? { residents: options.residents } : {}),
+        ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
@@ -641,6 +655,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
+        ...(options.residents ? { residents: options.residents } : {}),
+        ...(options.residentComputer ? { residentComputer: options.residentComputer } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),

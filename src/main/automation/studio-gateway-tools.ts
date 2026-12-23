@@ -39,6 +39,8 @@ const APP_MUTATION_TOOLS = new Set([
   'conversation.interrupt',
   // An agent's message to Dog, which may start his chat and sets him working.
   'dog.message',
+  // A long-lived agent asking the person to act in its browser.
+  'computer.ask_for_help',
   // Starting a chat on this machine, on the same `conversation:operate` grant
   // as the commands above, and audited with the device that asked.
   ...CONVERSATION_MUTATION_TOOL_NAMES,

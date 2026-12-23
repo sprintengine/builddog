@@ -12,6 +12,7 @@ import {
   type FollowedEnvironment,
 } from '../studio/environmentChats'
 import { chatSourcesAvailable, environmentStudioAvailable, type EnvironmentTarget } from '../studio/environmentStudio'
+import { openResident, useOpenResident, type OpenResident } from '../studio/residents'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import type { Workspace } from '../../../shared/workspace'
 import { currentEnvironments, useEnvironments } from './useEnvironments'
@@ -46,6 +47,10 @@ function shownRelayRoute(state: { activeChat: string | null; chatViews: readonly
   return route?.startsWith('relay:') ? route : null
 }
 
+/** The computer of a paired desktop's agents, which the environment list leaves out, while one of their chats shows. */
+const unlistedTargets = (resident: OpenResident | null): EnvironmentTarget[] =>
+  resident?.through ? [{ route: resident.route, name: resident.name }] : []
+
 const keyOf = (targets: readonly FollowedEnvironment[]) =>
   targets.map((target) => `${target.route}\u0000${target.name}\u0000${target.resting ? 1 : 0}`).join('\u0001')
 
@@ -64,16 +69,22 @@ export function useFollowWindowEnvironments(): void {
       .join('\u0001'),
   )
   const environments = useEnvironments()
-  const awake = useWorkspaceStore(shownRelayRoute)
-  const listed = keyOf(environmentTargetsToFollow(environments, awake))
+  // The page of a long-lived agent shows its chat over whatever chat is behind it.
+  const resident = useOpenResident()
+  const shown = useWorkspaceStore(shownRelayRoute)
+  const awake = resident?.route ?? shown
+  const listed = keyOf([...environmentTargetsToFollow(environments, awake), ...unlistedTargets(resident)])
   useEffect(() => {
     if (!chatSourcesAvailable()) return
     // A page that reaches no other environment (a web tab) follows its own Studio's chats.
     followEnvironmentChats(
       environmentStudioAvailable()
         ? withRecordedTargets(
-            environmentTargetsToFollow(currentEnvironments(), shownRelayRoute(useWorkspaceStore.getState())),
-            windowEnvironmentTargets(useWorkspaceStore.getState()),
+            environmentTargetsToFollow(
+              currentEnvironments(),
+              openResident()?.route ?? shownRelayRoute(useWorkspaceStore.getState()),
+            ),
+            [...windowEnvironmentTargets(useWorkspaceStore.getState()), ...unlistedTargets(openResident())],
           )
         : [WINDOW_STUDIO_TARGET],
     )

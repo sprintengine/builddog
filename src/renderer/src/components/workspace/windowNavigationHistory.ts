@@ -11,7 +11,12 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
-import { isExtensionsFilter, SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
+import {
+  isExtensionsFilter,
+  RESIDENTS_SURFACE_ID,
+  SETTINGS_SURFACE_ID,
+  USAGE_SURFACE_ID,
+} from '../../store/slices/settingsSlice'
 import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
@@ -104,7 +109,12 @@ export function surfaceEntryReachable(
   getSurface: (id: string) => { readonly moduleId: string } | undefined,
   moduleEnabled: (moduleId: string) => boolean,
 ): boolean {
-  if (surfaceId === EXTENSIONS_PAGE_SURFACE_ID || surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
+  if (
+    surfaceId === EXTENSIONS_PAGE_SURFACE_ID ||
+    surfaceId === SETTINGS_SURFACE_ID ||
+    surfaceId === USAGE_SURFACE_ID ||
+    surfaceId === RESIDENTS_SURFACE_ID
+  ) {
     return true
   }
   const surface = getSurface(surfaceId)

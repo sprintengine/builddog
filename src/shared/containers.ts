@@ -220,7 +220,16 @@ export type SavedContainer = {
    */
   chat?: { workspaceId: string | null; environmentId?: string }
   /**
-   * Stopped because its chat is idle or settled. Nothing connects to it in
+   * The one container that the person's long-lived agents share
+   * (docs/design/long-lived-agents.md). It is never listed as a machine, a
+   * place or a chat's container, nor offered for deletion as one that no chat
+   * owns. Only their own switch and "Delete the agents' computer" end it.
+   */
+  residents?: true
+  /** Whether the long-lived agents' container was started with a browser allowed; a policy that changes makes it again. */
+  residentsBrowser?: boolean
+  /**
+   * Stopped because its chat, or every long-lived agent, is at rest. Nothing connects to it in
    * the background while this is set; sending its chat a message starts it.
    */
   stopped?: boolean
@@ -231,6 +240,13 @@ export function isChatContainer(
   saved: { container?: Pick<SavedContainer, 'chat'> | null } | null | undefined,
 ): boolean {
   return Boolean(saved?.container?.chat)
+}
+
+/** Whether a saved machine is the container that the long-lived agents share. */
+export function isResidentsContainer(
+  saved: { container?: Pick<SavedContainer, 'residents'> | null } | null | undefined,
+): boolean {
+  return saved?.container?.residents === true
 }
 
 /**
@@ -254,7 +270,8 @@ export function unownedChatContainers<T extends { container?: Pick<SavedContaine
  * container's chat for a paired device and to carry the device's socket
  * there. A container made by hand is listed too, with `chat: false`: the
  * server carries only the owner's own devices to it, and lists no chat for
- * it. The server reaches each at `ssh:<machine>`, a route of this desktop's
+ * it. The long-lived agents' container is told the same way, with
+ * `residents: true`: a device of the owner's starts it when it is stopped. The server reaches each at `ssh:<machine>`, a route of this desktop's
  * own records, never one a device names.
  */
 export type ChatContainerEntry = {
@@ -267,13 +284,16 @@ export type ChatContainerEntry = {
   stopped: boolean
   /** The SSH machine it runs on, by its label here; null for this computer. */
   place: string | null
-  /** Present, and false, for a container made by hand. Absent for a chat's own container. */
+  /** Present, and false, for a container that no chat owns. Absent for a chat's own container. */
   chat?: false
+  /** The container that the long-lived agents share. */
+  residents?: true
 }
 
 /**
  * Main's containers, from its saved machines, each with the label of the SSH
- * machine it runs on: the chat containers, then those made by hand.
+ * machine it runs on: the chat containers, then those made by hand
+ * and the long-lived agents'.
  */
 export function chatContainerEntriesOf(
   saved: readonly SavedSshEnvironment[],
@@ -304,6 +324,7 @@ export function chatContainerEntriesOf(
             stopped: machine.container.stopped === true,
             place: placeOf(machine.container),
             chat: false as const,
+            ...(machine.container.residents ? { residents: true as const } : {}),
           },
         ]
       : [],
@@ -326,6 +347,7 @@ export function parseChatContainerEntries(value: unknown): ChatContainerEntry[] 
         stopped: record.stopped === true,
         place: text(record.place),
         ...(record.chat === false ? { chat: false as const } : {}),
+        ...(record.chat === false && record.residents === true ? { residents: true as const } : {}),
       },
     ]
   })

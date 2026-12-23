@@ -29,6 +29,7 @@ import { SERVER_EXIT } from './bootstrap/envelope'
 import { runShutdownLegs, type ShutdownLegProgress } from './bootstrap/serve'
 import { readStudioEnvironmentId } from './environment/environment-id'
 import { copy } from '../shared/copy'
+import { RESIDENT_TOOL_TIMEOUT_MS } from './residents/computer/resident-screens'
 import { loadMachinePolicy, recordLoadedPolicy } from './policy/machine-policy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
@@ -310,6 +311,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
           transport: 'stdio',
           command: process.execPath,
           args: [studioBridgeScriptPath(platform.paths)],
+          // Only the agents' computer has a tool that waits for as long as a person may take.
+          ...(core.residentsComputer ? { toolTimeoutMs: RESIDENT_TOOL_TIMEOUT_MS } : {}),
           env: {
             BUILDDOG_USER_DATA_DIR: platform.paths.dataDir(),
             ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),

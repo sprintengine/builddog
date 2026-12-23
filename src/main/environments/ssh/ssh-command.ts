@@ -328,7 +328,10 @@ const SAFE_PATH = /^[A-Za-z0-9._/~:\\-]{1,1024}$/u
  */
 export function classifySshFailure(stderr: string, label: string, options: { batch?: boolean } = {}): SshFailure {
   const text = stderr.replace(/\r/gu, '')
-  const last = text.trim().split('\n').filter(Boolean).at(-1) ?? ''
+  // `docker start` says why on one line, and on the next only which container it was.
+  const said = text.trim().split('\n').filter(Boolean)
+  const last =
+    said.filter((line) => !/^(?:Error: )?failed to start containers: /u.test(line)).at(-1) ?? said.at(-1) ?? ''
   if (/REMOTE HOST IDENTIFICATION HAS CHANGED/u.test(text)) {
     const line = /Offending \S+ key in (\S+):(\d+)/u.exec(text)
     const knownHosts =

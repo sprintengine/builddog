@@ -53,6 +53,8 @@ function harness(
   extensions?: () => ConversationMcpServer[],
   // What the child says of its servers: its init's list, then its status answer.
   status?: { init: Array<{ name: string; status: string }>; listed: unknown[] },
+  // Takes the settings a live child is sent; left out, the child takes none.
+  flagSettings?: unknown[],
 ) {
   const options: Record<string, unknown>[] = []
   const gatewayAskedFor: string[] = []
@@ -83,6 +85,7 @@ function harness(
         wake?.()
       },
       setPermissionMode: async () => undefined,
+      ...(flagSettings ? { applyFlagSettings: async (settings: unknown) => void flagSettings.push(settings) } : {}),
       setMcpServers: async (servers: Record<string, unknown>) => {
         const answer = await register(servers)
         sent.push({ registered: servers })
@@ -290,6 +293,12 @@ test('a server that names a reference the CLI expands stays on the command line,
   assert.deepEqual(Object.keys(launch.commandLine), ['builddog', 'linear'])
   assert.deepEqual(Object.keys(launch.control), ['stripe'])
   assert.deepEqual(claudeMcpLaunch(null, []), { commandLine: {}, control: {}, env: {} })
+})
+
+test('a server with a tool that waits for a person says for how long, and no other does', () => {
+  const launch = claudeMcpLaunch({ ...GATEWAY, toolTimeoutMs: 1_860_000 }, [])
+  assert.equal((launch.commandLine.builddog as { timeout?: number }).timeout, 1_860_000)
+  assert.ok(!('timeout' in claudeMcpLaunch(GATEWAY, []).commandLine.builddog!))
 })
 
 test('a server on the command line names its literal values by reference, never carrying them', () => {
@@ -627,4 +636,39 @@ test("a connected server's tools, with what each declares about reading and dest
     { name: 'merge_pull_request', description: 'Merge a pull request', destructive: true },
     { name: 'add_comment' },
   ])
+})
+
+test('a knowledge base set while the chat is open reaches the running child, which goes on', async () => {
+  const flagSettings: unknown[] = []
+  const { adapter, firstTurn, nextTurn, sent, options } = harness(null, undefined, undefined, undefined, flagSettings)
+  await firstTurn()
+  const docs = { id: 'docs-search', name: 'docs-search', transport: 'stdio' as const, command: 'docs-mcp' }
+  adapter.setKnowledgeBase!('conv_1', {
+    knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+    mcpServers: [],
+  })
+  await nextTurn()
+  assert.deepEqual(flagSettings, [{ permissions: { allow: ['Read(//Users/dev/notes/**)'] } }])
+  assert.equal(
+    sent.some((entry) => 'registered' in entry),
+    false,
+  )
+  adapter.setKnowledgeBase!('conv_1', { knowledgeBase: { instruction: 'docs' }, mcpServers: [docs] })
+  await nextTurn()
+  assert.deepEqual(
+    sent.flatMap((entry) => ('registered' in entry ? Object.keys(entry.registered) : [])),
+    ['docs-search'],
+  )
+  assert.equal(options.length, 1)
+})
+
+test('a child that cannot take a knowledge base is replaced by one that starts with it', async () => {
+  const { adapter, firstTurn, nextTurn, options } = harness(null)
+  await firstTurn()
+  adapter.setKnowledgeBase!('conv_1', {
+    knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+  })
+  await nextTurn()
+  assert.equal(options.length, 2)
+  assert.deepEqual(options[1]?.additionalDirectories, ['/Users/dev/notes'])
 })

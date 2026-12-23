@@ -67,6 +67,8 @@ import { isExtensionEventName } from '../../../packages/extension-sdk/src/events
 import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-terminals'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
+import type { StudioResidents } from './studio-residents'
+import type { StudioResidentComputer } from './studio-resident-computer'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
@@ -229,6 +231,10 @@ export type StudioRpcConnectionOptions = {
   sharedPlaces?: Pick<SharedPlacesService, 'onChanged'>
   /** The scheduled agents: the `schedules.changed` stream. */
   schedules?: StudioSchedulesDomain
+  /** The person's long-lived agents, for `residents.changed`. */
+  residents?: Pick<StudioResidents, 'snapshot' | 'onChanged'>
+  /** Those agents' browser, for `computer.changed` and `computer.frames`. */
+  residentComputer?: Pick<StudioResidentComputer, 'followView' | 'followFrames'>
   /** The window this connection is one of Studio's own for, as main names it. */
   windowKey?: string
   /** The welcome's server-wide members: who this Studio is and what it serves. */
@@ -1774,6 +1780,37 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         options.router.skillSourceUpdatesFor(check, asking),
       ),
     'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
+    'residents.changed': (id) => {
+      const residents = options.residents
+      subscribeFeed(
+        id,
+        'residents.changed',
+        residents
+          ? (deliver) => {
+              deliver(residents.snapshot())
+              return residents.onChanged(deliver)
+            }
+          : null,
+      )
+    },
+    'computer.changed': (id, { resident }) => {
+      const computer = options.residentComputer
+      subscribeFeed(
+        id,
+        'computer.changed',
+        computer ? (deliver) => computer.followView(resident, { connectionId: options.connectionId }, deliver) : null,
+      )
+    },
+    'computer.frames': (id, { resident, maxWidth }) => {
+      const computer = options.residentComputer
+      subscribeFeed(
+        id,
+        'computer.frames',
+        computer
+          ? (deliver) => computer.followFrames({ resident, maxWidth }, { connectionId: options.connectionId }, deliver)
+          : null,
+      )
+    },
     'surfaces.panel': subscribeSurfacePanel,
     'agentSurfaces.surface': subscribeAgentSurface,
   }

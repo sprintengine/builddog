@@ -14,6 +14,7 @@ import {
 import { hostname } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
+import { pidBoot } from '../core/data-dir'
 import { processIsRunning } from '../platform/process-alive'
 import { ensurePrivateDirectory } from '../rpc/studio-rpc-listener'
 import type { ServerBootstrapEnvelope } from './envelope'
@@ -88,6 +89,8 @@ export type DetachedStartOptions = {
   env?: NodeJS.ProcessEnv
   print(line: string): void
   isRunning?: (pid: number) => boolean
+  /** When this machine's process 1 started (`pidBoot`). */
+  boot?: () => string | null
   sleep?: (ms: number) => Promise<void>
   /**
    * Starts one tree's server, with the policy that the desktop delivered, and
@@ -110,13 +113,13 @@ export class DetachedStartError extends Error {
   }
 }
 
-type LockHolder = { pid: number; hostname: string }
+type LockHolder = { pid: number; hostname: string; boot?: string }
 
 function readRunLock(runDir: string): LockHolder | null {
   try {
     const body = JSON.parse(readFileSync(join(runDir, 'studio.lock'), 'utf8')) as Partial<LockHolder>
     return typeof body.pid === 'number' && typeof body.hostname === 'string'
-      ? { pid: body.pid, hostname: body.hostname }
+      ? { pid: body.pid, hostname: body.hostname, ...(typeof body.boot === 'string' ? { boot: body.boot } : {}) }
       : null
   } catch {
     return null
@@ -321,7 +324,11 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       const record = readRecord(runDir)
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
         return fail('other-host', copy.server.bootstrap.detachedStart.aBuildDogServerIsAlready(holder.hostname))
-      if (isRunning(holder.pid)) {
+      // A lock from before this container (or machine) last started names a
+      // process that is gone, whatever has its id now, as the run lock reads it.
+      const boot = (options.boot ?? pidBoot)()
+      const stale = Boolean(holder.boot && boot && holder.boot !== boot && holder.hostname === hostname())
+      if (!stale && isRunning(holder.pid)) {
         if (!options.replace) {
           options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readRecord(runDir) })}`)
           return 0

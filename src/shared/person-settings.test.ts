@@ -55,6 +55,7 @@ function everyFieldSet(): AgentLaunchSettings {
     autoCompactChats: true,
     projectNewChatWorktree: { '/Users/dev/repo': false },
     dog: { enabled: true },
+    residents: { enabled: true },
     speech: { provider: 'local', polish: true, language: 'en', dictionary: [{ term: 'BuildDog', misspellings: [] }] },
   })
 }

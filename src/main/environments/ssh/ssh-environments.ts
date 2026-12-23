@@ -44,7 +44,7 @@ import {
   type SshDestination,
 } from './ssh-command'
 import { SshEnvironment, type SshServerConnection } from './ssh-environment'
-import type { ContainerHost } from '../../../shared/containers'
+import { isResidentsContainer, type ContainerHost } from '../../../shared/containers'
 import { dockerCommand, removalOutcome } from '../container/container-scripts'
 import {
   holdStdinUntil,
@@ -240,9 +240,10 @@ export class SshEnvironments {
     this.usedListeners.push(listener)
   }
 
-  /** A window has a chat's container's chat open: counted as use while the container runs. */
+  /** A window has a chat in a chat's container, or in the long-lived agents', open: counted as use while the container runs. */
   markChatContainerUsed(id: string): void {
-    if (!this.get(id)?.container?.chat || this.stopped(id) || !this.connection(id)) return
+    const container = this.get(id)?.container
+    if (!(container?.chat || container?.residents) || this.stopped(id) || !this.connection(id)) return
     for (const listener of this.usedListeners) listener(id)
   }
 
@@ -637,6 +638,9 @@ export class SshEnvironments {
     // A container is not connected while the managed policy turns containers off.
     const refused = this.get(id)?.container ? containerPolicyRefusal() : null
     if (refused) return { ok: false, message: refused }
+    // The long-lived agents' container is woken by their computer alone, which checks the switch and the image first.
+    if (this.stopped(id) && isResidentsContainer(this.get(id)))
+      return { ok: false, message: copy.main.environments.container.residentsComputer.asleep }
     // The person asked for it: a chat's container that was stopped is started again.
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     // The person asked: ssh may ask them things, so the broker listens first.
@@ -652,6 +656,11 @@ export class SshEnvironments {
   disconnect(id: string): SshEnvironmentResult {
     this.machines.get(id)?.disconnect()
     return { ok: true }
+  }
+
+  /** Let a machine's session go, as `disconnect` does, but leave it free to be connected again in the background. */
+  rest(id: string): void {
+    this.machines.get(id)?.rest()
   }
 
   async stopServer(id: string): Promise<SshEnvironmentResult> {
@@ -929,6 +938,8 @@ export class SshEnvironments {
     // A chat's container stopped while its chat rests: nothing in the background starts it.
     if (this.stopped(id)) return false
     if (this.get(id)?.container && containerPolicyRefusal()) return false
+    // The agents' computer is listed before Docker has made it, and a window asks for each machine that is listed.
+    if (isResidentsContainer(this.get(id)) && this.get(id)?.container?.provisioning) return false
     if (machine.current()) return true
     const timer = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref?.())
     return Promise.race([
@@ -958,10 +969,15 @@ export class SshEnvironments {
        * gone, or the machine it ran on gone). Nothing on its host is touched.
        */
       recordOnly?: boolean
+      /** Asked by the long-lived agents' own computer, which alone may drop its container's record. */
+      residents?: boolean
     } = {},
   ): Promise<SshEnvironmentResult & { containers?: string[] }> {
     const machine = this.machines.get(id)
     const saved = this.get(id)
+    // What every long-lived agent has is in it, so no other way to forget a machine reaches it.
+    if (isResidentsContainer(saved) && !options.residents)
+      return { ok: false, message: copy.main.environments.container.residentsComputer.notDeletedHere }
     if (saved?.container && options.recordOnly) {
       this.dropRecord(id)
       await this.deps.onForget?.(saved, { clearBrowsingData: options.clearBrowsingData === true })
@@ -1021,11 +1037,24 @@ export class SshEnvironments {
    * let go and Docker stops it. Its files stay.
    */
   async stopChatContainer(id: string): Promise<SshEnvironmentResult> {
-    const saved = this.get(id)
-    if (!saved?.container?.chat)
+    if (!this.get(id)?.container?.chat)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
     const refused = containerPolicyRefusal()
     if (refused) return { ok: false, message: refused }
+    return this.stopContainer(id)
+  }
+
+  /** Stop the long-lived agents' container, whatever the policy says now: one that it turned off is stopped too. */
+  async stopResidentsContainer(id: string): Promise<SshEnvironmentResult> {
+    if (!isResidentsContainer(this.get(id)))
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    return this.stopContainer(id)
+  }
+
+  private async stopContainer(id: string): Promise<SshEnvironmentResult> {
+    const saved = this.get(id)
+    if (!saved?.container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
     this.updateContainer(id, { stopped: true })
     this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)
@@ -1046,9 +1075,24 @@ export class SshEnvironments {
    * start`). Answered once its server answers, or with why not.
    */
   async startChatContainer(id: string, ms = 120_000): Promise<SshEnvironmentResult> {
-    const saved = this.get(id)
-    if (!saved?.container?.chat)
+    if (!this.get(id)?.container?.chat)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    return this.startContainer(id, ms)
+  }
+
+  /** Start the long-lived agents' container, as a chat's is started. */
+  async startResidentsContainer(id: string, ms = 120_000): Promise<SshEnvironmentResult> {
+    if (!isResidentsContainer(this.get(id)))
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    // A connect that failed before, such as while Docker was off, holds a machine. This asks Docker again.
+    if (!this.connection(id)) this.rest(id)
+    const started = await this.startContainer(id, ms)
+    if (started.ok) return started
+    const said = this.machines.get(id)?.summary().stateText ?? ''
+    return { ok: false, message: copy.main.environments.container.residentsComputer.didNotStart(said) }
+  }
+
+  private async startContainer(id: string, ms: number): Promise<SshEnvironmentResult> {
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     if (this.connection(id)) return { ok: true }
     this.starting.add(id)
