@@ -20,6 +20,7 @@ import type { ConversationImageAttachment } from '../../../shared/conversation-r
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
 import {
+  CONVERSATION_FAST_MODE_CAPABILITY,
   parseConversationWireHighlight,
   readConversationSkillArtwork,
 } from '../../../../packages/conversation-protocol/src/public'
@@ -363,6 +364,8 @@ export type EnvironmentChatLaunch = {
   cliModel?: string
   permissionPreset?: string
   effort?: string
+  /** At its model's faster speed; a machine that does not take it starts the chat at the standard one. */
+  fast?: true
   worktree?: MeshNewChatWorktree
   /** Pictures that go with the first message, staged there once the chat exists. */
   images?: ConversationImageAttachment[]
@@ -500,9 +503,14 @@ export async function createEnvironmentChat(
             { onPayload: (setup) => onSetup(setup.steps) },
           )
         : null
-    const created = await client.rpc['conversation.create'](
-      create as Parameters<StudioClient['rpc']['conversation.create']>[0],
-    ).finally(() => stopSetup?.())
+    // A server that keeps no faster speed starts the chat at the standard one.
+    const fast =
+      launch.fast && client.welcome.conversation.capabilities.includes(CONVERSATION_FAST_MODE_CAPABILITY)
+        ? { fast: true }
+        : {}
+    const created = await client.rpc['conversation.create']({ ...create, ...fast } as Parameters<
+      StudioClient['rpc']['conversation.create']
+    >[0]).finally(() => stopSetup?.())
     if (!carries) return { created, first: null, environmentId }
     // The first message, with its pictures and files, the way a chat there is sent one.
     const sessionId = created.conversation.sessionId

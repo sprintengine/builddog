@@ -206,7 +206,7 @@ import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli, type CliRuntime } from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
-import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
+import { chatProvider, hasFastMode, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
@@ -731,7 +731,7 @@ export function ConversationScreen({
     setSheet(null);
     if (accessReturn) sheetHandoff.after(() => setSheet(accessReturn));
   };
-  const [changing, setChanging] = useState<"model" | "permission" | null>(null);
+  const [changing, setChanging] = useState<"model" | "permission" | "fast" | null>(null);
   // What the last switch said: the desktop's caveat (a switch mid-turn applies
   // from the next turn) or why it refused. A row in the composer's tray,
   // cleared by the next pick, by a dismiss, and, for a caveat, once the turn
@@ -754,6 +754,16 @@ export function ConversationScreen({
     setChanging("model");
     setControlNote(null);
     const result = await chat.setModel(modelId);
+    if (!mounted.current) return;
+    setChanging(null);
+    if (!result.ok) setControlNote({ text: result.message, alert: true });
+    else if (result.notice) setControlNote({ text: result.notice, alert: false });
+  };
+  const chooseFast = async (on: boolean) => {
+    if (changing) return;
+    setChanging("fast");
+    setControlNote(null);
+    const result = await chat.setFastMode(on);
     if (!mounted.current) return;
     setChanging(null);
     if (!result.ok) setControlNote({ text: result.message, alert: true });
@@ -2441,6 +2451,11 @@ export function ConversationScreen({
                     sheetHandoff.after(() => setSheet("permission"));
                   },
                 }
+              : null
+          }
+          fast={
+            canAct && hasFastMode(pickerProvider, activeThread.modelId || null)
+              ? { on: activeThread.fast === true, onChange: (on) => void chooseFast(on) }
               : null
           }
           // A chat whose CLI cannot switch mid-conversation shows its list

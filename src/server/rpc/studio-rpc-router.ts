@@ -1399,6 +1399,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'conversation.messageSubagent': (p, asking) => plainCommand(asking, p, { kind: 'messageSubagent', ...members(p) }),
     'conversation.setReasoningEffort': (p, asking) =>
       plainCommand(asking, p, { kind: 'setReasoningEffort', ...members(p) }),
+    'conversation.setFastMode': (p, asking) => plainCommand(asking, p, { kind: 'setFastMode', ...members(p) }),
     'conversation.mcpServerAction': async (p, asking) => {
       const done = await command(asking, p, { kind: 'mcpServerAction', ...members(p) })
       if (!done.ok) return done

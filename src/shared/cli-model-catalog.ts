@@ -173,6 +173,7 @@ export function mergeCliModelCatalog(
       ...(isNewDiscoveredRow(model.firstSeenAt, manifestEntryOf(model.id.trim(), manifestByName), now)
         ? { isNew: true as const }
         : {}),
+      ...(model.supportsFastMode === true ? { fastMode: true as const } : {}),
       ...tagsOf(known, model.id.trim()),
     })
   }

@@ -318,6 +318,11 @@ type Session = {
   // The person's own config says how Codex summarises its thinking, so no
   // turn asks for anything else.
   ownReasoningSummary?: boolean
+  // The person's own config names a speed, which only the chat's switch overrides.
+  ownServiceTier?: boolean
+  // The thread is on its model's faster speed. Codex keeps a turn's speed on
+  // the thread, a resumed one included, so leaving it has to be said.
+  threadFast?: boolean
   // The thread runs under the bypass policy, which leaves Codex asking about
   // the few commands that its own rules hold back (CODEX_NEVER_ASK).
   neverAsks: boolean
@@ -1950,6 +1955,7 @@ export function createCodexConversationProvider(
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
         const config = await codexConfig(transport, state.input.workspaceRoot)
         state.ownReasoningSummary = Boolean(config?.model_reasoning_summary)
+        state.ownServiceTier = Boolean(config?.service_tier)
         const threadParams = {
           cwd: state.input.workspaceRoot,
           ...(state.input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: state.input.modelId } : {}),
@@ -2029,6 +2035,7 @@ export function createCodexConversationProvider(
         const id = text(record(result.thread).id)
         if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
+        state.threadFast = result.serviceTier === 'priority' || result.serviceTier === CODEX_FAST_TIER
         state.forkFrom = null
         void publishSkills(state)
         void refreshMcpServers(state)
@@ -2267,6 +2274,7 @@ export function createCodexConversationProvider(
             threadId: state.threadId,
             ...(input.modelId !== CONVERSATION_DEFAULT_MODEL_ID ? { model: input.modelId } : {}),
             ...(input.reasoningEffort ? { effort: input.reasoningEffort } : {}),
+            ...codexTurnTier(state, input.fast),
             // Codex sends its thinking only when it is asked to summarise it,
             // and its own default is not to. A turn's choice stays with the
             // thread, and `auto` is what its terminal shows.
@@ -2281,6 +2289,7 @@ export function createCodexConversationProvider(
               : {}),
           })
           if (state.turn) state.turn.nativeId = text(record(result.turn).id) || state.turn.nativeId
+          if (input.fast !== undefined || !state.ownServiceTier) state.threadFast = input.fast === true
           // Codex has the conversation now; until here a failed start owes it
           // to the next message, after a restart too (`historySeeded`).
           if (seeding) {
@@ -2680,6 +2689,24 @@ async function codexConfig(
   } catch {
     return null
   }
+}
+
+/** Codex's name for its faster speed. A newer one answers it as `priority`, and takes both. */
+const CODEX_FAST_TIER = 'fast'
+
+/**
+ * The speed a turn asks for. The standard one is named (`null`) wherever the
+ * chat's model has a faster one, so that the chat runs at what its switch
+ * shows. A model that has none is asked for nothing, unless the thread is still
+ * on the faster speed that an earlier model had.
+ */
+export function codexTurnTier(
+  state: { threadFast?: boolean; ownServiceTier?: boolean },
+  fast: boolean | undefined,
+): { serviceTier?: string | null } {
+  if (fast === true) return { serviceTier: CODEX_FAST_TIER }
+  if (fast === false || (state.threadFast && !state.ownServiceTier)) return { serviceTier: null }
+  return {}
 }
 
 /**

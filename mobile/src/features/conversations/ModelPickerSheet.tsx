@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { Toggle } from "../../components/Toggle";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CheckIcon, ChevronIcon, CliLogo, iconSize } from "../../components/glyphs";
 import { SearchField } from "../../components/SearchField";
@@ -61,6 +62,7 @@ export function ModelPickerSheet({
   locked = false,
   leading,
   effort,
+  fast,
   access,
   footer,
   onDismiss,
@@ -84,6 +86,8 @@ export function ModelPickerSheet({
     defaultLevel: string | null;
     onChange: (next: string | null) => void;
   } | null;
+  /** The model's faster speed; the host passes it only for a model that has one. */
+  fast?: { on: boolean; onChange: (on: boolean) => void } | null;
   /** The Access row: the preset, in its sheet a tap away. */
   access?: { label: string; onPress: () => void } | null;
   footer?: ReactNode;
@@ -210,6 +214,16 @@ export function ModelPickerSheet({
 
       {effort && levels.length ? (
         <EffortRamp defaultLevel={effort.defaultLevel} levels={levels} onChange={effort.onChange} value={effort.value} />
+      ) : null}
+
+      {fast ? (
+        <View style={styles.kv}>
+          <View style={styles.rowText}>
+            <Text style={styles.kvKey}>{copy.ui.cliModelPicker.fast}</Text>
+            <Text style={styles.fastCosts}>{copy.ui.cliModelPicker.fastCosts}</Text>
+          </View>
+          <Toggle label={copy.ui.cliModelPicker.fast} onValueChange={fast.onChange} value={fast.on} />
+        </View>
       ) : null}
 
       {access ? (
@@ -596,6 +610,10 @@ const createStyles = (theme: Theme) => {
       fontSize: 16,
       color: colors.textPrimary,
       flex: 1,
+    },
+    fastCosts: {
+      ...typography.meta,
+      color: colors.textMuted,
     },
     kvValue: {
       ...typography.body,

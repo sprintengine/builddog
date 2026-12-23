@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (the faster speed of a model)
+
+- `conversation.setFastMode` (`{ key, commandId, on }`) turns the faster speed of
+  a chat's model on or off from its next turn, and a create takes `fast`. Both go
+  with `conversation-fast-mode`. `PluginModelOption.fastMode` marks a model that
+  has one. A server built before it is not sent either.
+
 ### Added (a secret that an agent or an extension asks for)
 
 - The push topic `agentSecrets.asks` (`{ key }`) sends every password, key or

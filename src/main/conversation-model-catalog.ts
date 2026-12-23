@@ -13,6 +13,7 @@
 import {
   CONVERSATION_DEFAULT_MODEL_ID,
   CONVERSATION_MAX_MODEL_OPTIONS,
+  parseConversationWireModelTraits,
   type ConversationWireModels,
 } from '../../packages/conversation-protocol/src'
 import { mergeCliModelCatalog, type DiscoveredCliModelCatalog } from '../shared/cli-model-catalog'
@@ -83,8 +84,21 @@ export function createConversationModelCatalog(
     for (const option of listed) {
       if (!kept.has(option)) continue
       const label = option.label?.trim()
-      options.push({ id: option.id, ...(label && label.length <= MAX_MODEL_LABEL_CHARS ? { label } : {}) })
+      options.push({
+        id: option.id,
+        ...(label && label.length <= MAX_MODEL_LABEL_CHARS ? { label } : {}),
+        ...parseConversationWireModelTraits(option),
+      })
     }
-    return { cli, cliLabel: entry.displayName, options }
+    // The CLI's own default has no row, and what it can do is still offered.
+    const defaultModel = parseConversationWireModelTraits(
+      merged.options.find((option) => option.id === CONVERSATION_DEFAULT_MODEL_ID),
+    )
+    return {
+      cli,
+      cliLabel: entry.displayName,
+      options,
+      ...(Object.keys(defaultModel).length > 0 ? { defaultModel } : {}),
+    }
   }
 }

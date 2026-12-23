@@ -15,6 +15,7 @@ const {
   EFFORT_UNSET_LABEL,
   NOT_LISTED_NOTE,
   chatProvider,
+  hasFastMode,
   choosePickerRow,
   costliestEffort,
   effortLabel,
@@ -294,6 +295,24 @@ test("an open chat offers its own CLI's models, matched to the catalog by id for
   const bare = chatProvider(models, null, null);
   assert.deepEqual(bare.rows.map((row) => row.name), ["Claude Code", "Opus 5", "claude-fable-5", "Local"]);
   assert.equal(bare.providerLabel, "Claude Code");
+});
+
+test("the Fast switch is offered only for a model that the desktop says has it", () => {
+  const provider = chatProvider(
+    {
+      cli: "codex",
+      cliLabel: "Codex",
+      liveModelSwitch: true,
+      options: [{ id: "quick", fastMode: true }, { id: "plain" }],
+      defaultModel: { fastMode: true },
+    },
+    null,
+    "quick",
+  );
+  assert.equal(hasFastMode(provider, "quick"), true);
+  assert.equal(hasFastMode(provider, "plain"), false);
+  assert.equal(hasFastMode(provider, null), true, "the CLI's own default says it apart from the list");
+  assert.equal(hasFastMode(null, "quick"), false);
 });
 
 test("the effort ramp: Auto first, the CLI's levels after it, the last one the costliest", () => {

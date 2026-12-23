@@ -1683,6 +1683,9 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   `/effort` are offered as a local chat's are, reading the level the machine
   lists the chat at; a change is written to the chat's record over there,
   which every turn after runs at, whichever device sends it.
+- **Its faster speed is set from here** (2026-12-23). Where the machine
+  advertises `conversation-fast-mode`, the model picker's Fast switch is offered
+  as a local chat's is, for a model that the machine lists as having one.
 - **Its MCP servers are reconnected and switched from here** (2026-10-25).
   Where the machine advertises `conversation-mcp-server-actions` and lists the
   chat's provider as taking the action, the "+" menu's server rows over a

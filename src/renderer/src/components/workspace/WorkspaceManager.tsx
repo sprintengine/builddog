@@ -3078,7 +3078,12 @@ export default function WorkspaceManager() {
   // its model. Missing-key/unavailable states are handled downstream by
   // AgentChatView.
   const spawnConversationAgent = (
-    confirm: { provider?: { providerId: string; modelId: string }; cli?: AgentCli; reasoning?: string | null },
+    confirm: {
+      provider?: { providerId: string; modelId: string }
+      cli?: AgentCli
+      reasoning?: string | null
+      fast?: true
+    },
     skills?: WorkspaceSkill[],
     placement?: AgentSpawnPlacement,
   ) => {
@@ -3112,6 +3117,7 @@ export default function WorkspaceManager() {
         permissionPreset: resolveCliPermissionPreset(confirm.cli, agentSpawnPermissionPreset),
         ...cliPermissionModeLaunch(confirm.cli),
         reasoning: confirm.reasoning,
+        ...(confirm.fast ? { fast: confirm.fast } : {}),
       }),
       // The typed prompt is the chat's first message, sent as soon as the chat
       // is ready — the same promise a terminal agent's startup prompt makes.

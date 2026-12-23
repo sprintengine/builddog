@@ -107,6 +107,7 @@ import {
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { setMachineLaunchEnvReader } from '../../main/terminal-launch'
 import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
+import { discoveredModelTraits } from '../../shared/chat-model-traits'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
@@ -764,6 +765,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
     },
+    fastMode: ({ workspaceId, agentId }) => ({
+      on: workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.conversationFast === true,
+      clear: () =>
+        void workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { conversationFast: undefined }, 'system'),
+    }),
+    modelTraits: async (providerId, modelId) =>
+      discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId),
     releasableAskHold: ({ workspaceId, agentId }) => {
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       if (!agent?.conversationModeHeld || agent.conversationMode !== 'ask' || agent.subagentReadOnly) return null
@@ -1669,6 +1677,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             }),
         reasoningEffortOf: (key) =>
           workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationReasoningEffort,
+        fastOf: (key) => workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.conversationFast === true,
         // A phone's switch moves the chat's record as the chat view's own does,
         // through the same bus, so it outlives the session it was applied to.
         writeAgentChoice: (key, patch) => {

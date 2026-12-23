@@ -18,6 +18,7 @@
 import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
+import { pickedModelTraits, type ChatModelTraits } from "../../../../src/shared/chat-model-traits";
 import type { CliCatalogModel, CliReasoningLevel, CliRuntime } from "./launchLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -29,7 +30,7 @@ export type PickerModel = {
   familyDefault?: boolean;
   contextLabel?: string;
   isNew?: boolean;
-};
+} & ChatModelTraits;
 
 /** One context window a family offers: the id it selects and what it is called ("Standard", "1M"). */
 export type PickerVariant = { id: string; label: string; base: boolean };
@@ -80,7 +81,15 @@ export type PickerProvider = {
   levels: EffortLevel[];
   /** The level it runs at when none is passed, where it names one. */
   defaultLevel: string | null;
+  /** Its models, and what its own default can do where that has no entry among them. */
+  models?: readonly PickerModel[];
+  defaultModel?: ChatModelTraits;
 };
+
+/** Whether the picked model has a faster speed: the sheet shows the Fast switch only then. */
+export function hasFastMode(provider: PickerProvider | null, model: string | null): boolean {
+  return pickedModelTraits(provider?.models, model, provider?.defaultModel).fastMode === true;
+}
 
 /** What is picked: the CLI (null is New's "Desktop default") and its model (null is the CLI's own default). */
 export type PickerSelection = { cli: string | null; model: string | null };
@@ -233,6 +242,7 @@ function catalogModels(models: readonly CliCatalogModel[]): PickerModel[] {
     familyDefault: model.familyDefault,
     contextLabel: model.contextLabel,
     ...(model.isNew ? { isNew: true } : {}),
+    ...(model.fastMode ? { fastMode: true as const } : {}),
   }));
 }
 
@@ -259,6 +269,7 @@ export function newChatProviders(runtimes: readonly CliRuntime[]): PickerProvide
       rows: providerRows({ cli: runtime.id, label: runtime.displayName, providerLabel, models }),
       levels,
       defaultLevel: levels.length ? (runtime.defaultReasoningLevel ?? null) : null,
+      models,
     });
   }
   return providers;
@@ -284,6 +295,7 @@ export function chatProvider(
     return {
       id: option.id,
       ...(label ? { label } : {}),
+      ...(option.fastMode ? { fastMode: true as const } : {}),
       ...(known
         ? { family: known.family, familyDefault: known.familyDefault, contextLabel: known.contextLabel, ...(known.isNew ? { isNew: true } : {}) }
         : {}),
@@ -298,6 +310,8 @@ export function chatProvider(
     rows: providerRows({ cli: models.cli, label, providerLabel, models: pickerModels, current }),
     levels: [],
     defaultLevel: null,
+    models: pickerModels,
+    ...(models.defaultModel ? { defaultModel: models.defaultModel } : {}),
   };
 }
 

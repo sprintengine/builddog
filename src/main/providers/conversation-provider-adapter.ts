@@ -305,6 +305,9 @@ export type ConversationMessage = {
 
 export type MockAdapterTurnInput = MockAdapterSessionInput & {
   reasoningEffort?: string
+  // The model's faster speed (true) or its standard one (false). Absent for a
+  // model that has no faster one.
+  fast?: boolean
   mode?: 'default' | 'plan' | 'ask'
   turnId: string
   requestId: string

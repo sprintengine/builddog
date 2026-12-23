@@ -563,6 +563,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
     Pick<
       ConversationTransport,
       | 'setModel'
+      | 'setFastMode'
       | 'attachment'
       | 'rewind'
       | 'handoff'
@@ -800,6 +801,10 @@ export function createStudioConversationParts(
           modelId: input.modelId,
           commandId: input.commandId ?? commandId(),
         }),
+      ),
+    setFastMode: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.setFastMode', { key: refOf(input.key), on: input.on, commandId: commandId() }),
       ),
     attachment: (input) => outcome(() => ask(client, 'conversation.attachment', { ref: input.ref })),
     rewind: (input) =>

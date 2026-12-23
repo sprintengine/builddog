@@ -96,6 +96,7 @@ import {
   parseConversationWireModelOptions,
   type ConversationWireModelOption,
 } from '../../../../../packages/conversation-protocol/src/public'
+import { pickedModelTraits } from '../../../../shared/chat-model-traits'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import {
@@ -3546,6 +3547,11 @@ function ConversationChatBodyAt({
         capabilities?.reasoningEfforts,
       )
     : null
+  const pickedChatTraits = pickedModelTraits(
+    chatCliOption?.modelSelection?.options,
+    chatModel,
+    chatCliOption?.defaultModel,
+  )
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
     : []
@@ -3612,6 +3618,26 @@ function ConversationChatBodyAt({
     }
     updateBinding({ conversationReasoningEffort: effort })
     if (sessionId) setPermissionNotice(appCopy.panels.agentChatView.reasoningEffortAppliesFromThe)
+  }
+  // The chat's faster speed is kept by the server that runs it, which reads it
+  // at every turn whichever device sends it, so this view asks and then shows.
+  const fast = agent?.conversationFast === true && pickedChatTraits.fastMode === true
+  const changeFast = (on: boolean) => {
+    setActionError(null)
+    setPermissionNotice(null)
+    void transport
+      .setFastMode({ key: { workspaceRoot: binding.sessionRoot ?? '', workspaceId, agentId }, on })
+      .then((result) => {
+        if (!result.ok) {
+          setActionError(result.message)
+          return
+        }
+        updateBinding({ conversationFast: on ? true : undefined })
+        setPermissionNotice(result.notice ?? null)
+      })
+      .catch((error: unknown) =>
+        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeFast),
+      )
   }
   const cycleEffortRef = useRef(() => {})
   cycleEffortRef.current = () =>
@@ -6566,6 +6592,7 @@ function ConversationChatBodyAt({
                         selectModel(conversation.providerId, next ?? CONVERSATION_DEFAULT_MODEL_ID)
                       }
                       onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
+                      {...(pickedChatTraits.fastMode ? { fast: { on: fast, onChange: changeFast } } : {})}
                       {...(modelLocked && modelSwitch
                         ? { groupNote: { cli: chatCli, note: appCopy.panels.agentChatView.modelIsSetOnceThe } }
                         : {})}

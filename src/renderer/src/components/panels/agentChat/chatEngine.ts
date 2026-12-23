@@ -1,5 +1,6 @@
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import type { ConversationWireModelOption } from '../../../../../../packages/conversation-protocol/src/public'
+import { pickedModelTraits } from '../../../../../shared/chat-model-traits'
 import { copy } from '../../../../../shared/copy'
 
 // How a chat agent's engine chip reads its CLI's catalog row.
@@ -15,6 +16,7 @@ export function lockedChatEngineOption(option: CliRuntimeOption, model: string |
   if (!option.modelSelection) return option
   return {
     ...option,
+    ...(model ? {} : { defaultModel: pickedModelTraits(option.modelSelection.options, null, option.defaultModel) }),
     modelSelection: {
       ...option.modelSelection,
       options: model ? option.modelSelection.options.filter((entry) => entry.id === model) : [],

@@ -10,6 +10,7 @@
 
 import type { AgentCli } from '../../../../shared/workspace'
 import type { PluginModelCatalog, PluginReasoningCatalog } from '../../../../shared/plugin-manifest'
+import type { ChatModelTraits } from '../../../../shared/chat-model-traits'
 import type { ModuleChatRuntimeOption } from '../../../../shared/modules/conversation-service'
 
 export { buildModelFamilies, familyForModel, type CliModelFamily } from '../../../../shared/cli-model-families'
@@ -23,6 +24,8 @@ export type CliRuntimeOption = {
   modelSelection?: PluginModelCatalog
   reasoningSelection?: PluginReasoningCatalog
   hostedVia?: 'claude-code'
+  /** What the CLI's own default model can do, where the row's list has no entry for it. */
+  defaultModel?: ChatModelTraits
 }
 
 /**

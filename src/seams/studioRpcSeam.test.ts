@@ -432,6 +432,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     // And a chat's effort, its MCP servers and its agent's restart, as a chat
     // followed from another desktop uses them.
     'conversation.setReasoningEffort': 'request',
+    'conversation.setFastMode': 'request',
     'conversation.mcpServerAction': 'request',
     'conversation.restartSession': 'request',
     // And scheduling a message for a time, sending one early or deleting it.

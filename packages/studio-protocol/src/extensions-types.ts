@@ -917,7 +917,12 @@ export type PluginSkillInvocation = {
   mentionPrefix?: string
 }
 
-export type PluginModelOption = { id: string; label?: string }
+export type PluginModelOption = {
+  id: string
+  label?: string
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true
+}
 export type PluginReasoningOption = { id: string; label?: string }
 
 /**

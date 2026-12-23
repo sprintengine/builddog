@@ -68,6 +68,10 @@ The slash list offers every command that the agent reports, with none held back 
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
 `agentEffortCommand` in `composerAppCommands.ts`), and a cleared context draws a line in the chat.
+The Fast switch in the model picker shows only for a model whose CLI says that it has a faster speed
+(`src/shared/chat-model-traits.ts`). It is off until a person turns it on, since it can cost more. The chat's
+record holds it (`conversationFast`), each turn reads it (`turnSpeed` in `src/main/conversation-runtime.ts`), and
+a turn on a model without it clears it. A chat on Codex's own default model shows no switch.
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).

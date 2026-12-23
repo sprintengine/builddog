@@ -24,6 +24,8 @@ type Options = {
   // How the child answers a live effort change: takes it, refuses it, or has
   // no such request (a Claude Code older than it).
   effort?: 'applies' | 'refuses' | 'absent'
+  // More members on each result, such as the speed that the turn ran at.
+  result?: Record<string, unknown>
   // How the child answers a live permission-mode change: refuses-once turns
   // the first request down and takes the rest.
   modes?: 'applies' | 'refuses' | 'refuses-once'
@@ -34,6 +36,7 @@ type Options = {
 function harness(options: Options = {}) {
   const spawned: Array<Record<string, unknown>> = []
   const effortCalls: unknown[] = []
+  const fastCalls: unknown[] = []
   const modeCalls: string[] = []
   const sent: string[] = []
   let finishAgent = (): void => undefined
@@ -71,7 +74,14 @@ function harness(options: Options = {}) {
             },
           )
         }
-        push({ type: 'result', subtype: 'success', is_error: false, result: 'On it.', session_id: 'sess_1' })
+        push({
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          result: 'On it.',
+          session_id: 'sess_1',
+          ...options.result,
+        })
       }
     })()
     finishAgent = () =>
@@ -100,7 +110,8 @@ function harness(options: Options = {}) {
         ? {}
         : {
             applyFlagSettings: async (settings: Record<string, unknown>) => {
-              effortCalls.push(settings.effortLevel)
+              if ('fastMode' in settings) fastCalls.push(settings.fastMode)
+              else effortCalls.push(settings.effortLevel)
               if (options.effort === 'refuses') throw new Error('Unsupported control request')
             },
           }),
@@ -129,6 +140,7 @@ function harness(options: Options = {}) {
     adapter,
     spawned,
     effortCalls,
+    fastCalls,
     modeCalls,
     sent,
     run,
@@ -269,5 +281,34 @@ test('skills attached while an agent works wait for it, and the message does not
     'The attached skills will apply to your messages once the background work in this chat finishes.',
   ])
   expect(chat.sent.at(-1)).not.toContain('Use the attached skills')
+  await chat.adapter.disposeAll()
+})
+
+test('the faster speed goes to the running child, once for each change, and off is said for a model that has it', async () => {
+  const chat = harness({ effort: 'applies', result: { fast_mode_state: 'on' } })
+  await chat.adapter.startSession(TURN)
+  // A model with no faster speed is told nothing.
+  await chat.run({})
+  expect(chat.fastCalls).toEqual([])
+  await chat.run({ turnId: 'turn_2', fast: true })
+  const third = await chat.run({ turnId: 'turn_3', fast: true })
+  expect(chat.fastCalls).toEqual([true])
+  expect(chat.notices(third)).toEqual([])
+  await chat.run({ turnId: 'turn_4', fast: false })
+  await chat.run({ turnId: 'turn_5' })
+  expect(chat.fastCalls).toEqual([true, false])
+  expect(chat.spawned).toHaveLength(1)
+  await chat.adapter.disposeAll()
+})
+
+test('a chat is told once when Claude takes the faster speed and does not run at it', async () => {
+  const chat = harness({
+    effort: 'applies',
+    result: { fast_mode_state: 'off', fast_mode_disabled_reason: 'extra_usage_disabled' },
+  })
+  await chat.adapter.startSession(TURN)
+  const told = 'Fast didn’t run because extra usage is off for your Claude account. Replies run at the normal speed.'
+  expect(chat.notices(await chat.run({ fast: true }))).toEqual([told])
+  expect(chat.notices(await chat.run({ turnId: 'turn_2', fast: true }))).toEqual([])
   await chat.adapter.disposeAll()
 })

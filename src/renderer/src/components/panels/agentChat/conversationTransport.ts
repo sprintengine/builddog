@@ -168,6 +168,12 @@ export type ConversationTransport = {
    * (`conversation-reasoning-effort`).
    */
   setReasoningEffort?(input: { sessionId: string; effort?: string }): Promise<ConversationTransportResult>
+  /**
+   * Turn the faster speed of the chat's model on or off from its next turn, on
+   * the machine that runs the chat, whose record every turn reads. Offered
+   * only for a model that the chat's catalog says has one.
+   */
+  setFastMode(input: { key: ConversationKey; on: boolean }): Promise<ConversationTransportResult>
   // The chat's server holds its queue, keeps its scheduled messages and sends
   // the resume after a usage limit. Each call names the chat (`key`), as the
   // view keys every call; a paired machine's transport names it by its own key.
@@ -569,6 +575,7 @@ function studioCalls(
     respond: (input) => parts().respond(input),
     setPermissionPreset: (input) => parts().setPermissionPreset(input),
     setModel: (input) => parts().setModel(input),
+    setFastMode: (input) => parts().setFastMode(input),
     attachment: (input) => parts().attachment(input),
     rewind: (input) => parts().rewind(input),
     handoff: (input) => parts().handoff(input),

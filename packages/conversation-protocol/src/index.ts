@@ -91,7 +91,12 @@ export const CONVERSATION_WIRE_PERMISSION_PRESETS: readonly ConversationWirePerm
   'bypass',
 ]
 /** One model a chat can switch to: the id its CLI takes, and the name the desktop's own picker shows. */
-export type ConversationWireModelOption = { id: string; label?: string }
+export type ConversationWireModelOption = { id: string; label?: string } & ConversationWireModelTraits
+/** What one model can do that another of the same CLI may not. */
+export type ConversationWireModelTraits = {
+  /** The model has a faster speed, which can cost more (`setFastMode`). Absent, it has none. */
+  fastMode?: true
+}
 /**
  * The chat's CLI and the models it can switch between — the same rows the
  * desktop's own picker offers for that CLI. A switch stays within the CLI;
@@ -108,6 +113,8 @@ export type ConversationWireModels = {
    */
   liveModelSwitch: boolean
   options: ConversationWireModelOption[]
+  /** What the CLI's own default model can do, where the CLI says; it has no row in `options`. */
+  defaultModel?: ConversationWireModelTraits
 }
 export type ConversationWireThread = ConversationWireKey & {
   title: string
@@ -394,7 +401,20 @@ export function parseConversationWireModels(value: unknown): ConversationWireMod
   if (typeof value.liveModelSwitch !== 'boolean') return null
   const options = parseConversationWireModelOptions(value.options)
   if (!options) return null
-  return { cli: value.cli, cliLabel: value.cliLabel, liveModelSwitch: value.liveModelSwitch, options }
+  const defaultModel = parseConversationWireModelTraits(value.defaultModel)
+  return {
+    cli: value.cli,
+    cliLabel: value.cliLabel,
+    liveModelSwitch: value.liveModelSwitch,
+    options,
+    ...(Object.keys(defaultModel).length > 0 ? { defaultModel } : {}),
+  }
+}
+
+/** A model's traits as the wire carries them; one in the wrong shape reads as not there. */
+export function parseConversationWireModelTraits(value: unknown): ConversationWireModelTraits {
+  if (!record(value)) return {}
+  return { ...(value.fastMode === true ? { fastMode: true as const } : {}) }
 }
 
 /**
@@ -409,7 +429,7 @@ export function parseConversationWireModelOptions(value: unknown): ConversationW
     if (options.length >= CONVERSATION_MAX_MODEL_OPTIONS) break
     if (!record(option) || !id(option.id) || option.id === CONVERSATION_DEFAULT_MODEL_ID) continue
     const label = typeof option.label === 'string' && option.label.length <= 200 ? option.label.trim() : ''
-    options.push({ id: option.id, ...(label ? { label } : {}) })
+    options.push({ id: option.id, ...(label ? { label } : {}), ...parseConversationWireModelTraits(option) })
   }
   return options
 }

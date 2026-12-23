@@ -170,6 +170,12 @@ export type ConversationQuestionAnswers = Record<string, string>
  *   while a session is live, since the turn running keeps its own. Needs
  *   `conversation-reasoning-effort`; a desktop without it refuses the kind as
  *   `unsupported_command`.
+ * - `setFastMode` turns the faster speed of the chat's model `on` or off, as
+ *   its Fast switch does on the desktop: kept on the chat, and applied from its
+ *   next turn, whichever device sends it. It can cost more. Refused for a model
+ *   that has none (`fastMode` on the listed model). Needs
+ *   `conversation-fast-mode`; a desktop without it refuses the kind as
+ *   `unsupported_command`.
  * - `mcpServerAction` reconnects one of a live chat's MCP servers, or
  *   switches one on or off, as its composer's server rows do on the desktop:
  *   `serverId` names it as the chat's CLI does, and `action` is one of the
@@ -272,6 +278,7 @@ export type ConversationCommand =
   | { kind: 'revert'; turnSeq: number; undo?: true; confirmed?: true; files?: string[] }
   | ConversationForkCommand
   | { kind: 'setReasoningEffort'; effort?: string }
+  | { kind: 'setFastMode'; on: boolean }
   | { kind: 'mcpServerAction'; serverId: string; action: ConversationWireMcpServerAction; callbackUrl?: string }
   | { kind: 'restartSession' }
   | {
@@ -390,6 +397,7 @@ export const CONVERSATION_COMMAND_KINDS: readonly ConversationCommandKind[] = [
   'revert',
   'fork',
   'setReasoningEffort',
+  'setFastMode',
   'mcpServerAction',
   'restartSession',
   'scheduleSend',

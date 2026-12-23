@@ -167,6 +167,12 @@ export type ConversationLaunchRequest = {
    */
   reasoningEffort?: string
   /**
+   * At its model's faster speed, which can cost more: a person's pick in New
+   * chat. The first turn on a model that has none runs at the standard speed
+   * and clears it.
+   */
+  fast?: true
+  /**
    * Refuse a `reasoningEffort` that the chat would not run, instead of
    * starting the chat without it: one for a CLI that declares no levels, and
    * one that the CLI declares but its chat provider does not run (Codex's
@@ -883,6 +889,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // Where a window's New chat keeps its effort pick, and where every
       // window's chat view and a paired device's send read it for each turn.
       ...(reasoningEffort ? { conversationReasoningEffort: reasoningEffort } : {}),
+      ...(request.fast ? { conversationFast: true as const } : {}),
       // Where a window's chat view finds the session: a worktree chat is keyed
       // by the worktree, not the workspace folder (`conversationWorkingRoot`).
       ...(worktreePath ? { execution: { mode: 'worktree' as const, worktreeId: null, cwd: worktreePath } } : {}),

@@ -1,4 +1,5 @@
 import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
+import { pickedModelTraits } from '../../shared/chat-model-traits'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -751,6 +752,8 @@ export type ConversationRegistryLink = {
    * each time the person moved between the phone and the desk.
    */
   reasoningEffortOf?: (key: { workspaceId: string; agentId: string }) => string | null | undefined
+  /** Whether the chat's agent record asks for its model's faster speed, which the runtime runs every turn at. */
+  fastOf?: (key: { workspaceId: string; agentId: string }) => boolean
   /**
    * Writes a choice a paired device made for a chat to its agent record, as the
    * chat view writes the person's own: the record is what the chat starts on
@@ -972,6 +975,8 @@ export type AgentChoicePatch = {
   conversation?: { providerId: string; modelId: string }
   /** Cleared with `undefined`: the chat then runs at its provider's own default. */
   conversationReasoningEffort?: string | undefined
+  /** Cleared with `undefined`: the chat then runs at its model's standard speed. */
+  conversationFast?: true | undefined
 }
 
 /**
@@ -1630,6 +1635,37 @@ export function createConversationGatewayHost(
     // As the chat view says it: the turn running, if any, keeps its own.
     return { ok: true, ...(session ? { notice: copy.server.core.conversationHost.reasoningEffortAppliesFromThe } : {}) }
   }
+  // The chat's faster speed, as its Fast switch sets it. It can cost more, so it
+  // is listed and taken only where the chat's own model says that it has one.
+  const hasFast = (models: ConversationWireModels | null, modelId: string): boolean =>
+    pickedModelTraits(models?.options, modelId, models?.defaultModel).fastMode === true
+  const fastOf = (
+    key: { workspaceId: string; agentId: string },
+    models: ConversationWireModels | null,
+    modelId: string,
+  ): Pick<ConversationThread, 'fast'> =>
+    registry.fastOf?.(key) && hasFast(models, modelId) ? { fast: true as const } : {}
+  const setFastMode = async (key: ConversationKey, on: boolean): Promise<ConversationGatewayCommandResult> => {
+    if (!registry.writeAgentChoice || !registry.fastOf)
+      return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoFast }
+    const session = sessionFor(key)
+    // A chat at rest starts on what its record names, which may be newer than what it last ran.
+    const picked = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.conversation
+    const thread = session || picked ? null : await threadFor(key)
+    const providerId = session?.providerId ?? picked?.providerId ?? thread?.providerId
+    const modelId = session?.modelId ?? picked?.modelId ?? thread?.model
+    if (!providerId || !modelId)
+      return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
+    if (on && !hasFast(await modelsFor(providerId, session), modelId))
+      return { ok: false, message: copy.server.core.conversationHost.thisModelHasNoFast }
+    registry.writeAgentChoice(key, { conversationFast: on ? true : undefined })
+    return {
+      ok: true,
+      ...(session?.status === 'active' || session?.status === 'awaiting_approval'
+        ? { notice: copy.server.core.conversationHost.fastAppliesFromThe(on) }
+        : {}),
+    }
+  }
   // The machine once per workspace, and the pull requests in one read of the
   // record for the whole list. A failed read leaves the rows without them, as
   // from a desktop that never listed them: the list itself still answers.
@@ -1789,6 +1825,7 @@ export function createConversationGatewayHost(
             // into it went over as the path of a file on the other machine.
             ...capabilitiesOf(summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
             ...effortOf(key, summary?.capabilities ?? runtime.getProviderCapabilities(thread.providerId)),
+            ...fastOf(key, models, thread.model),
             ...turnStartOf(summary),
             ...workingSinceOf(summary),
             ...backgroundWorkOf(summary),
@@ -1819,6 +1856,7 @@ export function createConversationGatewayHost(
           sessionId: summary.sessionId,
           ...capabilitiesOf(summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
           ...effortOf(summary, summary.capabilities ?? runtime.getProviderCapabilities(summary.providerId)),
+          ...fastOf(summary, models, summary.modelId),
           ...turnStartOf(summary),
           ...workingSinceOf(summary),
           ...backgroundWorkOf(summary),
@@ -2164,6 +2202,7 @@ export function createConversationGatewayHost(
       if (command.kind === 'setModel') return setModel(key, commandId, command.modelId, fingerprint, limit)
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
+      if (command.kind === 'setFastMode') return setFastMode(key, command.on)
       if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)
       const held = registry.heldMessages
       const chat = { workspaceId: key.workspaceId, agentId: key.agentId }

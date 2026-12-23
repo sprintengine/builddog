@@ -118,6 +118,8 @@ export type CliPickerModel = {
   contextLabel: string
   /** The picker marks the family's row New: one of its ids was first listed here recently. */
   isNew?: true
+  /** The model has a faster speed, which can cost more. */
+  fastMode?: true
   /**
    * Where the id came from: what the CLI reported, or the person's own list. A
    * manifest row reads as the CLI's.
@@ -146,6 +148,7 @@ export function cliPickerModels(options: readonly MergedCliModelOption[]): CliPi
         familyDefault: variant.id === family.defaultId,
         contextLabel: variant.label,
         ...(family.isNew ? { isNew: true as const } : {}),
+        ...(option.fastMode ? { fastMode: true as const } : {}),
         origin: option.origin === 'manifest' ? 'discovered' : option.origin,
       })
     }

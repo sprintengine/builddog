@@ -198,6 +198,7 @@ function remoteConversationEngine(thread: MeshConversation | null, modelSwitch: 
     value: models.cli,
     label: models.cliLabel,
     modelSelection: { options: models.options, allowCustomId: false },
+    ...(models.defaultModel ? { defaultModel: models.defaultModel } : {}),
   }
 }
 
@@ -421,6 +422,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     })
     const setModel = base.setModel
     const setEffort = base.setReasoningEffort
+    const setFast = base.setFastMode
     const send = base.send
     const unwatchPullRequest = base.unwatchPullRequest
     // Spread with its own getters kept: `...base` would copy the capabilities
@@ -433,6 +435,11 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         // again once that message is answered.
         send: async (turn: Parameters<typeof send>[0]) => {
           const result = await send(turn)
+          if (result.ok) setListVersion((version) => version + 1)
+          return result
+        },
+        setFastMode: async (change: Parameters<typeof setFast>[0]) => {
+          const result = await setFast(change)
           if (result.ok) setListVersion((version) => version + 1)
           return result
         },
@@ -552,7 +559,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
 
   const [fields, setFields] = useState<Omit<ChatAgentFields, 'conversation' | 'name'>>({})
   const update = useCallback((patch: Partial<ChatAgentFields>) => {
-    const { conversation, name: _name, conversationReasoningEffort: _effort, ...rest } = patch
+    const { conversation, name: _name, conversationReasoningEffort: _effort, conversationFast: _fast, ...rest } = patch
     setFields((current) => ({ ...current, ...rest }))
     // The chat view records a model only once the machine accepted the
     // switch; the chip moves now, and the list read that follows confirms it.
@@ -568,6 +575,12 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         return patch.conversationReasoningEffort
           ? { ...rest, reasoningEffort: patch.conversationReasoningEffort }
           : rest
+      })
+    if ('conversationFast' in patch)
+      setThread((current) => {
+        if (!current) return current
+        const { fast: _was, ...rest } = current
+        return patch.conversationFast ? { ...rest, fast: true as const } : rest
       })
   }, [])
   // The branch, changed files, pull requests and local servers the strip under the composer draws, from
@@ -626,6 +639,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         conversation: { providerId: thread?.providerId ?? '', modelId: thread?.modelId ?? '' },
         // The effort the machine says the chat runs at, which each turn there runs at.
         ...(thread?.reasoningEffort ? { conversationReasoningEffort: thread.reasoningEffort } : {}),
+        ...(thread?.fast ? { conversationFast: true as const } : {}),
       },
       update,
       workspace: null,

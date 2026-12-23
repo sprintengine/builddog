@@ -140,6 +140,11 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
    */
   reasoningEffort?: string
   /**
+   * The chat runs at its model's faster speed, from a desktop that advertises
+   * `conversation-fast-mode`. Absent, it runs at the standard speed.
+   */
+  fast?: true
+  /**
    * The machine the chat runs on. Absent for a chat whose machine the
    * desktop cannot name yet.
    */
@@ -986,6 +991,7 @@ function thread(value: unknown): ConversationListedThread | null {
       ? { permissionMode: value.permissionMode }
       : {}),
     ...(isConversationReasoningEffortId(value.reasoningEffort) ? { reasoningEffort: value.reasoningEffort } : {}),
+    ...(value.fast === true ? { fast: true as const } : {}),
     ...(models ? { models } : {}),
     // A machine or a pull request this client cannot read is left out: the
     // row shows no mark rather than a wrong one.

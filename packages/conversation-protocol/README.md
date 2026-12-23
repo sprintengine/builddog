@@ -215,6 +215,10 @@ under their `requestId`, as it answers `watchQueued`.
   mode that the running turn cannot take is refused `busy` rather than held. A
   desktop without it drops `mode` and runs the turn in the default mode, so a
   client sends one only where it is advertised.
+- `conversation-fast-mode`: a listed model that has a faster speed carries
+  `fastMode`, a thread that runs at it carries `fast`, and `setFastMode` with
+  `on` changes it from the next turn. It can cost more, so say so beside the
+  control. It is refused for a model that has none.
 - `conversation-reasoning-effort`: a listed thread names the effort levels its
   provider runs (`capabilities.reasoningEfforts`, empty for none) and the one
   the chat runs at (`reasoningEffort`, absent for the provider's default), and

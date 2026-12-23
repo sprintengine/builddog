@@ -1,6 +1,7 @@
 import React, { type JSX } from 'react'
 
 import CliIcon from '../CliIcon'
+import { ChipButton } from './ChipButton'
 import { NewChip } from './NewChip'
 import { Popover } from './Popover'
 import { StarGlyph } from './StarGlyph'
@@ -24,6 +25,7 @@ import {
   type CliRuntimeOption,
   type CliRuntimePickerOption,
 } from './cliRuntimeCatalog'
+import { pickedModelTraits } from '../../../../shared/chat-model-traits'
 import type { AgentCli } from '../../../../shared/workspace'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
@@ -160,6 +162,7 @@ export function CliModelPopoverSurface({
   onSelectCli,
   onSelectModel,
   showReasoning = false,
+  fast,
   showReasoningLevels = true,
   reasoningAriaLabel,
   groupNote,
@@ -191,6 +194,11 @@ export function CliModelPopoverSurface({
    * choice, stays.
    */
   showReasoningLevels?: boolean
+  /**
+   * The model's faster speed, for a host that keeps it. The switch shows only
+   * while the current model says that it has one.
+   */
+  fast?: { on: boolean; onChange: (on: boolean) => void }
   /**
    * Accessible name for that trailing control. Hosts with a trigger name it for
    * the runtime it belongs to ("Reasoning for Agent runtime"), so a screen
@@ -451,6 +459,12 @@ export function CliModelPopoverSurface({
     reasoningEnabled: reasoningWired,
   }
 
+  const fastSwitch =
+    fast &&
+    pickedModelTraits(currentOption?.modelSelection?.options, effectiveModel, currentOption?.defaultModel).fastMode
+      ? fast
+      : null
+
   const railEntries: Array<{
     key: RailFilter
     label: string
@@ -594,6 +608,7 @@ export function CliModelPopoverSurface({
             word can outgrow a narrow surface. A second line beats a clipped
             one. */}
         {permissionControl ||
+        fastSwitch ||
         (showReasoning &&
           (showReasoningLevels ? hasReasoningAxes(reasoningAxes) : hasContextWindows(reasoningAxes))) ? (
           <div className="flex flex-wrap items-center gap-1 px-1.5 py-1">
@@ -632,6 +647,18 @@ export function CliModelPopoverSurface({
                 model={effectiveModel}
                 onSelectModel={(model) => onSelectModel(currentCli, model)}
               />
+            ) : null}
+            {fastSwitch ? (
+              <Tooltip content={copy.ui.cliModelPicker.fastCosts} placement="top">
+                <ChipButton
+                  variant="raised"
+                  pressed={fastSwitch.on}
+                  aria-description={copy.ui.cliModelPicker.fastCosts}
+                  onClick={() => fastSwitch.onChange(!fastSwitch.on)}
+                >
+                  {copy.ui.cliModelPicker.fast}
+                </ChipButton>
+              </Tooltip>
             ) : null}
             {permissionControl}
           </div>

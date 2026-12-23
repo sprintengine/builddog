@@ -12,6 +12,13 @@
 
 ### Added
 
+- **The faster speed of a model.** `conversation-fast-mode` lets a device turn it
+  on for a chat. A listed model that has one carries `fastMode`, and
+  `defaultModel` on a thread's `models` says the same of the CLI's own default. A
+  thread that runs at it carries `fast`, and `setFastMode` with `on` changes it
+  from the next turn. It can cost more, so it is off until a person turns it on.
+  A reader built before it ignores the members, and a desktop built before it
+  runs every chat at the standard speed.
 - **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
   an agent that the person added, when a terminal on its machine can be opened
   to sign in to it. A reader built before it ignores the member.

@@ -2679,6 +2679,12 @@ export const en = {
         theProjectsChangedCommands: 'the project’s changed commands',
         couldNotLeavePlanMode: 'Could not leave plan mode.',
         theNewEffort: 'the new effort',
+        fastDidNotRun: {
+          cooldown: 'Fast has reached its limit for now, so replies run at the normal speed until it resets.',
+          extraUsageOff:
+            'Fast didn’t run because extra usage is off for your Claude account. Replies run at the normal speed.',
+          unavailable: 'Fast didn’t run because Claude Code couldn’t use it. Replies run at the normal speed.',
+        },
         defaultMode: 'default mode',
         theAttachedSkills: 'the attached skills',
         thePermissionPresetAppliesWhen: 'The new permissions apply when you go back to default mode.',
@@ -8104,6 +8110,7 @@ export const en = {
       theTerminalCouldNotStart: 'Couldn’t start the terminal.',
       couldNotChangeTheReasoning: 'Couldn’t change the reasoning effort.',
       reasoningEffortAppliesFromThe: 'Reasoning effort applies from the next turn.',
+      couldNotChangeFast: 'Couldn’t change the speed. Try again.',
       aTerminalCannotResumeThis: 'This kind of chat can’t continue in a terminal yet.',
       theChatCouldNotBe2: 'Couldn’t continue the chat in a terminal.',
       couldNotChangeTheModel: 'Couldn’t change the model.',
@@ -10182,6 +10189,8 @@ export const en = {
         theDesktopCouldNotPass: 'The desktop couldn’t pass this on.',
         theDesktopCouldNotStop: 'The desktop couldn’t stop this agent.',
         desktopRefusedThisAction: 'The desktop didn’t accept that.',
+        theDesktopRefusedFast: 'The desktop couldn’t change the speed.',
+        theDesktopDisconnectedBeforeFast: 'The desktop disconnected, so the speed may not have changed.',
         theDesktopRefusedTheModel: 'The desktop didn’t accept that model.',
         theDesktopDisconnectedBefore2: 'The desktop disconnected, so the model may not have changed.',
         theDesktopRefusedThePermission: 'The desktop didn’t accept the permission change.',
@@ -16135,6 +16144,9 @@ export const en = {
         thisChatsModelCannotBe: "You can't change this chat's model from here.",
         doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} doesn't have that model.`,
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
+        thisDesktopKeepsNoFast: 'You can’t turn on Fast for chats on this desktop.',
+        thisModelHasNoFast: 'This model has no Fast speed.',
+        fastAppliesFromThe: (on: boolean) => `Fast is ${on ? 'on' : 'off'} from your next message.`,
         thisDesktopKeepsNoReasoning: 'You can’t set the reasoning effort for chats on this desktop.',
         thisChatsAgentHasNo: "You can't set the reasoning effort for this chat's agent.",
         thisChatsAgentDoesNot: (effort: unknown) => `This chat's agent can't run at ${effort} effort.`,
@@ -16855,6 +16867,8 @@ export const en = {
     },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {
+      fast: 'Fast',
+      fastCosts: 'Replies come faster. It uses more of your plan, and it can cost extra.',
       starred: 'Starred',
       provider: 'Provider',
       search: (ariaLabel: unknown) => `Search ${ariaLabel}`,
