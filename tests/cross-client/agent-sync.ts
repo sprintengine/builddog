@@ -2,10 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { AgentSyncState } from '../../packages/studio-protocol/src/agent-sync'
+import type { AgentSyncItemState, AgentSyncState } from '../../packages/studio-protocol/src/agent-sync'
 import { pairingUrl } from '../../src/main/automation/tailnet/tailnet-service'
-import { agentSyncRowLine } from '../../src/shared/agent-sync-words'
-import { copy } from '../../src/shared/copy'
 import { TAILNET_SCOPES } from '../../src/shared/tailnet'
 import { desktopClient } from './clients/desktop'
 import { startCutter, type Cutter } from './cutter'
@@ -17,8 +15,8 @@ import type { Matrix } from './matrix'
 // home, data folder and tailnet listener, so that `~/.builddog/agents/...`
 // and the global `~/.claude` of each are under the gate's scratch folder.
 // Each is driven by its own window client (clients/desktop.ts), which pairs
-// it with the other machine by a code, turns sync on and reads its state, as
-// Settings does. Where a machine has to ask the other one again, the gate
+// it with the other machine by a code, turns sync on and reads its state
+// over the wire. Where a machine has to ask the other one again, the gate
 // presses Retry on its paired machine's row: the shell's ask of the mesh,
 // which checks the machine now, and sync asks it what it has as it does
 // after every check that reaches a machine. No one waits for the five-minute
@@ -48,7 +46,16 @@ type Machine = {
   claude: string
 }
 
-const words = copy.settings.agentSyncSection
+/** Whom a setup is the same as, or why it is not settled. A setup that never had anything in it has no version. */
+const standing = (item: AgentSyncItemState): string => {
+  if (item.problem) return item.problem
+  if (item.tooLarge) return 'too large'
+  if (item.peers.some((peer) => peer.waiting || peer.newer)) return 'waiting'
+  if (!item.version) return 'nothing yet'
+  const same = item.peers.filter((peer) => peer.same).map((peer) => peer.machineName)
+  if (same.length > 0) return `same as ${same.join(', ')}`
+  return item.peers.length > 0 ? 'behind' : 'only here'
+}
 const CLAUDE = 'setup:claude-code'
 const DEADLINE_MS = 30_000
 
@@ -267,17 +274,17 @@ export async function runAgentSyncLeg(input: {
     }
 
     /**
-     * Wait until Settings on both machines says that Claude Code is in sync
+     * Wait until both machines say that Claude Code is in sync
      * with the other, and that every other agent has nothing set up.
      */
     const statusTrue = () =>
       Promise.all(
         machines.map((machine) =>
-          until(`what Settings on ${machine.name} says`, async () => {
+          until(`what ${machine.name} says`, async () => {
             const state = await stateOf(machine)
             const wrong = state.items.flatMap((item) => {
-              const line = agentSyncRowLine(item, state.enabled)
-              const want = item.item === CLAUDE ? words.inSyncWith([names.get(machine)!]) : words.nothingYet
+              const line = state.enabled ? standing(item) : 'off'
+              const want = item.item === CLAUDE ? `same as ${names.get(machine)!}` : 'nothing yet'
               return line === want ? [] : [`${item.runtime} says "${line}", not "${want}"`]
             })
             return wrong.length ? wrong.join('; ') : null
@@ -369,11 +376,11 @@ export async function runAgentSyncLeg(input: {
         writeText(file(b, 'CLAUDE.md'), instructions('Edited on B while A used the global setup.'))
         // B hears that A offers nothing now.
         await retry(b)
-        await until('what Settings on B says', async () => {
+        await until('what B says', async () => {
           const state = await stateOf(b)
           const item = state.items.find((each) => each.item === CLAUDE)
-          const line = item ? agentSyncRowLine(item, state.enabled) : 'no row'
-          return line === words.onlyHere ? null : `it says "${line}"`
+          const line = item && state.enabled ? standing(item) : 'no row'
+          return line === 'only here' ? null : `it says "${line}"`
         })
         // A's check runs while A uses the global setup, and takes nothing. It
         // says nothing either, so A's folder is watched for longer than a take
