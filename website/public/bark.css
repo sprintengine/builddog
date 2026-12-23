@@ -39,7 +39,6 @@ h2 { font-size: clamp(1.8rem, 1rem + 3vw, 3.5rem); line-height: 1.03; }
 .paper { background: #fffaf0; color: var(--ink); border-radius: 24px; padding: 30px 32px; min-height: 400px; box-shadow: 0 40px 70px -36px rgba(4, 12, 60, .9); font-size: 1.12rem; line-height: 1.6; }
 .paper .raw { color: #6a5747; padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid rgba(25, 13, 8, .13); }
 .paper s { color: #a3341f; background: rgba(216, 45, 28, .12); border-radius: 4px; padding: 1px 4px; }
-.paper code { font: 400 .92em 'Clone JetBrains Mono', ui-monospace, monospace; background: rgba(47, 98, 240, .12); padding: 2px 5px; border-radius: 5px; }
 .tidy { animation: rise .4s both; }
 .tidy p + p { margin-top: 12px; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -51,7 +50,6 @@ h2 { font-size: clamp(1.8rem, 1rem + 3vw, 3.5rem); line-height: 1.03; }
 .howl .pt, .end .pt { object-position: 100% 100%; }
 
 .pals .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
-.pals .link { display: inline-block; margin-top: 22px; font-weight: 600; }
 .pair { display: flex; align-items: flex-end; justify-content: center; gap: 26px; color: #2f62f0; }
 .pair img { width: 42%; height: auto; }
 .pair span { width: 49%; aspect-ratio: 1500 / 1420; transform: scaleX(-1); }
