@@ -387,6 +387,12 @@ export type AppSettings = {
    */
   firstRunSetupDone: boolean
   /**
+   * Whether this desktop has said, in its one toast, that nothing syncs with
+   * the person's other desktops until they choose a home machine. Set as the
+   * toast shows, so it is never shown twice.
+   */
+  homeMachineSuggested: boolean
+  /**
    * How long an idle agent terminal sits before it is paused (its CLI process is
    * killed to reclaim memory, with the painted view frozen and resumed on click
    * or keystroke). In MINUTES; default 15. Never applies to agents waiting on the

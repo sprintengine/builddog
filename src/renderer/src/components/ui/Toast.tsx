@@ -170,7 +170,7 @@ export function Toast({
         ) : null}
         {showRow ? (
           // Answers that do not fit on one line go onto the next, rather than squeezing their labels onto two
-          // lines inside the buttons. The waiting sync toast needs this: a machine's name can be 40 characters.
+          // lines inside the buttons.
           <div className="mt-2 flex flex-wrap justify-end gap-1.5">
             {tone === 'error' ? (
               <GhostButton size="xs" onClick={copyError}>
@@ -187,8 +187,7 @@ export function Toast({
                   {action.label}
                 </PrimaryButton>
               ) : (
-                // A ghost answer that was pressed is busy the same way (the waiting sync toast, whose answers
-                // are all ghost).
+                // A ghost answer that was pressed is busy the same way.
                 <GhostButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
                   {action.busy ? <Spinner className="icon-sm" /> : null}
                   {action.label}

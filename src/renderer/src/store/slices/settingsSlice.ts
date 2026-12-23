@@ -741,6 +741,7 @@ export const defaultAppSettings = (): AppSettings => ({
   hasAdoptedAgentConfig: false,
   conversationImportOffered: false,
   firstRunSetupDone: false,
+  homeMachineSuggested: false,
   terminalIdleSuspendMinutes: DEFAULT_TERMINAL_IDLE_SUSPEND_MINUTES,
   terminalKeepRecentAlive: DEFAULT_TERMINAL_KEEP_RECENT_ALIVE,
   settleOnPullRequestMerge: true,
@@ -806,6 +807,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     hasAdoptedAgentConfig: settings?.hasAdoptedAgentConfig === true,
     conversationImportOffered: settings?.conversationImportOffered === true,
     firstRunSetupDone: settings?.firstRunSetupDone === true,
+    homeMachineSuggested: settings?.homeMachineSuggested === true,
     terminalIdleSuspendMinutes: normalizeTerminalIdleSuspendMinutes(settings?.terminalIdleSuspendMinutes),
     terminalKeepRecentAlive: normalizeTerminalKeepRecentAlive(settings?.terminalKeepRecentAlive),
     // Settings ▸ Settled chats, read the way main's copy of them is read
@@ -1138,6 +1140,8 @@ export interface SettingsSliceActions {
    *  `AppSettings.firstRunSetupDone`). Setup makes the import offer itself, so
    *  the first-run import card is recorded as answered too. */
   markFirstRunSetupDone: () => void
+  /** Record that the one toast about choosing a home machine was shown. */
+  markHomeMachineSuggested: () => void
   /** Set (or clear with `null`) the live outcome of the first-run adoption,
    *  read out as one line in Settings → Agents. */
   setAgentConfigAdoptionResult: (result: AgentConfigAdoptionResult | null) => void
@@ -1825,6 +1829,11 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     markAgentConfigAdopted: () =>
       set((state) => {
         state.appSettings.hasAdoptedAgentConfig = true
+      }),
+
+    markHomeMachineSuggested: () =>
+      set((state) => {
+        state.appSettings.homeMachineSuggested = true
       }),
 
     markConversationImportOffered: () =>

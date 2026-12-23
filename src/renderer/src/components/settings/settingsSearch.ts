@@ -124,7 +124,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     label: words.agentClisSection.agentCLIs,
     terms: 'claude codex cursor opencode gemini grok install command model',
   },
-  { tab: 'agents', label: words.agentSyncSection.syncSetup, terms: 'agents.md claude.md skills mcp sync setup' },
   { tab: 'agents', label: words.textGenerationSettingsSection.textGeneration, terms: 'titles commit messages' },
   { tab: 'agents', label: words.textGenerationSettingsSection.nameChatsWithYourAgent, terms: 'title rename' },
   { tab: 'agents', label: words.textGenerationSettingsSection.textGenerationModel },
@@ -171,6 +170,12 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'knowledge', label: words.projectKnowledgeList.knowledgeBase, terms: 'docs notes folder' },
 
   // Machines
+  {
+    tab: 'machines',
+    label: words.homeMachineSection.homeMachine,
+    terms: 'sync settings setup agents.md claude.md skills layouts names same everywhere',
+  },
+  { tab: 'machines', label: words.homeMachineSection.keepOwn, terms: 'sync stop off' },
   { tab: 'machines', label: words.machinesSettingsTab.newChatsStart, terms: 'fresh container docker new chat' },
   { tab: 'machines', label: words.containerPlaces.containers, terms: 'docker colima image repository cache' },
   { tab: 'machines', label: words.machinesSettingsTab.addAnSSHMachine, terms: 'host server' },

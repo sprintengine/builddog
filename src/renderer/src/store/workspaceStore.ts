@@ -361,6 +361,7 @@ export interface WorkspaceStore
   markAgentConfigAdopted: () => void
   markConversationImportOffered: () => void
   markFirstRunSetupDone: () => void
+  markHomeMachineSuggested: () => void
   // Transient outcome of the silent first-run config adoption, read out as one
   // line in Settings → Agents. Not persisted (see extractSettingsFields).
   agentConfigAdoptionResult: AgentConfigAdoptionResult | null

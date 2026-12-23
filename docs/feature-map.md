@@ -564,6 +564,16 @@ launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/provi
 `scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
 keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
+**The home machine** (which one of the owner's desktops the others copy their settings from, and how each one stands
+with it): the wire is `packages/studio-protocol/src/home-machine.ts`, under `home-machine`, and the server's side is
+`src/server/home-machine/`. The window reads and sets it, for its own desktop and for a paired one over its connection
+to it, through `src/renderer/src/studio/homeMachine.ts`. The card in Settings ▸ Machines and the lines on a paired
+desktop's row are `src/renderer/src/components/settings/HomeMachineSection.tsx`. The toast for what a sync replaced, and
+the one suggestion to choose a home machine, are `src/renderer/src/components/workspace/useHomeMachineToasts.ts`. The
+words are `settings.homeMachineSection` and `workspace.useHomeMachineToasts` in `src/shared/copy/en.ts`. Doc:
+`docs/design/home-machine.md`. Tests: `src/renderer/src/components/settings/HomeMachineSection.test.tsx`,
+`src/renderer/src/components/workspace/useHomeMachineToasts.test.tsx`.
+
 **Which setup a machine's agents use** (BuildDog's own, the default, or the person's existing global setup, which
 does not sync): the setting in `src/server/platform/agent-setup-mode.ts`, kept in the data folder and read by every
 launch through the context that `agent-config-dirs.ts` takes; the service and the gate that keeps sync out of global
@@ -614,21 +624,15 @@ Tests: `mobile/src/features/settings/desktopHomeMachine.regression.test.js`,
 `mobile/src/api/desktopReads.regression.test.js`.
 
 **Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
-off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions, takes
+off until a machine turns it on): the service that takes checksums, keeps versions, takes
 updates and settles a setup that waits on the person in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
 runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
 BuildDog's own entries, `replaced-files.ts` for the copy of what a conflict overwrites, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
 folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
-`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; the Settings rows in
-`src/renderer/src/components/settings/AgentSyncSection.tsx`, which also sit under a paired machine in Settings ▸
-Machines. Doc: `docs/compatibility.md`.
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; and the phone's card
+in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
-When a sync takes a newer setup and that changes files here, the desktop's primary window shows one toast that names
-the machine and lists the files, each opening in the app's editor: the push `agentSync.taken` behind the
-`agent-sync-taken` capability, followed in `src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx`. The
-phone is not told, since it has no file to open. Test:
-`src/renderer/src/components/workspace/useAgentSyncTakenToast.test.tsx`.
 A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
 them and sends them when it makes the container, each time that it connects to it again, and each time that sync
 reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
@@ -888,13 +892,10 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 which shows what a diff source holds (`src/renderer/src/components/auxWindows/diffSource.ts`) and draws only the
 controls that the source offers. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
 checkout here is read through git (`src/renderer/src/components/auxWindows/gitDiffSource.ts`), and a chat's checkout on
-a paired machine is read from that machine (`src/renderer/src/components/auxWindows/pairedDiffSource.ts`). Two diffs
-are read once (`src/renderer/src/components/auxWindows/staticDiffSource.ts`) and open in the diff window
-(`src/renderer/src/components/auxWindows/SourceDiffWindows.tsx`). One is a synced agent setup beside the same setup on
-a paired machine, opened by Compare in Settings and in the sync toast
-(`src/renderer/src/components/auxWindows/setupCompareSource.ts`), where Accept Left keeps this machine's setup and
-Accept Right takes the other machine's. The other is one edit of an agent's tool call, opened from the edit's preview
-in the chat (`src/renderer/src/components/auxWindows/editDiffSource.ts`). Tests:
+a paired machine is read from that machine (`src/renderer/src/components/auxWindows/pairedDiffSource.ts`). One edit of
+an agent's tool call, opened from the edit's preview in the chat, is read once
+(`src/renderer/src/components/auxWindows/staticDiffSource.ts`) and opens in the diff window
+(`src/renderer/src/components/auxWindows/SourceDiffWindows.tsx`, `src/renderer/src/components/auxWindows/editDiffSource.ts`). Tests:
 `src/renderer/src/components/auxWindows/DiffSourceViewer.test.tsx`,
 `src/renderer/src/components/auxWindows/SourceDiffWindows.test.tsx`,
 `src/renderer/src/components/auxWindows/RibbonDiffEditor.test.tsx`.
