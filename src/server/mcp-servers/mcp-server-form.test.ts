@@ -1,0 +1,218 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { McpServerInput } from '../../../packages/studio-protocol/src/public'
+import { conversationMcpServer } from '../../main/conversation-launch-service'
+import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import { createDataKeySecretCipher, createUnavailableSecretCipher, type SecretCipher } from '../platform/secret-cipher'
+import { createMcpServerForm } from './mcp-server-form'
+import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from './mcp-server-values'
+import { terminalServerValues } from './terminal-server-values'
+
+const KEY = 'made-up-key-0123456789'
+let dir: string
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'mcp-form-'))
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const dataKey = randomBytes(32)
+function open(cipher: SecretCipher | null = createDataKeySecretCipher(dataKey)) {
+  const settings = createAgentLaunchSettingsStore({ resolveUserDataDir: () => dir })
+  const masked: string[] = []
+  const values = createMcpServerValueStore({
+    path: join(dir, MCP_SERVER_VALUES_FILE),
+    cipher,
+    mask: { add: (value) => masked.push(value) },
+  })
+  settings.subscribe((record) => void values.keepOnly(record.settings.mcp.servers))
+  const server = (id: string) => settings.get().mcp.servers[id]!
+  return {
+    settings,
+    values,
+    masked,
+    server,
+    form: createMcpServerForm({ settings, values }),
+    given: (id: string) => conversationMcpServer(values.filled(server(id))),
+  }
+}
+const input = (over: Partial<McpServerInput> = {}): McpServerInput => ({
+  name: 'My notes',
+  command: 'npx',
+  argsLine: '-y @vendor/server "/Users/dev/My notes"',
+  env: [],
+  headers: [],
+  ...over,
+})
+const onDisk = () =>
+  ['agent-launch-settings.json', MCP_SERVER_VALUES_FILE].map((name) => readFileSync(join(dir, name), 'utf8')).join('\n')
+
+test('a secret is sealed, kept out of the settings, and given to what starts the server, also after a restart', async () => {
+  const f = open()
+  const env = [{ name: 'KEY', value: KEY, secret: true }, { name: 'DEBUG', value: 'on' }, { name: 'FROM_HERE' }]
+  expect(await f.form.save(input({ env }))).toEqual({ ok: true, id: 'my-notes' })
+  expect(f.server('my-notes')).toMatchObject({
+    name: 'My notes',
+    args: ['-y', '@vendor/server', '/Users/dev/My notes'],
+    env: { DEBUG: 'on' },
+    envVarNames: ['FROM_HERE'],
+    savedEnvNames: ['KEY'],
+    enabled: true,
+  })
+  expect(JSON.stringify(f.settings.getRecord())).not.toContain(KEY)
+  expect(onDisk()).not.toContain(KEY)
+  expect(f.masked).toEqual([KEY])
+
+  const again = open()
+  await again.values.open()
+  expect(again.given('my-notes')).toMatchObject({ env: { DEBUG: 'on', KEY }, envVarNames: ['FROM_HERE'] })
+})
+
+test('a rename keeps the id, whether the server is on, and where it is used; a value stays until it is replaced or removed', async () => {
+  const f = open()
+  await f.form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
+  f.settings.update(
+    {
+      mcp: { servers: { 'my-notes': { ...f.server('my-notes'), enabled: false, clients: ['cursor'], scope: 'user' } } },
+    },
+    'ui',
+  )
+  const id = 'my-notes'
+  expect(await f.form.save(input({ id, name: 'Notes', env: [{ name: 'KEY', secret: true }] }))).toEqual({
+    ok: true,
+    id,
+  })
+  expect(f.server(id)).toMatchObject({ name: 'Notes', enabled: false, clients: ['cursor'], scope: 'user' })
+  expect(f.given(id).env).toEqual({ KEY })
+  await f.form.save(input({ id, env: [{ name: 'KEY', value: 'another-made-up-key', secret: true }] }))
+  expect(f.given(id).env).toEqual({ KEY: 'another-made-up-key' })
+  await f.form.save(input({ id }))
+  expect(f.server(id).savedEnvNames).toEqual([])
+  expect(f.given(id).env).toBeUndefined()
+  expect(JSON.parse(readFileSync(join(dir, MCP_SERVER_VALUES_FILE), 'utf8')).servers).toEqual({})
+})
+
+test('a header is given in place of a token variable, and a server changes from a command to an address', async () => {
+  const f = open()
+  await f.form.save(input())
+  const headers = [{ name: 'authorization', value: `Bearer ${KEY}`, secret: true }]
+  const url = 'https://example.com/mcp'
+  const saved = await f.form.save({ id: 'my-notes', name: 'Notes', url, env: [{ name: 'TOKEN' }], headers })
+  expect(saved.ok).toBe(true)
+  expect(f.given('my-notes')).toEqual({
+    id: 'my-notes',
+    name: 'Notes',
+    transport: 'http',
+    url,
+    headers: { authorization: `Bearer ${KEY}` },
+  })
+  expect(f.masked).toEqual([KEY])
+})
+
+test('nothing is saved where nothing can be sealed, and no refusal holds a value', async () => {
+  const secret = [{ name: 'KEY', value: KEY, secret: true }]
+  for (const cipher of [null, createUnavailableSecretCipher('no keychain')]) {
+    const f = open(cipher)
+    const before = f.settings.getRecord()
+    const refused = await f.form.save(input({ env: secret }))
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining('no secure storage') })
+    expect(f.settings.getRecord()).toBe(before)
+    expect((await f.form.save(input({ env: [{ name: 'KEY' }] }))).ok).toBe(true)
+  }
+  const f = open()
+  const failing = createMcpServerForm({
+    settings: f.settings,
+    values: { ...f.values, put: () => Promise.reject(new Error(`could not write ${KEY}`)) },
+  })
+  for (const refused of [
+    await failing.save(input({ env: secret })),
+    await f.form.save(input({ env: [...secret, ...secret] })),
+    await f.form.save(input({ argsLine: `"${KEY}` })),
+    await f.form.save(input({ command: undefined, url: `ftp://${KEY}` })),
+    await f.form.save({
+      ...input({ command: undefined, url: 'https://example.com' }),
+      headers: [{ name: 'X-Key', value: `${KEY}\n`, secret: true }],
+    }),
+  ]) {
+    expect(refused.ok).toBe(false)
+    expect(JSON.stringify(refused)).not.toContain(KEY)
+  }
+})
+
+test('a server that takes the id of another gets none of its values, and a removed one leaves none', async () => {
+  const f = open()
+  await f.form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
+  const { savedEnvNames: _names, savedHeaderNames: _headers, ...older } = f.server('my-notes')
+  // A client from before saved values switches it off: the same server, so its names stay.
+  f.settings.update({ mcp: { servers: { 'my-notes': { ...older, enabled: false } } } }, 'ui')
+  expect(f.given('my-notes').env).toEqual({ KEY })
+  f.settings.update({ mcp: { servers: { 'my-notes': { ...older, command: 'other' } } } }, 'ui')
+  expect(f.given('my-notes').env).toBeUndefined()
+  await vi.waitFor(() => expect(f.values.get('my-notes')).toEqual({ env: {}, headers: {} }))
+  expect(onDisk()).not.toContain('"my-notes": "')
+})
+
+test("a plugin's server keeps what it runs, and a value that the person types is sealed", async () => {
+  const f = open()
+  const plugin = {
+    ...{
+      id: 'tool',
+      name: 'Tool',
+      transport: 'stdio' as const,
+      command: 'tool',
+      args: ['run'],
+      env: { MODE: 'a', LOG: 'x' },
+    },
+    ...{ envVarNames: ['KEY'], enabled: true, clients: ['codex'], scope: 'user' as const, riskLevel: 'low' as const },
+    ...{ source: 'source' as const, sourceRef: { sourceId: 's', itemId: 'tool', commitSha: '' } },
+  }
+  f.settings.update({ mcp: { servers: { tool: plugin } } }, 'ui')
+  const env = [
+    { name: 'MODE', value: 'b' },
+    { name: 'LOG', value: 'x' },
+    { name: 'KEY', value: KEY, secret: true },
+  ]
+  await f.form.save({ id: 'tool', name: 'Else', command: 'else', env, headers: [] })
+  expect(f.server('tool')).toMatchObject({ name: 'Tool', command: 'tool', args: ['run'], env: { LOG: 'x' } })
+  expect(f.server('tool').sourceRef).toEqual(plugin.sourceRef)
+  expect(f.given('tool').env).toEqual({ LOG: 'x', MODE: 'b', KEY })
+})
+
+test('a terminal gets a value by reference, or not at all where only a plain file would take it', async () => {
+  const f = open()
+  await f.form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
+  const at = async (mcpConfig: object, route?: string, over = {}) => {
+    const manifest = { mcpConfig, ...(route ? { launchIntegration: { route } } : {}) } as never
+    const launch = { manifest, wsl: false, connector: false, ...over }
+    const ready = await terminalServerValues(f.settings.get().mcp, f.values, launch)
+    return { value: ready.settings.servers['my-notes']!.env?.KEY, env: ready.env, incomplete: ready.incomplete }
+  }
+  const variable = 'BUILDDOG_MCP_SECRET_1'
+  const byName = { env: { [variable]: KEY }, incomplete: [] }
+  expect(await at({ format: 'claude-code' }, 'claude')).toEqual({ value: `\${${variable}}`, ...byName })
+  expect(await at({ format: 'opencode' }, 'opencode')).toEqual({ value: `{env:${variable}}`, ...byName })
+  expect(await at({ format: 'codex' }, 'codex')).toEqual({ value: KEY, env: {}, incomplete: [] })
+  const left = { value: undefined, env: {}, incomplete: ['My notes'] }
+  expect(await at({ format: 'codex' })).toEqual(left)
+  expect(await at({ format: 'codex' }, 'codex', { connector: true })).toEqual(left)
+  expect(await at({ format: 'claude-code' }, 'claude', { wsl: true })).toEqual(left)
+  // A name that Codex reads itself would stay on its command line.
+  await f.form.save(input({ id: 'my-notes', env: [{ name: 'OPENAI_API_KEY', value: KEY, secret: true }] }))
+  expect((await at({ format: 'codex' }, 'codex')).incomplete).toEqual(['My notes'])
+})
+
+test('saved values that cannot be read are never written over', async () => {
+  const file = join(dir, MCP_SERVER_VALUES_FILE)
+  writeFileSync(file, '{"version":1,"servers":{"other":')
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  const f = open()
+  const result = await f.form.save(input({ env: [{ name: 'KEY', value: KEY, secret: true }] }))
+  log.mockRestore()
+  expect(result).toMatchObject({ ok: false })
+  expect(JSON.stringify(result)).not.toContain(KEY)
+  expect(readFileSync(file, 'utf8')).toBe('{"version":1,"servers":{"other":')
+  expect(f.settings.get().mcp.servers).toEqual({})
+})

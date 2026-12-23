@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added (adding and changing an MCP server, with secret values)
+
+- `mcpServers.save` (`{ commandId, server }` → `{ ok: true, id }` or
+  `{ ok: false, message }`), the owner's, under the new capability
+  `mcp-server-form`, adds an MCP server to the launch settings or changes one,
+  which keeps its id, whether it is on and where it is used. A variable or a
+  header with `secret` is sealed where the server runs, and is never sent back.
+- `McpServerConfig.savedEnvNames` and `savedHeaderNames` name the values that
+  are kept so, and `McpServerConfig.argsLine` is the arguments as they were
+  typed. A client that does not know them can write a server back without them:
+  the names stay while the server runs the same thing.
+
 ### Added (video and sound in a chat)
 
 - `files.readImage` takes `purpose: "play"`, which reads a video or a sound of

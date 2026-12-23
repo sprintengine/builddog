@@ -3,12 +3,15 @@ import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
+  STUDIO_MCP_SERVER_FORM_CAPABILITY,
   type StudioCapability,
   type StudioMethod,
   type StudioMethodParams,
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import type {
+  McpServerInput,
+  McpServerSaveResult,
   AgentCli,
   AgentLaunchSettingsPatch,
   AgentLaunchSettingsRecord,
@@ -75,6 +78,8 @@ export type AgentSettingsApi = {
   /** Start an agent once and save it when it answers. */
   customAgentsSave(agent: CustomAgentInput): Promise<CustomAgentSaveResult>
   customAgentsRemove(id: string): Promise<void>
+  /** Adds an MCP server for this machine's agents, or changes one. */
+  mcpServersSave(server: McpServerInput): Promise<McpServerSaveResult>
   /** The public registry's agents. Neither a list nor a message means that there is no registry here. */
   customAgentsRegistry(): Promise<RegistryAgentsResult>
   /** Install one of them, or bring an installed one to the registry's version. */
@@ -201,6 +206,8 @@ export const agentSettingsApi: AgentSettingsApi = {
   customAgentsRemove: async (id) => {
     await call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.remove', { commandId: randomId(), id })
   },
+  mcpServersSave: (server) =>
+    call(STUDIO_MCP_SERVER_FORM_CAPABILITY, 'mcpServers.save', { commandId: randomId(), server }),
   customAgentsRegistry: async () => {
     const client = await windowStudioClient()
     if (!client.supports(STUDIO_AGENT_REGISTRY_CAPABILITY)) return { agents: null }

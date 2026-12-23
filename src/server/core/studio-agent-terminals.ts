@@ -1,4 +1,7 @@
 import type { ExtensionHooks } from '../extensions/hooks/extension-hooks'
+import { getPluginById } from '../../main/plugin-registry-instance'
+import type { McpServerValueStore } from '../mcp-servers/mcp-server-values'
+import { terminalServerValues } from '../mcp-servers/terminal-server-values'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import type { AgentStarter } from '../../shared/agent-state'
 import { subagentAwaitsSignIn } from '../../shared/conversation/subagentStatus'
@@ -95,6 +98,8 @@ export type StudioAgentTerminalsDeps = {
   workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord' | 'getState' | 'subscribe' | 'knowsEveryRecord'>
   workspaceSyncService: WorkspaceSyncService
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
+  /** The saved values of the person's MCP servers. */
+  mcpServerValues: McpServerValueStore
   conversations: ConversationBackend
   subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
   /** Whether a chat waits for the person to answer a secret its agent asked for. */
@@ -191,6 +196,22 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     logDiagnostic: logTerminal,
     // What installed extensions add to an agent's host context in its project.
     agentContextFor: (cwd) => agentContextSections(dataDir, cwd),
+    mcpServerValues: async (settings, { cli, ...launch }) => {
+      const manifest = getPluginById(cli)?.manifest
+      const { incomplete, ...ready } = await terminalServerValues(settings, deps.mcpServerValues, {
+        manifest,
+        ...launch,
+      })
+      for (const name of incomplete)
+        logTerminal({
+          level: 'warning',
+          // not-copy: this only goes to the diagnostics log, which no window shows.
+          title: 'MCP server without its saved values',
+          // not-copy: this only goes to the diagnostics log, which no window shows.
+          message: `${cli} can take a value for "${name}" here only in a plain file or on its command line, so it starts without it.`,
+        })
+      return ready
+    },
     ...(prepare
       ? {
           prepareLaunchIntegration: prepare.prepareLaunchIntegration,

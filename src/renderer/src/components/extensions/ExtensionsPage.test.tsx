@@ -7,6 +7,7 @@ import type { Workspace, WorkspaceWindowState } from '../../../../shared/workspa
 import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
 
 vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
+vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.double'))
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 // The Extensions page as the window mounts it (owner, 2026-12-03): one page,
@@ -31,6 +32,7 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const { agentSkillsDouble, resetAgentSkillsDouble } = await import('../../studio/agentSkills.double')
+const { agentSettingsDouble, resetAgentSettingsDouble } = await import('../../studio/agentSettings.double')
 const { default: ExtensionsPage } = await import('./ExtensionsPage')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
 const { windowChatView } = await import('../../store/windowChatViews')
@@ -82,6 +84,7 @@ const server = (id: string, name: string, enabled = true) => ({
 
 beforeEach(() => {
   resetAgentSkillsDouble()
+  resetAgentSettingsDouble()
   agentSkillsDouble.workspaceSkillsList = async () => ({
     ok: true,
     skills: [
@@ -286,4 +289,109 @@ test("a skill from a plugin wears its plugin's mark, and one made by hand the gl
   expect(send!.querySelector('[data-skill-glyph]')).toBeNull()
   expect(send!.textContent).toContain('🛰️')
   expect(row('notes')!.querySelector('[data-skill-glyph]')).not.toBeNull()
+})
+
+const box = (label: string): HTMLInputElement => {
+  const named = [...host.querySelectorAll('label')].find((each) => each.textContent?.trim() === label)?.htmlFor
+  const found = named ? document.getElementById(named) : host.querySelector(`input[aria-label="${label}"]`)
+  if (!found) throw new Error(`no box "${label}"`)
+  return found as HTMLInputElement
+}
+const type = async (label: string, text: string): Promise<void> => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(label), text)
+    box(label).dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+test('a server is added in a form on the page, where a new value is a secret unless the person says otherwise', async () => {
+  const saved: unknown[] = []
+  agentSettingsDouble.mcpServersSave = async (input) => {
+    saved.push(input)
+    return saved.length === 1
+      ? { ok: false, message: 'A quote in the arguments is never closed.' }
+      : { ok: true, id: 'docs' }
+  }
+  await render()
+  await act(async () => button('Add a server').click())
+  await type('Name', 'Docs')
+  await type('Command or web address', 'npx')
+  await type('Arguments', '-y "docs')
+  await act(async () => button('Add a variable').click())
+  await act(async () => host.querySelectorAll<HTMLInputElement>('input[aria-label="Name"]')[0]!.focus())
+  const name = host.querySelector('input[aria-label="Name"]') as HTMLInputElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'KEY')
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await type('Value of KEY', 'made-up')
+  expect(box('Value of KEY').type).toBe('password')
+  await act(async () => button('Add server').click())
+  await settle()
+  expect(host.textContent).toContain('A quote in the arguments is never closed.')
+  await act(async () => box('Keep KEY secret').click())
+  expect(box('Value of KEY').type).toBe('text')
+  await type('Arguments', '-y "docs"')
+  await act(async () => button('Add server').click())
+  await settle()
+  const input = { name: 'Docs', command: 'npx', headers: [] }
+  expect(saved).toEqual([
+    { ...input, argsLine: '-y "docs', env: [{ name: 'KEY', value: 'made-up', secret: true }] },
+    { ...input, argsLine: '-y "docs"', env: [{ name: 'KEY', value: 'made-up' }] },
+  ])
+  expect(host.querySelector('form')).toBeNull()
+})
+
+test('clicking a server opens its form, which says that a secret is saved and sends back its name alone', async () => {
+  const saved: unknown[] = []
+  agentSettingsDouble.mcpServersSave = async (input) => {
+    saved.push(input)
+    return { ok: true, id: 'playwright' }
+  }
+  const appSettings = useWorkspaceStore.getState().appSettings
+  const playwright = {
+    ...server('playwright', 'Playwright'),
+    args: ['two words'],
+    env: { DEBUG: 'on' },
+    envVarNames: ['FROM_HERE'],
+    savedEnvNames: ['KEY', 'OLD'],
+  }
+  useWorkspaceStore.setState({
+    appSettings: { ...appSettings, mcp: { syncEnabled: true, servers: { playwright } } },
+  })
+  await render()
+  await act(async () => button('Show details for Playwright').click())
+  expect(box('Arguments').value).toBe('"two words"')
+  expect(box('Value of KEY').value).toBe('')
+  expect(box('Value of KEY').placeholder).toBe('Saved. Type to replace it.')
+  await act(async () => button('Remove OLD').click())
+  await act(async () => button('Save').click())
+  await settle()
+  expect(saved).toEqual([
+    {
+      id: 'playwright',
+      name: 'Playwright',
+      command: 'npx',
+      argsLine: '"two words"',
+      env: [{ name: 'KEY', secret: true }, { name: 'DEBUG', value: 'on' }, { name: 'FROM_HERE' }],
+      headers: [],
+    },
+  ])
+})
+
+test('a web address takes headers and the variable that holds its token, in place of arguments', async () => {
+  const saved: unknown[] = []
+  agentSettingsDouble.mcpServersSave = async (input) => {
+    saved.push(input)
+    return { ok: true, id: 'web' }
+  }
+  await render()
+  await act(async () => button('Add a server').click())
+  await type('Command or web address', 'https://example.com/mcp')
+  expect(host.textContent).not.toContain('Arguments')
+  await type('Name', 'Web')
+  await type('Variable that holds the access token', 'TOKEN')
+  await act(async () => button('Add server').click())
+  await settle()
+  expect(saved).toEqual([{ name: 'Web', url: 'https://example.com/mcp', env: [{ name: 'TOKEN' }], headers: [] }])
 })

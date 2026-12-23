@@ -21,6 +21,7 @@ import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
+  STUDIO_MCP_SERVER_FORM_CAPABILITY,
   STUDIO_LAYOUT_TEMPLATES_SYNC_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
 } from './handshake.js'
@@ -36,6 +37,7 @@ import {
   type CustomAgentVariable,
   type RegistryAgentsResult,
 } from './custom-agents.js'
+import { MCP_SERVER_LIMITS, type McpServerInput, type McpServerSaveResult, type McpServerValue } from './mcp-servers.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
 import type { SpeechSettings } from './speech.js'
@@ -786,6 +788,8 @@ export type StudioAgentSettingsMethodMap = {
   }
   /** Remove an agent and its variables, and stop its running chats. The chats stay. */
   'customAgents.remove': { params: Commanded<{ id: string }>; result: { removed: boolean } }
+  /** Add an MCP server for this machine's agents, or change one. What is wrong with it is `ok: false`, in words. */
+  'mcpServers.save': { params: Commanded<{ server: McpServerInput }>; result: McpServerSaveResult }
   /** The model-written titles setting, which the Studio titles its chats by. */
   'textGeneration.setSettings': {
     params: Commanded<{ settings: TextGenerationSettings }>
@@ -1086,6 +1090,45 @@ function customAgent(value: unknown): CustomAgentInput | null {
   }
 }
 
+/** A server as a client sends it: the shape only, since the Studio says in words what is wrong with it. */
+function mcpServer(value: unknown): McpServerInput | null {
+  const most = MCP_SERVER_LIMITS
+  if (!record(value) || !text(value.name, most.name)) return null
+  if (value.id !== undefined && !id(value.id)) return null
+  const optional = (each: unknown): each is string | undefined => each === undefined || text(each, most.text)
+  const { command, argsLine, url } = value
+  if (!optional(command) || !optional(argsLine) || !optional(url)) return null
+  const values = (list: unknown): McpServerValue[] | null => {
+    if (!Array.isArray(list) || list.length > most.values) return null
+    const read: McpServerValue[] = []
+    for (const entry of list) {
+      if (!record(entry) || !text(entry.name, most.valueName)) return null
+      if (entry.value !== undefined && !text(entry.value, most.value)) return null
+      read.push({
+        name: entry.name,
+        ...(entry.value === undefined ? {} : { value: entry.value as string }),
+        ...(entry.secret === true ? { secret: true } : {}),
+      })
+    }
+    return read
+  }
+  const env = values(value.env)
+  const headers = values(value.headers)
+  if (!env || !headers) return null
+  return {
+    ...(value.id === undefined ? {} : { id: value.id as string }),
+    name: value.name,
+    ...(command === undefined ? {} : { command }),
+    ...(argsLine === undefined ? {} : { argsLine }),
+    ...(url === undefined ? {} : { url }),
+    env,
+    headers,
+  }
+}
+
+const MCP_SERVERS_OWNER =
+  "Only an owner's connection adds or changes an MCP server, because a server can be a program that runs on this machine."
+
 const customAgents = (scope: 'providers:read' | 'settings:write', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_CUSTOM_AGENTS_CAPABILITY, owner: CUSTOM_AGENTS_OWNER }) as const
 
@@ -1208,6 +1251,18 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
     params: commanded((value) => {
       const agent = customAgent(value.agent)
       return agent ? studioParams({ agent }) : refuse('"agent" is { id?, name, command, args, env }.')
+    }),
+  },
+  'mcpServers.save': {
+    scope: 'settings:write',
+    mutation: true,
+    capability: STUDIO_MCP_SERVER_FORM_CAPABILITY,
+    owner: MCP_SERVERS_OWNER,
+    params: commanded((value) => {
+      const server = mcpServer(value.server)
+      return server
+        ? studioParams({ server })
+        : refuse('"server" is { id?, name, command?, argsLine?, url?, env, headers }.')
     }),
   },
   'customAgents.registry': { ...agentRegistry('providers:read', false), params: studioNoParams },

@@ -48,7 +48,6 @@ import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
 import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
 import { PluginDetailPanel } from '../../../../settings/BrowseStorefront'
 import { ConnectorEntryRow, ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
-import { CustomMcpServerForm } from '../../../../panels/ConnectorsPanel/CustomMcpServerForm'
 import { InstalledExtensionsInventory } from '../../../../panels/ConnectorsPanel/InstalledExtensionsInventory'
 import {
   buildConnectorEntries,
@@ -1140,7 +1139,6 @@ export function PluginsCatalogue({
             onLaunchConnector={onLaunchConnector}
             onRemoveMcpServer={removeMcpServer}
           />
-          <CustomMcpServerForm activeWorkspaceRoot={workspaceRoot} />
           {/* Where somebody stands when they have run out of plugins to
               install: under what they have, the places to get more. */}
           <RecommendedSources

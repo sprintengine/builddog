@@ -776,6 +776,33 @@ export const en = {
       thatDidNotWork: 'That didn’t work.',
       useServer: (name: unknown) => `Use ${name}`,
     },
+    // src/renderer/src/components/extensions/McpServerForm.tsx
+    mcpServerForm: {
+      name: 'Name',
+      commandOrAddress: 'Command or web address',
+      commandOrAddressExample: 'npx or https://example.com/mcp',
+      arguments: 'Arguments',
+      argumentsExample: '-y @vendor/server "/Users/dev/My notes"',
+      variables: 'Variables',
+      variablesHelp: 'Leave a value empty to use the one that this computer already has.',
+      headers: 'Headers',
+      tokenVariable: 'Variable that holds the access token',
+      tokenVariableHelp: 'The server gets it as a bearer token. Leave it empty if the server needs none.',
+      valueName: 'Name',
+      value: 'Value',
+      valueOf: (name: string) => (name ? `Value of ${name}` : 'Value'),
+      saved: 'Saved. Type to replace it.',
+      secret: 'Secret',
+      secretOf: (name: string) => (name ? `Keep ${name} secret` : 'Keep this secret'),
+      removeValue: (name: string) => (name ? `Remove ${name}` : 'Remove'),
+      addVariable: 'Add a variable',
+      addHeader: 'Add a header',
+      whenItTakesEffect:
+        'A running chat gets the change with its next message, or in its next session if its agent can’t add a server while it runs. Restart a terminal for it to get the change.',
+      add: 'Add server',
+      save: 'Save',
+      cancel: 'Cancel',
+    },
     components: {
       // src/renderer/src/components/extensions/components/componentsContent.tsx
       componentsContent: {
@@ -8185,30 +8212,6 @@ export const en = {
         productivity: 'Productivity',
         data: 'Data',
       },
-      // src/renderer/src/components/panels/ConnectorsPanel/CustomMcpServerForm.tsx
-      customMcpServerForm: {
-        addACustomMCP: 'Add a custom MCP',
-        serverId: 'Server id',
-        displayName: 'Display name',
-        transport: 'Transport',
-        command: 'Command',
-        uRL: 'URL',
-        eGNpx: 'e.g. npx',
-        argsSpaceSeparated: 'Args (space separated)',
-        eGYVendorServer: 'e.g. -y @vendor/server',
-        requiredEnvVarsCommaSeparated: 'Required env vars (comma separated)',
-        aPIKEYANOTHERVAR: 'API_KEY, ANOTHER_VAR',
-        cancel: 'Cancel',
-        addServer: 'Add server',
-        httpsExampleComMcp: 'https://example.com/mcp',
-        terminalsThatAreAlreadyRunning:
-          'Terminals that are already running keep their old MCP settings until you restart them.',
-        openAWorkspaceFolderTo: 'Open a project folder to share MCP servers with terminal agents.',
-        serverIdPlaceholder: 'server-id',
-        customMCPNeedsAnId: 'A custom MCP needs an id and a name.',
-        stdioMCPNeedsACommand: 'A stdio MCP needs a command.',
-        hTTPMCPNeedsAURL: 'An HTTP MCP needs a URL.',
-      },
       // src/renderer/src/components/panels/ConnectorsPanel/ExtensionUpdateBanner.tsx
       extensionUpdateBanner: {
         trustAndUpdate: 'Trust and update',
@@ -14937,6 +14940,25 @@ export const en = {
       needsAtMost: (count: number) => `Choose at most ${count}.`,
     },
     // src/main/providers/acp-conversation-provider.ts
+    // src/server/mcp-servers/mcp-server-form.ts
+    mcpServerForm: {
+      nameIsNeeded: 'Give the server a name.',
+      commandOrAddressIsNeeded: 'Enter the command that starts the server, or its web address.',
+      addressIsNotOne: 'The address must start with http:// or https://.',
+      quoteIsNotClosed: 'A quote in the arguments is never closed.',
+      nameIsNotAllowed: (name: string) =>
+        name ? `“${name}” can’t be used as a name here.` : 'Give every variable and header a name.',
+      nameIsThereTwice: (name: string) => `${name} is there twice. Keep one of them.`,
+      valueIsNeeded: (name: string) => `Enter a value for ${name}.`,
+      valueCannotBeUsed: (name: string) =>
+        `The value of ${name} has a character that can’t be used, such as a new line.`,
+      nothingToSealWith:
+        'This computer has no secure storage that BuildDog can use, so it can’t keep a secret. Nothing was saved. Leave the value empty to read it from a variable of this computer instead.',
+      valuesCannotBeOpened:
+        'BuildDog can’t open the values saved for this server on this computer. Enter them again, or remove them.',
+      serverIsGone: 'This server was removed. Add it again.',
+      couldNotBeSaved: 'The server couldn’t be saved. Try again.',
+    },
     // src/server/custom-agents/: the agents that a person adds themselves.
     customAgents: {
       itsOwnSettings: 'Its settings',
