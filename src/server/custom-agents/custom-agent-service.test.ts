@@ -287,6 +287,31 @@ test('a sub-agent on a signed-out agent, started from a chat on Auto, is kept wi
   assert.ok(!written.includes(null), 'neither record was taken back')
 })
 
+test('the models of the old program are forgotten when it is removed or changed, with no chat on it', async () => {
+  const models = async () =>
+    (await runtime.listAgentModels({ providerId: 'acp-tiny-agent' }))?.map((model) => model.id) ?? null
+  const restart = async () => {
+    await runtime.shutdown()
+    runtime = new ConversationRuntime({ database })
+    build()
+  }
+  assert.ok((await service.save(tiny(['--model', 'old']))).ok)
+  assert.ok((await chat('none')).ok)
+  await restart()
+  assert.deepEqual(await models(), ['old'], 'kept over a restart')
+
+  await restart()
+  await service.remove('acp-tiny')
+  assert.ok((await service.save(tiny(['--model', 'new']))).ok)
+  assert.equal(await models(), null)
+
+  assert.ok((await chat('none')).ok)
+  assert.deepEqual(await models(), ['new'])
+  await restart()
+  assert.ok((await service.save({ ...tiny(['--model', 'newer']), id: 'acp-tiny' })).ok)
+  assert.equal(await models(), null)
+})
+
 test('an agent that signs in in a terminal is opened there with its own arguments, each quoted', async () => {
   const saved = await service.save(tiny(['--terminal-login'], { env: [] }))
   assert.ok(saved.ok)

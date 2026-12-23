@@ -176,6 +176,7 @@ import { createMockConversationProvider } from './providers/mock-conversation-pr
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
+import { createAcpModelMemory } from './providers/acp-model-memory'
 import { customAgentEnvironment, customAgentProfile } from './providers/custom-agent-profile'
 import { customAgentCli, customAgentNameFromId } from '../shared/custom-agents'
 import { customAgentOfProvider } from '../server/custom-agents/custom-agent-store'
@@ -3571,6 +3572,8 @@ export class ConversationRuntime {
   /** The person changed an agent that they added: its next process starts from what is saved now. */
   customAgentChanged(providerId: string): void {
     this.adapters.get(providerId)?.launchChanged?.()
+    // Kept in a file as well, which outlives the adapter and the app's run.
+    void createAcpModelMemory().write(providerId, null)
   }
 
   /**
@@ -3585,6 +3588,7 @@ export class ConversationRuntime {
     for (const session of running) this.sessions.delete(session.sessionId)
     await this.adapters.get(providerId)?.disposeAll?.()
     this.adapters.delete(providerId)
+    await createAcpModelMemory().write(providerId, null)
   }
 
   /** How many chats have a session with a provider now. */
