@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Alert,
   AppState,
@@ -39,6 +39,8 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
 import { ChatDog } from "../dog/ChatDog";
+import { ResidentFigure } from "../residents/ResidentFigure";
+import { onBubble } from "../residents/residentLines";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
@@ -90,7 +92,7 @@ import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads }
 import { useChatImages, useSentImages } from "./ConversationImage";
 import { useChatFileViews } from "./ShownStepCards";
 import { useChatEditorShown } from "./editorShown";
-import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
+import type { ResidentLook, StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { ChatPage, type ChatPageRow } from "./ChatPage";
 import { serverWords, usageMeta, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
@@ -282,6 +284,18 @@ function TranscriptSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
+/** What the chat of a long-lived agent has of its own: its face, its painting, and what stands in it. */
+export type ConversationResident = {
+  name: string;
+  look: ResidentLook;
+  /** Its painting, which the chat stands on in every theme. */
+  backdrop: ReactNode;
+  /** Beside the title: the way to its routines. */
+  actions: ReactNode;
+  /** After its last message: its browser, live. */
+  foot: ReactNode;
+};
+
 export function ConversationScreen({
   deviceId,
   thread,
@@ -303,7 +317,10 @@ export function ConversationScreen({
   onOpenParent,
   onOpenSubagent,
   onOpenChat,
+  resident,
 }: {
+  /** Set in the chat of one of the person's long-lived agents (features/residents). */
+  resident?: ConversationResident;
   /** Another chat of the same desktop, by its ids there: a fork made from the "+" opens in it. */
   onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
@@ -1112,7 +1129,9 @@ export function ConversationScreen({
   const status = CONNECTION_WORDS[chat.state];
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
-  const chatTitle = parent
+  const chatTitle = resident
+    ? resident.name
+    : parent
     ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
     : chat.listedTitle || listedThread.agentTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
   // What the agent touched: the chat page's rows, the subagents it started
@@ -1627,6 +1646,7 @@ export function ConversationScreen({
   // The clock, the streaming turn and whether a turn is busy stay as inputs
   // rather than refs: they change at a turn's start and end and every 30 s,
   // not with each streamed batch, and a row must be drawn again when they do.
+  const onPaper = resident !== undefined;
   const renderRow = useCallback(
     ({ item }: { item: ConversationRow }) => {
       const drawn = (
@@ -1658,23 +1678,25 @@ export function ConversationScreen({
           signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
       );
+      // On an agent's painting nothing stands bare: what is not a bubble or a card already is put on one.
+      const placed = onPaper && onBubble(item) ? <View style={styles.paper}>{drawn}</View> : drawn;
       // The divider rides the row it stands above, so it scrolls with it and
       // landing on the row lands on the divider.
       return item.id === unreadRowId ? (
         <View style={styles.unreadCell}>
           <UnreadDivider />
-          {drawn}
+          {placed}
         </View>
       ) : (
-        drawn
+        placed
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, onPaper, styles.paper],
   );
   // The turn's working line at the transcript's foot; in Dog's chat it stands
   // to his right.
   const workingLine = chat.busy ? (
-    <View style={styles.working} accessibilityLiveRegion="polite">
+    <View style={[styles.working, resident ? styles.paper : null]} accessibilityLiveRegion="polite">
       <WorkingMark label={appCopy.phone.conversations.conversationScreen.working} />
       <Text style={styles.workingText}>
         {chat.retrying
@@ -1700,7 +1722,7 @@ export function ConversationScreen({
   ) : null;
 
   return (
-    <ScreenFrame ground="agent">
+    <ScreenFrame backdrop={resident?.backdrop} ground="agent">
       <View style={styles.stage}>
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
@@ -1722,6 +1744,7 @@ export function ConversationScreen({
               onPress={() => setPageOpen(true)}
               style={({ pressed }) => [styles.titlePill, pressed ? styles.titlePillPressed : null]}
             >
+              {resident ? <ResidentFigure clip="waiting-for-input" look={resident.look} size={28} still /> : null}
               <Text numberOfLines={1} style={styles.titlePillText}>
                 {chatTitle}
               </Text>
@@ -1751,6 +1774,7 @@ export function ConversationScreen({
               </Pressable>
             ) : null}
           </View>
+          {resident ? <View style={styles.floatActions}>{resident.actions}</View> : null}
         </View>
         <FlatList
           ref={list}
@@ -1856,7 +1880,9 @@ export function ConversationScreen({
           // that is live and still empty says how to begin.
           ListEmptyComponent={
             chat.state === "live" ? (
-              <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}</Text>
+              <Text style={[styles.meta, resident ? styles.paper : null]}>
+                {appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}
+              </Text>
             ) : (
               <TranscriptSkeleton />
             )
@@ -1927,7 +1953,8 @@ export function ConversationScreen({
                     </View>
                   );
                 })}
-              {dogChat ? (
+              {resident?.foot}
+              {dogChat || resident ? (
                 // Dog sits at the bottom left, after the last message, with the
                 // turn's working line to his right, as the desktop seats him.
                 <View style={styles.dogFoot}>
@@ -1936,6 +1963,7 @@ export function ConversationScreen({
                     awaitingApproval={chat.pills.awaitingApproval}
                     entries={chat.pills.entries}
                     backgroundAgents={activeThread.backgroundWork?.agents ?? 0}
+                    {...(resident ? { resident, size: 52 } : {})}
                   />
                   <View style={styles.dogStatus}>{workingLine}</View>
                 </View>
@@ -1959,26 +1987,31 @@ export function ConversationScreen({
           />
         ) : null}
         {/* Words that scroll under the title, the pills and the composer fade
-            into the ground, so nothing collides with them or is cut off hard. */}
-        <View
-          pointerEvents="none"
-          style={[
-            styles.edgeFade,
-            styles.edgeFadeTop,
-            { experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
-          ]}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.edgeFade,
-            {
-              bottom: 0,
-              height: floatHeight + space.xl,
-              experimental_backgroundImage: `linear-gradient(${withAlpha(ground, 0)}, ${withAlpha(ground, 0.92)} 60%, ${ground})`,
-            },
-          ]}
-        />
+            into the ground, so nothing collides with them or is cut off hard.
+            A painting is not faded over: there the words are on bubbles. */}
+        {resident ? null : (
+          <>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.edgeFade,
+                styles.edgeFadeTop,
+                { experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.edgeFade,
+                {
+                  bottom: 0,
+                  height: floatHeight + space.xl,
+                  experimental_backgroundImage: `linear-gradient(${withAlpha(ground, 0)}, ${withAlpha(ground, 0.92)} 60%, ${ground})`,
+                },
+              ]}
+            />
+          </>
+        )}
         {/* The foot that floats over the end of the conversation, as on the
             desktop: the messages that wait to go, then what the chat has going
             on, one pill each (in a read-only chat and beside a pending request
@@ -2078,7 +2111,13 @@ export function ConversationScreen({
           />
         ) : null}
       </View>
-      <View style={[styles.dock, { paddingBottom: Math.max(inset, space.md) }]}>
+      <View
+        style={[
+          styles.dock,
+          resident && !composerShown ? styles.dockPaper : null,
+          { paddingBottom: Math.max(inset, space.md) },
+        ]}
+      >
         {chat.state === "revoked" || chat.state === "blocked" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
@@ -3548,6 +3587,20 @@ const createStyles = (theme: Theme) => {
       fontWeight: fontWeight.emphasis,
       color: colors.textPrimary,
     },
+    // What an agent says and does, on its painting: the person's bubble's shape, on the other side.
+    paper: {
+      alignSelf: "flex-start",
+      maxWidth: "92%",
+      paddingVertical: space.sm,
+      paddingHorizontal: space.lg,
+      borderRadius: radius.shell,
+      borderBottomLeftRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.cardRing,
+      backgroundColor: colors.bgSurfaceRaised,
+    },
+    floatActions: { flex: 1, flexDirection: "row", justifyContent: "flex-end" },
+    dockPaper: { backgroundColor: colors.bgSurfaceRaised },
     dock: {
       paddingHorizontal: space.lg,
       paddingTop: space.sm,
