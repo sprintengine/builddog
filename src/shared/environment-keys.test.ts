@@ -79,6 +79,23 @@ test("today's records are sources, and each machine's mark id follows from its s
     environmentId: null,
   })
   assert.equal(machineIdOf(unresolved.machine), 'ssh:mac-mini')
+  // The long-lived agents' container is marked, so that a window lists neither it nor its chats.
+  const agents = sshEnvironmentSource({
+    id: 'm3',
+    label: "The agents' computer",
+    destination: 'builddog-0123456789abcdef',
+    resolved: null,
+    environmentId: null,
+    container: {
+      host: { kind: 'local' },
+      name: 'builddog-0123456789abcdef',
+      image: 'builddog-agent:0123456789ab',
+      createdAt: 0,
+      residents: true,
+      stopped: true,
+    },
+  })
+  assert.deepEqual(agents.chatContainer, { stopped: true, residents: true })
   assert.equal(unresolved.environmentId, null)
 
   const paired = meshEnvironmentSource({

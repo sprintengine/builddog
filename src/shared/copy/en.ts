@@ -2250,6 +2250,25 @@ export const en = {
             `Colima didn't start${said ? `: ${said}` : '.'} See the log in Settings › Advanced for more.`,
           signingInToGitHub: 'Signing in to GitHub…',
         },
+        // src/main/environments/container/residents-computer.ts
+        residentsComputer: {
+          label: "The agents' computer",
+          off: 'Agents are off. Turn them on in Settings › Agents.',
+          offByPolicy: "Your organization doesn't allow agents on this computer.",
+          asleep: "The agents' computer is asleep. Open an agent to wake it.",
+          notDeletedHere: "The agents' computer is deleted in Settings › Agents.",
+          building: (where: string) =>
+            `Building the agents' computer on ${where}, with a browser (the first time takes a few minutes)…`,
+          updating: "Updating the agents' computer. Their files and sign-ins are kept…",
+          starting: "Starting the agents' computer…",
+          startingServer: "Starting BuildDog's server on the agents' computer…",
+          didNotStart: (said: string) => `The agents' computer didn't start: ${said || 'it gave no reason.'}`,
+          didNotSayWhoItIs: "The agents' computer started but didn't answer. Try again.",
+          stoppedMeanwhile: "The agents' computer was stopped while it was starting.",
+          deleting: "The agents' computer is being deleted. Try again in a moment.",
+          loginsWereNotDeleted: (said: string) =>
+            `The agents' computer is gone, but its sign-ins couldn't be deleted${said ? `: ${said}` : '.'} Try again.`,
+        },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
           notADockerContextName: (context: unknown) => `Not a Docker context name: ${context}`,

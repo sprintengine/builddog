@@ -557,3 +557,26 @@ test('a container made by hand is never stopped as a chat’s', async () => {
   assert.equal(machines.get('1111222233334444')?.container?.stopped, undefined)
   machines.shutdown()
 })
+
+test('the long-lived agents’ container is stopped and started by their computer alone, and forgotten by nothing else', async () => {
+  const id = 'fedcba0123456789'
+  const calls = join(scratch, 'residents-calls')
+  const saved = localContainer(id)
+  const { machines } = setup(`echo "$@" >> "${calls}"\ncase "$1" in inspect) echo 1 ;; start) exit 1 ;; esac`, [
+    { ...saved, container: { ...saved.container!, residents: true as const } },
+  ])
+  assert.equal((await machines.stopChatContainer(id)).ok, false)
+  assert.equal((await machines.startChatContainer(id)).ok, false)
+  assert.equal((await machines.stopResidentsContainer(id)).ok, true)
+  // A window's own Connect does not wake it, and neither way to forget a machine takes it.
+  assert.equal((await machines.connect(id)).ok, false)
+  assert.equal((await machines.forget(id)).ok, false)
+  assert.equal((await machines.forget(id, { recordOnly: true })).ok, false)
+  assert.doesNotMatch(readFileSync(calls, 'utf8'), /^(start|rm) /mu)
+  assert.equal(machines.get(id)?.container?.stopped, true)
+  await machines.startResidentsContainer(id, 5_000)
+  assert.match(readFileSync(calls, 'utf8'), /^start builddog-fedcba0123456789$/mu)
+  assert.equal((await machines.forget(id, { recordOnly: true, residents: true })).ok, true)
+  assert.equal(machines.get(id), null)
+  machines.shutdown()
+})

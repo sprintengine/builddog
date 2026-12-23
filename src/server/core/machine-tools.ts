@@ -200,6 +200,8 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
   async function view(entry: EnvironmentEntry): Promise<MachineView | null> {
     const best = entry.routes[0]
     if (!best || entry.routes.some((route) => route.kind === 'local')) return null
+    // The long-lived agents' container is no machine of the person's.
+    if (entry.chatContainer?.residents) return null
     const route = agentRouteOf(entry.routes)
     const machine = {
       environmentId: entry.environmentId,

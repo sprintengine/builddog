@@ -170,7 +170,24 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
     }
     return view
   })
-  return views
+  return withoutResidents(views, currentEnvironments())
+}
+
+/**
+ * The views without the container that this desktop's long-lived agents share,
+ * as its environment list marks it. Their chats are on a page of their own and
+ * in no list, also while the agents are off.
+ */
+export function withoutResidents(
+  views: EnvironmentChatSourceView[],
+  environments: readonly EnvironmentEntry[],
+): EnvironmentChatSourceView[] {
+  const agents = new Set(
+    environments
+      .filter((entry) => entry.chatContainer?.residents)
+      .flatMap((entry) => entry.routes.map(formatEnvironmentRoute)),
+  )
+  return agents.size === 0 ? views : views.filter((view) => !agents.has(view.route))
 }
 
 /**
