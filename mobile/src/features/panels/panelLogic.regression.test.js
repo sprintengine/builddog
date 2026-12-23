@@ -61,6 +61,7 @@ test("the phone draws every component of catalogue 7 by a view of its own, excep
   const missing = seven.filter((name) => !phoneDraws(name));
   assert.deepEqual(missing, [], `the phone draws no view for ${missing.join(", ")}`);
   for (const name of drawnByParent) assert.equal(phoneDraws(name), false, `${name} is drawn by its parent`);
+  assert.equal(phoneDraws("Timeline"), true, "a Timeline is drawn from catalogue 10");
   assert.equal(phoneDraws("Chart"), false, "a component the phone does not know is a sentence");
   assert.equal(new Set(PHONE_DRAWN_COMPONENTS).size, PHONE_DRAWN_COMPONENTS.length);
 });

@@ -218,6 +218,23 @@ test('the inputs and pickers write the viewer’s own data at once, send nothing
   assert.deepEqual((viewer.up[0]!.message as { action: { context: unknown } }).action.context, { draft })
 })
 
+test('a Timeline’s bound selection is the key that the person pressed, written here at once', () => {
+  const { reader, sent } = open({ view: {}, work: [{ key: 'a', title: 'A' }] }, [
+    {
+      id: 'root',
+      component: 'Timeline',
+      label: 'Work',
+      items: { '@path': '/work' },
+      selected: { '@path': '/view/step' },
+    },
+  ])
+  assert.equal(tree(reader).props.selected, '')
+  reader.dispatch(callback(tree(reader), 'onSelect'), [{ key: 'a' }], { edit: 1 })
+  assert.equal(tree(reader).props.selected, 'a')
+  assert.equal(tree(reader).props.$edit, 1)
+  assert.equal(sent.length, 0)
+})
+
 test('openUrl, openChat and openFile ask the client from a granted press, with what they name', () => {
   const { reader, opened, sent } = open({ chat: 'agent-7', file: 'src/index.ts' }, [
     { id: 'root', component: 'Stack', children: ['link', 'chat', 'file', 'line', 'bad', 'named', 'namedFile'] },
