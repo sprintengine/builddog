@@ -321,6 +321,14 @@ test('settingsSlice', async () => {
     normalizeRecentWorkspaceFolders(['/Users/dev/.builddog/dog', '/Users/dev/app'], ['/Users/dev/.builddog/dog/']),
     ['/Users/dev/app'],
   )
+  // A folder in a WSL distribution is one project under either name of its share.
+  assert.deepEqual(
+    normalizeRecentWorkspaceFolders(
+      ['\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'],
+      ['\\\\wsl$\\Ubuntu\\home\\dev\\app', 'C:\\code\\app', 'c:/code/app/'],
+    ),
+    ['\\\\wsl.localhost\\Ubuntu\\home\\dev\\app', 'C:\\code\\app'],
+  )
   // A project cloned or made from New chat is listed straight away, at the
   // head of the recent folders, before any chat is started in it.
   useWorkspaceStore.setState((state) => {

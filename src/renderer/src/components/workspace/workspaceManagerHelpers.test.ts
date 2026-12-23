@@ -552,6 +552,31 @@ test('New chat offers each project once, never a chat worktree folder, with its 
   ])
 })
 
+test("New chat offers a WSL chat's project, which has no record here, once however it is spelled", () => {
+  const row = (route: string, projectFolder: string | null, workspaceRoot = projectFolder, lastUserMessageAt = 5) => ({
+    route,
+    projectFolder,
+    workspaceRoot,
+    lastUserMessageAt,
+  })
+  const here = { id: 'here', name: 'here', folderPath: 'C:\\code\\app', createdAt: 1 } as unknown as Workspace
+  const options = newChatProjectOptionsOf(
+    [here],
+    [
+      row('wsl:Ubuntu', 'c:\\Code\\app\\'),
+      row('wsl:Ubuntu', '\\\\wsl.localhost\\Ubuntu\\home\\dev\\api'),
+      row('wsl:Ubuntu', '\\\\wsl$\\Ubuntu\\home\\dev\\api', undefined, 9),
+      row('wsl:Ubuntu', null, null),
+      row('ssh:build-box', 'ssh://build-box/home/dev/far'),
+      row('tailnet:c1', '/Users/dev/far'),
+    ],
+  )
+  assert.deepEqual(options, [
+    { path: 'C:\\code\\app', label: 'app', lastUsedAt: 5 },
+    { path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\api', label: 'api', lastUsedAt: 9 },
+  ])
+})
+
 test('New chat never offers the chats started without a project as a project', () => {
   const chat = (id: string, folderPath: string): Workspace =>
     ({ id, name: id, folderPath, createdAt: 1 }) as unknown as Workspace

@@ -7,6 +7,7 @@ import { startEnvironmentNewChat, type StartingInFront } from './manager/environ
 import type { ChatView, ChatViewKey } from '../../../../shared/chat-views'
 import { takeDockedFile } from '../../utils/openFileSurface'
 import type { ChatLink } from '../../../../shared/deep-link'
+import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isPairedPath } from '../../../../shared/machine-paths'
 import { isDogChat } from '../../../../shared/dog'
@@ -3629,7 +3630,13 @@ export default function WorkspaceManager() {
   // The panel's project chip: one row per project open here, never a chat's
   // worktree folder (`newChatProjectOptionsOf`). Browse admits a folder the
   // studio doesn't know.
-  const newChatProjectOptions = useMemo(() => newChatProjectOptionsOf(workspaces), [workspaces])
+  // The projects of the chats in this computer's WSL distributions are among
+  // them, read from those machines' lists as New chat opens.
+  const newChatProjectOptions = useMemo(
+    () =>
+      newChatProjectOptionsOf(workspaces, newChatPanelOpen ? environmentChatsNow(useWorkspaceStore.getState()) : []),
+    [workspaces, newChatPanelOpen],
+  )
   const selectNewChatProject = (path: string) => {
     setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: path, folderLabel: newChatFolderLabel(path) } : prev))
     rescopeOpenDraft(path)
@@ -3675,6 +3682,8 @@ export default function WorkspaceManager() {
     if (isWslHostId(hostId)) defaultPath = (await hostsApi.hostsHome(hostId).catch(() => null)) ?? undefined
     const dir = await window.api.openDir(defaultPath ? { defaultPath } : undefined)
     if (!dir) return
+    // A folder opened here is a project from now on, as a clone is.
+    useWorkspaceStore.getState().rememberProjectFolder(workspaceProjectRootOf({ folderPath: dir }) ?? dir)
     setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: dir, folderLabel: newChatFolderLabel(dir) } : prev))
     rescopeOpenDraft(dir)
   }
@@ -4088,9 +4097,14 @@ export default function WorkspaceManager() {
         openChat: (spec, { replacesStarting }) =>
           openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting }),
         toast: showToast,
+        rememberProject: (folder) => {
+          const project = workspaceProjectRootOf({ folderPath: folder }) ?? folder
+          useWorkspaceStore.getState().rememberProjectFolder(project)
+          recordProjectUse(project)
+        },
         rememberLayout: rememberLaunchedLayout,
       }),
-    [closeNewChatPanel, openEnvironmentChatAt, showNewChatPanel, workspaceWindowId],
+    [closeNewChatPanel, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
   )
 
   // Optional workspaceId targets a single workspace's panel. The mode-scoped

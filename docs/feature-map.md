@@ -169,6 +169,13 @@ shows the same chat as starting over New (`StartingChatScreen` in
 `src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,
 `mobile/src/features/conversations/launchLogic.regression.test.js`.
+A chat in a WSL distribution takes its folder from this computer's project list, so a folder opened for one is kept
+there as a clone is: `browseNewChatProject` in `src/renderer/src/components/workspace/WorkspaceManager.tsx` as the
+folder is picked, and `rememberProject` in `environmentNewChat.ts` once the chat has started (a fresh container's
+project too). The list also takes the projects of the chats that those distributions list (`newChatProjectOptionsOf` in
+`src/renderer/src/components/workspace/workspaceManagerHelpers.ts`), one per folder however it is spelled
+(`projectFolderKey` in `src/shared/host-paths.ts`). An SSH machine and a paired desktop list their own projects. Tests:
+`src/renderer/src/components/workspace/workspaceManagerHelpers.test.ts`.
 Its project and machine chips are sliding menus: the project chip in
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,

@@ -5,6 +5,7 @@
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { projectFolderKey } from '../../../../shared/host-paths'
 import { isDogFolder } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
@@ -15,6 +16,7 @@ import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import { deriveWorkspaceDisplayActivity, isLiveTerminal } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
 import { pairedConnectionOf } from '../../studio/environmentStudio'
+import type { RemoteConversation } from './otherMachines/remoteSessionsModel'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
@@ -517,19 +519,29 @@ export function showsNoWorkspaceState(input: {
  * The chats started without a project are not a project either: the picker
  * offers them as its own "No project" row. Dog's working directory is not a
  * project, whichever chat stands in it.
+ *
+ * A chat in a WSL distribution has no record here, so its project is read from
+ * its listed row (`listed`), which spells the folder as this computer opens it.
+ * Any other machine's rows are left out: New chat lists that machine's projects
+ * once the machine is picked.
  */
 export function newChatProjectOptionsOf(
   workspaces: readonly Workspace[],
+  listed: readonly Pick<RemoteConversation, 'route' | 'projectFolder' | 'workspaceRoot' | 'lastUserMessageAt'>[] = [],
 ): Array<{ path: string; label: string; lastUsedAt: number }> {
   const byKey = new Map<string, { path: string; label: string; lastUsedAt: number }>()
-  for (const workspace of workspaces) {
-    const path = workspaceProjectRoot(workspace)?.trim()
-    if (!path || isProjectlessChatsRoot(path) || isDogFolder(path)) continue
-    const key = path.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
-    const usedAt = workspaceLastUserMessageAt(workspace)
+  const offer = (folder: string | null | undefined, usedAt: number): void => {
+    const path = folder?.trim()
+    if (!path || isProjectlessChatsRoot(path) || isDogFolder(path)) return
+    const key = projectFolderKey(path)
     const known = byKey.get(key)
     if (known) known.lastUsedAt = Math.max(known.lastUsedAt, usedAt)
     else byKey.set(key, { path, label: path.split(/[\\/]/).filter(Boolean).pop() ?? path, lastUsedAt: usedAt })
+  }
+  for (const workspace of workspaces) offer(workspaceProjectRoot(workspace), workspaceLastUserMessageAt(workspace))
+  for (const row of listed) {
+    if (!isWslHostId(row.route)) continue
+    offer(row.projectFolder ?? workspaceProjectRootOf({ folderPath: row.workspaceRoot }), row.lastUserMessageAt ?? 0)
   }
   return [...byKey.values()]
 }

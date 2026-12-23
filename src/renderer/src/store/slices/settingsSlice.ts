@@ -1,4 +1,5 @@
 import { isDogFolder } from '../../../../shared/dog'
+import { projectFolderKey } from '../../../../shared/host-paths'
 import { isFolderOpenTargetId } from '../../../../shared/folder-open-targets'
 import { DEFAULT_AUTO_SETTLE_AFTER_DAYS, normalizeAutoSettleAfterDays } from '../../utils/workspaceSettle'
 import { normalizeSettledChatsSettings } from '../../../../shared/workspace-settlement'
@@ -360,7 +361,7 @@ export function normalizeRecentWorkspaceFolders(folders: unknown, additionalFold
     // Dog's working directory is not a project: it is never remembered.
     if (!value || isDogFolder(value)) return
 
-    const key = value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase() || value
+    const key = projectFolderKey(value) || value
     if (seen.has(key)) return
     seen.add(key)
     normalized.push(value)
