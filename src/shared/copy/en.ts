@@ -874,6 +874,17 @@ export const en = {
       fileNotHere: 'Couldn’t open that file in this window.',
       tryAgain: 'Try again',
     },
+    // src/renderer/src/components/extensions/components/componentsSecret.tsx, and the phone's own: a panel's box for a password or an API key.
+    secretField: {
+      save: 'Save',
+      /** In the empty box, once a value is kept. */
+      saved: 'Saved',
+      /** Where a value goes, in BuildDog's own words, by the sites that it may be sent to. */
+      onlySentTo: (sites: readonly string[]) =>
+        `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}.`,
+      notSaved: 'Couldn’t save it. Try again.',
+      needsUpdate: 'To save this here, update BuildDog on the machine that this extension runs on.',
+    },
     // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
     surfaceDoor: {
       actionTooLarge: 'That’s too much to send at once.',
@@ -7341,6 +7352,23 @@ export const en = {
         unreadable: 'Part of this couldn’t be read, so it can’t be shown.',
         chatNotHere: 'You can’t open another chat from here.',
         tryAgain: 'Try again',
+      },
+      // src/renderer/src/components/panels/agentChat/secretAsk/SecretAskCard.tsx: a password or a key that the agent asks for.
+      secretAsk: {
+        /** Where the value goes, in BuildDog's own words: the sites of a web API, or a file for the agent's commands. */
+        forSites: (sites: readonly string[]) =>
+          `BuildDog sends this only to ${sites.length < 2 ? (sites[0] ?? '') : `${sites.slice(0, -1).join(', ')} and ${sites.at(-1)!}`}. The agent never sees it.`,
+        asFile: 'The agent and its commands can read this. BuildDog deletes it after 24 hours.',
+        optional: (label: string) => `${label} (optional)`,
+        save: 'Save',
+        decline: 'Don’t give it',
+        forget: 'Forget it',
+        waiting: 'Nobody has answered this yet.',
+        saved: (title: string) => `You saved “${title}”.`,
+        savedOn: (name: string, title: string) => `${name} saved “${title}”.`,
+        declined: (title: string) => `You didn’t give “${title}”.`,
+        declinedOn: (name: string, title: string) => `${name} didn’t give “${title}”.`,
+        gone: (title: string) => `“${title}” was deleted.`,
       },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
@@ -14501,6 +14529,58 @@ export const en = {
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
+    // src/server/agent-secrets: the secrets that a chat's agent asks the person for. Its tools answer the agent; the
+    // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.
+    agentSecrets: {
+      notAnAgent: 'The secret tools ask in the calling agent’s own chat, and this call came from no agent of this app.',
+      notAChat:
+        'You run in a terminal, which has no card for the person to type a secret in. Ask the person to run the command that needs it themselves, and never ask them to tell you the value.',
+      tooManyWaiting:
+        'This chat already has as many requests as can wait at once. Wait for the person to answer one before you ask for another.',
+      tooManyAsks: 'BuildDog holds as many requests as it can now. Ask again once one of them is answered or removed.',
+      badName:
+        '"name" is your own name for the secret: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
+      titleAndReason: (title: number, reason: number) =>
+        `Give a "title" of at most ${title} characters, which says what you need, and a "reason" of at most ${reason}, which says what for.`,
+      badUrl: '"url" is the https page where the person can make or find the secret.',
+      sitesOrFile:
+        'Say how the secret is used: "sites" for a web API that BuildDog calls for you with secret.fetch, or "file": true for a command that reads it. Give one of them, not both.',
+      fieldsForFile: '"fields" goes with "file". For "sites", ask for one secret at a time.',
+      badSites: (limit: number) =>
+        `"sites" lists 1 to ${limit} https origins with no path, such as "https://api.example.com".`,
+      badFields: (limit: number) =>
+        `"fields" lists 1 to ${limit} fields, each { name, label }, with a different name for each and at least one that is not optional.`,
+      nameTaken: (name: string) =>
+        `This chat already asked for "${name}". Call secret.ask with only that name to see where it stands, or ask again under another name.`,
+      noSuchAsk: (name: string) => `This chat has not asked for "${name}". Ask for it first with secret.ask.`,
+      notForSites: (name: string) =>
+        `The person saved "${name}" as a file for your commands, not for web requests. Ask under another name with "sites".`,
+      notSaved: (name: string, state: string) =>
+        `There is no saved value for "${name}" now (${state}). Call secret.ask with only that name to see what happened.`,
+      asked:
+        'The person sees a private card in this chat. Their answer reaches you as your next message, so do other work or end your turn, and say what you are waiting for. Do not ask for the value in the chat.',
+      stillWaiting:
+        'The person has not answered yet. Their answer reaches you as your next message, so do not wait or ask again.',
+      declined:
+        'The person chose not to give it. Do not ask for it in the chat. Go on without it, or say what you cannot do.',
+      gone: 'It was forgotten: the person removed it, its time ran out, or BuildDog started again. If you still need it, ask under another name.',
+      savedForSites: 'It is saved. Use it with secret.fetch. You are not given the value.',
+      savedAsFile:
+        'It is saved in the files that "files" names. Read a file only inside the command that needs it, and never print it.',
+      fetchNeedsUrl: '"url" is the https address that the request goes to.',
+      fetchFailed: 'The request could not be made.',
+      localOnly: (toolName: string) =>
+        `"${toolName}" asks in the calling agent's own chat, and a paired device is not an agent. A person answers from a paired device on the card in the chat instead.`,
+      toldSavedSite: (title: string) => `I saved “${title}”. Use it with secret.fetch.`,
+      toldSavedFile: (title: string) => `I saved “${title}” for your commands.`,
+      toldDeclined: (title: string) => `I don’t want to give you “${title}”.`,
+      askGone: 'This request is no longer in the chat.',
+      alreadyAnswered: 'This has already been answered.',
+      empty: 'Type something first.',
+      emptyField: (label: string) => `Fill in “${label}” first.`,
+      unsendable: 'This has a line break or a hidden character in it, so it can’t be sent to a website.',
+      couldNotKeep: 'Couldn’t save it. Try again.',
+    },
     // src/main/providers/mcp-elicitation.ts
     mcpElicitation: {
       yes: 'Yes',
@@ -14518,6 +14598,8 @@ export const en = {
         '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
       idTaken: (id: string) =>
         `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSecrets: (id: string) =>
+        `Component "${id}" would take a password. What is typed in a surface is kept in the conversation in plain text, so ask for it with secret.ask, which gives the person a private card.`,
       noSuchSurface: (id: string) =>
         `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
       componentsList:
@@ -15120,6 +15202,8 @@ export const en = {
         restartingTooOften: 'The panel stopped because it kept restarting.',
         catchingUp: 'The panel is waiting for this window to catch up.',
         noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+        secretNotAllowed: 'This extension isn’t allowed to keep secrets on this machine.',
+        secretNotKept: 'Couldn’t save it. Try again.',
       },
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {

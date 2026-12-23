@@ -156,6 +156,8 @@ export type AgentLaunchNoticesDeps = {
         end?: { status: 'completed' | 'failed' | 'stopped'; error?: string; signIn?: LaunchNotice['signIn'] }
       }
     | undefined
+  /** Whether a chat child asked the person for something that it goes on with, a secret say. */
+  awaitsPerson?: (child: { workspaceId: string; agentId: string }) => boolean
   /**
    * Whether a provider is out of its plan's usage now, and when that lifts
    * (usage-limits/store.ts). Absent, nothing is held for a limit.
@@ -449,6 +451,10 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
         case 'approval_requested':
           if (event.payload?.autoApproved !== true) report(child, 'waiting')
           break
+        case 'session_updated':
+          if (event.payload?.awaitingPerson === true) report(child, 'waiting')
+          else if (event.payload?.awaitingPerson === false) childWentToWork(child)
+          break
         case 'turn_completed':
         case 'turn_failed':
           // A turn a steered message ended: the chat carries straight on.
@@ -458,6 +464,10 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           // the parent it would start the turn they just stopped all over.
           if (child.identity.subagent && turnWasInterrupted(event)) {
             markStopped(child)
+            break
+          }
+          if (event.type === 'turn_completed' && deps.awaitsPerson?.(event)) {
+            report(child, 'waiting')
             break
           }
           reportTurnEnd(child, event.type === 'turn_failed' ? 'failed' : 'finished')

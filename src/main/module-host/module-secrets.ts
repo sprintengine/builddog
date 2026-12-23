@@ -29,15 +29,16 @@
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 
-import type {
-  ModuleSecretFetchInit,
-  ModuleSecretFetchResult,
-  ModuleSecretsError,
-  ModuleSecretsRegistry,
-  ModuleSecretsService,
-} from '../../shared/modules/brokers'
+import type { ModuleSecretsError, ModuleSecretsRegistry, ModuleSecretsService } from '../../shared/modules/brokers'
 import { openSecret, sealSecret, type SecretCipher } from '../../server/platform/secret-cipher'
-import { brokerRequest, brokerTimeout, redactSecret, type BrokerFetch } from './broker-http'
+import type { BrokerFetch } from './broker-http'
+import {
+  HEADER_VALUE_UNSAFE,
+  normalizeAllowedOrigin,
+  normalizeSecretRequest,
+  secretRequestTarget,
+  sendWithSecret,
+} from './secret-request'
 import { copy } from '../../shared/copy'
 
 export type ModuleSecretsDeps = {
@@ -64,13 +65,6 @@ export const MODULE_SECRET_RESPONSE_LIMIT_BYTES = 1024 * 1024
 const SECRET_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const SECRET_VALUE_LIMIT = 16 * 1024
 const MAX_ALLOWED_ORIGINS = 16
-const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
-// RFC 9110 token characters: what a header name may be made of.
-const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
-// Control characters other than tab end a header value early or smuggle a new
-// header in; a value holding one is refused rather than repaired.
-// eslint-disable-next-line no-control-regex
-const HEADER_VALUE_UNSAFE = /[\u0000-\u0008\u000a-\u001f\u007f]/
 // Module ids come from validated manifests, but they are file names here too.
 const UNSAFE_SEGMENT = /[\\/]|^\.\.?$/
 
@@ -94,20 +88,6 @@ function secretsPath(userDataDir: string, moduleId: string): string {
  */
 export async function deleteModuleSecrets(userDataDir: string, moduleId: string): Promise<void> {
   await rm(secretsPath(userDataDir, moduleId), { force: true })
-}
-
-/** An https origin as the allow-list holds it (`https://host[:port]`), or null. */
-export function normalizeAllowedOrigin(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  let url: URL
-  try {
-    url = new URL(value.trim())
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
-  if (url.pathname !== '/' && url.pathname !== '') return null
-  return url.origin
 }
 
 export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecretsModuleRegistry {
@@ -255,20 +235,10 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
       async fetchWithSecret(name, url, init) {
         const badName = invalidName(name)
         if (badName) return badName
-        const request = normalizeInit(init)
+        const request = normalizeSecretRequest(init)
 
-        let target: URL
-        try {
-          target = new URL(url)
-        } catch {
-          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLIsNot)
-        }
-        if (target.protocol !== 'https:') {
-          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.aSecretIsOnlyEver)
-        }
-        if (target.username || target.password) {
-          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLMayNot)
-        }
+        const target = secretRequestTarget(url)
+        if (typeof target === 'string') return failure('origin_not_allowed', target)
 
         if (!encryptionAvailable()) return unavailable()
         const record = await readRecord(moduleId)
@@ -276,64 +246,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         // the object's inherited function as a stored secret.
         const stored = Object.hasOwn(record.secrets, name) ? record.secrets[name] : undefined
         if (!stored) return failure('not_set', copy.main.moduleHost.moduleSecrets.secretIsNotSet(name))
-        if (!stored.allowedOrigins.includes(target.origin)) {
-          return failure(
-            'origin_not_allowed',
-            copy.main.moduleHost.moduleSecrets.secretMayNotBeSent(
-              name,
-              target.origin,
-              stored.allowedOrigins.join(', '),
-            ),
-          )
-        }
-
-        const secret = stored.value
-        const headers = { ...request.headers }
-        if ('header' in request.placement) {
-          const placementHeader = request.placement.header.toLowerCase()
-          // The secret's header is the host's: a module header of the same
-          // name (any case) would be sent beside it or instead of it.
-          for (const key of Object.keys(headers)) {
-            if (key.toLowerCase() === placementHeader) delete headers[key]
-          }
-          const scheme = request.placement.scheme ?? ''
-          headers[request.placement.header] = scheme ? `${scheme} ${secret}` : secret
-        } else {
-          target.searchParams.set(request.placement.query, secret)
-        }
-
-        const outcome = await brokerRequest(
-          fetchImpl,
-          target.toString(),
-          { method: request.method, headers, ...(request.body !== undefined ? { body: request.body } : {}) },
-          {
-            timeoutMs: request.timeoutMs,
-            maxBytes: MODULE_SECRET_RESPONSE_LIMIT_BYTES,
-            label: target.origin,
-          },
-        )
-        if (!outcome.ok) return failure('network_error', outcome.message)
-
-        // Every spelling the secret went out in: as itself, percent-encoded,
-        // and form-encoded as `searchParams` writes a query placement (a
-        // space as `+`, `~!'()` escaped), which a server echoing the request
-        // URL in an error body would hand straight back.
-        const spellings = [secret, encodeURIComponent(secret), new URLSearchParams([['', secret]]).toString().slice(1)]
-        const scrub = (text: string): string => spellings.reduce(redactSecret, text)
-        const responseHeaders: Record<string, string> = {}
-        for (const [key, value] of Object.entries(outcome.response.headers)) {
-          // A cookie the service sets is a session credential of its own; the
-          // host holds the key so the module does not hold its sessions either.
-          if (key === 'set-cookie') continue
-          responseHeaders[key] = scrub(value)
-        }
-        const result: ModuleSecretFetchResult = {
-          ok: true,
-          status: outcome.response.status,
-          headers: responseHeaders,
-          body: scrub(outcome.response.body),
-        }
-        return result
+        return sendWithSecret(fetchImpl, { name, ...stored }, target, request, MODULE_SECRET_RESPONSE_LIMIT_BYTES)
       },
     }
   }
@@ -356,71 +269,4 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
   }
 
   return { forModule: serviceFor, registry }
-}
-
-type NormalizedInit = {
-  method: string
-  headers: Record<string, string>
-  body?: string
-  placement: { header: string; scheme?: 'Bearer' | 'token' | 'Basic' | '' } | { query: string }
-  timeoutMs: number
-}
-
-function normalizeInit(init: ModuleSecretFetchInit): NormalizedInit {
-  if (typeof init !== 'object' || init === null)
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAnInitWith)
-  const method = (init.method ?? 'GET').toUpperCase()
-  if (!METHODS.has(method))
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.methodIsNotOneFetchWithSecret(init.method))
-
-  const headers: Record<string, string> = {}
-  if (init.headers !== undefined) {
-    if (typeof init.headers !== 'object' || init.headers === null)
-      throw new TypeError(copy.main.moduleHost.moduleSecrets.headersMustBeAnObject)
-    for (const [name, value] of Object.entries(init.headers)) {
-      if (!HEADER_NAME_PATTERN.test(name))
-        throw new TypeError(copy.main.moduleHost.moduleSecrets.isNotAValidHeader(name))
-      if (typeof value !== 'string' || HEADER_VALUE_UNSAFE.test(value)) {
-        throw new TypeError(copy.main.moduleHost.moduleSecrets.headerNeedsAStringValue(name))
-      }
-      headers[name] = value
-    }
-  }
-
-  if (init.body !== undefined && typeof init.body !== 'string')
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.bodyMustBeAString)
-  if (init.body !== undefined && (method === 'GET' || method === 'HEAD')) {
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.aRequestCarriesNoBody(method))
-  }
-
-  const placement = init.placement as NormalizedInit['placement'] | undefined
-  if (typeof placement !== 'object' || placement === null) {
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
-  }
-  let normalizedPlacement: NormalizedInit['placement']
-  if ('header' in placement) {
-    if (typeof placement.header !== 'string' || !HEADER_NAME_PATTERN.test(placement.header)) {
-      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementHeaderMustBeA)
-    }
-    const scheme = placement.scheme ?? ''
-    if (scheme !== '' && scheme !== 'Bearer' && scheme !== 'token' && scheme !== 'Basic') {
-      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementSchemeMustBeBearer)
-    }
-    normalizedPlacement = { header: placement.header, scheme }
-  } else if ('query' in placement) {
-    if (typeof placement.query !== 'string' || placement.query.trim() === '') {
-      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementQueryMustNameA)
-    }
-    normalizedPlacement = { query: placement.query }
-  } else {
-    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
-  }
-
-  return {
-    method,
-    headers,
-    ...(init.body !== undefined ? { body: init.body } : {}),
-    placement: normalizedPlacement,
-    timeoutMs: brokerTimeout(init.timeoutMs),
-  }
 }

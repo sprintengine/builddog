@@ -877,6 +877,28 @@ export function createMergedDoorSession(
         record.session!.dispatch(id, args, { ...extra, gesture: record === first && extra?.gesture === true })
       }
     },
+    savesSecrets: () => present().every((record) => record.session!.savesSecrets()),
+    async saveSecret(callback, secret) {
+      const failed = { ok: false, message: null } as const
+      const parsed = closed ? null : parseCallback(callback)
+      if (!parsed) return failed
+      if (parsed.scope !== DOOR_WIDE) {
+        const record = byTag(parsed.scope)
+        if (!record?.session) return failed
+        acted.add(record.tag)
+        return record.session.saveSecret(parsed.id, secret)
+      }
+      // A field outside every joined item belongs to the whole door, so each machine keeps the value, as each
+      // hears a press there.
+      const wide = doorWide.get(callback)
+      if (!wide || drawnFrom?.kind !== 'merged') return failed
+      const saves = present().flatMap((record) => {
+        const id = indexOf(record.state!)?.callbacks.get(`${wide.instance}#${wide.prop}`)
+        return id ? [record.session!.saveSecret(id, secret)] : []
+      })
+      const saved = await Promise.all(saves)
+      return saved.find((each) => !each.ok) ?? (saved.length > 0 ? { ok: true } : failed)
+    },
     navigate<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]) {
       if (closed) return
       if (refused !== null) refused = null

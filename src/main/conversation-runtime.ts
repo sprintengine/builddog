@@ -197,6 +197,8 @@ import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { workspaceStorePath } from './workspace-store'
+import { ConversationSecretStream } from './conversation-secret-stream'
+import type { SecretMask } from '../server/agent-secrets/secret-mask'
 import {
   ConversationEventLog,
   isMergeableDelta,
@@ -402,6 +404,13 @@ export type ConversationRuntimeOptions = {
    */
   heldChatMode?: (chat: { workspaceId: string; agentId: string }) => 'plan' | 'ask' | undefined
   /**
+   * Since when a chat has waited on the person for something that its log does
+   * not hold, such as a secret its agent asked for, or undefined when it does
+   * not. It counts as an open question does. `personAwaitedChanged` says when
+   * the answer to this changes.
+   */
+  personAwaitedSince?: (chat: { workspaceId: string; agentId: string }) => number | undefined
+  /**
    * The Ask mode that a chat's launch holds it to, when the person picking a
    * permission preset may end it, or null. Picking a preset is the only way
    * out of Ask that the chat offers, so it ends Ask, but never for a sub-agent
@@ -433,6 +442,8 @@ export type ConversationRuntimeOptions = {
    * (upload-references.ts).
    */
   uploadRoots?: string[]
+  /** The values that people gave this server's agents, which no chat's record may hold. */
+  secretMask?: SecretMask
   planStore?: ConversationPlanStore
   resolveSkills?: ConversationSkillsResolver
   adapters?: ConversationProviderAdapter[]
@@ -535,6 +546,8 @@ type EmitOptions = {
   prepared?: boolean
   // Lines committed in the same write as the event: a command's receipt.
   records?: ConversationLogRecord[]
+  /** Hears an event that went out ahead of the one emitted: text held back until it was known to hold no secret. */
+  ahead?: (stamped: ConversationEvent | null) => void
 }
 
 /**
@@ -705,6 +718,7 @@ export class ConversationRuntime {
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
+  private readonly personAwaitedSince: ConversationRuntimeOptions['personAwaitedSince']
   private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
@@ -750,6 +764,8 @@ export class ConversationRuntime {
   private readonly sideQuestions = new Map<string, AbortController>()
   private readonly sequenceInitializations = new Map<string, Promise<boolean>>()
   private readonly listeners = new Set<ConversationRuntimeListener>()
+  private readonly secretMask: SecretMask | undefined
+  private readonly secretStream: ConversationSecretStream | null
   // The text deltas of one log batch that have been published but not yet
   // handed to listeners, merged into one delta (`notify`).
   private liveDeltaRun: ConversationEvent | null = null
@@ -795,6 +811,8 @@ export class ConversationRuntime {
 
   constructor(options: ConversationRuntimeOptions) {
     this.secretStore = options.secretStore ?? new ProviderSecretStore()
+    this.secretMask = options.secretMask
+    this.secretStream = options.secretMask ? new ConversationSecretStream(options.secretMask) : null
     this.getProviderById = options.getProviderById ?? getConversationProviderById
     // Every CLI chat is handed the app's gateway at launch, whichever agent runs it.
     const studioGateway = options.resolveStudioMcpServer
@@ -850,6 +868,7 @@ export class ConversationRuntime {
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.heldChatMode = options.heldChatMode
+    this.personAwaitedSince = options.personAwaitedSince
     this.releasableAskHold = options.releasableAskHold
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
@@ -1428,7 +1447,9 @@ export class ConversationRuntime {
           {},
         )
       session.status = 'ready'
-      session.phase = session.openQuestions.size > 0 ? 'waiting_for_input' : 'idle'
+      const awaitedSince = this.personAwaitedSince?.(session)
+      session.phase = session.openQuestions.size > 0 || awaitedSince !== undefined ? 'waiting_for_input' : 'idle'
+      if (awaitedSince !== undefined) session.waitingSince ??= awaitedSince
       session.updatedAt = this.now()
       return { ok: true, session: this.toSummary(session) }
     } catch (error) {
@@ -3420,6 +3441,24 @@ export class ConversationRuntime {
     this.notify(event)
   }
 
+  /**
+   * What `personAwaitedSince` says of a chat has changed: its live session's
+   * phase follows, and every listener hears it. Not written to the transcript,
+   * for the reasons `markResting` gives.
+   */
+  personAwaitedChanged(chat: { workspaceId: string; agentId: string }): void {
+    for (const session of this.sessions.values()) {
+      if (session.workspaceId !== chat.workspaceId || session.agentId !== chat.agentId) continue
+      if (session.status === 'stopped') continue
+      const awaitingPerson = this.personAwaitedSince?.(session) !== undefined
+      const event = this.eventForSession(session, 'session_updated', { awaitingPerson })
+      event.id = `conv_evt_${this.eventEpoch}_${++this.eventSequence}`
+      event.createdAt = this.now()
+      this.updateExcerpts(session, event)
+      this.notify(event)
+    }
+  }
+
   // Live child processes across all adapters, shaped like terminal roots so
   // workspace-memory attribution and the process tree can consume them as-is.
   listLiveConversationRoots(): TerminalRootInfo[] {
@@ -3680,7 +3719,7 @@ export class ConversationRuntime {
     events: ConversationProviderEventStream,
     options: { turnId?: string; allowCanceledTurnId?: string | null; collectText?: boolean } = {},
   ): Promise<EmittedSummary> {
-    const { collectText, ...emitOptions } = options
+    const { collectText, ...emitting } = options
     const emitted: EmittedSummary = {
       approvalsRequested: 0,
       approvalsResolved: 0,
@@ -3696,6 +3735,7 @@ export class ConversationRuntime {
       else if (collectText && stamped?.type === 'content_delta' && typeof stamped.payload?.text === 'string')
         emitted.text += stamped.payload.text
     }
+    const emitOptions: EmitOptions = { ...emitting, ahead: count }
     const resolved = await events
     if (isAsyncIterable(resolved)) {
       for await (const event of resolved) count(await this.emit(session, event, emitOptions))
@@ -3713,7 +3753,16 @@ export class ConversationRuntime {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
     const result = (this.emissionTails.get(path) ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => this.emitNow(session, event, options))
+      .then(async () => {
+        const events = this.secretStream?.take(path, event) ?? [event]
+        let last: ConversationEvent | null = null
+        for (const [index, each] of events.entries()) {
+          const stamped = await this.emitNow(session, each, options)
+          if (index < events.length - 1) options.ahead?.(stamped)
+          else last = stamped
+        }
+        return last
+      })
       .finally(() => this.noteSettled(session))
     this.emissionTails.set(path, result)
     return result
@@ -3976,16 +4025,27 @@ export class ConversationRuntime {
       session.phase = 'running'
     else if (event.type === 'approval_requested')
       session.phase = event.payload?.kind === 'question' ? 'waiting_for_input' : 'waiting_for_approval'
+    else if (
+      event.type === 'session_updated' &&
+      event.payload?.awaitingPerson === false &&
+      session.phase === 'waiting_for_input' &&
+      session.pendingApprovalRequestIds.size === 0
+    )
+      session.phase = session.activeTurnId ? 'running' : 'completed'
     this.trackOpenQuestions(session, event)
     // A question nobody has answered yet still waits on the person, whatever
     // the agent goes on to do meanwhile.
-    if (session.openQuestions.size > 0 && (session.phase === 'running' || session.phase === 'completed'))
+    const awaitedSince = this.personAwaitedSince?.(session)
+    if (
+      (session.openQuestions.size > 0 || awaitedSince !== undefined) &&
+      (session.phase === 'running' || session.phase === 'completed' || session.phase === 'idle')
+    )
       session.phase = 'waiting_for_input'
     // When it started waiting on the person, for "the next chat that needs
     // you" to visit the longest-waiting first.
     if (!isWaitingPhase(session.phase)) session.waitingSince = undefined
     else if (!wasWaiting || session.waitingSince === undefined)
-      session.waitingSince = event.createdAt > 0 ? event.createdAt : this.now()
+      session.waitingSince = awaitedSince ?? (event.createdAt > 0 ? event.createdAt : this.now())
     if (event.type === 'subagent_status') {
       const status = readSubagentStatus(event.payload)
       if (status?.status === 'running')
@@ -6006,7 +6066,9 @@ export class ConversationRuntime {
           ...(input.title?.trim() ? { conversationTitle: input.title.trim().slice(0, 200), titleSource: 'user' } : {}),
         },
       })
-      const appended = events.map((event) => this.eventLog.append(path, redactEvent(event), key.workspaceRoot))
+      const appended = events.map((event) =>
+        this.eventLog.append(path, redactEvent(this.secretMask?.deep(event) ?? event), key.workspaceRoot),
+      )
       await this.eventLog.flush(path)
       if ((await Promise.all(appended)).includes('failed')) {
         await this.eventLog.close(path)

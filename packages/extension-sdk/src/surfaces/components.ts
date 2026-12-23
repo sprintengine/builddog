@@ -675,6 +675,18 @@ export type StepsProps = SurfaceCommonProps & {
 /** Since catalogue 8. */
 export const Steps: SurfaceBuilder<StepsProps> = component('Steps')
 
+export type SecretFieldProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  name: Dynamic<string>
+  sites: Dynamic<ReadonlyArray<string>>
+  placeholder?: Dynamic<string>
+  saved?: Dynamic<boolean>
+  disabled?: Dynamic<boolean>
+  onSaved: SurfaceActionInput
+}
+/** Since catalogue 9. */
+export const SecretField: SurfaceBuilder<SecretFieldProps> = component('SecretField')
+
 /** The arguments of each function of the catalogue, for `call(name, args)`. */
 export type SurfaceFunctionArgs = {
   set: { path: string; value: Dynamic<JsonValue> }

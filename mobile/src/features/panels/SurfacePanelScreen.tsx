@@ -270,6 +270,7 @@ export function SurfaceSessionView({
           send={send}
           grantGesture={grantGesture}
           openLink={openUrl}
+          {...(session?.savesSecrets() ? { saveSecret: session.saveSecret } : {})}
           header={
             notice ? (
               <View accessibilityLiveRegion="polite" style={styles.notice}>

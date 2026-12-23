@@ -54,6 +54,7 @@ import {
   Separator,
   Skeleton,
   Slider,
+  SecretField,
   Sparkline,
   Spinner,
   Stack,
@@ -527,6 +528,16 @@ export const COMPONENT_EXAMPLES: Record<ComponentName, ComponentExample> = {
   DateTimeInput: {
     layout: DateTimeInput({ label: 'Start at', value: bind('/view/startAt') }),
     data: { view: { startAt: Date.UTC(2026, 11, 10, 9, 30) } },
+  },
+  SecretField: {
+    layout: SecretField({
+      label: 'Weather API key',
+      name: 'weather-api',
+      sites: ['https://api.weather.example'],
+      saved: bind('/hasKey'),
+      onSaved: action('key.saved'),
+    }),
+    data: { hasKey: false },
   },
   Chart: {
     layout: Chart({

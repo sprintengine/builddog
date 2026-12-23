@@ -218,6 +218,18 @@ The surfaces that a chat's agent draws in its chat (`surface.show` and
 `agent-surfaces`, 2026-12-08; following is `conversation:read`, and a press is
 `conversation:operate`, as a send in the chat is).
 
+A password, a key or another secret that a chat's agent asks the person for
+(`secret.ask`) is a record of the chat on its BuildDog, followed with
+`agentSecrets.asks` and answered with `agentSecrets.save` or
+`agentSecrets.dismiss` (capability `agent-secrets`, 2026-12-22; following is
+`conversation:read`, and answering is `conversation:operate`). A value goes up
+and never comes down. A client that does not know the capability shows the
+call as a step of the work, and one that follows a chat on an older BuildDog
+does too, so nobody types into a box that cannot be sent. What a person types
+in the SecretField of an extension's panel goes up with `surfaces.saveSecret`
+(capability `surface-secrets`, 2026-12-22, `extensions:operate`). A client of a
+BuildDog without it draws no box, and says that BuildDog there needs an update.
+
 The programs a BuildDog's agents started on its machine and left running (a dev
 server, a headless browser, a script's helper) are read with `processes.list`
 and stopped with `processes.stop` (capability `processes`, 2026-11-24; an
