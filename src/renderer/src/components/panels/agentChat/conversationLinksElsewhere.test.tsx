@@ -218,7 +218,7 @@ test('a video is read from the chat’s machine once the person plays it, and sa
   expect(revoked).toHaveBeenCalledWith('blob:1')
   await act(async () => play()!.click())
   expect(host.textContent).toContain('This file is 21.0 MiB.')
-  // One on the web is only its words.
+  // One on the web is not played.
   await draw(chat, '![clip](https://example.com/clip.mp4)', '/Users/dev/app')
   expect(play()).toBeNull()
   expect(host.querySelector('video')).toBeNull()

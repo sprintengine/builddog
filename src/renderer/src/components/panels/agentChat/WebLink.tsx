@@ -60,9 +60,10 @@ export function WebLink({ href, children }: { href: string; children: ReactNode 
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={`underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
+      className={`relative ${siteMark(href) ? 'pl-[1.2em]' : ''} underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
     >
-      <SiteMark href={href} className="mr-1 inline icon-xs align-[-0.125em]" />
+      {/* Out of the line, over the link's own padding, so that a line never ends between the mark and its words. */}
+      <SiteMark href={href} className="absolute left-0 top-[0.2em] size-[0.95em]" />
       {children}
     </a>
   )

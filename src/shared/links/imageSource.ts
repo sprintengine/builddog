@@ -30,7 +30,7 @@ const MEDIA_FILE = /\.(?:(mp4|m4v|mov|webm)|mp3|m4a|aac|wav|flac|ogg|oga|opus)$/
 /**
  * The video or sound that a reply names as Markdown names a picture
  * (`![the demo](demo.mp4)`), or null for anything else. Only a file on the
- * agent's disk: one on the web, or written out in the reply, stays its words.
+ * agent's disk: one on the web, or written out in the reply, is not played.
  */
 export function chatMediaSource(src: string): ChatMedia | null {
   const path = machineFile(src.trim())

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import type { ChatMedia } from '../../../../../shared/links/imageSource'
 import { copy } from '../../../../../shared/copy'
-import { CardButton, Spinner } from '../../ui'
+import { OutlineButton, Spinner } from '../../ui'
 import { PlayGlyph } from '../../ui/TourGlyphs'
 import { useConversationTransport } from './conversationTransport'
 import { useChatFile } from './useLocalImage'
@@ -49,7 +49,7 @@ export function ConversationMedia({ media, alt }: { media: ChatMedia; alt: strin
     return media.kind === 'video' ? (
       <video {...player} playsInline className="my-2 block max-h-80 max-w-full rounded-sm" />
     ) : (
-      <audio {...player} className="my-2 block w-full max-w-md" />
+      <audio {...player} className="my-2 block w-full max-w-md in-data-[mode=dark]:scheme-dark" />
     )
   }
   const play = async () => {
@@ -64,14 +64,15 @@ export function ConversationMedia({ media, alt }: { media: ChatMedia; alt: strin
     if (mounted.current) setState(next())
   }
   return (
-    <CardButton
+    <OutlineButton
       aria-label={words.play(name)}
+      busy={state === 'loading'}
       disabled={state === 'loading'}
       onClick={() => void play()}
-      className="my-2 inline-flex max-w-full items-center gap-2 px-3 py-2"
+      className="my-2 max-w-full"
     >
       {state === 'loading' ? <Spinner /> : <PlayGlyph className="icon-sm shrink-0" />}
       <span className="min-w-0 truncate">{name}</span>
-    </CardButton>
+    </OutlineButton>
   )
 }
