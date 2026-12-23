@@ -736,6 +736,7 @@ export type SurfaceFunctionArgs = {
     other: Dynamic<string>
   }
   openUrl: { url: Dynamic<string> }
-  openChat: { id: Dynamic<string>; workspaceId?: Dynamic<string> }
+  openChat: { id: Dynamic<string>; workspaceId?: Dynamic<string>; item?: Dynamic<string> }
   openFile: { path: Dynamic<string>; line?: Dynamic<number>; column?: Dynamic<number>; workspaceId?: Dynamic<string> }
+  quoteInChat: { id: Dynamic<string>; workspaceId?: Dynamic<string>; text: Dynamic<string> }
 }

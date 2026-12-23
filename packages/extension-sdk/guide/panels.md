@@ -418,10 +418,12 @@ in a prop that is drawn:
 | `clear('/view/selected')` | Removes a value there |
 | `call('openUrl', { url })` | Opens an `https:`, `http:` or `mailto:` address in the person's browser |
 | `call('openChat', { id, workspaceId })` | Brings a chat to the front, by its agent id: a chat of `workspaceId`, or of the panel's workspace when it is left out |
+| `call('openChat', { id, item })` | The same, at a step, a message, a turn or a sub-agent of the chat, by the id that the activity service gives it |
+| `call('quoteInChat', { id, workspaceId, text })` | Puts `text` as a quote in the chat's message box, for the person to add to and send |
 | `call('openFile', { path, line, column, workspaceId })` | Brings a file to the front, by its path in `workspaceId`, or in the panel's workspace when it is left out, at a line and a column |
 
-`openUrl`, `openChat` and `openFile` need the person's press on a Button, an
-IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
+`openUrl`, `openChat`, `quoteInChat` and `openFile` need the person's press on
+a Button, an IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
 selection never opens anything. A Link with an `href` and no `onPress` opens
 its address when it is pressed.
 
@@ -432,6 +434,11 @@ A press that names another `workspaceId` of the machine opens that chat or that
 file in the window, as a door's press does. On the phone a chat opens in the
 phone's own chat screen. A file does not open there, and the phone says that
 files open on the desktop.
+
+A panel beside a chat usually names the chat that is already in front. The
+chat then only scrolls to the `item`, or takes the quote, and the panel stays
+as it is. The `conversations` topic says what each kind of `item` goes to, and
+how long a quoted text may be.
 
 ## Drawers, dialogs and the chosen item
 
@@ -672,7 +679,9 @@ value)`, `slide(target, value)`, `move(card, { toLaneId, index })` and
 Every action waits until the worker has answered it, so a test reads the
 result at once. Another viewer needs `settled()` before it reads what came
 down. A press that a test makes counts as the person's, so `openUrl`,
-`openChat` and `openFile` run and are recorded. `openSurface` also takes the
+`openChat`, `quoteInChat` and `openFile` run and are recorded, in `openedUrls`,
+`openedChats`, `chatQuotes` and `openedFiles`. A quote that is too long is in
+`errors` instead. `openSurface` also takes the
 panel itself (what `definePanel` answers) instead of the fake host, and
 `workspaceId`, `args`, `invoker`, `locale` and `timeZone`. Without a
 `workspaceId`, it opens the panel in the fake host's first workspace, `ws-app`.
@@ -779,7 +788,7 @@ topic says how a client merges a door, and what that asks of its layout.
 A door is in no workspace. Every window and phone that opens it on one machine
 shares that machine's model, whose `workspaceId` is `null`: `load(null)`,
 `panel.model(null)`. So a
-door's `openChat` and `openFile` name the workspace: the chat that
+door's `openChat`, `quoteInChat` and `openFile` name the workspace: the chat that
 `conversation.create` answered, for instance,
 `call('openChat', { id: bind('agentId'), workspaceId: bind('workspaceId') })`.
 A press leaves the door and opens the chat or the file in that workspace, in

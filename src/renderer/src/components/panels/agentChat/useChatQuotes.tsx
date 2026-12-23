@@ -3,8 +3,10 @@ import type { LegendListRef } from '@legendapp/list/react'
 import {
   QUOTE_TOKEN_MAX_CHARS,
   collectQuotes,
+  extensionQuoteToken,
   mayHoldQuotes,
   nextQuoteNumber,
+  quoteIsFromReply,
   quoteAnchorKey,
   quoteToken,
   withoutQuote,
@@ -81,6 +83,11 @@ export type ChatQuotes = {
    * with no box on screen opens over the composer).
    */
   cite: (citation: SelectionCitation, anchor: SelectionAnchor, options?: { above?: boolean }) => void
+  /**
+   * Put an extension's text into the draft at the caret as a quote, with the
+   * keyboard after it. False when it is too long, or the draft has no room.
+   */
+  insertFromExtension: (text: string) => boolean
   renderQuoteChip: (quote: ChatQuoteToken) => JSX.Element
   goToSource: (quote: ChatQuote) => void
   /** The marks over the transcript; mounted inside it. */
@@ -131,8 +138,8 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     [sentQuotes, true],
   ] as const)
     for (const quote of list) {
-      // A page quote has no reply to mark.
-      if (quote.page) continue
+      // A quote of a page, or from an extension, has no reply to mark.
+      if (!quoteIsFromReply(quote)) continue
       const key = quoteAnchorKey(quote)
       if (seen.has(key)) continue
       seen.add(key)
@@ -182,10 +189,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       const n = numberFor(current)
       const token = quoteToken({ ...citation, n, comment: '' })
       if (current.length + token.length + 2 > MAX_DRAFT_CHARS) return current
-      const at = Math.max(0, Math.min(caret ?? current.length, current.length))
-      // A chip set against a word reads as part of it; it takes a space either side.
-      const before = current.slice(0, at)
-      const lead = Boolean(before) && !/\s$/u.test(before)
+      const { text, lead } = withTokenAt(current, token, caret)
       placedRef.current = {
         token,
         n,
@@ -195,8 +199,26 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
         fresh: true,
         spaces: { before: lead, after: true },
       }
-      return `${before}${lead ? ' ' : ''}${token} ${current.slice(at)}`
+      return text
     })
+  }, [])
+
+  const insertFromExtension = useCallback((text: string): boolean => {
+    const { draft, setDraft, composerRef, pendingCaretRef } = latest.current
+    const fits = (current: string): string | null => {
+      const token = extensionQuoteToken(text, numberFor(current))
+      return token !== null && current.length + token.length + 2 <= MAX_DRAFT_CHARS ? token : null
+    }
+    if (fits(draft) === null) return false
+    const caret = composerRef.current?.selectionEnd
+    setDraft((current) => {
+      const token = fits(current)
+      if (token === null) return current
+      const placed = withTokenAt(current, token, caret)
+      ;(pendingCaretRef as { current: number | null }).current = placed.end
+      return placed.text
+    })
+    return true
   }, [])
 
   // The cite's editor opens once its quote is in the draft. The caret is put
@@ -369,7 +391,12 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
   const renderQuoteChip = useCallback(
     (quote: ChatQuoteToken) => (
-      <QuoteChip quote={quote} onEdit={(element) => edit(quote.token, element)} onGoToSource={goToSource} />
+      <QuoteChip
+        quote={quote}
+        onEdit={(element) => edit(quote.token, element)}
+        // A page quote goes back to its page; an extension's has nowhere to go back to.
+        {...(quote.page || quoteIsFromReply(quote) ? { onGoToSource: goToSource } : {})}
+      />
     ),
     [edit, goToSource],
   )
@@ -388,7 +415,21 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   // The number that the next quote takes, from everything the chat holds now:
   // what a page quote is numbered from once the chat is no longer drawn.
   const nextNumber = () => numberFor(latest.current.draft)
-  return { cite, renderQuoteChip, goToSource, highlights, editor, nextNumber }
+  return { cite, insertFromExtension, renderQuoteChip, goToSource, highlights, editor, nextNumber }
+}
+
+/** The draft with a quote's token at the caret, and where the caret goes after it. */
+function withTokenAt(
+  draft: string,
+  token: string,
+  caret: number | undefined,
+): { text: string; lead: boolean; end: number } {
+  const at = Math.max(0, Math.min(caret ?? draft.length, draft.length))
+  // A chip set against a word reads as part of it; it takes a space either side.
+  const before = draft.slice(0, at)
+  const lead = Boolean(before) && !/\s$/u.test(before)
+  const head = `${before}${lead ? ' ' : ''}${token} `
+  return { text: `${head}${draft.slice(at)}`, lead, end: head.length }
 }
 
 function stripPosition({ from: _from, to: _to, token: _token, ...quote }: ChatQuoteToken): ChatQuote {

@@ -210,6 +210,7 @@ its worker, in an action's handler. A frame of the frame kind asks with
 | Tell the person something went wrong | worker: `studio.notify({ severity, title, target })` (Settings ▸ Log, and a toast for an `error`; `target` opens your door) | — |
 | Answer a press in a panel | panel: return from the handler, or `edit.refuse(sentence)`, which the viewer shows | — |
 | Show the person one of your panels, with an argument | worker: `studio.openPanel({ panel, workspaceId, args })` | — |
+| Go to a place in a chat, or put a quote in its message box | `call('openChat', { id, item })`, `call('quoteInChat', { id, text })` on a press; a door names `workspaceId` too | — |
 | Open a chat or a file from a panel or a door | `call('openChat', { id, workspaceId })`, `call('openFile', { path, line, workspaceId })` on a press; a panel may leave `workspaceId` out for its own | — |
 | Open a link from a panel | panel: `call('openUrl', { url })` on a press, or a `Link` with an `href` | — |
 | Token usage and cost across agent sessions | worker: `getUsageService(studio)` | `usage:read` |

@@ -5002,8 +5002,11 @@ export default function WorkspaceManager() {
       const state = useWorkspaceStore.getState()
       const environmentId = environmentIdOfRoute(currentEnvironments(), environmentChatSourceViews())(route)
       const row = chatOnRoute(environmentChatsNow(state), route, environmentId, workspaceId)
-      if (!row) return Promise.resolve(false)
-      return openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, { revealAgent: true }).landed
+      if (!row) return Promise.resolve(null)
+      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, {
+        revealAgent: true,
+      })
+      return landed.then((shown) => (shown ? layerId : null))
     })
     return () => setWindowRouteChatOpener(null)
   }, [openEnvironmentChatAt])

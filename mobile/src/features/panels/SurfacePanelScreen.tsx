@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import type { SurfacePanelSession, SurfacePanelState, SurfacePanelWords } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, type DesktopTarget } from "../../api/desktopStudio";
-import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
+import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop, type PressedChat } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -58,7 +58,7 @@ export type SurfacePanelScreenProps = {
   title: string;
   onBack: () => void;
   /** A chat of the panel's workspace, by its agent id, which the panel asked to bring forward. */
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  onOpenChat: (target: PressedChat) => void;
 };
 
 export function SurfacePanelScreen({ deviceId, workspaceId, agentId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
@@ -91,7 +91,7 @@ export type SurfacePanelBodyProps = {
   /** What the question before opening a link calls the extension. */
   extensionName: string;
   /** A chat of the panel's workspace, by its agent id, which the panel asked to bring forward. */
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  onOpenChat: (target: PressedChat) => void;
 };
 
 /** A surface panel of the desktop's own Studio, drawn in the phone's own controls. */

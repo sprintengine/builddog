@@ -18,7 +18,8 @@
 //   with it (`nav.select`, `nav.create`, `nav.menu`) once it was greeted;
 // - reports when the surface said it was ready, and its first paint;
 // - lets only a surface that the person can see, and has just pressed, move
-//   them to another chat or file (`tabs.focus`), and lets only a surface that
+//   them to another chat or file (`tabs.focus`) or put a quote in a chat's
+//   message box (`chat.quote`), and lets only a surface that
 //   the person has just pressed open a web address in their browser
 //   (`links.open`), so a panel cannot pull them around on a timer. A frame is
 //   admitted once, and then not again for a second: the window cannot see a
@@ -31,6 +32,7 @@
 
 import { copy } from '../../../shared/copy'
 import type { ModuleFocusTabInput } from './workspace-tabs'
+import type { SurfaceChatQuoted, SurfaceChatShown } from '../../../../packages/surface-reader/src/session'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
@@ -61,6 +63,10 @@ export type ExtensionFrameClient = {
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
   focusTab(input: ModuleFocusTabInput): boolean
+  /** Bring a chat to the front at one of its items. */
+  showChatItem(input: { workspaceId: string; id: string; item: string }): Promise<SurfaceChatShown>
+  /** Bring a chat to the front with a quote in its message box, unsent. */
+  quoteInChat(input: { workspaceId: string; id: string; text: string }): Promise<SurfaceChatQuoted>
   /** Open a web address in the person's browser, once they agreed. Answers whether it opened. */
   openLink(url: string): Promise<boolean>
   /**
@@ -180,7 +186,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   let alive = true
   // When the frame last used a press: it brought a tab to the front or opened a link.
   let lastPressUsedAt: number | null = null
-  // One `tabs.focus` or `links.open` for the person's activation: an
+  // One `tabs.focus`, `chat.quote` or `links.open` for the person's activation: an
   // activation while the frame has the keyboard, and not again within the
   // cooldown, so one press cannot become a run of them.
   const admitPress = (): boolean => {
@@ -255,7 +261,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       return { ok: true }
     }
     if (method === 'tabs.focus') {
-      const { workspaceId, kind, id, line, column } = given
+      const { workspaceId, kind, id, line, column, item } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
         throw new Error(copy.modules.extensionFrameHost.tabsFocusTakesAWorkspaceId)
       const position = (value: unknown) =>
@@ -265,11 +271,18 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         throw new Error(copy.modules.extensionFrameHost.focusPositionForChat)
       if (column !== undefined && line === undefined)
         throw new Error(copy.modules.extensionFrameHost.focusColumnWithoutLine)
+      if (item !== undefined && (typeof item !== 'string' || item.length === 0 || item.length > 256))
+        throw new Error(copy.modules.extensionFrameHost.focusItemNotText)
+      if (item !== undefined && kind !== 'chat') throw new Error(copy.modules.extensionFrameHost.focusItemForFile)
       // Bringing a chat forward closes an open door or Settings, so only a
       // surface the person is looking at may do it. A panel in a hidden tab,
       // a door that is not open, or a minimized window answers false
       // and moves nothing.
       if (options.shown?.() !== true) return { focused: false }
+      if (item !== undefined) {
+        const shown = await options.client.showChatItem({ workspaceId, id, item })
+        return shown === false ? { focused: false } : { focused: true, found: shown === true }
+      }
       return {
         focused: options.client.focusTab({
           workspaceId,
@@ -280,6 +293,15 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         }),
       }
     }
+    if (method === 'chat.quote') {
+      const { workspaceId, id, text } = given
+      if (typeof workspaceId !== 'string' || typeof id !== 'string' || typeof text !== 'string' || !text.trim())
+        throw new Error(copy.modules.extensionFrameHost.quoteTakesAText)
+      if (options.shown?.() !== true) return { quoted: false }
+      const quoted = await options.client.quoteInChat({ workspaceId, id, text })
+      if (quoted === 'too-long') throw new Error(copy.modules.extensionFrameHost.quoteTooLong)
+      return { quoted }
+    }
     throw new Error(copy.modules.extensionFrameHost.isNotCarriedOutIn(method))
   }
 
@@ -289,6 +311,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     // is not a web address is refused first, so it does not use the press.
     if (method === 'tabs.focus' && !admitPress())
       return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.focusNeedsAPress })
+    if (method === 'chat.quote' && !admitPress())
+      return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.quoteNeedsAPress })
     if (method === 'links.open') {
       const url = params !== null && typeof params === 'object' ? (params as { url?: unknown }).url : undefined
       if (!isExtensionFrameWebLink(url))

@@ -58,6 +58,21 @@ so an extension that is built with this SDK and draws a surface asks for
   as `{ key }`. With `follow` it opens at its newest item and stays there as
   items arrive, until the viewer scrolls away.
 - The type of its items is `TimelineItem`, exported beside `TreeItem`.
+- `openChat` takes an `item`: a step, a call, a message, a turn or a lane, by
+  the id that the activity service gives it. The chat scrolls to it and lights
+  it, and opens or loads what hides it.
+- `quoteInChat` puts a text of at most 8,000 characters in a chat's message box
+  as a quote. The person adds to it and sends it.
+- The testing kit records them: `openedChats` has the `item`, and `chatQuotes`
+  has the quotes.
+
+### A place in a chat, and a quote, from a frame
+
+- `tabs.focus` takes an `item` for a chat, and then also answers `found`.
+- `chat.quote` puts a quote in a chat's message box, and answers `{ quoted }`.
+  Check `studio.host.has('chat.quote')`.
+- Both need the person's press, and neither needs a permission. The testing
+  kit's fake frame host records them in `focusedTabs` and `chatQuotes`.
 
 ### A panel hears of a viewer that leaves
 

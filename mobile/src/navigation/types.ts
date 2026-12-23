@@ -93,7 +93,8 @@ export type HomeStackParamList = {
   /** The agents a chat sent off to work. Reads the open chat's live state; it holds no socket of its own. */
   ConversationAgents: { deviceId: string; workspaceId: string; agentId: string };
   /** One agent's own thread, by the id of the call that spawned it. */
-  ConversationAgent: { deviceId: string; workspaceId: string; agentId: string; laneId: string };
+  /** `item` is a step of the agent to go to. */
+  ConversationAgent: { deviceId: string; workspaceId: string; agentId: string; laneId: string; item?: string };
   ConversationWorkflow: { deviceId: string; workspaceId: string; agentId: string; taskId: string };
   /** A plan the chat's agent proposed, as a page, by its request id. */
   ConversationPlan: { deviceId: string; workspaceId: string; agentId: string; requestId: string };

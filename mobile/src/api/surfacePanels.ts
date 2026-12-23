@@ -11,6 +11,7 @@ import {
   type SurfacePanelWords,
 } from "../../../packages/surface-reader/src/session";
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
+import { extensionQuoteToken } from "../../../src/shared/chat-quotes";
 import { copy } from "../../../src/shared/copy";
 import { desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
@@ -82,6 +83,12 @@ export function watchPanelDesktop(
   return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? away : null));
 }
 
+/**
+ * A chat that a press named, by its workspace and its agent: at `item`, the id
+ * of something in it, or with `quote` as a quote in its message box.
+ */
+export type PressedChat = { workspaceId: string; agentId: string; item?: string; quote?: string };
+
 export type OpenSurfacePanel = {
   client: SurfacePanelClient;
   extensionId: string;
@@ -101,7 +108,7 @@ export type OpenSurfacePanel = {
    * the phone cannot open the surface's chats, as for a door of one of the
    * desktop's machines, and a press that names a chat then says so.
    */
-  openChat?(chat: { workspaceId: string; agentId: string }): void;
+  openChat?(chat: PressedChat): void;
   locale?: string;
   warn?: (message: string) => void;
 };
@@ -118,17 +125,28 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
       ended: words.ended,
       unreadable: words.unreadable,
       chatNotHere: words.chatNotHere,
+      chatItemNotHere: words.chatItemNotHere,
+      quoteTooLong: words.quoteTooLong,
       fileNotHere: words.fileNotHere,
     },
     commandId: options.commandId,
     openUrl: options.openUrl,
     // The chat is the one in the workspace that the press named, or else in the panel's. A door is in no
     // workspace, so a press in a door names it, and one that does not opens nothing and says so. The phone
-    // opens a chat through its link screen, which says so itself when the chat cannot be found.
+    // opens a chat through its link screen, which says so itself when the chat cannot be found, as the chat's
+    // screen does when it does not hold the item.
     openChat: (chat) => {
       const workspaceId = chat.workspaceId ?? options.workspaceId;
       if (workspaceId === null || !options.openChat) return false;
-      options.openChat({ workspaceId, agentId: chat.id });
+      options.openChat({ workspaceId, agentId: chat.id, ...(chat.item === undefined ? {} : { item: chat.item }) });
+      return true;
+    },
+    // The same chat, with the text as a quote in its message box. The chat's screen puts it there.
+    quoteInChat: (quote) => {
+      if (extensionQuoteToken(quote.text, 1) === null) return "too-long";
+      const workspaceId = quote.workspaceId ?? options.workspaceId;
+      if (workspaceId === null || !options.openChat) return false;
+      options.openChat({ workspaceId, agentId: quote.id, quote: quote.text });
       return true;
     },
     // The phone has no editor to bring a file forward in, so the surface says that files open on the desktop.

@@ -1349,6 +1349,21 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
+**A place in a chat, and a quote, from an extension** (a surface's `openChat` with an `item` and `quoteInChat`; a
+frame's `tabs.focus` with an `item` and `chat.quote`): the functions in `packages/surface-reader/src/functions.ts`; what a
+press does once the chat is in front in `src/renderer/src/components/panels/agentChat/chatDelivery.ts`; where an id is in
+the chat in `src/renderer/src/components/panels/agentChat/chatItems.ts`, and the jump, which is the chat search's own, in
+`src/renderer/src/components/panels/agentChat/conversationSearchJump.ts`; the quote and its bound in
+`src/shared/chat-quotes.ts` and `packages/extension-sdk/src/chat-quote.ts`. The phone:
+`mobile/src/features/conversations/chatPlaceLogic.ts`, `chatRequests.ts`, `useChatRequest.ts` and `placeLight.tsx` beside
+it. Doc: `packages/extension-sdk/guide/conversations.md` ("At a place in the chat"). Tests:
+`src/renderer/src/components/panels/agentChat/chatItems.test.tsx`,
+`src/renderer/src/components/panels/agentChat/chatQuotes.test.tsx`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelPane.test.tsx`,
+`src/renderer/src/modules/extension-frame-host.test.ts`,
+`mobile/src/features/conversations/chatPlaceLogic.regression.test.js`,
+`mobile/src/api/surfacePanels.regression.test.js`.
+
 **Opening a link from a frame** (the frame method `links.open`, an `https:` or `http:` address in the person's
 browser): the address and the press that it needs are checked in `src/renderer/src/modules/extension-frame-host.ts`,
 and `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx` opens it through the extension opener

@@ -806,5 +806,8 @@ export function useConversationSession(
     return shared ? restoreClippedEvents(conversationTransport, shared) : Promise.resolve()
   }, [conversationTransport])
 
-  return { ...state, loadEarlier, restoreClipped }
+  // For a reader that is not seen and still needs what it was held back from.
+  const catchUp = useCallback((): void => catchUpRef.current(), [])
+
+  return { ...state, loadEarlier, restoreClipped, catchUp }
 }

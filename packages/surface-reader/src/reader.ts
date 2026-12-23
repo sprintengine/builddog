@@ -58,6 +58,7 @@ import {
   createSurfaceFunctions,
   type FunctionHost,
   type FunctionScope,
+  type SurfaceChatQuote,
   type SurfaceChatTarget,
   type SurfaceFileTarget,
 } from './functions.js'
@@ -82,6 +83,8 @@ export type SurfaceReaderOptions = {
   openChat?(chat: SurfaceChatTarget): void
   /** Brings a file of the surface's workspace to the front, at a line and a column, after a press (`openFile`). */
   openFile?(file: SurfaceFileTarget): void
+  /** Puts a passage in a chat's message box as a quote, after a press (`quoteInChat`). It is never sent. */
+  quoteInChat?(quote: SurfaceChatQuote): void
   /** The viewer's language, for the format functions. English by default. */
   locale?: string
   /** The time zone that `formatDate` shows; the machine's own when absent. */
@@ -624,6 +627,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     },
     openFile: (file) => {
       if (activated) options.openFile?.(file)
+    },
+    quoteInChat: (quote) => {
+      if (activated) options.quoteInChat?.(quote)
     },
   }
   const implementations = createSurfaceFunctions(host)

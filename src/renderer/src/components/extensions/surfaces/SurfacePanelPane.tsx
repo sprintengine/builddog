@@ -4,10 +4,11 @@ import type { StudioClient } from '../../../../../../packages/client-runtime/src
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../../modules/extension-panel-args'
-import { focusWindowTab, openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
+import { focusWindowChat, openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
+import { quoteInChat, showInChat } from '../../panels/agentChat/chatDelivery'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
@@ -81,15 +82,21 @@ export function SurfacePanelPane({
     const openUrl = (url: string): void => void opener.current(url)
     /**
      * Where a press that names a workspace opens: null for the panel's own,
-     * `here` for another workspace of this machine, and `nowhere` for one of
-     * a pane whose chat is on another machine, which this window cannot open.
+     * `here` for another workspace of this machine, and `there` for another
+     * workspace of the machine that a pane's chat is on.
      */
-    const elsewhere = (named: string | undefined): 'here' | 'nowhere' | null =>
+    const elsewhere = (named: string | undefined): 'here' | 'there' | null =>
       named === undefined || named === (route === null ? workspaceId : chat.chatId)
         ? null
         : route === null
           ? 'here'
-          : 'nowhere'
+          : 'there'
+    /** Brings the chat that a press names to the front of this window, whichever machine it is on. */
+    const reach = ({ id, workspaceId: named }: { id: string; workspaceId?: string }) => {
+      if (named === undefined || elsewhere(named) === null) return focusWindowChat({ workspaceId, agentId: id })
+      const target = { workspaceId: named, agentId: id }
+      return route === null ? openWindowChat(target) : openWindowChatOn({ ...target, route })
+    }
     void client.then(
       (studio) => {
         if (ended) return
@@ -115,20 +122,17 @@ export function SurfacePanelPane({
           },
           openUrl,
           // The chat comes to the front in this window, whichever machine runs the extension. A press that names
-          // another chat of this machine opens that chat here, as a door's press does.
-          openChat: (target) =>
-            elsewhere(target.workspaceId) === null
-              ? focusWindowTab({ workspaceId, kind: 'chat', id: target.id })
-              : elsewhere(target.workspaceId) === 'here'
-                ? openWindowChat({ workspaceId: target.workspaceId!, agentId: target.id })
-                : false,
+          // another chat of the panel's machine opens that chat here, as a door's press does.
+          openChat: (target) => showInChat(() => reach(target), target.id, target.item),
+          quoteInChat: (quote) => quoteInChat(() => reach(quote), quote.id, quote.text),
           openFile: (file) => {
             const at = {
               ...(file.line === undefined ? {} : { line: file.line }),
               ...(file.column === undefined ? {} : { column: file.column }),
             }
             const where = elsewhere(file.workspaceId)
-            if (where === 'nowhere') return false
+            // Files of another workspace over there have no way into this window.
+            if (where === 'there') return false
             if (where === 'here') return openWindowFile({ workspaceId: file.workspaceId!, path: file.path, ...at })
             void host?.focusTab({ workspaceId, kind: 'file', id: file.path, ...at })
             return true

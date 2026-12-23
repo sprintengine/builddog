@@ -149,9 +149,14 @@ import { defaultSendAt } from "../scheduled/sendTime";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { usePublishConversation } from "./liveConversation";
+import { PlaceLight, PlaceLightProvider, usePlaceLight } from "./placeLight";
+import { rowLight } from "./chatPlaceLogic";
+import { useChatRequest } from "./useChatRequest";
 import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
 import {
   joinQuoteDraft,
+  withExtensionQuote,
+  withQuoteToken,
   makeQuote,
   markdownPlain,
   messageForDesktop,
@@ -161,6 +166,7 @@ import {
   splitQuoteDraft,
 } from "./quoteLogic";
 import {
+  quoteIsFromReply,
   nextQuoteNumber,
   quoteAnchorKey,
   quoteToken,
@@ -329,8 +335,8 @@ export function ConversationScreen({
   apiOverride?: ConversationApi;
   /** The Agents screen for this chat; absent where there is none to push. */
   onOpenAgents?: () => void;
-  /** One agent's own thread, by the id of the call that spawned it. */
-  onOpenAgent?: (laneId: string) => void;
+  /** One agent's own thread, by the id of the call that spawned it, at one of its steps when `item` names one. */
+  onOpenAgent?: (laneId: string, item?: string) => void;
   /** Opens a workflow's board over the chat, by the workflow's task. */
   onOpenWorkflow?: (taskId: string) => void;
   /** A proposed plan as a page, by its request id. */
@@ -596,6 +602,48 @@ export function ConversationScreen({
       if (landTimer.current) clearTimeout(landTimer.current);
     };
   }, []);
+  // What a press in an extension's panel asked of this chat: a place to go to,
+  // which is lit for a moment, or a quote for the box.
+  const scrollOffset = useRef(0);
+  const { lit, light } = usePlaceLight({
+    offset: () => scrollOffset.current,
+    scrollTo: (offset) => list.current?.scrollToOffset({ offset, animated: false }),
+    held: () => dragging.current,
+  });
+  const messageBox = useRef<TextInput>(null);
+  // What the chat already says, whose quotes keep their numbers while they are in sight.
+  const said = () => [
+    ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
+    ...chat.optimistic.map((item) => item.text),
+    ...chat.desktopHeld.map((message) => message.text),
+    ...chat.desktopScheduled.map((message) => message.text),
+  ];
+  useChatRequest({
+    target: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+    chat,
+    landed: landed || (chat.state === "live" && !chat.rows.length),
+    takesQuotes: chat.offers.operate && chat.state !== "blocked",
+    onPlace: (place) => {
+      if (place.at === "agent") {
+        onOpenAgent?.(place.laneId, place.item);
+        return;
+      }
+      follow(false);
+      scrollRetries.current = 0;
+      light(place.lit);
+      list.current?.scrollToIndex({ index: place.index, viewPosition: 0.1, animated: false });
+    },
+    onQuote: (words) => {
+      const next = withExtensionQuote(draft.current || (peekComposerDraft(draftId) ?? ""), words, said());
+      if (next === null) {
+        chat.setNotice(appCopy.phone.panels.quoteTooLong);
+        return;
+      }
+      setText(next);
+      // Once the chat's screen has slid in: a keyboard that comes up during the slide is dropped again.
+      setTimeout(() => messageBox.current?.focus(), 400);
+    },
+  });
   const mounted = useRef(true);
   // A revoked phone is recorded against its desktop; when that desktop is the
   // active one the session gate takes over and offers pairing again.
@@ -1629,7 +1677,7 @@ export function ConversationScreen({
   // not with each streamed batch, and a row must be drawn again when they do.
   const renderRow = useCallback(
     ({ item }: { item: ConversationRow }) => {
-      const drawn = (
+      const row = (
         <ConversationItem
           row={item}
           streaming={rowStreaming(item, liveTurn, chat.turnBusy)}
@@ -1657,6 +1705,12 @@ export function ConversationScreen({
           onOpenAgents={onOpenAgents}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
+      );
+      const drawn = (
+        <>
+          <PlaceLight ids={[rowLight(item.id)]} />
+          {row}
+        </>
       );
       // The divider rides the row it stands above, so it scrolls with it and
       // landing on the row lands on the divider.
@@ -1752,6 +1806,7 @@ export function ConversationScreen({
             ) : null}
           </View>
         </View>
+        <PlaceLightProvider value={lit}>
         <FlatList
           ref={list}
           data={chat.rows}
@@ -1803,6 +1858,7 @@ export function ConversationScreen({
             dragging.current = false;
           }}
           onScroll={(event) => {
+            scrollOffset.current = event.nativeEvent.contentOffset.y;
             if (!dragging.current) return;
             const { layoutMeasurement, contentOffset, contentSize } =
               event.nativeEvent;
@@ -1945,6 +2001,7 @@ export function ConversationScreen({
             </>
           }
         />
+        </PlaceLightProvider>
         {/* While rows that arrived after the chat opened land, the skeleton
             stays where it was, over the hidden list, so nothing blinks
             between it and the transcript. */}
@@ -2246,6 +2303,7 @@ export function ConversationScreen({
                   onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
                   placeholder: dictation.placeholder ?? appCopy.phone.conversations.conversationScreen.reply,
                   value: dictatedDraft(draftQuotes.words, dictation.interim),
+                  box: messageBox,
                 }}
                 quotes={
                   <ComposerQuoteChips
@@ -2354,13 +2412,7 @@ export function ConversationScreen({
             drawn: true,
             ...selection,
             // Never a number this chat already used while its quotes are in sight.
-            n: nextQuoteNumber([
-              text,
-              ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
-              ...chat.optimistic.map((item) => item.text),
-              ...chat.desktopHeld.map((message) => message.text),
-              ...chat.desktopScheduled.map((message) => message.text),
-            ]),
+            n: nextQuoteNumber([text, ...said()]),
           });
           if ("refused" in made) {
             chat.setNotice(quoteRefusalText(made.refused));
@@ -2368,10 +2420,7 @@ export function ConversationScreen({
           }
           const token = quoteToken(made.quote);
           setQuoting(null);
-          setText((current) => {
-            const parts = splitQuoteDraft(current);
-            return joinQuoteDraft([...parts.quotes.map((quote) => quote.token), token], parts.words);
-          });
+          setText((current) => withQuoteToken(current, token));
           // Its comment next, as the desktop opens its editor under the words.
           const shown = splitQuoteDraft(token).quotes[0];
           if (shown) sheetHandoff.after(() => setShownQuote({ quote: shown, draft: true }));
@@ -2395,8 +2444,8 @@ export function ConversationScreen({
               },
             }
           : {})}
-        // A quote of a web page in a desktop's browser pane has no reply to go to here.
-        {...(shownQuote?.quote.page
+        // A quote of a web page in a desktop's browser pane, or one from an extension, has no reply to go to here.
+        {...(shownQuote && !quoteIsFromReply(shownQuote.quote)
           ? {}
           : {
               onGoToSource: () => {
@@ -2733,14 +2782,16 @@ const ConversationItem = memo(function ConversationItem({
           const { subagentId } = subagentStartFacts(tool, chatCli);
           const started = subagentId ? subagents?.find((candidate) => candidate.agentId === subagentId) : undefined;
           return (
+            <View key={tool.id}>
+            <PlaceLight ids={[tool.id]} />
             <SubagentStartRow
-              key={tool.id}
               tool={tool}
               chatCli={chatCli}
               subagent={started}
               now={Date.now()}
               onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}
             />
+            </View>
           );
         })}
         {rest.length ? <ToolGroup tools={rest} source={source} /> : null}

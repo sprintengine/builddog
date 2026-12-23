@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from "react";
+import { useContext, type ReactNode, type RefObject } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 
@@ -34,6 +34,9 @@ interface ScreenProps extends ScreenChromeProps {
   /** Wire pull-to-refresh on any screen that reads the desktop snapshot. */
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** For a screen that moves its own scroll: the scroller, and where it is as it moves. */
+  scroller?: RefObject<ScrollView | null>;
+  onScrolled?: (offset: number) => void;
   children: ReactNode;
 }
 
@@ -42,7 +45,7 @@ interface ScreenProps extends ScreenChromeProps {
  * Lists do not belong here — they use `ScreenFrame` with a virtualized child, so
  * a 300-row list never mounts 300 rows.
  */
-export function Screen({ onRefresh, refreshing = false, children, ...chrome }: ScreenProps) {
+export function Screen({ onRefresh, refreshing = false, scroller, onScrolled, children, ...chrome }: ScreenProps) {
   const styles = useThemedStyles(createStyles);
   const refreshControl = useRefreshControl(onRefresh, refreshing);
   const bottomInset = useScreenBottomInset();
@@ -52,7 +55,10 @@ export function Screen({ onRefresh, refreshing = false, children, ...chrome }: S
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomInset + space["4xl"] }]}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScrolled ? (event) => onScrolled(event.nativeEvent.contentOffset.y) : undefined}
+        ref={scroller}
         refreshControl={refreshControl}
+        scrollEventThrottle={32}
         style={styles.scroll}
       >
         {children}
