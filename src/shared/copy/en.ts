@@ -14861,6 +14861,8 @@ export const en = {
       notItems: 'That upload doesn’t hold settings.',
       unreadable: (machine: string) => `${machine} sent settings that BuildDog couldn’t read.`,
       setupName: (runtime: string) => `${runtime} setup`,
+      notUnderstood: 'This version of BuildDog can’t read this setting. Update BuildDog on this machine.',
+      notSaved: 'The setting couldn’t be saved to disk.',
       machineName: (machine: string) => `Name of ${machine}`,
       layoutName: (name: string) => `Layout “${name}”`,
       savedLayout: 'A saved layout',

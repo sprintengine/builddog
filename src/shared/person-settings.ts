@@ -8,14 +8,16 @@
  * chat, has to be carried to those servers. The desktop's server hands each of
  * them the person's settings when it connects and again whenever one of them
  * changes (`server/core/person-settings-push.ts`), and the server takes them as
- * its own (`server/core/person-settings-receiver.ts`). Paired desktops are not
- * sent them: each is the person's other computer, with its own Settings.
+ * its own (`server/core/person-settings-receiver.ts`). The person's other
+ * desktops are not sent this push. They keep the same settings through the
+ * home machine, one setting at a time (`person-preferences.ts`).
  *
  * Every field of the launch settings is named below, and the type check fails
  * for a field that is not, so a new setting cannot be added without deciding
  * whether it travels. The reaches are:
  *
- * - `person`: the person's choice, carried to every server that the desktop owns.
+ * - `person`: the person's choice, carried to every server that the desktop
+ *   owns, and to the person's other desktops through the home machine.
  * - `machine`: about this machine, its folders or its own desktop, and kept there.
  * - `distribution`: kept on the desktop about one WSL distribution, and handed
  *   to that distribution's server alone, which takes it as its own.
@@ -46,11 +48,11 @@ export const LAUNCH_SETTINGS_REACH = {
   cliRuntimes: 'split',
   // Each WSL distribution's entry, kept on the desktop: see HOST_SETTINGS_REACH.
   hosts: 'split',
-  // The names that the person gave their machines are traded between their
-  // desktops by `machineMarks.*`, and a server that a desktop owns names no machine.
+  // The names that the person gave their machines are items of the home machine's
+  // own (`server/home-machine/items.ts`), and a server that a desktop owns names no machine.
   machineMarks: 'machine',
-  // The person's saved layout templates are traded between their desktops by
-  // `layoutTemplates.*`, and a server that a desktop owns draws no layout.
+  // The person's saved layout templates are items of the home machine's own
+  // too, and a server that a desktop owns draws no layout.
   layoutTemplates: 'machine',
   // A stdio MCP server's command may not exist on another machine. The owner has not decided.
   mcp: 'pending',
@@ -117,7 +119,11 @@ export const OTHER_SETTINGS_REACH = {
   textGeneration: 'person',
   settledChats: 'person',
   usageLimitAutoResume: 'person',
-  // Which setup the agents read: BuildDog's own folders or the person's global ones.
+  // Which setup the agents read: BuildDog's own folders or the person's global
+  // ones. A desktop hands it to its own servers, but the home machine never
+  // sends it to another desktop (`person-preferences.ts`): a desktop in the
+  // global setup syncs no setup files, so one desktop's choice would silently
+  // stop, or start, the sync of every other one's agents.
   agentSetup: 'person',
   notifications: 'pending',
   approvalRules: 'pending',
@@ -275,7 +281,7 @@ export function personLaunchSettingsPatch(own: AgentLaunchSettings, pushed: Pers
 }
 
 /** Each entry that was pushed, and a removal for each entry here that was not. */
-function replacedEntries<T>(own: Record<string, T>, pushed: unknown): Record<string, T | null> {
+export function replacedEntries<T>(own: Record<string, T>, pushed: unknown): Record<string, T | null> {
   const next: Record<string, T | null> = isRecord(pushed) ? { ...(pushed as Record<string, T>) } : {}
   for (const key of Object.keys(own)) if (!Object.hasOwn(next, key)) next[key] = null
   return next

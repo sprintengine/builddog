@@ -3,8 +3,8 @@ import { parseStudioChatLayout } from '../../packages/studio-protocol/src/chat-l
 
 // The chat layouts that the owner saved as templates, as the launch settings
 // keep them (`AgentLaunchSettings.layoutTemplates`): by id, each with its name
-// and its layout. The owner's desktops keep them the same
-// (`server/settings-sync/layout-template-sync.ts`).
+// and its layout. The owner's desktops keep them the same through the home
+// machine (`server/home-machine/items.ts`).
 
 // A saved template's id, as `nanoid` makes them. The templates that ship with
 // the app use words, so an id from settings can never take the place of one.
