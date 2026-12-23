@@ -10048,6 +10048,7 @@ export const en = {
         thisEvening: 'This evening',
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
+        custom: 'Custom…',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -10604,6 +10605,7 @@ export const en = {
         theDayBefore: 'The day before',
         theDayAfter: 'The day after',
         whenItSends: 'When it sends',
+        whenItWakes: 'When it comes back',
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
@@ -17530,6 +17532,9 @@ export const en = {
       thisEvening: 'This evening',
       tomorrow: 'Tomorrow',
       nextWeek: 'Next week',
+      custom: 'Custom…',
+      customTime: 'Custom time',
+      pickADayAndTime: 'Pick a day and a time',
     },
     // src/renderer/src/utils/folderRoles.ts
     folderRoles: {
@@ -18122,6 +18127,8 @@ export const en = {
           weekly: 'Weekly',
           schedule: 'Schedule',
           whenItRuns: 'When it runs',
+          whenItWakes: 'When it comes back',
+          snooze: 'Snooze',
           next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx
