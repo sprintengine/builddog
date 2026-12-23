@@ -193,8 +193,8 @@ they renew, which would leave each container with a login of its own.
 `container-logins.docker.test.ts` fails if a new version stops reading it.
 
 Once a container is made, BuildDog readies it: the volume's folders, the links,
-Claude Code's first-run answers, and git's configuration in the home, which
-makes `gh` its credential helper for GitHub. A failure there fails the make, in
+Claude Code's first-run answers, the GitHub CLI's settings, and git's
+configuration in the home, which makes `gh` its credential helper for GitHub. A failure there fails the make, in
 words. Kimi Code also keeps its list of models in the home, and says that no
 model is configured without it. So where a Kimi login is there already,
 BuildDog runs `kimi login` in the new container, which writes the list and asks
@@ -946,9 +946,9 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   the cache, so neither the credential nor that repository reaches it. No
   container can write to the cache: it is mounted read-only. The helper that
   writes to it mounts the logins volume read-only, and its git reads no
-  configuration from there, so a git setting that an older container put there cannot
-  run a command in it. Only the GitHub CLI reads its own folder there, to
-  answer git with its login (`gh auth git-credential`, which runs nothing that
+  configuration from there, so a git setting that an older container put there
+  cannot run a command in it. Only the GitHub CLI reads there, its login file
+  (its folder, for an older container), to answer git with its login (`gh auth git-credential`, which runs nothing that
   its configuration names).
 - **BuildDog's server** sits in the image's `/opt/builddog`, owned
   by the agent's user, as it was in the home before. This is no change: the

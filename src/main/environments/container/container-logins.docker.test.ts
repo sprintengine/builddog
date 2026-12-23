@@ -163,7 +163,7 @@ test.skipIf(!DOCKER_TESTS)(
       assert.match(inside(b.name, 'claude auth status'), /"loggedIn": false/u)
       assert.match(inside(b.name, 'codex login status'), /Not logged in/u)
 
-      const grokOut = inside(b.name, 'timeout 60 grok models')
+      assert.match(inside(b.name, 'timeout 60 grok models'), /not authenticated/u)
 
       // A signs in. Claude's own login needs a browser, so its file is written as a sign-in long ago left it.
       const old = { accessToken: 'sk-ant-oat01-made-up', refreshToken: 'rt-old', expiresAt: Date.now() - 3_600_000 }
@@ -213,8 +213,7 @@ test.skipIf(!DOCKER_TESTS)(
       const status = inside(b.name, 'claude auth status')
       assert.match(status, /"loggedIn": true/u, status)
       assert.match(inside(b.name, 'codex login status'), /Logged in using ChatGPT/u)
-      const grokIn = inside(b.name, 'timeout 60 grok models')
-      console.log('GROK', grokOut, '=====', grokIn)
+      assert.match(inside(b.name, 'timeout 60 grok models'), /You are logged in/u)
       // Kimi's models are written into B's home as its container is readied, with nobody asked.
       assert.equal(inside(b.name, 'ls ~/.kimi-code/config.toml 2>/dev/null'), '')
       inside(b.name, prepareChatLoginsLines('kimi-code'))
