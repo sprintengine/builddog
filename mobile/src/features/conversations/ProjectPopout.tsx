@@ -46,7 +46,8 @@ export function ProjectPopout({
   const { groups, choose } = useProjectChoices();
   const listed = useNewChatDesktops();
   const [shown, setShown] = useState(current.deviceId);
-  const [listing, setListing] = useState(false);
+  // Whether the list of desktops is shown; null until the person has gone to it.
+  const [listing, setListing] = useState<boolean | null>(null);
   const at = { anchor, label: words.chooseProject, onClose, width: WIDTH };
   const group = groups.find((entry) => entry.desktop.deviceId === shown) ?? groups[0];
   if (!group)
@@ -125,7 +126,8 @@ export function ProjectPopout({
           </>
         ) : null
       }
-      onBack={back}
+      // The system back undoes a step that was taken, so on the page that the pop-out opened on it closes it.
+      onBack={listing === null ? undefined : back}
       page={desktop.deviceId}
     >
       {group.state === "reading" ? (

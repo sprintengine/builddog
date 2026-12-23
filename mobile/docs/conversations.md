@@ -195,9 +195,11 @@ current one ticked (`ProjectPopout.tsx`). With more than one desktop, the top
 row names the one that is shown, and tapping it goes back to the list of
 desktops. One that is not answering is listed there as Offline, and can be
 opened only where this phone already knows that it may start a chat on it.
-Looking at another desktop moves nothing until a place on it is chosen. Under
-the top row are Open folder, From Git and New, each where the desktop allows
-it. No project comes last, and is not offered to a schedule.
+Looking at another desktop moves nothing until a place on it is chosen. The
+system back closes the pop-out on the page that it opened on, and goes to the
+list of desktops only from a page that was reached through it.
+Under the top row are Open folder, From Git and New, each where the desktop
+allows it. No project comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
 the same New with its words kept. The Choose project screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
