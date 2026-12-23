@@ -10896,7 +10896,7 @@ export const en = {
         isHome: (machine: string) => `${machine} is your home machine`,
         noneYet: 'No home machine yet',
         choose: 'Choose a home machine',
-        whatItDoes: 'Your other computers copy its settings.',
+        whatChoosingDoes: 'Your other computers copy its settings. Nothing syncs until you choose one.',
         upToDate: (desktop: string) => `${desktop} is up to date`,
         notYet: (desktop: string) => `${desktop} isn’t up to date yet`,
         makeHome: (machine: string) => `Make ${machine} your home machine?`,
@@ -10910,10 +10910,15 @@ export const en = {
         updateFirst: (desktop: string) => `Update BuildDog on ${desktop}`,
         updateFirstWhy: 'Then it can share settings with your other computers.',
         // What waits, and what to do about it. `names` are the first of `count` settings or files.
-        waiting: (names: string[], count: number) => `${namesOf(names, count)} ${count === 1 ? 'is' : 'are'} waiting.`,
+        waiting: (names: string[], count: number) =>
+          names.length > 0
+            ? `Changes to ${namesOf(names, count)} are waiting.`
+            : `${namesOf(names, count)} ${count === 1 ? 'is' : 'are'} waiting.`,
         named: (names: string[], count: number) => `${namesOf(names, count)}.`,
         away: (desktop: string, home: string) => `${desktop} can’t reach ${home}`,
         awayNext: (home: string) => `Turn on ${home} and check that Tailscale is connected on both.`,
+        homeTooOld: (home: string) => `BuildDog on ${home} is too old to share settings`,
+        homeTooOldNext: 'Update it there.',
         notPaired: (desktop: string, home: string) => `${desktop} can’t get settings from ${home}`,
         notPairedNext: (desktop: string, home: string) =>
           `Open BuildDog on ${desktop} and pair it with ${home} as your own computer.`,

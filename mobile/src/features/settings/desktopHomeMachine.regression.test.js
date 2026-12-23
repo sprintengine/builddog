@@ -198,13 +198,20 @@ for (const [name, waiting, title, detail] of [
     "away with changes",
     { reason: "away", count: 5, items: items("Dictation", "Branch prefix", "Settled chats", "Last agent used", "Chat titles") },
     "build-box can’t reach mac-mini",
-    "Dictation, Branch prefix, Settled chats and 2 more are waiting. Turn on mac-mini and check that Tailscale is connected on both.",
+    "Changes to Dictation, Branch prefix, Settled chats and 2 more are waiting. Turn on mac-mini and check that Tailscale is connected on both.",
+  ],
+  ["a home machine that is too old", { reason: "needs_update" }, "BuildDog on mac-mini is too old to share settings", "Update it there."],
+  [
+    "away with a change that has no name",
+    { reason: "away", count: 1 },
+    "build-box can’t reach mac-mini",
+    "1 change is waiting. Turn on mac-mini and check that Tailscale is connected on both.",
   ],
   [
     "not paired",
     { reason: "not_paired", count: 1, items: items("Dictation") },
     "build-box can’t get settings from mac-mini",
-    "Dictation is waiting. Open BuildDog on build-box and pair it with mac-mini as your own computer.",
+    "Changes to Dictation are waiting. Open BuildDog on build-box and pair it with mac-mini as your own computer.",
   ],
   [
     "too large here",
@@ -238,8 +245,8 @@ for (const [name, waiting, title, detail] of [
 
 test("with no home machine, one is chosen after a confirmation that says what happens", async (t) => {
   const card = await draw(t, state({ home: null, upToDate: false }));
-  assert.deepEqual(card.words(), ["Choose a home machine", "Your other computers copy its settings.", KEEP]);
-  await card.press("Choose a home machine. Your other computers copy its settings.");
+  assert.deepEqual(card.words(), ["Choose a home machine", "Your other computers copy its settings. Nothing syncs until you choose one."]);
+  await card.press("Choose a home machine. Your other computers copy its settings. Nothing syncs until you choose one.");
   assert.deepEqual(card.asked, []);
   await card.press("mac-mini");
   assert.ok(card.words().includes("Make mac-mini your home machine?"));
@@ -251,6 +258,7 @@ test("with no home machine, one is chosen after a confirmation that says what ha
   assert.deepEqual(card.asked, [["choose", MINI.environmentId]]);
   assert.equal(card.sheet(), undefined);
   assert.equal(card.words()[0], HOME_ROW);
+  assert.ok(card.find(KEEP), "its own settings are offered once there is a home machine");
 });
 
 test("the sheet lists only what the desktop offers, goes back a page, and cancels without choosing", async (t) => {
