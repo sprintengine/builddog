@@ -25,8 +25,14 @@ const asSaid: CleanText = (text) => text
  * half of a value.
  */
 export function withoutValues(text: string, values: readonly string[], cut = false): string {
-  // The longest first, or a value that is part of another would leave the rest of it.
-  const known = [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) => b.length - a.length)
+  // Also as JSON spells it, since a program that prints its settings as JSON
+  // puts a backslash before each quote. The longest first, or a value that is
+  // part of another would leave the rest of it.
+  const spelled = values
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)])
+  const known = [...new Set(spelled)].sort((a, b) => b.length - a.length)
   let rest = text
   if (cut) {
     const half = Math.max(0, ...known.map((value) => endOfValueAtStart(text, value)))

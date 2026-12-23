@@ -32,25 +32,27 @@ const signIns = new Map<string, SignIn>()
  * itself in a terminal comes first, since BuildDog can open that for the
  * person. An agent with saved variables is not opened there: a terminal's
  * command line would have to spell their values out. Any other method is told
- * in the agent's own words, which `clean` takes the values out of.
+ * in the agent's own words. `clean` takes the values out of what the agent
+ * said, and leaves the command that the person typed, which would not run with
+ * a part of it hidden.
  */
 export function readOfferedSignIn(
   agent: CustomAgent,
   methods: readonly OfferedSignIn[],
   clean: CleanText,
 ): SignIn | null {
-  const words = (method: OfferedSignIn) => method.description?.trim() || method.name.trim()
+  const words = (method: OfferedSignIn) => clean(method.description?.trim() || method.name.trim())
   const terminal = methods.find((method) => method.type === 'terminal')
   if (terminal) {
     const args = terminal.args ?? []
-    const command = [agent.command, ...agent.args, ...args].join(' ')
+    const command = [agent.command, ...agent.args, ...args.map(clean)].join(' ')
     return {
-      hint: clean(copy.server.customAgents.signInWithCommand(words(terminal), command)),
+      hint: copy.server.customAgents.signInWithCommand(words(terminal), command),
       terminal: agent.envNames.length === 0 ? { args, env: terminal.env ?? {} } : null,
     }
   }
   const said = methods.map(words).filter(Boolean)
-  return said.length > 0 ? { hint: clean(copy.server.customAgents.signInInItsWords(said)), terminal: null } : null
+  return said.length > 0 ? { hint: copy.server.customAgents.signInInItsWords(said), terminal: null } : null
 }
 
 /** The sign-in that an agent named when it last started here, or null when it named none. */

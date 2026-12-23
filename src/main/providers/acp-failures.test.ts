@@ -12,6 +12,13 @@ test('a value is taken out whole, also where it is part of another or was cut in
   expect(withoutValues('4 tries failed', ['sesame-1234'])).toBe('4 tries failed')
 })
 
+test('a value that holds JSON is taken out where a program prints it inside JSON', () => {
+  const value = '{"key":"sesame-1234"}'
+  expect(withoutValues(`bad credentials: ${JSON.stringify({ token: value })}`, [value])).toBe(
+    'bad credentials: {"token":"•••"}',
+  )
+})
+
 test('a value is out of an error before a long reason is shortened', () => {
   const error = Object.assign(new Error('Internal error'), { data: `${'x'.repeat(494)}sesame-1234 refused` })
   const said = acpErrorText(error, (text) => withoutValues(text, ['sesame-1234']))
