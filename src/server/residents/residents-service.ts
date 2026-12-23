@@ -10,6 +10,7 @@ import type {
   ResidentState,
 } from '../../../packages/studio-protocol/src/public'
 import type { AgentPhaseEvent } from '../../shared/agent-runtime'
+import { replyPreviewText } from '../../shared/conversation/replyPreview'
 import { copy } from '../../shared/copy'
 import { residentRoutineMessage } from '../../shared/residents'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
@@ -216,7 +217,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         chat && threads.find((each) => each.workspaceId === chat.workspaceId && each.agentId === chat.agentId)
       if (!thread) continue
       states.set(resident.id, stateOfThread(thread))
-      const lastLine = thread.lastAssistantText?.replace(/\s+/gu, ' ').trim().slice(0, LINE_MAX_CHARS)
+      const lastLine = replyPreviewText(thread.lastAssistantText ?? '').slice(0, LINE_MAX_CHARS)
       const next = {
         // The list leaves the reply out once the person has written again, and the last one still stands.
         lastLine: lastLine || resident.lastLine,
