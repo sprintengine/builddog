@@ -122,9 +122,10 @@ type Parsed = { ok: true; value: unknown } | { ok: false }
 export type Parser = ((value: unknown) => Parsed) & { readonly schema: JsonSchema }
 /**
  * One prop: whether it is required, its check, and whether it is an action
- * (a callback in a panel's tree, an A2UI `Action` in a surface).
+ * (a callback in a panel's tree, an A2UI `Action` in a surface). `since` is
+ * the catalogue that it came with, where that is later than its component's.
  */
-export type PropSpec = { required: boolean; parse: Parser; action?: true }
+export type PropSpec = { required: boolean; parse: Parser; action?: true; since?: number }
 
 const parser = (schema: JsonSchema, parse: (value: unknown) => Parsed): Parser => Object.assign(parse, { schema })
 
@@ -282,6 +283,7 @@ const record = (key: Parser, item: Parser, max: number): Parser =>
 
 const opt = (parse: Parser): PropSpec => ({ required: false, parse })
 const req = (parse: Parser): PropSpec => ({ required: true, parse })
+const since = (catalogue: number, prop: PropSpec): PropSpec => ({ ...prop, since: catalogue })
 
 const L = COMPONENT_LIMITS
 const label = str({ max: L.maxLabelLength })
@@ -860,9 +862,9 @@ export const COMPONENT_CATALOG = {
     4,
   ),
   // ── Catalogue 5 ──
-  // `layout` (catalogue 9): its lanes side by side, or as the groups of one list.
+  // `layout`: its lanes side by side, or as the groups of one list.
   Board: entry(
-    { label: req(requiredLabel), layout: opt(oneOf(['lanes', 'list'])), onMove: callback, ...editAck },
+    { label: req(requiredLabel), layout: since(9, opt(oneOf(['lanes', 'list']))), onMove: callback, ...editAck },
     'lanes',
     5,
   ),
@@ -874,8 +876,8 @@ export const COMPONENT_CATALOG = {
       icon: opt(icon),
       emptyText: opt(label),
       acceptsDrop: flag,
-      // Catalogue 9: whether its group starts open while the board is a list.
-      defaultOpen: flag,
+      // Whether its group starts open while the board is a list.
+      defaultOpen: since(9, flag),
     },
     'lane',
     5,
@@ -964,8 +966,8 @@ export const COMPONENT_CATALOG = {
     {
       title: req(requiredLabel),
       open: flag,
-      // Catalogue 9: beside the panel's content where there is room for both.
-      placement: opt(oneOf(['over', 'beside'])),
+      // Beside the panel's content where there is room for both.
+      placement: since(9, opt(oneOf(['over', 'beside']))),
       onClose: { ...callback, required: true },
       ...editAck,
     },

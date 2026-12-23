@@ -1,4 +1,8 @@
-import { COMPONENT_CATALOG } from '../../../packages/extension-sdk/src/components/catalog'
+import {
+  COMPONENT_CATALOG,
+  isComponentName,
+  type PropSpec,
+} from '../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentNode } from '../../../packages/extension-sdk/src/components/tree'
 import { SURFACE_PROTOCOL_VERSION } from '../../../packages/extension-sdk/src/components/surface-catalog'
 import { fitsSurfaceLimits, kib, measureSurfaceValue } from '../../../packages/extension-sdk/src/surfaces/measure'
@@ -37,15 +41,20 @@ const loadReader = loadOnce((): Promise<ReaderModule> => import('../../../packag
 const FIRST_CATALOG = 8
 
 /**
- * The oldest catalogue that has every component of a surface. A client refuses
- * a surface that is written for a newer catalogue than its own, so a phone that
- * has not been updated goes on drawing each surface that it can.
+ * The oldest catalogue that has every component of a surface and every prop
+ * that they are given. A client refuses a surface that is written for a newer
+ * catalogue than its own, so a phone that has not been updated goes on drawing
+ * each surface that it can, and says that it needs an update for the others.
  */
 function catalogIdOf(components: AgentSurfaceDraft['components']): string {
-  const since = components.map(
-    ({ component }) =>
-      (COMPONENT_CATALOG as Record<string, { since: number } | undefined>)[String(component)]?.since ?? 0,
-  )
+  const since = components.flatMap(({ component, ...props }) => {
+    if (!isComponentName(component)) return []
+    const entry: { since: number; props: Readonly<Record<string, PropSpec>> } = COMPONENT_CATALOG[component]
+    return [
+      entry.since,
+      ...Object.entries(entry.props).flatMap(([name, prop]) => (name in props ? (prop.since ?? []) : [])),
+    ]
+  })
   return `builddog/catalog/${Math.max(FIRST_CATALOG, ...since)}`
 }
 

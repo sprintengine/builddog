@@ -271,12 +271,27 @@ test('surface.check describes components and says what would refuse a surface, a
   assert.equal(notAgent.code, 'not_an_agent')
 })
 
-test('a surface names the oldest catalogue that has its components, so a client that is not updated still draws it', () => {
+test('a surface names the oldest catalogue that has its components and their props, so a client that is not updated still draws it', () => {
   const [made] = surfaceSnapshotMessages({ surfaceId: 's', components: COMPONENTS, data: {} })
   assert.equal((made.createSurface as { catalogId: string }).catalogId, 'builddog/catalog/8')
-  const newer = [{ id: 'root', component: 'SecretField' }]
-  const [later] = surfaceSnapshotMessages({ surfaceId: 's', components: newer, data: {} })
-  assert.equal((later.createSurface as { catalogId: string }).catalogId, 'builddog/catalog/9')
+  const named = (component: Record<string, unknown>) => {
+    const [message] = surfaceSnapshotMessages({ surfaceId: 's', components: [{ id: 'root', ...component }], data: {} })
+    return (message.createSurface as { catalogId: string }).catalogId
+  }
+  for (const newer of [
+    { component: 'SecretField' },
+    { component: 'Board', label: 'Work', layout: 'list' },
+    { component: 'Board', label: 'Work', layout: { '@path': '/layout' } },
+    { component: 'Lane', title: 'To do', defaultOpen: false },
+    { component: 'Drawer', title: 'One', placement: 'beside' },
+  ])
+    assert.equal(named(newer), 'builddog/catalog/9', JSON.stringify(newer))
+  for (const older of [
+    { component: 'Board', label: 'Work' },
+    { component: 'Lane', title: 'To do' },
+    { component: 'Drawer', title: 'One' },
+  ])
+    assert.equal(named(older), 'builddog/catalog/8', JSON.stringify(older))
 })
 
 test('no surface asks for a password: each way of drawing one is refused and names secret.ask', async () => {
