@@ -138,7 +138,18 @@ async function machine(dir: string, name: string, origin: string) {
     return runtime.sendTurn({
       sessionId: started.session.sessionId,
       message,
-      ...(picture ? { attachments: [{ id: 'p', mediaType: 'image/png', dataBase64: PICTURE, byteLength: Buffer.from(PICTURE, 'base64').length }] } : {}),
+      ...(picture
+        ? {
+            attachments: [
+              {
+                id: 'p',
+                mediaType: 'image/png',
+                dataBase64: PICTURE,
+                byteLength: Buffer.from(PICTURE, 'base64').length,
+              },
+            ],
+          }
+        : {}),
     })
   }
   return {

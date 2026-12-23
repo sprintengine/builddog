@@ -103,3 +103,12 @@ export {
   type ConnectionSupervisorOptions,
   type SupervisorClock,
 } from './connection/connectionSupervisor.js'
+export {
+  carryChat,
+  keepChat,
+  type CarryChatOptions,
+  type ChatTransferOptions,
+  type ChatTransferProgress,
+  type ChatTransferResult,
+  type ChatTransferSide,
+} from './chats/chatTransfer.js'

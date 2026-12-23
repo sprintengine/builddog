@@ -322,9 +322,7 @@ export type ConversationTransferPayload = {
 export type ConversationTransfer = ConversationTransferPayload & { state: 'moving' | 'moved' }
 
 /** Where a chat that left this machine is, as its latest `chat_transferred` says; null for one that is here. */
-export function readConversationTransfer(
-  payload: Record<string, unknown> | undefined,
-): ConversationTransfer | null {
+export function readConversationTransfer(payload: Record<string, unknown> | undefined): ConversationTransfer | null {
   const to = payload?.to as Record<string, unknown> | null | undefined
   if (payload?.state !== 'moving' && payload?.state !== 'moved') return null
   if (typeof payload.transferId !== 'string' || typeof to !== 'object' || to === null) return null

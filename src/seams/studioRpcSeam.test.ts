@@ -24,6 +24,7 @@ import {
   STUDIO_WORKTREES_METHODS,
   STUDIO_WORKSPACE_SYNC_METHODS,
   STUDIO_CHAT_LIFECYCLE_METHODS,
+  STUDIO_CHAT_TRANSFER_METHODS,
   STUDIO_EXTENSIONS_METHODS,
   STUDIO_ACCESS_METHODS,
   STUDIO_WEB_DEVICES_METHODS,
@@ -36,6 +37,7 @@ import {
   type StudioAgentSettingsMethod,
   type StudioSchedulesMethod,
   type StudioChatLifecycleMethod,
+  type StudioChatTransferMethod,
   type StudioAgentSetupMethod,
   type StudioChatStoresMethod,
   type StudioAgentSkillsMethod,
@@ -640,6 +642,11 @@ test('every method the server serves has its call in the SDK, under the same sco
     // And who may reach its agents from its machine, which its Settings uses, by name.
     ...(Object.fromEntries(Object.keys(STUDIO_ACCESS_METHODS).map((method) => [method, 'request'])) as Record<
       keyof StudioAccessMethodMap,
+      string
+    >),
+    // And the steps of a chat's move to another machine, which `carryChat` takes, by name.
+    ...(Object.fromEntries(Object.keys(STUDIO_CHAT_TRANSFER_METHODS).map((method) => [method, 'request'])) as Record<
+      StudioChatTransferMethod,
       string
     >),
     // And the browsers paired with its web listener, which a web tab's Settings uses, by name.

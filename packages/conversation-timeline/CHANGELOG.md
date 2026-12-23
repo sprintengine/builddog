@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (a chat that moves to another machine)
+
+- `ConversationProjection.transfer` says where a chat that left this machine is,
+  and is null for one that is here. `HandoffEntry` and the handoff row carry
+  `fromMachine`, the machine that a chat came from.
+
 ### Added (reading a chat's steps outside a view)
 
 - `partitionWorkTimeline`: a turn's tool calls, split where the agent stopped to

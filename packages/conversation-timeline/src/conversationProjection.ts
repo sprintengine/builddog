@@ -17,6 +17,7 @@ import type {
   ConversationMessageOrigin,
   ConversationSubagentMessage,
   ConversationKnowledgeStep,
+  ConversationTransfer,
 } from './protocol.js'
 import {
   movesToAnotherAgent,
@@ -26,6 +27,7 @@ import {
   readConversationMessageOrigin,
   readConversationSideQuestion,
   readConversationSubagentMessage,
+  readConversationTransfer,
 } from './protocol.js'
 import { parseConversationMentions, type ConversationMentionRef } from './mentions.js'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from './attachedFiles.js'
@@ -1494,11 +1496,7 @@ export function projectConversation(
           path,
           ...(preTokens !== undefined ? { preTokens } : {}),
           ...(event.payload?.sessionLost === true ? { sessionLost: true as const } : {}),
-          ...(fromMachine
-            ? { fromMachine }
-            : moved
-              ? { movedTo: readString(event.payload, 'agentName') ?? '' }
-              : {}),
+          ...(fromMachine ? { fromMachine } : moved ? { movedTo: readString(event.payload, 'agentName') ?? '' } : {}),
           createdAt: event.createdAt,
         }
         // Another agent has a window of its own, and none of what the one

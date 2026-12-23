@@ -12,6 +12,10 @@
 
 ### Added
 
+- `carryChat` and `keepChat`: move a chat to another machine (`chat-transfer`),
+  and settle a move that was cut short. The client reads the chat from one
+  server and hands it to the other, asks again after a dropped connection, and
+  gives the chat back to its first machine when the other one refuses it.
 - `ChatCapabilities.agentSwitch`: the chat's server moves a chat to another of
   its agents (`conversation-agent-switch`) and the grant reaches it.
 - `ChatCapabilities.hostLocalServerShare`: the chat's server serves
