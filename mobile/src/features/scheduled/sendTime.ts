@@ -81,7 +81,7 @@ export function quickSendTimes(now: number): SendTimeChoice[] {
   ];
 }
 
-/** Which of the "+" sheet's later times a row is. */
+/** Which of the "+"'s later times a row is. */
 export type LaterTimeId = "half-hour" | "hour" | "evening" | "tomorrow" | "monday";
 
 export interface LaterTime extends SendTimeChoice {
@@ -97,7 +97,7 @@ function dayAt(now: number, days: number, hour: number): number {
 }
 
 /**
- * The times the "+" sheet's Schedule page offers, one press each, as the
+ * The times the "+"'s Schedule page offers, one press each, as the
  * desktop's "+" menu offers them (`schedule/sendTime.ts`): in 30 minutes, in an
  * hour, this evening (6 PM, while more than an hour away), tomorrow morning,
  * and Monday morning (left out on a Sunday, when it is tomorrow morning).

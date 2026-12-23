@@ -315,7 +315,7 @@ const FOREGROUND_WAKE_MS = REAL_BACKGROUND_MS;
 
 /**
  * The method each command kind is carried by: the protocol's commands, and
- * the chat's own actions from the "+" sheet (hand off, rewind, fork), whose
+ * the chat's own actions from the "+" (hand off, rewind, fork), whose
  * methods take the same key and command id and answer once.
  */
 const COMMAND_METHOD = {
