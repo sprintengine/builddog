@@ -809,6 +809,10 @@ this machine's own windows do; nothing in it is specific to a phone.
   another desktop carries has no spelling for that pane, so a file on it stays
   text. The phone opens the file to read, and shows the picture. A picture on
   the web is asked for only once the person taps it.
+- **Web links in a chat.** A link wears the mark of its site, or a globe. The
+  marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
+  host name earns one. BuildDog asks no site for its icon, since that would be
+  a request that an agent's words made.
 - **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
   `<sup>` and `<mark>` are drawn when they have no attributes and each has its
   partner. All other HTML shows as the text it is, as does any HTML in a

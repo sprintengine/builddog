@@ -82,6 +82,15 @@ test('markdown links keep their label', () => {
   expect(render('[plain words](not a link)')).toContain('plain words')
 })
 
+test('a web link wears the mark of its site, drawn by the app and never asked of the site', () => {
+  const html = render(
+    '[a change](https://github.com/acme/app/pull/4), https://example.com and [mail](mailto:dev@example.com)',
+  )
+  expect(html.match(/data-site-mark/g)).toHaveLength(1)
+  expect(html.match(/data-tool-glyph="web"/g)).toHaveLength(1)
+  expect(html).not.toMatch(/<img|favicon/u)
+})
+
 test('a host and port in inline code is not a file reference', () => {
   expect(render('Serve on `localhost:3000`, `127.0.0.1:8080` or `example.com:443`.')).not.toContain('aria-label="Open ')
   expect(render('`server.ts:3000`')).toContain('aria-label="Open server.ts:3000"')

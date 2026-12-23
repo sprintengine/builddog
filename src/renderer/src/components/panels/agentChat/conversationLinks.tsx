@@ -13,8 +13,8 @@ import { StreamingMarkdown } from './StreamingMarkdown'
 import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
 import { ConversationImage } from './ConversationImage'
+import { WebLink } from './WebLink'
 import { renderMarkdown } from '../../../utils/markdown'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { useConversationTransport } from './conversationTransport'
 import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
 import { hostPlatform } from '../../../clientCapabilities'
@@ -213,16 +213,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
   if (!target) return <>{givenLabel ?? token}</>
   if (target.type === 'url') {
     const href = /^[a-z]+:/i.test(target.href) ? target.href : `https://${target.href}`
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className={`underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
-      >
-        {givenLabel ?? token}
-      </a>
-    )
+    return <WebLink href={href}>{givenLabel ?? token}</WebLink>
   }
   // A folder, or a path that is not on the chat's machine, is text — in a
   // sentence, and as a tool row's subject alike. Only a file gets a link, and

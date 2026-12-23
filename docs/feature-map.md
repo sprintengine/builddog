@@ -47,7 +47,8 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 `src/renderer/src/components/panels/agentChat/conversationLinks.tsx`, with the spelling of another machine's file in
 `shellReach.ts`; a picture in `ConversationImage.tsx` and `useLocalImage.ts`; a step's screenshots and a running
 command's output, which follows its newest line, in
-`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. What a link or a picture names is read by
+`src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
+`mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
 `ReplyFiles.tsx`; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
 `src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
