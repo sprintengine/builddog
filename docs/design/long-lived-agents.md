@@ -1,0 +1,278 @@
+# Long-lived agents
+
+Status: owner's design of 2026-12-23. Where the code and this file disagree,
+fix one of them in the same change.
+
+## What it is
+
+A person makes a few agents that stay. Each has a name, a face that the person
+builds, a painting behind its chat, one chat that never ends, notes that it
+keeps for itself, and routines that wake it. They work on a computer of their
+own: one container that they all share, with a browser that the person can watch
+and take control of. They are for looking after things, such as invoices, a
+price or a set of websites. Work in a project stays with ordinary chats.
+
+People see the word **Agents**. In code the feature is `residents` and one
+agent is a `resident`, because `agent` already names every agent that a chat
+runs.
+
+## What the owner decided
+
+- All the agents share one container (2026-12-23). A container for each was
+  recommended, since it keeps their logins apart. The owner chose one, because
+  a person then signs in to a website once and the machine holds one browser.
+- An agent's face shows whether it is working.
+- The phone has the whole feature.
+- The feature has a switch, as Dog has, and a managed policy can turn it off.
+- Each agent has its own painting.
+
+Decided while building, for the owner to overrule:
+
+- It is off until it is turned on, as Dog is.
+- Dog stays on the desktop, outside the container, because he runs the
+  person's other chats. While both are on, he is the first in the list.
+- The agents' container has its own logins volume, apart from the one that
+  chat containers share. An agent that reads the open web therefore cannot
+  read the person's GitHub login. The cost is one more sign-in to the AI
+  provider.
+- Agents run without approval cards, held to the policy's cap. Their
+  instructions tell them to ask before they buy, send, publish or delete.
+
+## Turning it on and off
+
+`AgentLaunchSettings.residents` is `{ enabled, model }`, kept by the desktop's
+server and never sent to another machine (`machine` in `person-settings.ts`).
+Null reads as off. The switch is in Settings, on a page of its own.
+
+The policy key is `limits.longLivedAgents.enabled`. Agents are also off where
+`limits.containers.enabled` is false. Where `limits.browser.enabled` is false
+they run without a browser.
+
+Off means off everywhere: no glyph on the rail or the phone, every
+`residents.*` method but `residents.list` refused in words, no routine fires,
+and the container is stopped. Nothing is deleted, so turning it on again
+brings every agent back.
+
+## Where things live
+
+| Thing                                          | Where                                                  |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| The agent's record: name, face, painting, chat | the desktop's server, `residents.json` in its data dir |
+| Its routines and when they last ran            | the desktop's server, in the same file                 |
+| Its chat and log                               | the server in the agents' container                    |
+| Its folder and notes                           | `/home/node/agents/<id>/` in the container's home      |
+| The browser's profile and its logins           | `/home/node/browser/` in the container's home          |
+
+The desktop keeps the records because the container sleeps, and a sleeping
+agent must still be listed and its routines must still fire. This widens the
+one exception in `AGENTS.md` for a record that names another server's chat: it
+holds only for the container that this desktop made.
+
+## The container
+
+One for each desktop, on this computer's Docker. It is a saved machine as a
+chat's container is (`SavedSshEnvironment.container`), marked
+`residents: true`, and never listed as a machine, a place or a chat container.
+
+- **Image.** A second recipe beside the chat containers': the same base, the
+  libraries that Chrome needs, fonts, `agent-browser` and Chrome for Testing,
+  both pinned and checked, then BuildDog's server. It is built at the place and
+  never published, since Chrome is not ours to redistribute.
+- **Run.** As a chat's container: every capability dropped,
+  `no-new-privileges`, no folder of the host. It mounts its own home volume,
+  its own logins volume (`builddog-logins-residents`) and the agent cache,
+  read-only. Not the repository cache.
+- **Made** the first time that an agent is made or opened, with the steps said
+  as a chat container's are.
+- **Rest.** Stopped after 30 minutes in which no agent worked, no client
+  watched a screen and nobody held control. Before it is stopped the server in
+  it is asked to close Chrome (`computer.close`), because Chrome writes new
+  cookies late: a login made moments before an abrupt stop was lost in the
+  trial, and one before a clean close was kept.
+- **Update.** When it starts and this build's image is another one, the
+  container is made again from the new image on the same home and logins
+  volumes. Files and logins stay. Programs that an agent installed outside its
+  home go, and its instructions say so.
+- **Delete.** Deleting an agent removes its chat, folder and routines. The
+  container and its volumes stay until the person presses "Delete the agents'
+  computer" in Settings, which first says what goes.
+
+## The browser
+
+One Chrome runs in the container, headless, with one profile, so a login is
+every agent's. Each agent has a tab of its own through `agent-browser`:
+`AGENT_BROWSER_SESSION=<resident id>` and `AGENT_BROWSER_CDP`. A new session
+must open its own tab before anything else. In the trial two sessions that did
+not were put on the same tab.
+
+Chrome's own sandbox needs a kernel feature that the container's settings
+refuse, so it runs with `--no-sandbox` and the container is the wall around it.
+
+- **The command.** `agent-browser` on the agent's PATH is a small script of
+  ours that starts Chrome through the server, gives the agent its tab, and runs
+  the real command. While the person has control it refuses, in words that tell
+  the agent to wait. This keeps the two from fighting over the mouse. It is not
+  a security wall.
+- **Watching.** The server follows the session's own stream on loopback and
+  sends JPEG frames to clients on the protocol. Only the newest frame is sent,
+  one at a time, each after the client acknowledged the last, so a slow phone
+  sees the present and not a backlog. Nothing is captured while nobody watches.
+- **Control.** A client takes control, and its mouse, touch and keys go to the
+  tab until it hands back. One client at a time. Control ends by itself when
+  that client's connection closes.
+- **Asking for help.** The agent calls `computer.ask_for_help` with a short
+  reason, such as a sign-in. Its state becomes `needs-you` and the call waits
+  until the person hands back. What is typed goes only to the page and is
+  never logged.
+
+## Routines
+
+A routine belongs to one agent: a title, what to do, and a schedule (cron and
+time zone, `src/shared/cron.ts`). When it is due the desktop starts the
+container if it sleeps, and sends the instruction to the agent's one chat,
+marked as from the routine. If the agent is working, it is queued behind that
+turn. A time that passed while the computer was off runs once when it is back,
+not once for each time missed. The agent makes and changes its own routines
+with `routine.*` tools, which the desktop offers to the server in the container
+over its owner connection. A person can pause, run now and delete one.
+
+## Protocol
+
+Every client uses the BuildDog protocol, so a desktop window, a paired desktop,
+a browser tab and the phone behave alike.
+
+On the desktop's server, capability `residents`:
+
+```ts
+type ResidentLook = { colour: string; ears: string; head: string; eyes: string; snout: string }
+type ResidentState = 'asleep' | 'idle' | 'working' | 'needs-you' | 'failed'
+type Resident = {
+  id: string
+  name: string
+  look: ResidentLook
+  painting: string
+  createdAt: number
+  state: ResidentState
+  /** The reason it gave, while it needs the person. */
+  needs: string | null
+  /** The start of its last message, for the list. */
+  lastLine: string | null
+  lastAt: number | null
+  unread: boolean
+  /** Null until its chat was first made. */
+  chat: { environmentId: string; workspaceId: string; agentId: string } | null
+}
+type ResidentRoutine = {
+  id: string
+  residentId: string
+  title: string
+  prompt: string
+  schedule: { cron: string; timezone: string }
+  pausedAt: number | null
+  nextAt: number | null
+  lastRun: { at: number; ok: boolean; message?: string } | null
+}
+type ResidentComputer = {
+  state: 'none' | 'making' | 'stopped' | 'starting' | 'running' | 'failed'
+  /** The steps taken so far, in words, while it is made or started. */
+  steps: string[]
+  problem: string | null
+}
+type ResidentsSnapshot = {
+  availability: 'on' | 'off' | 'policy'
+  residents: Resident[]
+  routines: ResidentRoutine[]
+  computer: ResidentComputer
+}
+```
+
+| Method                           | Params                                                          | Result                |
+| -------------------------------- | --------------------------------------------------------------- | --------------------- |
+| `residents.list`                 | none                                                            | `ResidentsSnapshot`   |
+| `residents.create`               | `commandId, name, look, painting, job?`                         | `{ resident }`        |
+| `residents.update`               | `id, name?, look?, painting?`                                   | `{ resident }`        |
+| `residents.delete`               | `id`                                                            | `{}`                  |
+| `residents.open`                 | `id`                                                            | `{ resident }`, awake |
+| `residents.seen`                 | `id`                                                            | `{}`                  |
+| `residents.routine.save`         | `commandId, id?, residentId, title, prompt, schedule`           | `{ routine }`         |
+| `residents.routine.pause`        | `id, paused`                                                    | `{ routine }`         |
+| `residents.routine.run`          | `id`                                                            | `{}`                  |
+| `residents.routine.delete`       | `id`                                                            | `{}`                  |
+| `residents.computer.delete`      | none                                                            | `{}`                  |
+
+Topic `residents.changed` carries the whole snapshot. Every one is an owner's,
+as `dog.chat` is.
+
+On the server in the container, capability `resident-computer`:
+
+```ts
+type ComputerView = {
+  available: boolean
+  open: boolean
+  url: string | null
+  title: string | null
+  control: 'agent' | 'you' | 'someone-else'
+  help: { reason: string; since: number } | null
+}
+type ComputerFrame = { seq: number; jpeg: string; width: number; height: number }
+type ComputerInput =
+  | { kind: 'pointer'; type: 'down' | 'up' | 'move'; x: number; y: number; button?: 'left' | 'right'; clicks?: number }
+  | { kind: 'wheel'; x: number; y: number; dx: number; dy: number }
+  | { kind: 'key'; type: 'down' | 'up'; key: string; code?: string; modifiers?: number }
+  | { kind: 'text'; text: string }
+```
+
+| Method                | Params                                             | Result            |
+| --------------------- | -------------------------------------------------- | ----------------- |
+| `resident.chat`       | `commandId, id, name, job?, model?`                | the chat, made once |
+| `resident.forget`     | `id`                                               | `{}`              |
+| `computer.state`      | `resident`                                         | `ComputerView`    |
+| `computer.take`       | `resident`                                         | `ComputerView`    |
+| `computer.handBack`   | `resident`                                         | `ComputerView`    |
+| `computer.input`      | `resident, events: ComputerInput[]`                | `{}`              |
+| `computer.navigate`   | `resident, to: { url } or back, forward or reload` | `ComputerView`    |
+| `computer.frameSeen`  | `resident, seq`                                    | `{}`              |
+| `computer.close`      | none                                               | `{}`              |
+
+Topics: `computer.changed { resident }` carries a `ComputerView`, and
+`computer.frames { resident, maxWidth }` carries `ComputerFrame`.
+
+Coordinates are in the page's own pixels, as `width` and `height` of the frame.
+
+## How it looks
+
+- **Rail.** One glyph, Agents, in Dog's place. With only Dog on, Dog's button
+  stays as it was.
+- **List.** The column beside the rail lists the agents: face, name, and one
+  line with the start of the last message. The face shows the state by its
+  clip: `working`, `waiting-for-input`, `sleep`. One that needs the person says
+  so in its line. No status dot. A paired desktop's agents are listed too,
+  under that desktop's name.
+- **Making one.** A large face, a name, six choices (colour, ears, head, eyes,
+  snout, painting), "What should it look after?", Surprise me and Create. The
+  parts are in `resources/brand/mascot/dog-parts.json`, beside the drawing that
+  they vary, and the phone reads the same file.
+- **Chat.** Bubbles, as Dog's thread, on the agent's painting. The painting is
+  there under every theme.
+- **Browser.** A picture of the page in the chat opens the browser view, which
+  fills the main area. It has the page, Take control, and Hand back. While the
+  person has control the frame is ringed in the accent.
+- **Phone.** The same list, maker, chat, routines and browser. In the browser a
+  tap is a click, a drag scrolls, two fingers zoom the picture, and a button
+  brings up the keyboard.
+
+## Threat model
+
+- **Shared, by the owner's decision:** every agent can read every other's
+  files, notes and website logins. A web page that tricks one agent reaches
+  what all of them are signed in to.
+- **Kept out:** the desktop's folders, credentials and other containers' logins.
+- **The person's typing** passes through the container's server, which an agent
+  there could in principle read, since both run as one user.
+- **A device** may watch and control only when it is the owner's own.
+
+## Left for later
+
+- A container for each agent, for a person who wants logins kept apart.
+- The agents' computer on an SSH machine rather than on this one.
+- Uploading a file from the phone into the browser, and sound.
