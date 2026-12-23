@@ -33,6 +33,19 @@ export function timelineSpoken(item: TimelineItemData): string {
     .join(", ");
 }
 
+/** How many earlier rows a list that starts part of the way down gains at a time, and how many it opens with at its end. */
+export const TIMELINE_EARLIER_ROWS = 50;
+
+/**
+ * The first row that such a list holds once its rows went from `before` to
+ * `now`. When rows go away, by a fold or a shorter list, it takes in earlier
+ * ones, so that what is left still fills the view and can be scrolled. Rows
+ * that arrive leave the beginning where it is.
+ */
+export function timelineStart(at: number, before: number, now: number): number {
+  return now < before ? Math.min(at, Math.max(0, now - TIMELINE_EARLIER_ROWS)) : at;
+}
+
 /** Within this many points of the end, the person is reading the end. */
 const END_REACH = 24;
 

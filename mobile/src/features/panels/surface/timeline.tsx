@@ -21,7 +21,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
 import { formatElapsed } from "../../conversations/subagentLogic";
 import { MAX_HEIGHT_POINTS, callbackOf } from "../panelLogic";
-import { atEnd, staysAtEnd, timelineCountsFrom, timelineSpoken, timelineTook } from "../timelineLogic";
+import { TIMELINE_EARLIER_ROWS, atEnd, staysAtEnd, timelineCountsFrom, timelineSpoken, timelineStart, timelineTook } from "../timelineLogic";
 import { editAckOf, useHostValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
@@ -46,8 +46,6 @@ const BEND = 8;
 const SCREEN_SHARE = 0.75;
 /** How many rows show above one that the list was started beside. */
 const LEAD = 2;
-/** How many earlier rows such a list gains each time the person nears its top, and how many it opens with at its end. */
-const EARLIER = 50;
 
 export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const view = usePanelView();
@@ -78,7 +76,13 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const follow = node.props.follow === true;
   const following = useRef(follow);
   /** The first row that the list holds, and how often it has been started afresh. */
-  const [start, setStart] = useState(() => ({ at: follow ? Math.max(0, rows.length - EARLIER) : 0, times: 0 }));
+  const [start, setStart] = useState(() => ({ at: follow ? Math.max(0, rows.length - TIMELINE_EARLIER_ROWS) : 0, times: 0 }));
+  // In the same render as the rows go, so that the list holds the row at the top of the view still.
+  const [count, setCount] = useState(rows.length);
+  if (count !== rows.length) {
+    setCount(rows.length);
+    setStart(({ at, times }) => ({ at: timelineStart(at, count, rows.length), times }));
+  }
   // Rows that the list has not measured can only be reached by drawing every row before them. So for one that is
   // far away the list starts again beside it, and gains the rows above it as the person scrolls up.
   const startBeside = (row: number) => {
@@ -95,7 +99,7 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const seen = useRef(selected);
   const begin = Math.min(start.at, Math.max(0, rows.length - 1));
   const addEarlier = () => {
-    if (begin > 0) setStart(({ times }) => ({ at: Math.max(0, begin - EARLIER), times }));
+    if (begin > 0) setStart(({ times }) => ({ at: Math.max(0, begin - TIMELINE_EARLIER_ROWS), times }));
   };
   const drawn = useMemo(() => (begin === 0 ? rows : rows.slice(begin)), [rows, begin]);
   const at = rows.findIndex((row) => row.entry.item.key === selected);
