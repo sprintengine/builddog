@@ -3,6 +3,7 @@ const { test } = require("node:test");
 const {
   questionAnswer,
   questionAnswers,
+  declinedWithWords,
   questionDismissable,
   questionStep,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/questionStepLogic.js");
@@ -88,6 +89,8 @@ test("only a question that the agent does not wait for can be dismissed, and it 
     projectPhoneConversation(events).pending.filter((item) => questionDismissable(item, canOperate)).map((item) => item.id);
   assert.deepEqual(offered(true), ["open"]);
   assert.deepEqual(offered(false), []);
+  // The composer stays under a permission or a plan, whose card words decline.
+  assert.deepEqual(projectPhoneConversation(events).pending.filter(declinedWithWords).map((item) => item.id), ["tool"]);
   events.push(event(5, "turn_completed", { turnId: "turn" }));
   assert.deepEqual(offered(true), ["open"]);
   // What the desktop records for a dismissal. With nothing pending, the composer is drawn again.

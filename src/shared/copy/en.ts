@@ -2641,6 +2641,7 @@ export const en = {
         theUserDismissedTheQuestion: 'The user dismissed the question without answering.',
         theUserRejectedThisPlan: 'The user rejected this plan. Revise it and keep planning.',
         theUserDeniedThisTool: 'The user denied this tool use in BuildDog.',
+        andTheyWrote: (reason: string) => ` They wrote:\n\n${reason}`,
         claudeCodeCouldNotBe: 'Claude Code could not be started.',
         conversationSessionIsNotRegistered: 'Conversation session is not registered with the Claude provider.',
         theAgentIsNotWorking: 'The agent isn’t working on that any more.',
@@ -5937,6 +5938,7 @@ export const en = {
     // src/main/attached-files.ts
     attachedFiles: {
       thatIsNotAFile: 'That file isn’t attached here.',
+      thatPasteIsTooLarge: 'That paste is too large to attach.',
       wasNotAttachedHere: (name: unknown) => `${name} was not attached here.`,
       isNotAFileThis: (name: unknown) => `${name} is no longer on this computer.`,
       isLargerThan25MB: (name: unknown) => `${name} is larger than 25 MB, the most you can send to the other machine.`,
@@ -6943,14 +6945,16 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/composerContextPicker.tsx
       composerContextPicker: {
-        mentionAWorkspaceFile: 'Mention a project file',
+        mentionAFileChatOrModel: 'Mention a file, a chat or a model',
+        mentionAPullRequest: 'Mention a pull request',
         remove: (name: unknown) => `Remove ${name}`,
         openSkill: 'Open skill',
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
         searchingFiles: 'Searching files…',
-        noMatchingWorkspaceFiles: 'No matching files.',
-        typeAFileOrFolder: 'Type a file or folder name.',
+        noMatches: 'Nothing matches.',
+        noMatchingPullRequests: 'No matching pull requests.',
+        typeAName: 'Type the name of a file, a chat or a model.',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -8122,8 +8126,9 @@ export const en = {
       couldNotChangeTheModel: 'Couldn’t change the model.',
       aSideQuestionAsksAbout: 'A side question asks about the chat so far. Send the chat a message first.',
       thisWindowCannotAskThe: 'You can see how full this chat is, but not what is filling it.',
-      respondToThePlanAbove: 'Respond to the plan above to continue',
-      respondToTheRequestAbove: 'Respond to the request above to continue',
+      respondToThePlanAbove: 'Say what to change. Sending this declines the plan',
+      respondToTheRequestAbove: 'Say what to do instead. Sending this declines the request',
+      declineAndSend: 'Decline and send',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
       aScheduledMessageCarriesText: 'Scheduled messages can only have text. Remove the pictures and files first',
       thatTimeHasPassedPick: 'That time has passed. Pick a later one, or send it now.',
@@ -9243,6 +9248,10 @@ export const en = {
       attachedFiles: {
         file: 'File',
       },
+      // mobile/src/features/conversations/ComposerReferences.tsx
+      composerReferences: {
+        suggestions: 'Suggestions',
+      },
       // mobile/src/features/conversations/ChatComposer.tsx
       chatComposer: {
         opensTheMessageFullScreen: 'Opens the message full screen to read and edit it.',
@@ -9765,6 +9774,9 @@ export const en = {
         send: 'Send',
         message: 'Message',
         reply: 'Reply…',
+        declineAndSend: 'Decline and send',
+        sendingDeclinesThePlan: 'Sending this declines the plan',
+        sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,
         thisPairingMayFollowThe: 'This pairing lets you read this chat but not send to it.',
         theMainChat: 'the main chat',
@@ -10100,6 +10112,7 @@ export const en = {
         thisEvening: 'This evening',
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
+        custom: 'Custom…',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -10656,6 +10669,7 @@ export const en = {
         theDayBefore: 'The day before',
         theDayAfter: 'The day after',
         whenItSends: 'When it sends',
+        whenItWakes: 'When it comes back',
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
@@ -15107,6 +15121,7 @@ export const en = {
       steerMustBeABoolean: 'steer must be a boolean when present.',
       composedAtMustBeWhenThe: 'composedAt must be when the message was written, in epoch ms.',
       confirmedStaleMustBeABoolean: 'confirmedStale must be a boolean when present.',
+      declinesMustNameARequest: 'declines must name a request when present.',
       mentionReferencesAreInvalid: 'Those mentions can’t be used.',
       attachedFilesMustBeAbsolute: 'Attached files must be absolute paths, at most 50.',
       skillsMustContainSkillIdentities: 'skills must contain skill identities and optional source paths.',
@@ -17742,6 +17757,9 @@ export const en = {
       thisEvening: 'This evening',
       tomorrow: 'Tomorrow',
       nextWeek: 'Next week',
+      custom: 'Custom…',
+      customTime: 'Custom time',
+      pickADayAndTime: 'Pick a day and a time',
     },
     // src/renderer/src/utils/folderRoles.ts
     folderRoles: {
@@ -18334,6 +18352,8 @@ export const en = {
           weekly: 'Weekly',
           schedule: 'Schedule',
           whenItRuns: 'When it runs',
+          whenItWakes: 'When it comes back',
+          snooze: 'Snooze',
           next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx

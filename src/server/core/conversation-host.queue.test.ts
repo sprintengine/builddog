@@ -398,6 +398,23 @@ test("another agent's queued message goes ahead of a held queue, and leaves it h
   }
 })
 
+test('words that decline a request go next, ahead of the queue, where the agent takes none in the turn', async () => {
+  const chat = await fixture({ steer: false })
+  try {
+    void chat.command({ kind: 'send', message: 'Fix the tests' })
+    const first = await nextTurn(chat, 1)
+    await chat.command(queue('Later'))
+    const reply = await chat.command({ kind: 'send', message: 'Not like that', steer: true, declines: 'ask' })
+    assert.equal(reply.ok, true)
+    assert.match(reply.notice ?? '', /queued/)
+    assert.deepEqual(chat.texts(), ['Not like that', 'Later'])
+    first.end()
+    assert.equal((await nextTurn(chat, 2)).message, 'Not like that')
+  } finally {
+    await chat.cleanup()
+  }
+})
+
 test('a restart keeps a held queue held', async () => {
   const before = await stopped()
   const saved = await before.saved()

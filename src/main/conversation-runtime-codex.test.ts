@@ -582,6 +582,29 @@ test('a turn that ends with a subagent’s card up stays open until the card is 
   expect(chat.status()).toBe('ready')
 })
 
+test('words that decline a command are steered into the turn, right after the refusal', async () => {
+  const chat = await working({
+    ...childAsks(1, 'exec-ask', 'git push'),
+    params: { ...childAsks(1, 'exec-ask', 'git push').params, threadId: 'native-thread', turnId: 'native-turn' },
+  })
+  await until(() => chat.status() === 'awaiting_approval')
+  const card = chat.events.find((event) => event.type === 'approval_requested')!
+  const reply = chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: 'Not before the tests pass.',
+    steer: true,
+    declines: String(card.payload!.requestId),
+  })
+  await until(() => chat.calls.some((call) => call.method === 'turn/steer'))
+  expect(chat.replies).toEqual([{ id: 1, result: { decision: 'decline' } }])
+  expect(chat.calls.find((call) => call.method === 'turn/steer')?.params).toMatchObject({
+    input: [{ type: 'text', text: 'Not before the tests pass.' }],
+  })
+  await chat.codex(chat.turnCompleted('native-turn'))
+  expect((await reply).ok).toBe(true)
+  expect((await chat.sending).ok).toBe(true)
+})
+
 test('stopping one subagent ends its turn and the commands it left, and answers what it was asking', async () => {
   const chat = await working(
     spawned(),

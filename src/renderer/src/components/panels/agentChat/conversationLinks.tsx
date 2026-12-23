@@ -20,6 +20,9 @@ import { useConversationTransport } from './conversationTransport'
 import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
 import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
+import { parseModelLink } from '../../../../../shared/chat-reference'
+import { parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
+import { requestChatLinkOpen } from '../../workspace/otherMachines/environmentChatOpenRequest'
 import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
@@ -426,9 +429,18 @@ export function conversationText(text: string, source: 'text' | 'inlineCode' = '
   )
 }
 
-const renderLink = (href: string, label: React.ReactNode) => (
-  <ConversationFileLink token={href} source="href" label={label} />
-)
+const renderLink = (href: string, label: React.ReactNode) => {
+  const chat = parseChatLink(href)
+  if (chat)
+    return (
+      <LinkButton ink="accent" underline="hover" size="inherit" onClick={() => requestChatLinkOpen(chat)}>
+        {label}
+      </LinkButton>
+    )
+  // A model named for a sub-agent is its name: there is nowhere for a press to lead.
+  if (parseModelLink(href)) return <strong>{label}</strong>
+  return <ConversationFileLink token={href} source="href" label={label} />
+}
 // A person's message draws each quote it carries as its chip (chatQuotes.tsx);
 // any other link is a link, as in a reply.
 const renderUserLink = (href: string, label: React.ReactNode) =>

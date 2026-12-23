@@ -28,7 +28,7 @@
   it or forgets what was saved. They are offered as `agent-secrets`. No push or
   answer carries a value.
 - `surfaces.saveSecret` (`{ viewer, secret: { name, sites, value },
-  commandId }`) saves what a person typed in the SecretField of an extension's
+commandId }`) saves what a person typed in the SecretField of an extension's
   panel into that extension's own secrets, under `surface-secrets` with
   `extensions:operate`.
 
@@ -54,6 +54,13 @@
   on. The BuildDog that runs the chat requests it itself, once it has checked
   that it is the return of the sign-in it started. The answer to a `sign-in`
   carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
+
+### Added (words that decline a request)
+
+- `session.send` and `conversation.send` take `declines` beside `steer`: the
+  `requestId` of the permission or plan that the message declines. The
+  capability `conversation-decline-sends`, in `welcome.conversation`, names a
+  BuildDog that takes it.
 
 ### Added (one message of a chat's queue)
 

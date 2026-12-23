@@ -45,6 +45,22 @@ const MORNING_HOUR = 9
 
 export type SnoozePresetId = 'hour' | 'three-hours' | 'evening' | 'tomorrow' | 'next-week'
 
+/** A chat menu's snooze: one of the wake times on offer, or a time of the person's own. */
+export type SnoozeAction = `snooze:${SnoozePresetId | number}`
+
+/**
+ * When a snooze wakes. A wake time on offer is read against `now`, the moment
+ * of the click: a menu left open across the hour would otherwise land on a time
+ * that has passed. Null when there is no such time ahead.
+ */
+export function snoozeWakeAt(action: string, now: number): number | null {
+  const choice = action.slice('snooze:'.length)
+  const preset = resolveSnoozePresets(now).find((candidate) => candidate.id === choice)
+  if (preset) return preset.wakeAt
+  const at = Number(choice)
+  return at > now ? at : null
+}
+
 export type SnoozePreset = {
   readonly id: SnoozePresetId
   /** The choice, as the person makes it: "In 1 hour", "Tomorrow". */

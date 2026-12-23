@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
+import { deriveConversationRows } from '../../packages/conversation-timeline/src/conversationRows'
+import { projectConversation } from '../../packages/conversation-timeline/src/conversationProjection'
 import { ConversationRuntime, type ConversationRuntimeOptions } from './conversation-runtime'
 import { createWorktreeLeases, type WorktreeLeases } from './worktree-leases'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
@@ -641,3 +643,107 @@ test('a message that opens with a command is never steered: it is busy until the
   assert.equal((await sent).ok, true)
   assert.ok(chat.landed('/compact keep the plan'))
 })
+
+test('a message that declines a request reaches the agent in the refusal, and reads as the next message of the chat', async () => {
+  const chat = await setup()
+  const declined: Array<{ requestId: string; reason: string }> = []
+  chat.provider.adapter.declineWith = ({ requestId, reason }) => {
+    declined.push({ requestId, reason })
+    return true
+  }
+  const first = await chat.sendRunning('deploy it')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'ask', action: 'Bash', summary: 'Deploy' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  // A command is never a reason: it waits, and so does the card.
+  const command = await chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: '/compact',
+    steer: true,
+    declines: 'ask',
+  })
+  assert.equal(command.ok, false)
+  assert.deepEqual(declined, [])
+  const reply = chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: 'dry run first',
+    steer: true,
+    declines: 'ask',
+  })
+  await until(() => Boolean(chat.landed('dry run first')), 'the reply')
+  assert.deepEqual(declined, [{ requestId: 'ask', reason: 'dry run first' }])
+  assert.deepEqual(chat.provider.steers, [], 'said once')
+  assert.deepEqual(chat.provider.resolved, [])
+  assert.equal(
+    (await chat.runtime.respondToRequest({ sessionId: chat.sessionId, requestId: 'ask', approved: true })).ok,
+    false,
+    'it is answered already',
+  )
+  chat.provider.emit(first.turnId, 'approval_resolved', { requestId: 'ask', approved: false })
+  await until(() => chat.summary()?.status === 'active', 'the turn to go on')
+  chat.provider.finish(first.turnId)
+  assert.equal((await reply).ok, true)
+  assert.equal((await first.settled).ok, true)
+})
+
+test('an agent that takes no reason is refused first, and then gets the words', async () => {
+  const chat = await setup()
+  const first = await chat.sendRunning('deploy it')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'ask', action: 'Bash', summary: 'Deploy' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  void chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'dry run first', steer: true, declines: 'ask' })
+  await until(() => Boolean(chat.landed('dry run first')), 'the reply')
+  assert.deepEqual(chat.provider.resolved, ['ask'])
+  assert.deepEqual(
+    chat.provider.steers.map((steer) => steer.message),
+    ['dry run first'],
+  )
+  chat.provider.finish(first.turnId)
+  assert.equal((await first.settled).ok, true)
+})
+
+for (const end of ['a Stop', 'a failure', 'its own end', 'an answer'] as const)
+  test(`a second card, left in the turn that a refusal with words ended, is settled by ${end}`, async () => {
+    const chat = await setup()
+    chat.provider.adapter.declineWith = () => true
+    const first = await chat.sendRunning('deploy it')
+    for (const requestId of ['A', 'B'])
+      chat.provider.emit(first.turnId, 'approval_requested', { requestId, action: 'Bash', summary: requestId })
+    await until(() => chat.events.filter((next) => next.type === 'approval_requested').length === 2, 'the cards')
+    void chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'dry run', steer: true, declines: 'A' })
+    await until(() => Boolean(chat.landed('dry run')), 'the reply')
+    chat.provider.emit(first.turnId, 'approval_resolved', { requestId: 'A', approved: false })
+    const resolved = (requestId: string) =>
+      chat.events.find((next) => next.type === 'approval_resolved' && next.payload?.requestId === requestId)?.payload
+    await until(() => Boolean(resolved('A')), 'the refusal')
+    const cards = () => deriveConversationRows(projectConversation(chat.events)).pending.map((card) => card.id)
+    assert.deepEqual(cards(), ['B'], 'the other card still waits, and is shown')
+
+    if (end === 'a Stop') {
+      await chat.runtime.interrupt({ sessionId: chat.sessionId })
+      // What the agent says as it lets go of the request comes too late.
+      chat.provider.emit(first.turnId, 'approval_resolved', { requestId: 'B', approved: false })
+      chat.provider.streams.get(first.turnId)!.end()
+    } else if (end === 'a failure') {
+      chat.provider.emit(first.turnId, 'turn_failed', { reason: 'provider', message: 'The agent has gone.' })
+      chat.provider.streams.get(first.turnId)!.end()
+    } else {
+      if (end === 'an answer') {
+        const answer = await chat.runtime.respondToRequest({
+          sessionId: chat.sessionId,
+          requestId: 'B',
+          approved: true,
+        })
+        assert.equal(answer.ok, true)
+        chat.provider.emit(first.turnId, 'approval_resolved', { requestId: 'B', approved: true })
+      }
+      chat.provider.finish(first.turnId)
+    }
+    await first.settled
+    assert.equal(resolved('B')?.approved, end === 'an answer')
+    assert.equal(resolved('B')?.cancelled, end === 'an answer' ? undefined : true)
+    const shown = projectConversation(chat.events)
+    assert.equal(shown.awaitingApproval, false)
+    const card = shown.entries.find((entry) => entry.kind === 'approval' && entry.requestId === 'B')
+    assert.equal(card?.kind === 'approval' && card.status, end === 'an answer' ? 'approved' : 'cancelled')
+    assert.equal(chat.events.filter((next) => next.type === 'approval_resolved').length, 2, 'each is settled once')
+  })

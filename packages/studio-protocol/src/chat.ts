@@ -681,6 +681,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
       if (value.mode !== undefined && value.mode !== 'default' && value.mode !== 'plan' && value.mode !== 'ask')
         return refuse('"mode" is default, plan or ask.')
       if (!optional(value.steer, boolean)) return refuse('"steer" is a boolean.')
+      if (!optional(value.declines, id)) return refuse('"declines" names a request.')
       if (value.queue !== undefined)
         return refuse('"queue" is not taken here: a message queued behind the turn waits in the view that wrote it.')
       if (!optional(value.composedAt, integer))
@@ -718,6 +719,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
         ...(value.reasoningEffort === undefined ? {} : { reasoningEffort: value.reasoningEffort as string }),
         ...(value.mode === undefined ? {} : { mode: value.mode }),
         ...(value.steer === true ? { steer: true } : {}),
+        ...(value.declines === undefined ? {} : { declines: value.declines as string }),
         ...(value.composedAt === undefined ? {} : { composedAt: value.composedAt as number }),
         ...(value.confirmedStale === true ? { confirmedStale: true } : {}),
         ...(sent?.length ? { attachments: sent } : {}),

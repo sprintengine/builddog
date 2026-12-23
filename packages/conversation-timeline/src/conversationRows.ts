@@ -395,6 +395,7 @@ export function deriveConversationRows(
   const requestOf = (approval: Extract<TranscriptEntry, { kind: 'approval' }>, live: boolean) => {
     // Once its turn has ended, a request can no longer be answered, except a
     // question that no turn waits on: its answer goes to the agent as a message.
+    // A turn that a steer moved on is still live as the turn that follows it.
     const status: PlanStatus =
       approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
@@ -622,7 +623,7 @@ export function deriveConversationRows(
         turn,
       })
     })
-    for (const approval of approvals) requestOf(approval, live)
+    for (const approval of approvals) requestOf(approval, live || projection.activeTurn)
     // Thinking since the last step, ahead of the reply it led to; live while
     // it is still the last thing the turn has said.
     const trailing = reasoningRow(
