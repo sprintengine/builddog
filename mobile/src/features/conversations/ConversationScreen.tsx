@@ -100,7 +100,7 @@ import { phoneChatActivity } from "./chatActivity";
 import { rememberSentPhoto, sentPhotoUri } from "./sentPhotos";
 import { AttachedFileCards } from "./AttachedFileCards";
 import { STUDIO_NAME } from "./studioNotice";
-import { questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
+import { declinedWithWords, questionAnswers, questionDismissable, questionStep } from "./questionStepLogic";
 import {
   cliModelLabel,
   compactionLabel,
@@ -207,6 +207,7 @@ import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
@@ -783,7 +784,9 @@ export function ConversationScreen({
   // goes off with it, keeping what it heard, rather than listening on behind
   // a card with no control to stop it.
   const composerShown =
-    canOperate && !pending && chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
+    canOperate &&
+    (!pending || (chat.takesSteer && declinedWithWords(pending))) &&
+    chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
   useEffect(() => {
     if (!composerShown) stopDictation();
@@ -799,8 +802,11 @@ export function ConversationScreen({
       return false;
     }
   };
-  const queue = async (message: string, uploadIds: string[], steer = false) => {
-    await chat.queueSend(message, uploadIds, { steer });
+  // The request that words sent now decline. A command declines none: it waits for a turn of its own.
+  const declines =
+    composerShown && pending && sendAt === null && leadingSlashCommand(text.trim()) === null ? pending.id : undefined;
+  const queue = async (message: string, uploadIds: string[], steer = false, declining?: string) => {
+    await chat.queueSend(message, uploadIds, { steer, ...(declining ? { declines: declining } : {}) });
     follow(true);
   };
   // `alternate`: the send's long press, the other of Queue and Steer.
@@ -880,6 +886,7 @@ export function ConversationScreen({
         messageForDesktop(message, chat.quoteTokens),
         uploads.map((upload) => upload.id),
         action === "steer",
+        declines,
       );
       if (mounted.current) {
         setText("");
@@ -2222,12 +2229,12 @@ export function ConversationScreen({
             </Text>
             <PrimaryButton label={appCopy.phone.conversations.conversationScreen.tryAgain} onPress={chat.retry} />
           </>
-        ) : pending ? (
+        ) : pending || canOperate ? (
           <>
             {chat.pending.map((item) => (
               <View
                 key={item.id}
-                style={item.id === pending.id ? undefined : styles.hidden}
+                style={item.id === pending?.id ? undefined : styles.hidden}
               >
                 <PendingCard
                   pending={item}
@@ -2255,159 +2262,167 @@ export function ConversationScreen({
                 />
               </View>
             ))}
-          </>
-        ) : canOperate ? (
-          <>
             {/* One box, so the tray runs under the composer rather than
                 standing a gap above it. */}
-            <View>
-              <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
-                {chat.notice ? (
-                  <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
-                    {chat.notice}
-                  </ComposerTrayRow>
-                ) : null}
-                {controlNote ? (
-                  <ComposerTrayRow
-                    key="control"
-                    tone={controlNote.alert ? "error" : "neutral"}
-                    onDismiss={() => setControlNote(null)}
-                  >
-                    {controlNote.text}
-                  </ComposerTrayRow>
-                ) : null}
-                {dictation.error ? (
-                  <ComposerTrayRow
-                    key="dictation"
-                    tone={dictation.errorTone === "quiet" ? "neutral" : "error"}
-                    onDismiss={dictation.dismissError}
-                  >
-                    {dictation.error}
-                  </ComposerTrayRow>
-                ) : null}
-                {cacheRow ? (
-                  <ComposerTrayRow
-                    key="cache"
-                    // A chat the desktop compacts by itself is told so, with
-                    // nothing to press; otherwise the cache is a warning.
-                    tone={cacheRow.auto ? "neutral" : "warn"}
-                    actions={
-                      cacheRow.auto ? undefined : (
-                        <ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />
-                      )
-                    }
-                    onDismiss={() => setCacheDismissed(cacheRow.key)}
-                  >
-                    {cacheRow.line}
-                  </ComposerTrayRow>
-                ) : null}
-              </ComposerTray>
-              <ChatComposer
-                action={
-                  composerActionKind({
-                    hasText,
-                    stoppable: stoppable && sendAt === null,
-                    dictating: dictation.state !== "idle",
-                    sending,
-                    justSent,
-                  }) === "stop"
-                    ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
-                    : {
-                        kind: "send",
-                        label: finishingDictation
-                          ? appCopy.phone.conversations.conversationScreen.finishingDictation
-                          : sending
-                          ? appCopy.phone.conversations.conversationScreen.saving
-                          : sendAt !== null
-                            ? appCopy.phone.conversations.conversationScreen.schedule
-                            : followUp !== "send"
-                            ? followUpLabel.label
-                            : chat.state === "offline"
-                              ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
-                              : appCopy.phone.conversations.conversationScreen.send,
-                        // A scheduled message is its words alone.
-                        disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length > 0),
-                        onPress: () => void send(),
-                        ...(sendAt !== null
-                          ? { schedule: true }
-                          : {
-                              ...(followUp !== "send" ? { followUp } : {}),
-                              ...(followUpLabel.hint ? { hint: followUpLabel.hint } : {}),
-                              ...(steerable ? { onLongPress: () => void send(true) } : {}),
-                            }),
+            {composerShown ? (
+              <View>
+                <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
+                  {chat.notice ? (
+                    <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
+                      {chat.notice}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {controlNote ? (
+                    <ComposerTrayRow
+                      key="control"
+                      tone={controlNote.alert ? "error" : "neutral"}
+                      onDismiss={() => setControlNote(null)}
+                    >
+                      {controlNote.text}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {dictation.error ? (
+                    <ComposerTrayRow
+                      key="dictation"
+                      tone={dictation.errorTone === "quiet" ? "neutral" : "error"}
+                      onDismiss={dictation.dismissError}
+                    >
+                      {dictation.error}
+                    </ComposerTrayRow>
+                  ) : null}
+                  {cacheRow ? (
+                    <ComposerTrayRow
+                      key="cache"
+                      // A chat the desktop compacts by itself is told so, with
+                      // nothing to press; otherwise the cache is a warning.
+                      tone={cacheRow.auto ? "neutral" : "warn"}
+                      actions={
+                        cacheRow.auto ? undefined : (
+                          <ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />
+                        )
                       }
-                }
-                // Stop stays in reach while words wait in the box: the send
-                // took its place, and emptying the box to find it lost them.
-                // What a Stop held back goes on, where the send would stand idle.
-                resume={
-                  canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
-                    ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
-                    : null
-                }
-                stop={
-                  stoppable && hasText
-                    ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
-                    : null
-                }
-                attachments={uploads.map((upload) => ({
-                  key: upload.id,
-                  name: upload.name,
-                  ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
-                  onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
-                }))}
-                attachmentsLocked={sending}
-                dictation={{
-                  state: dictation.state,
-                  onToggle: dictation.toggle,
-                  disabled: sending,
-                  meter: dictation.meter,
-                  retry: dictation.retry,
-                }}
-                input={{
-                  // The phone's recogniser types into the box as it hears,
-                  // and the box holds still while it does. Recording for a
-                  // desktop types nothing until the text comes back, so the
-                  // box stays the person's.
-                  accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
-                  editable: !sending && dictation.typing,
-                  // The box holds the words; the quotes ride in front of them
-                  // as chips.
-                  onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
-                  placeholder: dictation.placeholder ?? appCopy.phone.conversations.conversationScreen.reply,
-                  value: dictatedDraft(draftQuotes.words, dictation.interim),
-                }}
-                quotes={
-                  <ComposerQuoteChips
-                    quotes={draftQuotes.quotes}
-                    onOpen={(quote) => setShownQuote({ quote, draft: true })}
-                  />
-                }
-                options={{
-                  rows: optionRows,
-                  disabled: !canAct || uploading,
-                  busy: uploading,
-                  onAttach: (source) => void attach(source),
-                  onSchedule: openSendTime,
-                  schedule: scheduleMenu,
-                  thisChat,
-                  knowledge: canAct ? knowledge : null,
-                }}
-                tags={
-                  sendAt !== null ? (
-                    <SendTimeTag at={sendAt} onPress={() => setSheet("sendAt")} onRemove={() => setSendAt(null)} />
-                  ) : null
-                }
-                tools={
-                  mcpPill || skillsPill ? (
-                    <>
-                      {mcpPill ? <McpComposerButton {...mcpPill} /> : null}
-                      {skillsPill ? <SkillsComposerButton {...skillsPill} /> : null}
-                    </>
-                  ) : null
-                }
-              />
-            </View>
+                      onDismiss={() => setCacheDismissed(cacheRow.key)}
+                    >
+                      {cacheRow.line}
+                    </ComposerTrayRow>
+                  ) : null}
+                </ComposerTray>
+                <ChatComposer
+                  action={
+                    composerActionKind({
+                      hasText,
+                      stoppable: stoppable && sendAt === null,
+                      dictating: dictation.state !== "idle",
+                      sending,
+                      justSent,
+                    }) === "stop"
+                      ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      : {
+                          kind: "send",
+                          label: finishingDictation
+                            ? appCopy.phone.conversations.conversationScreen.finishingDictation
+                            : sending
+                            ? appCopy.phone.conversations.conversationScreen.saving
+                            : sendAt !== null
+                              ? appCopy.phone.conversations.conversationScreen.schedule
+                              : followUp !== "send"
+                              ? followUpLabel.label
+                              : chat.state === "offline"
+                                ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
+                                : appCopy.phone.conversations.conversationScreen.send,
+                          // A scheduled message is its words alone.
+                          disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length > 0),
+                          onPress: () => void send(),
+                          ...(sendAt !== null
+                            ? { schedule: true }
+                            : {
+                                ...(followUp !== "send" ? { followUp } : {}),
+                                ...(followUpLabel.hint ? { hint: followUpLabel.hint } : {}),
+                                ...(steerable ? { onLongPress: () => void send(true) } : {}),
+                              }),
+                        }
+                  }
+                  // Stop stays in reach while words wait in the box: the send
+                  // took its place, and emptying the box to find it lost them.
+                  // What a Stop held back goes on, where the send would stand idle.
+                  spelled={
+                    declines && hasText
+                      ? { label: appCopy.phone.conversations.conversationScreen.declineAndSend, disabled: !canAct || uploading || sending, onPress: () => void send() }
+                      :
+                    canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                      ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
+                      : null
+                  }
+                  stop={
+                    stoppable && hasText
+                      ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      : null
+                  }
+                  attachments={uploads.map((upload) => ({
+                    key: upload.id,
+                    name: upload.name,
+                    ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
+                    onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
+                  }))}
+                  attachmentsLocked={sending}
+                  dictation={{
+                    state: dictation.state,
+                    onToggle: dictation.toggle,
+                    disabled: sending,
+                    meter: dictation.meter,
+                    retry: dictation.retry,
+                  }}
+                  input={{
+                    // The phone's recogniser types into the box as it hears,
+                    // and the box holds still while it does. Recording for a
+                    // desktop types nothing until the text comes back, so the
+                    // box stays the person's.
+                    accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
+                    editable: !sending && dictation.typing,
+                    // The box holds the words; the quotes ride in front of them
+                    // as chips.
+                    onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
+                    placeholder:
+                      dictation.placeholder ??
+                      (!declines
+                        ? appCopy.phone.conversations.conversationScreen.reply
+                        : pending?.entry.requestKind === "plan"
+                          ? appCopy.phone.conversations.conversationScreen.sendingDeclinesThePlan
+                          : appCopy.phone.conversations.conversationScreen.sendingDeclinesTheRequest),
+                    value: dictatedDraft(draftQuotes.words, dictation.interim),
+                  }}
+                  quotes={
+                    <ComposerQuoteChips
+                      quotes={draftQuotes.quotes}
+                      onOpen={(quote) => setShownQuote({ quote, draft: true })}
+                    />
+                  }
+                  options={{
+                    rows: optionRows,
+                    disabled: !canAct || uploading,
+                    busy: uploading,
+                    onAttach: (source) => void attach(source),
+                    onSchedule: openSendTime,
+                    schedule: scheduleMenu,
+                    thisChat,
+                    knowledge: canAct ? knowledge : null,
+                  }}
+                  tags={
+                    sendAt !== null ? (
+                      <SendTimeTag at={sendAt} onPress={() => setSheet("sendAt")} onRemove={() => setSendAt(null)} />
+                    ) : null
+                  }
+                  tools={
+                    mcpPill || skillsPill ? (
+                      <>
+                        {mcpPill ? <McpComposerButton {...mcpPill} /> : null}
+                        {skillsPill ? <SkillsComposerButton {...skillsPill} /> : null}
+                      </>
+                    ) : null
+                  }
+                />
+              </View>
+            ) : null}
           </>
         ) : parent ? (
           // No box where a message would not go: the way to the parent instead.

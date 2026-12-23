@@ -95,7 +95,7 @@ export function ChatComposer({
   picker,
   dictation,
   action,
-  resume,
+  spelled,
   strip,
   stop,
 }: {
@@ -159,8 +159,11 @@ export function ChatComposer({
   };
   /** `followUp`: what a send mid-turn does, drawn on the send; a long press does the other. */
   action: ComposerAction;
-  /** In place of the send while the box is empty: lets the messages that a Stop held back go on. */
-  resume?: Pick<ComposerAction, "label" | "disabled" | "onPress"> | null;
+  /**
+   * In words, in place of the send: Resume while the box is empty and a Stop holds messages back, or what
+   * else the send does while a request waits.
+   */
+  spelled?: Pick<ComposerAction, "label" | "disabled" | "onPress"> | null;
   strip?: ReactNode;
   /** A stop beside the send, while a reply runs and the box holds words. */
   stop?: { label: string; disabled: boolean; onPress: () => void } | null;
@@ -314,8 +317,8 @@ export function ChatComposer({
               <StopGlyph color={colors.textMuted} size={iconSize.sm} />
             </Pressable>
           ) : null}
-          {resume ? (
-            <PrimaryButton disabled={resume.disabled} label={resume.label} onPress={resume.onPress} />
+          {spelled ? (
+            <PrimaryButton disabled={spelled.disabled} label={spelled.label} onPress={spelled.onPress} />
           ) : (
             <SendButton
               disabled={action.disabled}

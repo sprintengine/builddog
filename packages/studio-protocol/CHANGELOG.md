@@ -10,6 +10,11 @@
   that it is the return of the sign-in it started. The answer to a `sign-in`
   carries `authUrl`, and `takesCallbackUrl` where it can be finished so.
 
+### Added (words that decline a request)
+
+- `session.send` and `conversation.send` take `declines` beside `steer`: the
+  `requestId` of the permission or plan that the message declines.
+
 ### Added (one message of a chat's queue)
 
 - `conversation.sendQueuedNow` (`key`, `commandId`, `queuedId`) and

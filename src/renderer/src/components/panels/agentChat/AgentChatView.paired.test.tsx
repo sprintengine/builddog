@@ -870,21 +870,22 @@ test('a machine that saves the rule offers "always allow" in its workspace, and 
 test('a send goes to the machine that holds the conversation, with no session started here', async () => {
   const chat = await mountRemote({ access: 'operate' })
   try {
-    // The turn is still waiting on its approval, so a send queues; answering
-    // lets it through, as it would on the desktop itself.
-    await chat.act(async () => chat.type('Try it with --runInBand'))
-    await chat.act(async () => chat.enter())
-    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
-    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
       key: ref,
       requestId: 'approval-1',
       decision: 'deny',
     })
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    // The turn still runs, so a send queues, and goes when it ends.
+    await chat.act(async () => chat.type('Try it with --runInBand'))
+    await chat.act(async () => chat.enter())
+    expect(chat.host.querySelector('[aria-label="Queued message"]')).not.toBeNull()
+    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     expect(chat.far['conversation.send']).not.toHaveBeenCalled()
     await chat.act(async () => {
-      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
     })
     expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
@@ -917,6 +918,9 @@ test('a send goes to the machine that holds the conversation, with no session st
 test('a message queued for a machine that holds its own queue is handed to it at once, and shown from what it holds', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     // Handed over now, mid-turn, so it goes even if this machine sleeps.
@@ -1092,6 +1096,9 @@ test('several held messages are a row each, and one is moved, removed or, as a c
 test('two messages queued in a row are handed over one at a time, and one behind a refused one waits behind it here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     let refuse = () => undefined as void
     chat.far['conversation.send'].mockImplementationOnce(
       () =>
@@ -1135,6 +1142,27 @@ test('a machine that takes no steer offers Stop and send for the message it hold
     await chat.act(async () => chat.button('Stop and send')!.click())
     expect(chat.far['conversation.sendQueuedNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.far['conversation.cancelQueued']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('words sent while a request waits decline it, and the send says so; a command is queued', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    queuedSends: true,
+    commands: [{ name: 'compact', description: 'Compact', source: 'cli' }],
+  })
+  try {
+    expect(chat.button('Decline and send'), 'nothing is typed').toBeUndefined()
+    await chat.act(async () => chat.type('/compact'))
+    expect(chat.button('Decline and send')).toBeUndefined()
+    await chat.act(async () => chat.type('Use the dry run first'))
+    await chat.act(async () => chat.button('Decline and send')!.click())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Use the dry run first', steer: true, declines: 'approval-1' }),
+    )
+    expect(chat.draft()).toBe('')
   } finally {
     await chat.unmount()
   }
@@ -2216,6 +2244,9 @@ test('a Stop takes back a message whose picture is still going up, and Resume se
 test('a message with a picture queued for a machine that holds it whole goes over at once, and nothing waits here', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true, queuedAttachments: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -2263,6 +2294,9 @@ test('a message with a picture queued for a machine that holds it whole goes ove
 test('a message with a picture waits here for a machine that holds words only', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })

@@ -177,6 +177,7 @@ import {
   type MockAdapterTurnInput,
   type ConversationProviderCursor,
   type ConversationProviderEventStream,
+  type ConversationProviderSteerResult,
 } from './providers/conversation-provider-adapter'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
@@ -1647,9 +1648,6 @@ export class ConversationRuntime {
 
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
-    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter) : null
-    if (steerRefused) return steerBusy(steerRefused)
-
     // A chat held to a mode runs every turn in it, so no sender (a queued
     // message, a paired device, a window that sends `default`) can take the
     // turn out of it.
@@ -1677,6 +1675,17 @@ export class ConversationRuntime {
     // sent it holds it for a turn of its own.
     if (input.steer && opensWithCommand && isSessionBusy(session))
       return { ...steerBusy(copy.main.conversationRuntime.aCommandGoesInA), untilTurnEnds: true }
+    // The request that this message declines, while it still waits. An agent
+    // that takes a reason hears the words with the refusal, where the message
+    // lands (`steerRunningTurn`). Any other is refused here, and the message
+    // then goes as every steer does.
+    let declining = input.steer && input.declines && declinable(session, input.declines) ? input.declines : null
+    if (declining && (!adapter.declineWith || attachments.length > 0 || steerRefusal(session, adapter, declining))) {
+      await this.respondNow({ sessionId: session.sessionId, requestId: declining, approved: false, decision: 'deny' })
+      declining = null
+    }
+    const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter, declining) : null
+    if (steerRefused) return steerBusy(steerRefused)
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
@@ -1776,6 +1785,7 @@ export class ConversationRuntime {
         ...(input.subagentMessage ? { subagentMessage: input.subagentMessage } : {}),
         ...composedAtOf(input),
         ...(input.limit ? { limit: input.limit } : {}),
+        declining,
       })
 
     const turnId = `turn_${this.randomId()}`
@@ -2129,6 +2139,8 @@ export class ConversationRuntime {
       subagentMessage?: ConversationSendTurnInput['subagentMessage']
       composedAt?: number
       limit?: ConversationPermissionPreset
+      /** The request that the message declines, answered with it as its reason. */
+      declining: string | null
     },
   ): Promise<ConversationSessionActionResult> {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -2142,7 +2154,7 @@ export class ConversationRuntime {
       .then(async (): Promise<ProviderTurn | ConversationSessionActionResult> => {
         if (session.status === 'stopped' || this.sessions.get(session.sessionId) !== session)
           return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
-        const refused = steerRefusal(session, adapter)
+        const refused = steerRefusal(session, adapter, input.declining)
         if (refused) return steerBusy(refused)
         // Checked again where the steer is handed to the agent, with nothing
         // awaited in between. Refused, nothing of it was written, so the same
@@ -2153,12 +2165,15 @@ export class ConversationRuntime {
           return beyond
         }
         const running = session.providerTurn!
-        const delivered = await adapter.steer!({
-          ...session,
-          turnId: running.streamTurnId,
-          message: input.providerMessage,
-          ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
-        })
+        const delivered =
+          input.declining !== null
+            ? declinedWith(session, adapter, input.declining, input.providerMessage)
+            : await adapter.steer!({
+                ...session,
+                turnId: running.streamTurnId,
+                message: input.providerMessage,
+                ...(input.attachments.length > 0 ? { attachments: input.attachments } : {}),
+              })
         if (!delivered.ok) return steerBusy(delivered.message)
         // Delivered: from here the message is the agent's, whatever becomes of
         // its record. A write below that fails must not answer "not sent":
@@ -6323,12 +6338,19 @@ function subagentRelayMessage(taskId: string, words: string): string {
   return `${STUDIO_NOTICE_PREFIX} The person wrote to one of your subagents. Pass it on now with the SendMessage tool, to: '${taskId}', summary: 'a message from the person', and the message below word for word. Do nothing else, and answer only with one short line saying it went or why it could not.\n\nMessage:\n${words}`
 }
 
-function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdapter): string | null {
+function steerRefusal(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  // The request that the message answers, which so does not keep it out.
+  declining: string | null = null,
+): string | null {
   if (session.capabilities?.steer !== true || !adapter.steer) return copy.main.conversationRuntime.thisAgentCannotTakeA
   // No turn running: the one the message was aimed at ended on its way here
   // (a handover that waited behind the turn's last events, or Stop).
   if (!session.activeTurnId) return copy.main.conversationRuntime.theAgentHasJustFinished
-  if (session.pendingApprovalRequestIds.size > 0)
+  // One answered a moment ago waits only for the agent's stream to say so.
+  const waiting = Array.from(session.pendingApprovalRequestIds).some((id) => !session.answeredApprovals.has(id))
+  if (declining === null ? waiting : !declinable(session, declining))
     return copy.main.conversationRuntime.conversationTurnIsAwaitingApproval
   const running = session.providerTurn
   if (!running || running.turnId !== session.activeTurnId)
@@ -6337,6 +6359,28 @@ function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdap
       : copy.main.conversationRuntime.theAgentIsCarryingOn
   if (running.finished) return copy.main.conversationRuntime.theAgentHasJustFinished
   return null
+}
+
+/** Whether `requestId` is a permission or a plan that still waits on the person. A question is answered, never declined with words. */
+function declinable(session: RuntimeSession, requestId: string): boolean {
+  return (
+    session.pendingApprovalRequestIds.has(requestId) &&
+    !session.answeredApprovals.has(requestId) &&
+    session.approvalRequests.get(requestId)?.requestKind !== 'question'
+  )
+}
+
+/** Decline a request with the message as its reason: how a message that declines one reaches the agent. */
+function declinedWith(
+  session: RuntimeSession,
+  adapter: ConversationProviderAdapter,
+  requestId: string,
+  reason: string,
+): ConversationProviderSteerResult {
+  if (!adapter.declineWith!({ sessionId: session.sessionId, requestId, reason }))
+    return { ok: false, message: copy.main.conversationRuntime.conversationApprovalRequestIsInvalid }
+  session.answeredApprovals.add(requestId)
+  return { ok: true }
 }
 
 function safeSegment(value: string): string {

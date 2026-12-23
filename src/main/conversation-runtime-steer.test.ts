@@ -641,3 +641,60 @@ test('a message that opens with a command is never steered: it is busy until the
   assert.equal((await sent).ok, true)
   assert.ok(chat.landed('/compact keep the plan'))
 })
+
+test('a message that declines a request reaches the agent in the refusal, and reads as the next message of the chat', async () => {
+  const chat = await setup()
+  const declined: Array<{ requestId: string; reason: string }> = []
+  chat.provider.adapter.declineWith = ({ requestId, reason }) => {
+    declined.push({ requestId, reason })
+    return true
+  }
+  const first = await chat.sendRunning('deploy it')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'ask', action: 'Bash', summary: 'Deploy' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  // A command is never a reason: it waits, and so does the card.
+  const command = await chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: '/compact',
+    steer: true,
+    declines: 'ask',
+  })
+  assert.equal(command.ok, false)
+  assert.deepEqual(declined, [])
+  const reply = chat.runtime.sendTurn({
+    sessionId: chat.sessionId,
+    message: 'dry run first',
+    steer: true,
+    declines: 'ask',
+  })
+  await until(() => Boolean(chat.landed('dry run first')), 'the reply')
+  assert.deepEqual(declined, [{ requestId: 'ask', reason: 'dry run first' }])
+  assert.deepEqual(chat.provider.steers, [], 'said once')
+  assert.deepEqual(chat.provider.resolved, [])
+  assert.equal(
+    (await chat.runtime.respondToRequest({ sessionId: chat.sessionId, requestId: 'ask', approved: true })).ok,
+    false,
+    'it is answered already',
+  )
+  chat.provider.emit(first.turnId, 'approval_resolved', { requestId: 'ask', approved: false })
+  await until(() => chat.summary()?.status === 'active', 'the turn to go on')
+  chat.provider.finish(first.turnId)
+  assert.equal((await reply).ok, true)
+  assert.equal((await first.settled).ok, true)
+})
+
+test('an agent that takes no reason is refused first, and then gets the words', async () => {
+  const chat = await setup()
+  const first = await chat.sendRunning('deploy it')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'ask', action: 'Bash', summary: 'Deploy' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  void chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'dry run first', steer: true, declines: 'ask' })
+  await until(() => Boolean(chat.landed('dry run first')), 'the reply')
+  assert.deepEqual(chat.provider.resolved, ['ask'])
+  assert.deepEqual(
+    chat.provider.steers.map((steer) => steer.message),
+    ['dry run first'],
+  )
+  chat.provider.finish(first.turnId)
+  assert.equal((await first.settled).ok, true)
+})

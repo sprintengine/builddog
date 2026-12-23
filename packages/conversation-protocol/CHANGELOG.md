@@ -18,6 +18,11 @@
   `takesCallbackUrl` where the address that the device's browser ended on can
   be sent back as `callbackUrl` to finish it. A reader built before it drops
   `sign-in` from the list, and a desktop built before it never lists it.
+- **A message can decline the request that the agent waits on.** A `send` with
+  `steer` takes `declines`, the `requestId` of a permission or a plan. The
+  desktop declines it and gives the agent the words: with the refusal where the
+  agent takes a reason, else in the turn, else as the next message. A desktop
+  built before it drops the member and holds the message.
 - **One queued message can be sent now or moved.** `sendQueuedNow` with a
   `queuedId` sends a message that the desktop holds ahead of the others: into
   the running turn where the provider takes one, else in place of it.

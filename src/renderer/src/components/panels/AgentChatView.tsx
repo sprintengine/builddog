@@ -293,7 +293,12 @@ import {
   attachmentRejection,
   readImageAttachment,
 } from './agentChat/imageAttachments'
-import { ConversationPendingDock, coversComposer, type ApprovalModeSwitch } from './agentChat/pendingDock'
+import {
+  ConversationPendingDock,
+  coversComposer,
+  orderedPendingRequests,
+  type ApprovalModeSwitch,
+} from './agentChat/pendingDock'
 import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
 import {
@@ -2312,7 +2317,10 @@ function ConversationChatBodyAt({
   // than wait for it: the person's choice decides which only while this holds.
   const sendNowAvailable = operate && !queuedSendNow.disabled
   // Set further down, beside the "Send now" it shares with the queued row.
-  const steerTurnRef = useRef<(turn: QueuedTurn) => Promise<void>>(async () => undefined)
+  const steerTurnRef = useRef<(turn: QueuedTurn, declines?: string) => Promise<void>>(async () => undefined)
+  // The request that a message sent now declines, set further down beside the
+  // button that says so.
+  const declinesRef = useRef<string | null>(null)
 
   // Composer submit (Enter or the send affordance). Sends immediately when the
   // session is idle. While a turn runs the message queues by default, where it
@@ -2390,7 +2398,8 @@ function ConversationChatBodyAt({
         setAttachments([])
         setActionError(queuedDropNotice(dropped))
         // The draft alone: a message already queued keeps its place.
-        if (dispatch === 'steer') void steerTurnRef.current(turn)
+        if (declinesRef.current !== null && !forceQueue) void steerTurnRef.current(turn, declinesRef.current)
+        else if (dispatch === 'steer') void steerTurnRef.current(turn)
         else if (handsQueueToHost) void handToHost(turn)
         // Ahead of a queue that stood still, as when nothing runs.
         else {
@@ -2921,7 +2930,8 @@ function ConversationChatBodyAt({
   // A refused steer goes back to the head of the queue, so it still goes when
   // the turn ends rather than being lost.
   const putBackQueued = (turn: QueuedTurn) => setQueuedTurns((current) => [turn, ...current])
-  const steerTurn = async (turn: QueuedTurn) => {
+  // One that `declines` a request goes with the refusal, or right after it.
+  const steerTurn = async (turn: QueuedTurn, declines?: string) => {
     // The queue was emptied to hand this message over; with no session to
     // take it, it goes back rather than vanishing.
     if (!sessionId) {
@@ -2956,7 +2966,10 @@ function ConversationChatBodyAt({
     // Queueing that one again would send it twice; only a message that never
     // landed goes back to the head of the queue.
     const requeue = (message: string) => {
-      setActionError(message)
+      // An agent that takes no words in its turn gets them as the next message,
+      // ahead of what waits, and its row in the queue says so.
+      if (declines === undefined) setActionError(message)
+      else sentNowIdRef.current = turn.id
       if (landedSteerIdsRef.current.has(localTurnId)) return
       setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       putBackQueued(turn)
@@ -2976,7 +2989,13 @@ function ConversationChatBodyAt({
       // chat's session starts again and the message goes as a turn of its own.
       const result = await steerRecoveringSession({
         sessionId,
-        steer: (onSession) => transport.send({ ...outgoing, sessionId: onSession, steer: true }),
+        steer: (onSession) =>
+          transport.send({
+            ...outgoing,
+            sessionId: onSession,
+            steer: true,
+            ...(declines === undefined ? {} : { declines }),
+          }),
         send: (onSession, commandId) => transport.send({ ...outgoing, sessionId: onSession, commandId }),
         restart: async () => {
           if (!transport.capabilities.startSession) return null
@@ -4467,6 +4486,20 @@ function ConversationChatBodyAt({
   // says the line New chat says (`CHAT_COMPOSER_PLACEHOLDER`): an empty box
   // with no words in it read as a panel rather than as a field, and the `/`
   // menu had no other mention on the box. Something in the way speaks instead.
+  // Words sent while a permission or a plan waits decline it and go to the agent
+  // that asked. A command does not: it waits for its own turn.
+  const requestShown = orderedPendingRequests(pendingApprovalEntries)[0]
+  const declines =
+    requestShown &&
+    operate &&
+    ready &&
+    sendAt === null &&
+    !pendingApprovalEntries.some(coversComposer) &&
+    respondingRequestId === null &&
+    leadingSlashCommand(draft, commandCatalog?.commands) === null
+      ? requestShown.requestId
+      : null
+  declinesRef.current = declines
   const composerPlaceholder = pendingApprovalEntry
     ? pendingApprovalEntry.requestKind === 'plan'
       ? appCopy.panels.agentChatView.respondToThePlanAbove
@@ -6610,7 +6643,18 @@ function ConversationChatBodyAt({
                       {/* While the agent works, the send says whether it queues
                         or steers. With nothing typed, Stop stands alone. */}
                       {composerBusy || startupHolding ? (
-                        projection.activeTurn && sendAction.disabled ? null : (
+                        projection.activeTurn && sendAction.disabled ? null : declines !== null ? (
+                          <SendButton
+                            size="sm"
+                            onClick={submitComposer}
+                            disabled={sendAction.disabled}
+                            // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
+                            aria-keyshortcuts="Enter"
+                            className="shrink-0 px-3"
+                          >
+                            {appCopy.panels.agentChatView.declineAndSend}
+                          </SendButton>
+                        ) : (
                           <FollowUpSendButton
                             presentation={followUpPresentation}
                             platform={window.api?.platform}

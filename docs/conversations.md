@@ -1507,6 +1507,13 @@ each is reached only from the desktop that holds it.
   covers this computer's windows, a paired machine and the phone, and whoever
   asked for it holds the message for a turn of its own. A path such as
   `/tmp/log` is not a command.
+  **Words sent while a permission or a plan waits decline it** (2026-12-23).
+  The send reads "Decline and send" while there is something typed. The words go
+  to the agent that asked: Claude reads them in the refusal (`declineWith`),
+  Codex gets them in the turn right after it, and an agent that takes nothing
+  in a turn gets them as its next message, ahead of the queue. A slash command
+  declines nothing and is queued, and so is a message sent with Primary+Enter.
+  A question is answered on its own card.
   **A person's Stop holds the queue** (2026-12-22). What waits stays in the
   list, in order, until the person presses Resume, which stands in the place of
   the send button while the composer is empty (`resumeQueued`), or sends a
