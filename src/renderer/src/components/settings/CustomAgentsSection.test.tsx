@@ -22,7 +22,13 @@ vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
   useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
 }))
 
-const { CustomAgentsSection } = await import('./CustomAgentsSection')
+const { CustomAgentsSection, useCustomAgentInstall } = await import('./CustomAgentsSection')
+
+/** The section as the Settings panel has it: `shown` is whether its tab is the open one. */
+function Panel({ shown }: { shown: boolean }): React.JSX.Element | null {
+  const run = useCustomAgentInstall()
+  return shown ? <CustomAgentsSection run={run} /> : null
+}
 
 const tiny: CustomAgentListing = {
   id: 'acp-tiny',
@@ -67,11 +73,11 @@ afterEach(() => {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
 
-async function render(): Promise<void> {
+async function render(shown = true): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <CustomAgentsSection />
+        <Panel shown={shown} />
       </ConfirmDialogProvider>,
     ),
   )
@@ -308,4 +314,49 @@ test('an installed agent of the registry is updated when the person says so, and
   expect(saved[0]?.name).toBe('Mine')
   await press('Add an agent')
   expect(host.textContent).toContain('No agent matches your search.')
+})
+
+test('an install that is under way is still there after another tab, and says how it ended', async () => {
+  const installs: string[] = []
+  let finish = (_: CustomAgentSaveResult): void => undefined
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: [byHand, goose] })
+  agentSettingsDouble.customAgentsInstall = (id) => {
+    installs.push(id)
+    return new Promise((resolve) => (finish = resolve))
+  }
+  await render()
+  await press('Add an agent')
+  await click(row('goose'))
+  await press('Install')
+  await render(false)
+  expect(host.textContent).toBe('')
+  await render()
+  expect(host.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
+  await click(row('goose'))
+  expect(document.body.textContent).not.toContain('This runs code from')
+  expect(installs).toEqual(['goose'])
+
+  // It fails while the section is away.
+  await render(false)
+  await act(async () => finish({ ok: false, message: 'The download stopped.' }))
+  await render()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
+
+  // It succeeds after the person has come back, and the agent is in the list at once.
+  await click(row('goose'))
+  await press('Install')
+  await render(false)
+  await render()
+  const added: CustomAgentListing = {
+    ...tiny,
+    id: 'acp-goose',
+    name: 'goose',
+    source: { kind: 'registry', agentId: 'goose', version: '1.64.0' },
+  }
+  agentSettingsDouble.customAgentsList = async () => [tiny, added]
+  await act(async () => finish({ ok: true, agent: added, signedIn: false, signInHint: 'Run goose configure.' }))
+  await settle()
+  expect(host.querySelector('[type="search"]')).toBeNull()
+  expect(host.textContent).toContain('From the public list of agents')
+  expect(host.textContent).toContain('Run goose configure.')
 })

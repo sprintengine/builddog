@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useId, useState } from 'react'
 import type {
   CustomAgentInput,
   CustomAgentListing,
+  CustomAgentSaveResult,
   RegistryAgent,
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
@@ -43,16 +44,68 @@ const REGISTRY = 'registry'
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-export function CustomAgentsSection(): React.JSX.Element | null {
-  const [agents, setAgents] = useState<CustomAgentListing[] | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+type Installable = { id: string; name: string; version: string }
+
+/**
+ * An install of an agent, and what the section has open. Called by the panel
+ * rather than the section, which unmounts with its tab: an install takes a
+ * while, and it must still be there, or say how it ended, when the person
+ * comes back.
+ */
+export function useCustomAgentInstall() {
   const [open, setOpen] = useState<string | null>(null)
   const [signIn, setSignIn] = useState<string | null>(null)
-  const [installing, setInstalling] = useState<string | null>(null)
+  const [installing, setInstalling] = useState<Installable | null>(null)
   const [notInstalled, setNotInstalled] = useState<(Failure & { name: string }) | null>(null)
-  const [failures, setFailures] = useState(0)
+  // How many installs have ended. The lists are read again after each.
+  const [ended, setEnded] = useState(0)
   const refreshPluginCatalog = useWorkspaceStore((s) => s.refreshPluginCatalog)
   const refreshCliAvailability = useWorkspaceStore((s) => s.refreshCliAvailability)
+
+  // New chat reads the agents from the catalogue, and whether each is there from the availability map.
+  const refreshNewChat = () => refreshPluginCatalog().then(() => refreshCliAvailability())
+
+  const saved = (result: Extract<CustomAgentSaveResult, { ok: true }>): void => {
+    setNotInstalled(null)
+    setSignIn(result.signedIn === false ? words.needsSignIn(result.agent.name, result.signInHint) : null)
+  }
+
+  /** Installs an agent of the registry, or brings an installed one to its version there. */
+  const install = async (agent: Installable): Promise<void> => {
+    setInstalling(agent)
+    setNotInstalled(null)
+    try {
+      const result = await agentSettingsApi.customAgentsInstall(agent.id, agent.version)
+      if (result.ok) {
+        saved(result)
+        setOpen(null)
+        await refreshNewChat()
+      } else setNotInstalled({ name: agent.name, message: result.message, output: result.output })
+    } catch (error) {
+      setNotInstalled({ name: agent.name, message: said(error) })
+    }
+    setInstalling(null)
+    setEnded((count) => count + 1)
+  }
+
+  /** Forgets how the last install or save went. */
+  const clear = (): void => {
+    setNotInstalled(null)
+    setSignIn(null)
+  }
+
+  return { open, setOpen, signIn, installing, notInstalled, ended, refreshNewChat, saved, clear, install }
+}
+
+export function CustomAgentsSection({
+  run,
+}: {
+  run: ReturnType<typeof useCustomAgentInstall>
+}): React.JSX.Element | null {
+  const { open, setOpen, signIn, notInstalled, ended, refreshNewChat, install } = run
+  const installing = run.installing?.id ?? null
+  const [agents, setAgents] = useState<CustomAgentListing[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const managed = useManagedPolicy()
   const { confirm: askFirst } = useConfirmDialog()
 
@@ -64,46 +117,24 @@ export function CustomAgentsSection(): React.JSX.Element | null {
       setProblem(said(error))
     }
   }, [])
-  useEffect(() => void read(), [read])
+  // An agent's version in the registry may be another one after a failure, too.
+  useEffect(() => void read(), [read, ended])
 
-  // New chat reads the agents from the catalogue, and whether each is there from the availability map.
   const changed = async (): Promise<void> => {
     setOpen(null)
-    setNotInstalled(null)
-    await Promise.all([read(), refreshPluginCatalog().then(() => refreshCliAvailability())])
+    await Promise.all([read(), refreshNewChat()])
   }
 
   const save = async (input: CustomAgentInput): Promise<Failure | null> => {
     try {
       const saved = await agentSettingsApi.customAgentsSave(input)
       if (!saved.ok) return { message: saved.message, output: saved.output }
-      setSignIn(saved.signedIn === false ? words.needsSignIn(saved.agent.name, saved.signInHint) : null)
+      run.saved(saved)
     } catch (error) {
       return { message: said(error) }
     }
     await changed()
     return null
-  }
-
-  /** Installs an agent of the registry, or brings an installed one to its version there. */
-  const install = async (agent: { id: string; name: string; version: string }): Promise<void> => {
-    setInstalling(agent.id)
-    setNotInstalled(null)
-    try {
-      const saved = await agentSettingsApi.customAgentsInstall(agent.id, agent.version)
-      if (saved.ok) {
-        setSignIn(saved.signedIn === false ? words.needsSignIn(saved.agent.name, saved.signInHint) : null)
-        await changed()
-      } else {
-        setNotInstalled({ name: agent.name, message: saved.message, output: saved.output })
-        // Its version in the registry may be another one by now.
-        setFailures((count) => count + 1)
-        await read()
-      }
-    } catch (error) {
-      setNotInstalled({ name: agent.name, message: said(error) })
-    }
-    setInstalling(null)
   }
 
   const installFirst = async (agent: RegistryAgent): Promise<void> => {
@@ -128,7 +159,7 @@ export function CustomAgentsSection(): React.JSX.Element | null {
     } catch (error) {
       return { message: said(error) }
     }
-    setSignIn(null)
+    run.clear()
     await changed()
     return null
   }
@@ -185,7 +216,8 @@ export function CustomAgentsSection(): React.JSX.Element | null {
           <AgentRegistryList
             installed={installed}
             installing={installing}
-            failures={failures}
+            search={run.installing?.name}
+            ended={ended}
             onInstall={(agent) => void installFirst(agent)}
             onCommand={() => setOpen(NEW)}
           />
@@ -251,7 +283,7 @@ function UpdateButton({
   agent: CustomAgentListing
   /** The registry's id of the agent that is being installed now. */
   installing: string | null
-  onUpdate: (agent: { id: string; name: string; version: string }) => Promise<void>
+  onUpdate: (agent: Installable) => Promise<void>
 }): React.JSX.Element | null {
   const { source, update, name } = agent
   if (source.kind !== 'registry' || !update) return null

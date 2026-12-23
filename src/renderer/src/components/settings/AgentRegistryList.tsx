@@ -15,7 +15,8 @@ const words = copy.settings.customAgentsSection.registry
 export function AgentRegistryList({
   installed,
   installing,
-  failures,
+  search: searchFirst = '',
+  ended,
   onInstall,
   onCommand,
 }: {
@@ -23,14 +24,16 @@ export function AgentRegistryList({
   installed: ReadonlySet<string>
   /** The registry's id of the agent that is being installed now. */
   installing: string | null
-  /** How many installs have failed. The list is read again after each, since one fails when the list has changed. */
-  failures: number
+  /** What to search for at first: the agent whose install is under way, when the person comes back to it. */
+  search?: string
+  /** How many installs have ended. The list is read again after each, since one fails when the list has changed. */
+  ended: number
   onInstall: (agent: RegistryAgent) => void
   /** The person has a command of their own, or there is no list to choose from. */
   onCommand: () => void
 }): React.JSX.Element {
   const [list, setList] = useState<RegistryAgentsResult | null>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(searchFirst)
 
   const read = useCallback(async () => {
     try {
@@ -44,7 +47,7 @@ export function AgentRegistryList({
     // `onCommand` is only for an answer without a list, and a new one of it is no reason to read again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => void read(), [read, failures])
+  useEffect(() => void read(), [read, ended])
 
   const typed = search.trim().toLowerCase()
   const shown = (list?.agents ?? []).filter(
