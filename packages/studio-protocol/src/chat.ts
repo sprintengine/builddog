@@ -362,10 +362,11 @@ export type StudioChatMethodMap = {
   /**
    * A picture on the Studio's disk, as a data URL. `purpose: 'attach'` reads
    * it to be attached to a message, which allows a larger file than a preview
-   * does: the client shrinks it before it is sent.
+   * does: the client shrinks it before it is sent. `purpose: 'play'` reads a
+   * video or a sound that a chat plays, and no picture.
    */
   'files.readImage': {
-    params: { path: string; purpose?: 'attach' }
+    params: { path: string; purpose?: 'attach' | 'play' }
     result: { dataUrl: string }
     errors: 'not_found'
   }
@@ -1034,9 +1035,9 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
     ...files,
     params: (value) => {
       if (!isStudioPath(value.path)) return refuse('"path" is a path on BuildDog’s disk.')
-      if (value.purpose !== undefined && value.purpose !== 'attach')
-        return refuse('"purpose" is "attach", or left out for a preview.')
-      return studioParams({ path: value.path, ...(value.purpose === undefined ? {} : { purpose: 'attach' as const }) })
+      if (value.purpose !== undefined && value.purpose !== 'attach' && value.purpose !== 'play')
+        return refuse('"purpose" is "attach" or "play", or left out for a preview.')
+      return studioParams({ path: value.path, ...(value.purpose === undefined ? {} : { purpose: value.purpose }) })
     },
   },
   'files.repoRoot': {

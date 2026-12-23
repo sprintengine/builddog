@@ -860,6 +860,32 @@ this machine's own windows do; nothing in it is specific to a phone.
   another desktop carries has no spelling for that pane, so a file on it stays
   text. The phone opens the file to read, and shows the picture. A picture on
   the web is asked for only once the person taps it.
+  A picture opens larger in the app, and the desktop's arrow keys walk the
+  pictures of the same message or turn (`pictureViewer.tsx`).
+- **What the agent looked at.** The pictures that a run's steps read or
+  returned stand small under the run, at most four of them and then a count
+  (`toolRows/StepPictures.tsx`, and `picturesOfSteps` on the phone). Each is
+  read as its step's own picture is, so a paired machine hands it over by the
+  step and never by its path.
+- **Video and sound in a reply.** A reply names one as it names a picture
+  (`![the demo](demo.mp4)`), and only as a file on the chat's own machine. It
+  is the file's name until the person plays it, and only then is it read, with
+  `files.readImage` and `purpose: "play"`, up to 20 MB
+  (`MAX_MEDIA_READ_BYTES`), from the same folders as a picture. The desktop
+  plays it in place (`ConversationMedia.tsx`). The phone keeps the file and
+  plays it on a page of its own that runs no script (`ReplyMedia.tsx`).
+- **What a web search found.** Claude Code prints the pages as a line of JSON
+  in the step's output. `src/shared/conversation/webSearchLinks.ts` reads it,
+  and the opened step shows each page as a titled link, on the desktop and the
+  phone. Other agents hand over no pages that a client can read, and no agent
+  hands over the matches of a file search as data, so those stay text.
+- **Web links in a chat.** A link wears the mark of its site, or a globe. The
+  marks ship with the app (`src/shared/links/siteMark.ts`), and only a whole
+  host name earns one. BuildDog asks no site for its icon, since that would be
+  a request that an agent's words made. Words that are not the address show
+  it before the click: when the pointer rests on them, and on the phone when
+  the link is held. On the desktop a pull request of the chat's own says its
+  title and state instead, from what the chat already holds.
 - **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
   `<sup>` and `<mark>` are drawn when they have no attributes and each has its
   partner. All other HTML shows as the text it is, as does any HTML in a

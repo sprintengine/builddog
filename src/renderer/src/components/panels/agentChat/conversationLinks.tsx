@@ -13,8 +13,9 @@ import { StreamingMarkdown } from './StreamingMarkdown'
 import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
 import { ConversationImage } from './ConversationImage'
+import { ConversationMedia } from './ConversationMedia'
+import { WebLink } from './WebLink'
 import { renderMarkdown } from '../../../utils/markdown'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { useConversationTransport } from './conversationTransport'
 import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from './shellReach'
 import { hostPlatform } from '../../../clientCapabilities'
@@ -22,6 +23,7 @@ import { revealLabel } from '../../../utils/revealLabel'
 import { parseModelLink } from '../../../../../shared/chat-reference'
 import { parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
 import { requestChatLinkOpen } from '../../workspace/otherMachines/environmentChatOpenRequest'
+import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
 import { SentQuoteChip } from './chatQuotes'
 import { plainPathOf } from '../../../../../shared/machine-paths'
@@ -216,16 +218,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
   if (!target) return <>{givenLabel ?? token}</>
   if (target.type === 'url') {
     const href = /^[a-z]+:/i.test(target.href) ? target.href : `https://${target.href}`
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className={`underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
-      >
-        {givenLabel ?? token}
-      </a>
-    )
+    return <WebLink href={href}>{givenLabel ?? token}</WebLink>
   }
   // A folder, or a path that is not on the chat's machine, is text — in a
   // sentence, and as a tool row's subject alike. Only a file gets a link, and
@@ -473,9 +466,12 @@ function ConversationMarkdownImage({ src, alt, inLink }: { src: string; alt: str
   }
   return <ConversationImage src={src} alt={alt} inLink={inLink} onOpenFile={onOpenFile} />
 }
-const renderImage = (src: string, alt: string, inLink: boolean) => (
-  <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
-)
+const renderImage = (src: string, alt: string, inLink: boolean) => {
+  // Inside a link's label the link is the control, so a video stays its words there.
+  const media = inLink ? null : chatMediaSource(src)
+  if (media) return <ConversationMedia key={media.path} media={media} alt={alt} />
+  return <ConversationMarkdownImage src={src} alt={alt} inLink={inLink} />
+}
 export function ConversationMarkdown({
   text,
   streaming = false,

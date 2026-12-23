@@ -26,6 +26,13 @@ let host: HTMLDivElement
 const inEditor: unknown[] = []
 
 beforeEach(async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const api: Record<string, unknown> = {
     platform: 'darwin',
@@ -48,6 +55,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  vi.unstubAllGlobals()
 })
 
 function chatOn(id: string | null, route: string, files: ReadonlySet<string> | Error): ConversationTransport {
@@ -162,6 +170,7 @@ test('a picture that a reply names is read from the chat’s own machine and ope
   const picture = await draw(chatOn('desk', 'tailnet:c1', files), '![the result](shot.png)', '/Users/dev/app')
   expect(host.querySelector('img')?.getAttribute('src')).toBe(src('desk'))
   await act(async () => picture!.click())
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Open in a tab"]')!.click())
   expect(opened).toMatchObject([{ path: 'paired://c1/Users/dev/app/shot.png' }])
   // The same path, size and time on another machine is another picture.
   await draw(chatOn('other', 'tailnet:c2', files), '![the result](shot.png)', '/Users/dev/app')
@@ -181,4 +190,36 @@ test('a picture that is not on the chat’s machine says so where it would have 
   await draw(chatOn('desk', 'tailnet:c1', new Set()), '![the result](gone.png)', '/Users/dev/app')
   expect(host.querySelector('img')).toBeNull()
   expect(host.textContent).toContain('the image is no longer available')
+})
+
+test('a video is read from the chat’s machine once the person plays it, and says why it cannot', async () => {
+  const revoked = vi.fn()
+  const blobs: Blob[] = []
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`, revokeObjectURL: revoked }),
+  )
+  const files = new Set(['/Users/dev/app/demo.mp4'])
+  const chat = chatOn('desk', 'tailnet:c1', files)
+  const reads: unknown[][] = []
+  chat.services.files.readImage = async (...asked) => {
+    reads.push(asked)
+    if (!files.has(asked[0])) throw new StudioError('too_large', 'This file is 21.0 MiB.')
+    return `data:video/mp4;base64,${btoa('video')}`
+  }
+  const play = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Play "]')
+  await draw(chat, '![the demo](demo.mp4)', '/Users/dev/app')
+  expect(reads).toEqual([])
+  await act(async () => play()!.click())
+  expect(reads).toEqual([['/Users/dev/app/demo.mp4', 'play']])
+  expect(host.querySelector('video')?.getAttribute('src')).toBe('blob:1')
+  expect(blobs[0].type).toBe('video/mp4')
+  await draw(chat, '![](long.mov)', '/Users/dev/app')
+  expect(revoked).toHaveBeenCalledWith('blob:1')
+  await act(async () => play()!.click())
+  expect(host.textContent).toContain('This file is 21.0 MiB.')
+  // One on the web is not played.
+  await draw(chat, '![clip](https://example.com/clip.mp4)', '/Users/dev/app')
+  expect(play()).toBeNull()
+  expect(host.querySelector('video')).toBeNull()
 })
