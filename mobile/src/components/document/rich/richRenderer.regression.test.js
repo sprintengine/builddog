@@ -230,7 +230,7 @@ test("a diagram's colours are the theme's, in both themes", () => {
     assert.equal(variables.primaryTextColor, theme.colors.textDefault);
     assert.equal(variables.lineColor, theme.colors.textMuted);
     // An edge label's box is the well the diagram sits in.
-    assert.equal(variables.edgeLabelBackground, theme.colors.bgHover);
+    assert.equal(variables.edgeLabelBackground, theme.colors.controlFill);
     for (const [name, value] of Object.entries(variables)) {
       if (name === "darkMode") continue;
       // Every one a colour Mermaid's colour library reads.

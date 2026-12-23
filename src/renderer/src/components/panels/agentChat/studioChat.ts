@@ -165,8 +165,9 @@ export async function askToSend<M extends 'session.send' | 'conversation.send'>(
     let answered: boolean
     try {
       const answer = await (await client()).request(method, params)
-      const refused = answer as { ok?: unknown; code?: unknown; retryAfterMs?: unknown }
-      if (refused.ok !== false || !passes(refused.code)) return answer
+      const refused = answer as { ok?: unknown; code?: unknown; retryAfterMs?: unknown; untilTurnEnds?: unknown }
+      // A command steered into a turn is refused for as long as the turn runs: the caller queues it.
+      if (refused.ok !== false || !passes(refused.code) || refused.untilTurnEnds) return answer
       busy = refused.code === 'busy'
       retryAfterMs = refused.retryAfterMs
       answered = true
@@ -575,6 +576,9 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'readContextBreakdown'
       | 'queue'
       | 'cancelQueued'
+      | 'sendQueuedNow'
+      | 'moveQueued'
+      | 'resumeQueued'
       | 'scheduleSend'
       | 'sendScheduledNow'
       | 'cancelScheduled'
@@ -836,6 +840,7 @@ export function createStudioConversationParts(
             )
           })
           const uploadIds = [...pictures, ...files]
+          if (input.leaves?.() === false) throw new Error(copy.panels.agentChatView.stoppedBeforeItWent)
           return await askUntilAnswered(client, 'conversation.send', {
             key: refOf(input.key),
             message: input.message,
@@ -857,6 +862,25 @@ export function createStudioConversationParts(
         ask(client, 'conversation.cancelQueued', {
           key: refOf(input.key),
           queuedId: input.queuedId,
+          commandId: commandId(),
+        }),
+      ),
+    sendQueuedNow: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.sendQueuedNow', {
+          key: refOf(input.key),
+          queuedId: input.queuedId,
+          commandId: commandId(),
+        }),
+      ),
+    resumeQueued: (input) =>
+      commanded(() => ask(client, 'conversation.resumeQueued', { key: refOf(input.key), commandId: commandId() })),
+    moveQueued: (input) =>
+      commanded(() =>
+        ask(client, 'conversation.moveQueued', {
+          key: refOf(input.key),
+          queuedId: input.queuedId,
+          ...(input.beforeId === undefined ? {} : { beforeId: input.beforeId }),
           commandId: commandId(),
         }),
       ),

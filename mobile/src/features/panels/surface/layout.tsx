@@ -177,13 +177,13 @@ export function GridView({ node, path }: Props) {
 
 export function CardView({ node, path }: Props) {
   const view = usePanelView();
-  const { colors } = useTheme();
+  const { colors, depth } = useTheme();
   const title = typeof node.props.title === "string" && node.props.title ? node.props.title : undefined;
   const description = typeof node.props.description === "string" && node.props.description ? node.props.description : undefined;
   return (
     <View
       accessibilityLabel={title}
-      style={[styles.card, { borderColor: colors.borderSubtle, backgroundColor: colors.bgSurface }]}
+      style={[styles.card, { borderColor: colors.cardRing, backgroundColor: colors.bgSurfaceRaised, boxShadow: depth.lift }]}
     >
       {title || description ? (
         <View style={styles.cardHead}>
@@ -366,7 +366,7 @@ export function FieldView({ node, path }: Props) {
 const styles = StyleSheet.create({
   column: { gap: space.sm, minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, minWidth: 0, flexShrink: 1 },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.overlay, borderWidth: 1, minWidth: 0, flexShrink: 1 },
   cardHead: { gap: space["3xs"] },
   tabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 1 },
   tab: {

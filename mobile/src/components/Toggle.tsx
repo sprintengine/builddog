@@ -10,9 +10,7 @@ import { hitTargetMin, radius, space, type Theme } from "../theme/tokens";
  * `accessibilityRole="switch"` rather than a button, so the screen reader says
  * "on"/"off" instead of leaving the state to the caller's label — the visual
  * state here is carried by position and fill, neither of which VoiceOver reads.
- * Accent on, `bgSelected` off: green is the app's one accent and this is the
- * only place it fills anything, which the visual reset allows for a control
- * whose whole meaning is on-versus-off.
+ * Accent on, `bgSelected` off, with a raised knob that sits on the track.
  */
 export function Toggle({
   value,
@@ -46,7 +44,7 @@ export function Toggle({
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = ({ colors, depth, isDark }: Theme) =>
   StyleSheet.create({
     hit: {
       minHeight: hitTargetMin,
@@ -59,21 +57,25 @@ const createStyles = ({ colors }: Theme) =>
       height: 30,
       borderRadius: 15,
       justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.cardRing,
       backgroundColor: colors.bgSelected,
     },
     trackOn: {
-      backgroundColor: colors.accentPrimary,
+      borderColor: "transparent",
+      backgroundColor: colors.accentFill,
     },
     knob: {
       position: "absolute",
-      left: 3,
+      left: 2,
       width: 24,
       height: 24,
       borderRadius: 12,
-      backgroundColor: colors.textMuted,
+      backgroundColor: isDark ? colors.textMuted : colors.controlFill,
+      boxShadow: depth.thumb,
     },
     knobOn: {
-      left: 23,
+      left: 22,
       backgroundColor: colors.textOnAccent,
     },
     disabled: {

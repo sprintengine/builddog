@@ -15,6 +15,23 @@
 - **`terminalSignIn` on an `AgentFailure`.** It is `true` on a failed sign-in of
   an agent that the person added, when a terminal on its machine can be opened
   to sign in to it. A reader built before it ignores the member.
+
+- **One queued message can be sent now or moved.** `sendQueuedNow` with a
+  `queuedId` sends a message that the desktop holds ahead of the others: into
+  the running turn where the provider takes one, else in place of it.
+  `moveQueued` puts one before `beforeId`, or last without it. Both go with
+  `conversation-queued-sends`. A desktop now sends each held message as a turn
+  of its own, in the order of the `queued` frame, where it used to join them.
+- **A person's Stop holds the queue.** `interrupt` leaves the messages that the
+  desktop holds in place, each with `onHold` in the `queued` frame. `resumeQueued`
+  lets them go on, and so does the person's next message, which goes first. A
+  reader built before it ignores the member and has nothing to change.
+- **`command` on a `ConversationQueuedMessage`**: the message opens with a slash
+  command, so it is never sent into a running turn. A reader built before it
+  ignores the member.
+- **`untilTurnEnds` on a refused `ConversationSessionActionResult`**: a `busy`
+  that lasts as long as the turn does, given to a slash command that was sent to
+  go into the turn. A reader built before it asks again, as for any `busy`.
 - **`toolUseId` on a `ConversationBackgroundTask`.** It names the step whose row
   stays open until the work ends, for a provider whose background command is the
   step that started it. A reader built before it ignores the member.

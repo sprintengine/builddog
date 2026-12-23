@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   createConversation,
@@ -21,7 +22,10 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { ScreenHeader } from "../../components/ScreenHeader";
+import { CircleButton } from "../../components/CircleButton";
+import { KeyboardRoom } from "../../components/KeyboardRoom";
+import { Painting } from "../../components/Painting";
+import { useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
@@ -36,7 +40,7 @@ import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { projectHueColor } from "../../theme/projectHue";
-import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { radius, raisedCard, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { DesktopGlyph } from "./ChatMarkViews";
 import { MachineGlyph } from "../../components/glyphs/MachineGlyph";
 import { containerChatDeviceId } from "./containerChats";
@@ -52,7 +56,7 @@ import {
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
-import { chatLaunchAvailability, chatOpenedKey, projectNewChatStart } from "./conversationListLogic";
+import { chatLaunchAvailability, chatOpenedKey, projectNewChatStart, startedProjectKey } from "./conversationListLogic";
 import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
@@ -65,6 +69,7 @@ import {
   type CliRuntime,
   type PermissionPreset,
 } from "./launchLogic";
+import { NewChatGreeting } from "./NewChatGreeting";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { rememberSentPhoto } from "./sentPhotos";
 import {
@@ -78,6 +83,7 @@ import {
   type PickerSelection,
 } from "./modelPickerLogic";
 import { knownModelPicks, loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
+import { rememberProjectPick } from "../../storage/projectPicks";
 import {
   keepNewChatPlacesFor,
   rememberNewChatPlace,
@@ -106,22 +112,18 @@ const LISTED_THREAD_WAIT_MS = 4_000;
 const TAG_BUTTON_HEIGHT = 32;
 
 /**
- * Step two of New: the desktop's New chat composer, on a phone. The box is `ChatComposer`, the one the chat itself wears, and
- * it stands on the conversation's ground, so starting a chat does not change
- * the ground under it.
+ * New chat, laid out as the desktop's: the painting behind the whole window,
+ * the hound and one line in the room above, and at the foot the composer that
+ * the chat itself wears (`ChatComposer`), in the same place, so that nothing
+ * jumps when the chat starts. Dark and Light have the same page on their plain
+ * ground. The keyboard waits for a tap on the box.
  *
- * One box, rounder than a card, holding the prompt and, on the same ground
- * with no rule between them, its controls: the "+", a tag for each choice
- * that is not the default, the model, the microphone and a small round send
- * in the accent. Every control but the send is ghost.
- *
- * Tucked under the box, one piece with it, the context strip says where the
- * chat runs: the machine in its mark (opening "Run on" where more than one
- * desktop is paired), the project in its hue, the Worktree switch where the
- * desktop can cut one (on at the door, as the desktop's New chat opens), and
- * the branch: "from main" while the chat is to have a worktree of its own,
- * else the branch the folder is on, with the worktree's mark when it is one.
- * One line always (`ComposerStrip`).
+ * Over the box a row of pills says where the chat runs: the machine in its
+ * mark (opening "Run on" where more than one desktop is paired), the project
+ * in its hue, the Worktree switch where the desktop can cut one (on at the
+ * door, as the desktop's New chat opens), and the branch: "from main" while
+ * the chat is to have a worktree of its own, else the branch the folder is on,
+ * with the worktree's mark when it is one. One line always (`ComposerStrip`).
  *
  * The model is the desktop's picker (`ModelPickerSheet`): its CLIs as a rail,
  * a row per model, the context window on a model that has more than one, the
@@ -157,7 +159,9 @@ export function NewChatScreen({
   projectName,
   initialSheet,
   initialScheduled = false,
+  choice,
   onCancel,
+  onChooseProject,
   onStarted,
   onStarting,
   onStartRefused,
@@ -169,6 +173,10 @@ export function NewChatScreen({
   start: NewChatStart;
   /** What the strip calls where it starts: the project's name, the folder's, or "No project". */
   projectName: string;
+  /** Changes when a place is chosen: New then moves to `start`, even back to the place it opened on. */
+  choice: object;
+  /** The project pill: choose another place. No project is not offered while New is scheduling. */
+  onChooseProject: (scheduled: boolean) => void;
   /** Opens with the model sheet up, for a link that asks for it. */
   initialSheet?: "model";
   onCancel: () => void;
@@ -189,6 +197,8 @@ export function NewChatScreen({
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
+  const insets = useSafeAreaInsets();
+  const footInset = useScreenBottomInset();
   const { apiFor, desktops, markChatOpened } = useChats();
   // What New keeps for each desktop goes with the desktop's pairing.
   useEffect(() => {
@@ -197,7 +207,14 @@ export function NewChatScreen({
 
   // Where it runs. Starts as the place the person chose; "Run on" may move
   // it to the same project on another machine, or under no project there.
-  const [target, setTarget] = useState({ deviceId, desktopName, start: initialStart, projectName });
+  const [target, setTarget] = useState<{
+    deviceId: string;
+    desktopName: string;
+    start: NewChatStart;
+    projectName: string;
+    /** The project's own folder on a machine that "Run on" moved to. */
+    movedTo?: string;
+  }>({ deviceId, desktopName, start: initialStart, projectName });
   const startIn = target.start;
   const workspaceId = startIn.kind === "project" ? startIn.workspaceId : "";
   // The folder a chat or a schedule starts in, in place of the workspace: a
@@ -580,6 +597,9 @@ export function NewChatScreen({
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
+    // The chat list's + opens New here next, however New came to this place.
+    const startedKey = startedProjectKey(startIn, target.movedTo);
+    if (startedKey) void rememberProjectPick(target.deviceId, startedKey);
     if (inContainer) {
       await startInContainer(paired, text);
       return;
@@ -814,10 +834,11 @@ export function NewChatScreen({
     }
     // A project open there only through worktree chats is asked for by its
     // folder, never by one of those chats (`projectNewChatStart`).
+    const movedTo = match.projectFolder?.trim() || match.folderPath?.trim() || "";
     const start = projectNewChatStart(
       {
         workspaceId: match.workspaceId,
-        folderPath: match.projectFolder?.trim() || match.folderPath?.trim() || "",
+        folderPath: movedTo,
         worktree: match.worktree ?? null,
       },
       desktops.find((entry) => entry.deviceId === next.deviceId)?.startsIn.folder ?? false,
@@ -827,6 +848,7 @@ export function NewChatScreen({
       desktopName: next.name,
       start,
       projectName: match.projectName,
+      movedTo,
     });
     movedMachine();
   };
@@ -850,6 +872,18 @@ export function NewChatScreen({
   // of its worktrees.
   const cutting = worktreeOffered && worktreeOn && !inContainer;
   const fromBranch = cutting ? (place.checkout?.mainBranch ?? null) : null;
+  // A place chosen from the project pill, with the words kept.
+  const chosen = useRef(choice);
+  useEffect(() => {
+    if (chosen.current === choice) return;
+    chosen.current = choice;
+    setTarget({ deviceId, desktopName, start: initialStart, projectName });
+    if (deviceId !== target.deviceId) movedMachine();
+    else if (state.status === "error") setState({ status: "editing" });
+    // Only a choice moves New; what it holds then is read as it stands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choice]);
+  const pickProject = () => onChooseProject(scheduled !== null);
   const toggleWorktree = () => {
     const next = !worktreeOn;
     setWorktreeOn(next);
@@ -894,7 +928,7 @@ export function NewChatScreen({
             accessibilityRole="button"
             hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
             onPress={pickMachine}
-            style={({ pressed }) => [styles.stripItem, pressed ? styles.ghostPressed : null]}
+            style={({ pressed }) => [styles.stripItem, pressed ? styles.controlPressed : null]}
           >
             {machineGlyph()}
             <Text numberOfLines={1} style={styles.stripText}>
@@ -913,17 +947,26 @@ export function NewChatScreen({
     },
     {
       id: "project",
-      drop: STRIP_DROP_ORDER.diff,
+      drop: STRIP_DROP_ORDER.project,
       overflowLabel: appCopy.phone.conversations.newChatScreen.project(target.projectName),
       overflowIcon:
         startIn.kind === "none" ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={projectInk} size={iconSize.sm} />,
+      onOverflowPress: pickProject,
       render: () => (
-        <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)} style={styles.stripItem}>
+        <Pressable
+          accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)}
+          accessibilityRole="button"
+          disabled={state.status === "pending"}
+          hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
+          onPress={pickProject}
+          style={({ pressed }) => [styles.stripItem, pressed ? styles.controlPressed : null]}
+        >
           {startIn.kind === "none" ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
           <Text numberOfLines={1} style={styles.stripText}>
             {target.projectName}
           </Text>
-        </View>
+          <ChevronIcon direction="down" size={iconSize.xs - 2} tone="textSubtle" />
+        </Pressable>
       ),
     },
     ...(worktreeOffered && !inContainer
@@ -949,7 +992,7 @@ export function NewChatScreen({
                 style={({ pressed }) => [
                   styles.stripItem,
                   worktreeOn ? styles.stripItemOn : null,
-                  pressed ? styles.ghostPressed : null,
+                  pressed ? styles.controlPressed : null,
                 ]}
               >
                 <WorktreeGlyph size={iconSize.xs} tone={worktreeOn ? "textPrimary" : "textSubtle"} />
@@ -1011,15 +1054,21 @@ export function NewChatScreen({
 
   return (
     <View style={styles.root}>
-      <ScreenHeader backLabel={appCopy.phone.conversations.newChatScreen.backToProjects} ground="agent" onBack={onCancel} title={appCopy.phone.conversations.newChatScreen.new} />
-
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>
-        <View style={styles.composerWrap}>
-          {availability.available ? null : <Text style={styles.lede}>{availability.reason}</Text>}
+      <Painting kind="scene" />
+      <KeyboardRoom style={styles.body}>
+        <NewChatGreeting session={session} />
+        {/* The box stands where an open chat has its own, so it does not move
+            once the chat has started. */}
+        <View style={[styles.foot, { paddingBottom: Math.max(footInset, space.md) }]}>
+          {availability.available ? null : (
+            <View style={styles.notice}>
+              <Text style={styles.lede}>{availability.reason}</Text>
+            </View>
+          )}
           {inContainer && state.status !== "editing" && setupSteps.length > 0 ? (
             // The container's making, step by step: those done above, the one under way with the working
             // mark. A failure is said below them, in the error's own place.
-            <View style={styles.setupBlock}>
+            <View style={[styles.notice, styles.setupBlock]}>
               {(state.status === "pending" ? setupSteps.slice(0, -1) : setupSteps).map((step, index) => (
                 <Text key={`${index}:${step}`} style={styles.lede}>
                   {step}
@@ -1034,7 +1083,7 @@ export function NewChatScreen({
             </View>
           ) : null}
           {state.status === "error" ? (
-            <View style={styles.errorBlock}>
+            <View style={[styles.notice, styles.errorBlock]}>
               <Text accessibilityRole="alert" style={styles.error}>
                 {state.message}
               </Text>
@@ -1047,17 +1096,19 @@ export function NewChatScreen({
                     setWorktreeOn(false);
                     void start({ worktree: false });
                   }}
-                  variant="ghost"
+                  variant="secondary"
                 />
               ) : null}
             </View>
           ) : dictation.error ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={dictation.errorTone === "quiet" ? styles.lede : styles.error}
-            >
-              {dictation.error}
-            </Text>
+            <View style={styles.notice}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={dictation.errorTone === "quiet" ? styles.lede : styles.error}
+              >
+                {dictation.error}
+              </Text>
+            </View>
           ) : null}
 
           <ChatComposer
@@ -1092,14 +1143,12 @@ export function NewChatScreen({
               meter: dictation.meter,
               retry: dictation.retry,
             }}
-            fill
             input={{
               // The phone's recogniser types into the box as it hears, so
               // there is no second copy of the words above it; the box holds
               // still while it does. Recording for a desktop types nothing
               // until the text comes back, so the box stays the person's.
               accessibilityLabel: appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
-              autoFocus: true,
               editable: state.status !== "pending" && dictation.typing,
               onChangeText: (value) => {
                 setPrompt(value);
@@ -1157,7 +1206,7 @@ export function NewChatScreen({
                     setAccessReturn(null);
                     setSheet("access");
                   }}
-                  style={({ pressed }) => [styles.tagButton, pressed ? styles.ghostPressed : null]}
+                  style={({ pressed }) => [styles.tagButton, pressed ? styles.controlPressed : null]}
                 >
                   <BoltIcon size={iconSize.xs} tone="textMuted" />
                   <Text numberOfLines={1} style={styles.tagText}>
@@ -1169,8 +1218,15 @@ export function NewChatScreen({
             }
           />
         </View>
-      </KeyboardAvoidingView>
-
+      </KeyboardRoom>
+      <View style={[styles.back, { top: insets.top + space.xs }]}>
+        <CircleButton
+          icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
+          label={appCopy.phone.conversations.newChatScreen.goBack}
+          onPress={onCancel}
+          variant="floating"
+        />
+      </View>
 
       <ModelPickerSheet
         access={{
@@ -1301,8 +1357,9 @@ async function listedThread(
   }
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     root: {
       flex: 1,
       backgroundColor: colors.agentSurface,
@@ -1310,32 +1367,32 @@ const createStyles = ({ colors }: Theme) =>
     body: {
       flex: 1,
     },
-    composerWrap: {
-      flex: 1,
-      minHeight: 0,
-      paddingHorizontal: space.xl,
-      paddingTop: space.xl,
-      paddingBottom: space.xl,
-      gap: space.lg,
+    back: {
+      position: "absolute",
+      left: space.lg,
+    },
+    foot: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.sm,
+      gap: space.sm,
+    },
+    // What the page has to say stands on a card, never bare on the painting.
+    notice: {
+      ...raisedCard(theme),
+      padding: space.lg,
     },
     lede: {
       ...typography.meta,
       color: colors.textSubtle,
       paddingHorizontal: space["2xs"],
     },
-    // Tall from the start: the prompt is the only thing on this screen, so the
-    // box takes the space rather than growing into it. No floor on its height:
-    // a floor taller than what the keyboard leaves pushed the box past its
-    // wrap, and the controls were drawn over the last lines. Above the strip,
-    // which runs up under its lower edge.
     tagText: {
       ...typography.meta,
       color: colors.textDefault,
       flexShrink: 1,
     },
-    // Ghost: no edge and no ground until pressed. The send is the one fill.
-    ghostPressed: {
-      backgroundColor: colors.bgHover,
+    controlPressed: {
+      backgroundColor: colors.controlFillPressed,
     },
     tagButton: {
       flexDirection: "row",
@@ -1343,6 +1400,7 @@ const createStyles = ({ colors }: Theme) =>
       gap: space["2xs"],
       height: TAG_BUTTON_HEIGHT,
       paddingHorizontal: space.sm,
+      ...raisedControl(theme),
       borderRadius: radius.chip,
       flexShrink: 1,
       minWidth: 0,
@@ -1352,17 +1410,18 @@ const createStyles = ({ colors }: Theme) =>
       alignItems: "center",
       gap: space.xs,
       minHeight: STRIP_ITEM_HEIGHT,
-      paddingHorizontal: space.sm,
-      borderRadius: radius.control,
+      paddingHorizontal: space.md,
+      ...raisedControl(theme),
+      borderRadius: radius.chip,
     },
     stripText: {
       ...typography.meta,
-      color: colors.textMuted,
+      color: colors.textDefault,
       flexShrink: 1,
     },
-    // Worktree on: a pressed switch, raised on the strip's ground.
+    // Worktree on: a pressed switch.
     stripItemOn: {
-      backgroundColor: colors.bgActive,
+      backgroundColor: colors.controlFillPressed,
     },
     stripTextOn: {
       color: colors.textPrimary,
@@ -1398,13 +1457,8 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.xs,
       paddingTop: space.sm,
     },
-    kvNote: {
-      ...typography.meta,
-      color: colors.textSubtle,
-      paddingHorizontal: space.xs,
-      paddingTop: space["2xs"],
-    },
     done: {
       paddingTop: space.xl,
     },
   });
+};

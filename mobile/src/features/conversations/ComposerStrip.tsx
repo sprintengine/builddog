@@ -6,16 +6,14 @@ import { MoreIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, touchSlop, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, touchSlop, type Theme } from "../../theme/tokens";
 import { layoutComposerStrip, type StripEntrySpec } from "./composerStripLogic";
 import { copy } from "../../../../src/shared/copy";
 
-/** How far the strip runs up under the composer's box. */
-export const STRIP_TUCK = space.xl;
 /** The strip's small controls, drawn under the touch floor and padded out to it. */
 export const STRIP_ITEM_HEIGHT = 32;
-const OVERFLOW_WIDTH = 28;
-const GAP = space["3xs"];
+const OVERFLOW_WIDTH = STRIP_ITEM_HEIGHT;
+const GAP = space.xs;
 
 /** One thing the strip can say. */
 export type ComposerStripEntry = {
@@ -37,10 +35,9 @@ export type ComposerStripEntry = {
 };
 
 /**
- * The strip tucked under New's composer box, one piece with it: rounded at
- * the bottom only, inset from the box's sides, its top hidden under the box's
- * lower edge (the desktop's New chat strip). An open chat has none: what it
- * would say is on the chat's page.
+ * New chat's row of pills over the composer's box, which say where the chat
+ * will run. Each is raised on its own, so it reads on the painting behind it,
+ * and they stand where an open chat has its own pills.
  *
  * Always one line. Every item is measured at its natural width off screen;
  * `layoutComposerStrip` decides what stays, how far the branch shrinks from
@@ -93,7 +90,7 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
   const hidden = entries.filter((entry) => layout?.hidden.includes(entry.id));
 
   return (
-    <View style={styles.strip}>
+    <View>
       {/* The measuring line: every item at its natural width, off the layout
           and out of sight, so the real line can be decided before it is drawn. */}
       <View
@@ -166,22 +163,9 @@ export function ComposerStrip({ entries }: { entries: readonly ComposerStripEntr
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
-    strip: {
-      marginTop: -STRIP_TUCK,
-      marginHorizontal: space.xl,
-      paddingTop: STRIP_TUCK + space["3xs"],
-      paddingBottom: space["3xs"],
-      paddingHorizontal: space.xs,
-      borderWidth: 1,
-      borderTopWidth: 0,
-      borderColor: colors.borderSubtle,
-      borderBottomLeftRadius: radius.composerStrip,
-      borderBottomRightRadius: radius.composerStrip,
-      backgroundColor: colors.bgSurface,
-      overflow: "hidden",
-    },
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     // Wide enough that nothing in it wraps or truncates: it reports natural widths.
     measure: {
       position: "absolute",
@@ -206,11 +190,13 @@ const createStyles = ({ colors }: Theme) =>
     more: {
       width: OVERFLOW_WIDTH,
       height: STRIP_ITEM_HEIGHT,
-      borderRadius: radius.control,
+      ...raisedControl(theme),
+      borderRadius: radius.chip,
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,
     },
     upright: { transform: [{ rotate: "90deg" }] },
-    pressed: { backgroundColor: colors.bgHover },
+    pressed: { backgroundColor: colors.controlFillPressed },
   });
+};

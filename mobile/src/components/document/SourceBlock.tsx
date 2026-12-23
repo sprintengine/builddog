@@ -7,7 +7,7 @@ import { ExpandIcon, iconSize } from "../glyphs";
 import { SkeletonBlock } from "../Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, space, touchSlop, type Theme } from "../../theme/tokens";
+import { radius, raisedControl, space, touchSlop, type Theme } from "../../theme/tokens";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface SourceBlockProps {
@@ -154,8 +154,9 @@ export function WellPlaceholder({ label, loadingLabel, copy }: { label: string; 
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const { colors } = theme;
+  return StyleSheet.create({
     plain: { color: colors.textDefault },
     comment: { color: colors.textMuted },
     keyword: { color: colors.toneAccent },
@@ -173,11 +174,10 @@ const createStyles = ({ colors }: Theme) =>
     content: {
       padding: space.lg,
     },
-    // A chat's code: a well with a hairline edge, headed by what it is.
+    // A chat's code: a raised block, headed by what it is.
     well: {
-      borderColor: colors.borderSubtle,
+      ...raisedControl(theme),
       borderRadius: radius.overlay,
-      borderWidth: StyleSheet.hairlineWidth,
       marginTop: space["2xs"],
       marginBottom: space.sm,
     },
@@ -220,3 +220,4 @@ const createStyles = ({ colors }: Theme) =>
       lineHeight: 20,
     },
   });
+};

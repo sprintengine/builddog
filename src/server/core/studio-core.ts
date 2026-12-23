@@ -1997,6 +1997,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
   void scheduledMessages.start()
+  // A person's Stop on a session holds back what waits in its chat.
+  const holdQueueOf = (sessionId: string) => {
+    const listed = conversations.listSessions()
+    const session = listed.ok ? listed.sessions.find((entry) => entry.sessionId === sessionId) : undefined
+    if (session) scheduledMessages.holdBack(session)
+  }
 
   // The surfaces that chats' agents draw in their chats (`surface.show`,
   // `surface.ask`): kept here beside the chats, so every client draws the same
@@ -2480,6 +2486,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     /** The compactions set for idle chats, which a server is kept up for (background-work.ts). */
     autoCompact,
     scheduledMessages,
+    holdQueueOf,
     /** This server's scheduled agents (studio-scheduled-agents.ts). */
     scheduledAgents,
     /** What this machine has and lacks for its background work (`environment.readiness`). */

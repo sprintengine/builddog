@@ -8,7 +8,7 @@
 //   raw-spacing    a numeric literal on padding/margin/gap
 //   raw-font       a fontFamily that is not one of the two family tokens
 //   raw-weight     a numeric fontWeight literal instead of the three-step token
-//   accent-fill    the brand green as a fill outside the controls allowed one
+//   accent-fill    the accent as a fill outside the controls allowed one
 //
 // It exists because of what the desktop learned the hard way: its own conformance
 // lint held a TEXT_SIZE regex but fed it only to a floor check, so it ran green
@@ -41,17 +41,17 @@ const COLOR_EXEMPT = [
   'src/features/conversations/highlightColors.ts',
 ]
 
-// Green is brand, not accent: it inks the focus ring and a live
-// mark, and fills only a control whose whole point is "on" or "go" (see
-// the note atop src/theme/tokens.ts). Every other fill
-// is the neutral `buttonBg`. Without this rule the exception widens one
-// "just this once" at a time, and green stops meaning anything.
+// The accent inks the focus ring and a live mark, and fills only a control
+// whose whole point is "on" or "go" (see the note atop src/theme/tokens.ts).
+// Every other fill is `buttonBg`, which each theme sets for its own primary
+// button. Without this rule the exception widens one "just this once" at a
+// time, and the accent stops meaning anything.
 const ACCENT_FILL_ALLOWED = [
   'src/components/SendButton.tsx', // the composer's round send
   'src/components/Toggle.tsx', // a switch's track while it is on
   'src/features/dictation/DictationButton.tsx', // the microphone while it listens
 ]
-const ACCENT_FILL = /\b(backgroundColor\s*:|fill\s*=\s*\{)\s*colors\.accentPrimary\b(?![A-Za-z])/
+const ACCENT_FILL = /\b(backgroundColor\s*:|fill\s*=\s*\{)\s*colors\.(?:accentPrimary|accentFill)\b(?![A-Za-z])/
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/
 const SPACING_PROP = /\b(padding|paddingTop|paddingBottom|paddingLeft|paddingRight|paddingHorizontal|paddingVertical|margin|marginTop|marginBottom|marginLeft|marginRight|marginHorizontal|marginVertical|gap|rowGap|columnGap)\s*:\s*(-?\d+(?:\.\d+)?)\s*[,}]/
@@ -111,7 +111,7 @@ export function checkSource(relPath, source) {
       violations.push({ rule: 'raw-weight', at, text: 'numeric fontWeight — use fontWeight.*' })
     }
     if (ACCENT_FILL.test(line) && !ACCENT_FILL_ALLOWED.includes(relPath)) {
-      violations.push({ rule: 'accent-fill', at, text: 'green fill — use buttonBg, or ink with accentPrimary' })
+      violations.push({ rule: 'accent-fill', at, text: 'accent fill: use buttonBg, or ink with accentPrimary' })
     }
   })
 
@@ -128,6 +128,7 @@ function selftest() {
     ['raw-font', 'const a = { fontFamily: "Comic Sans" };'],
     ['raw-weight', 'const a = { fontWeight: "700" };'],
     ['accent-fill', 'const a = { backgroundColor: colors.accentPrimary };'],
+    ['accent-fill', 'const a = { backgroundColor: colors.accentFill };'],
   ]
   const failures = []
   for (const [rule, source] of cases) {
@@ -145,14 +146,14 @@ function selftest() {
   if (checkSource('src/fixture.ts', 'const a = { backgroundColor: colors.accentPrimarySoft };').length > 0) {
     failures.push('accent-fill fired on a soft tint')
   }
-  if (checkSource('src/components/SendButton.tsx', 'const a = { backgroundColor: colors.accentPrimary };').length > 0) {
+  if (checkSource('src/components/SendButton.tsx', 'const a = { backgroundColor: colors.accentFill };').length > 0) {
     failures.push('accent-fill fired on the send, which is allowed the fill')
   }
   if (failures.length > 0) {
     console.error('lint-design-tokens SELFTEST FAILED:\n  ' + failures.join('\n  '))
     process.exit(1)
   }
-  console.log('lint-design-tokens selftest: 8/8 — every rule fires, the allow comment suppresses, and the green fill stays scoped')
+  console.log('lint-design-tokens selftest: 9/9. Every rule fires, the allow comment suppresses, and the accent fill stays scoped')
 }
 
 if (process.argv.includes('--selftest')) {

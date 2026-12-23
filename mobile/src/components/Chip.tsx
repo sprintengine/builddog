@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useToast } from "./Toast";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { monoFontFamily } from "../theme/fonts";
-import { space, typography, type Theme } from "../theme/tokens";
+import { radius, space, typography, type Theme } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 
 /**
@@ -91,15 +91,15 @@ const createStyles = ({ colors }: Theme) =>
       height: 22,
       paddingLeft: space.xs,
       paddingRight: space.xs,
-      borderRadius: 6,
+      borderRadius: radius.control,
       borderWidth: 1,
       borderColor: colors.cardRing,
-      backgroundColor: colors.bgSurfaceRaised,
+      backgroundColor: colors.controlFill,
       flexShrink: 1,
       minWidth: 0,
     },
     chipPressed: {
-      backgroundColor: colors.bgActive,
+      backgroundColor: colors.controlFillPressed,
     },
     label: {
       ...typography.micro,

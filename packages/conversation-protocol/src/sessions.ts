@@ -157,8 +157,17 @@ export type ConversationSessionActionResult =
   // `session_not_found` (CONVERSATION_SESSION_NOT_FOUND), `busy`, a send
   // that arrived while a turn runs, to send again after `retryAfterMs`, and
   // `ceiling_exceeded`, a command held to a `limit` for a chat that runs
-  // looser than it.
-  | { ok: false; message: string; event?: ConversationEvent; code?: string; retryAfterMs?: number }
+  // looser than it. `untilTurnEnds` is on a `busy` that no retry gets past
+  // while the turn runs: a message that opens with a slash command, sent to
+  // go into the turn. Its sender queues it.
+  | {
+      ok: false
+      message: string
+      event?: ConversationEvent
+      code?: string
+      retryAfterMs?: number
+      untilTurnEnds?: true
+    }
 
 /**
  * The refusal of a call about a session the runtime does not hold: the

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { AppState, Linking, StatusBar, View } from "react-native";
+import { AppState, Linking, StatusBar } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { MobileSession } from "./src/api/types";
@@ -17,6 +17,7 @@ import { ToastProvider } from "./src/components/Toast";
 import { watchReturnFromBackground } from "./src/components/appForeground";
 import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
 import { startSentPhotoCopies } from "./src/storage/sentPhotoCopies";
+import { OpeningScreen } from "./src/components/OpeningScreen";
 import { RichRendererHost } from "./src/components/document/rich/RichRendererHost";
 import {
   createSecureDeviceNotesStore,
@@ -246,8 +247,7 @@ function AppShell() {
             list is one flat list across machines. */}
         <ChatsProvider activeDeviceId={activeDeviceId} notesStore={notesStore} sessions={sessions}>
           <NoticesProvider store={notesStore}>
-            {/* The app's own background, which the splash screen matches. */}
-            {pairingsRead ? <RootNavigator /> : <View style={{ flex: 1, backgroundColor: theme.colors.bgApp }} />}
+            {pairingsRead ? <RootNavigator /> : <OpeningScreen />}
           </NoticesProvider>
         </ChatsProvider>
       </SessionDataProvider>
