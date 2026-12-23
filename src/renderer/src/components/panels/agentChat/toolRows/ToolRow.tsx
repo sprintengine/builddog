@@ -9,7 +9,6 @@ import {
   CopyGlyphButton,
   GhostButton,
   InlineNotice,
-  MediaButton,
   RowButton,
   Spinner,
   Tooltip,
@@ -42,11 +41,13 @@ import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
 import { useRemoteChat } from '../remoteChatRegistry'
 import { pairedRoute } from '../../../../studio/environmentStudio'
+import { WebLink } from '../WebLink'
+import { webSearchLinks } from '../../../../../../shared/conversation/webSearchLinks'
 import { useToolImage } from '../useLocalImage'
+import { systemViewer, ViewablePicture } from '../pictureViewer'
 import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
 import { revealLabel } from '../../../../utils/revealLabel'
-import { showToast } from '../../../../store/toastStore'
 import { ChevronRightGlyph, ToolKindGlyph } from './ToolKindGlyph'
 import { InlineMarkdown } from './InlineMarkdown'
 import { useClientToolOrigin } from '../../../../studio/clientTools'
@@ -258,6 +259,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   // Parsing megabytes of fetched output on every render (each streamed token
   // re-renders the turn) stalls the chat; it only changes with the output.
   const ansi = useMemo(() => (kind === 'command' ? parseAnsi(output) : null), [kind, output])
+  const found = useMemo(() => (kind === 'web' ? webSearchLinks(output) : null), [kind, output])
   const path = String(input.path ?? input.file_path ?? '')
   const status = detail?.status ?? tool.outputStatus
   if (status === 'declined' || status === 'stopped')
@@ -355,12 +357,18 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
     // the label had to shorten it.
     const query = String(input.query ?? input.pattern ?? input.url ?? input.path ?? '')
     return (
-      <ToolPanel copyText={output || undefined}>
+      <ToolPanel copyText={output || undefined} mono={!found}>
         {query && !presentation.title.includes(query) ? (
           <div className="mb-1.5 text-[color:var(--text-strong)]">{conversationText(query)}</div>
         ) : null}
         <div className="text-[color:var(--text-muted)]">
-          {output ? <LinkedOutput output={output} /> : appCopy.panels.agentChat.toolRows.toolRow.noResults}
+          {found ? (
+            <WebSearchResults {...found} />
+          ) : output ? (
+            <LinkedOutput output={output} />
+          ) : (
+            appCopy.panels.agentChat.toolRows.toolRow.noResults
+          )}
         </div>
         <ToolImages images={tool.images} toolUseId={tool.id} />
       </ToolPanel>
@@ -413,18 +421,22 @@ function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: str
       <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsNoLonger}</p>
     )
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
+  const name = path.split(/[\\/]/).at(-1) ?? path
   return (
-    <img
+    <ViewablePicture
       src={current.src}
-      alt={path.split(/[\\/]/).at(-1) ?? path}
-      className="block max-h-64 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
+      name={name}
+      label={appCopy.panels.agentChat.toolRows.toolRow.open(name)}
+      elsewhere={systemViewer(current.src, name)}
+      className="w-fit max-w-full"
+      imageClassName="block max-h-64 max-w-full object-contain"
     />
   )
 }
 
 // A picture the agent made is what the step was for, so it shows under its row
-// without the row being opened, at a size that says what it is. A click hands
-// it to the system's viewer, as an attached image is; where it was saved is a
+// without the row being opened, at a size that says what it is. A click
+// opens it larger; where it was saved is a
 // click away for keeping it. A picture that cannot be shown here draws nothing:
 // the row, opened, says why. A picture made on a paired machine has no folder
 // here to reveal.
@@ -432,30 +444,17 @@ function GeneratedImage({ path, prompt, toolUseId }: { path: string; prompt?: st
   const current = useToolImage(toolUseId, path)
   if (!current.resolved || current.failed) return null
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
-  const src = current.src
-  const [, mediaType = 'image/png', dataBase64 = ''] = /^data:([^;]+);base64,(.*)$/s.exec(src) ?? []
   const label = prompt || appCopy.panels.agentChat.toolRows.toolRow.generatedImage
   return (
     <figure data-generated-image="" className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1">
-      <MediaButton
-        aria-label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+      <ViewablePicture
+        src={current.src}
+        name={label}
+        label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+        elsewhere={systemViewer(current.src)}
         className="max-w-full"
-        onClick={() =>
-          void window.api.openImageAttachment({ mediaType, dataBase64 }).catch((error: unknown) =>
-            showToast({
-              tone: 'error',
-              title: appCopy.panels.agentChat.toolRows.toolRow.couldNotOpenThatImage,
-              description: error instanceof Error ? error.message : String(error),
-            }),
-          )
-        }
-      >
-        <img
-          src={src}
-          alt={label}
-          className="block max-h-96 max-w-full rounded-sm border border-[color:var(--border-subtle)] object-contain"
-        />
-      </MediaButton>
+        imageClassName="block max-h-96 max-w-full object-contain"
+      />
       {prompt || !current.remote ? (
         <figcaption className="flex min-w-0 max-w-full items-center gap-2 text-meta text-[color:var(--text-subtle)]">
           {prompt ? (
@@ -563,6 +562,26 @@ function ReadOutput({ output, path }: { output: string; path: string }) {
 const LINKED_OUTPUT_LINES = 200
 const LINKABLE =
   /^[([{"'<]*(?:[a-z][a-z0-9+.-]*:\/\/|~?\.{0,2}\/|[A-Za-z]:[\\/]|[\w@.-]+[\\/]|[\w@-][\w@.-]*\.[A-Za-z][\w]{0,9}(?::\d+){0,2}[:.,;)\]}'">]*$)/u
+
+/** The pages that a web search found, each by its title, then what the search said about them. */
+function WebSearchResults({ links, text }: NonNullable<ReturnType<typeof webSearchLinks>>) {
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1">
+        {links.map((page) => (
+          <li key={page.url} className="truncate">
+            <WebLink href={page.url}>{page.title}</WebLink>
+          </li>
+        ))}
+      </ul>
+      {text ? (
+        <div className="whitespace-pre-wrap break-words">
+          <LinkedOutput output={text} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 // Where the linked lines end: just past the last one's newline.
 function linkedHeadLength(output: string): number {

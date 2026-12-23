@@ -126,6 +126,8 @@ export function useLoadedPicture(
 }
 
 const MAX_HEIGHT = 320;
+/** The bounds of a small picture, one of a row under a run of steps. */
+const SMALL = { maxWidth: 120, maxHeight: 64 };
 const PLACEHOLDER_HEIGHT = 180;
 
 /**
@@ -139,15 +141,17 @@ export function ConversationPicture({
   toolUseId,
   image,
   picture,
+  small,
 }: {
   images: ChatImages;
   toolUseId: string;
   /** Which of the pictures that the step returned beside its words. */
   image?: number;
   picture: Pick<ToolPicture, "label" | "caption">;
+  small?: boolean;
 }) {
   return (
-    <LoadedPicture id={toolPictureKey(toolUseId, image)} load={() => images.load(toolUseId, image)} picture={picture} />
+    <LoadedPicture id={toolPictureKey(toolUseId, image)} load={() => images.load(toolUseId, image)} picture={picture} small={small} />
   );
 }
 
@@ -156,10 +160,13 @@ export function LoadedPicture({
   id: key,
   load,
   picture,
+  small = false,
 }: {
   id: string;
   load: () => Promise<LoadedPictureFile>;
   picture: Pick<ToolPicture, "label" | "caption">;
+  /** One of a row: one that cannot load draws nothing, since its step says why. */
+  small?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   const loaded = useLoadedPicture(key, load);
@@ -169,15 +176,16 @@ export function LoadedPicture({
   const [width, setWidth] = useState(0);
   const [viewing, setViewing] = useState(false);
   const problem = loaded.problem ?? (broken ? "unavailable" : null);
+  if (problem && small) return null;
   if (problem)
     return (
       <Text accessibilityRole="text" style={styles.problem}>
         {conversationImageProblemText(problem)}
       </Text>
     );
-  const size = natural && width ? fitPicture(natural, { maxWidth: width, maxHeight: MAX_HEIGHT }) : null;
+  const size = small ? natural && fitPicture(natural, SMALL) : natural && width ? fitPicture(natural, { maxWidth: width, maxHeight: MAX_HEIGHT }) : null;
   return (
-    <View style={styles.figure} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View style={small ? null : styles.figure} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <Pressable
         accessibilityHint={appCopy.phone.conversations.conversationImage.opensThePictureFullScreen}
         accessibilityLabel={picture.label}
@@ -185,7 +193,7 @@ export function LoadedPicture({
         accessibilityState={{ disabled: !natural, busy: !natural }}
         disabled={!natural}
         onPress={() => setViewing(true)}
-        style={({ pressed }) => [styles.frame, size ?? styles.placeholder, pressed ? styles.pressed : null]}
+        style={({ pressed }) => [styles.frame, size ?? (small ? styles.smallPlaceholder : styles.placeholder), pressed ? styles.pressed : null]}
       >
         {source ? (
         <Image
@@ -258,14 +266,24 @@ export function PictureViewer({
         <View style={styles.viewerBar}>
           <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.conversations.conversationImage.closePicture} onPress={onClose} />
         </View>
-        <Image
-          accessibilityIgnoresInvertColors
-          accessibilityLabel={label}
-          accessible
-          resizeMode="contain"
-          source={source}
-          style={styles.viewerImage}
-        />
+        {/* A pinch looks closer. Android's scroll view has no zoom, and shows the picture whole. */}
+        <ScrollView
+          centerContent
+          contentContainerStyle={styles.viewerPicture}
+          maximumZoomScale={5}
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          style={styles.viewerPicture}
+        >
+          <Image
+            accessibilityIgnoresInvertColors
+            accessibilityLabel={label}
+            accessible
+            resizeMode="contain"
+            source={source}
+            style={styles.viewerImage}
+          />
+        </ScrollView>
         {caption ? (
           <ScrollView style={styles.viewerCaption}>
             <Text selectable style={styles.viewerCaptionText}>
@@ -287,12 +305,14 @@ const createStyles = (theme: Theme) => {
       overflow: "hidden",
     },
     placeholder: { width: "100%", height: PLACEHOLDER_HEIGHT },
+    smallPlaceholder: { width: 85, height: SMALL.maxHeight },
     pressed: { opacity: 0.8 },
     hidden: { opacity: 0 },
     caption: { ...typography.meta, color: colors.textSubtle },
     problem: { ...typography.meta, color: colors.textSubtle, paddingVertical: space.xs },
     viewer: { flex: 1, backgroundColor: colors.bgApp },
     viewerBar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.sm },
+    viewerPicture: { flex: 1 },
     viewerImage: { flex: 1, width: "100%" },
     viewerCaption: { flexGrow: 0, maxHeight: 120, paddingHorizontal: space["2xl"], paddingTop: space.md },
     viewerCaptionText: { ...typography.body, color: colors.textDefault },

@@ -7054,9 +7054,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/ConversationImage.tsx
       conversationImage: {
-        couldNotOpenThatImage: 'Couldn’t open that image',
         open: (name: unknown) => `Open ${name}`,
-        theImageCouldNotBe: 'Couldn’t read the image',
         image: (alt: unknown) => `[Image: ${alt}]`,
         image2: '[Image]',
         loadingImage: 'Loading image…',
@@ -7146,6 +7144,22 @@ export const en = {
         zoomFitToWindow: (diagramZoomLabel: unknown) => `Zoom ${diagramZoomLabel}, fit to window`,
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
+      },
+      // src/renderer/src/components/panels/agentChat/ConversationMedia.tsx
+      conversationMedia: {
+        play: (name: string) => `Play ${name}`,
+        noLongerThere: (name: string) => `${name} is no longer available`,
+        cannotPlay: (name: string) => `${name} can’t be played here`,
+      },
+      // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
+      pictureViewer: {
+        previous: 'Previous picture',
+        next: 'Next picture',
+        place: (at: number, of: number) => `${at} of ${of}`,
+        openInAnotherApp: 'Open in another app',
+        openInATab: 'Open in a tab',
+        openInTheBrowser: 'Open in the browser',
+        couldNotOpenThatImage: 'Couldn’t open that image',
       },
       // src/renderer/src/components/panels/agentChat/visualViewer.tsx
       visualViewer: {
@@ -7739,7 +7753,6 @@ export const en = {
           thisImageIsNoLonger: 'This image isn’t available any more.',
           loadingImage: 'Loading image',
           open: (label: unknown) => `Open ${label}`,
-          couldNotOpenThatImage: 'Couldn’t open that image',
           outputTooLongShowingThe: 'This output is long, so only the start and end are shown.',
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
@@ -8158,7 +8171,6 @@ export const en = {
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
-      couldNotOpenThatImage: 'Couldn’t open that image',
       open: (label: unknown) => `Open ${label}`,
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,
@@ -9050,6 +9062,8 @@ export const en = {
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
           imageNotLoaded: 'Image not loaded — ',
+          open: 'Open',
+          cancel: 'Cancel',
         },
         rich: {
           // mobile/src/components/document/rich/ReplyBlocks.tsx
@@ -9576,6 +9590,14 @@ export const en = {
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',
+      },
+      // mobile/src/features/conversations/ReplyMedia.tsx
+      replyMedia: {
+        play: (name: string) => `Play ${name}`,
+        close: 'Close player',
+        gone: 'This file is no longer on the desktop.',
+        tooLarge: 'This file is too large to play here.',
+        couldNotPlay: 'Couldn’t play this file.',
       },
       // mobile/src/features/conversations/conversationImageLogic.ts
       conversationImageLogic: {
@@ -15058,6 +15080,8 @@ export const en = {
     // src/main/filesystem-read.ts
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) => `it is ${size}, and the limit for images is ${limit}.`,
+      mediaTooLargeToPlay: (size: string, limit: string) =>
+        `This file is ${size}. A chat plays files of up to ${limit}.`,
       openingAFileOnScreen: 'Opening a file on screen is the desktop window’s, not the BuildDog server’s.',
       onlyFilesCanBeRead: 'Only files can be read.',
       fileIsTooLargeTo: (size: unknown, limit: unknown) =>

@@ -1,8 +1,9 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from "react-native";
 
 import { CopyButton } from "../../components/CopyButton";
-import { useThemedStyles } from "../../theme/ThemeProvider";
+import { sayWhereItGoes, SiteMark } from "../../components/document/SiteMark";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { displayText } from "../diff/unifiedDiff";
@@ -135,7 +136,14 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
     case "web":
       body = (
         <Panel heading={view.heading} copy={view.output}>
-          {view.output.trim() ? <OutputBlock output={view.output} mode="head" prose /> : <Text style={styles.empty}>{appCopy.phone.conversations.toolOutputPanel.nothingCameBack}</Text>}
+          {view.found ? (
+            <>
+              {view.found.links.map((page) => (
+                <FoundPage key={page.url} {...page} />
+              ))}
+              {view.found.text ? <OutputBlock output={view.found.text} mode="head" prose /> : null}
+            </>
+          ) : view.output.trim() ? <OutputBlock output={view.output} mode="head" prose /> : <Text style={styles.empty}>{appCopy.phone.conversations.toolOutputPanel.nothingCameBack}</Text>}
         </Panel>
       );
       break;
@@ -180,6 +188,19 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
     </View>
   );
 });
+
+/** A page that a web search found, by its title. Holding it says where it goes. */
+function FoundPage({ title, url }: { title: string; url: string }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const open = () => void Linking.openURL(url).catch(() => undefined);
+  return (
+    <Text accessibilityRole="link" numberOfLines={2} onLongPress={sayWhereItGoes(url, open)} onPress={open} style={[styles.prose, styles.page]}>
+      <SiteMark href={url} color={colors.textPrimary} />
+      <Text style={styles.pageTitle}>{title}</Text>
+    </Text>
+  );
+}
 
 /** A contained panel: an optional heading in mono with Copy at its end, then what the step produced. */
 function Panel({ heading, copy, children }: { heading?: string; copy?: string; children: ReactNode }) {
@@ -470,6 +491,8 @@ const createStyles = (theme: Theme) => {
     count: { ...typography.meta, fontSize: 12, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     call: { color: colors.textSubtle },
     prose: { ...typography.body, fontSize: 14, color: colors.textDefault },
+    page: { paddingVertical: space.xs },
+    pageTitle: { color: colors.textPrimary, textDecorationLine: "underline" },
     empty: { ...typography.meta, color: colors.textMuted },
     hidden: { ...typography.meta, fontSize: 12, color: colors.textSubtle, paddingVertical: space["3xs"] },
     toggle: { alignSelf: "flex-start", paddingVertical: space["2xs"] },

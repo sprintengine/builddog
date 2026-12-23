@@ -48,6 +48,7 @@ function phone() {
         if (id === "react-native")
           return new Proxy({ StyleSheet: { create: (styles) => styles } }, { get: (known, key) => known[key] ?? String(key) });
         if (id === "./ConversationImage") return load("ConversationImage");
+        if (id === "./ReplyMedia") return { ReplyMedia: "ReplyMedia" };
         if (id === "./liveConversation") return { useLiveConversation: () => live };
         if (id.endsWith("/theme/ThemeProvider")) return { useThemedStyles: () => ({}) };
         if (id.endsWith("/theme/tokens")) return { space: {}, radius: {}, typography: {} };

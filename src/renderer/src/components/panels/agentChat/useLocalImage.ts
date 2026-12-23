@@ -63,18 +63,20 @@ export function isHomePath(path: string): boolean {
 // that ran its agent, so its `~` is that machine's home folder (unless this
 // computer's own server holds a folder in a WSL distribution). The path goes
 // there as it is, since only that machine knows the folder.
-export function useLocalImage(path: string | null | undefined, options: { home?: boolean } = {}): LocalImage {
+export function useChatFile(path: string | null | undefined, options: { home?: boolean } = {}): string | null {
   const context = useConversationLinkContext()
-  const transport = useConversationTransport()
   const { openDocument } = useShellReach()
+  const inWsl = openDocument && Boolean(distroOfUncPath(context?.cwd || context?.workspaceRoot || ''))
+  if (!path) return null
+  return options.home && isHomePath(path) && !inWsl ? path : chatFilePath(path, context, { openDocument })
+}
+
+/** A picture that the agent's text or a step names (`useChatFile`), read from the chat's own machine. */
+export function useLocalImage(path: string | null | undefined, options: { home?: boolean } = {}): LocalImage {
+  const transport = useConversationTransport()
   const files = transport.services.files
   const machine = chatMachineKey(transport.environment)
-  const inWsl = openDocument && Boolean(distroOfUncPath(context?.cwd || context?.workspaceRoot || ''))
-  const resolved = !path
-    ? null
-    : options.home && isHomePath(path) && !inWsl
-      ? path
-      : chatFilePath(path, context, { openDocument })
+  const resolved = useChatFile(path, options)
   const [image, setImage] = useState<{ path: string; src?: string; failed?: boolean }>()
   useEffect(() => {
     if (!resolved) return

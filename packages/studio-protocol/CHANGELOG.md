@@ -8,6 +8,12 @@
   the agent names its own models in a chat. The catalog's `models` are then its
   terminal's, and a chat that moves to the agent takes its default.
 
+### Added (video and sound in a chat)
+
+- `files.readImage` takes `purpose: "play"`, which reads a video or a sound of
+  at most 20 MiB, and no picture, for a client to play. A larger one is refused
+  `too_large`, and a Studio from before this refuses the purpose.
+
 ### Added (agents of the public ACP registry)
 
 - `customAgents.registry` (`{}` → `{ agents, message? }`) and
