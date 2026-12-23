@@ -1524,6 +1524,11 @@ each is reached only from the desktop that holds it.
   that machine, since its agent asks its own Studio. The phone offers the chats
   of the chat's own desktop. Pull requests are those that the project's listed
   chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  **A paste of 32 KiB or more is attached as `pasted-text.txt`** (2026-12-23,
+  `src/shared/long-paste.ts`). The desktop writes it beside the files that
+  devices send (`attached-files:paste-text`), so it is kept and sent as any
+  attached file is. Pasting with Shift keeps the words, and so does a chat that
+  takes no files. The phone uploads it as a picked file.
   **A person's Stop holds the queue** (2026-12-22). What waits stays in the
   list, in order, until the person presses Resume, which stands in the place of
   the send button while the composer is empty (`resumeQueued`), or sends a

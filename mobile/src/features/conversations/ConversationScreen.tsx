@@ -85,8 +85,8 @@ import {
 import { openingStillInBox, type ChatOpening } from "./photoLaunch";
 import { pickChatImages } from "./pickChatImage";
 import { uploadEach } from "./photoPicks";
-import { pickChatFile } from "./pickChatFile";
-import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
+import { pastedTextFile, pickChatFile } from "./pickChatFile";
+import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads, type PickedFile } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
 import { useReplyFiles } from "./ReplyFiles";
 import { useChatFileViews } from "./ShownStepCards";
@@ -214,6 +214,7 @@ import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 import { draftAfterEdit, draftWithReferenceNames } from "../../../../src/shared/chat-reference";
 import { ComposerReferenceList, useComposerReferences } from "./ComposerReferences";
+import { longPasteIn } from "../../../../src/shared/long-paste";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
 import { phoneMcpPill, readMcpSignInAnswer, type McpSignIn } from "./chatMcpLogic";
@@ -1017,8 +1018,8 @@ export function ConversationScreen({
     const failed = await uploadEach(picked.images, uploadImage, add);
     return [picked.problem, failed].filter(Boolean).join(" ") || null;
   };
-  const uploadFile = async (): Promise<{ id: string; name: string; file: true } | null> => {
-    const picked = await pickChatFile();
+  const uploadFile = async (pasted?: PickedFile): Promise<{ id: string; name: string; file: true } | null> => {
+    const picked = pasted ?? (await pickChatFile());
     if (!picked) return null;
     if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadFile({
@@ -1071,6 +1072,30 @@ export function ConversationScreen({
     } finally {
       if (mounted.current) setUploading(false);
     }
+  };
+  // A long paste goes with the message as a text file, as on the desktop. The
+  // words come back to the box when it cannot be sent as one.
+  const typeWords = (words: string) => {
+    const shown = draftWithReferenceNames(draftQuotes.words);
+    const long = longPasteIn(shown, words);
+    const next = draftAfterEdit(draftQuotes.words, long ? long.rest : words);
+    if (!long || !canAct || !filesOffered || uploading || sending || uploads.length >= CONVERSATION_MAX_IMAGES) {
+      setWords(draftAfterEdit(draftQuotes.words, words));
+      return;
+    }
+    setWords(next);
+    setUploading(true);
+    void pastedTextFile(long.pasted)
+      .then(uploadFile)
+      .then((file) => {
+        if (file && mounted.current) setUploads((previous) => [...previous, file]);
+      })
+      .catch(() => {
+        if (mounted.current) setText((current) => (current ? `${current}\n${long.pasted}` : long.pasted));
+      })
+      .finally(() => {
+        if (mounted.current) setUploading(false);
+      });
   };
   // New's first message goes once, the first moment the chat can take it,
   // and only while the box still holds it as New left it: once the person
@@ -2399,7 +2424,7 @@ export function ConversationScreen({
                     // The box holds the words; the quotes ride in front of them
                     // as chips, and a chat, pull request or model named in
                     // the words shows as its name.
-                    onChangeText: (words) => setWords(draftAfterEdit(draftQuotes.words, words)),
+                    onChangeText: typeWords,
                     onCaret: setCaret,
                     placeholder:
                       dictation.placeholder ??

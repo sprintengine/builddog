@@ -165,6 +165,7 @@ import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useCom
 import { useChatAddress } from './agentChat/chatMemory'
 import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
+import { isLongPaste, PASTED_TEXT_NAME } from '../../../../shared/long-paste'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ChatDog } from '../dog/ChatDog'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
@@ -235,6 +236,8 @@ const SEND_AND_NEW_COMMAND = 'chat.sendAndNew'
 const EDIT_LAST_QUEUED_COMMAND = 'chat.queued.editLast'
 
 /** System Settings on Privacy & Security › Files and Folders; says so when it would not open. */
+const selectionOf = ({ selectionStart, selectionEnd }: ComposerFieldHandle) => ({ selectionStart, selectionEnd })
+
 function openMacosPrivacySettings(): void {
   void window.api
     .openExternal(MACOS_FILES_AND_FOLDERS_SETTINGS_URL)
@@ -4846,6 +4849,21 @@ function ConversationChatBodyAt({
     composerRef.current?.focus()
   }
 
+  // A long paste attaches as a text file (shared/long-paste.ts), and pastes as
+  // words where the chat takes no file. Whether it was taken.
+  const attachLongPaste = (text: string, selection: { selectionStart: number; selectionEnd: number }): boolean => {
+    if (!isLongPaste(text)) return false
+    const asWords = () => replaceComposerSelection(selection, text)
+    if (filesEnabled && window.api.attachPastedText)
+      void window.api.attachPastedText(text).then((path) => attachFilePaths([path]), asWords)
+    else if (clientSupports('file-uploads'))
+      void pathsForPathlessFiles([new File([text], PASTED_TEXT_NAME, { type: 'text/plain' })]).then(({ paths }) =>
+        paths.length > 0 ? insertComposerPaths(paths) : asWords(),
+      )
+    else return false
+    return true
+  }
+
   // A pick from the system's file dialog, sorted as a drop is where files
   // attach by path; where only images do, the dialog offered images alone.
   takePickedFilesRef.current = (files) =>
@@ -6394,8 +6412,12 @@ function ConversationChatBodyAt({
                         takeFiles(pasted)
                         return
                       }
-                      if (!imagesEnabled) return
                       const text = event.clipboardData?.getData('text/plain') ?? ''
+                      if (attachLongPaste(text, selectionOf(field))) {
+                        event.preventDefault()
+                        return
+                      }
+                      if (!imagesEnabled) return
                       const paths = pastedImagePaths(
                         text,
                         shellReach.openDocument && workspaceRoot ? [workspaceRoot] : [],
@@ -6414,6 +6436,21 @@ function ConversationChatBodyAt({
                     onKeyDown={(event) => {
                       if (event.nativeEvent.isComposing) return
                       if (contextPicker.handleKeyDown(event)) return
+                      // Paste with Shift keeps a long paste as words. Read here,
+                      // since a Mac hands the page no paste for this chord.
+                      if (
+                        event.code === 'KeyV' &&
+                        event.shiftKey &&
+                        !event.altKey &&
+                        (event.metaKey || event.ctrlKey)
+                      ) {
+                        const field = selectionOf(event.currentTarget)
+                        event.preventDefault()
+                        void readClipboardText().then((text) => {
+                          if (text) replaceComposerSelection(field, text)
+                        })
+                        return
+                      }
                       if (stashPicker.handleKeyDown(event)) return
                       if (
                         event.key === 'Backspace' &&
@@ -6716,7 +6753,10 @@ function ConversationChatBodyAt({
                         if (!written) setActionError(appCopy.panels.agentChatView.couldNotCopyToThe)
                       })
                     }}
-                    onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
+                    onPaste={() => {
+                      if (!attachLongPaste(composerMenu.clipboardText, composerMenu))
+                        replaceComposerSelection(composerMenu, composerMenu.clipboardText)
+                    }}
                     onSelectAll={() => {
                       const field = composerRef.current
                       if (!field) return

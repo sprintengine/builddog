@@ -3825,6 +3825,35 @@ test("a $ in a chat over there lists that machine's skills, and the send carries
   }
 })
 
+test('a long paste waits as a text file, and a shorter one is typed', async () => {
+  const chat = await mountRemote({ access: 'operate', messageFiles: true })
+  try {
+    await settleTurn(chat)
+    const attachPastedText = vi.fn(async () => '/Users/dev/pasted/pasted-text.txt')
+    Object.assign(window.api, { attachPastedText })
+    const paste = (text: string) => {
+      const event = new window.Event('paste', { bubbles: true, cancelable: true })
+      Object.assign(event, { clipboardData: { items: [], files: [], types: ['text/plain'], getData: () => text } })
+      chat.composer().dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const log = 'a line of the log\n'.repeat(2000)
+    await chat.act(async () => void paste(log))
+    expect(attachPastedText).toHaveBeenCalledExactlyOnceWith(log)
+    expect(chat.composer().textContent).not.toContain('a line of the log')
+    await chat.act(async () => chat.type('Read it'))
+    await chat.act(async () => chat.enter())
+    expect(chat.readAttachedFile).toHaveBeenCalledExactlyOnceWith('/Users/dev/pasted/pasted-text.txt')
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: 'Read it', uploadIds: ['upload-1'] }),
+    )
+    await chat.act(async () => void paste('short words'))
+    expect(attachPastedText).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a file dropped on a chat over there that takes files waits as a card, and goes up with the message', async () => {
   const chat = await mountRemote({ access: 'operate', messageFiles: true })
   try {

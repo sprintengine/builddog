@@ -5913,6 +5913,7 @@ export const en = {
     // src/main/attached-files.ts
     attachedFiles: {
       thatIsNotAFile: 'That file isn’t attached here.',
+      thatPasteIsTooLarge: 'That paste is too large to attach.',
       wasNotAttachedHere: (name: unknown) => `${name} was not attached here.`,
       isNotAFileThis: (name: unknown) => `${name} is no longer on this computer.`,
       isLargerThan25MB: (name: unknown) => `${name} is larger than 25 MB, the most you can send to the other machine.`,
