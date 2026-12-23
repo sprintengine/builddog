@@ -202,7 +202,9 @@ export type TimelineListRow = {
 }
 
 export function timelineList(entries: readonly TimelineEntry[]): TimelineListRow[] {
-  const headers = new Map(entries.filter((entry) => entry.item.kind === 'branch').map((entry) => [entry.item.key, entry]))
+  const headers = new Map(
+    entries.filter((entry) => entry.item.kind === 'branch').map((entry) => [entry.item.key, entry]),
+  )
   /** The lines that something below still hangs from. */
   const wanted = new Set<LineKey>()
   /** The lines from the main one to each line, which its rows share. */
@@ -307,7 +309,7 @@ export function timelineGraph(model: TimelineModel, entries: readonly TimelineEn
     const last = model.lastIndex[entry.index]!
     const line = steps.get(entry.parent) ?? []
     let low = 0
-    for (let high = line.length; low < high; ) {
+    for (let high = line.length; low < high;) {
       const middle = (low + high) >> 1
       if (line[middle]!.index > last) high = middle
       else low = middle + 1
@@ -446,7 +448,7 @@ function endedBefore(): { add(end: number, row: number): void; lowestBy(moment: 
   const lowest: number[] = []
   const after = (moment: number): number => {
     let low = 0
-    for (let high = ends.length; low < high; ) {
+    for (let high = ends.length; low < high;) {
       const middle = (low + high) >> 1
       if (ends[middle]! > moment) high = middle
       else low = middle + 1

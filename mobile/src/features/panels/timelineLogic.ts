@@ -48,5 +48,5 @@ const END_REACH = 24;
 
 /** Whether a scroll stands at its end, so that what arrives next should come into view. */
 export function atEnd(scroll: { offset: number; height: number; content: number }): boolean {
-  return scroll.height > 0 && scroll.content - scroll.offset - scroll.height <= END_REACH;
+  return scroll.height > 0 && scroll.content > 0 && scroll.content - scroll.offset - scroll.height <= END_REACH;
 }

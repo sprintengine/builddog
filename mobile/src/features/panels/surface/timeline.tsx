@@ -45,8 +45,8 @@ const BEND = 8;
 const SCREEN_SHARE = 0.75;
 /** How many rows show above one that the list was started beside. */
 const LEAD = 2;
-/** How long rows that were just drawn take to be measured. */
-const MEASURE_MS = 50;
+/** How many earlier rows such a list gains each time the person nears its top. */
+const EARLIER = 50;
 
 export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const view = usePanelView();
@@ -75,18 +75,30 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
   const list = useRef<FlatList<TimelineListRow>>(null);
   const scroll = useRef({ offset: 0, height: 0, content: 0 });
   const following = useRef(false);
+  /** The first row that the list holds, and how often it has been started afresh. */
   const [start, setStart] = useState({ at: 0, times: 0 });
+  // Rows that the list has not measured can only be reached by drawing every row before them. So for one that is
+  // far away the list starts again beside it, and gains the rows above it as the person scrolls up.
+  const startBeside = (row: number) => {
+    scroll.current = { offset: 0, height: 0, content: 0 };
+    setStart(({ times }) => ({ at: Math.max(0, row - LEAD), times: times + 1 }));
+  };
   /** The selection that is already where the person sees it: the first one, and any that they pressed. */
   const seen = useRef(selected);
   const begin = Math.min(start.at, Math.max(0, rows.length - 1));
+  const addEarlier = () => {
+    if (begin > 0) setStart(({ times }) => ({ at: Math.max(0, begin - EARLIER), times }));
+  };
+  const drawn = useMemo(() => (begin === 0 ? rows : rows.slice(begin)), [rows, begin]);
   const at = rows.findIndex((row) => row.entry.item.key === selected);
   useEffect(() => {
     if (seen.current === selected) return;
     seen.current = selected;
     if (at < 0) return;
     following.current = false;
-    list.current?.scrollToIndex({ index: at, viewPosition: 0.5, animated: false });
-  }, [selected, at]);
+    if (at < begin) startBeside(at);
+    else list.current?.scrollToIndex({ index: at - begin, viewPosition: 0.5, animated: false });
+  }, [selected, at, begin]);
 
   const select = (key: string) => {
     if (view.inert || selection.readOnly) return;
@@ -107,12 +119,11 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
     <FlatList
       key={start.times}
       ref={list}
-      initialScrollIndex={begin}
       accessibilityLabel={String(node.props.label ?? "")}
-      data={rows}
+      data={drawn}
       keyExtractor={(row) => row.entry.item.key}
       renderItem={({ item: row, index }) => (
-        <Row row={row} first={index === 0} selected={row.entry.item.key === selected} onSelect={select} onFold={fold} />
+        <Row row={row} first={begin + index === 0} selected={row.entry.item.key === selected} onSelect={select} onFold={fold} />
       )}
       extraData={selected}
       nestedScrollEnabled
@@ -120,8 +131,12 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
       maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
       style={{ maxHeight: MAX_HEIGHT_POINTS[String(node.props.maxHeight ?? "none")] ?? screen.height * SCREEN_SHARE }}
       scrollEventThrottle={32}
+      // Only the person's own move brings the earlier rows, so that adding them cannot ask for more.
+      onScrollBeginDrag={addEarlier}
       onScroll={({ nativeEvent }) => {
-        scroll.current.offset = nativeEvent.contentOffset.y;
+        const { y } = nativeEvent.contentOffset;
+        if (y < scroll.current.offset && y < scroll.current.height) addEarlier();
+        scroll.current.offset = y;
         following.current = atEnd(scroll.current);
       }}
       onLayout={({ nativeEvent }) => {
@@ -131,16 +146,11 @@ export function TimelineView({ node }: { node: ComponentNode; path: string }) {
       onContentSizeChange={(_, content) => {
         scroll.current.content = content;
         if (following.current) list.current?.scrollToEnd({ animated: false });
+        else following.current = atEnd(scroll.current);
       }}
       // The row is too far away to have been measured. Walking there would draw every row between, so the
       // list starts again beside it.
-      onScrollToIndexFailed={({ index }) => {
-        // The row is too far away to have been measured. Walking there would draw every row between, so the
-        // list starts again beside it.
-        if (index !== begin) setStart(({ times }) => ({ at: Math.max(0, index - LEAD), times: times + 1 }));
-        // The list has just started there, and its rows are being measured now.
-        else setTimeout(() => list.current?.scrollToIndex({ index, animated: false }), MEASURE_MS);
-      }}
+      onScrollToIndexFailed={({ index }) => startBeside(begin + index)}
     />
   );
 }
@@ -300,23 +310,30 @@ function Quiet({ item }: { item: TimelineItemData }) {
   const lines = Boolean(item.added || item.removed);
   const quiet = [typography.meta, { color: colors.textMuted }];
   return (
-    <View style={styles.quiet}>
-      {item.kind === "branch" ? null : <Mark item={item} />}
-      {item.state === "failed" ? <Text style={[typography.meta, { color: colors.toneError }]}>{words.state.failed}</Text> : null}
-      {item.description ? (
-        <Text numberOfLines={1} style={[quiet, styles.shrink]}>
-          {item.description}
-        </Text>
-      ) : null}
-      {lines ? (
-        <Text style={[typography.meta, styles.digits]}>
-          {item.added ? <Text style={{ color: colors.toneGood }}>+{item.added}</Text> : null}
-          {item.added && item.removed ? " " : null}
-          {item.removed ? <Text style={{ color: colors.toneError }}>−{item.removed}</Text> : null}
-        </Text>
-      ) : null}
-      {took || since !== undefined ? (
-        <Text style={[quiet, styles.digits, styles.took]}>{since === undefined ? took : <Counting since={since} />}</Text>
+    // The counts take a line of their own before they cut the words off.
+    <View style={[styles.quiet, lines ? styles.wraps : null]}>
+      <View style={styles.did}>
+        {item.kind === "branch" ? null : <Mark item={item} />}
+        {item.state === "failed" ? <Text style={[typography.meta, { color: colors.toneError }]}>{words.state.failed}</Text> : null}
+        {item.description ? (
+          <Text numberOfLines={1} style={[quiet, styles.shrink]}>
+            {item.description}
+          </Text>
+        ) : null}
+      </View>
+      {lines || took || since !== undefined ? (
+        <View style={styles.counts}>
+          {lines ? (
+            <Text style={[typography.meta, styles.digits]}>
+              {item.added ? <Text style={{ color: colors.toneGood }}>+{item.added}</Text> : null}
+              {item.added && item.removed ? " " : null}
+              {item.removed ? <Text style={{ color: colors.toneError }}>−{item.removed}</Text> : null}
+            </Text>
+          ) : null}
+          {took || since !== undefined ? (
+            <Text style={[quiet, styles.digits, styles.took]}>{since === undefined ? took : <Counting since={since} />}</Text>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -337,7 +354,10 @@ const styles = StyleSheet.create({
   unfolding: { paddingLeft: space.sm },
   card: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.lg, paddingVertical: CARD_PADDING - 1, gap: space["2xs"], minHeight: controlSize.md },
   dashed: { borderStyle: "dashed" },
-  quiet: { flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 },
+  quiet: { flexDirection: "row", alignItems: "center", columnGap: space.sm, rowGap: space["2xs"], minWidth: 0 },
+  wraps: { flexWrap: "wrap" },
+  did: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
+  counts: { flexDirection: "row", alignItems: "center", gap: space.sm, flexGrow: 1, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
   digits: { fontVariant: ["tabular-nums"] },
   took: { marginLeft: "auto" },

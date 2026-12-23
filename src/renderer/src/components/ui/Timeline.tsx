@@ -601,7 +601,8 @@ function Item({
     ) : item.icon ? (
       renderIcon(item.icon)
     ) : null
-  const quiet = Boolean(description) || added > 0 || removed > 0 || state === 'failed' || took !== null
+  const changed = added > 0 || removed > 0
+  const quiet = Boolean(description) || changed || state === 'failed' || took !== null
   return (
     <div
       id={id}
@@ -659,21 +660,34 @@ function Item({
         {state === 'done' || state === 'abandoned' ? <span className="sr-only">, {words.state[state]}</span> : null}
       </span>
       {quiet ? (
-        <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-meta text-[color:var(--text-muted)]">
-          {header ? null : mark}
-          {state === 'failed' ? (
-            <span className="shrink-0 text-[color:var(--tone-error)]">{words.state.failed}</span>
+        <span
+          className={`flex min-w-0 items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)] ${
+            // The counts take a line of their own before they cut the words off.
+            changed ? 'flex-wrap' : ''
+          }`}
+        >
+          {(mark && !header) || state === 'failed' || description ? (
+            <span className="flex min-w-0 max-w-full items-center gap-1.5">
+              {header ? null : mark}
+              {state === 'failed' ? (
+                <span className="shrink-0 text-[color:var(--tone-error)]">{words.state.failed}</span>
+              ) : null}
+              {description ? <span className="min-w-0 truncate">{description}</span> : null}
+            </span>
           ) : null}
-          {description ? <span className="min-w-0 truncate">{description}</span> : null}
-          <DiffStatPill
-            added={added}
-            removed={removed}
-            ariaLabel={[
-              ...(added > 0 ? [words.linesAdded(added)] : []),
-              ...(removed > 0 ? [words.linesRemoved(removed)] : []),
-            ].join(', ')}
-          />
-          {took === null ? null : <span className="ml-auto shrink-0 tabular-nums">{took}</span>}
+          {changed || took !== null ? (
+            <span className="flex shrink-0 grow items-center gap-1.5">
+              <DiffStatPill
+                added={added}
+                removed={removed}
+                ariaLabel={[
+                  ...(added > 0 ? [words.linesAdded(added)] : []),
+                  ...(removed > 0 ? [words.linesRemoved(removed)] : []),
+                ].join(', ')}
+              />
+              {took === null ? null : <span className="ml-auto shrink-0 tabular-nums">{took}</span>}
+            </span>
+          ) : null}
         </span>
       ) : null}
     </div>
