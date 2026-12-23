@@ -100,7 +100,8 @@ export function computeBoardLaneDropIndex(cards: readonly { top: number; height:
   return cards.length
 }
 
-function dropIndexIn(list: HTMLOListElement, clientY: number): number {
+/** The drop index for a pointer over a list of cards. A folded list's cards take no place, so a drop goes last. */
+export function dropIndexIn(list: HTMLOListElement, clientY: number): number {
   const cards = Array.from(list.querySelectorAll('[data-task-card]'), (card) => card.getBoundingClientRect())
   return computeBoardLaneDropIndex(cards, clientY)
 }

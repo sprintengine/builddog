@@ -38,7 +38,8 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import CliIcon from '../../CliIcon'
 import { harnessName } from '../../panels/agentChat/subagentIcon'
-import { BoardLane, BoardLaneDropIndicator } from '../../ui/BoardLane'
+import { BoardLane, BoardLaneDropIndicator, dropIndexIn } from '../../ui/BoardLane'
+import { GroupHeader } from '../../ui/GroupHeader'
 import { StackedProgress } from '../../ui/StackedProgress'
 import { TaskCard, TaskCardFooterText } from '../../ui/TaskCard'
 import { Tooltip } from '../../ui/Tooltip'
@@ -98,6 +99,11 @@ type BoardContextValue = {
   hintId: string
   /** The board has an `onMove`: without one, its cards stay where the panel puts them. */
   movable: boolean
+  /** The lanes are the groups of one list, rather than columns side by side. */
+  list: boolean
+  /** Whether a lane's group is open, while the board is a list. */
+  groupOpen(lane: ComponentNode): boolean
+  setGroupOpen(lane: string, open: boolean): void
   startDrag(card: string, lane: string): void
   over(lane: string, rawIndex: number): void
   leave(lane: string): void
@@ -118,13 +124,23 @@ function useBoard(): BoardContextValue {
   return value
 }
 
-/** A Board: its lanes side by side, the board's row scrolling past their floor. */
+/**
+ * A Board: its lanes side by side, the board's row scrolling past their floor,
+ * or one under the other as the groups of a list. A card is the same card in
+ * both, and it moves the same way.
+ */
 export function BoardView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const hintId = useId()
   const container = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [said, setSaid] = useState('')
+  // The groups that the person opened or folded; any other is as its lane says.
+  const [groups, setGroups] = useState<Readonly<Record<string, boolean>>>({})
+  const list = node.props.layout === 'list'
+  const setGroupOpen = useCallback((lane: string, open: boolean) => {
+    setGroups((now) => (now[lane] === open ? now : { ...now, [lane]: open }))
+  }, [])
   // The card that a keyboard move just moved, focused again once, on the render that moves it.
   const focusCard = useRef<string | null>(null)
   // The newest keyboard move while the worker has yet to deal with it, and where it put the card.
@@ -201,6 +217,9 @@ export function BoardView({ node, path }: Props): JSX.Element {
       drag,
       hintId,
       movable: onMove !== undefined,
+      list,
+      groupOpen: (lane) => groups[laneId(lane)] ?? lane.props.defaultOpen !== false,
+      setGroupOpen,
       startDrag: (card, lane) => {
         if (view.inert) return
         setDrag({ cardId: card, fromLaneId: lane, overLaneId: null, rawIndex: 0 })
@@ -253,6 +272,8 @@ export function BoardView({ node, path }: Props): JSX.Element {
         if (!move || edit === null) return
         // The moved card's element is moved or drawn afresh, which drops its focus: give it back once.
         focusCard.current = card
+        // A card in a folded group takes no focus, so the group that it moved to opens.
+        setGroupOpen(move.toLaneId, true)
         const moved = applyBoardMove(lanes, move)
         const landed = locate(moved, card)
         following.current = landed ? { card, edit, lane: laneId(landed.lane), index: landed.index } : null
@@ -274,10 +295,11 @@ export function BoardView({ node, path }: Props): JSX.Element {
         if (send(move) === null) return
         // The menu gives focus back to the card as it closes; the card is drawn afresh in its new lane.
         focusCard.current = card
+        setGroupOpen(lane, true)
         say(applyBoardMove(lanes, move), card, t.moved)
       },
     }),
-    [drag, hintId, onMove, lanes, view, send, say],
+    [drag, hintId, onMove, lanes, view, send, say, list, groups, setGroupOpen],
   )
 
   return (
@@ -287,7 +309,8 @@ export function BoardView({ node, path }: Props): JSX.Element {
         role="group"
         aria-label={String(node.props.label ?? '')}
         data-component-board=""
-        className="flex min-h-0 min-w-0 gap-3 overflow-x-auto"
+        data-component-board-layout={list ? 'list' : 'lanes'}
+        className={list ? 'flex min-w-0 flex-col gap-3' : 'flex min-h-0 min-w-0 gap-3 overflow-x-auto'}
       >
         <ColumnContext.Provider value={true}>
           {lanes.map((lane) => (
@@ -323,10 +346,27 @@ function LaneView({ node, path }: Props): JSX.Element {
           ? 'source'
           : 'default'
   const items: ReactNode[] = cards.map((card) => (
-    <BoardCardView key={`card:${cardId(card)}`} node={card} path={`${path}/card:${cardId(card)}`} laneId={id} />
+    <BoardCardView
+      key={`card:${cardId(card)}`}
+      node={card}
+      path={`${path}/card:${cardId(card)}`}
+      laneId={id}
+      icon={node.props.icon}
+    />
   ))
   if (drag && open && drag.overLaneId === id)
     items.splice(Math.min(drag.rawIndex, items.length), 0, <BoardLaneDropIndicator key="drop" />)
+  const feet = foot.map((each, index) => (
+    <div key={each.key ?? `#${index}`} className="flex min-w-0 flex-col gap-1.5">
+      {view.renderChildren(each.children, `${path}/foot:${each.key ?? index}`)}
+    </div>
+  ))
+  if (board.list)
+    return (
+      <LaneGroup node={node} state={state} count={cards.length} foot={feet}>
+        {items}
+      </LaneGroup>
+    )
   return (
     <BoardLane
       label={String(node.props.title ?? '')}
@@ -343,16 +383,10 @@ function LaneView({ node, path }: Props): JSX.Element {
       flipKey={cards.map(cardId).join(',')}
       state={state}
       minWidth={200}
+      // The page behind a board has no fill of its own, so the lanes and their cards carry their own edges.
+      surface
       {...(typeof node.props.emptyText === 'string' ? { emptyText: node.props.emptyText } : {})}
-      {...(foot.length
-        ? {
-            foot: foot.map((each, index) => (
-              <div key={each.key ?? `#${index}`} className="flex min-w-0 flex-col gap-1.5">
-                {view.renderChildren(each.children, `${path}/foot:${each.key ?? index}`)}
-              </div>
-            )),
-          }
-        : {})}
+      {...(feet.length ? { foot: feet } : {})}
       {...(drag && open
         ? {
             dnd: {
@@ -366,6 +400,76 @@ function LaneView({ node, path }: Props): JSX.Element {
     >
       {items}
     </BoardLane>
+  )
+}
+
+/**
+ * A lane as a group of the board's list: its name and count over its cards as
+ * rows. The group folds, and a card can be dropped on one that is folded or
+ * empty. An empty group is its header alone, since its count says so.
+ */
+function LaneGroup({
+  node,
+  state,
+  count,
+  foot,
+  children,
+}: {
+  node: ComponentNode
+  state: 'default' | 'dimmed' | 'legal-drop-target' | 'source'
+  count: number
+  foot: ReactNode[]
+  children: ReactNode
+}): JSX.Element {
+  const board = useBoard()
+  const rows = useRef<HTMLOListElement | null>(null)
+  const bodyId = useId()
+  const id = laneId(node)
+  const title = String(node.props.title ?? '')
+  const open = board.groupOpen(node)
+  const takes = board.drag !== null && accepts(node)
+  return (
+    <section
+      aria-label={title}
+      data-component-lane={id}
+      className={[
+        'min-w-0 rounded-sm transition-colors',
+        state === 'legal-drop-target' ? 'ring-1 ring-[color:var(--accent-primary)]' : '',
+        state === 'dimmed' ? 'opacity-40' : '',
+      ].join(' ')}
+      {...(takes
+        ? {
+            onDragOver: (event) => {
+              if (!rows.current) return
+              event.preventDefault()
+              event.dataTransfer.dropEffect = 'move'
+              board.over(id, dropIndexIn(rows.current, event.clientY))
+            },
+            onDragLeave: (event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) board.leave(id)
+            },
+            onDrop: (event) => {
+              event.preventDefault()
+              board.drop(id)
+            },
+          }
+        : {})}
+    >
+      <GroupHeader
+        title={title}
+        count={typeof node.props.count === 'number' ? node.props.count : count}
+        expanded={open}
+        onExpandedChange={(next) => board.setGroupOpen(id, next)}
+        controls={bodyId}
+        className="rounded-sm"
+      />
+      <div id={bodyId} hidden={!open}>
+        <ol ref={rows} className="flex flex-col">
+          {children}
+        </ol>
+        {foot}
+      </div>
+    </section>
   )
 }
 
@@ -386,7 +490,16 @@ function footerOf(node: ComponentNode, path: string, render: (children: Componen
   )
 }
 
-function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string }): JSX.Element {
+function BoardCardView({
+  node,
+  path,
+  laneId: lane,
+  icon,
+}: Props & {
+  laneId: string
+  /** The lane's glyph, which a row of the list shows, since it is not under a column's heading. */
+  icon: unknown
+}): JSX.Element {
   const view = useComponents()
   const board = useBoard()
   const id = cardId(node)
@@ -413,8 +526,14 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
   return (
     <>
       <TaskCard
-        variant="card"
-        leading={null}
+        variant={board.list ? 'row' : 'card'}
+        leading={
+          board.list && typeof icon === 'string' ? (
+            <span className="flex text-[color:var(--text-subtle)]">
+              <ComponentIcon name={icon} className="icon-sm" ink="inherit" />
+            </span>
+          ) : null
+        }
         title={String(node.props.title ?? '')}
         ariaLabel={String(node.props.title ?? '')}
         {...(typeof node.props.description === 'string' && node.props.description
