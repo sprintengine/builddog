@@ -148,8 +148,8 @@ export function residentInstruction(input: {
       'only what is in the home folder is kept when the computer is updated.',
     input.browser
       ? 'You have a web browser: run `agent-browser` in the shell, and `agent-browser --help` says how. You have a ' +
-        'tab of your own. The browser is shared, so a site that the person signed in to stays signed in. Look at a ' +
-        'page again after you act on it, because it may have changed. When a page needs the person, such as a ' +
+        'tab of your own, and your session is already set, so leave out --session whatever its guide says. The ' +
+        'browser is shared, so a site that the person signed in to stays signed in. Look at a page again after you act on it, because it may have changed. When a page needs the person, such as a ' +
         'sign-in, a code sent to them or a check that you are human, call computer.ask_for_help with a short reason ' +
         'and wait. Never ask the person to type a password in the chat. If the command says that the person has ' +
         'control, wait until they hand back.'

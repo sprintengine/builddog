@@ -112,6 +112,8 @@ export function createSharedBrowser(input: {
         AGENT_BROWSER_SOCKET_DIR: sessions,
         // A command whose tab was closed fails, where it would otherwise move to another agent's tab.
         AGENT_BROWSER_PIN_TAB: '1',
+        // The profile keeps the logins. A copy that `--restore` kept beside it could bring an old one back.
+        AGENT_BROWSER_RESTORE_SAVE: 'never',
       }),
       async pageOf(resident) {
         try {

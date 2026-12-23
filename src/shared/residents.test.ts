@@ -88,7 +88,15 @@ test('its instructions carry its name, job and notes, and speak of a browser onl
     browser: true,
   }
   const text = residentInstruction(input)
-  for (const part of ['Biscuit', input.job, input.folder, input.notesPath, input.notes, 'computer.ask_for_help'])
+  for (const part of [
+    'Biscuit',
+    input.job,
+    input.folder,
+    input.notesPath,
+    input.notes,
+    'computer.ask_for_help',
+    'your session is already set',
+  ])
     assert.ok(text.includes(part), part)
   assert.ok(!residentInstruction({ ...input, browser: false }).includes('agent-browser'))
 })

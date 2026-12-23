@@ -123,7 +123,9 @@ refuse, so it runs with `--no-sandbox` and the container is the wall around it.
   ours, written to `~/.local/bin` when the server starts, that starts Chrome through the server, gives the agent its tab, and runs
   the real command. While the person has control it refuses, in words that tell
   the agent to wait. This keeps the two from fighting over the mouse. It is not
-  a security wall.
+  a security wall. The command's own guide tells agents to name a session, so
+  the script drops `--session` and every other flag and variable that chooses
+  another browser or profile, and refuses `connect`.
 - **Watching.** The server talks to Chrome's DevTools port on loopback, and
   sends JPEG frames to clients on the protocol. It shows the tab that
   `agent-browser` wrote down as the session's own. This has fewer parts than
@@ -134,9 +136,19 @@ refuse, so it runs with `--no-sandbox` and the container is the wall around it.
   tab until it hands back. A window that the page opens meanwhile, as a sign-in
   does, becomes the agent's tab, and when it closes the page before it does. One client at a time. Control ends by itself when
   that client's connection closes.
+- **Drop-down lists.** Headless Chrome draws the open list of a `<select>`
+  outside the page, where no frame shows it. While a client has control the
+  server gives the page a style, `appearance: base-select`, that has Chrome draw
+  the list in the page. The style is taken away at hand back. A drop-down may
+  look a little different meanwhile. Two kinds are not reached, so their lists
+  stay out of sight: those in a frame of another site, and those in a shadow
+  root.
 - **Asking for help.** The agent calls `computer.ask_for_help` with a short
   reason, such as a sign-in. Its state becomes `needs-you` and the call waits
-  until the person hands back, or for 30 minutes. What is typed goes only to the page and is
+  until the person hands back, or for 30 minutes. Codex ends a tool call after 5
+  minutes, and Claude Code after 30 in which the server is silent, so in the
+  container both are told to allow 31. Agents on other CLIs keep their CLI's own
+  limit. What is typed goes only to the page and is
   never logged.
 
 The server is told what it is with variables. The container is started with

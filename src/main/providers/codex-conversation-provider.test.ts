@@ -2091,6 +2091,12 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
     ],
     env: { BUILDDOG_MCP_SECRET_1: 'acme' },
   })
+  // A server with a tool that waits for a person says how long, as Codex gives up after 5 minutes otherwise.
+  const waits = { id: 'builddog', name: 'BuildDog', transport: 'stdio' as const, command: 'x' }
+  expect(codexMcpServerArgs([{ ...waits, toolTimeoutMs: 1_860_000 }], {}).args.join(' ')).toContain(
+    '"tool_timeout_sec" = 1860',
+  )
+  expect(codexMcpServerArgs([waits], {}).args.join(' ')).not.toContain('tool_timeout_sec')
   // A dotted id would be read as a deeper config path: refused, never mis-set.
   expect(() => codexMcpServerArgs([{ id: 'acme.tools', name: 'Acme', transport: 'stdio', command: 'x' }], {})).toThrow(
     /its id "acme\.tools" is empty or has a dot in it/,
