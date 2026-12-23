@@ -870,7 +870,8 @@ this machine's own windows do; nothing in it is specific to a phone.
   host name earns one. BuildDog asks no site for its icon, since that would be
   a request that an agent's words made. Words that are not the address show
   it before the click: when the pointer rests on them, and on the phone when
-  the link is held.
+  the link is held. On the desktop a pull request of the chat's own says its
+  title and state instead, from what the chat already holds.
 - **HTML in a reply.** `<details>`, `<summary>`, `<br>`, `<kbd>`, `<sub>`,
   `<sup>` and `<mark>` are drawn when they have no attributes and each has its
   partner. All other HTML shows as the text it is, as does any HTML in a
