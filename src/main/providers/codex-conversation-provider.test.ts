@@ -2169,7 +2169,7 @@ test('an installed extension’s server keeps its env in its own table, out of t
   })
 })
 
-test("the key of a server that the person added for every project is not on the app-server's command line", async () => {
+test("an env value of a server that the person added for every project goes in the app-server's environment, not on its command line", async () => {
   const server = { name: 'Server', transport: 'stdio' as const, command: 'x' }
   const servers: ConversationMcpServer[] = [
     { ...server, id: 'local_tools_search', env: { DEBUG: 'on' } },

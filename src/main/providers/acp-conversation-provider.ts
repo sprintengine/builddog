@@ -2213,8 +2213,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     child.stdin.on('error', () => undefined)
     // Set while the agent is asked to open a session with the added servers.
     let openingWithAdded = false
+    // Set when the agent ended by itself, rather than by `dispose`.
+    let endedByItself = false
     child.on('close', () => {
       if (state.child !== child) return
+      endedByItself = true
       state.child = undefined
       state.connection = undefined
       // It never answered with the channel's options, and is started again without them.
@@ -2413,6 +2416,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       } else session = await fresh()
       openingWithAdded = false
       state.addedServers = generation
+      // Another set opened, so the refused one is tried again when it is back.
+      if (!refused) state.refusedServers = undefined
       // For the chat's MCP card. ACP does not say how a server connected, so
       // one that was handed over has no state.
       const words = copy.server.acpConversationProvider
@@ -2479,6 +2484,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       await Promise.race([initialize(), spawnFailed])
     } catch (error) {
       const sideOpened = state.side !== undefined
+      // A Stop, or a chat that was settled, ended this start: nothing was
+      // refused, and no other agent is wanted.
+      const calledOff = state.cancelled || state.closed || (state.child !== child && !endedByItself)
       dispose(state)
       // Whatever stopped it before the channel was open may be the channel's
       // own options, so it is tried without them, which says any other reason.
@@ -2499,7 +2507,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       }
       // An added server may be why the session did not open, so the chat is
       // tried without them, unless the agent gave another reason.
-      if (openingWithAdded && !state.closed && !acpErrorFailure(error, profile)) throw new AcpAddedServersError()
+      if (openingWithAdded && !calledOff && !acpErrorFailure(error, profile)) throw new AcpAddedServersError()
       // Not a sign-in problem, so without the sign-in hint.
       if (error instanceof AcpModelSelectionError || error instanceof AcpAgentVersionError) throw error
       // What it printed as it went is all read once it has closed.

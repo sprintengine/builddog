@@ -4,7 +4,7 @@
 // was handed; no server is started.
 
 import { spawn } from 'node:child_process'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { ConversationEvent, ConversationMcpServer } from '../../shared/conversation-runtime'
 import { clearMcpServerStatus, mcpServerStatusFor } from '../mcp-server-status/registry'
@@ -64,6 +64,7 @@ function chat(
     picked?: ConversationMcpServer[]
     env?: Record<string, string>
     startupTimeoutMs?: number
+    cancelGraceMs?: number
   } = {},
 ) {
   const profile = options.profile ?? { ...ACP_PROFILES[1]!, sideChannel: undefined }
@@ -81,6 +82,7 @@ function chat(
         return spawn(process.execPath, ['-e', agent], { stdio: ['pipe', 'pipe', 'pipe'], env: launch.env })
       }) as unknown as typeof spawn,
       startupTimeoutMs: options.startupTimeoutMs ?? 5_000,
+      ...(options.cancelGraceMs ? { cancelGraceMs: options.cancelGraceMs } : {}),
     },
   )
   const input: MockAdapterSessionInput = {
@@ -225,6 +227,47 @@ test('a server switched off or on while the chat runs is gone or there at its ne
     expect(told.map((entry) => entry.method)).toEqual(['session/load'])
     expect(names(told)).toEqual(['builddog', 'other'])
     expect(c.card()).toEqual([{ id: 'other' }])
+  } finally {
+    c.provider.disposeAll?.()
+  }
+})
+
+for (const how of ['stopped', 'put to rest'])
+  test(`a chat that is ${how} while its session opens with a server starts no other agent, and keeps the server`, async () => {
+    const c = chat({ env: { HANGS: 'slow' }, startupTimeoutMs: 1_500, cancelGraceMs: 50 })
+    try {
+      await c.start()
+      c.servers.added = [stdio('slow')]
+      const turn = c.told().catch(() => undefined)
+      await vi.waitFor(() => expect(c.spawned).toHaveLength(2))
+      // Long enough for the agent to be asked for the session, and well inside its time to answer.
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      if (how === 'stopped') await c.provider.interrupt!({ sessionId: 'session' } as never)
+      else expect(c.provider.disposeChildProcess!('session', { force: true })).toBe(true)
+      await turn
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(c.spawned).toHaveLength(2)
+      expect([...c.provider.listLiveSessions!()].map((live) => live.hasChildProcess)).toEqual([false])
+      // Nothing refused the server, so the next turn tries it first: one agent with it, then one without.
+      expect(names(await c.told())).toEqual(['builddog'])
+      expect(c.spawned).toHaveLength(4)
+    } finally {
+      c.provider.disposeAll?.()
+    }
+  })
+
+test('a refused server that is switched off and on again is tried again', async () => {
+  const c = chat({ env: { REFUSES: 'broken' }, added: [stdio('broken'), stdio('mine')] })
+  try {
+    await c.start()
+    expect(c.spawned).toHaveLength(2)
+    c.servers.added = [stdio('mine')]
+    expect(names(await c.told())).toEqual(['builddog', 'mine'])
+    expect(c.spawned).toHaveLength(3)
+    c.servers.added = [stdio('broken'), stdio('mine')]
+    expect(names(await c.told())).toEqual(['builddog'])
+    // One agent with the servers and, as it still refuses them, one without.
+    expect(c.spawned).toHaveLength(5)
   } finally {
     c.provider.disposeAll?.()
   }
