@@ -15,7 +15,6 @@ type Machine = SavedSshEnvironment & { state: string; container: SavedContainer 
 function setup() {
   const calls: string[] = []
   let saved: Machine | null = null
-  let held = false
   const heard = { changed: () => {}, connected: (_: { id: string }) => {}, used: (_: string) => {} }
   const world = {
     calls,
@@ -23,6 +22,7 @@ function setup() {
     now: 1_000,
     tag: 'builddog-agent:one',
     availability: 'on' as 'on' | 'off' | 'policy',
+    agent: 'claude-code',
     browser: true,
     working: false,
     // What the stand-in Docker does next.
@@ -62,14 +62,12 @@ function setup() {
     list: () => (saved ? [saved] : []),
     addContainer: (entry) => {
       saved = { ...entry, state: 'idle' }
-      held = false
       heard.changed()
     },
     updateContainer: (_id, patch) => set(patch),
     docker: () => docker,
     startResidentsContainer: async (id) => {
       if (!world.inDocker) return { ok: false, message: 'no such container' }
-      if (held) return { ok: false, message: 'not connected' }
       calls.push('start')
       set({ stopped: false }, 'connected')
       heard.connected({ id })
@@ -79,11 +77,6 @@ function setup() {
       calls.push('stop')
       set({ stopped: true }, 'idle')
       return { ok: true }
-    },
-    // As the person's own Disconnect: nothing connects it again in the background.
-    disconnect: () => {
-      held = true
-      set({}, 'idle')
     },
     rest: () => set({}, 'idle'),
     forget: async () => {
@@ -118,7 +111,7 @@ function setup() {
       },
       installAgent: async (_id, cli) => {
         calls.push(`install ${cli}`)
-        set({ agents: [cli] })
+        set({ agents: [...(saved!.container.agents ?? []), cli] })
         return { ok: true }
       },
     },
@@ -126,7 +119,7 @@ function setup() {
     volumes: { loginsVolume: 'builddog-logins-residents', agentsVolume: 'builddog-agents' },
     availability: () => world.availability,
     browserAllowed: () => world.browser,
-    agent: () => 'claude-code',
+    agent: () => world.agent,
     hostLabel: 'this Mac',
     now: () => world.now,
   })
@@ -180,6 +173,17 @@ test('another image makes it again on the same home once no agent works, and nev
     'install claude-code',
   ])
   expect(computer.saved()!.container.name).toBe(before)
+})
+
+test('an update installs every agent CLI that it had again, for the chats that began on another one', async () => {
+  const { computer, world, calls } = setup()
+  await computer.ensure()
+  world.agent = 'codex'
+  await computer.ensure()
+  world.tag = 'builddog-agent:two'
+  calls.length = 0
+  expect(await computer.ensure()).toMatchObject({ ok: true })
+  expect(calls.filter((call) => call.startsWith('install'))).toEqual(['install codex', 'install claude-code'])
 })
 
 test('a policy that takes the browser away makes it again without one', async () => {

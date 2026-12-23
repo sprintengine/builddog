@@ -938,6 +938,8 @@ export class SshEnvironments {
     // A chat's container stopped while its chat rests: nothing in the background starts it.
     if (this.stopped(id)) return false
     if (this.get(id)?.container && containerPolicyRefusal()) return false
+    // The agents' computer is listed before Docker has made it, and a window asks for each machine that is listed.
+    if (isResidentsContainer(this.get(id)) && this.get(id)?.container?.provisioning) return false
     if (machine.current()) return true
     const timer = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref?.())
     return Promise.race([
@@ -1082,7 +1084,12 @@ export class SshEnvironments {
   async startResidentsContainer(id: string, ms = 120_000): Promise<SshEnvironmentResult> {
     if (!isResidentsContainer(this.get(id)))
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
-    return this.startContainer(id, ms)
+    // A connect that failed before, such as while Docker was off, holds a machine. This asks Docker again.
+    if (!this.connection(id)) this.rest(id)
+    const started = await this.startContainer(id, ms)
+    if (started.ok) return started
+    const said = this.machines.get(id)?.summary().stateText ?? ''
+    return { ok: false, message: copy.main.environments.container.residentsComputer.didNotStart(said) }
   }
 
   private async startContainer(id: string, ms: number): Promise<SshEnvironmentResult> {

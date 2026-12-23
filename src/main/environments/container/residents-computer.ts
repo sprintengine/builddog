@@ -47,8 +47,7 @@ export type ResidentsMachines = {
   docker(host: ContainerHost, engine?: DockerEngine | null): DockerDriver
   startResidentsContainer(id: string): Promise<Result>
   stopResidentsContainer(id: string): Promise<Result>
-  disconnect(id: string): unknown
-  /** As `disconnect`, for one that is connected again in the background afterwards. */
+  /** Let its session go, for one that is connected again in the background afterwards. */
   rest(id: string): void
   forget(id: string, options: { recordOnly: true; residents: true }): Promise<Result>
   connection(id: string): { environmentId: string | null; owner: Pick<StudioClient, 'request' | 'supports'> } | null
@@ -77,6 +76,8 @@ export class ResidentsComputer {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
   private readonly now: () => number
+  /** The agent CLIs to install again, since the container was made again. */
+  private readonly owed = new Set<string>()
   private readonly listeners = new Set<(computer: ResidentComputer) => void>()
   private phase: 'making' | 'starting' | null = null
   private steps: string[] = []
@@ -226,6 +227,13 @@ export class ResidentsComputer {
       const installed = await this.deps.containers.installAgent(id, this.deps.agent())
       if (!installed.ok) return installed
     }
+    // The others that it had before it was made again: a chat stays on the CLI that it began with.
+    for (const cli of [...this.owed]) {
+      const has = this.saved()?.container.agents?.includes(cli)
+      const installed = has ? { ok: true as const } : await this.deps.containers.installAgent(id, cli)
+      if (installed.ok) this.owed.delete(cli)
+      else this.log(`${cli} was not installed again on the agents' computer: ${installed.message}`)
+    }
     const environmentId = this.deps.machines.connection(id)?.environmentId
     return environmentId ? { ok: true, environmentId } : { ok: false, message: said.didNotSayWhoItIs }
   }
@@ -268,8 +276,11 @@ export class ResidentsComputer {
     const said = copy.main.environments.container.residentsComputer
     this.phase = 'making'
     const lost = before === null || before.container.provisioning === true
-    const built = await this.deps.containers.ensureBuilt(HOST, image, () =>
-      this.step(said.building(this.deps.hostLabel)),
+    const built = await this.deps.containers.ensureBuilt(
+      HOST,
+      image,
+      () => this.step(said.building(this.deps.hostLabel)),
+      before?.container ?? null,
     )
     if (!built.ok) return { ...built, gone: lost }
     if (this.stopAsked) return { ok: false, message: said.stoppedMeanwhile, gone: lost }
@@ -321,6 +332,7 @@ export class ResidentsComputer {
     let ran = await docker.run(residentsRunInput(input), { timeoutMs: this.timing.runMs })
     if (ran.ok) ran = await docker.prepareLogins(name, context, { timeoutMs: this.timing.runMs })
     if (!ran.ok) return { ok: false, message: said.didNotStart(ran.said), gone: true }
+    for (const cli of before?.container.agents ?? []) this.owed.add(cli)
     this.deps.machines.updateContainer(id, {
       image: image.tag,
       residentsBrowser: browser,
@@ -407,7 +419,7 @@ export class ResidentsComputer {
       const { id, container } = saved
       // Marked stopped first, so that nothing in the background starts it again.
       this.deps.machines.updateContainer(id, { stopped: true })
-      this.deps.machines.disconnect(id)
+      this.deps.machines.rest(id)
       const docker = this.docker(container)
       const context = container.context ?? null
       const time = { timeoutMs: this.timing.runMs }

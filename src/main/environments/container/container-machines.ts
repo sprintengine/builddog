@@ -425,25 +425,33 @@ export class ContainerMachines {
   /**
    * An image that is never published (residents-image.ts), built on a host
    * when it is not there yet. The Docker that has it, or why not, in words.
-   * `onBuilding` is told only when it has to be built.
+   * `onBuilding` is told only when it has to be built. A container that was
+   * made `before` stays with the Docker that has its volumes, so the image is
+   * built there, whichever Docker is the current one now.
    */
   async ensureBuilt(
     host: ContainerHost,
     image: ContainerImage,
     onBuilding: () => void,
+    before: (DockerEngine & { context?: string | null }) | null = null,
   ): Promise<{ ok: true; context: string | null; engine: DockerEngine | null } | { ok: false; message: string }> {
     const refused = containerPolicyRefusal()
     if (refused) return { ok: false, message: refused }
     if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
-    const found = await this.status(host)
-    if (found.state !== 'ready') return { ok: false, message: found.words }
-    const context = found.context ?? null
-    const engine = engineOf(found)
+    const current = before ? null : await this.status(host)
+    if (current && current.state !== 'ready') return { ok: false, message: current.words }
+    const context = (before ?? current)?.context ?? null
+    const engine = engineOf(before ?? current)
     const docker = await this.docker(host, { engine })
     const { status } = await docker.status(
       { image: image.tag, context, where: this.deps.hostLabel(host) },
       { timeoutMs: this.timing.statusMs },
     )
+    if (status.state !== 'ready') return { ok: false, message: status.words }
+    // `default` is whichever Docker is the current one, so once that is another the volumes are out of reach.
+    const now = status.context || 'default'
+    if (before && (context ?? 'default') === 'default' && now !== 'default')
+      return { ok: false, message: copy.main.environments.container.residentsComputer.inAnotherDocker(now) }
     if (!status.imageReady) {
       onBuilding()
       const unbuilt = await this.buildImage(host, image, context, engine)
