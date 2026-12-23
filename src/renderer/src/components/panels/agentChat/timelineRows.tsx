@@ -33,6 +33,7 @@ import {
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { openFileSurface } from '../../../utils/openFileSurface'
 import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
+import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
@@ -853,7 +854,7 @@ function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: Tr
 
 const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: TranscriptToolEntry[] }) {
   const context = useConversationLinkContext()
-  const { settled, running, kind, failed, summary, lines } = useMemo(() => {
+  const { settled, running, kind, failed, summary, lines, pictures } = useMemo(() => {
     const settled = tools.filter((tool) => tool.status !== 'running')
     return {
       settled,
@@ -863,6 +864,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       // The lines that the run's file edits added and removed, as the pill
       // after its words shows them; absent when none of its steps edited one.
       lines: stepsLineCounts(settled.map(lineCountedStep)),
+      pictures: picturesOfSteps(settled),
     }
   }, [tools])
   const linesWords = lines
@@ -914,6 +916,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       ) : (
         settled.map(step)
       )}
+      {pictures.length ? <StepPictures pictures={pictures} /> : null}
       {running.map(step)}
     </div>
   )

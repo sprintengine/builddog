@@ -50,6 +50,20 @@ export function toolPicture(tool: RowTool): ToolPicture | null {
   return { placement: "expanded", label: path.trim().split(/[\\/]/u).at(-1) || copy.phone.conversations.conversationImageLogic.image };
 }
 
+/** A picture that a step read or returned: `image` is its place among those that the step returned. */
+export type StepPicture = { toolUseId: string; image?: number; label: string };
+
+/** The pictures that a run's steps read or returned, in their order. One that Codex made shows under its own step. */
+export function picturesOfSteps(tools: readonly RowTool[]): StepPicture[] {
+  return tools.flatMap((tool): StepPicture[] => {
+    if (tool.status !== "ok") return [];
+    if (tool.images?.length)
+      return tool.images.map((path, image) => ({ toolUseId: tool.id, image, label: path.split(/[\\/]/u).at(-1) || path }));
+    const picture = toolPicture(tool);
+    return picture?.placement === "expanded" ? [{ toolUseId: tool.id, label: picture.label }] : [];
+  });
+}
+
 /**
  * The size a picture is drawn at: its own proportions, as wide as the space
  * allows but never taller than `maxHeight`, and never blown up past its own

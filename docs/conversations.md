@@ -848,6 +848,11 @@ this machine's own windows do; nothing in it is specific to a phone.
   the web is asked for only once the person taps it.
   A picture opens larger in the app, and the desktop's arrow keys walk the
   pictures of the same message or turn (`pictureViewer.tsx`).
+- **What the agent looked at.** The pictures that a run's steps read or
+  returned stand small under the run, at most four of them and then a count
+  (`toolRows/StepPictures.tsx`, and `picturesOfSteps` on the phone). Each is
+  read as its step's own picture is, so a paired machine hands it over by the
+  step and never by its path.
 - **Video and sound in a reply.** A reply names one as it names a picture
   (`![the demo](demo.mp4)`), and only as a file on the chat's own machine. It
   is the file's name until the person plays it, and only then is it read, with
