@@ -32,11 +32,3 @@ export function useDesktopsAgents(sessions: readonly MobileSession[]): DesktopWi
   }, [targets]);
   return usable.map((session) => ({ session, agents: desktopAgents(session) }));
 }
-
-const NO_SESSIONS: readonly MobileSession[] = [];
-
-/** One desktop's agents; null while it is not paired. */
-export function useDesktopAgents(session: MobileSession | undefined): DesktopAgents | null {
-  const one = useMemo(() => (session ? [session] : NO_SESSIONS), [session]);
-  return useDesktopsAgents(one)[0]?.agents ?? null;
-}

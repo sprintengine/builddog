@@ -24,10 +24,12 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { useToast } from "../../components/Toast";
+import { readClipboard } from "../../components/clipboard";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { floatingControl, fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { ComputerPicture } from "./ComputerPicture";
+import { createControlKeeper } from "./control";
 import { createInputSender } from "./inputSender";
 import { ResidentFigure } from "./ResidentFigure";
 import { ResidentPainting } from "./ResidentPainting";
@@ -81,19 +83,25 @@ export function ResidentBrowserScreen({
   const [asking, setAsking] = useState(false);
   const [pageMenu, setPageMenu] = useState(false);
 
+  const control = useRef<ComputerView["control"]>("agent");
+  control.current = view?.control ?? "agent";
   const answer = useCallback(
     (result: ApiResult<ComputerView>, refused: string) => {
-      if (result.ok && result.data) setView(result.data);
-      else toast.show({ title: refused, message: result.message, tone: "error" });
+      if (result.ok && result.data) {
+        // Known here at once, for a person who leaves before it is drawn.
+        control.current = result.data.control;
+        setView(result.data);
+      } else toast.show({ title: refused, message: result.message, tone: "error" });
     },
     [setView, toast],
   );
+  const keeper = useMemo(() => (api ? createControlKeeper(api) : null), [api]);
   const takeControl = useCallback(async () => {
-    if (!api) return;
+    if (!keeper) return;
     setAsking(true);
-    answer(await api.take(), words.notTaken);
+    answer(await keeper.take(), words.notTaken);
     setAsking(false);
-  }, [api, answer]);
+  }, [keeper, answer]);
   const handBack = async () => {
     if (!api) return;
     Keyboard.dismiss();
@@ -104,8 +112,6 @@ export function ResidentBrowserScreen({
 
   // Control is wanted when the chat's button opened this, and again after the app was away with it.
   const wanted = useRef(take);
-  const control = useRef<ComputerView["control"]>("agent");
-  control.current = view?.control ?? "agent";
   useEffect(() => {
     if (!following) {
       if (control.current === "you") wanted.current = true;
@@ -116,12 +122,7 @@ export function ResidentBrowserScreen({
     void takeControl();
   }, [following, takeControl]);
   // Leaving the screen hands the page back, so that the agent does not wait for somebody who has gone.
-  useEffect(
-    () => () => {
-      if (control.current === "you") void api?.handBack();
-    },
-    [api],
-  );
+  useEffect(() => () => keeper?.leave(control.current), [keeper]);
 
   const sender = useMemo(
     () =>
@@ -140,6 +141,15 @@ export function ResidentBrowserScreen({
     void api?.navigate(to).then((result) => answer(result, words.notSent));
   };
 
+  // The phone's own Paste has no field to show itself in, so the page's menu has one. The text may be a password, so
+  // it is only sent on.
+  const paste = async () => {
+    setPageMenu(false);
+    const text = await readClipboard();
+    if (text) sender.push(typed("", text));
+    else toast.show(words.nothingToPaste, "error");
+  };
+
   const frame = frames[frames.length - 1];
   const site = siteOf(view?.url ?? null);
   return (
@@ -151,7 +161,7 @@ export function ResidentBrowserScreen({
           onPress={onBack}
           variant="floating"
         />
-        {site ? (
+        {site || inControl ? (
           <Pressable
             accessibilityHint={inControl ? words.pageHint : undefined}
             accessibilityRole={inControl ? "button" : "text"}
@@ -160,7 +170,7 @@ export function ResidentBrowserScreen({
             style={styles.site}
           >
             <Text ellipsizeMode="head" numberOfLines={1} style={styles.siteText}>
-              {site}
+              {site ?? words.page}
             </Text>
           </Pressable>
         ) : null}
@@ -204,6 +214,7 @@ export function ResidentBrowserScreen({
         ) : null}
       </View>
       <BottomSheet onClose={() => setPageMenu(false)} title={site ?? words.page} visible={pageMenu && inControl}>
+        <SheetOption label={words.paste} onPress={() => void paste()} />
         <SheetOption label={words.goBack} onPress={() => go({ go: "back" })} />
         <SheetOption label={words.reload} onPress={() => go({ go: "reload" })} />
       </BottomSheet>
@@ -365,7 +376,12 @@ function PageKeyboard({ onEvents }: { onEvents: (events: TouchStep["events"]) =>
           </GlyphFrame>
         }
         label={words.keyboard}
-        onPress={() => (up ? Keyboard.dismiss() : field.current?.focus())}
+        onPress={() => {
+          if (up) return Keyboard.dismiss();
+          // Android's Back puts the keyboard away and leaves the field focused, and focusing it again would do nothing.
+          field.current?.blur();
+          field.current?.focus();
+        }}
       />
     </View>
   );

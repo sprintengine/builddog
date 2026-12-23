@@ -159,6 +159,39 @@ test("the browser is followed on the container's server, a picture at a time, un
   release();
 });
 
+test("the browser is followed again after a first connection that failed, and after one that closed for good", async () => {
+  let status = 503;
+  const { desktop, target, studio } = fixture({}, { container: () => ({ status }) });
+  const container = { ...target, container: "env-box" };
+  const computer = api.createComputerApi(container, "r1", studio);
+  let release = holdCarriedStudio(container);
+  const frames = [];
+  const watch = api.watchComputer(
+    container,
+    "r1",
+    { maxWidth: 1170, onView: () => undefined, onFrame: (frame) => frames.push(frame) },
+    studio,
+  );
+  await until(() => desktop.ticketBodies.length === 1, "the first try");
+  assert.equal((await computer.take()).ok, false);
+  status = 200;
+  // Something else connects, as the chat under the browser does.
+  assert.equal((await computer.take()).ok, true);
+  await until(() => following(desktop, "computer.frames") === 1, "the pictures");
+  release();
+  await until(() => desktop.openSockets().length === 0, "the connection to close");
+  release = holdCarriedStudio(container);
+  desktop.subscriptions.clear();
+  assert.equal((await computer.take()).ok, true);
+  await until(() => following(desktop, "computer.frames") === 1, "the pictures again");
+  assert.equal(following(desktop, "computer.changed"), 1);
+  desktop.push("computer.frames", { seq: 1, jpeg: "AA==", width: 1000, height: 500 });
+  await until(() => frames.length === 1, "a picture");
+  watch.stop();
+  await until(() => desktop.subscriptions.size === 0, "the browser to be let go");
+  release();
+});
+
 test("a chat that the container does not list yet is said so, not opened", async () => {
   const thread = { workspaceId: "w1", agentId: "a1" };
   const { target, studio } = fixture({ "conversation.list": { conversations: [thread] } });
